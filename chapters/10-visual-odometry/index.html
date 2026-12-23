@@ -770,10 +770,11 @@ window.Quarto = {
   <li><a href="#sec-vo-tracking" id="toc-sec-vo-tracking" class="nav-link" data-scroll-target="#sec-vo-tracking"><span class="header-section-number">10.3</span> Tracking against a local map</a></li>
   <li><a href="#sec-vo-keyframes" id="toc-sec-vo-keyframes" class="nav-link" data-scroll-target="#sec-vo-keyframes"><span class="header-section-number">10.4</span> Keyframes, and what they do to drift</a></li>
   <li><a href="#sec-vo-scale" id="toc-sec-vo-scale" class="nav-link" data-scroll-target="#sec-vo-scale"><span class="header-section-number">10.5</span> Monocular scale</a></li>
-  <li><a href="#sec-vo-disagree" id="toc-sec-vo-disagree" class="nav-link" data-scroll-target="#sec-vo-disagree"><span class="header-section-number">10.6</span> When your numbers disagree</a></li>
-  <li><a href="#sec-vo-lab" id="toc-sec-vo-lab" class="nav-link" data-scroll-target="#sec-vo-lab"><span class="header-section-number">10.7</span> The lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">10.8</span> Exercises</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">10.9</span> Where this stops</a></li>
+  <li><a href="#sec-vo-write" id="toc-sec-vo-write" class="nav-link" data-scroll-target="#sec-vo-write"><span class="header-section-number">10.6</span> Write it yourself</a></li>
+  <li><a href="#sec-vo-disagree" id="toc-sec-vo-disagree" class="nav-link" data-scroll-target="#sec-vo-disagree"><span class="header-section-number">10.7</span> When your numbers disagree</a></li>
+  <li><a href="#sec-vo-lab" id="toc-sec-vo-lab" class="nav-link" data-scroll-target="#sec-vo-lab"><span class="header-section-number">10.8</span> The lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">10.9</span> Exercises</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">10.10</span> Where this stops</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/10-visual-odometry/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/10-visual-odometry/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -1032,36 +1033,36 @@ Table&nbsp;10.1: Keyframe rule and local map on KITTI 00, stereo, segments start
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">every frame a keyframe, map of 1 keyframe (frame to frame)</td>
-<td style="text-align: right;"><p>4541</p></td>
-<td style="text-align: right;"><p>2.17</p></td>
-<td style="text-align: right;"><p>0.87</p></td>
-<td style="text-align: right;"><p>0.045</p></td>
+<td style="text-align: right;">4541</td>
+<td style="text-align: right;">2.17</td>
+<td style="text-align: right;">0.87</td>
+<td style="text-align: right;">0.045</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">ratio 0.7, map of 1 keyframe</td>
-<td style="text-align: right;"><p>1317</p></td>
-<td style="text-align: right;"><p>1.84</p></td>
-<td style="text-align: right;"><p>0.71</p></td>
-<td style="text-align: right;"><p>0.058</p></td>
+<td style="text-align: right;">1317</td>
+<td style="text-align: right;">1.84</td>
+<td style="text-align: right;">0.71</td>
+<td style="text-align: right;">0.058</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">every frame a keyframe, map of 30 keyframes</td>
-<td style="text-align: right;"><p>4541</p></td>
-<td style="text-align: right;"><p>1.63</p></td>
-<td style="text-align: right;"><p>0.62</p></td>
-<td style="text-align: right;"><p>0.061</p></td>
+<td style="text-align: right;">4541</td>
+<td style="text-align: right;">1.63</td>
+<td style="text-align: right;">0.62</td>
+<td style="text-align: right;">0.061</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">ratio 0.7, map of 30 keyframes (the course’s)</td>
-<td style="text-align: right;"><p>1254</p></td>
-<td style="text-align: right;"><p>1.59</p></td>
-<td style="text-align: right;"><p>0.58</p></td>
-<td style="text-align: right;"><p>0.072</p></td>
+<td style="text-align: right;">1254</td>
+<td style="text-align: right;">1.59</td>
+<td style="text-align: right;">0.58</td>
+<td style="text-align: right;">0.072</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">ORB-SLAM3 stereo, loop closure off (median of 3 runs)</td>
 <td style="text-align: right;"></td>
-<td style="text-align: right;"><p>0.83</p></td>
+<td style="text-align: right;">0.83</td>
 <td style="text-align: right;"></td>
 <td style="text-align: right;"></td>
 </tr>
@@ -1136,12 +1137,6 @@ Table&nbsp;10.2: <a href="#eq-vo-gate-bias" class="quarto-xref">Equation&nbsp;<s
 </figcaption>
 <div aria-describedby="tbl-vo-gate-bias-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
-<colgroup>
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-</colgroup>
 <thead>
 <tr class="header">
 <th style="text-align: right;">true parallax (°)</th>
@@ -1153,21 +1148,21 @@ Table&nbsp;10.2: <a href="#eq-vo-gate-bias" class="quarto-xref">Equation&nbsp;<s
 <tbody>
 <tr class="odd">
 <td style="text-align: right;">1.0</td>
-<td style="text-align: right;"><p>50</p></td>
-<td style="text-align: right;"><p>0.929</p></td>
-<td style="text-align: right;"><p>0.930</p></td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">0.929</td>
+<td style="text-align: right;">0.930</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">1.1</td>
-<td style="text-align: right;"><p>81</p></td>
-<td style="text-align: right;"><p>0.976</p></td>
-<td style="text-align: right;"><p>0.976</p></td>
+<td style="text-align: right;">81</td>
+<td style="text-align: right;">0.976</td>
+<td style="text-align: right;">0.976</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">1.3</td>
-<td style="text-align: right;"><p>100</p></td>
-<td style="text-align: right;"><p>1.000</p></td>
-<td style="text-align: right;"><p>1.001</p></td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.001</td>
 </tr>
 </tbody>
 </table>
@@ -1216,12 +1211,465 @@ Figure&nbsp;10.3: Monocular scale along KITTI 00: the ratio of estimated to true
 </div>
 </section>
 </section>
-<section id="sec-vo-disagree" class="level2" data-number="10.6">
-<h2 data-number="10.6" class="anchored" data-anchor-id="sec-vo-disagree"><span class="header-section-number">10.6</span> When your numbers disagree</h2>
+<section id="sec-vo-write" class="level2" data-number="10.6">
+<h2 data-number="10.6" class="anchored" data-anchor-id="sec-vo-write"><span class="header-section-number">10.6</span> Write it yourself</h2>
+<p>You now write an odometry from an empty file, <code>scratch.py</code>, for two cameras and for one. <a href="../../workshop/4-tracking.html">Session 4</a> of the workshop writes the tracker with its matching. Here the matches are given, as landmark ids on a synthetic road, and the question is the one the workshop leaves open: where do the points of the map come from, and what does that do to the drift? Put each test in your file, watch it fail, write the function, and open ours only when yours passes or you are stuck.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 10 from scratch: visual odometry on a synthetic road, with two</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co">cameras and with one. Run it: python scratch.py"""</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.spatial.transform <span class="im">import</span> Rotation</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>F, B <span class="op">=</span> <span class="fl">718.856</span>, <span class="fl">0.537</span>  <span class="co"># KITTI 00: focal length (px), baseline (m)</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>C <span class="op">=</span> np.array([<span class="fl">607.193</span>, <span class="fl">185.216</span>])  <span class="co"># principal point, half the image (px)</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>NOISE <span class="op">=</span> <span class="fl">0.5</span>  <span class="co"># px, on every coordinate</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-one-pose" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-one-pose">Step 1: one pose</h3>
+<p>Write <code>project</code>, <code>hat</code>, and <code>linear(T, X, u)</code>, which returns residuals <code>(n, 2)</code> and derivatives <code>(n, 2, 6)</code>, <a href="../09-two-view/index.html#eq-pnp-jac" class="quarto-xref">Equation&nbsp;<span>9.21</span></a>. The numbers of <a href="#sec-vo-pnp-by-hand" class="quarto-xref"><span>Section 10.3.1</span></a> are the test. Then write <code>refine(T, X, u)</code>, <a href="#eq-vo-robust" class="quarto-xref">Equation&nbsp;<span>10.3</span></a>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_one_point_by_hand():</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    X, u <span class="op">=</span> np.array([[<span class="fl">4.703</span>, <span class="op">-</span><span class="fl">0.748</span>, <span class="fl">10.505</span>]]), np.array([[<span class="fl">959.0</span>, <span class="dv">131</span>]])</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    r, J <span class="op">=</span> linear(np.eye(<span class="dv">4</span>), X, u)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(r, [[<span class="op">-</span><span class="dv">30</span>, <span class="dv">3</span>]], atol<span class="op">=</span><span class="fl">0.05</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    want <span class="op">=</span> [[<span class="fl">68.43</span>, <span class="dv">0</span>, <span class="op">-</span><span class="fl">30.64</span>, <span class="fl">22.93</span>, <span class="fl">862.92</span>, <span class="fl">51.22</span>],</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>            [<span class="dv">0</span>, <span class="fl">68.43</span>, <span class="fl">4.88</span>, <span class="op">-</span><span class="fl">722.51</span>, <span class="op">-</span><span class="fl">22.93</span>, <span class="fl">321.81</span>]]</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># X is rounded to 1 mm, which moves an entry by up to 0.04</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(J[<span class="dv">0</span>], want, atol<span class="op">=</span><span class="fl">0.04</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> turned():</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A pose away from the origin and turned, and 60 points it sees."""</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    T, rng <span class="op">=</span> np.eye(<span class="dv">4</span>), np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    T[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> Rotation.from_rotvec([<span class="fl">0.3</span>, <span class="fl">2.0</span>, <span class="op">-</span><span class="fl">0.4</span>]).as_matrix()</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    T[:<span class="dv">3</span>, <span class="dv">3</span>] <span class="op">=</span> [<span class="dv">40</span>, <span class="op">-</span><span class="dv">3</span>, <span class="dv">75</span>]</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> rng.uniform([<span class="op">-</span><span class="dv">6</span>, <span class="op">-</span><span class="dv">2</span>, <span class="dv">5</span>], [<span class="dv">6</span>, <span class="dv">2</span>, <span class="dv">20</span>], (<span class="dv">60</span>, <span class="dv">3</span>))</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> T, (p <span class="op">-</span> T[:<span class="dv">3</span>, <span class="dv">3</span>]) <span class="op">@</span> T[:<span class="dv">3</span>, :<span class="dv">3</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_pose_from_a_poor_start():</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    T, X <span class="op">=</span> turned()</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> project(T, X)[<span class="dv">0</span>]</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> T.copy()</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    start[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> Rotation.from_rotvec([<span class="dv">0</span>, <span class="fl">0.05</span>, <span class="fl">0.05</span>]).as_matrix()</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    start[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> T[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">@</span> start[:<span class="dv">3</span>, :<span class="dv">3</span>]</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    start[:<span class="dv">3</span>, <span class="dv">3</span>] <span class="op">+=</span> [<span class="fl">0.5</span>, <span class="fl">0.2</span>, <span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(refine(start, X, u)[<span class="dv">0</span>], T, atol<span class="op">=</span><span class="fl">1e-8</span>)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    u[:<span class="dv">6</span>] <span class="op">+=</span> <span class="dv">80</span>  <span class="co"># one match in ten is wrong</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> refine(start, X, u)[<span class="dv">0</span>]</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.linalg.norm(centres([out]) <span class="op">-</span> centres([T])) <span class="op">&lt;</span> <span class="fl">0.05</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> project(T, X):</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pixels (n, 2) and camera points (n, 3) of world points X, for the</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co">    world-to-camera pose T (4, 4)."""</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> X <span class="op">@</span> T[:<span class="dv">3</span>, :<span class="dv">3</span>].T <span class="op">+</span> T[:<span class="dv">3</span>, <span class="dv">3</span>]</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> F <span class="op">*</span> p[:, :<span class="dv">2</span>] <span class="op">/</span> p[:, <span class="dv">2</span>:] <span class="op">+</span> C, p</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> hat(v):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n, 3) vectors to (n, 3, 3) matrices with hat(v) w = v x w."""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    x, y, z <span class="op">=</span> v.T</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    o <span class="op">=</span> np.zeros_like(x)</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.stack([o, <span class="op">-</span>z, y, z, o, <span class="op">-</span>x, <span class="op">-</span>y, x, o], <span class="op">-</span><span class="dv">1</span>).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> linear(T, X, u):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Residuals (n, 2) and their derivative (n, 2, 6) in the step d of</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="co">    T Exp(d), d = (translation, rotation)."""</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    v, p <span class="op">=</span> project(T, X)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.zeros((<span class="bu">len</span>(X), <span class="dv">2</span>, <span class="dv">3</span>))</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    J[:, <span class="dv">0</span>, <span class="dv">0</span>] <span class="op">=</span> J[:, <span class="dv">1</span>, <span class="dv">1</span>] <span class="op">=</span> F <span class="op">/</span> p[:, <span class="dv">2</span>]</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    J[:, :, <span class="dv">2</span>] <span class="op">=</span> <span class="op">-</span>(v <span class="op">-</span> C) <span class="op">/</span> p[:, <span class="dv">2</span>:]</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> np.tile(T[:<span class="dv">3</span>, :<span class="dv">3</span>], (<span class="bu">len</span>(X), <span class="dv">1</span>, <span class="dv">1</span>))</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> v <span class="op">-</span> u, J <span class="op">@</span> np.concatenate([R, <span class="op">-</span>R <span class="op">@</span> hat(X)], <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> refine(T, X, u, S<span class="op">=</span><span class="va">None</span>, iters<span class="op">=</span><span class="dv">20</span>, k<span class="op">=</span><span class="fl">2.0</span>):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Robust Gauss-Newton: a point more than k sigma off counts less.</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">    S (n, 3): one sigma of each map point, along the ray that measured it.</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns the pose and the covariance (6, 6) of d."""</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>        r, J <span class="op">=</span> linear(T, X, u)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> np.concatenate([J, r[:, :, <span class="va">None</span>]], <span class="dv">2</span>) <span class="op">/</span> NOISE  <span class="co"># J and r</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> S <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:  <span class="co"># moving the point or the camera: the same J</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>            g <span class="op">=</span> np.einsum(<span class="st">"nki,ni-&gt;nk"</span>, A[:, :, :<span class="dv">3</span>], S)</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>            q <span class="op">=</span> np.sqrt(<span class="dv">1</span> <span class="op">+</span> (g<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>))</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>            <span class="co"># A becomes (I + g g')^(-1/2) A, whitening both noises</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>            along <span class="op">=</span> np.einsum(<span class="st">"nk,nkj-&gt;nj"</span>, g, A) <span class="op">/</span> (q <span class="op">*</span> (q <span class="op">+</span> <span class="dv">1</span>))[:, <span class="va">None</span>]</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>            A <span class="op">=</span> A <span class="op">-</span> g[:, :, <span class="va">None</span>] <span class="op">*</span> along[:, <span class="va">None</span>]</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>        w <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> np.maximum(<span class="dv">1</span>, np.linalg.norm(A[:, :, <span class="dv">6</span>], axis<span class="op">=</span><span class="dv">1</span>) <span class="op">/</span> k)</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> (A <span class="op">*</span> np.sqrt(w)[:, <span class="va">None</span>, <span class="va">None</span>]).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">7</span>)</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>        H <span class="op">=</span> A.T <span class="op">@</span> A</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>        H, d <span class="op">=</span> H[:<span class="dv">6</span>, :<span class="dv">6</span>], np.linalg.solve(H[:<span class="dv">6</span>, :<span class="dv">6</span>], <span class="op">-</span>H[:<span class="dv">6</span>, <span class="dv">6</span>])</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>        step <span class="op">=</span> np.eye(<span class="dv">4</span>)</span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>        step[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> Rotation.from_rotvec(d[<span class="dv">3</span>:]).as_matrix()</span>
+<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a>        step[:<span class="dv">3</span>, <span class="dv">3</span>] <span class="op">=</span> d[:<span class="dv">3</span>]  <span class="co"># equals Exp to first order, and d goes to 0</span></span>
+<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a>        T <span class="op">=</span> T <span class="op">@</span> step</span>
+<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> np.<span class="bu">abs</span>(d).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-5</span>:</span>
+<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> T, np.linalg.inv(H)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>J</code> and the residual travel in one array of seven columns. Whatever scales one then scales the other, and <span class="math inline">\(J^\top J\)</span> and <span class="math inline">\(J^\top r\)</span> come out of one product</li>
+<li>the step goes on the right, <code>T @ step</code>, because the derivative was taken there. On the left, this test diverges. Near the identity the two sides are almost the same, so the test uses a pose far from it</li>
+<li>leave <code>S</code> out for now. Step 5 needs it</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-two-ways-to-make-a-point" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-two-ways-to-make-a-point">Step 2: two ways to make a point</h3>
+<p><code>from_stereo</code> turns a left pixel and a right column into a world point, <a href="#eq-vo-stereo-depth" class="quarto-xref">Equation&nbsp;<span>10.1</span></a>. <code>from_two_views</code> intersects two rays, <a href="../09-two-view/index.html#eq-tri-linear" class="quarto-xref">Equation&nbsp;<span>9.12</span></a>, and also returns the angle between them:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_two_rays_by_hand():</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># cameras 2 m apart, a point 1 m ahead of their middle: 90 degrees</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    Ta, Tb <span class="op">=</span> np.eye(<span class="dv">4</span>), np.eye(<span class="dv">4</span>)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    Tb[<span class="dv">0</span>, <span class="dv">3</span>] <span class="op">=</span> <span class="op">-</span><span class="dv">2</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.array([[<span class="fl">1.0</span>, <span class="dv">0</span>, <span class="dv">1</span>]])</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    ua, ub <span class="op">=</span> project(Ta, X)[<span class="dv">0</span>], project(Tb, X)[<span class="dv">0</span>]</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    got, turn <span class="op">=</span> from_two_views(Ta[<span class="va">None</span>, :<span class="dv">3</span>], ua, Tb, ub)</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(got, X, atol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(turn, <span class="dv">90</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> from_stereo(T, u, right):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""World points and depths from left pixels and right columns (n,)."""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> F <span class="op">*</span> B <span class="op">/</span> (u[:, <span class="dv">0</span>] <span class="op">-</span> right)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> np.c_[(u <span class="op">-</span> C) <span class="op">/</span> F <span class="op">*</span> z[:, <span class="va">None</span>], z]</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (p <span class="op">-</span> T[:<span class="dv">3</span>, <span class="dv">3</span>]) <span class="op">@</span> T[:<span class="dv">3</span>, :<span class="dv">3</span>], z</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> from_two_views(Ta, ua, T, u):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""World points seen at ua from the poses Ta (n, 3, 4), one for each</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co">    point, and at u from the one pose T; and the angle between the rays."""</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    Tb <span class="op">=</span> np.tile(T[:<span class="dv">3</span>], (<span class="bu">len</span>(u), <span class="dv">1</span>, <span class="dv">1</span>))</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.stack([(q[:, i, <span class="va">None</span>] <span class="op">-</span> C[i]) <span class="op">/</span> F <span class="op">*</span> P[:, <span class="dv">2</span>] <span class="op">-</span> P[:, i]</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>                  <span class="cf">for</span> P, q <span class="kw">in</span> ((Ta, ua), (Tb, u)) <span class="cf">for</span> i <span class="kw">in</span> (<span class="dv">0</span>, <span class="dv">1</span>)], <span class="dv">1</span>)</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.linalg.svd(A)[<span class="dv">2</span>][:, <span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> X[:, :<span class="dv">3</span>] <span class="op">/</span> X[:, <span class="dv">3</span>:]</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> (X <span class="op">+</span> np.einsum(<span class="st">"nji,nj-&gt;ni"</span>, P[:, :, :<span class="dv">3</span>], P[:, :, <span class="dv">3</span>])</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> P <span class="kw">in</span> (Ta, Tb))</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>    side <span class="op">=</span> np.linalg.norm(np.cross(a, b), axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X, np.degrees(np.arctan2(side, (a <span class="op">*</span> b).<span class="bu">sum</span>(<span class="dv">1</span>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> centres(poses):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Camera positions (k, 3) in the world."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([<span class="op">-</span>T[:<span class="dv">3</span>, :<span class="dv">3</span>].T <span class="op">@</span> T[:<span class="dv">3</span>, <span class="dv">3</span>] <span class="cf">for</span> T <span class="kw">in</span> poses])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>(p - t) @ R</code> is <span class="math inline">\(R^\top(p - t)\)</span> for points stored as rows. Every point may have its own first pose, so <code>Ta</code> is a stack.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-the-loop" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-the-loop">Step 3: the loop</h3>
+<p>Each frame is placed against the map and then changes the map. The first version of the map is the simplest: throw it away and keep what this frame’s stereo measured. The second is the one most people write next: a point that is in the map stays as it is. The third averages all measurements of a point, with the weights <span class="math inline">\(1/\sigma_z^2 \propto 1/z^4\)</span>. For one camera there is no right image, so a point comes from its first view and the present one:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> road(seed, length<span class="op">=</span><span class="dv">100</span>, far<span class="op">=</span><span class="dv">40</span>, near<span class="op">=</span><span class="dv">3</span>, noise<span class="op">=</span>NOISE):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A camera moves 1 m per frame along z. Returns the landmarks, and</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="co">    per frame the ids, left pixels and right columns of what it sees."""</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="dv">4</span> <span class="op">*</span> (length <span class="op">+</span> far)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.c_[rng.uniform(<span class="dv">4</span>, <span class="dv">15</span>, n) <span class="op">*</span> rng.choice([<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>], n),</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>              rng.uniform(<span class="op">-</span><span class="dv">6</span>, <span class="dv">2</span>, n), rng.uniform(<span class="dv">0</span>, length <span class="op">+</span> far, n)]</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    frames <span class="op">=</span> []</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(length <span class="op">+</span> <span class="dv">1</span>):</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>        T <span class="op">=</span> np.eye(<span class="dv">4</span>)</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>        T[<span class="dv">2</span>, <span class="dv">3</span>] <span class="op">=</span> <span class="op">-</span>k</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>        u, p <span class="op">=</span> project(T, X)</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> (p[:, <span class="dv">2</span>] <span class="op">&gt;</span> near) <span class="op">&amp;</span> (p[:, <span class="dv">2</span>] <span class="op">&lt;</span> far) <span class="op">&amp;</span> (np.<span class="bu">abs</span>(u <span class="op">-</span> C) <span class="op">&lt;</span> C).<span class="bu">all</span>(<span class="dv">1</span>)</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>        u, z <span class="op">=</span> u[ok], p[ok, <span class="dv">2</span>]</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>        right <span class="op">=</span> u[:, <span class="dv">0</span>] <span class="op">-</span> F <span class="op">*</span> B <span class="op">/</span> z <span class="op">+</span> rng.normal(<span class="dv">0</span>, noise, <span class="bu">len</span>(z))</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>        u <span class="op">=</span> u <span class="op">+</span> rng.normal(<span class="dv">0</span>, noise, u.shape)</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>        frames.append((np.flatnonzero(ok), u, right))</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X, frames</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_no_noise_no_drift():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    X, frames <span class="op">=</span> road(<span class="dv">0</span>, <span class="dv">60</span>, noise<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> depth <span class="kw">in</span> (<span class="st">"fresh"</span>, <span class="st">"first"</span>, <span class="st">"mean"</span>, <span class="st">"filter"</span>, <span class="st">"mono"</span>):</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>        c <span class="op">=</span> centres(odometry(frames, <span class="bu">len</span>(X), depth)[<span class="dv">0</span>])</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>        want <span class="op">=</span> np.arange(<span class="dv">61</span>)[:, <span class="va">None</span>] <span class="op">*</span> [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(c, want, atol<span class="op">=</span><span class="fl">1e-6</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> odometry(frames, n, depth<span class="op">=</span><span class="st">"fresh"</span>, gate<span class="op">=</span><span class="fl">0.0</span>, weigh<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Poses (frames, 4, 4) and the map M (n, 3). Every frame is placed</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co">    against M and then changes it. fresh: only what this frame measures.</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="co">    first: each point keeps its first depth. mean: the weighted mean of</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="co">    all its depths. filter: the same, corrected in pixels of disparity.</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="co">    mono: no right image, each point from its first view and this one, if</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="co">    the rays are more than `gate` degrees apart. weigh, for mono: tell the</span></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a><span class="co">    pose solver how uncertain every point is."""</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    M, W, seen <span class="op">=</span> np.full((n, <span class="dv">3</span>), np.nan), np.zeros(n), np.zeros(n, <span class="bu">bool</span>)</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>    Ta, ua <span class="op">=</span> np.zeros((n, <span class="dv">3</span>, <span class="dv">4</span>)), np.zeros((n, <span class="dv">2</span>))</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>    S, T, poses <span class="op">=</span> np.zeros((n, <span class="dv">3</span>)), np.eye(<span class="dv">4</span>), []</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k, (ids, u, right) <span class="kw">in</span> <span class="bu">enumerate</span>(frames):</span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>        old <span class="op">=</span> <span class="op">~</span>np.isnan(M[ids, <span class="dv">0</span>])</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> k <span class="op">==</span> <span class="dv">1</span> <span class="kw">and</span> depth <span class="op">==</span> <span class="st">"mono"</span>:</span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>            T <span class="op">=</span> T.copy()</span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>            T[<span class="dv">2</span>, <span class="dv">3</span>] <span class="op">=</span> <span class="op">-</span><span class="dv">1</span>  <span class="co"># the first step is 1 m because we say so</span></span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">elif</span> k:</span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a>            guess <span class="op">=</span> T <span class="op">@</span> np.linalg.inv(poses[<span class="op">-</span><span class="dv">2</span>]) <span class="op">@</span> T <span class="cf">if</span> k <span class="op">&gt;</span> <span class="dv">1</span> <span class="cf">else</span> T</span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a>            i <span class="op">=</span> ids[old]</span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a>            T, _ <span class="op">=</span> refine(guess, M[i], u[old], S[i] <span class="cf">if</span> weigh <span class="cf">else</span> <span class="va">None</span>)</span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a>        poses.append(T)</span>
+<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a>        here <span class="op">=</span> <span class="op">-</span>T[:<span class="dv">3</span>, :<span class="dv">3</span>].T <span class="op">@</span> T[:<span class="dv">3</span>, <span class="dv">3</span>]</span>
+<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> depth <span class="op">==</span> <span class="st">"mono"</span>:</span>
+<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a>            i, v <span class="op">=</span> ids[seen[ids]], u[seen[ids]]</span>
+<span id="cb19-25"><a href="#cb19-25" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> k:</span>
+<span id="cb19-26"><a href="#cb19-26" aria-hidden="true" tabindex="-1"></a>                X, turn <span class="op">=</span> from_two_views(Ta[i], ua[i], T, v)</span>
+<span id="cb19-27"><a href="#cb19-27" aria-hidden="true" tabindex="-1"></a>                ok <span class="op">=</span> (turn <span class="op">&gt;</span> gate) <span class="op">&amp;</span> (X <span class="op">@</span> T[<span class="dv">2</span>, :<span class="dv">3</span>] <span class="op">+</span> T[<span class="dv">2</span>, <span class="dv">3</span>] <span class="op">&gt;</span> <span class="dv">0</span>)</span>
+<span id="cb19-28"><a href="#cb19-28" aria-hidden="true" tabindex="-1"></a>                M[i[ok]] <span class="op">=</span> X[ok]</span>
+<span id="cb19-29"><a href="#cb19-29" aria-hidden="true" tabindex="-1"></a>                <span class="co"># depth over angle, times the noise of the angle</span></span>
+<span id="cb19-30"><a href="#cb19-30" aria-hidden="true" tabindex="-1"></a>                far <span class="op">=</span> <span class="dv">2</span><span class="op">**</span><span class="fl">0.5</span> <span class="op">*</span> NOISE <span class="op">/</span> F <span class="op">/</span> np.radians(turn[ok])</span>
+<span id="cb19-31"><a href="#cb19-31" aria-hidden="true" tabindex="-1"></a>                S[i[ok]] <span class="op">=</span> (X[ok] <span class="op">-</span> here) <span class="op">*</span> far[:, <span class="va">None</span>]</span>
+<span id="cb19-32"><a href="#cb19-32" aria-hidden="true" tabindex="-1"></a>            i, v <span class="op">=</span> ids[<span class="op">~</span>seen[ids]], u[<span class="op">~</span>seen[ids]]</span>
+<span id="cb19-33"><a href="#cb19-33" aria-hidden="true" tabindex="-1"></a>            Ta[i], ua[i], seen[i] <span class="op">=</span> T[:<span class="dv">3</span>], v, <span class="va">True</span></span>
+<span id="cb19-34"><a href="#cb19-34" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb19-35"><a href="#cb19-35" aria-hidden="true" tabindex="-1"></a>            X, z <span class="op">=</span> from_stereo(T, u, right)</span>
+<span id="cb19-36"><a href="#cb19-36" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> depth <span class="op">==</span> <span class="st">"fresh"</span>:</span>
+<span id="cb19-37"><a href="#cb19-37" aria-hidden="true" tabindex="-1"></a>                M[:] <span class="op">=</span> np.nan</span>
+<span id="cb19-38"><a href="#cb19-38" aria-hidden="true" tabindex="-1"></a>            <span class="cf">elif</span> depth <span class="op">==</span> <span class="st">"first"</span>:</span>
+<span id="cb19-39"><a href="#cb19-39" aria-hidden="true" tabindex="-1"></a>                X[old] <span class="op">=</span> M[ids[old]]</span>
+<span id="cb19-40"><a href="#cb19-40" aria-hidden="true" tabindex="-1"></a>            <span class="cf">elif</span> depth <span class="op">==</span> <span class="st">"mean"</span>:  <span class="co"># sigma of a depth grows with z^2</span></span>
+<span id="cb19-41"><a href="#cb19-41" aria-hidden="true" tabindex="-1"></a>                w <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> z<span class="op">**</span><span class="dv">4</span></span>
+<span id="cb19-42"><a href="#cb19-42" aria-hidden="true" tabindex="-1"></a>                X <span class="op">=</span> np.nan_to_num(M[ids]) <span class="op">*</span> W[ids, <span class="va">None</span>] <span class="op">+</span> X <span class="op">*</span> w[:, <span class="va">None</span>]</span>
+<span id="cb19-43"><a href="#cb19-43" aria-hidden="true" tabindex="-1"></a>                W[ids] <span class="op">+=</span> w</span>
+<span id="cb19-44"><a href="#cb19-44" aria-hidden="true" tabindex="-1"></a>                X <span class="op">=</span> X <span class="op">/</span> W[ids, <span class="va">None</span>]</span>
+<span id="cb19-45"><a href="#cb19-45" aria-hidden="true" tabindex="-1"></a>            <span class="cf">else</span>:  <span class="co"># "filter": correct each depth in pixels of disparity</span></span>
+<span id="cb19-46"><a href="#cb19-46" aria-hidden="true" tabindex="-1"></a>                i, X0, z0 <span class="op">=</span> ids[old], M[ids[old]], z.copy()</span>
+<span id="cb19-47"><a href="#cb19-47" aria-hidden="true" tabindex="-1"></a>                z0[old] <span class="op">=</span> X0 <span class="op">@</span> T[<span class="dv">2</span>, :<span class="dv">3</span>] <span class="op">+</span> T[<span class="dv">2</span>, <span class="dv">3</span>]</span>
+<span id="cb19-48"><a href="#cb19-48" aria-hidden="true" tabindex="-1"></a>                w <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> z0<span class="op">**</span><span class="dv">4</span></span>
+<span id="cb19-49"><a href="#cb19-49" aria-hidden="true" tabindex="-1"></a>                W[ids] <span class="op">+=</span> w</span>
+<span id="cb19-50"><a href="#cb19-50" aria-hidden="true" tabindex="-1"></a>                gain <span class="op">=</span> (w <span class="op">/</span> W[ids])[old]</span>
+<span id="cb19-51"><a href="#cb19-51" aria-hidden="true" tabindex="-1"></a>                miss <span class="op">=</span> u[old, <span class="dv">0</span>] <span class="op">-</span> right[old] <span class="op">-</span> F <span class="op">*</span> B <span class="op">/</span> z0[old]</span>
+<span id="cb19-52"><a href="#cb19-52" aria-hidden="true" tabindex="-1"></a>                step <span class="op">=</span> <span class="op">-</span>gain <span class="op">*</span> miss <span class="op">*</span> z0[old] <span class="op">**</span> <span class="dv">2</span> <span class="op">/</span> F <span class="op">/</span> B</span>
+<span id="cb19-53"><a href="#cb19-53" aria-hidden="true" tabindex="-1"></a>                X[old] <span class="op">=</span> X0 <span class="op">+</span> (X0 <span class="op">-</span> here) <span class="op">/</span> z0[old, <span class="va">None</span>] <span class="op">*</span> step[:, <span class="va">None</span>]</span>
+<span id="cb19-54"><a href="#cb19-54" aria-hidden="true" tabindex="-1"></a>            M[ids] <span class="op">=</span> X</span>
+<span id="cb19-55"><a href="#cb19-55" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(poses), M</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>M</code> holds one row per landmark, <code>nan</code> where nothing is known, so “is it in the map” is one test on an array. The case <code>filter</code> belongs to step 5.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-watch-it-drift" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-watch-it-drift">Step 4: watch it drift</h3>
+<p>Before you trust any spread, check that the covariance from <code>refine</code> is the spread of many runs:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_covariance_against_many_runs():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    T, X <span class="op">=</span> turned()</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    u, rng <span class="op">=</span> project(T, X)[<span class="dv">0</span>], np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    rays <span class="op">=</span> <span class="fl">0.02</span> <span class="op">*</span> (X <span class="op">-</span> centres([T]) <span class="op">+</span> [<span class="dv">3</span>, <span class="dv">1</span>, <span class="dv">2</span>])</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># exact points, then 2 % of error in the depth from another camera</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> S <span class="kw">in</span> (<span class="va">None</span>, rays):</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> []</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>):</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>            Y <span class="op">=</span> X <span class="cf">if</span> S <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> X <span class="op">+</span> S <span class="op">*</span> rng.normal(size<span class="op">=</span>(<span class="dv">60</span>, <span class="dv">1</span>))</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>            v <span class="op">=</span> u <span class="op">+</span> rng.normal(<span class="dv">0</span>, NOISE, u.shape)</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>            E, P <span class="op">=</span> refine(T, Y, v, S, k<span class="op">=</span><span class="dv">9</span>)</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>            E <span class="op">=</span> np.linalg.inv(T) <span class="op">@</span> E</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>            turn <span class="op">=</span> Rotation.from_matrix(E[:<span class="dv">3</span>, :<span class="dv">3</span>]).as_rotvec()</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>            d.append(np.r_[E[:<span class="dv">3</span>, <span class="dv">3</span>], turn])</span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>        ratio <span class="op">=</span> np.std(d, <span class="dv">0</span>) <span class="op">/</span> np.sqrt(np.diag(P))</span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(ratio, <span class="dv">1</span>, atol<span class="op">=</span><span class="fl">0.15</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then guess the order of the first three rows below.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    runs <span class="op">=</span> [road(seed) <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">10</span>)]</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"position error (m) after        12     25     50    100 m"</span>)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, kw <span class="kw">in</span> ((<span class="st">"fresh map every frame"</span>, {}),</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>                     (<span class="st">"first depth kept"</span>, {<span class="st">"depth"</span>: <span class="st">"first"</span>}),</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>                     (<span class="st">"mean of all depths"</span>, {<span class="st">"depth"</span>: <span class="st">"mean"</span>}),</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>                     (<span class="st">"filtered in disparity"</span>, {<span class="st">"depth"</span>: <span class="st">"filter"</span>})):</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> [centres(odometry(f, <span class="bu">len</span>(X), <span class="op">**</span>kw)[<span class="dv">0</span>]) <span class="cf">for</span> X, f <span class="kw">in</span> runs]</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> np.array(e) <span class="op">-</span> np.arange(<span class="dv">101</span>)[:, <span class="va">None</span>] <span class="op">*</span> [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> np.sqrt((e<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">2</span>).mean(<span class="dv">0</span>))</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:&lt;25}</span><span class="ss">"</span>, <span class="op">*</span>(<span class="ss">f"</span><span class="sc">{</span>e[k]<span class="sc">:6.2f}</span><span class="ss">"</span> <span class="cf">for</span> k <span class="kw">in</span> (<span class="dv">12</span>, <span class="dv">25</span>, <span class="dv">50</span>, <span class="dv">100</span>)))</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> near, far <span class="kw">in</span> ((<span class="dv">5</span>, <span class="dv">15</span>), (<span class="dv">60</span>, <span class="dv">180</span>)):</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>        u, z <span class="op">=</span> rng.uniform(<span class="dv">0</span>, <span class="dv">2</span> <span class="op">*</span> C, (<span class="dv">100</span>, <span class="dv">2</span>)), rng.uniform(near, far, <span class="dv">100</span>)</span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>        X <span class="op">=</span> np.c_[(u <span class="op">-</span> C) <span class="op">/</span> F <span class="op">*</span> z[:, <span class="va">None</span>], z]</span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> np.sqrt(np.diag(refine(np.eye(<span class="dv">4</span>), X, u)[<span class="dv">1</span>]))</span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"100 points at </span><span class="sc">{</span>near<span class="sc">:2}</span><span class="ss"> to </span><span class="sc">{</span>far<span class="sc">:3}</span><span class="ss"> m: sigma of the position "</span></span>
+<span id="cb21-18"><a href="#cb21-18" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> s[:<span class="dv">3</span>]<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:4.1f}</span><span class="ss"> cm, of the angles "</span></span>
+<span id="cb21-19"><a href="#cb21-19" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>np<span class="sc">.</span>degrees(s[<span class="dv">3</span>:].<span class="bu">max</span>())<span class="sc">:.3f}</span><span class="ss"> deg"</span>)</span>
+<span id="cb21-20"><a href="#cb21-20" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"one camera: estimated length of the 10 m after 30, 50 and 70 m,"</span></span>
+<span id="cb21-21"><a href="#cb21-21" aria-hidden="true" tabindex="-1"></a>          <span class="st">"</span><span class="ch">\n</span><span class="st">median (least to most) of 10 runs"</span>)</span>
+<span id="cb21-22"><a href="#cb21-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, kw <span class="kw">in</span> ((<span class="st">"every point"</span>, {}), (<span class="st">"rays over 1 deg"</span>, {<span class="st">"gate"</span>: <span class="dv">1</span>}),</span>
+<span id="cb21-23"><a href="#cb21-23" aria-hidden="true" tabindex="-1"></a>                     (<span class="st">"points weighted"</span>, {<span class="st">"weigh"</span>: <span class="va">True</span>})):</span>
+<span id="cb21-24"><a href="#cb21-24" aria-hidden="true" tabindex="-1"></a>        c <span class="op">=</span> [centres(odometry(f[:<span class="dv">81</span>], <span class="bu">len</span>(X), <span class="st">"mono"</span>, <span class="op">**</span>kw)[<span class="dv">0</span>])</span>
+<span id="cb21-25"><a href="#cb21-25" aria-hidden="true" tabindex="-1"></a>             <span class="cf">for</span> X, f <span class="kw">in</span> runs]</span>
+<span id="cb21-26"><a href="#cb21-26" aria-hidden="true" tabindex="-1"></a>        m <span class="op">=</span> np.linalg.norm(np.diff(np.array(c)[:, ::<span class="dv">10</span>], axis<span class="op">=</span><span class="dv">1</span>), axis<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb21-27"><a href="#cb21-27" aria-hidden="true" tabindex="-1"></a>        cells <span class="op">=</span> (<span class="ss">f"</span><span class="sc">{</span>np<span class="sc">.</span>median(m[:, i])<span class="sc">:5.2f}</span><span class="ss"> (</span><span class="sc">{</span>m[:, i]<span class="sc">.</span><span class="bu">min</span>()<span class="sc">:.1f}</span><span class="ss"> to "</span></span>
+<span id="cb21-28"><a href="#cb21-28" aria-hidden="true" tabindex="-1"></a>                 <span class="ss">f"</span><span class="sc">{</span>m[:, i]<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.1f}</span><span class="ss">)"</span> <span class="cf">for</span> i <span class="kw">in</span> (<span class="dv">3</span>, <span class="dv">5</span>, <span class="dv">7</span>))</span>
+<span id="cb21-29"><a href="#cb21-29" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:&lt;15}</span><span class="ss">"</span>, <span class="op">*</span>cells)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_one_point_by_hand
+ok test_pose_from_a_poor_start
+ok test_covariance_against_many_runs
+ok test_filter_equals_the_mean_disparity
+ok test_two_rays_by_hand
+ok test_no_noise_no_drift
+position error (m) after        12     25     50    100 m
+fresh map every frame       0.05   0.07   0.09   0.35
+first depth kept            0.21   0.55   0.98   2.12
+mean of all depths          0.07   0.16   0.35   0.73
+filtered in disparity       0.06   0.08   0.12   0.28
+100 points at  5 to  15 m: sigma of the position  0.2 cm, of the angles 0.012 deg
+100 points at 60 to 180 m: sigma of the position  2.5 cm, of the angles 0.013 deg
+one camera: estimated length of the 10 m after 30, 50 and 70 m,
+median (least to most) of 10 runs
+every point      9.96 (9.8 to 10.1)  9.61 (6.9 to 10.1)  4.74 (0.1 to 10.0)
+rays over 1 deg  9.95 (8.7 to 10.1)  8.45 (5.7 to 10.4)  2.71 (0.4 to 12.7)
+points weighted  9.96 (9.8 to 10.1)  9.71 (8.2 to 10.1)  7.08 (2.0 to 10.4)</code></pre>
+</div>
+<p>The simplest map wins. Keeping the first depth is about six times worse after 100 m. A point enters the map at 40 m, where 0.7 px of disparity noise is 2.9 m of depth. It stays wrong by that much when the camera is 10 m away from it, and there the error is worth many pixels.</p>
+<p>The average should have repaired this, and it is still twice as bad as no memory at all. We looked for the reason in the forward motion alone: over 40 roads the mean of all depths makes 100 m into 99.3 m, and the fresh map into 99.9 m. So it is a bias. The weight <span class="math inline">\(1/z^4\)</span> uses the measured depth, and a depth that came out too short gets a larger weight.</p>
+<p>The two lines about far points show what they are good for. They fix the angles as well as near points do, and the position about ten times worse.</p>
+<p>With one camera the first step is 1 m by decree. The points seen in the first two frames carry that length for some 30 m. When they are out of view, the scale lives only in points made from estimated poses, and it goes: after 70 m the median run takes 10 m for less than 5. Requiring 1° between the rays makes it worse, as <a href="#eq-vo-gate-bias" class="quarto-xref">Equation&nbsp;<span>10.7</span></a> predicts.</p>
+</section>
+<section id="step-5-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-what-a-mature-system-does">Step 5: what a mature system does</h3>
+<p>The stereo bias comes from averaging in the wrong unit. The noise is constant in pixels of disparity, not in metres. The mature form is a filter for each point: predict its disparity from the map, take the difference in pixels, and correct the depth, with the weight taken from the prediction. The test compares it with the depth of the mean disparity:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/10-visual-odometry/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/10-visual-odometry/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_filter_equals_the_mean_disparity():</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a camera that stands still sees 30 points 40 m away 100 times</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">2</span>)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> rng.uniform(<span class="dv">0</span>, <span class="dv">2</span> <span class="op">*</span> C, (<span class="dv">30</span>, <span class="dv">2</span>))</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> F <span class="op">*</span> B <span class="op">/</span> <span class="dv">40</span> <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="dv">2</span><span class="op">**</span><span class="fl">0.5</span> <span class="op">*</span> NOISE, (<span class="dv">100</span>, <span class="dv">30</span>))</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    frames <span class="op">=</span> [(np.arange(<span class="dv">30</span>), u, u[:, <span class="dv">0</span>] <span class="op">-</span> e) <span class="cf">for</span> e <span class="kw">in</span> d]</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> {k: odometry(frames, <span class="dv">30</span>, k)[<span class="dv">1</span>][:, <span class="dv">2</span>] <span class="cf">for</span> k <span class="kw">in</span> (<span class="st">"mean"</span>, <span class="st">"filter"</span>)}</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    want <span class="op">=</span> F <span class="op">*</span> B <span class="op">/</span> d.mean(<span class="dv">0</span>)</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(z[<span class="st">"filter"</span>], want, rtol<span class="op">=</span><span class="fl">0.01</span>)</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.median(z[<span class="st">"mean"</span>] <span class="op">/</span> want) <span class="op">&lt;</span> <span class="fl">0.99</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The row “filtered in disparity” is the result. It is level with the fresh map up to 50 m and better at 100 m, 0.28 against 0.35 m. Ten runs do not settle such a difference, so we ran 80 other roads: 0.24 against 0.36 m.</p>
+<p>For one camera, the pose solver should know which points are poor. <code>S</code> holds one standard deviation of each point along its ray, and <code>refine</code> adds what that means in pixels to the noise of the residual. We expected slower drift, and got it: 7.1 m instead of 4.7 m in the median. It is no cure. The shortest of the ten runs is at 2 m, because nothing measures the scale.</p>
+<p>Both remedies still fix the past poses as they were first estimated. A mature system estimates the last poses and points together, which is the bundle adjustment of <a href="../12-bundle-adjustment/index.html" class="quarto-xref"><span>Chapter 12</span></a>. The scale of a single camera comes back only with a loop closure (<a href="../15-loop-closure/index.html" class="quarto-xref"><span>Chapter 15</span></a>) or an inertial sensor (<a href="../20-visual-inertial/index.html" class="quarto-xref"><span>Chapter 20</span></a>).</p>
+</section>
+</section>
+<section id="sec-vo-disagree" class="level2" data-number="10.7">
+<h2 data-number="10.7" class="anchored" data-anchor-id="sec-vo-disagree"><span class="header-section-number">10.7</span> When your numbers disagree</h2>
 <p>An odometry has more places to go wrong than any chapter before it, and most of them still produce a trajectory. The cases below were met while building this one. Each is a symptom stated as a number, the causes that could produce it, and the smallest test that told them apart.</p>
 <section id="your-metric-and-the-reference-tool-differ-in-the-fourth-digit" class="level3">
 <h3 class="anchored" data-anchor-id="your-metric-and-the-reference-tool-differ-in-the-fourth-digit">Your metric and the reference tool differ in the fourth digit</h3>
-<p>Check V3 compared the course’s KITTI rotation error with the mean of the devkit’s output file and found a relative difference of 1.1e-04, against a limit of 1e-4. Three causes fit: the course’s formula, the devkit’s, or the way the devkit reports. The test compared each with the means the devkit computes in memory, printed by a small driver with nine decimals. The course’s metric is 4.3e-05 from them (V3b), while the devkit’s own file is 6.8e-05 from them: it writes each segment’s rotation error, of order <span class="math inline">\(10^{-4}\)</span> rad/m, with six decimals, which keeps two or three significant digits. The cause is the file. V3’s threshold was finer than the file can carry, and V3 is recorded as a finding about the devkit (owner’s ruling of 2026-12-20), not as an open failure. Compare at the deepest point two programs share, not at what one of them prints. Chapter 02’s S3 reads the same file and passes, because its errors are larger and its drift is constant (<a href="../02-scoring/index.html" class="quarto-xref"><span>Chapter 2</span></a> explains both effects with each chapter’s numbers). Chapter 26’s comparison of the same metric with the same devkit failed for a second reason, segment ends one frame apart where the devkit’s single-precision path length differs from the course’s (<a href="../26-lidar-3d/index.html#sec-k1" class="quarto-xref"><span>Section 26.9.2</span></a>), so the in-memory comparison does not clear every cause either: compare per segment when the means disagree.</p>
+<p>Check V3 compared the course’s KITTI rotation error with the mean of the devkit’s output file and found a relative difference of 1.1e-04, against a limit of 1e-4. Three causes fit: the course’s formula, the devkit’s, or the way the devkit reports. The test compared each with the means the devkit computes in memory, printed by a small driver with nine decimals. The course’s metric is 4.3e-05 from them (V3b), while the devkit’s own file is 6.8e-05 from them: it writes each segment’s rotation error, of order <span class="math inline">\(10^{-4}\)</span> rad/m, with six decimals, which keeps two or three significant digits. The cause is the file. V3’s threshold was finer than the file can carry, and V3 is recorded as a finding about the devkit (owner’s ruling of 2026-12-20), not as an open failure. Compare at the deepest point two programs share, not at what one of them prints. Chapter 02’s S3 reads the same file and passes, because its errors are larger and its drift is constant (<a href="../02-scoring/index.html" class="quarto-xref"><span>Chapter 2</span></a> explains both effects with each chapter’s numbers). Chapter 26’s comparison of the same metric with the same devkit failed for a second reason, segment ends one frame apart where the devkit’s single-precision path length differs from the course’s (<a href="../26-lidar-3d/index.html#sec-k1" class="quarto-xref"><span>Section 26.10.2</span></a>), so the in-memory comparison does not clear every cause either: compare per segment when the means disagree.</p>
 </section>
 <section id="a-check-fails-in-the-smoke-run-and-passes-in-the-full-run" class="level3">
 <h3 class="anchored" data-anchor-id="a-check-fails-in-the-smoke-run-and-passes-in-the-full-run">A check fails in the smoke run and passes in the full run</h3>
@@ -1229,7 +1677,7 @@ Figure&nbsp;10.3: Monocular scale along KITTI 00: the ratio of estimated to true
 </section>
 <section id="zero-stereo-matches-on-a-dataset-that-works-elsewhere" class="level3">
 <h3 class="anchored" data-anchor-id="zero-stereo-matches-on-a-dataset-that-works-elsewhere">Zero stereo matches on a dataset that works elsewhere</h3>
-<p>On EuRoC the first stereo run found no matches at all. The rows of matched points after OpenCV’s rectification differed by -1.62 px, nearly constant over the image, outside the one-row limit. A bug in the matcher, in the rectification call, or in the calibration could each cause that. Rectifying a synthetic scene with the same calibration left no offset, which clears the code and points at the dataset’s extrinsics, a small rotation about the baseline. The fix measures the offset on the first pair (<code>vo.stereo_row_offset</code>) and shifts the search, which makes the matcher work and leaves the disparity error of the rotation in place (<a href="#sec-vo-lab" class="quarto-xref"><span>Section 10.7</span></a> gives its cost); KITTI’s is -0.18 px (check V6). Rendering a synthetic input through the same parameters is the general test that separates the code from the data.</p>
+<p>On EuRoC the first stereo run found no matches at all. The rows of matched points after OpenCV’s rectification differed by -1.62 px, nearly constant over the image, outside the one-row limit. A bug in the matcher, in the rectification call, or in the calibration could each cause that. Rectifying a synthetic scene with the same calibration left no offset, which clears the code and points at the dataset’s extrinsics, a small rotation about the baseline. The fix measures the offset on the first pair (<code>vo.stereo_row_offset</code>) and shifts the search, which makes the matcher work and leaves the disparity error of the rotation in place (<a href="#sec-vo-lab" class="quarto-xref"><span>Section 10.8</span></a> gives its cost); KITTI’s is -0.18 px (check V6). Rendering a synthetic input through the same parameters is the general test that separates the code from the data.</p>
 </section>
 <section id="a-score-pinned-at-its-bound" class="level3">
 <h3 class="anchored" data-anchor-id="a-score-pinned-at-its-bound">A score pinned at its bound</h3>
@@ -1244,8 +1692,8 @@ Figure&nbsp;10.3: Monocular scale along KITTI 00: the ratio of estimated to true
 <p>On EuRoC, while the vehicle lands on the mattress, the first version diverged with overflow warnings. Lost frames took the constant-velocity prediction, and that velocity was extrapolated again from a tracker that kept failing. Resetting the velocity after a lost frame removed it. A warning during a run is a finding: this one marked the frame where the state left the data.</p>
 </section>
 </section>
-<section id="sec-vo-lab" class="level2" data-number="10.7">
-<h2 data-number="10.7" class="anchored" data-anchor-id="sec-vo-lab"><span class="header-section-number">10.7</span> The lab</h2>
+<section id="sec-vo-lab" class="level2" data-number="10.8">
+<h2 data-number="10.8" class="anchored" data-anchor-id="sec-vo-lab"><span class="header-section-number">10.8</span> The lab</h2>
 <p><code>validate.py</code> runs the course’s stereo VO on all 4541 frames of KITTI 00 (3.72 km) in six configurations, on all of EuRoC V2_01, and the monocular VO on KITTI 00 with two parallax gates, in parallel; the full run takes 54.8 minutes. The stereo VO runs at about 447 ms per frame. <code>run_orbslam3.py</code> runs ORB-SLAM3 v1.0 three times in each mode with loop closure off (stereo KITTI 00, monocular KITTI 00, stereo EuRoC V2_01) and once with it on, for context. The shipped KITTI stereo settings abort in v1.0 (one key is read with the wrong type, and the “Rectified” camera crashes when its settings are printed), so the script writes the same calibration in the older settings format; <code>ledger.md</code> has the details.</p>
 <p>Every trajectory is scored with chapter 02’s tools: the KITTI segment error (<code>eval.kitti_segment_errors</code>, checked against the devkit’s own binary, V3), ATE after SE(3) alignment for stereo and Sim(3) alignment per segment for a single camera, and RPE.</p>
 <p>KITTI 00’s poses limit what this comparison can show, because they are themselves wrong in known places: frames 0 to 13 are a constant-velocity stretch (chapter 24’s ledger), frames 346 to 360 are an interpolation (chapter 25), revisits a kilometre or more apart disagree by up to 225 cm (chapter 25), and chapter 09 found the stereo baseline length inconsistent with the poses. An error of that size over a kilometre or more is at most a fifth of a percent of segment error, well below what the odometries reach, so the M1 comparison is answerable; differences of a tenth of a point between two configurations on one sequence are not. The segment error without the segments touching the bad frames is 1.55 % (course) and 0.84 % (ORB-SLAM3), against 1.53 % and 0.85 % on all segments.</p>
@@ -1277,25 +1725,25 @@ Table&nbsp;10.3: Stereo odometry on KITTI 00 (all 3283 devkit segments) and EuRo
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">course stereo VO</td>
-<td style="text-align: right;"><p>1.53</p></td>
-<td style="text-align: right;"><p>0.58</p></td>
-<td style="text-align: right;"><p>12.85</p></td>
-<td style="text-align: right;"><p>0.118</p></td>
-<td style="text-align: right;"><p>0.28</p></td>
+<td style="text-align: right;">1.53</td>
+<td style="text-align: right;">0.58</td>
+<td style="text-align: right;">12.85</td>
+<td style="text-align: right;">0.118</td>
+<td style="text-align: right;">0.28</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">ORB-SLAM3 stereo, loops off (median of 3)</td>
-<td style="text-align: right;"><p>0.85</p></td>
-<td style="text-align: right;"><p>0.30</p></td>
-<td style="text-align: right;"><p>4.33</p></td>
-<td style="text-align: right;"><p>0.053</p></td>
-<td style="text-align: right;"><p>0.24</p></td>
+<td style="text-align: right;">0.85</td>
+<td style="text-align: right;">0.30</td>
+<td style="text-align: right;">4.33</td>
+<td style="text-align: right;">0.053</td>
+<td style="text-align: right;">0.24</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">ORB-SLAM3 stereo, loops on (1 run)</td>
-<td style="text-align: right;"><p>0.69</p></td>
+<td style="text-align: right;">0.69</td>
 <td style="text-align: right;"></td>
-<td style="text-align: right;"><p>1.18</p></td>
+<td style="text-align: right;">1.18</td>
 <td style="text-align: right;"></td>
 <td style="text-align: right;"></td>
 </tr>
@@ -1308,9 +1756,9 @@ Table&nbsp;10.3: Stereo odometry on KITTI 00 (all 3283 devkit segments) and EuRo
 <p>On EuRoC V2_01 the ATE is 0.118 m against ORB-SLAM3’s 0.053 m (ratio 2.2). The course’s tracker loses 109 frames from frame 2171, when the vehicle lands on a mattress and the camera sees mostly blur and fabric; before that the ATE is 0.078 m. Over one second the RPE is 0.014 m and 0.28°, close to ORB-SLAM3’s 0.24°: the course’s single steps are nearly as good, and the difference is in what accumulates. The ORB-SLAM3 runs themselves differ (0.038, 0.053, 0.053 m), which is why each mode was run three times and the median compared.</p>
 <p>M1 passes by the definition written before the run, with ratios of 1.8 and 2.2 against a limit of 3. The course is about twice as far off as ORB-SLAM3 on both datasets, but the two gaps have different causes. On KITTI a large part is what the course has not built yet, local bundle adjustment (<a href="../12-bundle-adjustment/index.html#sec-ba-local" class="quarto-xref"><span>Section 12.8</span></a> measures it). On EuRoC V2_01 the calibration may be part of it. Rectifying with a rotation fitted to the rows brings this one trajectory’s ATE below ORB-SLAM3’s. The error over 2 s, which has many more independent samples than one ATE, does not change by an amount the data resolve, on V2_01, V2_02 or V2_03. A deliberately wrong rotation on V1_01 is not resolved either, so that test could not have seen the effect (<code>ledger.md</code>, 2026-12-22). One better ATE is a reason to look, not a result.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="609" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 608;"><span id="cb5-609"><a href="#cb5-609" aria-hidden="true" tabindex="-1"></a>vo <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/vo_traj.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
-<span id="cb5-610"><a href="#cb5-610" aria-hidden="true" tabindex="-1"></a>viewof method <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(vo<span class="op">.</span><span class="at">traj</span><span class="op">.</span><span class="fu">map</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">method</span>)<span class="op">.</span><span class="fu">filter</span>(m <span class="kw">=&gt;</span> m <span class="op">!==</span> <span class="st">"ground truth"</span>)<span class="op">,</span></span>
-<span id="cb5-611"><a href="#cb5-611" aria-hidden="true" tabindex="-1"></a>  {<span class="dt">value</span><span class="op">:</span> <span class="st">"course stereo VO"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"trajectory"</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb25" data-startfrom="1011" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 1010;"><span id="cb25-1011"><a href="#cb25-1011" aria-hidden="true" tabindex="-1"></a>vo <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/vo_traj.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb25-1012"><a href="#cb25-1012" aria-hidden="true" tabindex="-1"></a>viewof method <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(vo<span class="op">.</span><span class="at">traj</span><span class="op">.</span><span class="fu">map</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">method</span>)<span class="op">.</span><span class="fu">filter</span>(m <span class="kw">=&gt;</span> m <span class="op">!==</span> <span class="st">"ground truth"</span>)<span class="op">,</span></span>
+<span id="cb25-1013"><a href="#cb25-1013" aria-hidden="true" tabindex="-1"></a>  {<span class="dt">value</span><span class="op">:</span> <span class="st">"course stereo VO"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"trajectory"</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <div id="ojs-cell-1-1" data-nodetype="declaration">
@@ -1327,16 +1775,16 @@ Table&nbsp;10.3: Stereo odometry on KITTI 00 (all 3283 devkit segments) and EuRo
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="616" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 615;"><span id="cb6-616"><a href="#cb6-616" aria-hidden="true" tabindex="-1"></a>pts <span class="op">=</span> (m) <span class="kw">=&gt;</span> { <span class="kw">const</span> t <span class="op">=</span> vo<span class="op">.</span><span class="at">traj</span><span class="op">.</span><span class="fu">find</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">method</span> <span class="op">===</span> m)<span class="op">;</span> <span class="cf">return</span> t<span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> t<span class="op">.</span><span class="at">z</span>[i]})) }</span>
-<span id="cb6-617"><a href="#cb6-617" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
-<span id="cb6-618"><a href="#cb6-618" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">680</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">520</span><span class="op">,</span> <span class="dt">aspectRatio</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">50</span><span class="op">,</span></span>
-<span id="cb6-619"><a href="#cb6-619" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"z (m)"</span>}<span class="op">,</span></span>
-<span id="cb6-620"><a href="#cb6-620" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="vs">`KITTI 00 from above: ground truth (grey) and </span><span class="sc">${</span>method<span class="sc">}</span><span class="vs">, aligned to it.`</span><span class="op">,</span></span>
-<span id="cb6-621"><a href="#cb6-621" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
-<span id="cb6-622"><a href="#cb6-622" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(<span class="fu">pts</span>(<span class="st">"ground truth"</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#bbbbbb"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">3</span>})<span class="op">,</span></span>
-<span id="cb6-623"><a href="#cb6-623" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(<span class="fu">pts</span>(method)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.5</span>})</span>
-<span id="cb6-624"><a href="#cb6-624" aria-hidden="true" tabindex="-1"></a>  ]</span>
-<span id="cb6-625"><a href="#cb6-625" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb26" data-startfrom="1018" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 1017;"><span id="cb26-1018"><a href="#cb26-1018" aria-hidden="true" tabindex="-1"></a>pts <span class="op">=</span> (m) <span class="kw">=&gt;</span> { <span class="kw">const</span> t <span class="op">=</span> vo<span class="op">.</span><span class="at">traj</span><span class="op">.</span><span class="fu">find</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">method</span> <span class="op">===</span> m)<span class="op">;</span> <span class="cf">return</span> t<span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> t<span class="op">.</span><span class="at">z</span>[i]})) }</span>
+<span id="cb26-1019"><a href="#cb26-1019" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb26-1020"><a href="#cb26-1020" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">680</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">520</span><span class="op">,</span> <span class="dt">aspectRatio</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">50</span><span class="op">,</span></span>
+<span id="cb26-1021"><a href="#cb26-1021" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"z (m)"</span>}<span class="op">,</span></span>
+<span id="cb26-1022"><a href="#cb26-1022" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="vs">`KITTI 00 from above: ground truth (grey) and </span><span class="sc">${</span>method<span class="sc">}</span><span class="vs">, aligned to it.`</span><span class="op">,</span></span>
+<span id="cb26-1023"><a href="#cb26-1023" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb26-1024"><a href="#cb26-1024" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(<span class="fu">pts</span>(<span class="st">"ground truth"</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#bbbbbb"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">3</span>})<span class="op">,</span></span>
+<span id="cb26-1025"><a href="#cb26-1025" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(<span class="fu">pts</span>(method)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#257de0"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.5</span>})</span>
+<span id="cb26-1026"><a href="#cb26-1026" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb26-1027"><a href="#cb26-1027" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <div id="ojs-cell-2-1" data-nodetype="declaration">
@@ -1353,16 +1801,16 @@ Table&nbsp;10.3: Stereo odometry on KITTI 00 (all 3283 devkit segments) and EuRo
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb7" data-startfrom="629" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 628;"><span id="cb7-629"><a href="#cb7-629" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
-<span id="cb7-630"><a href="#cb7-630" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">680</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">260</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">50</span><span class="op">,</span></span>
-<span id="cb7-631"><a href="#cb7-631" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marginRight</span><span class="op">:</span> <span class="dv">190</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"segment length (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"translation error (%)"</span><span class="op">,</span> <span class="dt">zero</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
-<span id="cb7-632"><a href="#cb7-632" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="st">"KITTI 00 segment error against segment length, all segments."</span><span class="op">,</span></span>
-<span id="cb7-633"><a href="#cb7-633" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
-<span id="cb7-634"><a href="#cb7-634" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(vo<span class="op">.</span><span class="at">seg</span><span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"terr"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"method"</span><span class="op">,</span> <span class="dt">marker</span><span class="op">:</span> <span class="st">"circle"</span>})<span class="op">,</span></span>
-<span id="cb7-635"><a href="#cb7-635" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>(vo<span class="op">.</span><span class="at">seg</span><span class="op">,</span> Plot<span class="op">.</span><span class="fu">selectLast</span>({<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"terr"</span><span class="op">,</span> <span class="dt">z</span><span class="op">:</span> <span class="st">"method"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> <span class="st">"method"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"method"</span><span class="op">,</span> <span class="dt">textAnchor</span><span class="op">:</span> <span class="st">"start"</span><span class="op">,</span> <span class="dt">dx</span><span class="op">:</span> <span class="dv">6</span>}))<span class="op">,</span></span>
-<span id="cb7-636"><a href="#cb7-636" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">tip</span>(vo<span class="op">.</span><span class="at">seg</span><span class="op">,</span> Plot<span class="op">.</span><span class="fu">pointer</span>({<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"terr"</span><span class="op">,</span> <span class="dt">title</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>d<span class="op">.</span><span class="at">method</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span>d<span class="op">.</span><span class="at">terr</span><span class="sc">}</span><span class="vs"> % over </span><span class="sc">${</span>d<span class="op">.</span><span class="at">L</span><span class="sc">}</span><span class="vs"> m`</span>}))</span>
-<span id="cb7-637"><a href="#cb7-637" aria-hidden="true" tabindex="-1"></a>  ]</span>
-<span id="cb7-638"><a href="#cb7-638" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb27" data-startfrom="1031" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 1030;"><span id="cb27-1031"><a href="#cb27-1031" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb27-1032"><a href="#cb27-1032" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">680</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">260</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">50</span><span class="op">,</span></span>
+<span id="cb27-1033"><a href="#cb27-1033" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marginRight</span><span class="op">:</span> <span class="dv">190</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"segment length (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"translation error (%)"</span><span class="op">,</span> <span class="dt">zero</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb27-1034"><a href="#cb27-1034" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="st">"KITTI 00 segment error against segment length, all segments."</span><span class="op">,</span></span>
+<span id="cb27-1035"><a href="#cb27-1035" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb27-1036"><a href="#cb27-1036" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(vo<span class="op">.</span><span class="at">seg</span><span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"terr"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"method"</span><span class="op">,</span> <span class="dt">marker</span><span class="op">:</span> <span class="st">"circle"</span>})<span class="op">,</span></span>
+<span id="cb27-1037"><a href="#cb27-1037" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>(vo<span class="op">.</span><span class="at">seg</span><span class="op">,</span> Plot<span class="op">.</span><span class="fu">selectLast</span>({<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"terr"</span><span class="op">,</span> <span class="dt">z</span><span class="op">:</span> <span class="st">"method"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> <span class="st">"method"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"method"</span><span class="op">,</span> <span class="dt">textAnchor</span><span class="op">:</span> <span class="st">"start"</span><span class="op">,</span> <span class="dt">dx</span><span class="op">:</span> <span class="dv">6</span>}))<span class="op">,</span></span>
+<span id="cb27-1038"><a href="#cb27-1038" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">tip</span>(vo<span class="op">.</span><span class="at">seg</span><span class="op">,</span> Plot<span class="op">.</span><span class="fu">pointer</span>({<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"terr"</span><span class="op">,</span> <span class="dt">title</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>d<span class="op">.</span><span class="at">method</span><span class="sc">}</span><span class="vs">: </span><span class="sc">${</span>d<span class="op">.</span><span class="at">terr</span><span class="sc">}</span><span class="vs"> % over </span><span class="sc">${</span>d<span class="op">.</span><span class="at">L</span><span class="sc">}</span><span class="vs"> m`</span>}))</span>
+<span id="cb27-1039"><a href="#cb27-1039" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb27-1040"><a href="#cb27-1040" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div id="ojs-cell-3" data-nodetype="expression">
 
@@ -1508,7 +1956,7 @@ Table&nbsp;10.4: Checks of <code>validate.py</code>, written before the first ru
 </div>
 </figure>
 </div>
-<p>V3 failed because the devkit’s output file rounds what it computed, a finding about the devkit, and D1 and S2 failed in the smoke run because its 300 frames hold no answer to them. <a href="#sec-vo-disagree" class="quarto-xref"><span>Section 10.6</span></a> gives the test behind each.</p>
+<p>V3 failed because the devkit’s output file rounds what it computed, a finding about the devkit, and D1 and S2 failed in the smoke run because its 300 frames hold no answer to them. <a href="#sec-vo-disagree" class="quarto-xref"><span>Section 10.7</span></a> gives the test behind each.</p>
 </section>
 <section id="your-turn-exercise.py" class="level3">
 <h3 class="anchored" data-anchor-id="your-turn-exercise.py">Your turn: <code>exercise.py</code></h3>
@@ -1518,8 +1966,8 @@ python chapters/10-visual-odometry/exercise.py --reference  # slamkit's, prints 
 <p>The book’s numbers are 83 keyframes, 0 lost frames, 17 segments with a mean translation error of 1.079 % and a rotation error of 1.0253°/100 m, and a median one-frame RPE of 33.01 mm. A correct refinement agrees to within 0.05 points; a keyframe count that differs by more than two means the rule’s order is different (the 50-inlier test comes before the ratio). If the keyframes agree and the error does not, look at the Huber weight: it multiplies both rows of a point.</p>
 </section>
 </section>
-<section id="exercises" class="level2" data-number="10.8">
-<h2 data-number="10.8" class="anchored" data-anchor-id="exercises"><span class="header-section-number">10.8</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="10.9">
+<h2 data-number="10.9" class="anchored" data-anchor-id="exercises"><span class="header-section-number">10.9</span> Exercises</h2>
 <ol type="1">
 <li>Predict from <a href="#eq-vo-stereo-depth" class="quarto-xref">Equation&nbsp;<span>10.1</span></a> the depth sigma of a KITTI point at 40 m and at 100 m for 0.2 px disparity noise. Then take frame 1000’s stereo matches and the Velodyne (check V1’s code): does the spread of the depth ratio in those two depth bands match your prediction?</li>
 <li>Predict, before looking at <a href="#tbl-vo-keyframes" class="quarto-xref">Table&nbsp;<span>10.1</span></a>, whether the frame-to-frame configuration has a smaller or larger one-frame RPE than the course’s configuration. Why can its segment error still be larger?</li>
@@ -1529,8 +1977,8 @@ python chapters/10-visual-odometry/exercise.py --reference  # slamkit's, prints 
 <li>On EuRoC, set <code>row_offset=0.0</code> and count the stereo matches on the first frame. What does the count say about trusting a dataset’s calibration?</li>
 </ol>
 </section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="10.9">
-<h2 data-number="10.9" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">10.9</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="10.10">
+<h2 data-number="10.10" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">10.10</span> Where this stops</h2>
 <p>The assumption that breaks first is that a map point, once made, is right. The course never moves a point or a keyframe after creating it, so each new point’s depth error enters the scale and the heading of every later frame, which is the drift of <a href="#tbl-vo-keyframes" class="quarto-xref">Table&nbsp;<span>10.1</span></a> and the shrinking scale of <a href="#fig-vo-mono-scale" class="quarto-xref">Figure&nbsp;<span>10.3</span></a>. Chapter 12 re-estimates points and keyframe poses together over a window of keyframes, and on the same held-out segments that local bundle adjustment closes 59 % of the gap between this chapter’s odometry and ORB-SLAM3 (<a href="../12-bundle-adjustment/index.html#sec-ba-local" class="quarto-xref"><span>Section 12.8</span></a>). The closest source read for this chapter is Gao and Zhang’s stereo odometry practice, which builds an optical-flow front end with a sliding-window bundle adjustment on KITTI <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[82, p. 315]</a></span> and reports a snapshot and about 16 ms per frame that is not a keyframe <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[82, p. 326]</a></span>; this chapter scores its odometry with the devkit’s segment error over all of KITTI 00 against ORB-SLAM3, and measures what the keyframe rule, the size of the map and the depth limit each change.</p>
 
 

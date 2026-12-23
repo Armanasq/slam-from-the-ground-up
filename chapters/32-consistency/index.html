@@ -767,10 +767,11 @@ window.Quarto = {
   <li><a href="#sec-consistency-fix" id="toc-sec-consistency-fix" class="nav-link" data-scroll-target="#sec-consistency-fix"><span class="header-section-number">32.6</span> Inflate, tune or fix</a></li>
   <li><a href="#sec-consistency-sim" id="toc-sec-consistency-sim" class="nav-link" data-scroll-target="#sec-consistency-sim"><span class="header-section-number">32.7</span> NEES of the MSCKF on the simulator</a></li>
   <li><a href="#sec-consistency-euroc" id="toc-sec-consistency-euroc" class="nav-link" data-scroll-target="#sec-consistency-euroc"><span class="header-section-number">32.8</span> NEES on EuRoC V2_01</a></li>
-  <li><a href="#sec-consistency-disagree" id="toc-sec-consistency-disagree" class="nav-link" data-scroll-target="#sec-consistency-disagree"><span class="header-section-number">32.9</span> When your numbers disagree</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">32.10</span> Where this stops</a></li>
-  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">32.11</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">32.12</span> Exercises</a></li>
+  <li><a href="#sec-consistency-write" id="toc-sec-consistency-write" class="nav-link" data-scroll-target="#sec-consistency-write"><span class="header-section-number">32.9</span> Write it yourself</a></li>
+  <li><a href="#sec-consistency-disagree" id="toc-sec-consistency-disagree" class="nav-link" data-scroll-target="#sec-consistency-disagree"><span class="header-section-number">32.10</span> When your numbers disagree</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">32.11</span> Where this stops</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">32.12</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">32.13</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/32-consistency/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/32-consistency/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -812,7 +813,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Status of this chapter’s lab: open failed checks: E2. E2 fails: the filter’s velocity covariance on EuRoC is overconfident (<a href="#sec-consistency-disagree" class="quarto-xref"><span>Section 32.9</span></a> and <code>ledger.md</code>).</p>
+<p>Status of this chapter’s lab: open failed checks: E2. E2 fails: the filter’s velocity covariance on EuRoC is overconfident (<a href="#sec-consistency-disagree" class="quarto-xref"><span>Section 32.10</span></a> and <code>ledger.md</code>).</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -942,24 +943,24 @@ Table&nbsp;32.1: What each test can see at 80 % power. <span class="math inline"
 <td>32 runs</td>
 <td>6</td>
 <td>[4.86, 7.26]</td>
-<td><p>1.32</p></td>
-<td><p>0.75</p></td>
+<td>1.32</td>
+<td>0.75</td>
 </tr>
 <tr class="even">
 <td>simulator, velocity</td>
 <td>32 runs</td>
 <td>3</td>
 <td>[2.21, 3.91]</td>
-<td><p>1.48</p></td>
-<td><p>0.66</p></td>
+<td>1.48</td>
+<td>0.66</td>
 </tr>
 <tr class="odd">
 <td>EuRoC V2_01, velocity</td>
 <td>23 samples 5 s apart</td>
 <td>3</td>
 <td>[2.08, 4.08]</td>
-<td><p>1.59</p></td>
-<td><p>0.61</p></td>
+<td>1.59</td>
+<td>0.61</td>
 </tr>
 </tbody>
 </table>
@@ -1206,19 +1207,19 @@ Table&nbsp;32.2: Mean NEES of the FEJ MSCKF over 32 simulated runs of 30 s, with
 <tbody>
 <tr class="odd">
 <td>pose NEES, last frame (6 dof)</td>
-<td><p>95.30</p></td>
-<td><p>16.46</p></td>
-<td><p>6.61</p></td>
-<td><p>3.49</p></td>
-<td><p>1.93</p></td>
+<td>95.30</td>
+<td>16.46</td>
+<td>6.61</td>
+<td>3.49</td>
+<td>1.93</td>
 </tr>
 <tr class="even">
 <td>velocity NEES, last frame (3 dof)</td>
-<td><p>37.66</p></td>
-<td><p>5.60</p></td>
-<td><p>3.20</p></td>
-<td><p>1.48</p></td>
-<td><p>0.80</p></td>
+<td>37.66</td>
+<td>5.60</td>
+<td>3.20</td>
+<td>1.48</td>
+<td>0.80</td>
 </tr>
 </tbody>
 </table>
@@ -1256,7 +1257,7 @@ Figure&nbsp;32.3: Velocity NEES of the FEJ MSCKF on EuRoC V2_01. Left: every fra
 </figure>
 </div>
 <p>The mean NEES of the samples is 139.27, against a band of [2.08, 4.08] (E2 fails). The velocity covariance is overconfident by a factor of about 46 in variance: the median standard deviation the filter reports is 3.7 mm/s per axis, and the error RMS is 32.2 mm/s. Per axis the errors are 16.3, 28.0, 45.3 mm/s against standard deviations of 3.8, 4.0, 2.6 mm/s, and the vertical axis carries most of the excess (NEES per axis 14.47, 20.11 and 95.53 against 1).</p>
-<p><a href="#sec-consistency-disagree" class="quarto-xref"><span>Section 32.9</span></a> gives the tests that located the cause. In short: not the pairing, not a clock offset, and only partly the reference, whose own velocity disagrees with the derivative of its own positions by 4.2, 3.2, 2.8 mm/s RMS per axis. What is left is the filter’s own model of its sensors.</p>
+<p><a href="#sec-consistency-disagree" class="quarto-xref"><span>Section 32.10</span></a> gives the tests that located the cause. In short: not the pairing, not a clock offset, and only partly the reference, whose own velocity disagrees with the derivative of its own positions by 4.2, 3.2, 2.8 mm/s RMS per axis. What is left is the filter’s own model of its sensors.</p>
 <p>Two post hoc runs of the whole sequence, which no check reads, each make one part of that model ten times looser. With both bias random walks looser the mean NEES at the same samples is 8.24, the velocity error 16.4 mm/s and the ATE 55.8 mm. With only the accelerometer’s white noise looser they are 2.89, 12.6 mm/s and 46.4 mm. One number in the noise model accounts for most of the overconfidence and for most of the position error too.</p>
 <p>The number comes from <code>sensor.yaml</code>, and it describes the chip. In flight the accelerometer misses the velocity increments of the ground truth by three to eight times what that density allows, over half a second to a second. A fixed bias, a scale error, a misalignment or a time shift does not explain it on data they were not fitted to. Vibration of the airframe is the likely source, but nothing here shows it. A filter that is told the IMU is better than it is trusts its own prediction, discounts the images that would correct it, and even rejects good ones at the gate. So a wrong covariance does not stay in the covariance: it makes the estimate worse.</p>
 <p>Loosening a noise until a test passes on the same flight proves little (<a href="#sec-consistency-fix" class="quarto-xref"><span>Section 32.6</span></a>). So the factor of ten was fixed before its first run and then tried elsewhere, and on V1_03, a flight kept aside, the result was predicted first: the mean NEES fell from 85 to 6.5 and the ATE from 76 to 68 mm (<code>docs/plan/2026-12-22-msckf-diagnosis.md</code>). On V2_01 the looser filter even lands inside E2’s band. That does not make ten the right density. It is a round number that shows where the model is short, and on V2_02, MH_03 and V1_03 the same filter is still overconfident, by a factor of 1.3 to 2 in variance. E2 stays failed, because it judges the filter with the noise it was given.</p>
@@ -1265,8 +1266,499 @@ Figure&nbsp;32.3: Velocity NEES of the FEJ MSCKF on EuRoC V2_01. Left: every fra
 <div class="csl-left-margin">[11] </div><div class="csl-right-inline">A. Asgharpoor, <span>‘Covariance consistency of visual-inertial filters’</span>. <a href="https://github.com/Armanasq/vi-filter-consistency" class="uri">https://github.com/Armanasq/vi-filter-consistency</a>, 2026.</div>
 </div></div><p>The legged robot of <a href="#sec-consistency-claim" class="quarto-xref"><span>Section 32.1</span></a> and this filter fail in opposite directions on the same quantity, a 3-dimensional velocity, by a factor of 2 to 3 one way and about 46 the other. Neither number generalises beyond its filter, its noise model and its data; both were detectable with the samples at hand, which is what <a href="#tbl-cons-mde" class="quarto-xref">Table&nbsp;<span>32.1</span></a> was computed to know before either was looked at.</p>
 </section>
-<section id="sec-consistency-disagree" class="level2" data-number="32.9">
-<h2 data-number="32.9" class="anchored" data-anchor-id="sec-consistency-disagree"><span class="header-section-number">32.9</span> When your numbers disagree</h2>
+<section id="sec-consistency-write" class="level2" data-number="32.9">
+<h2 data-number="32.9" class="anchored" data-anchor-id="sec-consistency-write"><span class="header-section-number">32.9</span> Write it yourself</h2>
+<p>You write a consistency test, then an EKF-SLAM that fails it, then the repair. The filter runs in 200 simulated worlds at once, so every array has the world as its first axis. The robot drives a circle of 2 m among five landmarks that it always sees. Its start is uncertain by 5° in heading, and no sensor can ever reduce that number: range and bearing are measured from the robot, so they say nothing about how the whole world is turned.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 32 from scratch: a consistency test and what it can detect, then</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co">an EKF-SLAM that learns its heading from nothing, and the repair.</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co">Run it: python scratch.py"""</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> chi2</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>PRIOR <span class="op">=</span> np.array([<span class="fl">0.2</span>, <span class="fl">0.2</span>, np.radians(<span class="dv">5</span>)])  <span class="co"># start: x, y (m), heading</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>ODOMETRY <span class="op">=</span> np.array([<span class="fl">0.05</span>, <span class="fl">0.05</span>, np.radians(<span class="dv">1</span>)])  <span class="co"># per step</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>SENSOR <span class="op">=</span> np.array([<span class="fl">0.1</span>, np.radians(<span class="dv">1</span>)])  <span class="co"># range (m), bearing</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>STEP <span class="op">=</span> np.array([<span class="fl">0.5</span>, <span class="dv">0</span>, <span class="fl">0.25</span>])  <span class="co"># drives a circle of 2 m radius</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>MARKS <span class="op">=</span> np.array([[<span class="fl">6.0</span>, <span class="dv">1</span>], [<span class="dv">2</span>, <span class="dv">7</span>], [<span class="op">-</span><span class="dv">5</span>, <span class="dv">4</span>], [<span class="op">-</span><span class="dv">3</span>, <span class="op">-</span><span class="dv">5</span>], [<span class="dv">4</span>, <span class="op">-</span><span class="dv">4</span>]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-the-test-and-what-it-can-see" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-the-test-and-what-it-can-see">Step 1: the test, and what it can see</h3>
+<p>Write <code>nees(E, P)</code> for <code>n</code> errors at once, <code>band(n, d)</code> from <a href="#eq-cons-band" class="quarto-xref">Equation&nbsp;<span>32.2</span></a> and <code>detectable(n, d)</code> from <a href="#eq-cons-mde" class="quarto-xref">Equation&nbsp;<span>32.3</span></a>. The numbers of <a href="#sec-consistency-hand" class="quarto-xref"><span>Section 32.2</span></a> are the first test, with the closed-form distribution as judge of the band. The second one draws 100,000 experiments and counts how often they leave the band:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_nees_and_band_by_hand():</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> np.array([[[<span class="fl">0.04</span>, <span class="fl">0.02</span>], [<span class="fl">0.02</span>, <span class="fl">0.09</span>]]])</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> np.array([[<span class="fl">0.3</span>, <span class="op">-</span><span class="fl">0.15</span>], [<span class="op">-</span><span class="fl">0.1</span>, <span class="op">-</span><span class="fl">0.2</span>], [<span class="fl">0.1</span>, <span class="fl">0.1</span>]])</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(nees(E, P), [<span class="fl">3.375</span>, <span class="fl">0.53125</span>, <span class="fl">0.28125</span>])</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> <span class="dv">3</span> <span class="op">*</span> band(<span class="dv">3</span>, <span class="dv">2</span>)  <span class="co"># chi-square with 6 degrees, in closed form</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    F <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> np.exp(<span class="op">-</span>x <span class="op">/</span> <span class="dv">2</span>) <span class="op">*</span> (<span class="dv">1</span> <span class="op">+</span> x <span class="op">/</span> <span class="dv">2</span> <span class="op">+</span> x<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> <span class="dv">8</span>)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(F, [<span class="fl">0.025</span>, <span class="fl">0.975</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_detectable_by_drawing():</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> factor <span class="kw">in</span> detectable(<span class="dv">8</span>, <span class="dv">3</span>):</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>        draws <span class="op">=</span> factor <span class="op">*</span> rng.chisquare(<span class="dv">3</span>, (<span class="dv">100000</span>, <span class="dv">8</span>)).mean(<span class="dv">1</span>)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>        lo, hi <span class="op">=</span> band(<span class="dv">8</span>, <span class="dv">3</span>)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">abs</span>(np.mean((draws <span class="op">&lt;</span> lo) <span class="op">|</span> (draws <span class="op">&gt;</span> hi)) <span class="op">-</span> <span class="fl">0.8</span>) <span class="op">&lt;</span> <span class="fl">0.006</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> nees(E, P):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Squared length of errors E (n, d) under covariances P (n, d, d)."""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (E <span class="op">*</span> np.linalg.solve(P, E[..., <span class="va">None</span>])[..., <span class="dv">0</span>]).<span class="bu">sum</span>(<span class="op">-</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> band(n, d, p<span class="op">=</span><span class="fl">0.95</span>):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Where the mean of n independent values lies with probability p."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> chi2.ppf([(<span class="dv">1</span> <span class="op">-</span> p) <span class="op">/</span> <span class="dv">2</span>, (<span class="dv">1</span> <span class="op">+</span> p) <span class="op">/</span> <span class="dv">2</span>], n <span class="op">*</span> d) <span class="op">/</span> n</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> detectable(n, d, p<span class="op">=</span><span class="fl">0.95</span>, power<span class="op">=</span><span class="fl">0.8</span>):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The errors in variance that leave the band with this probability:</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">    true over reported at least the first, or at most the second."""</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    lo, hi <span class="op">=</span> chi2.ppf([(<span class="dv">1</span> <span class="op">-</span> p) <span class="op">/</span> <span class="dv">2</span>, (<span class="dv">1</span> <span class="op">+</span> p) <span class="op">/</span> <span class="dv">2</span>], n <span class="op">*</span> d)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> hi <span class="op">/</span> chi2.ppf(<span class="dv">1</span> <span class="op">-</span> power, n <span class="op">*</span> d), lo <span class="op">/</span> chi2.ppf(power, n <span class="op">*</span> d)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>solve(P, E[..., None])</code> avoids an inverse, and the added axis makes each error a column. The usual slip is in <code>band</code>: <span class="math inline">\(n\)</span> values of <span class="math inline">\(d\)</span> degrees of freedom add up to a <span class="math inline">\(\chi^2_{nd}\)</span>, and the mean is that divided by <span class="math inline">\(n\)</span>, not by <span class="math inline">\(nd\)</span>.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-the-models-with-the-place-of-the-derivative-as-an-argument" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-the-models-with-the-place-of-the-derivative-as-an-argument">Step 2: the models, with the place of the derivative as an argument</h3>
+<p>The models are <a href="../06-slam-2d/index.html#eq-slam2d-motion" class="quarto-xref">Equation&nbsp;<span>6.1</span></a> and <a href="../06-slam-2d/index.html#eq-slam2d-obs" class="quarto-xref">Equation&nbsp;<span>6.2</span></a>. One thing is new. A usual filter calculates a Jacobian where it calculates the prediction. Here the two must be separate, because the experiment is about where the Jacobian is taken. So <code>move_jacobians(a, b, size)</code> gets both ends of the motion. Its heading column is <span class="math inline">\((a_y - b_y,\ b_x - a_x)\)</span>, the motion turned by 90°.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_jacobians():</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    x, l <span class="op">=</span> np.array([[<span class="fl">0.3</span>, <span class="op">-</span><span class="fl">0.2</span>, <span class="fl">0.4</span>]]), MARKS[<span class="va">None</span>]</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    v, u <span class="op">=</span> np.c_[x, l.reshape(<span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>)], STEP[<span class="va">None</span>]</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> slope(f, v):</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> <span class="fl">1e-6</span> <span class="op">*</span> np.eye(v.size)</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> (f(v <span class="op">+</span> d) <span class="op">-</span> f(v <span class="op">-</span> d)).T <span class="op">/</span> <span class="fl">2e-6</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> observe_jacobian(x, l)[<span class="dv">0</span>]</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(H, slope(look, v), atol<span class="op">=</span><span class="fl">1e-8</span>)</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>    F, G <span class="op">=</span> move_jacobians(x, move(x, u), <span class="dv">3</span>)</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>    Fn <span class="op">=</span> slope(<span class="kw">lambda</span> x: move(x, np.tile(u, (<span class="dv">3</span>, <span class="dv">1</span>))), x)</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    Gn <span class="op">=</span> slope(<span class="kw">lambda</span> u: move(np.tile(x, (<span class="dv">3</span>, <span class="dv">1</span>)), u), u)</span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(F[<span class="dv">0</span>], Fn, atol<span class="op">=</span><span class="fl">1e-8</span>)</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(G[<span class="dv">0</span>], Gn, atol<span class="op">=</span><span class="fl">1e-8</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> wrap(a):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (a <span class="op">+</span> np.pi) <span class="op">%</span> (<span class="dv">2</span> <span class="op">*</span> np.pi) <span class="op">-</span> np.pi</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> move(x, u):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Poses x (n, 3) followed by odometry u (n, 3)."""</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(x[:, <span class="dv">2</span>]), np.sin(x[:, <span class="dv">2</span>])</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    dx, dy <span class="op">=</span> c <span class="op">*</span> u[:, <span class="dv">0</span>] <span class="op">-</span> s <span class="op">*</span> u[:, <span class="dv">1</span>], s <span class="op">*</span> u[:, <span class="dv">0</span>] <span class="op">+</span> c <span class="op">*</span> u[:, <span class="dv">1</span>]</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.c_[x[:, <span class="dv">0</span>] <span class="op">+</span> dx, x[:, <span class="dv">1</span>] <span class="op">+</span> dy, wrap(x[:, <span class="dv">2</span>] <span class="op">+</span> u[:, <span class="dv">2</span>])]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> move_jacobians(a, b, size):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Derivatives of the move from a to b in the state and in u."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    F <span class="op">=</span> np.tile(np.eye(size), (<span class="bu">len</span>(a), <span class="dv">1</span>, <span class="dv">1</span>))</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    F[:, <span class="dv">0</span>, <span class="dv">2</span>], F[:, <span class="dv">1</span>, <span class="dv">2</span>] <span class="op">=</span> a[:, <span class="dv">1</span>] <span class="op">-</span> b[:, <span class="dv">1</span>], b[:, <span class="dv">0</span>] <span class="op">-</span> a[:, <span class="dv">0</span>]</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    G <span class="op">=</span> np.zeros((<span class="bu">len</span>(a), size, <span class="dv">3</span>))</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(a[:, <span class="dv">2</span>]), np.sin(a[:, <span class="dv">2</span>])</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    G[:, <span class="dv">0</span>, <span class="dv">0</span>], G[:, <span class="dv">0</span>, <span class="dv">1</span>], G[:, <span class="dv">1</span>, <span class="dv">0</span>], G[:, <span class="dv">1</span>, <span class="dv">1</span>] <span class="op">=</span> c, <span class="op">-</span>s, s, c</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    G[:, <span class="dv">2</span>, <span class="dv">2</span>] <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> F, G</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> observe(x, l):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Ranges and bearings (n, 2 m) of landmarks l (n, m, 2)."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> l <span class="op">-</span> x[:, <span class="va">None</span>, :<span class="dv">2</span>]</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    bearing <span class="op">=</span> wrap(np.arctan2(d[..., <span class="dv">1</span>], d[..., <span class="dv">0</span>]) <span class="op">-</span> x[:, <span class="dv">2</span>:])</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.stack([np.hypot(<span class="op">*</span>d.T).T, bearing], <span class="op">-</span><span class="dv">1</span>).reshape(<span class="bu">len</span>(x), <span class="op">-</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> look(state):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The same from whole states: a pose, then the landmarks."""</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="bu">len</span>(state)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> observe(state[:, :<span class="dv">3</span>], state[:, <span class="dv">3</span>:].reshape(n, <span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> observe_jacobian(x, l):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n, 2 m, 3 + 2 m) derivatives in the pose and all landmarks."""</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    n, m, _ <span class="op">=</span> l.shape</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> np.zeros((n, <span class="dv">2</span> <span class="op">*</span> m, <span class="dv">3</span> <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> m))</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(m):</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>        dx, dy <span class="op">=</span> (l[:, j] <span class="op">-</span> x[:, :<span class="dv">2</span>]).T</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> np.hypot(dx, dy)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>        D <span class="op">=</span> np.stack([dx <span class="op">/</span> r, dy <span class="op">/</span> r, <span class="op">-</span>dy <span class="op">/</span> r<span class="op">**</span><span class="dv">2</span>, dx <span class="op">/</span> r<span class="op">**</span><span class="dv">2</span>], <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>        D <span class="op">=</span> D.reshape(n, <span class="dv">2</span>, <span class="dv">2</span>)</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>        H[:, <span class="dv">2</span> <span class="op">*</span> j : <span class="dv">2</span> <span class="op">*</span> j <span class="op">+</span> <span class="dv">2</span>, :<span class="dv">2</span>] <span class="op">=</span> <span class="op">-</span>D</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>        H[:, <span class="dv">2</span> <span class="op">*</span> j : <span class="dv">2</span> <span class="op">*</span> j <span class="op">+</span> <span class="dv">2</span>, <span class="dv">3</span> <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> j : <span class="dv">5</span> <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> j] <span class="op">=</span> D</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>        H[:, <span class="dv">2</span> <span class="op">*</span> j <span class="op">+</span> <span class="dv">1</span>, <span class="dv">2</span>] <span class="op">=</span> <span class="op">-</span><span class="dv">1</span></span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> H</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The noise enters through <code>G</code> at the heading before the step. <code>observe</code> interleaves range and bearing, so <code>[:, ::2]</code> are the ranges and <code>[:, 1::2]</code> the bearings.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-the-filter-with-three-choices-of-linearisation-point" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-the-filter-with-three-choices-of-linearisation-point">Step 3: the filter, with three choices of linearisation point</h3>
+<p><code>slam(points)</code> is the EKF-SLAM of <a href="../06-slam-2d/index.html#sec-ekfslam" class="quarto-xref"><span>Section 6.2</span></a> with one switch. <code>"latest"</code> takes each Jacobian at the newest estimate, which is the standard filter. <code>"true"</code> takes it at the true state, which only a simulator can do. <code>"first"</code> takes it at the first estimate each quantity ever had: the predicted pose, before its update, and the landmark as it was placed.</p>
+<p>While it runs, stack <span class="math inline">\(H_k F_k \cdots F_1\)</span> for the first world. This is the observability matrix of <a href="../20-visual-inertial/index.html#eq-obs-matrix" class="quarto-xref">Equation&nbsp;<span>20.9</span></a>. A direction it maps to zero is one no measurement can see. In the plane there are three: two shifts of everything, and one turn.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_directions_nobody_sees():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    shift, turn <span class="op">=</span> np.zeros((<span class="dv">2</span>, <span class="dv">3</span> <span class="op">+</span> MARKS.size)), np.zeros(<span class="dv">3</span> <span class="op">+</span> MARKS.size)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    shift[<span class="dv">0</span>, <span class="dv">0</span>] <span class="op">=</span> shift[<span class="dv">0</span>, <span class="dv">3</span>::<span class="dv">2</span>] <span class="op">=</span> shift[<span class="dv">1</span>, <span class="dv">1</span>] <span class="op">=</span> shift[<span class="dv">1</span>, <span class="dv">4</span>::<span class="dv">2</span>] <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    turn[<span class="dv">2</span>], turn[<span class="dv">3</span>::<span class="dv">2</span>], turn[<span class="dv">4</span>::<span class="dv">2</span>] <span class="op">=</span> <span class="dv">1</span>, <span class="op">-</span>MARKS[:, <span class="dv">1</span>], MARKS[:, <span class="dv">0</span>]</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> points, free <span class="kw">in</span> [(<span class="st">"true"</span>, <span class="dv">3</span>), (<span class="st">"latest"</span>, <span class="dv">2</span>), (<span class="st">"first"</span>, <span class="dv">3</span>)]:</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>        M <span class="op">=</span> slam(points, <span class="dv">1</span>, <span class="dv">20</span>, noise<span class="op">=</span><span class="fl">1e-5</span>)[<span class="dv">4</span>]</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(M <span class="op">@</span> np.c_[shift.T, turn], <span class="dv">0</span>, atol<span class="op">=</span><span class="fl">1e-3</span>)</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> np.linalg.svd(slam(points, <span class="dv">1</span>, <span class="dv">20</span>)[<span class="dv">4</span>], compute_uv<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> np.<span class="bu">sum</span>(s <span class="op">&lt;</span> <span class="fl">1e-12</span> <span class="op">*</span> s[<span class="dv">0</span>]) <span class="op">==</span> free</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The second test uses a twentieth of the noise. The models are then nearly linear, theory says that every version must be consistent, and the joint NEES of all 13 numbers checks every line that touches <code>P</code>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_small_noise_is_consistent():</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># with a twentieth of the noise the models are straight lines</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> points <span class="kw">in</span> (<span class="st">"latest"</span>, <span class="st">"first"</span>, <span class="st">"true"</span>):</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>        truth, mu, P, <span class="op">*</span>_ <span class="op">=</span> slam(points, <span class="dv">400</span>, <span class="dv">20</span>, noise<span class="op">=</span><span class="fl">0.05</span>)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>        lo, hi <span class="op">=</span> band(<span class="dv">400</span>, truth.shape[<span class="dv">1</span>], <span class="fl">0.999</span>)</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> lo <span class="op">&lt;</span> nees(mu <span class="op">-</span> truth, P).mean() <span class="op">&lt;</span> hi</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>        <span class="co"># no sensor here measures the heading of the whole world</span></span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> np.<span class="bu">all</span>(P[:, <span class="dv">2</span>, <span class="dv">2</span>] <span class="op">&gt;</span> (<span class="fl">0.05</span> <span class="op">*</span> PRIOR[<span class="dv">2</span>]) <span class="op">**</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> start(x, l, z, P0, R):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Covariance of pose and landmarks after the first look z: each</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="co">    landmark is solved for, l = H_l^-1 (z - H_x x)."""</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> observe_jacobian(x, l)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> <span class="op">-</span>np.linalg.solve(H[:, :, <span class="dv">3</span>:], H[:, :, :<span class="dv">3</span>])</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    B <span class="op">=</span> np.linalg.inv(H[:, :, <span class="dv">3</span>:])</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    AT, BT <span class="op">=</span> A.swapaxes(<span class="dv">1</span>, <span class="dv">2</span>), B.swapaxes(<span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> np.empty((<span class="bu">len</span>(x), H.shape[<span class="dv">2</span>], H.shape[<span class="dv">2</span>]))</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    P[:, :<span class="dv">3</span>, :<span class="dv">3</span>], P[:, <span class="dv">3</span>:, :<span class="dv">3</span>], P[:, :<span class="dv">3</span>, <span class="dv">3</span>:] <span class="op">=</span> P0, A <span class="op">@</span> P0, P0 <span class="op">@</span> AT</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    P[:, <span class="dv">3</span>:, <span class="dv">3</span>:] <span class="op">=</span> A <span class="op">@</span> P0 <span class="op">@</span> AT <span class="op">+</span> B <span class="op">@</span> R <span class="op">@</span> BT</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> P</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> slam(points, runs<span class="op">=</span><span class="dv">200</span>, steps<span class="op">=</span><span class="dv">100</span>, seed<span class="op">=</span><span class="dv">0</span>, noise<span class="op">=</span><span class="fl">1.0</span>, uses<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""EKF-SLAM in `runs` worlds at once, all landmarks always in sight.</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co">    points: where the derivatives are taken, "latest", "first" or "true".</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="co">    uses: how often each measurement is used. Returns the true states, the</span></span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a><span class="co">    estimates, P, the last H, the observability matrix of the first world,</span></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a><span class="co">    and the mean NIS of each use."""</span></span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    n, size <span class="op">=</span> runs, <span class="dv">3</span> <span class="op">+</span> MARKS.size</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>    P0, Q <span class="op">=</span> (np.diag((noise <span class="op">*</span> s) <span class="op">**</span> <span class="dv">2</span>) <span class="cf">for</span> s <span class="kw">in</span> (PRIOR, ODOMETRY))</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> noise <span class="op">*</span> np.tile(SENSOR, <span class="bu">len</span>(MARKS))</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> np.diag(s<span class="op">**</span><span class="dv">2</span>)</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>    marks <span class="op">=</span> np.tile(MARKS, (n, <span class="dv">1</span>, <span class="dv">1</span>))</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> noise <span class="op">*</span> PRIOR <span class="op">*</span> rng.normal(size<span class="op">=</span>(n, <span class="dv">3</span>))</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> observe(x, marks) <span class="op">+</span> s <span class="op">*</span> rng.normal(size<span class="op">=</span>(n, <span class="bu">len</span>(s)))</span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>    mu <span class="op">=</span> np.zeros((n, size))</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>    r, b <span class="op">=</span> z[:, ::<span class="dv">2</span>], z[:, <span class="dv">1</span>::<span class="dv">2</span>]</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>    first <span class="op">=</span> np.stack([r <span class="op">*</span> np.cos(b), r <span class="op">*</span> np.sin(b)], <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>    mu[:, <span class="dv">3</span>:] <span class="op">=</span> first.reshape(n, <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>    at <span class="op">=</span> (x, marks) <span class="cf">if</span> points <span class="op">==</span> <span class="st">"true"</span> <span class="cf">else</span> (mu[:, :<span class="dv">3</span>], first)</span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> start(<span class="op">*</span>at, z, P0, R)</span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a>    before, Phi, M, nis <span class="op">=</span> mu[:, :<span class="dv">3</span>].copy(), np.eye(size), [], []</span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(steps):</span>
+<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a>        u <span class="op">=</span> STEP <span class="op">+</span> noise <span class="op">*</span> ODOMETRY <span class="op">*</span> rng.normal(size<span class="op">=</span>(n, <span class="dv">3</span>))</span>
+<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a>        x_old, x <span class="op">=</span> x, move(x, np.tile(STEP, (n, <span class="dv">1</span>)))</span>
+<span id="cb23-25"><a href="#cb23-25" aria-hidden="true" tabindex="-1"></a>        old <span class="op">=</span> mu[:, :<span class="dv">3</span>].copy()</span>
+<span id="cb23-26"><a href="#cb23-26" aria-hidden="true" tabindex="-1"></a>        mu[:, :<span class="dv">3</span>] <span class="op">=</span> move(old, u)</span>
+<span id="cb23-27"><a href="#cb23-27" aria-hidden="true" tabindex="-1"></a>        new <span class="op">=</span> mu[:, :<span class="dv">3</span>].copy()</span>
+<span id="cb23-28"><a href="#cb23-28" aria-hidden="true" tabindex="-1"></a>        a, b <span class="op">=</span> {<span class="st">"true"</span>: (x_old, x), <span class="st">"latest"</span>: (old, new),</span>
+<span id="cb23-29"><a href="#cb23-29" aria-hidden="true" tabindex="-1"></a>                <span class="st">"first"</span>: (before, new)}[points]</span>
+<span id="cb23-30"><a href="#cb23-30" aria-hidden="true" tabindex="-1"></a>        before <span class="op">=</span> new</span>
+<span id="cb23-31"><a href="#cb23-31" aria-hidden="true" tabindex="-1"></a>        F, G <span class="op">=</span> move_jacobians(a, b, size)</span>
+<span id="cb23-32"><a href="#cb23-32" aria-hidden="true" tabindex="-1"></a>        P <span class="op">=</span> F <span class="op">@</span> P <span class="op">@</span> F.swapaxes(<span class="dv">1</span>, <span class="dv">2</span>) <span class="op">+</span> G <span class="op">@</span> Q <span class="op">@</span> G.swapaxes(<span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb23-33"><a href="#cb23-33" aria-hidden="true" tabindex="-1"></a>        z <span class="op">=</span> observe(x, marks) <span class="op">+</span> s <span class="op">*</span> rng.normal(size<span class="op">=</span>(n, <span class="bu">len</span>(s)))</span>
+<span id="cb23-34"><a href="#cb23-34" aria-hidden="true" tabindex="-1"></a>        l <span class="op">=</span> {<span class="st">"true"</span>: marks, <span class="st">"latest"</span>: mu[:, <span class="dv">3</span>:].reshape(n, <span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>),</span>
+<span id="cb23-35"><a href="#cb23-35" aria-hidden="true" tabindex="-1"></a>             <span class="st">"first"</span>: first}[points]</span>
+<span id="cb23-36"><a href="#cb23-36" aria-hidden="true" tabindex="-1"></a>        H <span class="op">=</span> observe_jacobian(b, l)</span>
+<span id="cb23-37"><a href="#cb23-37" aria-hidden="true" tabindex="-1"></a>        HT <span class="op">=</span> H.swapaxes(<span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb23-38"><a href="#cb23-38" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(uses):</span>
+<span id="cb23-39"><a href="#cb23-39" aria-hidden="true" tabindex="-1"></a>            nu <span class="op">=</span> z <span class="op">-</span> look(mu)</span>
+<span id="cb23-40"><a href="#cb23-40" aria-hidden="true" tabindex="-1"></a>            nu[:, <span class="dv">1</span>::<span class="dv">2</span>] <span class="op">=</span> wrap(nu[:, <span class="dv">1</span>::<span class="dv">2</span>])</span>
+<span id="cb23-41"><a href="#cb23-41" aria-hidden="true" tabindex="-1"></a>            nis.append(nees(nu, H <span class="op">@</span> P <span class="op">@</span> HT <span class="op">+</span> R).mean())</span>
+<span id="cb23-42"><a href="#cb23-42" aria-hidden="true" tabindex="-1"></a>            K <span class="op">=</span> np.linalg.solve(H <span class="op">@</span> P <span class="op">@</span> HT <span class="op">+</span> R, H <span class="op">@</span> P).swapaxes(<span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb23-43"><a href="#cb23-43" aria-hidden="true" tabindex="-1"></a>            mu <span class="op">=</span> mu <span class="op">+</span> (K <span class="op">@</span> nu[..., <span class="va">None</span>])[..., <span class="dv">0</span>]</span>
+<span id="cb23-44"><a href="#cb23-44" aria-hidden="true" tabindex="-1"></a>            P <span class="op">=</span> P <span class="op">-</span> K <span class="op">@</span> H <span class="op">@</span> P</span>
+<span id="cb23-45"><a href="#cb23-45" aria-hidden="true" tabindex="-1"></a>            P <span class="op">=</span> (P <span class="op">+</span> P.swapaxes(<span class="dv">1</span>, <span class="dv">2</span>)) <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb23-46"><a href="#cb23-46" aria-hidden="true" tabindex="-1"></a>        mu[:, <span class="dv">2</span>] <span class="op">=</span> wrap(mu[:, <span class="dv">2</span>])</span>
+<span id="cb23-47"><a href="#cb23-47" aria-hidden="true" tabindex="-1"></a>        Phi <span class="op">=</span> F[<span class="dv">0</span>] <span class="op">@</span> Phi</span>
+<span id="cb23-48"><a href="#cb23-48" aria-hidden="true" tabindex="-1"></a>        M.append(H[<span class="dv">0</span>] <span class="op">@</span> Phi)</span>
+<span id="cb23-49"><a href="#cb23-49" aria-hidden="true" tabindex="-1"></a>    nis <span class="op">=</span> np.reshape(nis, (steps, uses)).mean(<span class="dv">0</span>)</span>
+<span id="cb23-50"><a href="#cb23-50" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.c_[x, marks.reshape(n, <span class="op">-</span><span class="dv">1</span>)], mu, P, H, np.concatenate(M), nis</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>start</code> gives a new landmark the error of the pose it was seen from. With zeros in the off-diagonal blocks the small-noise test fails</li>
+<li>keep the <code>.copy()</code> after <code>mu[:, :3]</code>. A slice of a numpy array is a view, and the filter changes <code>mu</code> in place. We forgot the copy in the line with <code>before</code>. Nothing crashed, the three free directions were still there, and the NEES was 3.4 where 3 was right. What gave it away was a heading <span class="math inline">\(\sigma\)</span> of 4.4°, below the 5° of the start. That is now the last line of the small-noise test</li>
+<li><code>"first"</code> needs <code>before</code>, the previous predicted pose, and not <code>old</code>, the updated one. With <code>old</code> the turn is no longer free</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-two-questions-for-one-covariance" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-two-questions-for-one-covariance">Step 4: two questions for one covariance</h3>
+<p>A covariance can be right about one thing and wrong about another. Ask it twice: for the last pose in the world, and for the ranges and bearings of all landmarks from that pose, which do not change when the world is turned.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-11-contents" aria-controls="callout-11" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-11" class="callout-11-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pose_nees(truth, mu, P):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""NEES (runs,) of the last pose, in the world frame."""</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> (mu <span class="op">-</span> truth)[:, :<span class="dv">3</span>]</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    e[:, <span class="dv">2</span>] <span class="op">=</span> wrap(e[:, <span class="dv">2</span>])</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> nees(e, P[:, :<span class="dv">3</span>, :<span class="dv">3</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> view_nees(truth, mu, P, H):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The same for what the robot sees: the ranges and bearings of all</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co">    landmarks from its last pose, whose derivatives are H."""</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> look(mu) <span class="op">-</span> look(truth)</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    e[:, <span class="dv">1</span>::<span class="dv">2</span>] <span class="op">=</span> wrap(e[:, <span class="dv">1</span>::<span class="dv">2</span>])</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> nees(e, H <span class="op">@</span> P <span class="op">@</span> H.swapaxes(<span class="dv">1</span>, <span class="dv">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>view_nees</code> uses the Jacobian the filter itself used last. We first took it at the final estimate for every version. For <code>"true"</code> the NEES then came out below the band, because the Jacobian did not fit the points <code>P</code> was built from.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-break-it">Step 5: break it</h3>
+<p>Three failures are in <code>main()</code>: the standard Jacobians, a filter that uses every measurement twice, and a test with too few runs. Predict for the first two which of the two questions will notice.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"200 worlds, 100 steps   free  heading sigma  NEES pose  view"</span>)</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    kept <span class="op">=</span> {}</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> points <span class="kw">in</span> (<span class="st">"true"</span>, <span class="st">"latest"</span>, <span class="st">"first"</span>):</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>        truth, mu, P, H, M, nis <span class="op">=</span> slam(points)</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> np.linalg.svd(M, compute_uv<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>        sigma <span class="op">=</span> np.degrees(np.sqrt(np.median(P[:, <span class="dv">2</span>, <span class="dv">2</span>])))</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>        kept[points] <span class="op">=</span> pose_nees(truth, mu, P)</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>        once <span class="op">=</span> nis</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"derivatives at </span><span class="sc">{</span>points<span class="sc">:6s}</span><span class="ss">   </span><span class="sc">{</span>np<span class="sc">.</span><span class="bu">sum</span>(s <span class="op">&lt;</span> <span class="fl">1e-12</span> <span class="op">*</span> s[<span class="dv">0</span>])<span class="sc">}</span><span class="ss">"</span>,</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>sigma<span class="sc">:11.1f}</span><span class="ss"> deg </span><span class="sc">{</span>kept[points]<span class="sc">.</span>mean()<span class="sc">:10.1f}</span><span class="ss">"</span>,</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>view_nees(truth, mu, P, H)<span class="sc">.</span>mean()<span class="sc">:6.1f}</span><span class="ss">"</span>)</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    truth, mu, P, H, _, twice <span class="op">=</span> slam(<span class="st">"first"</span>, uses<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"every measurement twice           "</span>,</span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>pose_nees(truth, mu, P)<span class="sc">.</span>mean()<span class="sc">:12.1f}</span><span class="ss">"</span>,</span>
+<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>view_nees(truth, mu, P, H)<span class="sc">.</span>mean()<span class="sc">:6.1f}</span><span class="ss">"</span>)</span>
+<span id="cb26-17"><a href="#cb26-17" aria-hidden="true" tabindex="-1"></a>    (a, b), (c, d) <span class="op">=</span> band(<span class="dv">200</span>, <span class="dv">3</span>), band(<span class="dv">200</span>, <span class="dv">10</span>)</span>
+<span id="cb26-18"><a href="#cb26-18" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"95 % band: pose </span><span class="sc">{</span>a<span class="sc">:.1f}</span><span class="ss"> to </span><span class="sc">{</span>b<span class="sc">:.1f}</span><span class="ss">, view </span><span class="sc">{</span>c<span class="sc">:.1f}</span><span class="ss"> to </span><span class="sc">{</span>d<span class="sc">:.1f}</span><span class="ss">"</span>)</span>
+<span id="cb26-19"><a href="#cb26-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> n <span class="kw">in</span> (<span class="dv">3</span>, <span class="dv">10</span>, <span class="dv">20</span>):</span>
+<span id="cb26-20"><a href="#cb26-20" aria-hidden="true" tabindex="-1"></a>        means <span class="op">=</span> kept[<span class="st">"latest"</span>][: <span class="dv">200</span> <span class="op">//</span> n <span class="op">*</span> n].reshape(<span class="op">-</span><span class="dv">1</span>, n).mean(<span class="dv">1</span>)</span>
+<span id="cb26-21"><a href="#cb26-21" aria-hidden="true" tabindex="-1"></a>        lo, hi <span class="op">=</span> band(n, <span class="dv">3</span>)</span>
+<span id="cb26-22"><a href="#cb26-22" aria-hidden="true" tabindex="-1"></a>        miss <span class="op">=</span> np.mean((means <span class="op">&gt;</span> lo) <span class="op">&amp;</span> (means <span class="op">&lt;</span> hi))</span>
+<span id="cb26-23"><a href="#cb26-23" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>n<span class="sc">:3d}</span><span class="ss"> runs see a factor of </span><span class="sc">{</span>detectable(n, <span class="dv">3</span>)[<span class="dv">0</span>]<span class="sc">:.1f}</span><span class="ss">;"</span>,</span>
+<span id="cb26-24"><a href="#cb26-24" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"the EKF passes in </span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> miss<span class="sc">:.0f}</span><span class="ss"> % of </span><span class="sc">{</span><span class="bu">len</span>(means)<span class="sc">}</span><span class="ss"> tries"</span>)</span>
+<span id="cb26-25"><a href="#cb26-25" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"NIS, no truth needed, 10 expected:"</span>,</span>
+<span id="cb26-26"><a href="#cb26-26" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"once </span><span class="sc">{</span>once[<span class="dv">0</span>]<span class="sc">:.1f}</span><span class="ss">, twice </span><span class="sc">{</span>twice[<span class="dv">0</span>]<span class="sc">:.1f}</span><span class="ss">, </span><span class="sc">{</span>twice[<span class="dv">1</span>]<span class="sc">:.1f}</span><span class="ss">"</span>)</span>
+<span id="cb26-27"><a href="#cb26-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> factor <span class="kw">in</span> (<span class="dv">3</span>, <span class="fl">1.5</span>, <span class="fl">1.2</span>):</span>
+<span id="cb26-28"><a href="#cb26-28" aria-hidden="true" tabindex="-1"></a>        n <span class="op">=</span> runs_needed(factor, <span class="dv">3</span>)</span>
+<span id="cb26-29"><a href="#cb26-29" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"a factor of </span><span class="sc">{</span>factor<span class="sc">}</span><span class="ss"> in the pose needs </span><span class="sc">{</span>n<span class="sc">}</span><span class="ss"> runs"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_nees_and_band_by_hand
+ok test_detectable_by_drawing
+ok test_runs_needed_from_the_text
+ok test_jacobians
+ok test_small_noise_is_consistent
+ok test_directions_nobody_sees
+200 worlds, 100 steps   free  heading sigma  NEES pose  view
+derivatives at true     3         5.0 deg        3.0    9.9
+derivatives at latest   2         2.3 deg        8.6    9.8
+derivatives at first    3         5.0 deg        3.0    9.8
+every measurement twice                     3.0   19.2
+95 % band: pose 2.7 to 3.3, view 9.4 to 10.6
+  3 runs see a factor of 3.5; the EKF passes in 42 % of 66 tries
+ 10 runs see a factor of 2.0; the EKF passes in 5 % of 20 tries
+ 20 runs see a factor of 1.6; the EKF passes in 0 % of 10 tries
+NIS, no truth needed, 10 expected: once 10.0, twice 10.5, 7.4
+a factor of 3 in the pose needs 4 runs
+a factor of 1.5 in the pose needs 31 runs
+a factor of 1.2 in the pose needs 154 runs</code></pre>
+</div>
+<p>The standard filter ends with a heading <span class="math inline">\(\sigma\)</span> of 2.3° after a start at 5°. Nothing measured the heading. Its Jacobians, taken at a different place every step, do not agree on what a turn of the world is, and only two free directions are left. The third is where the false information comes from. The pose NEES is 8.6 instead of 3. The view NEES is inside its band: seen from the robot this map is fine, and an experiment without the world frame would have passed it. First-estimates Jacobians repair the pose without costing anything in the view.</p>
+<p>We expected them to suffer when the first estimates are poor, and tried a start uncertain by 20° instead of 5°. The pose NEES stayed at 3.0, and that of the standard filter rose above 100. A wrong first heading turns pose and landmarks together, and the relative geometry the Jacobians need stays right.</p>
+<p>Using each measurement twice does the opposite. The view NEES doubles, as it must when a covariance is half of what it should be. The pose NEES is still 3.0, because the pose error is mostly the 5° of the start, which no measurement touches. A NEES of the absolute pose would not have found this bug. Choose the error so that the suspected information enters it.</p>
+<p>The lines about 3, 10 and 20 runs are the same test with fewer worlds. Three runs of the wrong filter pass in 42 % of the tries, and step 1 said why before any run: at three runs only a factor of 3.5 is found reliably, and the excess here is 2.9.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>The repair of the first failure is already in the table: first-estimates Jacobians. They cost one stored pose and one stored position per landmark. <a href="../20-visual-inertial/index.html#sec-vio-obs" class="quarto-xref"><span>Section 20.6</span></a> does the same for a visual-inertial filter.</p>
+<p>Double use should not be repaired by a larger covariance. It is a bookkeeping error, so give every measurement a stamp, and refuse a stamp that was used before. To find out that it happens, you do not need the truth. We expected the NIS to give it away and it does, but only in the right place:</p>
+<ul>
+<li>the first use of each measurement has a mean NIS of 10.5 where 10 is right, which is easy to overlook</li>
+<li>the second use has 7.4. The filter has just moved towards this measurement, so it agrees too well</li>
+</ul>
+<p>A NIS that is too small is as much an alarm as one that is too large. For the standard filter the NIS does not help. The false heading changes nothing the robot sees, so only the counting of free directions, or a simulator, finds it.</p>
+<p>For the number of runs, turn <code>detectable</code> round and decide before you start:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_runs_needed_from_the_text():</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 32 runs of three numbers find a factor of 1.48, and 31 do not</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> runs_needed(detectable(<span class="dv">32</span>, <span class="dv">3</span>)[<span class="dv">0</span>] <span class="op">+</span> <span class="fl">1e-9</span>, <span class="dv">3</span>) <span class="op">==</span> <span class="dv">32</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(detectable(<span class="dv">32</span>, <span class="dv">3</span>)[<span class="dv">0</span>] <span class="op">-</span> <span class="fl">1.48</span>) <span class="op">&lt;</span> <span class="fl">0.005</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-12-contents" aria-controls="callout-12" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-12" class="callout-12-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/32-consistency/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/32-consistency/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> runs_needed(factor, d):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The fewest runs that find this factor in four of five tries."""</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> detectable(n, d)[<span class="dv">0</span>] <span class="op">&gt;</span> factor:</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>        n <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> n</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<p>Four runs are enough for a factor of 3, and 154 for a factor of 1.2. Small errors are expensive to find, so first decide which size would change what you do.</p>
+</section>
+</section>
+<section id="sec-consistency-disagree" class="level2" data-number="32.10">
+<h2 data-number="32.10" class="anchored" data-anchor-id="sec-consistency-disagree"><span class="header-section-number">32.10</span> When your numbers disagree</h2>
 <p>A consistency test compares three things: the estimator’s covariance, its error, and the reference that defines the error. When the test fails, suspect them in the reverse of the order you would like to: the reference and the arithmetic of the test first, because they are cheapest to check, the estimator last. Every failure in this chapter’s ledger was traced that way, and none was answered by changing a bound.</p>
 <section id="a-bound-that-misses-by-a-digit" class="level3">
 <h3 class="anchored" data-anchor-id="a-bound-that-misses-by-a-digit">A bound that misses by a digit</h3>
@@ -1291,18 +1783,18 @@ Figure&nbsp;32.3: Velocity NEES of the FEJ MSCKF on EuRoC V2_01. Left: every fra
 <p>E1 failed in the smoke run, on 28 s of V2_01, with the vertical axis at the limit, and passed on the full record (-0.01, +0.07, -0.10). The first test of that failure was itself wrong: it blamed nearest-sample pairing of the ground truth, but it had used a lag of 100 frames, which is 10 s at the tracks’ 10 Hz, and every camera time on this sequence falls on a ground-truth sample, so there was nothing to interpolate. The ledger records the correction. The test that held cut the full record into 28 s pieces: the same statistic ranges over about ±0.3 from piece to piece. Before trusting a correlation estimated from a record, compute it on several pieces of that length; if the pieces disagree by as much as the threshold, the record is too short for the question. And print the lag in seconds, not in samples, because the sample rate of a pipeline’s output need not be the sensor’s.</p>
 </section>
 </section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="32.10">
-<h2 data-number="32.10" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">32.10</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="32.11">
+<h2 data-number="32.11" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">32.11</span> Where this stops</h2>
 <p>Every test here treats the reference as exact. On the simulator it is; on EuRoC the ground-truth velocity disagrees with its own positions by 4.2, 3.2, 2.8 mm/s RMS per axis, about the filter’s own standard deviation, so a velocity covariance tighter than a few mm/s cannot be tested against it at all, and a NEES near the band would need the reference’s covariance added to <span class="math inline">\(\hat P\)</span> before it meant anything. That assumption breaks first. A reference with an error model of its own is the fix; <a href="../22-continuous-time/index.html" class="quarto-xref"><span>Chapter 22</span></a> fits a spline to the Vicon poses, whose derivative is a velocity reference with a known fit residual. The second assumption, independent samples, is met here by spacing and a correlation test that needs a long record to say anything. The closest source read for this chapter is Barfoot’s chapter on non-idealities, which defines NEES and NIS with their <span class="math inline">\(\chi^2\)</span> bounds, warns about correlated samples and derives supervised, adaptive and MAP covariance estimation <span class="citation" data-cites="barfoot2026state"><a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">[20]</a>, pdf pp.&nbsp;192 to 197 and 211 to 217</span> without running a test on data; this chapter adds the variance factor a given number of samples can detect, the exact expected NEES of a wrong linear model, the innovation test that tells tuning from fixing, and a real visual-inertial run on which the covariance fails by a measured factor with its largest cause located.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-barfoot2026state" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[20] </div><div class="csl-right-inline">T. D. Barfoot, <em>State estimation for robotics</em>, 2nd edn. Cambridge University Press, 2026.</div>
 </div></div></section>
-<section id="lab" class="level2" data-number="32.11">
-<h2 data-number="32.11" class="anchored" data-anchor-id="lab"><span class="header-section-number">32.11</span> Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_consistency.py      <span class="co"># hand example, closed-form chi2, dense inverse, Monte Carlo</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/validate.py <span class="at">--smoke</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/validate.py      <span class="co"># about 7.6 min on 30 processes</span></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/exercise.py      <span class="co"># your functions, a few seconds</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="lab" class="level2" data-number="32.12">
+<h2 data-number="32.12" class="anchored" data-anchor-id="lab"><span class="header-section-number">32.12</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_consistency.py      <span class="co"># hand example, closed-form chi2, dense inverse, Monte Carlo</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/validate.py <span class="at">--smoke</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/validate.py      <span class="co"># about 7.6 min on 30 processes</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/exercise.py      <span class="co"># your functions, a few seconds</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The script needs KITTI 00’s poses and EuRoC V2_01 (<code>SLAM_KITTI</code>, <code>SLAM_EUROC</code> in <code>.env.local</code>) and GTSAM 4.2. It writes <code>data/msckf-nees-scale.json</code> for the figure in <a href="#sec-consistency-sim" class="quarto-xref"><span>Section 32.7</span></a>. Status: open failed checks: E2. The checks marked “post hoc” were written after a failure and record what its test found; they are not pre-registered. The answerability arithmetic of <a href="#tbl-cons-mde" class="quarto-xref">Table&nbsp;<span>32.1</span></a> is in the script’s header and was done before any of it was built.</p>
 <div id="tbl-cons-checks" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -1340,7 +1832,7 @@ Table&nbsp;32.3: The lab’s checks, all written before the first run except tho
 <td>band ends</td>
 <td>closed-form <span class="math inline">\(\chi^2_6\)</span> CDF</td>
 <td><span class="math inline">\(10^{-9}\)</span></td>
-<td><p>2e-16</p></td>
+<td>2e-16</td>
 </tr>
 <tr class="odd">
 <td>A1</td>
@@ -1354,14 +1846,14 @@ Table&nbsp;32.3: The lab’s checks, all written before the first run except tho
 <td>information of the linear graph</td>
 <td>Handbook eq. 6.52</td>
 <td><span class="math inline">\(10^{-9}\)</span></td>
-<td><p>0e+00</p></td>
+<td>0e+00</td>
 </tr>
 <tr class="odd">
 <td>L2</td>
 <td>marginals, linear graph</td>
 <td>GTSAM <code>Marginals</code></td>
 <td><span class="math inline">\(10^{-9}\)</span></td>
-<td><p>1e-13</p></td>
+<td>1e-13</td>
 </tr>
 <tr class="even">
 <td>L3</td>
@@ -1375,7 +1867,7 @@ Table&nbsp;32.3: The lab’s checks, all written before the first run except tho
 <td>NEES with every factor twice</td>
 <td>algebra</td>
 <td><span class="math inline">\(10^{-6}\)</span></td>
-<td><p>2.000000</p></td>
+<td>2.000000</td>
 </tr>
 <tr class="even">
 <td>L4b (post hoc)</td>
@@ -1396,7 +1888,7 @@ Table&nbsp;32.3: The lab’s checks, all written before the first run except tho
 <td>marginals, KITTI pose graph</td>
 <td>GTSAM <code>Marginals</code></td>
 <td><span class="math inline">\(10^{-6}\)</span></td>
-<td><p>1e-11</p></td>
+<td>1e-11</td>
 </tr>
 <tr class="odd">
 <td>K1</td>
@@ -1452,7 +1944,7 @@ Table&nbsp;32.3: The lab’s checks, all written before the first run except tho
 <td>lag-5 s correlation</td>
 <td>independence</td>
 <td>0.3</td>
-<td><p>-0.01, +0.07, -0.10</p></td>
+<td>-0.01, +0.07, -0.10</td>
 </tr>
 <tr class="odd">
 <td>E2</td>
@@ -1475,8 +1967,8 @@ Table&nbsp;32.3: The lab’s checks, all written before the first run except tho
 </div>
 <p><code>exercise.py</code> holds two functions with their bodies removed: the band of <a href="#eq-cons-band" class="quarto-xref">Equation&nbsp;<span>32.2</span></a> and the recursion of <a href="#eq-cons-recursion" class="quarto-xref">Equation&nbsp;<span>32.4</span></a>. It prints your band for the hand example and for the simulator’s 32 runs, then recovers the covariance of the linear position graph from its Cholesky factor with your recursion and prints the variance of the last keyframe’s <span class="math inline">\(x\)</span> coordinate beside the book’s. With <code>--reference</code> it uses <code>slamkit.consistency</code> and prints “all agree”. A lower band end near 0.4122 for three runs means the division was rounded early, as in H1; a last-keyframe variance that is too small by a large factor usually means the sum over <span class="math inline">\(J\)</span> was dropped from the diagonal formula.</p>
 </section>
-<section id="exercises" class="level2" data-number="32.12">
-<h2 data-number="32.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">32.12</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="32.13">
+<h2 data-number="32.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">32.13</span> Exercises</h2>
 <ol type="1">
 <li>Before computing: ten Monte Carlo runs of a 6-dimensional pose error. How large a variance factor <span class="math inline">\(\lambda\)</span> can they detect four times in five, and how small? Then evaluate <a href="#eq-cons-mde" class="quarto-xref">Equation&nbsp;<span>32.3</span></a> with <code>cs.mde(10, 6)</code></li>
 <li>By hand, with the <span class="math inline">\(\hat P\)</span> of <a href="#sec-consistency-hand" class="quarto-xref"><span>Section 32.2</span></a>: the NEES of <span class="math inline">\(\hat e = (0.2, 0.2)\)</span> m, with and without the correlation. Which is larger this time, and why does the sign of the error’s components decide it?</li>

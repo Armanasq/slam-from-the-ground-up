@@ -769,9 +769,10 @@ window.Quarto = {
   <li><a href="#sec-ba-local" id="toc-sec-ba-local" class="nav-link" data-scroll-target="#sec-ba-local"><span class="header-section-number">12.8</span> Local bundle adjustment in the odometry</a></li>
   <li><a href="#sec-ba-bal" id="toc-sec-ba-bal" class="nav-link" data-scroll-target="#sec-ba-bal"><span class="header-section-number">12.9</span> A BAL problem against GTSAM</a></li>
   <li><a href="#sec-ba-lab" id="toc-sec-ba-lab" class="nav-link" data-scroll-target="#sec-ba-lab"><span class="header-section-number">12.10</span> The lab</a></li>
-  <li><a href="#sec-ba-disagree" id="toc-sec-ba-disagree" class="nav-link" data-scroll-target="#sec-ba-disagree"><span class="header-section-number">12.11</span> When your numbers disagree</a></li>
-  <li><a href="#sec-ba-stops" id="toc-sec-ba-stops" class="nav-link" data-scroll-target="#sec-ba-stops"><span class="header-section-number">12.12</span> Where this stops</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">12.13</span> Exercises</a></li>
+  <li><a href="#sec-ba-write" id="toc-sec-ba-write" class="nav-link" data-scroll-target="#sec-ba-write"><span class="header-section-number">12.11</span> Write it yourself</a></li>
+  <li><a href="#sec-ba-disagree" id="toc-sec-ba-disagree" class="nav-link" data-scroll-target="#sec-ba-disagree"><span class="header-section-number">12.12</span> When your numbers disagree</a></li>
+  <li><a href="#sec-ba-stops" id="toc-sec-ba-stops" class="nav-link" data-scroll-target="#sec-ba-stops"><span class="header-section-number">12.13</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">12.14</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/12-bundle-adjustment/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/12-bundle-adjustment/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -813,7 +814,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Status of this chapter’s lab: no open failed checks; retired by the owner and replaced: K2 by K2r, K3 by K3r, K4 by K4r, K5 by K5r. See the lab section and <code>ledger.md</code>. All four failures are about the gauge, and in each a test found that the check assumed something the data do not support. K2 asked an identity that holds exactly in arithmetic to hold to <span class="math inline">\(10^{-8}\)</span> at every step; at the last, tiny steps the rounding of the gradient sets the result instead (<a href="#sec-ba-gauge-step" class="quarto-xref"><span>Section 12.7.1</span></a>). K3 measured drift from the gauge-fixed map, which is another point of the same orbit, so it measured the choice of gauge, not drift. K4, written after the prototype’s BAL problem failed to factorise with a free gauge, did not hold for the full run’s problem: the failure depends on rounding, not only on the gauge. K5 found that a window of keyframes has other flat directions besides the gauge: points seen only once, without a right image. The post hoc checks K3b and K5b test the explanations. Nothing in the solver was changed to pass a check. On 20 December 2026 the course owner retired all four. Each has a replacement, K2r to K5r, written before its first run and run on scenes, a BAL problem and a KITTI window that no earlier check had used; the four replacements pass. T1, a timing check, failed in the full run of 20 December 2026 on a heavily loaded machine and passes on an idle one (<a href="#sec-ba-disagree" class="quarto-xref"><span>Section 12.11</span></a>).</p>
+<p>Status of this chapter’s lab: no open failed checks; retired by the owner and replaced: K2 by K2r, K3 by K3r, K4 by K4r, K5 by K5r. See the lab section and <code>ledger.md</code>. All four failures are about the gauge, and in each a test found that the check assumed something the data do not support. K2 asked an identity that holds exactly in arithmetic to hold to <span class="math inline">\(10^{-8}\)</span> at every step; at the last, tiny steps the rounding of the gradient sets the result instead (<a href="#sec-ba-gauge-step" class="quarto-xref"><span>Section 12.7.1</span></a>). K3 measured drift from the gauge-fixed map, which is another point of the same orbit, so it measured the choice of gauge, not drift. K4, written after the prototype’s BAL problem failed to factorise with a free gauge, did not hold for the full run’s problem: the failure depends on rounding, not only on the gauge. K5 found that a window of keyframes has other flat directions besides the gauge: points seen only once, without a right image. The post hoc checks K3b and K5b test the explanations. Nothing in the solver was changed to pass a check. On 20 December 2026 the course owner retired all four. Each has a replacement, K2r to K5r, written before its first run and run on scenes, a BAL problem and a KITTI window that no earlier check had used; the four replacements pass. T1, a timing check, failed in the full run of 20 December 2026 on a heavily loaded machine and passes on an idle one (<a href="#sec-ba-disagree" class="quarto-xref"><span>Section 12.12</span></a>).</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -1458,8 +1459,573 @@ Table&nbsp;12.1: The checks of <code>validate.py</code>, written before the firs
 <p><code>exercise.py</code> holds <code>pinhole_blocks</code>, the residual and Jacobians of <a href="#eq-ba-jac" class="quarto-xref">Equation&nbsp;<span>12.2</span></a> for a monocular camera, and <code>schur_solve</code>, <a href="#eq-ba-schur" class="quarto-xref">Equation&nbsp;<span>12.4</span></a> and <a href="#eq-ba-back" class="quarto-xref">Equation&nbsp;<span>12.5</span></a>, with their bodies removed. It puts them inside <code>slamkit.ba</code>’s solver on a fixed synthetic scene (6 cameras, 100 points, cameras 0 and 1 held) and prints the sum of the Jacobian entries, the length of the first Gauss-Newton step, the final cost, the iteration count and the point error beside the book’s. <code>python chapters/12-bundle-adjustment/exercise.py --reference</code> must print “all agree”; your version should too. A dense <span class="math inline">\(H\)</span> is fine for the Schur solve at this size, as long as you eliminate the points rather than solve the whole system.</p>
 </section>
 </section>
-<section id="sec-ba-disagree" class="level2 page-columns page-full" data-number="12.11">
-<h2 data-number="12.11" class="anchored" data-anchor-id="sec-ba-disagree"><span class="header-section-number">12.11</span> When your numbers disagree</h2>
+<section id="sec-ba-write" class="level2" data-number="12.11">
+<h2 data-number="12.11" class="anchored" data-anchor-id="sec-ba-write"><span class="header-section-number">12.11</span> Write it yourself</h2>
+<p><a href="../../workshop/5-mapping.html">Session 5</a> of the workshop builds bundle adjustment into a stereo system. Here you write the version for one moving camera, small enough to look at every matrix, and you compare the Schur solve with the plain one. A single camera does not know the size of the world, so the gauge has seven directions and not six.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 12 from scratch: bundle adjustment of one moving camera, with</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co">and without the Schur complement. Run it: python scratch.py"""</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.spatial.transform <span class="im">import</span> Rotation</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>F, CENTRE <span class="op">=</span> <span class="fl">400.0</span>, np.array([<span class="fl">320.0</span>, <span class="dv">240</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-one-observation" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-one-observation">Step 1: one observation</h3>
+<p>The state is <code>(R, t, X)</code> with shapes <code>(C, 3, 3)</code>, <code>(C, 3)</code> and <code>(P, 3)</code>. The observations are three arrays: camera index <code>ci</code>, point index <code>pi</code> and pixels <code>z</code>, one row per observation. Write <code>residuals(state, obs)</code>, which returns <code>r</code> <code>(n, 2)</code>, <code>A</code> <code>(n, 2, 6)</code> and <code>B</code> <code>(n, 2, 3)</code> of <a href="#eq-ba-jac" class="quarto-xref">Equation&nbsp;<span>12.2</span></a>, and <code>plus(state, dc, dp)</code>, which applies a step. Write <code>plus</code> first, because the derivative depends on it:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_derivatives_numerically():</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    truth, obs <span class="op">=</span> scene(C<span class="op">=</span><span class="dv">3</span>, P<span class="op">=</span><span class="dv">4</span>)</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    state, h <span class="op">=</span> disturb(truth, camera<span class="op">=</span><span class="fl">0.1</span>), <span class="fl">1e-6</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    _, A, B <span class="op">=</span> residuals(state, obs)</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">6</span> <span class="op">+</span> <span class="dv">3</span>):</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> np.zeros((<span class="dv">2</span>, <span class="dv">9</span>))</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>        d[:, k] <span class="op">=</span> h, <span class="op">-</span>h</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>        up, down <span class="op">=</span> (residuals(plus(state, np.tile(e[:<span class="dv">6</span>], (<span class="dv">3</span>, <span class="dv">1</span>)), e[<span class="dv">6</span>:]),</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>                              obs)[<span class="dv">0</span>] <span class="cf">for</span> e <span class="kw">in</span> d)</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>        exact <span class="op">=</span> np.concatenate([A, B], <span class="dv">2</span>)[..., k]</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(exact, (up <span class="op">-</span> down) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h), atol<span class="op">=</span><span class="fl">1e-4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> hat(v):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n, 3) vectors to (n, 3, 3) cross-product matrices."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    x, y, z <span class="op">=</span> v.T</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    o <span class="op">=</span> np.zeros(<span class="bu">len</span>(v))</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([[o, <span class="op">-</span>z, y], [z, o, <span class="op">-</span>x], [<span class="op">-</span>y, x, o]]).transpose(<span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> project(p):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Points in the camera to pixels, and the derivative (n, 2, 3)."""</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    x, y, z <span class="op">=</span> p.T</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    o <span class="op">=</span> np.zeros(<span class="bu">len</span>(p))</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.array([[<span class="dv">1</span> <span class="op">/</span> z, o, <span class="op">-</span>x <span class="op">/</span> z<span class="op">**</span><span class="dv">2</span>], [o, <span class="dv">1</span> <span class="op">/</span> z, <span class="op">-</span>y <span class="op">/</span> z<span class="op">**</span><span class="dv">2</span>]])</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> F <span class="op">*</span> p[:, :<span class="dv">2</span>] <span class="op">/</span> p[:, <span class="dv">2</span>:] <span class="op">+</span> CENTRE, F <span class="op">*</span> J.transpose(<span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> camera_points(state, ci, pi):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    R, t, X <span class="op">=</span> state</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (R[ci] <span class="op">@</span> X[pi][..., <span class="va">None</span>])[..., <span class="dv">0</span>] <span class="op">+</span> t[ci]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> residuals(state, obs):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""r (n, 2) and its derivatives by the pose, A (n, 2, 6), and by the</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="co">    point, B (n, 2, 3). Observation k: camera ci[k] saw point pi[k] at</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="co">    z[k]. A camera takes world point X to R X + t."""</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    (R, t, X), (ci, pi, z) <span class="op">=</span> state, obs</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    uv, P <span class="op">=</span> project(camera_points(state, ci, pi))</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    B <span class="op">=</span> P <span class="op">@</span> R[ci]</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> uv <span class="op">-</span> z, np.concatenate([B, <span class="op">-</span>B <span class="op">@</span> hat(X[pi])], <span class="dv">2</span>), B</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> plus(state, dc, dp):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Every camera moves by (translation, rotation) in its own axes."""</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    R, t, X <span class="op">=</span> state</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> t <span class="op">+</span> (R <span class="op">@</span> dc[:, :<span class="dv">3</span>, <span class="va">None</span>])[..., <span class="dv">0</span>]</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R <span class="op">@</span> Rotation.from_rotvec(dc[:, <span class="dv">3</span>:]).as_matrix(), t, X <span class="op">+</span> dp</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The step of the translation is turned by <code>R</code> because the pose is perturbed on the right. If you write <code>t + dc[:, :3]</code>, the numeric test fails, but the solver on noisy data still ends within 0.1 % of the same cost, after 30 steps or more instead of 8. That is why the test goes through <code>plus</code>.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-the-blocks" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-the-blocks">Step 2: the blocks</h3>
+<p>Write <code>normal_blocks</code>. It sums the products of each observation into <code>U</code>, <code>V</code>, <code>W</code> and the two gradients (<a href="#eq-ba-normal" class="quarto-xref">Equation&nbsp;<span>12.3</span></a>). Let it take blocks of any size. Then the example on the line, with cameras and points of one number each, runs through the same code as the real problem.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> normal_blocks(r, A, B, ci, pi, C, P):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""U (C, a, a), V (P, b, b), W (C, P, a, b) and the gradients."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    At, Bt <span class="op">=</span> np.swapaxes(A, <span class="dv">1</span>, <span class="dv">2</span>), np.swapaxes(B, <span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    a, b, r <span class="op">=</span> A.shape[<span class="dv">2</span>], B.shape[<span class="dv">2</span>], r[..., <span class="va">None</span>]</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    U, V <span class="op">=</span> np.zeros((C, a, a)), np.zeros((P, b, b))</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> np.zeros((C, P, a, b))</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    gc, gp <span class="op">=</span> np.zeros((C, a)), np.zeros((P, b))</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    np.add.at(U, ci, At <span class="op">@</span> A)</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    np.add.at(V, pi, Bt <span class="op">@</span> B)</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    np.add.at(W, (ci, pi), At <span class="op">@</span> B)</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    np.add.at(gc, ci, (At <span class="op">@</span> r)[..., <span class="dv">0</span>])</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>    np.add.at(gp, pi, (Bt <span class="op">@</span> r)[..., <span class="dv">0</span>])</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> U, V, W, gc, gp</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> spread(D):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Blocks (n, a, a) to one block-diagonal matrix."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    n, a <span class="op">=</span> D.shape[:<span class="dv">2</span>]</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    M <span class="op">=</span> np.zeros((n, a, n, a))</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    M[np.arange(n), :, np.arange(n)] <span class="op">=</span> D</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> M.reshape(n <span class="op">*</span> a, n <span class="op">*</span> a)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> full_matrix(U, V, W):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    C, P, a, b <span class="op">=</span> W.shape</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> W.transpose(<span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">1</span>, <span class="dv">3</span>).reshape(C <span class="op">*</span> a, P <span class="op">*</span> b)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.block([[spread(U), W], [W.T, spread(V)]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>U[ci] += ...</code> keeps only the last observation of each camera. With all five sums written that way, the cost of the problem in step 6 falls from 83,611 to 23,770 and stops, and nothing is reported. The right answer is 362.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-the-same-step-twice" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-the-same-step-twice">Step 3: the same step twice</h3>
+<p>Write <code>dense_step</code>, which puts all blocks into one matrix, and <code>schur_step</code>, <a href="#eq-ba-schur" class="quarto-xref">Equation&nbsp;<span>12.4</span></a> and <a href="#eq-ba-back" class="quarto-xref">Equation&nbsp;<span>12.5</span></a>. The dense one is slow and hard to get wrong, so it is the referee of the fast one. You know all the numbers of the first test from <a href="#sec-ba-schur-hand" class="quarto-xref"><span>Section 12.4.1</span></a>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_schur_by_hand():</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># two cameras and one point on a line; the prior holds camera 0</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.array([[<span class="fl">1.0</span>, <span class="dv">0</span>, <span class="dv">0</span>], [<span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>], [<span class="dv">0</span>, <span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>]])</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    H, g <span class="op">=</span> J.T <span class="op">@</span> J, J.T <span class="op">@</span> [<span class="dv">0</span>, <span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>]</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    U, V <span class="op">=</span> np.diag(H)[:<span class="dv">2</span>].reshape(<span class="dv">2</span>, <span class="dv">1</span>, <span class="dv">1</span>), H[<span class="dv">2</span>:, <span class="dv">2</span>:, <span class="va">None</span>]</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    parts <span class="op">=</span> U, V, H[:<span class="dv">2</span>, <span class="dv">2</span>].reshape(<span class="dv">2</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>), g[:<span class="dv">2</span>, <span class="va">None</span>], g[<span class="dv">2</span>:, <span class="va">None</span>]</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(full_matrix(<span class="op">*</span>parts[:<span class="dv">3</span>]), H)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> reduced(<span class="op">*</span>parts)[<span class="dv">0</span>]</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(S, [[<span class="fl">1.5</span>, <span class="op">-</span><span class="fl">0.5</span>], [<span class="op">-</span><span class="fl">0.5</span>, <span class="fl">0.5</span>]])</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> step <span class="kw">in</span> (schur_step, dense_step):</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>        dc, dp <span class="op">=</span> step(<span class="op">*</span>parts, np.ones(<span class="dv">2</span>, <span class="bu">bool</span>))</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(np.r_[dc, dp].ravel(), [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_schur_and_dense_agree():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    truth, obs <span class="op">=</span> scene()</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    state <span class="op">=</span> disturb(truth)</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    parts <span class="op">=</span> normal_blocks(<span class="op">*</span>residuals(state, obs), <span class="op">*</span>obs[:<span class="dv">2</span>], <span class="dv">8</span>, <span class="dv">60</span>)</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.concatenate([d.ravel() <span class="cf">for</span> d <span class="kw">in</span> schur_step(<span class="op">*</span>parts, hold(state))])</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    b <span class="op">=</span> np.concatenate([d.ravel() <span class="cf">for</span> d <span class="kw">in</span> dense_step(<span class="op">*</span>parts, hold(state))])</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(a, b, atol<span class="op">=</span><span class="fl">1e-8</span> <span class="op">*</span> np.<span class="bu">abs</span>(b).<span class="bu">max</span>())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> reduced(U, V, W, gc, gp):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The camera system S dc = s that is left without the points."""</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    C, P, a, b <span class="op">=</span> W.shape</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    Y <span class="op">=</span> W <span class="op">@</span> np.linalg.inv(V)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> spread(U) <span class="op">-</span> np.einsum(<span class="st">"ipab,jpcb-&gt;iajc"</span>, Y, W).reshape(C <span class="op">*</span> a, C <span class="op">*</span> a)</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> S, <span class="op">-</span>gc.ravel() <span class="op">+</span> np.einsum(<span class="st">"ipab,pb-&gt;ia"</span>, Y, gp).ravel()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> schur_step(U, V, W, gc, gp, free):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The same step: first the cameras, then each point alone."""</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    S, s <span class="op">=</span> reduced(U, V, W, gc, gp)</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    dc <span class="op">=</span> np.zeros(gc.size)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    dc[free] <span class="op">=</span> np.linalg.solve(S[np.ix_(free, free)], s[free])</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    dc <span class="op">=</span> dc.reshape(gc.shape)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> gp <span class="op">+</span> np.einsum(<span class="st">"ipab,ia-&gt;pb"</span>, W, dc)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> dc, <span class="op">-</span>np.linalg.solve(V, g[..., <span class="va">None</span>])[..., <span class="dv">0</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> dense_step(U, V, W, gc, gp, free):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Solve H d = -g with everything in one matrix. free marks the</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co">    camera coordinates that may move."""</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    keep <span class="op">=</span> np.r_[free, np.ones(gp.size, <span class="bu">bool</span>)]</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> np.zeros(<span class="bu">len</span>(keep))</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> full_matrix(U, V, W)[np.ix_(keep, keep)]</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    d[keep] <span class="op">=</span> np.linalg.solve(H, <span class="op">-</span>np.r_[gc.ravel(), gp.ravel()][keep])</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> d[: gc.size].reshape(gc.shape), d[gc.size :].reshape(gp.shape)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>free</code> removes rows and columns before the solve. Solving first and setting the held coordinates to zero afterwards is another step, and the second test fails</li>
+<li><code>np.linalg.inv(V)</code> inverts a stack of <code>P</code> small matrices in one call</li>
+<li>forgetting the cameras in the back-substitution leaves <code>dc</code> right and <code>dp</code> wrong. The hand example sees it at once</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-seven-directions-that-no-pixel-sees" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-seven-directions-that-no-pixel-sees">Step 4: seven directions that no pixel sees</h3>
+<p>You need data. The camera drives an arc of 46° around a cloud of points 7 to 13 m away:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scene(C<span class="op">=</span><span class="dv">8</span>, P<span class="op">=</span><span class="dv">60</span>, noise<span class="op">=</span><span class="fl">1.0</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A camera that drives an arc and looks at a cloud of points.</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Camera 0 is the world frame. Returns the truth and observations."""</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="fl">0.8</span>, C)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> Rotation.from_rotvec(a[:, <span class="va">None</span>] <span class="op">*</span> [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>]).as_matrix()</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    centre <span class="op">=</span> np.c_[<span class="dv">10</span> <span class="op">*</span> np.sin(a), <span class="fl">0.3</span> <span class="op">*</span> np.sin(<span class="dv">5</span> <span class="op">*</span> a), <span class="dv">10</span> <span class="op">-</span> <span class="dv">10</span> <span class="op">*</span> np.cos(a)]</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> rng.uniform([<span class="op">-</span><span class="dv">3</span>, <span class="op">-</span><span class="dv">2</span>, <span class="dv">7</span>], [<span class="dv">3</span>, <span class="dv">2</span>, <span class="dv">13</span>], (P, <span class="dv">3</span>))</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> <span class="op">-</span>(R <span class="op">@</span> centre[..., <span class="va">None</span>])[..., <span class="dv">0</span>]</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    ci, pi <span class="op">=</span> np.repeat(np.arange(C), P), np.tile(np.arange(P), C)</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    truth <span class="op">=</span> R, t, X</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> residuals(truth, (ci, pi, np.zeros((C <span class="op">*</span> P, <span class="dv">2</span>))))[<span class="dv">0</span>]</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> truth, (ci, pi, z <span class="op">+</span> noise <span class="op">*</span> rng.normal(size<span class="op">=</span>z.shape))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Write the seven columns of <a href="#eq-ba-gauge" class="quarto-xref">Equation&nbsp;<span>12.6</span></a> and check that <span class="math inline">\(H\)</span> sends them to zero. The count comes from the eigenvalues:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> flat_directions(parts, free):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""How many combinations of the unknowns change no pixel."""</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    keep <span class="op">=</span> np.r_[free, np.ones(parts[<span class="dv">4</span>].size, <span class="bu">bool</span>)]</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> np.linalg.eigvalsh(full_matrix(<span class="op">*</span>parts[:<span class="dv">3</span>])[np.ix_(keep, keep)])</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">int</span>((e <span class="op">&lt;</span> <span class="fl">1e-10</span> <span class="op">*</span> e[<span class="op">-</span><span class="dv">1</span>]).<span class="bu">sum</span>())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_moving_the_world_changes_no_pixel():</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    (R, t, X), obs <span class="op">=</span> scene()</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    parts <span class="op">=</span> normal_blocks(<span class="op">*</span>residuals((R, t, X), obs), <span class="op">*</span>obs[:<span class="dv">2</span>], <span class="dv">8</span>, <span class="dv">60</span>)</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    <span class="co"># six rigid motions of the world, then its size: eq-ba-gauge</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    size <span class="op">=</span> np.c_[(np.swapaxes(R, <span class="dv">1</span>, <span class="dv">2</span>) <span class="op">@</span> t[..., <span class="va">None</span>])[..., <span class="dv">0</span>], <span class="dv">0</span> <span class="op">*</span> t]</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    G <span class="op">=</span> np.block([[np.tile(<span class="op">-</span>np.eye(<span class="dv">6</span>), (<span class="dv">8</span>, <span class="dv">1</span>)), size.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>)],</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>                  [np.tile(np.eye(<span class="dv">3</span>), (<span class="dv">60</span>, <span class="dv">1</span>)), <span class="op">-</span>hat(X).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>),</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>                   X.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>)]])</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> full_matrix(<span class="op">*</span>parts[:<span class="dv">3</span>])</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.<span class="bu">abs</span>(H <span class="op">@</span> G).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-9</span> <span class="op">*</span> np.<span class="bu">abs</span>(H).<span class="bu">max</span>()</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> flat_directions(parts, np.ones(<span class="dv">48</span>, <span class="bu">bool</span>)) <span class="op">==</span> <span class="dv">7</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then write <code>hold(state)</code>, which says which camera coordinates may move, and <code>rescale(state, truth)</code>, because you can compare your map with the truth only after both have the same size.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> hold(state, scale<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Camera 0 may not move, and the last camera may not move along the</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co">    coordinate that a change of scale moves most."""</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    R, t, _ <span class="op">=</span> state</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    free <span class="op">=</span> np.ones((<span class="bu">len</span>(R), <span class="dv">6</span>), <span class="bu">bool</span>)</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    free[<span class="dv">0</span>] <span class="op">=</span> <span class="va">False</span></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> scale:</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>        free[<span class="op">-</span><span class="dv">1</span>, np.<span class="bu">abs</span>(R[<span class="op">-</span><span class="dv">1</span>].T <span class="op">@</span> t[<span class="op">-</span><span class="dv">1</span>]).argmax()] <span class="op">=</span> <span class="va">False</span></span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> free.ravel()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rescale(state, truth):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Give the map the size of the truth, from the last camera's</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="co">    distance to camera 0. The images do not know it."""</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.linalg.norm(truth[<span class="dv">1</span>][<span class="op">-</span><span class="dv">1</span>]) <span class="op">/</span> np.linalg.norm(state[<span class="dv">1</span>][<span class="op">-</span><span class="dv">1</span>])</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> state[<span class="dv">0</span>], s <span class="op">*</span> state[<span class="dv">1</span>], s <span class="op">*</span> state[<span class="dv">2</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> error(state, truth):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Median distance of the points from where they are."""</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> rescale(state, truth)[<span class="dv">2</span>] <span class="op">-</span> truth[<span class="dv">2</span>]</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.median(np.linalg.norm(d, axis<span class="op">=</span><span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Holding a coordinate of the last camera, and not of camera 1, matters for reading the result. The size of the map is as uncertain as the distance you fix, and the longest one is known best. When we took the size from camera 1, which is 1.1 m from camera 0, the error of the points was 0.67 m RMS. From the last camera, 7.8 m away, it was 0.31 m. The solution is the same.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-the-loop" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-the-loop">Step 5: the loop</h3>
+<p><code>bundle_adjust</code> is <code>levenberg</code> from <a href="../05-batch-estimation/index.html#sec-batch-write" class="quarto-xref"><span>Section 5.9</span></a> with the damping added to <code>U</code> and <code>V</code>. A step that puts a point behind a camera gets an infinite cost. Two tests: perfect pixels must give the truth from a bad start, and with 1 pixel of noise twice the cost must be the number of rows minus the number of free unknowns:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> disturb(state, seed<span class="op">=</span><span class="dv">1</span>, camera<span class="op">=</span><span class="fl">0.02</span>, point<span class="op">=</span><span class="fl">0.3</span>):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>    dc <span class="op">=</span> camera <span class="op">*</span> rng.normal(size<span class="op">=</span>(<span class="bu">len</span>(state[<span class="dv">0</span>]), <span class="dv">6</span>))</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    dc[<span class="dv">0</span>] <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> plus(state, dc, point <span class="op">*</span> rng.normal(size<span class="op">=</span>state[<span class="dv">2</span>].shape))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_perfect_pixels_give_the_truth():</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    truth, obs <span class="op">=</span> scene(noise<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># start far away, so that some steps go uphill and must be undone</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> <span class="op">*</span>disturb(truth)[:<span class="dv">2</span>], <span class="dv">50</span> <span class="op">*</span> truth[<span class="dv">2</span>] <span class="op">/</span> truth[<span class="dv">2</span>][:, <span class="dv">2</span>:]</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    out, _ <span class="op">=</span> bundle_adjust(start, obs, hold(start), iters<span class="op">=</span><span class="dv">300</span>)</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> got, want <span class="kw">in</span> <span class="bu">zip</span>(rescale(out, truth), truth):</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(got, want, atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_cost_is_what_the_noise_leaves():</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># rows minus free unknowns: 2 * 480 - (8 * 6 - 7) - 60 * 3 = 739</span></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>    twice <span class="op">=</span> []</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">10</span>):</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>        truth, obs <span class="op">=</span> scene(seed<span class="op">=</span>seed)</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>        start <span class="op">=</span> disturb(truth)</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>        twice.append(<span class="dv">2</span> <span class="op">*</span> bundle_adjust(start, obs, hold(start))[<span class="dv">1</span>][<span class="op">-</span><span class="dv">1</span>])</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(np.mean(twice) <span class="op">-</span> <span class="dv">739</span>) <span class="op">&lt;</span> <span class="dv">3</span> <span class="op">*</span> np.sqrt(<span class="dv">2</span> <span class="op">*</span> <span class="dv">739</span> <span class="op">/</span> <span class="dv">10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> bundle_adjust(state, obs, free, step<span class="op">=</span>schur_step, iters<span class="op">=</span><span class="dv">60</span>):</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Levenberg-Marquardt. Returns the state and the costs."""</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    C, P <span class="op">=</span> <span class="bu">len</span>(state[<span class="dv">0</span>]), <span class="bu">len</span>(state[<span class="dv">2</span>])</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    r, A, B <span class="op">=</span> residuals(state, obs)</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    costs, mu <span class="op">=</span> [<span class="fl">0.5</span> <span class="op">*</span> (r<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>()], <span class="fl">1e-3</span></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>        U, V, W, gc, gp <span class="op">=</span> normal_blocks(r, A, B, <span class="op">*</span>obs[:<span class="dv">2</span>], C, P)</span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>        U, V <span class="op">=</span> U <span class="op">+</span> mu <span class="op">*</span> U <span class="op">*</span> np.eye(<span class="dv">6</span>), V <span class="op">+</span> mu <span class="op">*</span> V <span class="op">*</span> np.eye(<span class="dv">3</span>)</span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>        dc, dp <span class="op">=</span> step(U, V, W, gc, gp, free)</span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>        new <span class="op">=</span> plus(state, dc, dp)</span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>        r_new, A_new, B_new <span class="op">=</span> residuals(new, obs)</span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a>        cost <span class="op">=</span> <span class="fl">0.5</span> <span class="op">*</span> (r_new<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>()</span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> camera_points(new, <span class="op">*</span>obs[:<span class="dv">2</span>])[:, <span class="dv">2</span>].<span class="bu">min</span>() <span class="op">&lt;=</span> <span class="dv">0</span>:</span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a>            cost <span class="op">=</span> np.inf  <span class="co"># no camera sees a point behind itself</span></span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>        small <span class="op">=</span> <span class="bu">max</span>(np.<span class="bu">abs</span>(dc).<span class="bu">max</span>(), np.<span class="bu">abs</span>(dp).<span class="bu">max</span>()) <span class="op">&lt;</span> <span class="fl">1e-9</span></span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> cost <span class="op">&lt;</span> costs[<span class="op">-</span><span class="dv">1</span>]:</span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a>            state, r, A, B, mu <span class="op">=</span> new, r_new, A_new, B_new, mu <span class="op">/</span> <span class="dv">10</span></span>
+<span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a>            costs.append(cost)</span>
+<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb33-20"><a href="#cb33-20" aria-hidden="true" tabindex="-1"></a>            mu <span class="op">*=</span> <span class="dv">10</span></span>
+<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> small <span class="kw">or</span> mu <span class="op">&gt;</span> <span class="fl">1e10</span>:</span>
+<span id="cb33-22"><a href="#cb33-22" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb33-23"><a href="#cb33-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> state, costs</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The first version of the test started 0.3 m from the truth. No step was ever rejected there, and a loop that overwrote the state before looking at the cost passed. From 50 m it fails. To test the branch that undoes a step, start where steps go wrong.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-6-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-break-it">Step 6: break it</h3>
+<p>Hold nothing, then start badly. Guess first: if one point of 60 starts at 1 km and the rest are right, how wrong is the median point after 20 tries?</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"multiplications for one step       dense       Schur"</span>)</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> C, P <span class="kw">in</span> ((<span class="dv">8</span>, <span class="dv">60</span>), (<span class="dv">10</span>, <span class="dv">5000</span>)):</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>        dense <span class="op">=</span> (<span class="dv">6</span> <span class="op">*</span> C <span class="op">+</span> <span class="dv">3</span> <span class="op">*</span> P) <span class="op">**</span> <span class="dv">3</span> <span class="op">/</span> <span class="dv">3</span></span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>        schur <span class="op">=</span> (<span class="dv">6</span> <span class="op">*</span> C) <span class="op">**</span> <span class="dv">3</span> <span class="op">/</span> <span class="dv">3</span> <span class="op">+</span> <span class="dv">108</span> <span class="op">*</span> C<span class="op">**</span><span class="dv">2</span> <span class="op">*</span> P <span class="op">+</span> <span class="dv">54</span> <span class="op">*</span> C <span class="op">*</span> P <span class="op">+</span> <span class="dv">27</span> <span class="op">*</span> P</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>C<span class="sc">:2d}</span><span class="ss"> cameras, </span><span class="sc">{</span>P<span class="sc">:4d}</span><span class="ss"> points</span><span class="sc">{</span>dense<span class="sc">:12.1e}{</span>schur<span class="sc">:12.1e}</span><span class="ss">"</span>)</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>    truth, obs <span class="op">=</span> scene()</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> disturb(truth)</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>    parts <span class="op">=</span> normal_blocks(<span class="op">*</span>residuals(start, obs), <span class="op">*</span>obs[:<span class="dv">2</span>], <span class="dv">8</span>, <span class="dv">60</span>)</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"held                  flat   cost   camera 0 moved   map error"</span>)</span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, free <span class="kw">in</span> ((<span class="st">"nothing"</span>, np.ones(<span class="dv">48</span>, <span class="bu">bool</span>)),</span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>                       (<span class="st">"camera 0"</span>, hold(start, scale<span class="op">=</span><span class="va">False</span>)),</span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>                       (<span class="st">"camera 0 and scale"</span>, hold(start))):</span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>        out, costs <span class="op">=</span> bundle_adjust(start, obs, free)</span>
+<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a>        moved <span class="op">=</span> np.linalg.norm(out[<span class="dv">1</span>][<span class="dv">0</span>])</span>
+<span id="cb34-17"><a href="#cb34-17" aria-hidden="true" tabindex="-1"></a>        flat <span class="op">=</span> flat_directions(parts, free)</span>
+<span id="cb34-18"><a href="#cb34-18" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>name<span class="sc">:20}{</span>flat<span class="sc">:3d}{</span>costs[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:8.2f}{</span><span class="fl">1e3</span> <span class="op">*</span> moved<span class="sc">:13.1f}</span><span class="ss"> mm"</span></span>
+<span id="cb34-19"><a href="#cb34-19" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>error(out, truth)<span class="sc">:9.2f}</span><span class="ss"> m"</span>)</span>
+<span id="cb34-20"><a href="#cb34-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-21"><a href="#cb34-21" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"start                     cost after 20 tries      map error"</span>)</span>
+<span id="cb34-22"><a href="#cb34-22" aria-hidden="true" tabindex="-1"></a>    ray <span class="op">=</span> truth[<span class="dv">2</span>] <span class="op">/</span> truth[<span class="dv">2</span>][:, <span class="dv">2</span>:]</span>
+<span id="cb34-23"><a href="#cb34-23" aria-hidden="true" tabindex="-1"></a>    one <span class="op">=</span> start[<span class="dv">2</span>].copy()</span>
+<span id="cb34-24"><a href="#cb34-24" aria-hidden="true" tabindex="-1"></a>    one[<span class="dv">0</span>] <span class="op">=</span> <span class="dv">1000</span> <span class="op">*</span> ray[<span class="dv">0</span>]</span>
+<span id="cb34-25"><a href="#cb34-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, X <span class="kw">in</span> ((<span class="st">"within 0.3 m"</span>, start[<span class="dv">2</span>]), (<span class="st">"all at 50 m"</span>, <span class="dv">50</span> <span class="op">*</span> ray),</span>
+<span id="cb34-26"><a href="#cb34-26" aria-hidden="true" tabindex="-1"></a>                    (<span class="st">"one of 60 at 1 km"</span>, one),</span>
+<span id="cb34-27"><a href="#cb34-27" aria-hidden="true" tabindex="-1"></a>                    (<span class="st">"the same, triangulated"</span>,</span>
+<span id="cb34-28"><a href="#cb34-28" aria-hidden="true" tabindex="-1"></a>                     triangulate((<span class="op">*</span>start[:<span class="dv">2</span>], one), obs)[<span class="dv">0</span>])):</span>
+<span id="cb34-29"><a href="#cb34-29" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> iters <span class="kw">in</span> (<span class="dv">20</span>, <span class="dv">300</span>):</span>
+<span id="cb34-30"><a href="#cb34-30" aria-hidden="true" tabindex="-1"></a>            out, costs <span class="op">=</span> bundle_adjust((<span class="op">*</span>start[:<span class="dv">2</span>], X), obs, hold(start),</span>
+<span id="cb34-31"><a href="#cb34-31" aria-hidden="true" tabindex="-1"></a>                                       iters<span class="op">=</span>iters)</span>
+<span id="cb34-32"><a href="#cb34-32" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>name<span class="sc">:23}{</span>iters<span class="sc">:3d}{</span>costs[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:10.1f}</span><span class="ss">"</span></span>
+<span id="cb34-33"><a href="#cb34-33" aria-hidden="true" tabindex="-1"></a>                  <span class="ss">f"</span><span class="sc">{</span>error(out, truth)<span class="sc">:12.2f}</span><span class="ss"> m"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_schur_by_hand
+ok test_derivatives_numerically
+ok test_schur_and_dense_agree
+ok test_moving_the_world_changes_no_pixel
+ok test_perfect_pixels_give_the_truth
+ok test_triangulation_of_perfect_rays
+ok test_cost_is_what_the_noise_leaves
+multiplications for one step       dense       Schur
+   8 cameras,   60 points     4.0e+06     4.8e+05
+  10 cameras, 5000 points     1.1e+12     5.7e+07
+held                  flat   cost   camera 0 moved   map error
+  nothing               7  362.46         67.2 mm     0.23 m
+  camera 0              1  362.46          0.0 mm     0.29 m
+  camera 0 and scale    0  362.46          0.0 mm     0.29 m
+start                     cost after 20 tries      map error
+  within 0.3 m            20     362.5        0.29 m
+  within 0.3 m           300     362.5        0.29 m
+  all at 50 m             20    1454.4       21.55 m
+  all at 50 m            300     362.5        0.29 m
+  one of 60 at 1 km       20   25363.0       17.47 m
+  one of 60 at 1 km      300     362.5        0.29 m
+  the same, triangulated  20     362.5        0.29 m
+  the same, triangulated 300     362.5        0.29 m</code></pre>
+</div>
+<p>The first table is why the method exists. A step of the second problem costs 20,000 times fewer multiplications with the points eliminated. At 60 points the gain is 8, and with so few you will not notice it.</p>
+<p>The second table shows that the gauge is a choice. All three runs reach the same cost, and the ratio of any two distances in the maps is the same. With nothing held, camera 0 has moved 67 mm, and the map is right in a frame that nobody asked for. The damping hides the singular matrix. Without it, <code>numpy</code> solved the singular system on six scenes, raised no error, and returned steps of up to 0.96 where the held system gave at most 0.11. Count the flat directions yourself; no message will tell you.</p>
+<p>The third table, without its last two rows, went against our guess. We expected a bad start to end in a wrong minimum. On this scene every start came to the right answer, but slowly, and a system in motion stops after a few steps. One bad point is enough: the damping is shared, so a point that needs short steps makes all the others wait, and after 20 tries the whole map is wrong.</p>
+</section>
+<section id="step-7-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-7-what-a-mature-system-does">Step 7: what a mature system does</h3>
+<p>Three failures, three causes. A full matrix wastes the structure of the problem, and <code>schur_step</code> is the repair. For thousands of cameras the reduced system is large and sparse too, and the ordering of <a href="../13-factor-graphs/index.html#sec-graph-elimination" class="quarto-xref"><span>Section 13.4</span></a> takes over.</p>
+<p>A free gauge gives a map in an unknown frame. <code>hold</code> is the repair, and <code>flat_directions</code> is the check that you held enough and no more. The covariance you read afterwards is relative to the camera you held (<a href="#sec-ba-gauge" class="quarto-xref"><span>Section 12.7</span></a>).</p>
+<p>A bad starting point is a wrong input, so repair the input. The poses are nearly right and the rays are known: compute each point from them before it enters. The point nearest to all its rays is a 3 × 3 linear system. The same matrix says how far apart the rays are, which tells you if the answer means anything:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb37" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> triangulate(state, obs):</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The point nearest to all its viewing rays, for every point, and</span></span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the spread of those rays in degrees. The old points are not used."""</span></span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>    (R, t, X), (ci, pi, z) <span class="op">=</span> state, obs</span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>    Rt <span class="op">=</span> np.swapaxes(R[ci], <span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> Rt <span class="op">@</span> np.c_[(z <span class="op">-</span> CENTRE) <span class="op">/</span> F, np.ones(<span class="bu">len</span>(z))][..., <span class="va">None</span>]</span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a>    d <span class="op">/=</span> np.linalg.norm(d, axis<span class="op">=</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># distance to a ray: what is left after taking out its direction</span></span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a>    M <span class="op">=</span> np.eye(<span class="dv">3</span>) <span class="op">-</span> d <span class="op">@</span> np.swapaxes(d, <span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a>    A, b <span class="op">=</span> np.zeros((<span class="bu">len</span>(X), <span class="dv">3</span>, <span class="dv">3</span>)), np.zeros((<span class="bu">len</span>(X), <span class="dv">3</span>, <span class="dv">1</span>))</span>
+<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a>    np.add.at(A, pi, M)</span>
+<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a>    np.add.at(b, pi, M <span class="op">@</span> <span class="op">-</span>Rt <span class="op">@</span> t[ci][..., <span class="va">None</span>])</span>
+<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a>    sine <span class="op">=</span> np.sqrt(np.linalg.eigvalsh(A)[:, <span class="dv">0</span>] <span class="op">/</span> np.bincount(pi))</span>
+<span id="cb37-14"><a href="#cb37-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.solve(A, b)[..., <span class="dv">0</span>], np.degrees(np.arcsin(sine))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/12-bundle-adjustment/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb38" data-filename="chapters/12-bundle-adjustment/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_triangulation_of_perfect_rays():</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>    truth, obs <span class="op">=</span> scene(noise<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>    X, apart <span class="op">=</span> triangulate(truth, obs)</span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(X, truth[<span class="dv">2</span>], atol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># two rays 10 degrees apart lie 5 degrees from their middle</span></span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.radians([<span class="op">-</span><span class="dv">5</span>, <span class="dv">5</span>])</span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> Rotation.from_rotvec(a[:, <span class="va">None</span>] <span class="op">*</span> [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>]).as_matrix()</span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>    two <span class="op">=</span> R, np.array([[<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">1.0</span>]] <span class="op">*</span> <span class="dv">2</span>), np.zeros((<span class="dv">1</span>, <span class="dv">3</span>))</span>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>    obs <span class="op">=</span> np.arange(<span class="dv">2</span>), np.zeros(<span class="dv">2</span>, <span class="bu">int</span>), np.tile(CENTRE, (<span class="dv">2</span>, <span class="dv">1</span>))</span>
+<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a>    X, apart <span class="op">=</span> triangulate(two, obs)</span>
+<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(np.r_[X[<span class="dv">0</span>], apart], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">5</span>], atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>We expected the last row of the table to equal the first, and it does. The points start 0.09 m from the truth, although the poses are only good to about 1°. The cost is one small solve per point.</p>
+<p>It does not help a point that is really far away. We put one at 5 km, and the same function placed it 9 m behind camera 0, because its rays were only 1.1° apart, as much as the error of the poses. The others were 11° to 22° apart. Refuse a point whose rays are not clearly further apart than your poses are uncertain, and try again when the camera has moved. A wrong match is another matter: it needs the kernel of <a href="#sec-ba-robust" class="quarto-xref"><span>Section 12.6</span></a>.</p>
+</section>
+</section>
+<section id="sec-ba-disagree" class="level2 page-columns page-full" data-number="12.12">
+<h2 data-number="12.12" class="anchored" data-anchor-id="sec-ba-disagree"><span class="header-section-number">12.12</span> When your numbers disagree</h2>
 <p>Four of this lab’s checks failed and none found a bug in the solver; the prototype’s errors, found before <code>validate.py</code> existed, were bugs. What separated the two was the same each time: before blaming the code, decide whether the two numbers being compared measure the same thing, and find the one intermediate quantity that answers that. The cost is the first such quantity. Equal costs with different answers point to a direction the cost cannot see; different costs from the same start point to a different problem. The entries are from <code>ledger.md</code>.</p>
 <p>An identity that holds in arithmetic fails at a tight tolerance. K2 asked <span class="math inline">\(\lvert G^\top D\delta \rvert\)</span> to be below <span class="math inline">\(10^{-8}\)</span> of <span class="math inline">\(\lvert G \rvert \lvert D\delta \rvert\)</span> and got 1e-03. Plot the ratio against the size of what it is normalised by: if it grows as <span class="math inline">\(\lvert D\delta \rvert\)</span> shrinks, the numerator is a floor, not an error. Then compare the numerator with the rounding it should inherit. Here <span class="math inline">\(\mu \lvert G^\top D\delta \rvert\)</span> equals <span class="math inline">\(\lvert G^\top g \rvert\)</span>, the rounding in the gradient, to a factor 1.000, so the identity holds and the check’s normalisation was wrong (<a href="#sec-ba-gauge-step" class="quarto-xref"><span>Section 12.7.1</span></a>). When you replace such a check, bound the numerator by the rounding it inherits, and test the new check on a step that must fail: K2r’s first such test, a gauge component of <span class="math inline">\(10^{-6}\)</span> of the step, passed, which showed where its floor lies.</p>
 <p>Two solutions have the same cost and different maps. Before calling one of them drift, ask whether the reference is itself one choice among many. K3 measured the free solutions from the gauge-fixed map, which is 452 mm from the copy of itself nearest the start, so both free maps sat about that far away whatever they did. Measure from the reference’s own nearest copy (a similarity fit to the start) and the drift appears, larger for Marquardt as predicted (K3b).</p>
@@ -1469,14 +2035,14 @@ Table&nbsp;12.1: The checks of <code>validate.py</code>, written before the firs
 <p>A Jacobian check passes for translations and fails for rotations. Difference every column through the retraction, not through the parameters, and look at which columns are wrong. In the prototype only the rotation columns of the BAL camera were, and the cause was one sign in the derivative of <span class="math inline">\(-P_{xy}/P_z\)</span> (J1 now covers it).</p>
 <p>A timing slope misses its bound once. Repeat the timing alone on the machine before reading anything into it: T1’s Schur slope missed its bound in one smoke run that shared the machine with a second copy of the job, and three repeats alone were well inside it (<code>ledger.md</code>). The full run of 20 December 2026 missed it again, at 1.31, with a load average between 100 and 800 from other jobs on 32 cores. On 23 December, with no other job, the slope was 0.95 and T1 passed. Single-shot timings at the largest sizes carry the load of whatever else runs, which is why rule 9 of the course’s check design asks for the best of several runs and the load recorded beside them.</p>
 </section>
-<section id="sec-ba-stops" class="level2 page-columns page-full" data-number="12.12">
-<h2 data-number="12.12" class="anchored" data-anchor-id="sec-ba-stops"><span class="header-section-number">12.12</span> Where this stops</h2>
+<section id="sec-ba-stops" class="level2 page-columns page-full" data-number="12.13">
+<h2 data-number="12.13" class="anchored" data-anchor-id="sec-ba-stops"><span class="header-section-number">12.13</span> Where this stops</h2>
 <p>Local bundle adjustment assumes that every frame is tracked, because the window only refines keyframes that the front end has already placed. That is the assumption that broke first here: on EuRoC V2_01 the odometry loses track for 109 frames near the end with bundle adjustment on, because a frame with fewer than 30 inliers is lost (<a href="../10-visual-odometry/index.html#sec-vo-tracking" class="quarto-xref"><span>Section 10.3</span></a>) and a window can only adjust what tracking has placed. An IMU measures motion when the images do not, and <a href="../18-imu/index.html" class="quarto-xref"><span>Chapter 18</span></a> and <a href="../19-preintegration/index.html" class="quarto-xref"><span>Chapter 19</span></a> build the measurement that a window can carry between keyframes. The second assumption is that drift outside the window does not matter: the window never revisits old keyframes, so the error it leaves behind stays, and correcting it with a loop closure is the job of the pose graphs of <a href="../13-factor-graphs/index.html" class="quarto-xref"><span>Chapter 13</span></a>. The closest source read for this chapter is Triggs et al.’s synthesis, which derives the reduced camera system and the inner constraints of a free gauge <span class="citation" data-cites="triggs2000bundle"><a href="../../references.html#ref-triggs2000bundle" role="doc-biblioref">[199]</a>, pdf pp.&nbsp;24, 44 to 45</span> and argues what a free gauge does to a solver; this chapter measures it, on synthetic scenes, a KITTI window and a BAL problem, and finds that whether a free gauge stops the solver is decided by rounding.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-triggs2000bundle" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[199] </div><div class="csl-right-inline">B. Triggs, P. F. McLauchlan, R. I. Hartley, and A. W. Fitzgibbon, <span>‘Bundle adjustment: A modern synthesis’</span>, in <em>Vision algorithms: Theory and practice</em>, vol. 1883, in Lecture notes in computer science, vol. 1883., Springer, 2000, pp. 298–372. doi: <a href="https://doi.org/10.1007/3-540-44480-7_21">10.1007/3-540-44480-7_21</a>.</div>
 </div></div></section>
-<section id="exercises" class="level2" data-number="12.13">
-<h2 data-number="12.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">12.13</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="12.14">
+<h2 data-number="12.14" class="anchored" data-anchor-id="exercises"><span class="header-section-number">12.14</span> Exercises</h2>
 <ol type="1">
 <li>Predict, before running, how many eigenvalues of <span class="math inline">\(H\)</span> fall below <span class="math inline">\(10^{-10}\)</span> of the largest for a stereo scene in which one camera has no right image. Then build it with <code>ba.synthetic_scene(stereo=True)</code> and set one camera’s <span class="math inline">\(u_R\)</span> to NaN</li>
 <li>The timing of <a href="#fig-ba-schur-timing" class="quarto-xref">Figure&nbsp;<span>12.2</span></a> holds the cameras at 10. Predict the slope of the Schur solve against the number of cameras with 2000 points, from Barfoot’s <span class="math inline">\(O(C^3 + C^2 P)\)</span>, and measure it for 10 to 160 cameras</li>

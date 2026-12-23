@@ -766,9 +766,10 @@ window.Quarto = {
   <li><a href="#the-lab-a-spline-through-the-vicon-checked-by-the-imu" id="toc-the-lab-a-spline-through-the-vicon-checked-by-the-imu" class="nav-link" data-scroll-target="#the-lab-a-spline-through-the-vicon-checked-by-the-imu"><span class="header-section-number">22.5</span> The lab: a spline through the Vicon, checked by the IMU</a></li>
   <li><a href="#gaussian-process-trajectories" id="toc-gaussian-process-trajectories" class="nav-link" data-scroll-target="#gaussian-process-trajectories"><span class="header-section-number">22.6</span> Gaussian-process trajectories</a></li>
   <li><a href="#sec-ct-lab" id="toc-sec-ct-lab" class="nav-link" data-scroll-target="#sec-ct-lab"><span class="header-section-number">22.7</span> Lab</a></li>
-  <li><a href="#sec-ct-disagree" id="toc-sec-ct-disagree" class="nav-link" data-scroll-target="#sec-ct-disagree"><span class="header-section-number">22.8</span> When your numbers disagree</a></li>
-  <li><a href="#sec-ct-stops" id="toc-sec-ct-stops" class="nav-link" data-scroll-target="#sec-ct-stops"><span class="header-section-number">22.9</span> Where this stops</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">22.10</span> Exercises</a></li>
+  <li><a href="#sec-ct-write" id="toc-sec-ct-write" class="nav-link" data-scroll-target="#sec-ct-write"><span class="header-section-number">22.8</span> Write it yourself</a></li>
+  <li><a href="#sec-ct-disagree" id="toc-sec-ct-disagree" class="nav-link" data-scroll-target="#sec-ct-disagree"><span class="header-section-number">22.9</span> When your numbers disagree</a></li>
+  <li><a href="#sec-ct-stops" id="toc-sec-ct-stops" class="nav-link" data-scroll-target="#sec-ct-stops"><span class="header-section-number">22.10</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">22.11</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/22-continuous-time/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/22-continuous-time/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -1331,8 +1332,522 @@ Figure&nbsp;22.5: Accelerometer (grey) and the specific force predicted from the
 <p>Agreement looks like <span class="math inline">\(\lambda(0.3) = (\)</span> 1.000000, 0.942833, 0.352667, 0.004500 <span class="math inline">\()\)</span> to <span class="math inline">\(10^{-6}\)</span>, and a residual of 67.76, 85.77, 56.02 mrad/s to 0.02 mrad/s.</p>
 </section>
 </section>
-<section id="sec-ct-disagree" class="level2" data-number="22.8">
-<h2 data-number="22.8" class="anchored" data-anchor-id="sec-ct-disagree"><span class="header-section-number">22.8</span> When your numbers disagree</h2>
+<section id="sec-ct-write" class="level2" data-number="22.8">
+<h2 data-number="22.8" class="anchored" data-anchor-id="sec-ct-write"><span class="header-section-number">22.8</span> Write it yourself</h2>
+<p>You write a trajectory that can be asked for its pose, its rates and its accelerations at any time, and then fit it to samples that come at irregular times. The sensors are synthetic, so the true rate is known, and the two sides of <a href="#fig-knee" class="quarto-xref">Figure&nbsp;<span>22.4</span></a> can be measured one at a time.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 22 from scratch: a cubic B-spline for rotations and positions,</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="co">fitted to samples at any times. Run it: python scratch.py"""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.sparse <span class="im">as</span> sp</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.sparse.linalg <span class="im">import</span> spsolve</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.spatial.transform <span class="im">import</span> Rotation <span class="im">as</span> Rot</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-four-weights" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-four-weights">Step 1: four weights</h3>
+<p>Write <code>basis(u)</code> for the cubic weights and their two derivatives in <span class="math inline">\(u\)</span>, and <code>cumulative</code>, the sums of <a href="#eq-cumulative" class="quarto-xref">Equation&nbsp;<span>22.2</span></a>. Write the four polynomials out, as in the text before <a href="#eq-cumulative" class="quarto-xref">Equation&nbsp;<span>22.2</span></a>. Every other function here is built on them.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> basis(u):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The four cubic weights at u in [0, 1): (3, n, 4), the value and</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the first and second derivative with respect to u."""</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    one, zero <span class="op">=</span> np.ones_like(u), np.zeros_like(u)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    B <span class="op">=</span> [(<span class="dv">1</span> <span class="op">-</span> u) <span class="op">**</span> <span class="dv">3</span>, <span class="dv">4</span> <span class="op">-</span> <span class="dv">6</span> <span class="op">*</span> u<span class="op">**</span><span class="dv">2</span> <span class="op">+</span> <span class="dv">3</span> <span class="op">*</span> u<span class="op">**</span><span class="dv">3</span>,</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>         <span class="dv">1</span> <span class="op">+</span> <span class="dv">3</span> <span class="op">*</span> u <span class="op">+</span> <span class="dv">3</span> <span class="op">*</span> u<span class="op">**</span><span class="dv">2</span> <span class="op">-</span> <span class="dv">3</span> <span class="op">*</span> u<span class="op">**</span><span class="dv">3</span>, u<span class="op">**</span><span class="dv">3</span>]</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> [<span class="op">-</span><span class="dv">3</span> <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> u) <span class="op">**</span> <span class="dv">2</span>, <span class="dv">9</span> <span class="op">*</span> u<span class="op">**</span><span class="dv">2</span> <span class="op">-</span> <span class="dv">12</span> <span class="op">*</span> u,</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>         <span class="dv">3</span> <span class="op">+</span> <span class="dv">6</span> <span class="op">*</span> u <span class="op">-</span> <span class="dv">9</span> <span class="op">*</span> u<span class="op">**</span><span class="dv">2</span>, <span class="dv">3</span> <span class="op">*</span> u<span class="op">**</span><span class="dv">2</span>]</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    dd <span class="op">=</span> [<span class="dv">6</span> <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> u), <span class="dv">18</span> <span class="op">*</span> u <span class="op">-</span> <span class="dv">12</span> <span class="op">*</span> one, <span class="dv">6</span> <span class="op">*</span> one <span class="op">-</span> <span class="dv">18</span> <span class="op">*</span> u, zero <span class="op">+</span> <span class="dv">6</span> <span class="op">*</span> u]</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.moveaxis(np.array([B, d, dd]), <span class="dv">1</span>, <span class="dv">2</span>) <span class="op">/</span> <span class="dv">6</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cumulative(B):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""lambda_j is the sum of the weights from j to the last."""</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> B[..., ::<span class="op">-</span><span class="dv">1</span>].cumsum(<span class="op">-</span><span class="dv">1</span>)[..., ::<span class="op">-</span><span class="dv">1</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-positions-as-a-matrix" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-positions-as-a-matrix">Step 2: positions, as a matrix</h3>
+<p>A position spline is linear in its control points. So do not write an evaluation function: write the <code>(m, n)</code> matrix that takes <code>n</code> control points to the values at <code>m</code> times. The same matrix evaluates and fits. With the derivative of order <code>k</code> it predicts a velocity or an acceleration. scipy has B-splines and is the referee:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_positions_against_scipy():</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> scipy.interpolate <span class="im">import</span> BSpline</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>).normal(size<span class="op">=</span>(<span class="dv">9</span>, <span class="dv">3</span>))</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    t0, dt, t <span class="op">=</span> <span class="fl">5.0</span>, <span class="fl">0.2</span>, np.linspace(<span class="dv">5</span>, <span class="fl">6.19</span>, <span class="dv">40</span>)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> BSpline(t0 <span class="op">+</span> dt <span class="op">*</span> np.arange(<span class="op">-</span><span class="dv">3</span>, <span class="dv">10</span>), P, <span class="dv">3</span>)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(design(t, t0, dt, <span class="dv">9</span>, k) <span class="op">@</span> P,</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>                                   ref.derivative(k)(t) <span class="cf">if</span> k <span class="cf">else</span> ref(t),</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>                                   atol<span class="op">=</span><span class="fl">1e-10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> locate(t, t0, dt, n):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Segment i and position u in it, for a spline of n control points</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co">    with knots every dt from t0."""</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> (np.asarray(t) <span class="op">-</span> t0) <span class="op">/</span> dt</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> np.floor(x).astype(<span class="bu">int</span>)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> i.<span class="bu">min</span>() <span class="op">&lt;</span> <span class="dv">0</span> <span class="kw">or</span> i.<span class="bu">max</span>() <span class="op">&gt;</span> n <span class="op">-</span> <span class="dv">4</span>:</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">"time outside the spline"</span>)</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> i, x <span class="op">-</span> i</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> design(t, t0, dt, n, order<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(len(t), n) matrix: times the control points it gives the value,</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="co">    or the derivative of that order in time."""</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    i, u <span class="op">=</span> locate(t, t0, dt, n)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.zeros((<span class="bu">len</span>(i), n))</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    A[np.arange(<span class="bu">len</span>(i))[:, <span class="va">None</span>], i[:, <span class="va">None</span>] <span class="op">+</span> <span class="bu">range</span>(<span class="dv">4</span>)] <span class="op">=</span> basis(u)[order]</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> A <span class="op">/</span> dt<span class="op">**</span>order</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The check in <code>locate</code> is worth its two lines. Without it a time before the first knot gives a negative index, and numpy reads from the end of the array: you get a pose from the end of the trajectory and no error.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-rotations" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-rotations">Step 3: rotations</h3>
+<p>Now <a href="#eq-so3-spline" class="quarto-xref">Equation&nbsp;<span>22.4</span></a> with the recursions <a href="#eq-omega-rec" class="quarto-xref">Equation&nbsp;<span>22.5</span></a> and <a href="#eq-alpha-rec" class="quarto-xref">Equation&nbsp;<span>22.6</span></a>. Begin with the example you did by hand in <a href="#sec-ct-hand" class="quarto-xref"><span>Section 22.2.1</span></a>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_by_hand():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the example of the chapter: yaw 0, 0.1, 0.3, 0.6, u = 0.3</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    yaw <span class="op">=</span> np.array([<span class="dv">0</span>, <span class="fl">0.1</span>, <span class="fl">0.3</span>, <span class="fl">0.6</span>])</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    lam <span class="op">=</span> cumulative(basis(np.array([<span class="fl">0.3</span>])))[<span class="dv">0</span>, <span class="dv">0</span>]</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(lam, [<span class="dv">1</span>, <span class="fl">0.9428333</span>, <span class="fl">0.3526667</span>, <span class="fl">0.0045</span>],</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>                               atol<span class="op">=</span><span class="fl">1e-7</span>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> Rot.from_rotvec(yaw[:, <span class="va">None</span>] <span class="op">*</span> [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>])</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    R, w, a <span class="op">=</span> so3_eval(C, [<span class="fl">0.03</span>], <span class="fl">0.0</span>, <span class="fl">0.1</span>)</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>        [R.as_rotvec()[<span class="dv">0</span>, <span class="dv">2</span>], w[<span class="dv">0</span>, <span class="dv">2</span>], a[<span class="dv">0</span>, <span class="dv">2</span>]], [<span class="fl">0.1661667</span>, <span class="fl">1.8</span>, <span class="dv">10</span>],</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>        atol<span class="op">=</span><span class="fl">1e-7</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>All its rotations are about one axis, so it passes with a recursion that forgets <span class="math inline">\(A_j^\top\)</span>. The second test uses control points that turn about ever new axes:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> random_rotations(n, size, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A walk of n rotations about ever new axes."""</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> [Rot.identity()]</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> v <span class="kw">in</span> np.random.default_rng(seed).normal(<span class="dv">0</span>, size, (n <span class="op">-</span> <span class="dv">1</span>, <span class="dv">3</span>)):</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>        C.append(C[<span class="op">-</span><span class="dv">1</span>] <span class="op">*</span> Rot.from_rotvec(v))</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Rot.concatenate(C)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_rates_by_differences():</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    C, h <span class="op">=</span> random_rotations(<span class="dv">9</span>, <span class="fl">0.5</span>), <span class="fl">1e-5</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> np.linspace(<span class="fl">0.01</span>, <span class="fl">1.19</span>, <span class="dv">30</span>)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    (Ra, wa, _), (_, w, a), (Rb, wb, _) <span class="op">=</span> (</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>        so3_eval(C, t <span class="op">+</span> s, <span class="fl">0.0</span>, <span class="fl">0.2</span>) <span class="cf">for</span> s <span class="kw">in</span> (<span class="op">-</span>h, <span class="dv">0</span>, h))</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose((Ra.inv() <span class="op">*</span> Rb).as_rotvec() <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h), w,</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>                               atol<span class="op">=</span><span class="fl">1e-6</span>)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose((wb <span class="op">-</span> wa) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h), a, atol<span class="op">=</span><span class="fl">1e-5</span>)</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># nothing may jump at 0.4, where a segment ends</span></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>    R, w, a <span class="op">=</span> so3_eval(C, [<span class="fl">0.4</span> <span class="op">-</span> <span class="fl">1e-9</span>, <span class="fl">0.4</span> <span class="op">+</span> <span class="fl">1e-9</span>], <span class="fl">0.0</span>, <span class="fl">0.2</span>)</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> (R[<span class="dv">0</span>].inv() <span class="op">*</span> R[<span class="dv">1</span>]).magnitude() <span class="op">&lt;</span> <span class="fl">1e-6</span></span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose([w[<span class="dv">0</span>], a[<span class="dv">0</span>]], [w[<span class="dv">1</span>], a[<span class="dv">1</span>]], atol<span class="op">=</span><span class="fl">1e-6</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> so3_eval(C, t, t0, dt):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Rotation, body rate and body angular acceleration at the times t</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">    of the spline with control rotations C."""</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    i, u <span class="op">=</span> locate(t, t0, dt, <span class="bu">len</span>(C))</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    lam, d1, d2 <span class="op">=</span> cumulative(basis(u))</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> (C[:<span class="op">-</span><span class="dv">1</span>].inv() <span class="op">*</span> C[<span class="dv">1</span>:]).as_rotvec()</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    R, w, a <span class="op">=</span> C[i], np.zeros((<span class="bu">len</span>(i), <span class="dv">3</span>)), np.zeros((<span class="bu">len</span>(i), <span class="dv">3</span>))</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> j <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>):</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> D[i <span class="op">+</span> j <span class="op">-</span> <span class="dv">1</span>]</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> Rot.from_rotvec(lam[:, j, <span class="va">None</span>] <span class="op">*</span> d)</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> R <span class="op">*</span> A</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>        w <span class="op">=</span> A.inv().<span class="bu">apply</span>(w) <span class="op">+</span> d1[:, j, <span class="va">None</span>] <span class="op">*</span> d</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>        a <span class="op">=</span> (A.inv().<span class="bu">apply</span>(a) <span class="op">+</span> d2[:, j, <span class="va">None</span>] <span class="op">*</span> d</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>             <span class="op">+</span> d1[:, j, <span class="va">None</span>] <span class="op">*</span> np.cross(w, d))</span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R, w <span class="op">/</span> dt, a <span class="op">/</span> dt<span class="op">**</span><span class="dv">2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The last lines of the test look for something the differences cannot see. If you take <span class="math inline">\(\mathrm{Log}(R_{i+j} R_{i+j-1}^\top)\)</span> in place of <span class="math inline">\(\mathrm{Log}(R_{i+j-1}^\top R_{i+j})\)</span>, the rates are still the right derivatives inside every segment, and they do not even jump. The attitude does, at each knot. Only a test of the attitude across a knot finds that.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-fit-positions-from-two-clocks" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-fit-positions-from-two-clocks">Step 4: fit positions from two clocks</h3>
+<p><code>fit_r3</code> is one call of <code>lstsq</code>. Each group of measurements brings its own times, its own order of derivative and its own noise, and gives its own rows. This is the whole advantage of continuous time: no pair of measurements needs a common stamp.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> knots(t, dt):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""First knot and number of control points that cover the times t."""</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="bu">int</span>((t.<span class="bu">max</span>() <span class="op">-</span> t.<span class="bu">min</span>()) <span class="op">/</span> dt) <span class="op">+</span> <span class="dv">4</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    spare <span class="op">=</span> (n <span class="op">-</span> <span class="dv">3</span>) <span class="op">*</span> dt <span class="op">-</span> (t.<span class="bu">max</span>() <span class="op">-</span> t.<span class="bu">min</span>())</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> t.<span class="bu">min</span>() <span class="op">-</span> spare <span class="op">/</span> <span class="dv">2</span>, n</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fit_r3(groups, dt):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Least squares for the control points (n, 3). A group is (times,</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="co">    values (m, 3), order of the derivative that it measures, sigma)."""</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    t0, n <span class="op">=</span> knots(np.concatenate([g[<span class="dv">0</span>] <span class="cf">for</span> g <span class="kw">in</span> groups]), dt)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> [design(t, t0, dt, n, k) <span class="op">/</span> s <span class="cf">for</span> t, _, k, s <span class="kw">in</span> groups]</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> [z <span class="op">/</span> s <span class="cf">for</span> _, z, _, s <span class="kw">in</span> groups]</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.lstsq(np.vstack(A), np.vstack(y), rcond<span class="op">=</span><span class="va">None</span>)[<span class="dv">0</span>], t0</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>knots</code> leaves the same spare time at both ends. If the first knot sits on the first sample, the last control point may be seen by a sample at the very start of its segment, where its weight <span class="math inline">\(u^3/6\)</span> is zero, as in <a href="#sec-ct-disagree" class="quarto-xref"><span>Section 22.9</span></a>.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-fit-rotations" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-fit-rotations">Step 5: fit rotations</h3>
+<p>The rotations need Gauss-Newton. We first used the scalar weights of step 1 as the Jacobian, which is almost right when neighbouring control points are close. With knots 0.05 s apart it converged, with knots 0.4 s apart the steps grew. So take real derivatives, by differences: a control point touches four segments only, so you can turn every fourth point at once and read four columns from one evaluation. The test gives samples of a spline and wants its control points back:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_fits_return_the_spline():</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># samples of a spline, at irregular times: the fit must find it</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> np.sort(np.r_[<span class="dv">0</span>, rng.uniform(<span class="dv">0</span>, <span class="dv">4</span>, <span class="dv">200</span>), <span class="dv">4</span>])</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    t0, n <span class="op">=</span> knots(t, <span class="fl">0.25</span>)</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    C, P <span class="op">=</span> random_rotations(n, <span class="fl">0.3</span>), rng.normal(size<span class="op">=</span>(n, <span class="dv">3</span>))</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    out, _, missing <span class="op">=</span> fit_so3(t, so3_eval(C, t, t0, <span class="fl">0.25</span>)[<span class="dv">0</span>], <span class="fl">0.25</span>, <span class="fl">1e-3</span>)</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> missing <span class="op">==</span> <span class="dv">0</span> <span class="kw">and</span> (out.inv() <span class="op">*</span> C).magnitude().<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-8</span></span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> t[::<span class="dv">2</span>], t[<span class="dv">1</span>::<span class="dv">2</span>]  <span class="co"># positions from one sensor, velocity: other</span></span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>    out, _ <span class="op">=</span> fit_r3([(a, design(a, t0, <span class="fl">0.25</span>, n) <span class="op">@</span> P, <span class="dv">0</span>, <span class="fl">1.0</span>),</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>                     (b, design(b, t0, <span class="fl">0.25</span>, n, <span class="dv">1</span>) <span class="op">@</span> P, <span class="dv">1</span>, <span class="fl">1.0</span>)], <span class="fl">0.25</span>)</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out, P, atol<span class="op">=</span><span class="fl">1e-8</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then add a prior, the acceleration term of the Gaussian-process section: in the middle of each segment the angular acceleration should be zero, with a variance of <code>q / dt</code>. Test it where there are no samples at all:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_prior_carries_a_constant_rate_over_a_gap():</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    t, w <span class="op">=</span> np.r_[<span class="dv">0</span>:<span class="dv">1</span>:<span class="fl">0.02</span>, <span class="dv">2</span>:<span class="dv">3</span>:<span class="fl">0.02</span>], np.array([<span class="fl">0.3</span>, <span class="op">-</span><span class="fl">0.5</span>, <span class="fl">0.8</span>])</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> Rot.from_rotvec(t[:, <span class="va">None</span>] <span class="op">*</span> w)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    C, t0, missing <span class="op">=</span> fit_so3(t, R, <span class="fl">0.1</span>, <span class="fl">1e-3</span>, q<span class="op">=</span><span class="fl">1.0</span>)</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> missing <span class="op">&gt;</span> <span class="dv">0</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(so3_eval(C, [<span class="fl">1.5</span>], t0, <span class="fl">0.1</span>)[<span class="dv">1</span>][<span class="dv">0</span>], w,</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>                               atol<span class="op">=</span><span class="fl">1e-6</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> so3_jacobian(C, t, t0, dt, h<span class="op">=</span><span class="fl">1e-6</span>):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Two sparse (3 m, 3 n) matrices: how the rotation and the angular</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co">    acceleration at t change with small turns C[c] Exp(e) of C."""</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    n, m, (i, _) <span class="op">=</span> <span class="bu">len</span>(C), <span class="bu">len</span>(t), locate(t, t0, dt, <span class="bu">len</span>(C))</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    R, _, a <span class="op">=</span> so3_eval(C, t, t0, dt)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> np.zeros((m, <span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">4</span>, <span class="dv">3</span>))</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> c <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">4</span>):  <span class="co"># every fourth point: they never share a sample</span></span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>            E <span class="op">=</span> np.zeros((n, <span class="dv">3</span>))</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>            E[c::<span class="dv">4</span>, k] <span class="op">=</span> h</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>            Re, _, ae <span class="op">=</span> so3_eval(C <span class="op">*</span> Rot.from_rotvec(E), t, t0, dt)</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>            d <span class="op">=</span> np.stack([(R.inv() <span class="op">*</span> Re).as_rotvec(), ae <span class="op">-</span> a], <span class="dv">1</span>) <span class="op">/</span> h</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>            <span class="co"># in the segment of a sample, the turned point is i + j</span></span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>            D[np.arange(m), :, :, (c <span class="op">-</span> i) <span class="op">%</span> <span class="dv">4</span>, k] <span class="op">=</span> d</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>    row <span class="op">=</span> np.arange(<span class="dv">3</span> <span class="op">*</span> m).reshape(m, <span class="dv">3</span>, <span class="dv">1</span>, <span class="dv">1</span>)</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>    col <span class="op">=</span> <span class="dv">3</span> <span class="op">*</span> (i[:, <span class="va">None</span>] <span class="op">+</span> <span class="bu">range</span>(<span class="dv">4</span>))[:, <span class="va">None</span>, :, <span class="va">None</span>] <span class="op">+</span> <span class="bu">range</span>(<span class="dv">3</span>)</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>    row, col <span class="op">=</span> (np.broadcast_to(x, (m, <span class="dv">3</span>, <span class="dv">4</span>, <span class="dv">3</span>)) <span class="cf">for</span> x <span class="kw">in</span> (row, col))</span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>    at, size <span class="op">=</span> (row.ravel(), col.ravel()), (<span class="dv">3</span> <span class="op">*</span> m, <span class="dv">3</span> <span class="op">*</span> n)</span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [sp.csr_matrix((D[:, k].ravel(), at), size) <span class="cf">for</span> k <span class="kw">in</span> (<span class="dv">0</span>, <span class="dv">1</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fit_so3(t, R, dt, sigma, q<span class="op">=</span><span class="va">None</span>, rounds<span class="op">=</span><span class="dv">10</span>):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Gauss-Newton for the control rotations. q is the power of the</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="co">    white angular acceleration that a prior expects, None for no prior.</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a><span class="co">    Also returns how many control points the samples do not determine."""</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    t0, n <span class="op">=</span> knots(t, dt)</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> R[np.<span class="bu">abs</span>(t[:, <span class="va">None</span>] <span class="op">-</span> (t0 <span class="op">+</span> dt <span class="op">*</span> (np.arange(n) <span class="op">-</span> <span class="dv">1</span>))).argmin(<span class="dv">0</span>)]</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    mid <span class="op">=</span> t0 <span class="op">+</span> dt <span class="op">*</span> (np.arange(n <span class="op">-</span> <span class="dv">3</span>) <span class="op">+</span> <span class="fl">0.5</span>)</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(rounds):</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> (so3_eval(C, t, t0, dt)[<span class="dv">0</span>].inv() <span class="op">*</span> R).as_rotvec() <span class="op">/</span> sigma</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>        J <span class="op">=</span> so3_jacobian(C, t, t0, dt)[<span class="dv">0</span>] <span class="op">/</span> sigma</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>        <span class="co"># the small number holds a control point that no sample sees</span></span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>        H, g <span class="op">=</span> J.T <span class="op">@</span> J <span class="op">+</span> <span class="fl">1e-3</span> <span class="op">*</span> sp.eye(<span class="dv">3</span> <span class="op">*</span> n), J.T <span class="op">@</span> r.ravel()</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> q:</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>            J <span class="op">=</span> so3_jacobian(C, mid, t0, dt)[<span class="dv">1</span>]</span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>            a <span class="op">=</span> so3_eval(C, mid, t0, dt)[<span class="dv">2</span>]</span>
+<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>            H, g <span class="op">=</span> H <span class="op">+</span> J.T <span class="op">@</span> J <span class="op">*</span> dt <span class="op">/</span> q, g <span class="op">-</span> J.T <span class="op">@</span> a.ravel() <span class="op">*</span> dt <span class="op">/</span> q</span>
+<span id="cb26-17"><a href="#cb26-17" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> spsolve(H.tocsc(), g).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>)</span>
+<span id="cb26-18"><a href="#cb26-18" aria-hidden="true" tabindex="-1"></a>        C <span class="op">=</span> C <span class="op">*</span> Rot.from_rotvec(e)</span>
+<span id="cb26-19"><a href="#cb26-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> np.<span class="bu">abs</span>(e).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-6</span>:</span>
+<span id="cb26-20"><a href="#cb26-20" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb26-21"><a href="#cb26-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> C, t0, n <span class="op">-</span> np.linalg.matrix_rank(design(t, t0, dt, n))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>r</code> is the turn from the curve to the sample, on the right, and <code>C * Exp(e)</code> is on the right too. With one of them on the left the test fails</li>
+<li>the small number on the diagonal only keeps the matrix solvable. It is far too weak to be a prior, as the last step shows</li>
+<li>the rank of <code>design</code> counts the control points that the samples leave free. Print it: a solver with that small number never complains</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-6-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-break-it">Step 6: break it</h3>
+<p>Take 1000 noisy attitudes at random times in 10 s, and compare the rate of the spline with the true rate at the times of another sensor. Every column is an error in rad/s. By which factor should the noise column fall when the spacing doubles? Decide before you run.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> truth(t):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Attitude and position of a body that shakes about all axes."""</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> np.c_[<span class="fl">0.8</span> <span class="op">*</span> np.sin(<span class="fl">1.1</span> <span class="op">*</span> t), <span class="fl">0.4</span> <span class="op">*</span> np.sin(<span class="fl">2.3</span> <span class="op">*</span> t <span class="op">+</span> <span class="dv">1</span>),</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>              <span class="fl">0.3</span> <span class="op">*</span> np.sin(<span class="fl">4.1</span> <span class="op">*</span> t)]</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> np.c_[np.sin(<span class="fl">0.9</span> <span class="op">*</span> t), np.cos(<span class="fl">1.7</span> <span class="op">*</span> t), <span class="fl">0.4</span> <span class="op">*</span> np.sin(<span class="fl">3.1</span> <span class="op">*</span> t)]</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Rot.from_euler(<span class="st">"ZYX"</span>, e), p</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rate(t, h<span class="op">=</span><span class="fl">1e-4</span>):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""True body rate, by central difference of the true attitude."""</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> truth(t <span class="op">-</span> h)[<span class="dv">0</span>], truth(t <span class="op">+</span> h)[<span class="dv">0</span>]</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (a.inv() <span class="op">*</span> b).as_rotvec() <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> rms(x):</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.sqrt((x<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>).mean())</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    rng, sigma <span class="op">=</span> np.random.default_rng(<span class="dv">2</span>), <span class="fl">2e-3</span></span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> np.sort(np.r_[<span class="dv">0</span>, rng.uniform(<span class="dv">0</span>, <span class="dv">10</span>, <span class="dv">1000</span>), <span class="dv">10</span>])</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    clean <span class="op">=</span> truth(t)[<span class="dv">0</span>]</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    noisy <span class="op">=</span> clean <span class="op">*</span> Rot.from_rotvec(rng.normal(<span class="dv">0</span>, sigma, (<span class="bu">len</span>(t), <span class="dv">3</span>)))</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.arange(<span class="fl">0.5</span>, <span class="fl">9.5</span>, <span class="fl">0.005</span>)  <span class="co"># another sensor, on its own times</span></span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> rate(s)</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> np.diff(t)[:, <span class="va">None</span>]</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>    naive <span class="op">=</span> (noisy[:<span class="op">-</span><span class="dv">1</span>].inv() <span class="op">*</span> noisy[<span class="dv">1</span>:]).as_rotvec() <span class="op">/</span> d</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"true rate </span><span class="sc">{</span>rms(w)<span class="sc">:.2f}</span><span class="ss"> rad/s, neighbours differenced: median "</span></span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"error </span><span class="sc">{</span>np<span class="sc">.</span>median(np.<span class="bu">abs</span>(naive <span class="op">-</span> rate(t[:<span class="op">-</span><span class="dv">1</span>])))<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># each column is the rms error of the rate at the times s</span></span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"knots  missing   motion    noise     both   with prior"</span>)</span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> dt <span class="kw">in</span> <span class="fl">0.02</span>, <span class="fl">0.05</span>, <span class="fl">0.1</span>, <span class="fl">0.2</span>, <span class="fl">0.4</span>:</span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>        a, both, prior <span class="op">=</span> ((so3_eval(C, s, t0, dt)[<span class="dv">1</span>], m) <span class="cf">for</span> C, t0, m <span class="kw">in</span> (</span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a>            fit_so3(t, clean, dt, sigma), fit_so3(t, noisy, dt, sigma),</span>
+<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a>            fit_so3(t, noisy, dt, sigma, q<span class="op">=</span><span class="fl">10.0</span>)))</span>
+<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> rms(a[<span class="dv">0</span>] <span class="op">-</span> w), rms(both[<span class="dv">0</span>] <span class="op">-</span> a[<span class="dv">0</span>]), rms(both[<span class="dv">0</span>] <span class="op">-</span> w)</span>
+<span id="cb29-22"><a href="#cb29-22" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>dt<span class="sc">:.2f}</span><span class="ss"> s  </span><span class="sc">{</span>both[<span class="dv">1</span>]<span class="sc">:5d}</span><span class="ss">"</span> <span class="op">+</span> <span class="st">"</span><span class="sc">%9.3f</span><span class="st">"</span> <span class="op">*</span> <span class="dv">3</span> <span class="op">%</span> e</span>
+<span id="cb29-23"><a href="#cb29-23" aria-hidden="true" tabindex="-1"></a>              <span class="op">+</span> <span class="ss">f"</span><span class="sc">{</span>rms(prior[<span class="dv">0</span>] <span class="op">-</span> w)<span class="sc">:11.3f}</span><span class="ss">"</span>)</span>
+<span id="cb29-24"><a href="#cb29-24" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"knots   residual   held out"</span>)</span>
+<span id="cb29-25"><a href="#cb29-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> dt <span class="kw">in</span> <span class="fl">0.05</span>, <span class="fl">0.1</span>, <span class="fl">0.2</span>, <span class="fl">0.4</span>:</span>
+<span id="cb29-26"><a href="#cb29-26" aria-hidden="true" tabindex="-1"></a>        e, res <span class="op">=</span> held_out(t, noisy, dt, sigma, q<span class="op">=</span><span class="fl">10.0</span>)</span>
+<span id="cb29-27"><a href="#cb29-27" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>dt<span class="sc">:.2f}</span><span class="ss"> s </span><span class="sc">{</span><span class="fl">1e3</span> <span class="op">*</span> res<span class="sc">:7.2f}</span><span class="ss"> </span><span class="sc">{</span><span class="fl">1e3</span> <span class="op">*</span> e<span class="sc">:10.2f}</span><span class="ss"> mrad"</span>)</span>
+<span id="cb29-28"><a href="#cb29-28" aria-hidden="true" tabindex="-1"></a>    <span class="co"># two sensors that never measure at the same time</span></span>
+<span id="cb29-29"><a href="#cb29-29" aria-hidden="true" tabindex="-1"></a>    tp, tv <span class="op">=</span> np.arange(<span class="dv">0</span>, <span class="dv">10</span>, <span class="fl">0.25</span>), np.arange(<span class="fl">0.013</span>, <span class="fl">9.7</span>, <span class="fl">0.02</span>)</span>
+<span id="cb29-30"><a href="#cb29-30" aria-hidden="true" tabindex="-1"></a>    pos <span class="op">=</span> tp, truth(tp)[<span class="dv">1</span>] <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.01</span>, (<span class="bu">len</span>(tp), <span class="dv">3</span>)), <span class="dv">0</span>, <span class="fl">0.01</span></span>
+<span id="cb29-31"><a href="#cb29-31" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> (truth(tv <span class="op">+</span> <span class="fl">1e-4</span>)[<span class="dv">1</span>] <span class="op">-</span> truth(tv <span class="op">-</span> <span class="fl">1e-4</span>)[<span class="dv">1</span>]) <span class="op">/</span> <span class="fl">2e-4</span></span>
+<span id="cb29-32"><a href="#cb29-32" aria-hidden="true" tabindex="-1"></a>    vel <span class="op">=</span> tv, v <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.05</span>, v.shape), <span class="dv">1</span>, <span class="fl">0.05</span></span>
+<span id="cb29-33"><a href="#cb29-33" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, groups, dt <span class="kw">in</span> ((<span class="st">"positions"</span>, [pos], <span class="fl">0.2</span>),</span>
+<span id="cb29-34"><a href="#cb29-34" aria-hidden="true" tabindex="-1"></a>                             (<span class="st">"positions"</span>, [pos], <span class="fl">0.5</span>),</span>
+<span id="cb29-35"><a href="#cb29-35" aria-hidden="true" tabindex="-1"></a>                             (<span class="st">"both"</span>, [pos, vel], <span class="fl">0.2</span>)):</span>
+<span id="cb29-36"><a href="#cb29-36" aria-hidden="true" tabindex="-1"></a>        P, t0 <span class="op">=</span> fit_r3(groups, dt)</span>
+<span id="cb29-37"><a href="#cb29-37" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> design(s, t0, dt, <span class="bu">len</span>(P)) <span class="op">@</span> P <span class="op">-</span> truth(s)[<span class="dv">1</span>]</span>
+<span id="cb29-38"><a href="#cb29-38" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">, knots </span><span class="sc">{</span>dt<span class="sc">}</span><span class="ss"> s: </span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> rms(e)<span class="sc">:.1f}</span><span class="ss"> cm"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_by_hand
+ok test_positions_against_scipy
+ok test_rates_by_differences
+ok test_fits_return_the_spline
+ok test_prior_carries_a_constant_rate_over_a_gap
+ok test_held_out_against_the_formula
+true rate 1.27 rad/s, neighbours differenced: median error 0.26
+knots  missing   motion    noise     both   with prior
+0.02 s      1    0.029    5.220    5.220      0.221
+0.05 s      0    0.000    0.062    0.062      0.062
+0.10 s      0    0.001    0.022    0.022      0.022
+0.20 s      0    0.005    0.008    0.009      0.009
+0.40 s      0    0.062    0.003    0.062      0.062
+knots   residual   held out
+0.05 s    1.78       2.26 mrad
+0.10 s    1.88       2.13 mrad
+0.20 s    1.95       2.08 mrad
+0.40 s    3.94       3.98 mrad
+positions, knots 0.2 s: 1.7 cm
+positions, knots 0.5 s: 1.3 cm
+both, knots 0.2 s: 0.7 cm</code></pre>
+</div>
+<p>The noise column falls by 2.8 from line to line between 0.05 and 0.2 s, which is <span class="math inline">\(2^{3/2}\)</span>, the law derived above <a href="#fig-knee" class="quarto-xref">Figure&nbsp;<span>22.4</span></a>. The motion column rises faster still, by a factor of twelve from 0.2 to 0.4 s. The best spacing here is 0.2 s and not the 0.1 s of the Vicon, because the best spacing belongs to the data. The residual of the fit does not tell you: per axis it is 1.9 mrad at both 0.1 and 0.2 s, the noise that we put in, while the error of the rate differs by more than two. Check a spline with a sensor that was not in the fit.</p>
+<p>At 0.02 s it fails in another way. There are more samples than control points, but their times are random and 61 of the 500 segments hold none, so one control point is free. The solver does not settle, and the rate is wrong by more than its own size. The prior repairs that. It does not make 0.02 s a good spacing, and <code>q</code> matters there: from 0.1 to 1000 the error goes from 0.06 to 0.60 rad/s. At 0.2 s the same change of <code>q</code> leaves the result at 0.009.</p>
+<p>The last three lines are the two clocks. With knots 0.2 s apart, positions every 0.25 s cannot determine the spline alone. Wider knots help a little. Velocities from a sensor that never measures at the same time as the first one nearly halve the error.</p>
+</section>
+<section id="step-7-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-7-what-a-mature-system-does">Step 7: what a mature system does</h3>
+<p>Two of the three failures are already repaired in the table above. Control points without samples had no information, and the prior supplies some: it says that the angular acceleration is small. The positions had too few samples, and the second sensor supplies more. The third failure is the choice of the spacing. The error of the rate chose it, and on a real robot you do not have the true rate.</p>
+<p>Samples that the fit has not seen can choose. Leave out every fifth, fit the rest, predict what you left out, and repeat until each has been left out once. The size of the result can be computed. A fit with <span class="math inline">\(n\)</span> control points and <span class="math inline">\(N\)</span> samples takes a share <span class="math inline">\(n/N\)</span> of the noise into the curve. Its own residual shrinks to <span class="math inline">\(\sigma\sqrt{1 - n/N}\)</span>, and the prediction error of unseen samples grows to <span class="math inline">\(\sigma\sqrt{1 + n/N}\)</span>, with <span class="math inline">\(N\)</span> the samples that were used:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_held_out_against_the_formula():</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># of N samples, n control points take the share n / N of the noise</span></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>    t, rng <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">10</span>, <span class="dv">400</span>), np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    t0, n <span class="op">=</span> knots(t, <span class="fl">0.2</span>)</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> so3_eval(random_rotations(n, <span class="fl">0.3</span>), t, t0, <span class="fl">0.2</span>)[<span class="dv">0</span>]</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> R <span class="op">*</span> Rot.from_rotvec(rng.normal(<span class="dv">0</span>, <span class="fl">1e-3</span>, (<span class="dv">400</span>, <span class="dv">3</span>)))</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    want <span class="op">=</span> [(<span class="dv">1</span> <span class="op">+</span> n <span class="op">/</span> <span class="dv">320</span>) <span class="op">**</span> <span class="fl">0.5</span>, (<span class="dv">1</span> <span class="op">-</span> n <span class="op">/</span> <span class="dv">400</span>) <span class="op">**</span> <span class="fl">0.5</span>]</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> np.array(held_out(t, R, <span class="fl">0.2</span>, <span class="fl">1e-3</span>))</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out <span class="op">/</span> <span class="fl">1e-3</span>, want, rtol<span class="op">=</span><span class="fl">0.04</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/22-continuous-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/22-continuous-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> held_out(t, R, dt, sigma, q<span class="op">=</span><span class="va">None</span>, parts<span class="op">=</span><span class="dv">5</span>):</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Rms error, per axis, with which fits predict the samples that they</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="co">    did not see, and the rms residual of a fit that sees them all."""</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> off(keep, ask):</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>        C, t0, _ <span class="op">=</span> fit_so3(t[keep], R[keep], dt, sigma, q)</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> so3_eval(C, t[ask], t0, dt)[<span class="dv">0</span>].inv() <span class="op">*</span> R[ask]</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> d.as_rotvec()</span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>    part, every <span class="op">=</span> np.arange(<span class="bu">len</span>(t)) <span class="op">%</span> parts, np.ones(<span class="bu">len</span>(t), <span class="bu">bool</span>)</span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the first and the last sample stay in, or the spline gets shorter</span></span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>    part[[<span class="dv">0</span>, <span class="op">-</span><span class="dv">1</span>]] <span class="op">=</span> <span class="op">-</span><span class="dv">1</span></span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> np.concatenate([off(part <span class="op">!=</span> k, part <span class="op">==</span> k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(parts)])</span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> e.std(), off(every, every).std()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<p>We predicted a minimum at 0.2 s, and the second table has it: 2.26, 2.13, 2.08 and 3.98 mrad. The residual is smallest at 0.05 s, where the rate is seven times worse than at 0.2 s. Three other draws of the data chose 0.2 s as well.</p>
+<p>Look at how flat the curve is. Between 0.1 and 0.2 s the prediction changes by 2 % and the error of the rate by more than half. Samples of the attitude say little about its derivative, so if you have a gyro, leave the gyro out and predict that. The price is five more fits for each spacing. And one spacing for the whole recording stays a compromise when the robot stands for one minute and shakes in the next. That needs knots that are closer where the motion is fast, which our file does not have.</p>
+</section>
+</section>
+<section id="sec-ct-disagree" class="level2" data-number="22.9">
+<h2 data-number="22.9" class="anchored" data-anchor-id="sec-ct-disagree"><span class="header-section-number">22.9</span> When your numbers disagree</h2>
 <p>Every failure in this chapter came down to one question: which of the two signals being compared carries the error? A spline fitted to one reference and checked against a sensor has three places to be wrong (the reference, the fit, the sensor), and the test that separates them is the same each time: swap one of the three for an independent copy, hold the other two, and see which swap moves the number. The entries are from <code>ledger.md</code>.</p>
 <p>The residual has the predicted level at every knot spacing but not below 5 Hz (L6). Refit with a second reference in place of the first. Fitted to the ground-truth poses instead of the Vicon, the same pipeline leaves a small fraction of the low-band gyro residual (<code>ledger.md</code>, T6), so the extra is on the reference side. Then take the spectrum of the difference between the two references: above 5 Hz it is near the expected white level, between 0.2 and 5 Hz it is 2.9, 3.9, 1.7 mrad against 0.9 mrad if white, and <span class="math inline">\(2\pi f\)</span> times it accounts for the gyro residual in that band (P1). The cause is a noise model measured from fourth differences, which see only the high frequencies: they reported the Vicon as white because they could not see anything else. The fix is to estimate a reference’s error from its difference with a second reference, over the band the check covers, before writing the threshold. The ledger records that this was detectable before the first run.</p>
 <p>Part of a residual stays after the reference is changed (L7). The Vicon-minus-ground-truth position, differentiated twice, accounts for 0.20 of the 0.229 m/s² below 5 Hz (P2), but fitted to the ground truth the spline still leaves 0.116 m/s². A linear regression of that remainder on the predicted specific force removes little of it, so an error proportional to the specific force is not the main part. A constant tilt of the world frame (<a href="#eq-tilt-residual" class="quarto-xref">Equation&nbsp;<span>22.8</span></a>) removes 53 % of its variance and holds from one half of the flight to the other. Look at the frequency of a residual before you look for its cause: a slow one points to gravity, bias or the reference, a fast one to the knots, the noise or the timing.</p>
@@ -1341,14 +1856,14 @@ Figure&nbsp;22.5: Accelerometer (grey) and the specific force predicted from the
 <p>The fit fails at one knot spacing only, with a singular normal matrix. Count the samples each control point sees and where in its segment they fall. Started at the first sample, the knots left the last segment with samples only near <span class="math inline">\(u = 0\)</span>, where the last control point’s weight <span class="math inline">\(u^3/6\)</span> vanishes; the smoke record’s length happened to avoid it. Centring the knots on the data fixed it, and <code>tests/test_spline.py</code> has the case that failed.</p>
 <p>Your code and the book’s disagree in the fourth digit of a rate and agree elsewhere. Find the input that was rounded. <code>exercise.py</code> read the clock offset rounded to 0.1 ms from <code>results.json</code> while <code>validate.py</code> had used the unrounded value, and at that point of the flight a few hundredths of a millisecond of offset move <span class="math inline">\(\boldsymbol\omega\)</span> in its fourth digit. Scanning the offset across the rounding step reproduced both answers.</p>
 </section>
-<section id="sec-ct-stops" class="level2 page-columns page-full" data-number="22.9">
-<h2 data-number="22.9" class="anchored" data-anchor-id="sec-ct-stops"><span class="header-section-number">22.9</span> Where this stops</h2>
+<section id="sec-ct-stops" class="level2 page-columns page-full" data-number="22.10">
+<h2 data-number="22.10" class="anchored" data-anchor-id="sec-ct-stops"><span class="header-section-number">22.10</span> Where this stops</h2>
 <p>The assumption that breaks first is that the reference the spline is fitted to is better than the sensor it checks. Every failed check here traces to error in the Vicon or the ground truth between 0.2 and 5 Hz, at the level a consumer IMU resolves; a check of a better gyroscope against this reference would measure the reference. An estimator fits the spline to the sensors themselves, with the IMU and the cameras as measurements, and <a href="../26-lidar-3d/index.html#sec-lio" class="quarto-xref"><span>Section 26.6</span></a> takes the motion inside a LiDAR sweep from an IMU instead of from a reference. The second assumption is one knot spacing for the whole flight, which <a href="#fig-knee" class="quarto-xref">Figure&nbsp;<span>22.4</span></a> chose for the median motion; a GP prior replaces it with a noise power, as above. The closest source read for this chapter is Sommer et al., who derive the recursions used here and run a camera-IMU calibration with knots fixed at 10 ms and order 5 <span class="citation" data-cites="sommer2020efficient"><a href="../../references.html#ref-sommer2020efficient" role="doc-biblioref">[184]</a>, pdf p.&nbsp;7</span>; this chapter predicts how the residual depends on that spacing before fitting, measures it on EuRoC, and finds the dataset’s own marker-to-body rotation off by several degrees.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-sommer2020efficient" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[184] </div><div class="csl-right-inline">C. Sommer, V. Usenko, D. Schubert, N. Demmel, and D. Cremers, <span>‘Efficient derivative computation for cumulative <span>B</span>-splines on <span>Lie</span> groups’</span>, in <em>IEEE/CVF conference on computer vision and pattern recognition (CVPR)</em>, 2020. Available: <a href="https://arxiv.org/abs/1911.08860">https://arxiv.org/abs/1911.08860</a></div>
 </div></div></section>
-<section id="exercises" class="level2" data-number="22.10">
-<h2 data-number="22.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">22.10</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="22.11">
+<h2 data-number="22.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">22.11</span> Exercises</h2>
 <ol type="1">
 <li>Before computing: what is <span class="math inline">\(\tilde M^{(3)}\)</span>, the cumulative matrix of the quadratic B-spline? Check it against <code>spline.cumulative_matrix(3)</code></li>
 <li>The Vicon noise term in <a href="#fig-knee" class="quarto-xref">Figure&nbsp;<span>22.4</span></a> should grow like <span class="math inline">\(\Delta^{-3/2}\)</span>. Read its slope off the figure between 0.02 and 0.05 s. What would the slope be if the noise were the low-frequency error found by P1 instead of white?</li>

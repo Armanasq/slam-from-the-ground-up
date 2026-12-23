@@ -765,10 +765,11 @@ window.Quarto = {
   <li><a href="#scoring-as-the-paper-did" id="toc-scoring-as-the-paper-did" class="nav-link" data-scroll-target="#scoring-as-the-paper-did"><span class="header-section-number">35.6</span> Scoring as the paper did</a></li>
   <li><a href="#the-reproduction" id="toc-the-reproduction" class="nav-link" data-scroll-target="#the-reproduction"><span class="header-section-number">35.7</span> The reproduction</a></li>
   <li><a href="#reproduction-report" id="toc-reproduction-report" class="nav-link" data-scroll-target="#reproduction-report"><span class="header-section-number">35.8</span> Reproduction report</a></li>
-  <li><a href="#sec-repro-disagree" id="toc-sec-repro-disagree" class="nav-link" data-scroll-target="#sec-repro-disagree"><span class="header-section-number">35.9</span> When your numbers disagree</a></li>
-  <li><a href="#sec-repro-stops" id="toc-sec-repro-stops" class="nav-link" data-scroll-target="#sec-repro-stops"><span class="header-section-number">35.10</span> Where this stops</a></li>
-  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">35.11</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">35.12</span> Exercises</a></li>
+  <li><a href="#sec-repro-write" id="toc-sec-repro-write" class="nav-link" data-scroll-target="#sec-repro-write"><span class="header-section-number">35.9</span> Write it yourself</a></li>
+  <li><a href="#sec-repro-disagree" id="toc-sec-repro-disagree" class="nav-link" data-scroll-target="#sec-repro-disagree"><span class="header-section-number">35.10</span> When your numbers disagree</a></li>
+  <li><a href="#sec-repro-stops" id="toc-sec-repro-stops" class="nav-link" data-scroll-target="#sec-repro-stops"><span class="header-section-number">35.11</span> Where this stops</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">35.12</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">35.13</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/35-reproducing-a-paper/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/35-reproducing-a-paper/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -973,7 +974,7 @@ window.Quarto = {
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="va">$ORBSLAM3_DIR</span><span class="ex">/Examples/Stereo-Inertial/stereo_inertial_euroc</span> <span class="va">$ORBSLAM3_DIR</span>/Vocabulary/ORBvoc.txt <span class="dt">\</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">$ORBSLAM3_DIR</span>/Examples/Stereo-Inertial/EuRoC.yaml <span class="va">$SLAM_EUROC</span>/V2_02_medium <span class="dt">\</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">$ORBSLAM3_DIR</span>/Examples/Stereo-Inertial/EuRoC_TimeStamps/V202.txt traj</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>and it leaves <code>f_traj.txt</code> (every tracked frame) and <code>kf_traj.txt</code> (keyframes) in that folder. The last argument is the suffix of those names. <code>meta.json</code> holds the commit, the processor, the host, the number of runs sharing the machine and the start time, which is what <a href="#sec-repro-disagree" class="quarto-xref"><span>Section 35.9</span></a> needed when one sequence did not reproduce.</p>
+<p>and it leaves <code>f_traj.txt</code> (every tracked frame) and <code>kf_traj.txt</code> (keyframes) in that folder. The last argument is the suffix of those names. <code>meta.json</code> holds the commit, the processor, the host, the number of runs sharing the machine and the start time, which is what <a href="#sec-repro-disagree" class="quarto-xref"><span>Section 35.10</span></a> needed when one sequence did not reproduce.</p>
 <p>The smoke test came first: the same binary and settings, 10 runs on the first 600 frames of V2_01, scored by the same <code>validate.py</code>. Its criteria were written before the first run. The first attempt failed outright (every run aborted, the build problem above). The second left one check failed: every run “failed” the 90 % coverage rule with 89.4 % of the frames. A test found why. Each file starts exactly at the first frame after the initialisation wait and is complete from there. A 4.3 s wait is a large share of a 30 s prefix and a small one of a whole sequence, where the coverage of V2_01 was 97.3 %. The rule was not changed. The smoke result keeps check RS open, and a post hoc check records what the test found. The median smoke ATE over the scored frames was 14.1 mm.</p>
 </section>
 <section id="scoring-as-the-paper-did" class="level2 page-columns page-full" data-number="35.6">
@@ -1039,12 +1040,6 @@ Table&nbsp;35.1: The same runs under other alignments. The first row is the medi
 </figcaption>
 <div aria-describedby="tbl-align-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
-<colgroup>
-<col style="width: 20%">
-<col style="width: 26%">
-<col style="width: 26%">
-<col style="width: 26%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>Median run, stereo-inertial</th>
@@ -1056,45 +1051,45 @@ Table&nbsp;35.1: The same runs under other alignments. The first row is the medi
 <tbody>
 <tr class="odd">
 <td>SE(3), the paper’s choice (mm)</td>
-<td style="text-align: right;"><p>37.4</p></td>
-<td style="text-align: right;"><p>13.9</p></td>
-<td style="text-align: right;"><p>37.1</p></td>
+<td style="text-align: right;">37.4</td>
+<td style="text-align: right;">13.9</td>
+<td style="text-align: right;">37.1</td>
 </tr>
 <tr class="even">
 <td>Sim(3) (mm)</td>
-<td style="text-align: right;"><p>25.9</p></td>
-<td style="text-align: right;"><p>13.0</p></td>
-<td style="text-align: right;"><p>36.6</p></td>
+<td style="text-align: right;">25.9</td>
+<td style="text-align: right;">13.0</td>
+<td style="text-align: right;">36.6</td>
 </tr>
 <tr class="odd">
 <td>keyframe file, SE(3) (mm)</td>
-<td style="text-align: right;"><p>36.2</p></td>
-<td style="text-align: right;"><p>12.9</p></td>
-<td style="text-align: right;"><p>38.6</p></td>
+<td style="text-align: right;">36.2</td>
+<td style="text-align: right;">12.9</td>
+<td style="text-align: right;">38.6</td>
 </tr>
 <tr class="even">
 <td>keyframe file, yaw only (mm)</td>
-<td style="text-align: right;"><p>44.1</p></td>
-<td style="text-align: right;"><p>17.4</p></td>
-<td style="text-align: right;"><p>40.6</p></td>
+<td style="text-align: right;">44.1</td>
+<td style="text-align: right;">17.4</td>
+<td style="text-align: right;">40.6</td>
 </tr>
 <tr class="odd">
 <td>frame file, yaw only (mm)</td>
-<td style="text-align: right;"><p>2717.5</p></td>
-<td style="text-align: right;"><p>2879.3</p></td>
-<td style="text-align: right;"><p>2637.0</p></td>
+<td style="text-align: right;">2717.5</td>
+<td style="text-align: right;">2879.3</td>
+<td style="text-align: right;">2637.0</td>
 </tr>
 <tr class="even">
 <td>scale error, ours, median of runs (%)</td>
-<td style="text-align: right;"><p>1.18</p></td>
-<td style="text-align: right;"><p>0.23</p></td>
-<td style="text-align: right;"><p>0.13</p></td>
+<td style="text-align: right;">1.18</td>
+<td style="text-align: right;">0.23</td>
+<td style="text-align: right;">0.13</td>
 </tr>
 <tr class="odd">
 <td>scale error, Table II (%)</td>
-<td style="text-align: right;"><p>1.1</p></td>
-<td style="text-align: right;"><p>0.2</p></td>
-<td style="text-align: right;"><p>0.2</p></td>
+<td style="text-align: right;">1.1</td>
+<td style="text-align: right;">0.2</td>
+<td style="text-align: right;">0.2</td>
 </tr>
 </tbody>
 </table>
@@ -1141,27 +1136,27 @@ Table&nbsp;35.2: How often the verdict rule says “reproduced” when the answe
 <tbody>
 <tr class="odd">
 <td style="text-align: right;">1</td>
-<td style="text-align: right;"><p>99</p></td>
-<td style="text-align: right;"><p>70</p></td>
-<td style="text-align: right;"><p>69</p></td>
+<td style="text-align: right;">99</td>
+<td style="text-align: right;">70</td>
+<td style="text-align: right;">69</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">1.5</td>
-<td style="text-align: right;"><p>39</p></td>
-<td style="text-align: right;"><p>52</p></td>
-<td style="text-align: right;"><p>31</p></td>
+<td style="text-align: right;">39</td>
+<td style="text-align: right;">52</td>
+<td style="text-align: right;">31</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">2</td>
-<td style="text-align: right;"><p>13</p></td>
-<td style="text-align: right;"><p>22</p></td>
-<td style="text-align: right;"><p>9</p></td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">9</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">3</td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>3</p></td>
-<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">0</td>
 </tr>
 </tbody>
 </table>
@@ -1246,101 +1241,101 @@ Table&nbsp;35.3: The pre-registered verdict for every mode and sequence that was
 <tr class="odd">
 <td>stereo-inertial</td>
 <td>V2_01</td>
-<td style="text-align: right;"><p>32</p></td>
-<td style="text-align: right;"><p>37.4</p></td>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">37.4</td>
 <td style="text-align: right;">28.1 to 40.3</td>
-<td style="text-align: right;"><p>1.17</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td><p>reproduced</p></td>
+<td style="text-align: right;">1.17</td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td>reproduced</td>
 </tr>
 <tr class="even">
 <td>stereo-inertial</td>
 <td>V2_02</td>
-<td style="text-align: right;"><p>14</p></td>
-<td style="text-align: right;"><p>13.9</p></td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">13.9</td>
 <td style="text-align: right;">11.7 to 43.6</td>
-<td style="text-align: right;"><p>0.99</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td><p>reproduced</p></td>
+<td style="text-align: right;">0.99</td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td>reproduced</td>
 </tr>
 <tr class="odd">
 <td>stereo-inertial</td>
 <td>V2_03</td>
-<td style="text-align: right;"><p>24</p></td>
-<td style="text-align: right;"><p>37.1</p></td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">37.1</td>
 <td style="text-align: right;">18.8 to 258.6</td>
-<td style="text-align: right;"><p>1.55</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td style="text-align: center;"><p>no</p></td>
-<td><p>not reproduced</p></td>
+<td style="text-align: right;">1.55</td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">no</td>
+<td>not reproduced</td>
 </tr>
 <tr class="even">
 <td>monocular-inertial</td>
 <td>V2_01</td>
-<td style="text-align: right;"><p>42</p></td>
-<td style="text-align: right;"><p>51.1</p></td>
+<td style="text-align: right;">42</td>
+<td style="text-align: right;">51.1</td>
 <td style="text-align: right;">43.9 to 59.8</td>
-<td style="text-align: right;"><p>1.22</p></td>
-<td style="text-align: center;"><p>no</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td><p>not reproduced</p></td>
+<td style="text-align: right;">1.22</td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">yes</td>
+<td>not reproduced</td>
 </tr>
 <tr class="odd">
 <td>monocular-inertial</td>
 <td>V2_02</td>
-<td style="text-align: right;"><p>21</p></td>
-<td style="text-align: right;"><p>20.1</p></td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">20.1</td>
 <td style="text-align: right;">18.0 to 20.2</td>
-<td style="text-align: right;"><p>0.96</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td><p>reproduced</p></td>
+<td style="text-align: right;">0.96</td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td>reproduced</td>
 </tr>
 <tr class="even">
 <td>monocular-inertial</td>
 <td>V2_03</td>
-<td style="text-align: right;"><p>27</p></td>
-<td style="text-align: right;"><p>32.4</p></td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">32.4</td>
 <td style="text-align: right;">18.6 to 127.0</td>
-<td style="text-align: right;"><p>1.20</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td><p>reproduced</p></td>
+<td style="text-align: right;">1.20</td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td>reproduced</td>
 </tr>
 <tr class="odd">
 <td>stereo</td>
 <td>V2_01</td>
-<td style="text-align: right;"><p>41</p></td>
-<td style="text-align: right;"><p>57.4</p></td>
+<td style="text-align: right;">41</td>
+<td style="text-align: right;">57.4</td>
 <td style="text-align: right;">31.9 to 72.3</td>
-<td style="text-align: right;"><p>1.40</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td><p>reproduced</p></td>
+<td style="text-align: right;">1.40</td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td>reproduced</td>
 </tr>
 <tr class="even">
 <td>stereo</td>
 <td>V2_02</td>
-<td style="text-align: right;"><p>28</p></td>
-<td style="text-align: right;"><p>63.6</p></td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">63.6</td>
 <td style="text-align: right;">42.0 to 123.4</td>
-<td style="text-align: right;"><p>2.27</p></td>
-<td style="text-align: center;"><p>no</p></td>
-<td style="text-align: center;"><p>no</p></td>
-<td><p>not reproduced</p></td>
+<td style="text-align: right;">2.27</td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td>not reproduced</td>
 </tr>
 <tr class="odd">
 <td>stereo</td>
 <td>V2_03</td>
-<td style="text-align: right;"><p>521</p></td>
-<td style="text-align: right;"><p>failed</p></td>
+<td style="text-align: right;">521</td>
+<td style="text-align: right;">failed</td>
 <td style="text-align: right;">- to -</td>
-<td style="text-align: right;"><p>-</p></td>
-<td style="text-align: center;"><p>no</p></td>
-<td style="text-align: center;"><p>no</p></td>
-<td><p>not reproduced</p></td>
+<td style="text-align: right;">-</td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td>not reproduced</td>
 </tr>
 </tbody>
 </table>
@@ -1372,21 +1367,21 @@ Table&nbsp;35.4: The stereo-inertial runs. Every stereo-inertial run kept a sing
 <tbody>
 <tr class="odd">
 <td>V2_01</td>
-<td><p>37.9, 38.1, 33.0, 28.1, 40.3, 37.8, 38.1, 34.9, 32.3, 37.0</p></td>
-<td><p>0, 0, 0, 0, 0, 0, 0, 0, 0, 0</p></td>
-<td><p>82, 76, 67, 48, 85, 75, 86, 67, 68, 78</p></td>
+<td>37.9, 38.1, 33.0, 28.1, 40.3, 37.8, 38.1, 34.9, 32.3, 37.0</td>
+<td>0, 0, 0, 0, 0, 0, 0, 0, 0, 0</td>
+<td>82, 76, 67, 48, 85, 75, 86, 67, 68, 78</td>
 </tr>
 <tr class="even">
 <td>V2_02</td>
-<td><p>12.8, 13.1, 14.6, 13.7, 14.8, 23.5, 43.6, 12.9, 14.1, 11.7</p></td>
-<td><p>1, 1, 1, 1, 1, 1, 1, 1, 1, 1</p></td>
-<td><p>39, 50, 45, 35, 53, 88, 158, 46, 57, 41</p></td>
+<td>12.8, 13.1, 14.6, 13.7, 14.8, 23.5, 43.6, 12.9, 14.1, 11.7</td>
+<td>1, 1, 1, 1, 1, 1, 1, 1, 1, 1</td>
+<td>39, 50, 45, 35, 53, 88, 158, 46, 57, 41</td>
 </tr>
 <tr class="odd">
 <td>V2_03</td>
-<td><p>42.9, 19.8, 18.8, 23.9, 46.1, 36.6, 258.6, 97.8, 34.3, 37.6</p></td>
-<td><p>1, 1, 1, 1, 1, 1, 1, 1, 1, 1</p></td>
-<td><p>61, 62, 48, 57, 82, 87, 558, 228, 65, 70</p></td>
+<td>42.9, 19.8, 18.8, 23.9, 46.1, 36.6, 258.6, 97.8, 34.3, 37.6</td>
+<td>1, 1, 1, 1, 1, 1, 1, 1, 1, 1</td>
+<td>61, 62, 48, 57, 82, 87, 558, 228, 65, 70</td>
 </tr>
 </tbody>
 </table>
@@ -1459,13 +1454,13 @@ Table&nbsp;35.5: A retired verdict, run again one at a time on a quiet machine (
 <tr class="odd">
 <td style="text-align: left;">stereo-inertial</td>
 <td style="text-align: left;">V2_03</td>
-<td style="text-align: right;"><p>24</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>29.1</p></td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">29.1</td>
 <td style="text-align: right;">19.9 to 55.4</td>
-<td style="text-align: right;"><p>1.21</p></td>
-<td style="text-align: right;"><p>4.0</p></td>
-<td style="text-align: left;"><p>reproduced</p></td>
+<td style="text-align: right;">1.21</td>
+<td style="text-align: right;">4.0</td>
+<td style="text-align: left;">reproduced</td>
 </tr>
 </tbody>
 </table>
@@ -1481,8 +1476,443 @@ Table&nbsp;35.5: A retired verdict, run again one at a time on a quiet machine (
 <p>What the paper does not let a reader check. How a failed or partial run enters the median; that the file holds only the largest map and starts after a motion-triggered wait of several seconds; the pairing tolerance; the loop-closure gravity threshold; which of two timestamp files was used on V2_03; and the compiler, which on a current Linux decides whether the program runs at all.</p>
 <p>What a reader should believe afterwards. The V2_01 and V2_02 stereo-inertial numbers describe what the released code does, within a few millimetres, on a different machine. The V2_03 number is a median of a wide distribution whose tail reaches 7 times the median; 2 of our 10 runs scored more than twice the paper’s value, and the table gives no hint of such runs (the paper says high variance marks a system that is not robust and shows its ten runs only as colours on a 0 to 0.5 m scale, in Fig. 4 <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[38]</a>, pdf p.&nbsp;11</span>). Differences of a few millimetres between systems in Table II are below what this protocol can resolve: the alignment choice alone moves the V2_02 keyframes from 12.9 to 17.4 mm, and the ground-truth choice moves V2_01 by 47 mm.</p>
 <div class="no-row-height column-margin column-container"></div></section>
-<section id="sec-repro-disagree" class="level2" data-number="35.9">
-<h2 data-number="35.9" class="anchored" data-anchor-id="sec-repro-disagree"><span class="header-section-number">35.9</span> When your numbers disagree</h2>
+<section id="sec-repro-write" class="level2 page-columns page-full" data-number="35.9">
+<h2 data-number="35.9" class="anchored" data-anchor-id="sec-repro-write"><span class="header-section-number">35.9</span> Write it yourself</h2>
+<p>This chapter compared a system with a paper. The next thing you will do is compare your system with an older version of itself, and claim it is better. Here you write the harness for that claim, and test it on two estimators whose difference is known by calculation. A harness that cannot find a known difference, or finds one that is not there, must not judge an unknown one.</p>
+<p>The estimators are deliberately small. A robot has two gyros, the second 1.5 times noisier than the first. The old estimator averages them. The new one weights them by <span class="math inline">\(1/\sigma^2\)</span>. Both integrate the result to a trajectory:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 35 from scratch: a harness that compares two estimators. A</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co">metric with its own check, runs that can be repeated, the smallest</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co">difference the experiment can see, known before it runs, and a paired</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="co">interval. Run it: python scratch.py"""</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy <span class="im">import</span> stats</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>GYRO <span class="op">=</span> np.array([<span class="fl">1.0</span>, <span class="fl">1.5</span>])  <span class="co"># relative noise of the two gyros on board</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>OLD <span class="op">=</span> <span class="fl">0.5</span>  <span class="co"># the old estimator averages them</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>NEW <span class="op">=</span> <span class="fl">1.5</span><span class="op">**</span><span class="dv">2</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> <span class="fl">1.5</span><span class="op">**</span><span class="dv">2</span>)  <span class="co"># the new one weights by 1 / variance</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-the-metric-checked-first" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-the-metric-checked-first">Step 1: the metric, checked first</h3>
+<p>Write <code>ate(truth, estimate)</code> with alignment by shift and turn. In the plane, write positions as complex numbers <span class="math inline">\(x + iy\)</span>. A turn is then one multiplication, and the best one is the direction of <span class="math inline">\(\sum p\,\bar q\)</span> with <span class="math inline">\(p\)</span> and <span class="math inline">\(q\)</span> centred. The checks are a motion that must cost nothing, a square whose error you know, and a mirror image that must not be aligned away:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_ate_by_hand():</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    square <span class="op">=</span> np.array([<span class="dv">1</span> <span class="op">+</span> <span class="ot">1j</span>, <span class="op">-</span><span class="dv">1</span> <span class="op">+</span> <span class="ot">1j</span>, <span class="op">-</span><span class="dv">1</span> <span class="op">-</span> <span class="ot">1j</span>, <span class="dv">1</span> <span class="op">-</span> <span class="ot">1j</span>])</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    moved <span class="op">=</span> (<span class="dv">5</span> <span class="op">-</span> <span class="ot">2j</span>) <span class="op">+</span> square <span class="op">*</span> np.exp(<span class="ot">0.7j</span>)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> ate(square, moved) <span class="op">&lt;</span> <span class="fl">1e-12</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 10 % too large: each corner is off by a tenth of its radius sqrt(2)</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(ate(square, <span class="fl">1.1</span> <span class="op">*</span> moved), <span class="fl">0.1</span> <span class="op">*</span> <span class="dv">2</span><span class="op">**</span><span class="fl">0.5</span>)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a mirror image is not a motion</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    kite <span class="op">=</span> np.array([<span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">3</span> <span class="op">+</span> <span class="ot">1j</span>])</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> ate(kite, kite.conj()) <span class="op">&gt;</span> <span class="fl">0.1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ate(truth, estimate):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""RMS distance after the best shift and turn. Positions in the plane</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">    are complex numbers x + iy, (..., steps)."""</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> truth <span class="op">-</span> truth.mean(<span class="op">-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> estimate <span class="op">-</span> estimate.mean(<span class="op">-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    turn <span class="op">=</span> (p <span class="op">*</span> q.conj()).<span class="bu">sum</span>(<span class="op">-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> p <span class="op">-</span> turn <span class="op">/</span> np.<span class="bu">abs</span>(turn) <span class="op">*</span> q</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.sqrt((np.<span class="bu">abs</span>(e) <span class="op">**</span> <span class="dv">2</span>).mean(<span class="op">-</span><span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Divide <code>turn</code> by its length. If you divide by <span class="math inline">\(\sum |q|^2\)</span> instead, you have the alignment with scale, and the square that is 10 % too large gets a perfect score.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-runs-you-can-repeat" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-runs-you-can-repeat">Step 2: runs you can repeat</h3>
+<p>Write <code>sequence(number)</code> for the data sets, <code>one_run(weight, number, seed)</code> for one run and <code>table</code> for all of them. The sequences differ a lot: their gyro noise spans a factor of ten. A run is fixed by its arguments, and two estimators with the same seed see the same noise.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_runs_repeat():</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> one_run(OLD, <span class="dv">3</span>, <span class="dv">1</span>) <span class="op">==</span> one_run(OLD, <span class="dv">3</span>, <span class="dv">1</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> one_run(OLD, <span class="dv">3</span>, <span class="dv">1</span>) <span class="op">!=</span> one_run(OLD, <span class="dv">3</span>, <span class="dv">2</span>)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> one_run(OLD, <span class="dv">3</span>, <span class="dv">1</span>) <span class="op">!=</span> one_run(OLD, <span class="dv">4</span>, <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> true_difference(old, new):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""For small errors the ATE is proportional to the noise of the rate</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co">    it was made from, and that is known: the log of the ratio."""</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    old, new <span class="op">=</span> (np.hypot(w, (<span class="dv">1</span> <span class="op">-</span> w) <span class="op">*</span> <span class="fl">1.5</span>) <span class="cf">for</span> w <span class="kw">in</span> (old, new))</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.log(new <span class="op">/</span> old)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_harness_finds_known_differences():</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> old, new <span class="kw">in</span> [(OLD, NEW), (<span class="fl">1.0</span>, OLD)]:  <span class="co"># 1.0: the first gyro alone</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>        a, b <span class="op">=</span> (table(w, <span class="bu">range</span>(<span class="dv">100</span>), <span class="bu">range</span>(<span class="dv">5</span>)).mean(<span class="dv">1</span>) <span class="cf">for</span> w <span class="kw">in</span> (old, new))</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>        se <span class="op">=</span> (b <span class="op">-</span> a).std(ddof<span class="op">=</span><span class="dv">1</span>) <span class="op">/</span> <span class="dv">10</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">abs</span>((b <span class="op">-</span> a).mean() <span class="op">-</span> true_difference(old, new)) <span class="op">&lt;</span> <span class="dv">3</span> <span class="op">*</span> se</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_claimed_error_is_the_real_one():</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># repeat a small experiment with new seeds: do its answers scatter as</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># much as each one says they do?</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    means, claims <span class="op">=</span> [], []</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">30</span>):</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>        seeds <span class="op">=</span> <span class="bu">range</span>(<span class="dv">3</span> <span class="op">*</span> k, <span class="dv">3</span> <span class="op">*</span> k <span class="op">+</span> <span class="dv">3</span>)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>        a, b <span class="op">=</span> (table(w, <span class="bu">range</span>(<span class="dv">10</span>), seeds).mean(<span class="dv">1</span>) <span class="cf">for</span> w <span class="kw">in</span> (OLD, NEW))</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>        means.append((b <span class="op">-</span> a).mean())</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>        claims.append((b <span class="op">-</span> a).std(ddof<span class="op">=</span><span class="dv">1</span>) <span class="op">/</span> <span class="dv">10</span><span class="op">**</span><span class="fl">0.5</span>)</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="fl">0.6</span> <span class="op">&lt;</span> np.std(means) <span class="op">/</span> np.mean(claims) <span class="op">&lt;</span> <span class="fl">1.5</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> sequence(number, steps<span class="op">=</span><span class="dv">300</span>):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Data set `number`: its turn rates, and how bad its gyros are."""</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng([<span class="dv">35</span>, number])</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    size, slow <span class="op">=</span> rng.uniform(<span class="dv">0</span>, <span class="fl">0.05</span>, <span class="dv">3</span>), rng.uniform(<span class="dv">5</span>, <span class="dv">40</span>, <span class="dv">3</span>)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> np.arange(steps)[:, <span class="va">None</span>] <span class="op">/</span> slow <span class="op">+</span> rng.uniform(<span class="dv">0</span>, <span class="dv">7</span>, <span class="dv">3</span>)</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (size <span class="op">*</span> np.sin(t)).<span class="bu">sum</span>(<span class="dv">1</span>), <span class="dv">10</span> <span class="op">**</span> rng.uniform(<span class="op">-</span><span class="dv">3</span>, <span class="op">-</span><span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> drive(rate):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Positions of a robot that moves 0.1 m a step and turns by rate."""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.cumsum(<span class="fl">0.1</span> <span class="op">*</span> np.exp(<span class="ot">1j</span> <span class="op">*</span> np.cumsum(rate, <span class="op">-</span><span class="dv">1</span>)), <span class="op">-</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> one_run(weight, number, seed):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""One run: the ATE of the estimator that trusts the first gyro with</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co">    `weight` and the second with the rest. The same arguments give the</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co">    same number, and two estimators with one seed get the same noise."""</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    rate, sigma <span class="op">=</span> sequence(number)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng([number, seed])</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    noise <span class="op">=</span> rng.normal(size<span class="op">=</span>(<span class="dv">2</span>, <span class="bu">len</span>(rate)))</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    gyros <span class="op">=</span> rate <span class="op">+</span> sigma <span class="op">*</span> GYRO[:, <span class="va">None</span>] <span class="op">*</span> noise</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ate(drive(rate), drive(np.array([weight, <span class="dv">1</span> <span class="op">-</span> weight]) <span class="op">@</span> gyros))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> table(weight, numbers, seeds):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""log ATE, one row per sequence and one column per seed."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.log([[one_run(weight, n, s) <span class="cf">for</span> s <span class="kw">in</span> seeds] <span class="cf">for</span> n <span class="kw">in</span> numbers])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The generator is seeded with <code>[number, seed]</code>. Our first tests also passed with <code>seed</code> alone, and that is a serious bug: every sequence then gets the same noise, and fifteen sequences count as fifteen independent results when they are not. The true scatter of the answer was twelve times what the harness claimed. The last test exists since then. <code>table</code> returns logarithms, because an improvement is a ratio, and otherwise the worst sequence decides the mean.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-what-can-it-see" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-what-can-it-see">Step 3: what can it see?</h3>
+<p>Before the comparison, calculate the smallest difference it would find in four of five attempts. You need the standard deviation of the per-sequence differences, from a pilot on sequences you will not use again. Then turn it round and ask how many sequences you <code>needed</code>.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_detectable_by_drawing():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> detectable(<span class="fl">1.0</span>, <span class="dv">10</span>) <span class="op">+</span> rng.normal(size<span class="op">=</span>(<span class="dv">20000</span>, <span class="dv">10</span>))</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> stats.ttest_1samp(d, <span class="dv">0</span>, axis<span class="op">=</span><span class="dv">1</span>).pvalue</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(np.mean(p <span class="op">&lt;</span> <span class="fl">0.05</span>) <span class="op">-</span> <span class="fl">0.8</span>) <span class="op">&lt;</span> <span class="fl">0.015</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    shift <span class="op">=</span> detectable(<span class="fl">1.0</span>, <span class="dv">10</span>, groups<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> rng.normal(size<span class="op">=</span>(<span class="dv">2</span>, <span class="dv">20000</span>, <span class="dv">10</span>))</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> stats.ttest_ind(a <span class="op">+</span> shift, b, axis<span class="op">=</span><span class="dv">1</span>).pvalue</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(np.mean(p <span class="op">&lt;</span> <span class="fl">0.05</span>) <span class="op">-</span> <span class="fl">0.8</span>) <span class="op">&lt;</span> <span class="fl">0.015</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> detectable(sd, n, groups<span class="op">=</span><span class="dv">1</span>, power<span class="op">=</span><span class="fl">0.8</span>):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Smallest difference of means that n sequences find with this</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co">    probability, at 95 %. groups=1: sd is that of the paired differences.</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="co">    groups=2: sd is that of each estimator's own column of results."""</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    dof <span class="op">=</span> groups <span class="op">*</span> (n <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> stats.t.ppf(<span class="fl">0.975</span>, dof) <span class="op">+</span> stats.t.ppf(power, dof)</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> t <span class="op">*</span> sd <span class="op">*</span> np.sqrt(groups <span class="op">/</span> n)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> needed(sd, difference, groups<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The fewest sequences for which `difference` is detectable."""</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="dv">2</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> detectable(sd, n, groups) <span class="op">&gt;</span> difference:</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>        n <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> n</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Two quantiles are added. The first keeps false alarms at 5 %. The second is the power. Without it, you calculate the difference that is found every second time, which is a common mistake.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-the-interval" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-the-interval">Step 4: the interval</h3>
+<p>Write three: <code>interval</code> for pairs, <code>unpaired</code> for people who forgot that the sequences are the same, and <code>bootstrap</code>, which needs no formula.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_intervals_against_scipy():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> rng.normal(size<span class="op">=</span>(<span class="dv">2</span>, <span class="dv">500</span>)) <span class="op">+</span> [[<span class="dv">0</span>], [<span class="fl">0.3</span>]]</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> stats.ttest_rel(b, a).confidence_interval()</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(interval(a, b), ref)</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(bootstrap(b <span class="op">-</span> a), ref, atol<span class="op">=</span><span class="fl">0.015</span>)</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> stats.ttest_ind(b, a).confidence_interval()</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(unpaired(a, b), ref)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> interval(a, b):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""95 % interval of mean(b - a), one pair per sequence."""</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> b <span class="op">-</span> a</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    half <span class="op">=</span> stats.t.ppf(<span class="fl">0.975</span>, <span class="bu">len</span>(d) <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> d.std(ddof<span class="op">=</span><span class="dv">1</span>) <span class="op">/</span> <span class="bu">len</span>(d) <span class="op">**</span> <span class="fl">0.5</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> d.mean() <span class="op">-</span> half, d.mean() <span class="op">+</span> half</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> unpaired(a, b):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The same if nobody noticed that the sequences were the same."""</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="bu">len</span>(a)</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    se <span class="op">=</span> np.sqrt((a.var(ddof<span class="op">=</span><span class="dv">1</span>) <span class="op">+</span> b.var(ddof<span class="op">=</span><span class="dv">1</span>)) <span class="op">/</span> n)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    half <span class="op">=</span> stats.t.ppf(<span class="fl">0.975</span>, <span class="dv">2</span> <span class="op">*</span> n <span class="op">-</span> <span class="dv">2</span>) <span class="op">*</span> se</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (b <span class="op">-</span> a).mean() <span class="op">-</span> half, (b <span class="op">-</span> a).mean() <span class="op">+</span> half</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> bootstrap(d, draws<span class="op">=</span><span class="dv">1000</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""95 % interval of the mean of d, by drawing sequences again."""</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    means <span class="op">=</span> d[rng.integers(<span class="bu">len</span>(d), size<span class="op">=</span>(draws, <span class="bu">len</span>(d)))].mean(<span class="dv">1</span>)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.percentile(means, [<span class="fl">2.5</span>, <span class="fl">97.5</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The unit is the sequence. Average over the seeds first. Ten seeds on one sequence tell you about that sequence, ten times.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-break-it">Step 5: break it</h3>
+<p>First use the harness as intended. Then leave out the pairing. Then let the old estimator win against itself, by reporting its best seed. Predict how much better “best of ten” looks.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    seeds, want <span class="op">=</span> <span class="bu">range</span>(<span class="dv">10</span>), <span class="fl">0.08</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    pilot <span class="op">=</span> <span class="bu">range</span>(<span class="dv">1000</span>, <span class="dv">1020</span>)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> (table(w, pilot, seeds).mean(<span class="dv">1</span>) <span class="cf">for</span> w <span class="kw">in</span> (OLD, NEW))</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    sd, own <span class="op">=</span> (b <span class="op">-</span> a).std(ddof<span class="op">=</span><span class="dv">1</span>), a.std(ddof<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> needed(sd, want)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"pilot: sd of the difference </span><span class="sc">{</span>sd<span class="sc">:.2f}</span><span class="ss">, of one method </span><span class="sc">{</span>own<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"to see a change of 8 %: </span><span class="sc">{</span>n<span class="sc">}</span><span class="ss"> sequences in pairs,"</span>,</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>needed(own, want, <span class="dv">2</span>)<span class="sc">}</span><span class="ss"> without"</span>)</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> show(name, a, b, f<span class="op">=</span>interval):</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>        lo, hi <span class="op">=</span> f(a, b)</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:32s}</span><span class="ss"> </span><span class="sc">{</span>(b <span class="op">-</span> a)<span class="sc">.</span>mean()<span class="sc">:+.2f}</span><span class="ss">  [</span><span class="sc">{</span>lo<span class="sc">:+.2f}</span><span class="ss">, </span><span class="sc">{</span>hi<span class="sc">:+.2f}</span><span class="ss">]"</span>)</span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"log ATE, new - old, </span><span class="sc">{</span>n<span class="sc">}</span><span class="ss"> new sequences; truth"</span>,</span>
+<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>true_difference(OLD, NEW)<span class="sc">:+.2f}</span><span class="ss">"</span>)</span>
+<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a>    old, new <span class="op">=</span> (table(w, <span class="bu">range</span>(n), seeds) <span class="cf">for</span> w <span class="kw">in</span> (OLD, NEW))</span>
+<span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a>    show(<span class="st">"paired"</span>, old.mean(<span class="dv">1</span>), new.mean(<span class="dv">1</span>))</span>
+<span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a>    show(<span class="st">"the same numbers, not paired"</span>, old.mean(<span class="dv">1</span>), new.mean(<span class="dv">1</span>), unpaired)</span>
+<span id="cb24-20"><a href="#cb24-20" aria-hidden="true" tabindex="-1"></a>    other <span class="op">=</span> table(NEW, <span class="bu">range</span>(n), <span class="bu">range</span>(<span class="dv">10</span>, <span class="dv">20</span>))</span>
+<span id="cb24-21"><a href="#cb24-21" aria-hidden="true" tabindex="-1"></a>    show(<span class="st">"other seeds for the new one"</span>, old.mean(<span class="dv">1</span>), other.mean(<span class="dv">1</span>))</span>
+<span id="cb24-22"><a href="#cb24-22" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"the old estimator against itself"</span>)</span>
+<span id="cb24-23"><a href="#cb24-23" aria-hidden="true" tabindex="-1"></a>    again <span class="op">=</span> table(OLD, <span class="bu">range</span>(n), <span class="bu">range</span>(<span class="dv">10</span>, <span class="dv">20</span>))</span>
+<span id="cb24-24"><a href="#cb24-24" aria-hidden="true" tabindex="-1"></a>    show(<span class="st">"fresh seeds"</span>, old.mean(<span class="dv">1</span>), again.mean(<span class="dv">1</span>))</span>
+<span id="cb24-25"><a href="#cb24-25" aria-hidden="true" tabindex="-1"></a>    show(<span class="st">"best of 10 seeds, per sequence"</span>, old.mean(<span class="dv">1</span>), again.<span class="bu">min</span>(<span class="dv">1</span>))</span>
+<span id="cb24-26"><a href="#cb24-26" aria-hidden="true" tabindex="-1"></a>    lucky <span class="op">=</span> again[:, again.mean(<span class="dv">0</span>).argmin()]</span>
+<span id="cb24-27"><a href="#cb24-27" aria-hidden="true" tabindex="-1"></a>    show(<span class="st">"best of 10 seeds, one for all"</span>, old.mean(<span class="dv">1</span>), lucky)</span>
+<span id="cb24-28"><a href="#cb24-28" aria-hidden="true" tabindex="-1"></a>    show(<span class="st">"best of 10 against best of 10"</span>, old.<span class="bu">min</span>(<span class="dv">1</span>), again.<span class="bu">min</span>(<span class="dv">1</span>))</span>
+<span id="cb24-29"><a href="#cb24-29" aria-hidden="true" tabindex="-1"></a>    found <span class="op">=</span> np.zeros(<span class="dv">2</span>)</span>
+<span id="cb24-30"><a href="#cb24-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">41</span>):</span>
+<span id="cb24-31"><a href="#cb24-31" aria-hidden="true" tabindex="-1"></a>        fresh <span class="op">=</span> <span class="bu">range</span>(n <span class="op">*</span> k, n <span class="op">*</span> k <span class="op">+</span> n)</span>
+<span id="cb24-32"><a href="#cb24-32" aria-hidden="true" tabindex="-1"></a>        a, b <span class="op">=</span> (table(w, fresh, seeds).mean(<span class="dv">1</span>) <span class="cf">for</span> w <span class="kw">in</span> (OLD, NEW))</span>
+<span id="cb24-33"><a href="#cb24-33" aria-hidden="true" tabindex="-1"></a>        found <span class="op">+=</span> interval(a, b)[<span class="dv">1</span>] <span class="op">&lt;</span> <span class="dv">0</span>, unpaired(a, b)[<span class="dv">1</span>] <span class="op">&lt;</span> <span class="dv">0</span></span>
+<span id="cb24-34"><a href="#cb24-34" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"40 times all of it: found in </span><span class="sc">{</span>found[<span class="dv">0</span>]<span class="sc">:.0f}</span><span class="ss"> with pairs,"</span>,</span>
+<span id="cb24-35"><a href="#cb24-35" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"in </span><span class="sc">{</span>found[<span class="dv">1</span>]<span class="sc">:.0f}</span><span class="ss"> without"</span>)</span>
+<span id="cb24-36"><a href="#cb24-36" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb24-37"><a href="#cb24-37" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> m <span class="kw">in</span> (<span class="dv">5</span>, n):</span>
+<span id="cb24-38"><a href="#cb24-38" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> rng.normal(size<span class="op">=</span>(<span class="dv">2000</span>, m))</span>
+<span id="cb24-39"><a href="#cb24-39" aria-hidden="true" tabindex="-1"></a>        t <span class="op">=</span> np.array([np.prod(interval(<span class="dv">0</span> <span class="op">*</span> v, v)) <span class="op">&gt;</span> <span class="dv">0</span> <span class="cf">for</span> v <span class="kw">in</span> x])</span>
+<span id="cb24-40"><a href="#cb24-40" aria-hidden="true" tabindex="-1"></a>        boot <span class="op">=</span> np.array([np.prod(bootstrap(v)) <span class="op">&gt;</span> <span class="dv">0</span> <span class="cf">for</span> v <span class="kw">in</span> x])</span>
+<span id="cb24-41"><a href="#cb24-41" aria-hidden="true" tabindex="-1"></a>        flip <span class="op">=</span> np.array([flip_test(v) <span class="op">&lt;</span> <span class="fl">0.05</span> <span class="cf">for</span> v <span class="kw">in</span> x])</span>
+<span id="cb24-42"><a href="#cb24-42" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"false alarms with </span><span class="sc">{</span>m<span class="sc">:2d}</span><span class="ss">: t </span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> t<span class="sc">.</span>mean()<span class="sc">:.1f}</span><span class="ss"> %,"</span>,</span>
+<span id="cb24-43"><a href="#cb24-43" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"bootstrap </span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> boot<span class="sc">.</span>mean()<span class="sc">:.1f}</span><span class="ss"> %,"</span>,</span>
+<span id="cb24-44"><a href="#cb24-44" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"sign flips </span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> flip<span class="sc">.</span>mean()<span class="sc">:.1f}</span><span class="ss"> %"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_ate_by_hand
+ok test_runs_repeat
+ok test_harness_finds_known_differences
+ok test_claimed_error_is_the_real_one
+ok test_detectable_by_drawing
+ok test_intervals_against_scipy
+ok test_flip_test_by_hand
+pilot: sd of the difference 0.10, of one method 0.63
+to see a change of 8 %: 15 sequences in pairs, 986 without
+log ATE, new - old, 15 new sequences; truth -0.08
+paired                           -0.09  [-0.13, -0.05]
+the same numbers, not paired     -0.09  [-0.58, +0.40]
+other seeds for the new one      -0.19  [-0.33, -0.06]
+the old estimator against itself
+fresh seeds                      -0.07  [-0.22, +0.07]
+best of 10 seeds, per sequence   -0.96  [-1.14, -0.77]
+best of 10 seeds, one for all    -0.24  [-0.49, +0.02]
+best of 10 against best of 10    -0.18  [-0.42, +0.06]
+40 times all of it: found in 30 with pairs, in 0 without
+false alarms with  5: t 5.8 %, bootstrap 16.4 %, sign flips 0.0 %
+false alarms with 15: t 4.2 %, bootstrap 7.5 %, sign flips 4.0 %</code></pre>
+</div>
+<p>The values are logarithms: −0.08 is 8 % less error. The paired experiment finds the difference with 15 sequences. With the same 300 numbers and no pairing, the interval is twelve times wider and contains everything from half the error to 1.5 times. The sequences differ much more from each other than the estimators do, and pairing removes exactly that. The power calculation had said so: 986 sequences. In 40 repetitions the paired experiment found the difference 30 times, close to the four in five it was planned for, and the unpaired one never.</p>
+<p>Pair the seeds too. With other noise for the new estimator the interval is three times wider, and its centre is off by more than the effect.</p>
+<p>The best of ten seeds per sequence “improves” the old estimator by 62 % over itself, twelve times the real effect in logarithms, with an interval far from zero. No statistic applied afterwards can notice this. Choosing one lucky seed for all sequences looks more honest and still gives 21 %. So fix the seeds and the number of runs in writing before you start, and report all of them.</p>
+<p>The false alarms at the end are about the bootstrap. With five sequences it calls equal estimators different in 16 % of the cases, instead of 5 %. Five values contain too little of the spread to be drawn from again. Use the <span class="math inline">\(t\)</span> interval for few sequences.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>Pairing is the repair of the second failure, and the first row shows it. For the lucky seed there is no repair after the fact, only a rule before it. What a reader can do is ask that both sides had the same luck. The row “best of 10 against best of 10” does this. The 62 % shrink to 16 %, and the interval contains zero, as it should for one estimator against itself. It is also wider by two thirds than with the means, because a minimum uses one run of ten. Report the mean or the median of all runs, as the ORB-SLAM3 paper does with the median of ten <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[38]</a>, pdf p.&nbsp;11</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>For few sequences there are two remedies. The <span class="math inline">\(t\)</span> interval stays near 5 % at five sequences, because the differences here are drawn from a normal distribution. If you do not want to assume that, flip signs. If two estimators are equal, each difference could as well have had the other sign, so count how many sign patterns give a mean at least as large as yours:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_flip_test_by_hand():</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># five differences of one sign: 2 of the 32 sign patterns are as extreme</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> flip_test(np.array([<span class="fl">1.0</span>, <span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">4</span>, <span class="dv">5</span>]), <span class="dv">100000</span>)</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(p <span class="op">-</span> <span class="dv">2</span> <span class="op">/</span> <span class="dv">32</span>) <span class="op">&lt;</span> <span class="fl">0.003</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/35-reproducing-a-paper/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/35-reproducing-a-paper/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> flip_test(d, draws<span class="op">=</span><span class="dv">1000</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""p-value of "the mean of d is zero". If the two estimators are equal,</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="co">    each difference could as well have had the other sign."""</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    signs <span class="op">=</span> np.random.default_rng(seed).choice([<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>], (draws, <span class="bu">len</span>(d)))</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    chance <span class="op">=</span> np.<span class="bu">abs</span>(signs <span class="op">@</span> d) <span class="op">&gt;=</span> <span class="bu">abs</span>(d.<span class="bu">sum</span>()) <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> <span class="fl">1e-12</span>)</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (<span class="dv">1</span> <span class="op">+</span> chance.<span class="bu">sum</span>()) <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> draws)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<p>It gives 4.0 % with 15 sequences and 0.0 % with five. The zero is not a success. With five sequences the smallest possible value is <span class="math inline">\(2/32 = 0.06\)</span>, so this test can never find anything there. That is the honest answer to “which is better on five sequences?”, and the remedy is a sixth one, or better, the number from step 3.</p>
+<p>A complete harness therefore does these things in order: pilot, number of sequences, list of seeds, all in a file with a date, then the runs, then one paired test.</p>
+<p>For your own system, replace <code>one_run</code> by a call that starts it and scores the file. Test steps 2 to 4 again with a fault of known size, for example an odometry that you made worse on purpose.</p>
+</section>
+</section>
+<section id="sec-repro-disagree" class="level2" data-number="35.10">
+<h2 data-number="35.10" class="anchored" data-anchor-id="sec-repro-disagree"><span class="header-section-number">35.10</span> When your numbers disagree</h2>
 <p>In a reproduction a disagreement is the normal outcome, and the method this chapter used for it has three parts: fix everything that can be fixed before the first run, vary one thing at a time after a disagreement, and record enough with every run that the variation can be chosen later without rerunning blind.</p>
 <section id="fix-before-the-first-run" class="level3">
 <h3 class="anchored" data-anchor-id="fix-before-the-first-run">Fix before the first run</h3>
@@ -1509,19 +1939,19 @@ Table&nbsp;35.5: A retired verdict, run again one at a time on a quiet machine (
 <p>The command, the commit, the processor and host, the number of runs sharing the machine, the start time, the exit code and the wall time go into each run’s <code>meta.json</code>, and the program’s own output into <code>log.txt</code>; the machine’s one-minute load was logged beside the runs. Without the load record, the five serial runs would have had no hypothesis to test. Without the logs, the “not enough acceleration” lines that explained RS and the “Fail to track local map” lines that explained F1 would have had to be found by running again.</p>
 </section>
 </section>
-<section id="sec-repro-stops" class="level2 page-columns page-full" data-number="35.10">
-<h2 data-number="35.10" class="anchored" data-anchor-id="sec-repro-stops"><span class="header-section-number">35.10</span> Where this stops</h2>
+<section id="sec-repro-stops" class="level2 page-columns page-full" data-number="35.11">
+<h2 data-number="35.11" class="anchored" data-anchor-id="sec-repro-stops"><span class="header-section-number">35.11</span> Where this stops</h2>
 <p>The assumption that breaks first is that the runs are independent draws from one distribution, the premise of <a href="#eq-repro-median-ci" class="quarto-xref">Equation&nbsp;<span>35.1</span></a> and of the paper’s median of ten. A real-time system does different work on a busy machine, so the load may be part of what is being sampled. The paper does not report it; this chapter controlled it for one sequence, and the median went from 1.55 to 1.21 times the paper’s, a change ten runs a side cannot tell from chance. No later chapter relaxes it: that needs a machine with nothing else on it and the load reported with the result. The closest source read for this chapter is the ORB-SLAM3 paper itself, which reports the median of ten executions per sequence and shows their spread only as colours in its Fig. 4 <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[38]</a>, pdf p.&nbsp;11</span>. This chapter reports every run, names the protocol items that the paper and the code leave open, and measures which of them move the number by more than the differences Table II ranks.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-campos2021orbslam3" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[38] </div><div class="csl-right-inline">C. Campos, R. Elvira, J. J. Gómez Rodríguez, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM3</span>: An accurate open-source library for visual, visual-inertial and multi-map <span>SLAM</span>’</span>, <em>IEEE Transactions on Robotics</em>, vol. 37, no. 6, pp. 1874–1890, 2021, doi: <a href="https://doi.org/10.1109/TRO.2021.3075644">10.1109/TRO.2021.3075644</a>.</div>
 </div></div></section>
-<section id="lab" class="level2" data-number="35.11">
-<h2 data-number="35.11" class="anchored" data-anchor-id="lab"><span class="header-section-number">35.11</span> Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/35-reproducing-a-paper/run_orbslam3.py <span class="at">--mode</span> si <span class="at">--runs</span> 10 <span class="at">--jobs</span> 3 <span class="at">--smoke</span>   <span class="co"># about 3 minutes</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/35-reproducing-a-paper/validate.py <span class="at">--smoke</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/35-reproducing-a-paper/run_orbslam3.py <span class="at">--mode</span> si <span class="at">--runs</span> 10 <span class="at">--jobs</span> 3           <span class="co"># about 25 minutes</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/35-reproducing-a-paper/validate.py</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_repro.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="lab" class="level2" data-number="35.12">
+<h2 data-number="35.12" class="anchored" data-anchor-id="lab"><span class="header-section-number">35.12</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/35-reproducing-a-paper/run_orbslam3.py <span class="at">--mode</span> si <span class="at">--runs</span> 10 <span class="at">--jobs</span> 3 <span class="at">--smoke</span>   <span class="co"># about 3 minutes</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/35-reproducing-a-paper/validate.py <span class="at">--smoke</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/35-reproducing-a-paper/run_orbslam3.py <span class="at">--mode</span> si <span class="at">--runs</span> 10 <span class="at">--jobs</span> 3           <span class="co"># about 25 minutes</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/35-reproducing-a-paper/validate.py</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_repro.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The runs need an ORB-SLAM3 build; <code>ORBSLAM3_DIR</code> points to it (default <code>$SLAM_EXTRA/orbslam3_runs/src/ORB_SLAM3</code>). <code>validate.py</code> only scores, so once the runs exist it finishes in about a minute. Status: open failed checks: R-st_v202, R-mi_v201; findings about a reference: G2, F1, E1, R-st_v203; retired by the owner and replaced: P-YAW by P-YAWr, R-si_v203 by R-si_v203r.</p>
 <p>Every check was written in <code>validate.py</code> before the run it tests; the ones marked post hoc were written after a smoke result and say so in their names.</p>
 <table class="caption-top table">
@@ -1547,7 +1977,7 @@ Table&nbsp;35.5: A retired verdict, run again one at a time on a quiet machine (
 <td>ground truth read by <code>slamkit</code></td>
 <td>the authors’ <code>V2_GT.txt</code></td>
 <td>every row, 1e-6</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>F1</td>
@@ -1568,21 +1998,21 @@ Table&nbsp;35.5: A retired verdict, run again one at a time on a quiet machine (
 <td>ATE under sim3, se3, yaw, none</td>
 <td>nesting of the four models</td>
 <td>non-decreasing</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="odd">
 <td>T1</td>
 <td>best pairing offset, median run</td>
 <td>chapter 02: shared clock</td>
 <td>within ±10 ms</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>V1</td>
 <td>ATE against raw Vicon</td>
 <td>chapter 02: Vicon is 72.0 mm off</td>
 <td>more than 1.5 ×</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="odd">
 <td>G2</td>
@@ -1603,7 +2033,7 @@ Table&nbsp;35.5: A retired verdict, run again one at a time on a quiet machine (
 <td>the same, on 10 new V2_03 runs</td>
 <td>ground-truth body tilt; float32 round-off</td>
 <td>2°, identity to <span class="math inline">\(280u(1+L)\)</span></td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>R</td>
@@ -1627,8 +2057,8 @@ Table&nbsp;35.5: A retired verdict, run again one at a time on a quiet machine (
 <p><code>data/orbslam3_si_V2_02.txt</code> is run 3 of the stereo-inertial V2_02 runs, the median one, exactly as ORB-SLAM3 wrote it. <code>exercise.py</code> has three functions to fill in, one per protocol item that touches the file: reading it (units and quaternion order), pairing it with the ground truth, and aligning it the way the paper says. Run it and it prints your numbers beside the book’s: 2262 pairs, an ATE of 0.013668 m, a Sim(3) scale of 1.001990, and a median rotation error of 0.832° after alignment. If your ATE is near 2.879279 m you chose the 4-DoF alignment; if your pairs are zero, look at the time unit; if only the rotation error is off, look at the quaternion order.</p>
 </section>
 </section>
-<section id="exercises" class="level2" data-number="35.12">
-<h2 data-number="35.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">35.12</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="35.13">
+<h2 data-number="35.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">35.13</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything: the paper’s V2_02 number is 14 mm, reported to 1 mm. How large a difference between two medians of 10 runs could Table II resolve, and how large a difference could your own 10 runs resolve, given their spread?</li>
 <li>Score the keyframe file <code>kf_traj.txt</code> of the same V2_02 run with SE(3) and with yaw-only alignment. Predict both numbers from <a href="#sec-yaw-trap" class="quarto-xref"><span>Section 35.6.2</span></a> first. Table II’s footnote 3 marks rows scored on keyframes: which way does that bias them?</li>

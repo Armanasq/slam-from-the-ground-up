@@ -768,9 +768,10 @@ window.Quarto = {
   <li><a href="#sec-calib-failure" id="toc-sec-calib-failure" class="nav-link" data-scroll-target="#sec-calib-failure"><span class="header-section-number">21.7</span> The failure: a 10 ms offset predicted to pass unnoticed</a></li>
   <li><a href="#sec-calib-kalibr" id="toc-sec-calib-kalibr" class="nav-link" data-scroll-target="#sec-calib-kalibr"><span class="header-section-number">21.8</span> Target-based calibration: Kalibr [P]</a></li>
   <li><a href="#sec-calib-lab" id="toc-sec-calib-lab" class="nav-link" data-scroll-target="#sec-calib-lab"><span class="header-section-number">21.9</span> Lab</a></li>
-  <li><a href="#sec-calib-disagree" id="toc-sec-calib-disagree" class="nav-link" data-scroll-target="#sec-calib-disagree"><span class="header-section-number">21.10</span> When your numbers disagree</a></li>
-  <li><a href="#sec-calib-stops" id="toc-sec-calib-stops" class="nav-link" data-scroll-target="#sec-calib-stops"><span class="header-section-number">21.11</span> Where this stops</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">21.12</span> Exercises</a></li>
+  <li><a href="#sec-calib-write" id="toc-sec-calib-write" class="nav-link" data-scroll-target="#sec-calib-write"><span class="header-section-number">21.10</span> Write it yourself</a></li>
+  <li><a href="#sec-calib-disagree" id="toc-sec-calib-disagree" class="nav-link" data-scroll-target="#sec-calib-disagree"><span class="header-section-number">21.11</span> When your numbers disagree</a></li>
+  <li><a href="#sec-calib-stops" id="toc-sec-calib-stops" class="nav-link" data-scroll-target="#sec-calib-stops"><span class="header-section-number">21.12</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">21.13</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/21-calibration-time/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/21-calibration-time/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -976,7 +977,7 @@ r_k = \operatorname{Log}\Big(\Delta R_{\text{gyro}}(t_k + t_d,\, t_{k+1} + t_d;\
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    dB_imu <span class="op">=</span> gyro_delta(imu[<span class="dv">0</span>], imu[<span class="dv">1</span>], t_cam[:<span class="op">-</span><span class="dv">1</span>] <span class="op">+</span> td, t_cam[<span class="dv">1</span>:] <span class="op">+</span> td, bg)</span>
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> log_batch(np.einsum(<span class="st">"nji,njk-&gt;nik"</span>, dB_imu, dB_cam))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>On a noise-free simulated flight with <span class="math inline">\(t_d\)</span> = 12.5 ms, a start 3° off in <span class="math inline">\(R_{BC}\)</span> and an unknown bias, it returns <span class="math inline">\(t_d\)</span> to 2e-16 s and <span class="math inline">\(R_{BC}\)</span> to 4e-14° (check S1). With the gyro’s white noise at EuRoC’s density, 20 simulated runs give a mean NEES of 2.39 for <span class="math inline">\(R_{BC}\)</span> (3 degrees of freedom), and 1.06 for <span class="math inline">\(t_d\)</span> (1 degree), both inside the 99 % band (check S2). The spread of the <span class="math inline">\(t_d\)</span> estimates is 0.99 times the standard deviation the solve reports, and 1.00 times at a tenth of the gyro noise (post hoc). With the earlier forward hold, the same check failed for <span class="math inline">\(t_d\)</span>, with a spread well above the reported value (ledger S2). The simulations add no noise to the camera rotations; noise on one camera rotation enters two neighbouring intervals with opposite signs, so the residuals of real data are correlated, and the reported covariance is a lower bound for that reason, by an amount this chapter did not measure.</p>
+<p>On a noise-free simulated flight with <span class="math inline">\(t_d\)</span> = 12.5 ms, a start 3° off in <span class="math inline">\(R_{BC}\)</span> and an unknown bias, it returns <span class="math inline">\(t_d\)</span> to 2e-16 s and <span class="math inline">\(R_{BC}\)</span> to 4e-14° (check S1). With the gyro’s white noise at EuRoC’s density, 20 simulated runs give a mean NEES of 2.39 for <span class="math inline">\(R_{BC}\)</span> (3 degrees of freedom), and 1.06 for <span class="math inline">\(t_d\)</span> (1 degree), both inside the 99 % band (check S2). The spread of the <span class="math inline">\(t_d\)</span> estimates is 0.99 times the standard deviation the solve reports, and 1.00 times at a tenth of the gyro noise (post hoc). With the earlier forward hold, the same check failed for <span class="math inline">\(t_d\)</span>, with a spread well above the reported value (ledger S2). The simulations add no noise to the camera rotations. Noise on one camera rotation enters two neighbouring intervals with opposite signs, so the residuals of real data are correlated and the reported standard deviations are not the spread to expect. If the noise is independent from image to image they are several times too large, because it cancels between neighbours (<a href="#sec-calib-write" class="quarto-xref"><span>Section 21.10</span></a> measures it on synthetic data); how much of V2_01’s noise is of that kind this chapter did not measure.</p>
 </section>
 <section id="sec-calib-between" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="sec-calib-between">When a stamp falls between two samples</h3>
@@ -990,11 +991,6 @@ Table&nbsp;21.1: The stereo-inertial window on V2_01, scored at the true image t
 </figcaption>
 <div aria-describedby="tbl-calib-between-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
-<colgroup>
-<col style="width: 33%">
-<col style="width: 33%">
-<col style="width: 33%">
-</colgroup>
 <thead>
 <tr class="header">
 <th style="text-align: right;">Stamps moved by</th>
@@ -1055,7 +1051,7 @@ Table&nbsp;21.1: The stereo-inertial window on V2_01, scored at the true image t
 <p>The camera rotations come from chapter 20’s stereo-only window, which never sees the IMU. A call with the real data:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>t_vis, R_vis <span class="op">=</span> ...                    <span class="co"># V2_01 keyframe stamps and camera rotations from the stereo-only window</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>out <span class="op">=</span> calib.calibrate_rotation(t_vis, R_vis, datasets.euroc_imu(<span class="st">"V2_01_easy"</span>), T_BC[:<span class="dv">3</span>, :<span class="dv">3</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>returns <span class="math inline">\(t_d\)</span> = -0.01 ms with a standard deviation of 0.05 ms over 1129 intervals. Check C1 expected zero on synchronised data and passes. It failed at first, by half an IMU sample, when each gyro sample was held over the interval after its stamp (<a href="#sec-calib-disagree" class="quarto-xref"><span>Section 21.10</span></a>). Moving the IMU stamps back by 2.5 ms now gives -2.51 ms (post hoc): the estimate follows the half sample in either direction. Chapter 20’s preintegration uses the same centred hold since 20 December 2026. The rotation is 0.09° from the <code>sensor.yaml</code> rotation (check C2), about two and a half of the standard deviations reported below for its weakest direction, which are lower bounds. The residual level is 0.35 mrad per 0.1 s interval, almost all of it from the vision rotations; the gyro’s white noise over 0.1 s is about 0.05 mrad. Shifting the stamps by −17, 3, 10 and 25 ms moves the estimate by the injected amounts to within 0.00 ms (check C3). A 10 ms offset is 200 reported standard deviations on the whole flight; even with the correlation above, V2_01 determines a 10 ms offset by a wide margin.</p>
+<p>returns <span class="math inline">\(t_d\)</span> = -0.01 ms with a standard deviation of 0.05 ms over 1129 intervals. Check C1 expected zero on synchronised data and passes. It failed at first, by half an IMU sample, when each gyro sample was held over the interval after its stamp (<a href="#sec-calib-disagree" class="quarto-xref"><span>Section 21.11</span></a>). Moving the IMU stamps back by 2.5 ms now gives -2.51 ms (post hoc): the estimate follows the half sample in either direction. Chapter 20’s preintegration uses the same centred hold since 20 December 2026. The rotation is 0.09° from the <code>sensor.yaml</code> rotation (check C2), about two and a half of the standard deviations reported below for its weakest direction. The residual level is 0.35 mrad per 0.1 s interval, almost all of it from the vision rotations; the gyro’s white noise over 0.1 s is about 0.05 mrad. Shifting the stamps by −17, 3, 10 and 25 ms moves the estimate by the injected amounts to within 0.00 ms (check C3). A 10 ms offset is 200 reported standard deviations on the whole flight; even with the correlation above, V2_01 determines a 10 ms offset by a wide margin.</p>
 <p>The same function, given the Vicon’s marker rotations in place of the camera’s, puts the Vicon clock at 0.2116 s against the 0.2140 s chapter 22 found with a spline (check V1), after a grid search on the angular speed alone put it at 0.210 s. The gap is outside V1’s 2 ms. With the forward hold, the two agreed; the hold’s half sample moved this estimate and not the spline’s, which reads the gyro at its stamps. The cost over <span class="math inline">\(t_d\)</span> is nearly flat across those milliseconds and has two local minima, near 211.3 and 213.6 ms. A test (<code>v1_cause.py</code>) solved from starts between 206 and 218 ms with least squares and with a fixed Huber scale: every start ends at one of the two, the lower cost is at 211.3 ms, and the grid’s start lies in its basin, so the solver does what it should. The second minimum is where the other two methods put the clock; which one the Vicon’s timing supports is not found (ledger V1). Its marker rotation is 0.50° from the rotation between the Vicon and the ground-truth orientations (check V2) and 3.48° from the Vicon <code>sensor.yaml</code>. Two methods that share no code, a spline fit against the gyro and a hand-eye solve on rotation increments, agree on the clock to a few milliseconds, not to V1’s bound.</p>
 </section>
 </section>
@@ -1086,20 +1082,20 @@ Table&nbsp;21.2: Observability of the rotational calibration on noise-free simul
 <tbody>
 <tr class="odd">
 <td><span class="math inline">\(\omega = (\sin t, 0, 0)\)</span>, one axis</td>
-<td style="text-align: right;"><p>5e-21</p></td>
-<td style="text-align: right;"><p>4.33</p></td>
+<td style="text-align: right;">5e-21</td>
+<td style="text-align: right;">4.33</td>
 <td>O1</td>
 </tr>
 <tr class="even">
 <td>constant <span class="math inline">\(\omega\)</span></td>
 <td style="text-align: right;">all three at rounding level (2e-15 of O3’s largest)</td>
-<td style="text-align: right;"><p>8e-24</p></td>
+<td style="text-align: right;">8e-24</td>
 <td>O2</td>
 </tr>
 <tr class="odd">
 <td>three axes, varying</td>
-<td style="text-align: right;"><p>0.52</p></td>
-<td style="text-align: right;"><p>0.97</p></td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">0.97</td>
 <td>O3</td>
 </tr>
 </tbody>
@@ -1121,7 +1117,7 @@ Table&nbsp;21.2: Observability of the rotational calibration on noise-free simul
 <p>V2_01 turns gently, with a median rate of 0.21 rad/s (<a href="#sec-calib-answer" class="quarto-xref"><span>Section 21.3</span></a>). Run the solve of <a href="#sec-calib-euroc" class="quarto-xref"><span>Section 21.4.4</span></a> on 20 s windows. Which will vary more from window to window, the standard deviation of <span class="math inline">\(t_d\)</span> or that of the weakest direction of <span class="math inline">\(R_{BC}\)</span>? Guess the worst <span class="math inline">\(R_{BC}\)</span> value in degrees, and whether any window will look like the one-axis motion of the table.</p>
 </div>
 </div>
-<p>An online calibrator sees the data a window at a time, so the lab runs the same solve on 19 windows of 20 s every 5 s. The standard deviation of <span class="math inline">\(t_d\)</span> stays between 0.07 and 0.17 ms, and 10 ms exceeds three of them in 100 % of the windows. The weakest direction of <span class="math inline">\(R_{BC}\)</span> ranges from 0.04° to 0.12°, a factor of about two between the best and the worst stretch, the same spread as for <span class="math inline">\(t_d\)</span>. V2_01 turns about more than one axis in every 20 s of it, so no window here comes close to the one-axis case of <a href="#tbl-calib-obs" class="quarto-xref">Table&nbsp;<span>21.2</span></a>; a hover or a pure yaw turn would. On the whole flight the weakest direction is determined to 0.034° and the strongest to 0.020° (one standard deviation each, a lower bound as above). Those are the extrinsic rotation errors V2_01 can resolve from rotations; the next section asks what the window does with errors larger than that.</p>
+<p>An online calibrator sees the data a window at a time, so the lab runs the same solve on 19 windows of 20 s every 5 s. The standard deviation of <span class="math inline">\(t_d\)</span> stays between 0.07 and 0.17 ms, and 10 ms exceeds three of them in 100 % of the windows. The weakest direction of <span class="math inline">\(R_{BC}\)</span> ranges from 0.04° to 0.12°, a factor of about two between the best and the worst stretch, the same spread as for <span class="math inline">\(t_d\)</span>. V2_01 turns about more than one axis in every 20 s of it, so no window here comes close to the one-axis case of <a href="#tbl-calib-obs" class="quarto-xref">Table&nbsp;<span>21.2</span></a>; a hover or a pure yaw turn would. On the whole flight the weakest direction is determined to 0.034° and the strongest to 0.020° (one standard deviation each, as reported by the solve). Those are the extrinsic rotation errors V2_01 can resolve from rotations; the next section asks what the window does with errors larger than that.</p>
 <div id="fig-calib-windows" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-calib-windows-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1189,17 +1185,17 @@ Table&nbsp;21.3: ATE of chapter 20’s window on V2_01 (SE(3) alignment, keyfram
 <tbody>
 <tr class="odd">
 <td>ATE at the stamps (mm)</td>
-<td style="text-align: right;"><p>45.5</p></td>
-<td style="text-align: right;"><p>73.6</p></td>
-<td style="text-align: right;"><p>112.3</p></td>
-<td style="text-align: right;"><p>242.6</p></td>
-<td style="text-align: right;"><p>51.6</p></td>
-<td style="text-align: right;"><p>67.1</p></td>
-<td style="text-align: right;"><p>101.8</p></td>
-<td style="text-align: right;"><p>46.4</p></td>
-<td style="text-align: right;"><p>60.8</p></td>
-<td style="text-align: right;"><p>113.6</p></td>
-<td style="text-align: right;"><p>239.8</p></td>
+<td style="text-align: right;">45.5</td>
+<td style="text-align: right;">73.6</td>
+<td style="text-align: right;">112.3</td>
+<td style="text-align: right;">242.6</td>
+<td style="text-align: right;">51.6</td>
+<td style="text-align: right;">67.1</td>
+<td style="text-align: right;">101.8</td>
+<td style="text-align: right;">46.4</td>
+<td style="text-align: right;">60.8</td>
+<td style="text-align: right;">113.6</td>
+<td style="text-align: right;">239.8</td>
 </tr>
 <tr class="even">
 <td>ATE at the true times (mm)</td>
@@ -1210,10 +1206,10 @@ Table&nbsp;21.3: ATE of chapter 20’s window on V2_01 (SE(3) alignment, keyfram
 <td style="text-align: right;"></td>
 <td style="text-align: right;"></td>
 <td style="text-align: right;"></td>
-<td style="text-align: right;"><p>46.6</p></td>
-<td style="text-align: right;"><p>61.2</p></td>
-<td style="text-align: right;"><p>114.0</p></td>
-<td style="text-align: right;"><p>240.3</p></td>
+<td style="text-align: right;">46.6</td>
+<td style="text-align: right;">61.2</td>
+<td style="text-align: right;">114.0</td>
+<td style="text-align: right;">240.3</td>
 </tr>
 <tr class="odd">
 <td>lag added in quadrature (mm)</td>
@@ -1224,10 +1220,10 @@ Table&nbsp;21.3: ATE of chapter 20’s window on V2_01 (SE(3) alignment, keyfram
 <td style="text-align: right;"></td>
 <td style="text-align: right;"></td>
 <td style="text-align: right;"></td>
-<td style="text-align: right;"><p>46.6</p></td>
-<td style="text-align: right;"><p>61.3</p></td>
-<td style="text-align: right;"><p>114.3</p></td>
-<td style="text-align: right;"><p>240.7</p></td>
+<td style="text-align: right;">46.6</td>
+<td style="text-align: right;">61.3</td>
+<td style="text-align: right;">114.3</td>
+<td style="text-align: right;">240.7</td>
 </tr>
 </tbody>
 </table>
@@ -1427,14 +1423,553 @@ Table&nbsp;21.4: Checks of chapter 21, all written before the first run.
 </div>
 </figure>
 </div>
-<p>The smoke run failed C1, M2, S2 and V2; each was traced to a cause by a test before the full run (<code>ledger.md</code>). C1’s offset was half an IMU sample from the gyro integration (<a href="#sec-calib-disagree" class="quarto-xref"><span>Section 21.10</span></a>); with the integration fixed, C1 and S2 pass on their original criteria and V1 fails; the solver is ruled out, the cause is not yet found (ledger). M2 is <a href="#sec-calib-failure" class="quarto-xref"><span>Section 21.7</span></a>.</p>
+<p>The smoke run failed C1, M2, S2 and V2; each was traced to a cause by a test before the full run (<code>ledger.md</code>). C1’s offset was half an IMU sample from the gyro integration (<a href="#sec-calib-disagree" class="quarto-xref"><span>Section 21.11</span></a>); with the integration fixed, C1 and S2 pass on their original criteria and V1 fails; the solver is ruled out, the cause is not yet found (ledger). M2 is <a href="#sec-calib-failure" class="quarto-xref"><span>Section 21.7</span></a>.</p>
 <section id="your-turn-exercise.py" class="level3">
 <h3 class="anchored" data-anchor-id="your-turn-exercise.py">Your turn: <code>exercise.py</code></h3>
 <p>Write <code>project_td</code>, <a href="#eq-td-pixel" class="quarto-xref">Equation&nbsp;<span>21.2</span></a> and <a href="#eq-td-jac" class="quarto-xref">Equation&nbsp;<span>21.3</span></a>, and run <code>python chapters/21-calibration-time/exercise.py</code>. The harness evaluates it on the worked example, compares your Jacobian with central differences of your own model, and runs a one-parameter Gauss-Newton on 40 simulated observations taken 15 ms after their stamps with 0.3 px of noise. Agreement means 4.362 and 4.3626 px for the worked example, -118.7039 px/s for the first observation’s <span class="math inline">\(u\)</span> derivative, and <span class="math inline">\(t_d\)</span> = 15.135 ms (its standard deviation is 0.114 ms, so the gap to 15 ms is noise, not a bug). <code>--reference</code> runs slamkit’s function through the same harness and must print “all agree”.</p>
 </section>
 </section>
-<section id="sec-calib-disagree" class="level2" data-number="21.10">
-<h2 data-number="21.10" class="anchored" data-anchor-id="sec-calib-disagree"><span class="header-section-number">21.10</span> When your numbers disagree</h2>
+<section id="sec-calib-write" class="level2 page-columns page-full" data-number="21.10">
+<h2 data-number="21.10" class="anchored" data-anchor-id="sec-calib-write"><span class="header-section-number">21.10</span> Write it yourself</h2>
+<p>You write a calibration of a camera against an IMU from an empty file: the clock offset, the rotation <span class="math inline">\(R_{BC}\)</span>, the gyro bias, and then the lever arm <span class="math inline">\(t_{BC}\)</span>, which the chapter injects but never estimates. The input is a camera trajectory and an IMU log, each on its own clock. The data are synthetic, so the four answers are written at the top of the file. Rotations come from scipy, because <a href="../01-frames/index.html" class="quarto-xref"><span>Chapter 1</span></a> already builds them:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 21 from scratch: clock offset, rotation and lever arm between a</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">camera and an IMU, from camera poses alone. Run it: python scratch.py"""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.spatial.transform <span class="im">import</span> Rotation <span class="im">as</span> Rot</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="co"># the truth that the solvers have to find</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>TD <span class="op">=</span> <span class="fl">0.017</span>  <span class="co"># s, image stamped t was taken at IMU time t + TD</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>R_BC <span class="op">=</span> Rot.from_euler(<span class="st">"zyx"</span>, [<span class="dv">90</span>, <span class="dv">5</span>, <span class="op">-</span><span class="dv">100</span>], degrees<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>T_BC <span class="op">=</span> np.array([<span class="fl">0.08</span>, <span class="op">-</span><span class="fl">0.03</span>, <span class="fl">0.05</span>])  <span class="co"># m</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>GYRO_BIAS <span class="op">=</span> np.array([<span class="fl">0.02</span>, <span class="op">-</span><span class="fl">0.01</span>, <span class="fl">0.03</span>])  <span class="co"># rad/s</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>ACC_BIAS <span class="op">=</span> np.array([<span class="fl">0.05</span>, <span class="fl">0.08</span>, <span class="op">-</span><span class="fl">0.04</span>])  <span class="co"># m/s^2</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>G <span class="op">=</span> np.array([<span class="dv">0</span>, <span class="dv">0</span>, <span class="op">-</span><span class="fl">9.81</span>])</span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>GYRO, CAM <span class="op">=</span> <span class="fl">2.4e-3</span>, <span class="fl">5e-4</span>  <span class="co"># rad/s per sample, rad per image</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>SPIN <span class="op">=</span> <span class="fl">2.0</span>  <span class="co"># rad/s, how fast the axis goes round in "cone"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-data-that-can-catch-you" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-data-that-can-catch-you">Step 1: data that can catch you</h3>
+<p>Write a smooth motion, then <code>simulate</code>. Two choices decide what the data can teach. The offset is 17 ms, which is no multiple of the 5 ms IMU period, so a solver that loses the piece between two samples (<a href="#sec-calib-between" class="quarto-xref"><span>Section 21.4.3</span></a>) cannot pass. The gyro is the numerical derivative of the attitude and not the output of your own integrator, so the integrator is tested by something it did not produce.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> motion(kind, t):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Attitude R_WB and position p_WB of the body at the times t."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> np.zeros_like(t)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> kind <span class="op">==</span> <span class="st">"free"</span>:</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> np.c_[<span class="fl">0.8</span> <span class="op">*</span> np.sin(<span class="fl">0.7</span> <span class="op">*</span> t), <span class="fl">0.5</span> <span class="op">*</span> np.sin(<span class="fl">1.3</span> <span class="op">*</span> t <span class="op">+</span> <span class="dv">1</span>)]</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> Rot.from_euler(<span class="st">"ZYX"</span>, np.c_[e, <span class="fl">0.6</span> <span class="op">*</span> np.sin(<span class="fl">1.7</span> <span class="op">*</span> t)])</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elif</span> kind <span class="op">==</span> <span class="st">"axis"</span>:</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> Rot.from_rotvec(np.c_[np.sin(t), z, z])</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:  <span class="co"># body rate Rz(SPIN t) (0.8, 0, 0.3): it draws a cone</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> Rot.from_rotvec(t[:, <span class="va">None</span>] <span class="op">*</span> [<span class="fl">0.8</span>, <span class="dv">0</span>, <span class="fl">0.3</span> <span class="op">+</span> SPIN])</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> R <span class="op">*</span> Rot.from_rotvec(np.c_[z, z, <span class="op">-</span>SPIN <span class="op">*</span> t])</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> np.c_[np.sin(<span class="fl">0.9</span> <span class="op">*</span> t), np.cos(<span class="fl">1.1</span> <span class="op">*</span> t), <span class="fl">0.4</span> <span class="op">*</span> np.sin(<span class="fl">1.6</span> <span class="op">*</span> t)]</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R, p</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> simulate(kind<span class="op">=</span><span class="st">"free"</span>, noise<span class="op">=</span><span class="fl">1.0</span>, seed<span class="op">=</span><span class="dv">0</span>, T<span class="op">=</span><span class="dv">30</span>):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Returns the IMU log (t, gyro, acc) at 200 Hz and the camera log</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">    (t, R_WC, p_WC) at 10 Hz, each stamped by its own clock."""</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    t, h <span class="op">=</span> np.arange(<span class="dv">0</span>, T, <span class="fl">0.005</span>), <span class="fl">1e-3</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    (Ra, pa), (R, p), (Rb, pb) <span class="op">=</span> (motion(kind, t <span class="op">+</span> s) <span class="cf">for</span> s <span class="kw">in</span> (<span class="op">-</span>h, <span class="dv">0</span>, h))</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> (Ra.inv() <span class="op">*</span> Rb).as_rotvec() <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h) <span class="op">+</span> GYRO_BIAS</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    f <span class="op">=</span> R.inv().<span class="bu">apply</span>((pa <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> p <span class="op">+</span> pb) <span class="op">/</span> h<span class="op">**</span><span class="dv">2</span> <span class="op">-</span> G) <span class="op">+</span> ACC_BIAS</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> w <span class="op">+</span> noise <span class="op">*</span> rng.normal(<span class="dv">0</span>, GYRO, w.shape)</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    f <span class="op">=</span> f <span class="op">+</span> noise <span class="op">*</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.03</span>, f.shape)</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>    tc <span class="op">=</span> np.arange(<span class="fl">0.2</span>, T <span class="op">-</span> <span class="fl">0.2</span>, <span class="fl">0.1</span>)</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>    R, p <span class="op">=</span> motion(kind, tc <span class="op">+</span> TD)</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    eps <span class="op">=</span> noise <span class="op">*</span> rng.normal(<span class="dv">0</span>, <span class="dv">1</span>, (<span class="dv">2</span>, <span class="bu">len</span>(tc), <span class="dv">3</span>))</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    Rc <span class="op">=</span> R <span class="op">*</span> R_BC <span class="op">*</span> Rot.from_rotvec(CAM <span class="op">*</span> eps[<span class="dv">0</span>])</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (t, w, f), (tc, Rc, p <span class="op">+</span> R.<span class="bu">apply</span>(T_BC) <span class="op">+</span> <span class="fl">2e-3</span> <span class="op">*</span> eps[<span class="dv">1</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The other two motions are for the last step. <code>noise=0</code> leaves offset, biases and lever arm in place: that is the case the tests use.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-the-turn-between-any-two-times" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-the-turn-between-any-two-times">Step 2: the turn between any two times</h3>
+<p>Write <code>attitude(t, w)</code>. It integrates the gyro once and returns a function that gives the attitude at any array of times. Then no solver has to know about samples. <code>turns</code> is the rotation vector from each time to the next, <code>(n - 1, 3)</code>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_gyro_between_samples():</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># true rate about x is cos(t), so the angle from a to b is known</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> np.arange(<span class="dv">0</span>, <span class="dv">3</span>, <span class="fl">0.005</span>)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    at <span class="op">=</span> attitude(t, np.c_[np.cos(t), <span class="dv">0</span> <span class="op">*</span> t, <span class="dv">0</span> <span class="op">*</span> t])</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.array([<span class="fl">0.1234</span>, <span class="fl">1.0</span>, <span class="fl">2.7181</span>])</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> turns(at, s)[:, <span class="dv">0</span>]</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(x, np.diff(np.sin(s)), atol<span class="op">=</span><span class="fl">1e-5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> attitude(t, w):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Integrate a gyro. Returns a function that gives the attitude at</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="co">    any time, relative to the start of the log."""</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a sample is the rate at its own stamp: hold it from halfway after</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the sample before to halfway before the sample after</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    edge <span class="op">=</span> np.r_[t[<span class="dv">0</span>], (t[<span class="dv">1</span>:] <span class="op">+</span> t[:<span class="op">-</span><span class="dv">1</span>]) <span class="op">/</span> <span class="dv">2</span>, t[<span class="op">-</span><span class="dv">1</span>]]</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    step <span class="op">=</span> Rot.from_rotvec(w <span class="op">*</span> np.diff(edge)[:, <span class="va">None</span>]).as_matrix()</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> [np.eye(<span class="dv">3</span>)]</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> S <span class="kw">in</span> step:</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>        Q.append(Q[<span class="op">-</span><span class="dv">1</span>] <span class="op">@</span> S)</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> Rot.from_matrix(np.array(Q[:<span class="op">-</span><span class="dv">1</span>]))</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> at(s):</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>        i <span class="op">=</span> np.clip(np.searchsorted(edge, s) <span class="op">-</span> <span class="dv">1</span>, <span class="dv">0</span>, <span class="bu">len</span>(w) <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Q[i] <span class="op">*</span> Rot.from_rotvec(w[i] <span class="op">*</span> (s <span class="op">-</span> edge[i])[:, <span class="va">None</span>])</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> at</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> turns(at, s):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Rotation vectors (len(s) - 1, 3) from each time to the next."""</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> at(s)</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (R[:<span class="op">-</span><span class="dv">1</span>].inv() <span class="op">*</span> R[<span class="dv">1</span>:]).as_rotvec()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>turns</code> takes a function, so the camera uses it too, with a function that ignores the times. If the hold begins at the sample’s stamp, this test fails, and the joint solve of step 5 puts the clock 2.5 ms away, half a sample.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-the-offset-before-the-rotation" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-the-offset-before-the-rotation">Step 3: the offset before the rotation</h3>
+<p>Gauss-Newton needs a start, and the offset can be had without knowing <span class="math inline">\(R_{BC}\)</span>: a rotation changes the direction of the rate but not its size. Compute the angular speed from both sensors, shift one, and take the shift with the best correlation.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> offset_by_speed(logs, reach<span class="op">=</span><span class="fl">0.05</span>, step<span class="op">=</span><span class="fl">0.005</span>):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The offset at which the two angular speeds correlate best."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    speed, c <span class="op">=</span> [], []</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    lags <span class="op">=</span> np.arange(<span class="op">-</span>reach, reach <span class="op">+</span> step, step)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> imu, cam <span class="kw">in</span> logs:</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>        at <span class="op">=</span> attitude(imu[<span class="dv">0</span>], imu[<span class="dv">1</span>])</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>        speed.append(turns(<span class="kw">lambda</span> _: cam[<span class="dv">1</span>], cam[<span class="dv">0</span>]))</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>        c.append([turns(at, cam[<span class="dv">0</span>] <span class="op">+</span> d) <span class="cf">for</span> d <span class="kw">in</span> lags])</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    speed, c <span class="op">=</span> np.concatenate(speed), np.concatenate(c, <span class="dv">1</span>)</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> np.corrcoef(np.linalg.norm(c, axis<span class="op">=</span><span class="dv">2</span>),</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>                    np.linalg.norm(speed, axis<span class="op">=</span><span class="dv">1</span>))[<span class="op">-</span><span class="dv">1</span>, :<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>    k <span class="op">=</span> np.clip(c.argmax(), <span class="dv">1</span>, <span class="bu">len</span>(c) <span class="op">-</span> <span class="dv">2</span>)</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>    a, b, e <span class="op">=</span> c[k <span class="op">-</span> <span class="dv">1</span> : k <span class="op">+</span> <span class="dv">2</span>]  <span class="co"># the top of the parabola through three</span></span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> lags[k] <span class="op">+</span> step <span class="op">*</span> (a <span class="op">-</span> e) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> (a <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> b <span class="op">+</span> e))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The parabola through the best three points gives a fraction of the 5 ms step. Do not trust the result to a millisecond: the gyro bias is still inside the speed, and it does change the size. Without noise and without bias the function returns 17.00 ms; with the bias alone it returns 15.53.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-the-rotation-in-closed-form" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-the-rotation-in-closed-form">Step 4: the rotation in closed form</h3>
+<p>For every interval the body’s rotation vector is <span class="math inline">\(B_k = R_{BC}\,C_k + b\)</span>, with <span class="math inline">\(C_k\)</span> the camera’s and <span class="math inline">\(b\)</span> the bias times the interval. That is the fit of two point sets of <a href="../02-scoring/index.html#sec-umeyama-by-hand" class="quarto-xref"><span>Section 2.3.1</span></a>, with <span class="math inline">\(b\)</span> in the place of the translation. Test it by hand, and against scipy:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_hand_eye_by_hand():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a quarter turn about z sends x to y and y to -x; bias 0.1 on z</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> np.array([[<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.0</span>]])</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    B <span class="op">=</span> np.array([[<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>], [<span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>]])</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    R, b <span class="op">=</span> hand_eye(B <span class="op">+</span> [<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.1</span>], C)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(R.<span class="bu">apply</span>([<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>]), [<span class="op">-</span><span class="dv">2</span>, <span class="dv">1</span>, <span class="dv">3</span>], atol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(b, [<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.1</span>], atol<span class="op">=</span><span class="fl">1e-12</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_hand_eye_against_scipy():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    B, C <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>).normal(size<span class="op">=</span>(<span class="dv">2</span>, <span class="dv">9</span>, <span class="dv">3</span>))</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    ref, _ <span class="op">=</span> Rot.align_vectors(B <span class="op">-</span> B.mean(<span class="dv">0</span>), C <span class="op">-</span> C.mean(<span class="dv">0</span>))</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> (hand_eye(B, C)[<span class="dv">0</span>] <span class="op">*</span> ref.inv()).magnitude() <span class="op">&lt;</span> <span class="fl">1e-7</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> hand_eye(B, C):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""R and b that minimise the sum of |B - R C - b|^2, for matching</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co">    rotation vectors B (body) and C (camera), both (n, 3)."""</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    mb, mc <span class="op">=</span> B.mean(<span class="dv">0</span>), C.mean(<span class="dv">0</span>)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    U, _, Vt <span class="op">=</span> np.linalg.svd((B <span class="op">-</span> mb).T <span class="op">@</span> (C <span class="op">-</span> mc))</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> U <span class="op">@</span> np.diag([<span class="dv">1</span>, <span class="dv">1</span>, np.linalg.det(U <span class="op">@</span> Vt)]) <span class="op">@</span> Vt</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Rot.from_matrix(R), mb <span class="op">-</span> R <span class="op">@</span> mc</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The second test has unrelated vectors on purpose. On our clean data the determinant is <span class="math inline">\(+1\)</span>, and a version without it passes every other test.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-all-of-it-together" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-all-of-it-together">Step 5: all of it together</h3>
+<p>Write <code>residual</code>, <a href="#eq-td-rot" class="quarto-xref">Equation&nbsp;<span>21.4</span></a>, with its derivatives. For <span class="math inline">\(t_d\)</span> use <a href="#eq-td-rot-jac" class="quarto-xref">Equation&nbsp;<span>21.5</span></a>. For a small turn <span class="math inline">\(\varphi\)</span> on the left of <span class="math inline">\(R_{BC}\)</span> derive <span class="math inline">\((\Delta R_{\text{gyro}}^\top - I)\,\varphi\)</span> on paper, which says at once that a robot that does not turn learns nothing about the rotation. For the bias we use the average of the effect at both ends of the interval. These are approximations, so the tolerance of the test is 0.01 and not <span class="math inline">\(10^{-7}\)</span>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_jacobian():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    imu, cam <span class="op">=</span> simulate(noise<span class="op">=</span><span class="dv">0</span>, T<span class="op">=</span><span class="dv">5</span>)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    x, h <span class="op">=</span> (TD, R_BC, GYRO_BIAS), <span class="fl">1e-4</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> r(d):</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>        at <span class="op">=</span> attitude(imu[<span class="dv">0</span>], imu[<span class="dv">1</span>] <span class="op">-</span> x[<span class="dv">2</span>] <span class="op">-</span> d[<span class="dv">4</span>:])</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> Rot.from_rotvec(d[<span class="dv">1</span>:<span class="dv">4</span>]) <span class="op">*</span> x[<span class="dv">1</span>]</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> residual(at, cam, x[<span class="dv">0</span>] <span class="op">+</span> d[<span class="dv">0</span>], R)[<span class="dv">0</span>]</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> residual(attitude(imu[<span class="dv">0</span>], imu[<span class="dv">1</span>] <span class="op">-</span> x[<span class="dv">2</span>]), cam, x[<span class="dv">0</span>], x[<span class="dv">1</span>])[<span class="dv">1</span>]</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    N <span class="op">=</span> [(r(h <span class="op">*</span> e) <span class="op">-</span> r(<span class="op">-</span>h <span class="op">*</span> e)) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h) <span class="cf">for</span> e <span class="kw">in</span> np.eye(<span class="dv">7</span>)]</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(J, np.stack(N, <span class="op">-</span><span class="dv">1</span>), atol<span class="op">=</span><span class="fl">1e-2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>An approximate Jacobian does not move the solution when the residuals can reach zero. It only costs steps. So the test on clean data is strict:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_clean_data_give_the_truth():</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    imu, cam <span class="op">=</span> simulate(noise<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> Rot.from_rotvec([<span class="fl">0.05</span>, <span class="dv">0</span>, <span class="dv">0</span>]) <span class="op">*</span> R_BC</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    td, R, b, r, _ <span class="op">=</span> refine([(imu, cam)], <span class="fl">0.0</span>, start, np.zeros(<span class="dv">3</span>))</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(td <span class="op">-</span> TD) <span class="op">&lt;</span> <span class="fl">1e-5</span> <span class="kw">and</span> degrees_off(R) <span class="op">&lt;</span> <span class="fl">1e-3</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(b, GYRO_BIAS, atol<span class="op">=</span><span class="fl">1e-5</span>)</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    arm, g, ba <span class="op">=</span> lever_arm(imu, cam, td, R, b)</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(arm, T_BC, atol<span class="op">=</span><span class="fl">1e-4</span>)</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(g, G, atol<span class="op">=</span><span class="fl">1e-3</span>)</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(ba, ACC_BIAS, atol<span class="op">=</span><span class="fl">1e-3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> residual(at, cam, td, R):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""r (n, 3): the turn seen by the camera, expressed in the body, less</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the turn of the gyro. Also J (n, 3, 7) in offset, rotation, bias."""</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    s, I <span class="op">=</span> cam[<span class="dv">0</span>] <span class="op">+</span> td, np.eye(<span class="dv">3</span>)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    B <span class="op">=</span> Rot.from_rotvec(turns(at, s))</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> Rot.from_rotvec(turns(<span class="kw">lambda</span> _: cam[<span class="dv">1</span>], s))</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> (B.inv() <span class="op">*</span> R <span class="op">*</span> C <span class="op">*</span> R.inv()).as_rotvec()</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> (at(s <span class="op">-</span> <span class="fl">0.005</span>).inv() <span class="op">*</span> at(s <span class="op">+</span> <span class="fl">0.005</span>)).as_rotvec() <span class="op">/</span> <span class="fl">0.01</span></span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    BT <span class="op">=</span> B.inv().as_matrix()</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    J_td <span class="op">=</span> np.einsum(<span class="st">"kij,kj-&gt;ki"</span>, BT, w[:<span class="op">-</span><span class="dv">1</span>]) <span class="op">-</span> w[<span class="dv">1</span>:]</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    J_b <span class="op">=</span> (s[<span class="dv">1</span>] <span class="op">-</span> s[<span class="dv">0</span>]) <span class="op">*</span> (BT <span class="op">+</span> I) <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> r, np.concatenate([J_td[..., <span class="va">None</span>], BT <span class="op">-</span> I, J_b], <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> whitener(n, chained):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""W for n turns in a row, so that W r has equal, independent noise."""</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># one image enters two turns, once with each sign; 20 gyro samples</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> CAM<span class="op">**</span><span class="dv">2</span> <span class="op">*</span> (<span class="dv">2</span> <span class="op">*</span> np.eye(n) <span class="op">-</span> np.eye(n, k<span class="op">=</span><span class="dv">1</span>) <span class="op">-</span> np.eye(n, k<span class="op">=-</span><span class="dv">1</span>))</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    S <span class="op">+=</span> <span class="dv">20</span> <span class="op">*</span> (GYRO <span class="op">*</span> <span class="fl">0.005</span>) <span class="op">**</span> <span class="dv">2</span> <span class="op">*</span> np.eye(n)</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.inv(np.linalg.cholesky(S <span class="cf">if</span> chained <span class="cf">else</span> np.eye(n)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> refine(logs, td, R, b, fix_td<span class="op">=</span><span class="va">False</span>, chained<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Gauss-Newton on offset, rotation and gyro bias together, for one</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="co">    or more logs (imu, cam). Returns them, the residuals (n, 3) and the</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="co">    information matrix (7, 7)."""</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    d, Ws <span class="op">=</span> np.zeros(<span class="dv">7</span>), [whitener(<span class="bu">len</span>(c[<span class="dv">0</span>]) <span class="op">-</span> <span class="dv">1</span>, chained) <span class="cf">for</span> _, c <span class="kw">in</span> logs]</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>):</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>        r, J <span class="op">=</span> <span class="bu">zip</span>(<span class="op">*</span>(residual(attitude(i[<span class="dv">0</span>], i[<span class="dv">1</span>] <span class="op">-</span> b), c, td, R)</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>                     <span class="cf">for</span> i, c <span class="kw">in</span> logs))</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>        rw <span class="op">=</span> np.concatenate([(W <span class="op">@</span> x).ravel() <span class="cf">for</span> W, x <span class="kw">in</span> <span class="bu">zip</span>(Ws, r)])</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>        Jw <span class="op">=</span> np.concatenate([np.tensordot(W, x, <span class="dv">1</span>).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">7</span>)</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>                             <span class="cf">for</span> W, x <span class="kw">in</span> <span class="bu">zip</span>(Ws, J)])</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>        k <span class="op">=</span> <span class="bu">int</span>(fix_td)  <span class="co"># the first column that is solved for</span></span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>        d[k:] <span class="op">=</span> <span class="op">-</span>np.linalg.lstsq(Jw[:, k:], rw, rcond<span class="op">=</span><span class="fl">1e-9</span>)[<span class="dv">0</span>]</span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>        td, R, b <span class="op">=</span> td <span class="op">+</span> d[<span class="dv">0</span>], Rot.from_rotvec(d[<span class="dv">1</span>:<span class="dv">4</span>]) <span class="op">*</span> R, b <span class="op">+</span> d[<span class="dv">4</span>:]</span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> td, R, b, np.concatenate(r), Jw.T <span class="op">@</span> Jw <span class="op">/</span> rw.var()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> calibrate(logs, td<span class="op">=</span><span class="va">None</span>, chained<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The steps in order. A given td is believed and not estimated."""</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    fix <span class="op">=</span> td <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    td <span class="op">=</span> td <span class="cf">if</span> fix <span class="cf">else</span> offset_by_speed(logs)</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    B <span class="op">=</span> [turns(attitude(i[<span class="dv">0</span>], i[<span class="dv">1</span>]), c[<span class="dv">0</span>] <span class="op">+</span> td) <span class="cf">for</span> i, c <span class="kw">in</span> logs]</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> [turns(<span class="kw">lambda</span> s: c[<span class="dv">1</span>], c[<span class="dv">0</span>]) <span class="cf">for</span> _, c <span class="kw">in</span> logs]</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    R, b <span class="op">=</span> hand_eye(np.concatenate(B), np.concatenate(C))</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    b <span class="op">=</span> b <span class="op">/</span> (logs[<span class="dv">0</span>][<span class="dv">1</span>][<span class="dv">0</span>][<span class="dv">1</span>] <span class="op">-</span> logs[<span class="dv">0</span>][<span class="dv">1</span>][<span class="dv">0</span>][<span class="dv">0</span>])</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> refine(logs, td, R, b, fix, chained), td, R</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>S</code> is the part that is easy to forget. The noise of image <span class="math inline">\(k\)</span> enters the turn before it and the turn after it, with opposite signs, so the residuals are not independent. Solve once with <code>S</code> and once with the identity over several seeds, and compare the spread of the answers with the deviation that the solver reports:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> spread(chained, runs<span class="op">=</span><span class="dv">8</span>):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Offset error over many runs (rms), and the reported deviation."""</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> []</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(runs):</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>        (td, <span class="op">*</span>_, H), _, _ <span class="op">=</span> calibrate([simulate(seed<span class="op">=</span>k)], <span class="va">None</span>, chained)</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>        out.append([td <span class="op">-</span> TD, np.sqrt(np.linalg.inv(H)[<span class="dv">0</span>, <span class="dv">0</span>])])</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">1e3</span> <span class="op">*</span> np.sqrt(np.mean(np.square(out), <span class="dv">0</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="step-6-the-lever-arm" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-the-lever-arm">Step 6: the lever arm</h3>
+<p>A camera position is <span class="math inline">\(p_{WC} = p_{WB} + R_{WB}\,t_{BC}\)</span>, and the accelerometer knows <span class="math inline">\(p_{WB}\)</span> only through its second derivative. So take second differences over an interval <span class="math inline">\(h\)</span>. For any smooth position</p>
+<p><span id="eq-calib-second-difference"><span class="math display">\[
+p(t-h) - 2\,p(t) + p(t+h) = \int_{-h}^{h} (h - |s|)\;\ddot p(t+s)\,ds ,
+\tag{21.7}\]</span></span></p>
+<p>with no approximation, and velocity has left the problem. Put <span class="math inline">\(\ddot p_{WB} = R_{WB}(f - b_a) + g\)</span> into it. The unknowns <span class="math inline">\(t_{BC}\)</span>, <span class="math inline">\(g\)</span> and <span class="math inline">\(b_a\)</span> appear linearly: one call of <code>lstsq</code>, no start needed. Check it by hand with <span class="math inline">\(p = t^2\)</span>: both sides are <span class="math inline">\(2h^2\)</span>.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lever_arm(imu, cam, td, R, b, stride<span class="op">=</span><span class="dv">5</span>):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Solve linearly for t_BC, gravity and accelerometer bias from the</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co">    second differences of the camera positions over stride images."""</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    t, w, f <span class="op">=</span> imu</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    tc, Rc, pc <span class="op">=</span> cam[<span class="dv">0</span>] <span class="op">+</span> td, cam[<span class="dv">1</span>], cam[<span class="dv">2</span>]</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    at, RB <span class="op">=</span> attitude(t, w <span class="op">-</span> b), Rc <span class="op">*</span> R.inv()</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>    Q, h, A, y <span class="op">=</span> at(t), stride <span class="op">*</span> (tc[<span class="dv">1</span>] <span class="op">-</span> tc[<span class="dv">0</span>]), [], []</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(stride, <span class="bu">len</span>(tc) <span class="op">-</span> stride):</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>        i <span class="op">=</span> np.flatnonzero(np.<span class="bu">abs</span>(t <span class="op">-</span> tc[k]) <span class="op">&lt;</span> h)</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>        weight <span class="op">=</span> (t[<span class="dv">1</span>] <span class="op">-</span> t[<span class="dv">0</span>]) <span class="op">*</span> (h <span class="op">-</span> np.<span class="bu">abs</span>(t[i] <span class="op">-</span> tc[k]))</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>        <span class="co"># R_WB at the samples: the camera's at k, then the gyro's</span></span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>        S <span class="op">=</span> (RB[k] <span class="op">*</span> at(tc[k : k <span class="op">+</span> <span class="dv">1</span>]).inv() <span class="op">*</span> Q[i]).as_matrix()</span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>        lo, mid, hi <span class="op">=</span> RB[[k <span class="op">-</span> stride, k, k <span class="op">+</span> stride]].as_matrix()</span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>        SW <span class="op">=</span> np.einsum(<span class="st">"i,ijk-&gt;jk"</span>, weight, S)</span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>        A.append(np.c_[lo <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> mid <span class="op">+</span> hi, weight.<span class="bu">sum</span>() <span class="op">*</span> np.eye(<span class="dv">3</span>), <span class="op">-</span>SW])</span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a>        y.append(pc[k <span class="op">-</span> stride] <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> pc[k] <span class="op">+</span> pc[k <span class="op">+</span> stride]</span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>                 <span class="op">-</span> np.einsum(<span class="st">"i,ijk,ik-&gt;j"</span>, weight, S, f[i]))</span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.linalg.lstsq(np.vstack(A), np.concatenate(y), rcond<span class="op">=</span><span class="va">None</span>)[<span class="dv">0</span>]</span>
+<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x[:<span class="dv">3</span>], x[<span class="dv">3</span>:<span class="dv">6</span>], x[<span class="dv">6</span>:]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>gravity is solved for and not given, because a camera map has no reason to be level. Its length is a free check</li>
+<li><code>stride</code> decides everything. The noise of a second difference stays the same while <span class="math inline">\(R(t-h) - 2R(t) + R(t+h)\)</span> grows. With neighbouring images the lever arm of four runs was 20 to 46 mm off, with <code>stride=5</code>, which is half a second, below 2 mm</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-7-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-7-break-it">Step 7: break it</h3>
+<p>Predict before you run. The camera turns about one axis only: which part of <span class="math inline">\(R_{BC}\)</span> is lost? And if the offset is ignored, set to zero in the solve, will the residuals tell you?</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    imu, cam <span class="op">=</span> simulate()</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    (td, R, b, r, H), td0, R0 <span class="op">=</span> calibrate([(imu, cam)])</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"offset: truth </span><span class="sc">{</span><span class="fl">1e3</span> <span class="op">*</span> TD<span class="sc">:.2f}</span><span class="ss"> ms, by speed </span><span class="sc">{</span><span class="fl">1e3</span> <span class="op">*</span> td0<span class="sc">:.2f}</span><span class="ss">, "</span></span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"joint </span><span class="sc">{</span><span class="fl">1e3</span> <span class="op">*</span> td<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"rotation: closed form </span><span class="sc">{</span>degrees_off(R0)<span class="sc">:.3f}</span><span class="ss"> deg off, joint "</span></span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>degrees_off(R)<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>    arm, g, _ <span class="op">=</span> lever_arm(imu, cam, td, R, b)</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"lever arm: </span><span class="sc">{</span><span class="fl">1e3</span> <span class="op">*</span> np<span class="sc">.</span>linalg<span class="sc">.</span>norm(arm <span class="op">-</span> T_BC)<span class="sc">:.1f}</span><span class="ss"> mm off, "</span></span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"gravity </span><span class="sc">{</span>np<span class="sc">.</span>linalg<span class="sc">.</span>norm(g)<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, chained <span class="kw">in</span> (<span class="st">"independent"</span>, <span class="va">False</span>), (<span class="st">"chained"</span>, <span class="va">True</span>):</span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="st">"</span><span class="sc">%s</span><span class="st"> noise: offset spread </span><span class="sc">%.3f</span><span class="st"> ms, reported </span><span class="sc">%.3f</span><span class="st">"</span></span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>              <span class="op">%</span> (name, <span class="op">*</span>spread(chained)))</span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"motion  offset  rotation off  residual   eigenvalue ratio"</span>)</span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> kind, given <span class="kw">in</span> (<span class="st">"axis"</span>, <span class="va">None</span>), (<span class="st">"free"</span>, <span class="dv">0</span>), (<span class="st">"cone"</span>, <span class="dv">0</span>):</span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>        imu, cam <span class="op">=</span> simulate(kind)</span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a>        (td, R, b, r, H), _, _ <span class="op">=</span> calibrate([(imu, cam)], given)</span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a>        <span class="co"># of the rotation, when the offset is known and the bias is not</span></span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a>        v <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> np.linalg.eigvalsh(np.linalg.inv(H[<span class="dv">1</span>:, <span class="dv">1</span>:])[:<span class="dv">3</span>, :<span class="dv">3</span>])[::<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>kind<span class="sc">}</span><span class="ss">  </span><span class="sc">{</span><span class="fl">1e3</span> <span class="op">*</span> td<span class="sc">:7.2f}</span><span class="ss"> ms </span><span class="sc">{</span>degrees_off(R)<span class="sc">:8.3f}</span><span class="ss"> deg "</span></span>
+<span id="cb28-21"><a href="#cb28-21" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span><span class="fl">1e3</span> <span class="op">*</span> r<span class="sc">.</span>std()<span class="sc">:6.2f}</span><span class="ss"> mrad   </span><span class="sc">{</span>v[<span class="dv">0</span>] <span class="op">/</span> v[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:.0e}</span><span class="ss">"</span>)</span>
+<span id="cb28-22"><a href="#cb28-22" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"SPIN times TD: </span><span class="sc">{</span>np<span class="sc">.</span>degrees(SPIN <span class="op">*</span> TD)<span class="sc">:.3f}</span><span class="ss"> deg"</span>)</span>
+<span id="cb28-23"><a href="#cb28-23" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"all unknown     offset  deviation   rotation off  deviation"</span>)</span>
+<span id="cb28-24"><a href="#cb28-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> kinds <span class="kw">in</span> (<span class="st">"axis"</span>,), (<span class="st">"cone"</span>,), (<span class="st">"axis"</span>, <span class="st">"cone"</span>), (<span class="st">"free"</span>,):</span>
+<span id="cb28-25"><a href="#cb28-25" aria-hidden="true" tabindex="-1"></a>        logs <span class="op">=</span> [simulate(k, seed<span class="op">=</span>i) <span class="cf">for</span> i, k <span class="kw">in</span> <span class="bu">enumerate</span>(kinds)]</span>
+<span id="cb28-26"><a href="#cb28-26" aria-hidden="true" tabindex="-1"></a>        (td, R, _, _, H), _, _ <span class="op">=</span> calibrate(logs)</span>
+<span id="cb28-27"><a href="#cb28-27" aria-hidden="true" tabindex="-1"></a>        a, b <span class="op">=</span> doubt(H)</span>
+<span id="cb28-28"><a href="#cb28-28" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="st">' + '</span><span class="sc">.</span>join(kinds)<span class="sc">:12s}{</span><span class="fl">1e3</span> <span class="op">*</span> td<span class="sc">:7.2f}</span><span class="ss"> ms </span><span class="sc">{</span>a<span class="sc">:7.3f}</span><span class="ss"> ms "</span></span>
+<span id="cb28-29"><a href="#cb28-29" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>degrees_off(R)<span class="sc">:10.3f}</span><span class="ss"> deg </span><span class="sc">{</span>b<span class="sc">:7.3f}</span><span class="ss"> deg"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> degrees_off(R):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.degrees((R <span class="op">*</span> R_BC.inv()).magnitude())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_gyro_between_samples
+ok test_hand_eye_by_hand
+ok test_hand_eye_against_scipy
+ok test_jacobian
+ok test_clean_data_give_the_truth
+ok test_two_poor_logs_together
+offset: truth 17.00 ms, by speed 15.49, joint 16.99
+rotation: closed form 0.014 deg off, joint 0.007
+lever arm: 1.5 mm off, gravity 9.813
+independent noise: offset spread 0.047 ms, reported 0.288
+chained noise: offset spread 0.034 ms, reported 0.040
+motion  offset  rotation off  residual   eigenvalue ratio
+axis    17.07 ms  175.091 deg   0.70 mrad   1e-07
+free     0.00 ms    0.168 deg   1.57 mrad   7e-01
+cone     0.00 ms    1.943 deg   0.71 mrad   5e-01
+SPIN times TD: 1.948 deg
+all unknown     offset  deviation   rotation off  deviation
+axis          17.07 ms   0.063 ms    175.091 deg  10.550 deg
+cone          -2.58 ms  10.528 ms      2.239 deg   1.206 deg
+axis + cone   16.99 ms   0.040 ms      0.004 deg   0.005 deg
+free          16.99 ms   0.041 ms      0.007 deg   0.004 deg</code></pre>
+</div>
+<p>The two <code>noise</code> lines first. The estimates are about equally good. The solver that calls the residuals independent reports six times more uncertainty than there is, because the noise of the images cancels between neighbours; the other one is close.</p>
+<p>With one axis the clock is still right to a tenth of a millisecond, as Li and Mourikis say (<a href="#sec-calib-obs" class="quarto-xref"><span>Section 21.5</span></a>), and the rotation is far off with a residual that looks perfect. The whole error is a turn about the axis the robot used, and its size means nothing: with 20 steps in place of 5 it is 122°, because the solver still walks along a direction in which the cost is flat. Only the eigenvalue shows it, so print it beside every calibration.</p>
+<p>The last two rows ignore the offset. In the free motion the residual doubles and the rotation is hardly hurt: the error has nowhere to go. In the cone the body rate itself goes round the <span class="math inline">\(z\)</span> axis at <code>SPIN</code>. A clock that is late by <span class="math inline">\(t_d\)</span> then sees the same rate turned by <code>SPIN</code> times <span class="math inline">\(t_d\)</span>, and that is a rotation of the camera. It goes into the extrinsics whole, 1.94° for a predicted 1.95°, with the residual and the eigenvalues of a good calibration. This is the family <span class="math inline">\(\dot\omega = k_2 \times \omega + k_1\)</span> of <a href="#sec-calib-obs" class="quarto-xref"><span>Section 21.5</span></a>. If you leave the offset free in that motion, the smallest eigenvalue of the full information matrix falls below <span class="math inline">\(10^{-5}\)</span> after scaling its diagonal to one, and its direction is one second of offset with two radians about <span class="math inline">\(z\)</span>.</p>
+</section>
+<section id="step-8-what-a-mature-system-does" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="step-8-what-a-mature-system-does">Step 8: what a mature system does</h3>
+<p>The axis and the cone have one cause: the recording does not contain the answer. No solver can repair that. A calibration tool has to notice it, and then it needs other data.</p>
+<p>Noticing means one rule: the offset is always an unknown, also when you believe you know it. Then invert the full information. <code>doubt</code> gives two deviations, of the offset and of the rotation about its worst axis.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> doubt(H):</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Standard deviations with everything unknown at once: the offset in</span></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a><span class="co">    ms, and the rotation about its worst axis in degrees."""</span></span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> np.sqrt(np.diag(H))</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> np.linalg.inv(H <span class="op">*</span> s <span class="op">*</span> s[:, <span class="va">None</span>]) <span class="op">*</span> s <span class="op">*</span> s[:, <span class="va">None</span>]</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    turn <span class="op">=</span> np.linalg.eigvalsh(C[<span class="dv">1</span>:<span class="dv">4</span>, <span class="dv">1</span>:<span class="dv">4</span>])[<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">1e3</span> <span class="op">*</span> np.sqrt(C[<span class="dv">0</span>, <span class="dv">0</span>]), np.degrees(np.sqrt(turn))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then add a recording that has what the first one lacks. The axis tells the clock but not the rotation. The cone, once the clock is known, tells the rotation. So <code>refine</code> takes a list of recordings, and one offset, one rotation and one bias have to explain them all. We predicted that two useless recordings make one good calibration:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/21-calibration-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/21-calibration-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_two_poor_logs_together():</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    logs <span class="op">=</span> [simulate(k, noise<span class="op">=</span><span class="dv">0</span>) <span class="cf">for</span> k <span class="kw">in</span> (<span class="st">"axis"</span>, <span class="st">"cone"</span>)]</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    (td, R, b, _, _), _, _ <span class="op">=</span> calibrate(logs)</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(td <span class="op">-</span> TD) <span class="op">&lt;</span> <span class="fl">1e-5</span> <span class="kw">and</span> degrees_off(R) <span class="op">&lt;</span> <span class="fl">1e-3</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(b, GYRO_BIAS, atol<span class="op">=</span><span class="fl">1e-5</span>)</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the block [2 1; 1 1] has the inverse [1 -1; -1 2]</span></span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> np.eye(<span class="dv">7</span>)</span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>    H[[<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">3</span>], [<span class="dv">0</span>, <span class="dv">3</span>, <span class="dv">0</span>]] <span class="op">=</span> <span class="dv">2</span>, <span class="dv">1</span>, <span class="dv">1</span></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(doubt(H), [<span class="fl">1e3</span>, np.degrees(<span class="dv">2</span><span class="op">**</span><span class="fl">0.5</span>)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The last table of <code>main()</code> agrees. Each recording alone has a large deviation somewhere, 10.55° for the axis and 10.5 ms for the cone. Together they give the offset to 0.01 ms and the rotation to 0.004°, as good as the free motion. The row “free” also repairs the case with the ignored offset: 0.007° in place of 0.168°.</p>
+<p>Read a large deviation only as “unknown”. The axis row is 175° off and claims 10.55°, because the formula is a straight line drawn at the point where the solver stopped. Compare it with what your robot needs, say 1 ms and 0.1°, and refuse the calibration if it is larger. The price is a second recording. What stays unsolved is an offset that changes during the drive. For that it has to be a state of the estimator, as in the filter of Li and Mourikis <span class="citation" data-cites="li2014online"><a href="../../references.html#ref-li2014online" role="doc-biblioref">[126]</a>, pdf p.&nbsp;5</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>To use this on your own robot, replace <code>simulate</code> by your logs, and turn the sensor by hand about all three axes with changing speed.</p>
+</section>
+</section>
+<section id="sec-calib-disagree" class="level2" data-number="21.11">
+<h2 data-number="21.11" class="anchored" data-anchor-id="sec-calib-disagree"><span class="header-section-number">21.11</span> When your numbers disagree</h2>
 <p>Calibration errors hide in other states, so the numbers that disagree are rarely the ones that are wrong. The method that found every cause in this chapter’s ledger: change the one input that a hypothesis says matters, by an amount the hypothesis predicts, and see whether the disagreement moves by that amount.</p>
 <p>An offset estimate is a few milliseconds off on data that should have none. Ask what convention the integrator uses for a sample’s time. Here the first solve put about half an IMU sample into <span class="math inline">\(t_d\)</span> on synchronised EuRoC data. The integrator held each gyro sample over the interval after its stamp, so if the sample is the rate at its stamp, the integrated rotation ran half a sample late. Moving the IMU stamps back by half a sample, a prediction made before running, moved the estimate to zero; a test with a known rotation then showed the forward hold’s error shrinking only in proportion to the sample spacing, against its square for a hold centred on each stamp (ledger C1). With the centred hold the solve returns -0.01 ms. Before believing a measured latency, measure it again with the other convention; if it moves by half a sample, it is the convention.</p>
 <p>An estimator’s reported uncertainty disagrees with its spread over repeated runs. Scale the noise down by ten and repeat. If the ratio of spread to reported value stays, the residual model is wrong (correlated or mis-weighted residuals); if it falls to one, a noisy quantity may sit inside the Jacobian. Here the excess went away with the integration fix instead, so that reading was wrong for this chapter (ledger S2): change the integrator before the noise model.</p>
@@ -1442,20 +1977,20 @@ Table&nbsp;21.4: Checks of chapter 21, all written before the first run.
 <p>A check fails on a short record and you suspect the record, not the method. Compute the standard deviation the record supports for the quantity checked before reading the error. On the smoke run’s 30 s the Vicon marker rotation missed the 0.5° bound by more than a factor of two, and the weakest direction’s standard deviation on those 30 s was itself as large as the bound: the record could not resolve it (ledger V2). The full flight decides, and its outcome is in the table above.</p>
 <p>A sign that will not settle. Write the convention once, as a sentence about which clock is the reference (<a href="#sec-calib-intro" class="quarto-xref"><span>Section 21.1</span></a>), then inject a known offset and require the estimate to return it with the sign you wrote. Check C3 is that test; it is cheap and catches the sign of every later formula.</p>
 </section>
-<section id="sec-calib-stops" class="level2 page-columns page-full" data-number="21.11">
-<h2 data-number="21.11" class="anchored" data-anchor-id="sec-calib-stops"><span class="header-section-number">21.11</span> Where this stops</h2>
+<section id="sec-calib-stops" class="level2 page-columns page-full" data-number="21.12">
+<h2 data-number="21.12" class="anchored" data-anchor-id="sec-calib-stops"><span class="header-section-number">21.12</span> Where this stops</h2>
 <p>The assumption that breaks first is that the camera rotations are good enough to calibrate against. Here they come from a stereo window with 0.35 mrad of noise per keyframe interval, and that noise, not the gyro, sets every standard deviation in <a href="#sec-calib-obs" class="quarto-xref"><span>Section 21.5</span></a>. A target gives known landmarks; Furgale et al.&nbsp;model its corners with 0.5 px of noise <span class="citation" data-cites="furgale2013unified"><a href="../../references.html#ref-furgale2013unified" role="doc-biblioref">[76]</a>, pdf p.&nbsp;5</span>. The second is the constant offset: a clock that drifts needs <span class="math inline">\(t_d\)</span> as a random walk, which Li and Mourikis allow by replacing <span class="math inline">\(\dot t_d = 0\)</span> with white noise <span class="citation" data-cites="li2014online"><a href="../../references.html#ref-li2014online" role="doc-biblioref">[126]</a>, pdf p.&nbsp;4</span>. The third is the global shutter; a rolling-shutter camera gives every image row its own time, and <a href="../22-continuous-time/index.html" class="quarto-xref"><span>Chapter 22</span></a> is where a trajectory can be evaluated at those times. The translation <span class="math inline">\(t_{BC}\)</span> is injected here but never estimated; it needs the accelerometer and acceleration in the flight. The closest source read for this chapter is Li and Mourikis <span class="citation" data-cites="li2014online"><a href="../../references.html#ref-li2014online" role="doc-biblioref">[126]</a>, pdf pp.&nbsp;3 to 10</span>, who put <span class="math inline">\(t_d\)</span> in an EKF’s state, derive its Jacobian and prove when it is identifiable. This chapter turns their identifiability conditions into eigenvalues on simulated and real motion, shows on EuRoC that a solve on rotations alone recovers the Vicon clock chapter 22 found by another method, and measures what a wrong offset or extrinsic does to an estimator that does not estimate them, including an integration convention that put half a sample into <span class="math inline">\(t_d\)</span> until it was fixed.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-furgale2013unified" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[76] </div><div class="csl-right-inline">P. Furgale, J. Rehder, and R. Siegwart, <span>‘Unified temporal and spatial calibration for multi-sensor systems’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2013, pp. 1280–1286. doi: <a href="https://doi.org/10.1109/IROS.2013.6696514">10.1109/IROS.2013.6696514</a>.</div>
 </div><div id="ref-li2014online" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[126] </div><div class="csl-right-inline">M. Li and A. I. Mourikis, <span>‘Online temporal calibration for camera-<span>IMU</span> systems: Theory and algorithms’</span>, <em>The International Journal of Robotics Research</em>, vol. 33, no. 7, pp. 947–964, 2014, doi: <a href="https://doi.org/10.1177/0278364913515286">10.1177/0278364913515286</a>.</div>
 </div></div></section>
-<section id="exercises" class="level2" data-number="21.12">
-<h2 data-number="21.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">21.12</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="21.13">
+<h2 data-number="21.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">21.13</span> Exercises</h2>
 <ol type="1">
 <li>Before running: what offset makes the median image-centre shift on V2_02 reach 1 px? Its median rate is about 2.5 times V2_01’s. Then check with the slider’s logic on V2_02’s gyro</li>
 <li>Run <a href="#sec-calib-rot" class="quarto-xref"><span>Section 21.4.2</span></a> with the translation added: write the residual of a camera position against the integrated accelerometer, and predict from <a href="#eq-ba-absorb" class="quarto-xref">Equation&nbsp;<span>21.6</span></a>’s argument which direction of <span class="math inline">\(t_{BC}\)</span> V2_01 leaves weakest</li>
-<li>Add correlated vision noise to the simulation of check S2 (noise on each camera rotation, entering two intervals) and measure how far the reported covariance falls below the spread of the estimates</li>
+<li>Add correlated vision noise to the simulation of check S2 (noise on each camera rotation, entering two intervals) and compare the reported covariance with the spread of the estimates. Predict first which one is larger</li>
 <li>Repeat the 10 ms injection on V2_02, whose rate changes faster. Predict the ratio of check F1 first</li>
 <li>Replace the window’s fixed <span class="math inline">\(T_{BC}\)</span> by the estimate of <a href="#sec-calib-euroc" class="quarto-xref"><span>Section 21.4.4</span></a> and rerun the injected 2° case. Does the ATE return to the baseline, and does the accelerometer bias?</li>
 <li>Move the stamps of your own estimator’s input by 1 ms and by one microsecond (<a href="#sec-calib-between" class="quarto-xref"><span>Section 21.4.3</span></a>). Predict both changes in ATE first. If the second is not zero to the digits you print, find the piece of the interval that is missing</li>

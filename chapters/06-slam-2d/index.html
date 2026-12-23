@@ -766,10 +766,11 @@ window.Quarto = {
   <li><a href="#sec-fastslam" id="toc-sec-fastslam" class="nav-link" data-scroll-target="#sec-fastslam"><span class="header-section-number">6.3</span> FastSLAM 1.0</a></li>
   <li><a href="#sec-assoc" id="toc-sec-assoc" class="nav-link" data-scroll-target="#sec-assoc"><span class="header-section-number">6.4</span> Data association</a></li>
   <li><a href="#sec-slam2d-graph" id="toc-sec-slam2d-graph" class="nav-link" data-scroll-target="#sec-slam2d-graph"><span class="header-section-number">6.5</span> The same data as a graph</a></li>
-  <li><a href="#sec-slam2d-disagree" id="toc-sec-slam2d-disagree" class="nav-link" data-scroll-target="#sec-slam2d-disagree"><span class="header-section-number">6.6</span> When your numbers disagree</a></li>
-  <li><a href="#sec-slam2d-lab" id="toc-sec-slam2d-lab" class="nav-link" data-scroll-target="#sec-slam2d-lab"><span class="header-section-number">6.7</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">6.8</span> Exercises</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">6.9</span> Where this stops</a></li>
+  <li><a href="#sec-slam2d-write" id="toc-sec-slam2d-write" class="nav-link" data-scroll-target="#sec-slam2d-write"><span class="header-section-number">6.6</span> Write it yourself</a></li>
+  <li><a href="#sec-slam2d-disagree" id="toc-sec-slam2d-disagree" class="nav-link" data-scroll-target="#sec-slam2d-disagree"><span class="header-section-number">6.7</span> When your numbers disagree</a></li>
+  <li><a href="#sec-slam2d-lab" id="toc-sec-slam2d-lab" class="nav-link" data-scroll-target="#sec-slam2d-lab"><span class="header-section-number">6.8</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">6.9</span> Exercises</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">6.10</span> Where this stops</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/06-slam-2d/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/06-slam-2d/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -811,7 +812,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Status of this chapter’s lab: open failed checks: E1d, E1br; retired by the owner and replaced: J1b by J1br, E1b by E1br, G1 by G1r, Q1a by Q1ar, A1a by A1ar, A1b by A1br, A1c by A1cr, X1 by X1r, X2 by X2r. Each failure has a test that found its cause, in <code>ledger.md</code> and in the sections below. Two checks are open. E1d meets one run where Levenberg-Marquardt from dead reckoning stops in a true local minimum, a limit of that starting point (<a href="#sec-slam2d-batch" class="quarto-xref"><span>Section 6.2.6</span></a>). E1br, which reads the EKF’s NEES two poses after the loop closes, fails because its control, the ideal EKF, is itself above the band there (3.86, <a href="#sec-ekfslam-loop" class="quarto-xref"><span>Section 6.2.5</span></a>). On 2026-12-20 the owner retired nine checks that could not pass as written, and each was replaced by a check registered after the ruling, on fresh seeds; every replacement but E1br passes. One of the nine, the wall-clock check Q1a, sometimes passes: it depends on the machine. <a href="#sec-slam2d-disagree" class="quarto-xref"><span>Section 6.6</span></a> says briefly why each was retired.</p>
+<p>Status of this chapter’s lab: open failed checks: E1d, E1br; retired by the owner and replaced: J1b by J1br, E1b by E1br, G1 by G1r, Q1a by Q1ar, A1a by A1ar, A1b by A1br, A1c by A1cr, X1 by X1r, X2 by X2r. Each failure has a test that found its cause, in <code>ledger.md</code> and in the sections below. Two checks are open. E1d meets one run where Levenberg-Marquardt from dead reckoning stops in a true local minimum, a limit of that starting point (<a href="#sec-slam2d-batch" class="quarto-xref"><span>Section 6.2.6</span></a>). E1br, which reads the EKF’s NEES two poses after the loop closes, fails because its control, the ideal EKF, is itself above the band there (3.86, <a href="#sec-ekfslam-loop" class="quarto-xref"><span>Section 6.2.5</span></a>). On 2026-12-20 the owner retired nine checks that could not pass as written, and each was replaced by a check registered after the ruling, on fresh seeds; every replacement but E1br passes. One of the nine, the wall-clock check Q1a, sometimes passes: it depends on the machine. <a href="#sec-slam2d-disagree" class="quarto-xref"><span>Section 6.7</span></a> says briefly why each was retired.</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -883,12 +884,6 @@ Table&nbsp;6.1: The EKF with and without its cross-correlations, 50 runs at 0.1�
 </figcaption>
 <div aria-describedby="tbl-ekfslam-decorrelate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
-<colgroup>
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>filter</th>
@@ -900,15 +895,15 @@ Table&nbsp;6.1: The EKF with and without its cross-correlations, 50 runs at 0.1�
 <tbody>
 <tr class="odd">
 <td>full covariance</td>
-<td><p>2.70</p></td>
-<td><p>58.8</p></td>
-<td><p>0.11</p></td>
+<td>2.70</td>
+<td>58.8</td>
+<td>0.11</td>
 </tr>
 <tr class="even">
 <td>cross-correlations deleted</td>
-<td><p>47.99</p></td>
-<td><p>11832.1</p></td>
-<td><p>0.32</p></td>
+<td>47.99</td>
+<td>11832.1</td>
+<td>0.32</td>
 </tr>
 <tr class="odd">
 <td>consistent, 95 % band</td>
@@ -1161,14 +1156,6 @@ Table&nbsp;6.2: Mean NEES of the final robot pose over 50 runs on the same data;
 </figcaption>
 <div aria-describedby="tbl-ekfslam-levels-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
-<colgroup>
-<col style="width: 16%">
-<col style="width: 16%">
-<col style="width: 16%">
-<col style="width: 16%">
-<col style="width: 16%">
-<col style="width: 16%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>heading noise (°/step)</th>
@@ -1182,51 +1169,51 @@ Table&nbsp;6.2: Mean NEES of the final robot pose over 50 runs on the same data;
 <tbody>
 <tr class="odd">
 <td>EKF</td>
-<td><p>2.70</p></td>
-<td><p>3.29</p></td>
-<td><p>2.80</p></td>
-<td><p>3.12</p></td>
-<td><p>3.12</p></td>
+<td>2.70</td>
+<td>3.29</td>
+<td>2.80</td>
+<td>3.12</td>
+<td>3.12</td>
 </tr>
 <tr class="even">
 <td>ideal EKF</td>
-<td><p>2.73</p></td>
-<td><p>3.26</p></td>
-<td><p>2.81</p></td>
-<td><p>2.83</p></td>
-<td><p>2.64</p></td>
+<td>2.73</td>
+<td>3.26</td>
+<td>2.81</td>
+<td>2.83</td>
+<td>2.64</td>
 </tr>
 <tr class="odd">
 <td>batch, LM from dead reckoning</td>
-<td><p>2.68</p></td>
-<td><p>3.27</p></td>
-<td><p>2.76</p></td>
-<td><p>2.82</p></td>
-<td><p>56.62</p></td>
+<td>2.68</td>
+<td>3.27</td>
+<td>2.76</td>
+<td>2.82</td>
+<td>56.62</td>
 </tr>
 <tr class="even">
 <td>batch, LM from the EKF</td>
-<td><p>2.68</p></td>
-<td><p>3.27</p></td>
-<td><p>2.76</p></td>
-<td><p>2.82</p></td>
-<td><p>2.59</p></td>
+<td>2.68</td>
+<td>3.27</td>
+<td>2.76</td>
+<td>2.82</td>
+<td>2.59</td>
 </tr>
 <tr class="odd">
 <td>EKF, correlations deleted</td>
-<td><p>47.99</p></td>
-<td><p>88.23</p></td>
-<td><p>108.24</p></td>
-<td><p>182.08</p></td>
-<td><p>184.90</p></td>
+<td>47.99</td>
+<td>88.23</td>
+<td>108.24</td>
+<td>182.08</td>
+<td>184.90</td>
 </tr>
 <tr class="even">
 <td>EKF heading σ at the end (°)</td>
-<td><p>0.47</p></td>
-<td><p>0.70</p></td>
-<td><p>0.93</p></td>
-<td><p>1.12</p></td>
-<td><p>1.22</p></td>
+<td>0.47</td>
+<td>0.70</td>
+<td>0.93</td>
+<td>1.12</td>
+<td>1.22</td>
 </tr>
 </tbody>
 </table>
@@ -1371,39 +1358,39 @@ Table&nbsp;6.3: Fraction of loop-closure scans with at least one wrong pairing, 
 <tbody>
 <tr class="odd">
 <td>NN at <span class="math inline">\(k_c\)</span></td>
-<td><p>0.515</p></td>
-<td><p>0.805</p></td>
-<td><p>0.145</p></td>
-<td><p>0.275</p></td>
-<td><p>0.360</p></td>
-<td><p>0.495</p></td>
+<td>0.515</td>
+<td>0.805</td>
+<td>0.145</td>
+<td>0.275</td>
+<td>0.360</td>
+<td>0.495</td>
 </tr>
 <tr class="even">
 <td>JCBB at <span class="math inline">\(k_c\)</span></td>
-<td><p>0.115</p></td>
-<td><p>0.275</p></td>
-<td><p>0.155</p></td>
-<td><p>0.280</p></td>
-<td><p>0.355</p></td>
-<td><p>0.380</p></td>
+<td>0.115</td>
+<td>0.275</td>
+<td>0.155</td>
+<td>0.280</td>
+<td>0.355</td>
+<td>0.380</td>
 </tr>
 <tr class="odd">
 <td>NN at <span class="math inline">\(k_{c2}\)</span> (post hoc)</td>
-<td><p>0.085</p></td>
-<td><p>0.345</p></td>
-<td><p>0.510</p></td>
-<td><p>0.740</p></td>
-<td><p>0.795</p></td>
-<td><p>0.905</p></td>
+<td>0.085</td>
+<td>0.345</td>
+<td>0.510</td>
+<td>0.740</td>
+<td>0.795</td>
+<td>0.905</td>
 </tr>
 <tr class="even">
 <td>JCBB at <span class="math inline">\(k_{c2}\)</span> (post hoc)</td>
-<td><p>0.015</p></td>
-<td><p>0.025</p></td>
-<td><p>0.025</p></td>
-<td><p>0.045</p></td>
-<td><p>0.045</p></td>
-<td><p>0.060</p></td>
+<td>0.015</td>
+<td>0.025</td>
+<td>0.025</td>
+<td>0.045</td>
+<td>0.045</td>
+<td>0.060</td>
 </tr>
 </tbody>
 </table>
@@ -1449,40 +1436,40 @@ Table&nbsp;6.4: Three filters on the same measurements, twins 0.7 m apart.
 <tbody>
 <tr class="odd">
 <td>duplicates</td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>13</p></td>
-<td style="text-align: right;"><p>15</p></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">15</td>
 </tr>
 <tr class="even">
 <td>wrong pairings</td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>18</p></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">18</td>
 </tr>
 <tr class="odd">
 <td>fraction of landmarks outside their 99 % ellipse, median</td>
-<td style="text-align: right;"><p>0.00</p></td>
-<td style="text-align: right;"><p>0.00</p></td>
-<td style="text-align: right;"><p>0.03</p></td>
+<td style="text-align: right;">0.00</td>
+<td style="text-align: right;">0.00</td>
+<td style="text-align: right;">0.03</td>
 </tr>
 <tr class="even">
 <td>the same, mean</td>
-<td style="text-align: right;"><p>0.00</p></td>
-<td style="text-align: right;"><p>0.01</p></td>
-<td style="text-align: right;"><p>0.23</p></td>
+<td style="text-align: right;">0.00</td>
+<td style="text-align: right;">0.01</td>
+<td style="text-align: right;">0.23</td>
 </tr>
 <tr class="odd">
 <td>final position error (m)</td>
-<td style="text-align: right;"><p>0.12</p></td>
-<td style="text-align: right;"><p>0.13</p></td>
-<td style="text-align: right;"><p>0.17</p></td>
+<td style="text-align: right;">0.12</td>
+<td style="text-align: right;">0.13</td>
+<td style="text-align: right;">0.17</td>
 </tr>
 </tbody>
 </table>
 </div>
 </figure>
 </div>
-<p>The result splits in two. The gate alone, without one wrong pairing, makes 13 of the 15 duplicates that nearest neighbour leaves. Its landmarks stay inside their ellipses about as often as with no gate at all. The misplaced landmarks come with the wrong pairings: nearest neighbour puts more of them outside than the gated control in 25 runs, fewer in 2, and the two are equal in 23. The median and the mean of nearest neighbour are far apart, so this is not a small loss in every run: about half the runs come out as good as the control, and some lose a large part of the map. So the two faults ask for different repairs: a separate, looser threshold before a measurement may open a new landmark, and a better association for the wrong pairings. I have not tested the first. All of this is one world and one twin spacing.</p>
+<p>The result splits in two. The gate alone, without one wrong pairing, makes 13 of the 15 duplicates that nearest neighbour leaves. Its landmarks stay inside their ellipses about as often as with no gate at all. The misplaced landmarks come with the wrong pairings: nearest neighbour puts more of them outside than the gated control in 25 runs, fewer in 2, and the two are equal in 23. The median and the mean of nearest neighbour are far apart, so this is not a small loss in every run: about half the runs come out as good as the control, and some lose a large part of the map. So the two faults ask for different repairs: a separate, looser threshold before a measurement may open a new landmark, and a better association for the wrong pairings. The lab does not test the first; <a href="#sec-slam2d-write" class="quarto-xref"><span>Section 6.6</span></a> tries it in eight runs of a smaller world. All of this is one world and one twin spacing.</p>
 <p>The batch estimator was given X1’s corrupted data too. With one wrong measurement among about 1400 its map RMS error is 0.14 m, against 0.15 m clean and 0.14 m with the Cauchy kernel of chapter 05. The Handbook’s grossly wrong least-squares maps come from 15 % outliers <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf pp.&nbsp;93 and 94</span>; here one is not enough. The number that matters is not the share of outliers but what else constrains the same pose: this wrong range and bearing competes with several correct ones from the same pose and the poses beside it, while the one false loop closure of <a href="../05-batch-estimation/index.html#sec-robust" class="quarto-xref"><span>Section 5.8</span></a> competed with a handful of true ones and bent the whole route.</p>
 <div class="no-row-height column-margin column-container"></div><div id="fig-assoc-failure" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -1527,25 +1514,536 @@ Figure&nbsp;6.6: Left: non-zero pattern of the batch normal matrix, poses first 
 </figure>
 </div>
 </section>
-<section id="sec-slam2d-disagree" class="level2" data-number="6.6">
-<h2 data-number="6.6" class="anchored" data-anchor-id="sec-slam2d-disagree"><span class="header-section-number">6.6</span> When your numbers disagree</h2>
+<section id="sec-slam2d-write" class="level2" data-number="6.6">
+<h2 data-number="6.6" class="anchored" data-anchor-id="sec-slam2d-write"><span class="header-section-number">6.6</span> Write it yourself</h2>
+<p>You now write EKF-SLAM from an empty file, <code>scratch.py</code>, with numpy and without <code>slamkit</code>: the models, the filter, and the association that decides which landmark was seen. Put each test in your file, watch it fail, write the function, and open ours only when yours passes or you are stuck.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 06 from scratch: EKF-SLAM with its full covariance, and</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co">nearest neighbour association. Run it: python scratch.py"""</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> chi2</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>R <span class="op">=</span> np.diag([<span class="fl">0.1</span>, np.radians(<span class="dv">1</span>)]) <span class="op">**</span> <span class="dv">2</span>  <span class="co"># range (m) and bearing (rad)</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>GATE <span class="op">=</span> chi2.ppf(<span class="fl">0.99</span>, <span class="dv">2</span>)  <span class="co"># 9.21</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-three-models-with-their-derivatives" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-three-models-with-their-derivatives">Step 1: three models with their derivatives</h3>
+<p>Write <code>move(x, u)</code>, <a href="#eq-slam2d-motion" class="quarto-xref">Equation&nbsp;<span>6.1</span></a>, <code>observe(x, l)</code>, <a href="#eq-slam2d-obs" class="quarto-xref">Equation&nbsp;<span>6.2</span></a>, and <code>place(x, z)</code>, its inverse. A pose is <code>(3,)</code>, a landmark or a measurement <code>(2,)</code>. Return the value and the derivatives together. <code>observe</code> returns one <code>(2, 5)</code> matrix: the columns of the robot, then those of the landmark. The angle column needs the most care: when the robot turns left, the bearing of everything falls, so that entry is <span class="math inline">\(-1\)</span>.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> wrap(a):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""An angle, or many, to [-pi, pi)."""</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (a <span class="op">+</span> np.pi) <span class="op">%</span> (<span class="dv">2</span> <span class="op">*</span> np.pi) <span class="op">-</span> np.pi</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> move(x, u):</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pose x followed by odometry u, and its derivatives in x and u."""</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(x[<span class="dv">2</span>]), np.sin(x[<span class="dv">2</span>])</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    dx, dy <span class="op">=</span> c <span class="op">*</span> u[<span class="dv">0</span>] <span class="op">-</span> s <span class="op">*</span> u[<span class="dv">1</span>], s <span class="op">*</span> u[<span class="dv">0</span>] <span class="op">+</span> c <span class="op">*</span> u[<span class="dv">1</span>]</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    F <span class="op">=</span> np.array([[<span class="dv">1</span>, <span class="dv">0</span>, <span class="op">-</span>dy], [<span class="dv">0</span>, <span class="dv">1</span>, dx], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]])</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    G <span class="op">=</span> np.array([[c, <span class="op">-</span>s, <span class="dv">0</span>], [s, c, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]])</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([x[<span class="dv">0</span>] <span class="op">+</span> dx, x[<span class="dv">1</span>] <span class="op">+</span> dy, wrap(x[<span class="dv">2</span>] <span class="op">+</span> u[<span class="dv">2</span>])]), F, G</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> observe(x, l):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Range and bearing of landmark l from pose x, and the derivatives</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co">    in the five numbers (x, l)."""</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    dx, dy <span class="op">=</span> l <span class="op">-</span> x[:<span class="dv">2</span>]</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> dx<span class="op">**</span><span class="dv">2</span> <span class="op">+</span> dy<span class="op">**</span><span class="dv">2</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.sqrt(q)</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> np.array([[<span class="op">-</span>dx <span class="op">/</span> r, <span class="op">-</span>dy <span class="op">/</span> r, <span class="dv">0</span>, dx <span class="op">/</span> r, dy <span class="op">/</span> r],</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>                  [dy <span class="op">/</span> q, <span class="op">-</span>dx <span class="op">/</span> q, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span>dy <span class="op">/</span> q, dx <span class="op">/</span> q]])</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([r, wrap(np.arctan2(dy, dx) <span class="op">-</span> x[<span class="dv">2</span>])]), H</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> place(x, z):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The landmark seen at z from x, and its derivatives in x and z."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(x[<span class="dv">2</span>] <span class="op">+</span> z[<span class="dv">1</span>]), np.sin(x[<span class="dv">2</span>] <span class="op">+</span> z[<span class="dv">1</span>])</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    dx, dy <span class="op">=</span> z[<span class="dv">0</span>] <span class="op">*</span> c, z[<span class="dv">0</span>] <span class="op">*</span> s</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    Gx <span class="op">=</span> np.array([[<span class="dv">1</span>, <span class="dv">0</span>, <span class="op">-</span>dy], [<span class="dv">0</span>, <span class="dv">1</span>, dx]])</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x[:<span class="dv">2</span>] <span class="op">+</span> [dx, dy], Gx, np.array([[c, <span class="op">-</span>dy], [s, dx]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>-dy</code> and <code>dx</code> appear in the heading column of both <code>move</code> and <code>place</code>. Turning by a small angle moves a point at <span class="math inline">\((d_x, d_y)\)</span> by that angle times <span class="math inline">\((-d_y, d_x)\)</span>.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-grow-the-state" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-grow-the-state">Step 2: grow the state</h3>
+<p>Write <code>predict(mu, P, u, Q)</code>, <a href="#eq-ekfslam-predict" class="quarto-xref">Equation&nbsp;<span>6.3</span></a>, and <code>add(mu, P, z)</code>, <a href="#eq-ekfslam-augment" class="quarto-xref">Equation&nbsp;<span>6.5</span></a>. The state has <span class="math inline">\(3 + 2n\)</span> numbers and grows with every new landmark. The first test is the example of <a href="#sec-ekfslam-hand" class="quarto-xref"><span>Section 6.2.1</span></a>. It needs <code>distance</code> from the next step, so for now stop it before the line with <code>z</code>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_landmark_by_hand():</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    mu, P <span class="op">=</span> add(np.zeros(<span class="dv">3</span>), np.diag([<span class="fl">0.01</span>, <span class="fl">0.01</span>, <span class="fl">0.0025</span>]), np.r_[<span class="fl">4.0</span>, <span class="dv">0</span>])</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(mu, [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">4</span>, <span class="dv">0</span>])</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(np.diag(P)[<span class="dv">3</span>:], [<span class="fl">0.02</span>, <span class="fl">0.05487</span>], atol<span class="op">=</span><span class="fl">1e-5</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(P[<span class="dv">4</span>, :<span class="dv">3</span>], [<span class="dv">0</span>, <span class="fl">0.01</span>, <span class="fl">0.01</span>])</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> np.array([<span class="fl">4.1</span>, <span class="fl">0.08</span>])</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(distance(mu, P, z, <span class="dv">0</span>) <span class="op">-</span> <span class="fl">11.005</span>) <span class="op">&lt;</span> <span class="fl">1e-3</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    P[<span class="dv">3</span>:, :<span class="dv">3</span>] <span class="op">=</span> P[:<span class="dv">3</span>, <span class="dv">3</span>:] <span class="op">=</span> <span class="dv">0</span>  <span class="co"># forget what robot and landmark share</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(distance(mu, P, z, <span class="dv">0</span>) <span class="op">-</span> <span class="fl">1.183</span>) <span class="op">&lt;</span> <span class="fl">1e-3</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> predict(mu, P, u, Q):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Only the robot moves: three rows and three columns of P change."""</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    mu, P <span class="op">=</span> mu.copy(), P.copy()</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    mu[:<span class="dv">3</span>], F, G <span class="op">=</span> move(mu[:<span class="dv">3</span>], u)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    P[:<span class="dv">3</span>] <span class="op">=</span> F <span class="op">@</span> P[:<span class="dv">3</span>]</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    P[:, :<span class="dv">3</span>] <span class="op">=</span> P[:, :<span class="dv">3</span>] <span class="op">@</span> F.T</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    P[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">+=</span> G <span class="op">@</span> Q <span class="op">@</span> G.T</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> mu, P</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> add(mu, P, z):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Append the landmark seen at z to the state."""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    l, Gx, Gz <span class="op">=</span> place(mu[:<span class="dv">3</span>], z)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    row <span class="op">=</span> Gx <span class="op">@</span> P[:<span class="dv">3</span>]</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    corner <span class="op">=</span> row[:, :<span class="dv">3</span>] <span class="op">@</span> Gx.T <span class="op">+</span> Gz <span class="op">@</span> R <span class="op">@</span> Gz.T</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.r_[mu, l], np.block([[P, row.T], [row, corner]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>predict</code> multiplies three whole rows, then three whole columns. If you change only the <span class="math inline">\(3 \times 3\)</span> corner, the robot’s own covariance is still right after the first step, and the links to the map are wrong. In our world the matrix then stops being a covariance: before the loop closes, a variance in it is negative</li>
+<li><code>row</code> in <code>add</code> is as wide as the state, not three wide, because a new landmark is correlated with every old one. With zeros there, the worst of the eight runs of step 5 ends 16 m from the truth, even with known ids</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-measure-a-known-landmark-again" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-measure-a-known-landmark-again">Step 3: measure a known landmark again</h3>
+<p>Write <code>innovation(mu, P, z, j)</code> for slot <code>j</code>: the difference from the predicted measurement, its covariance <span class="math inline">\(S\)</span>, and <span class="math inline">\(P H^\top\)</span>. Then <code>update</code>, <a href="#eq-ekfslam-update" class="quarto-xref">Equation&nbsp;<span>6.4</span></a>, and <code>distance</code>, <a href="#eq-assoc-gate" class="quarto-xref">Equation&nbsp;<span>6.9</span></a>. All three need the same numbers, so compute them once. Now the hand example passes in full, and so should this one:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_landmark_behind():</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># expected 0.005 rad short of +180 degrees, measured 0.005 past it</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    mu, P <span class="op">=</span> np.r_[<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="op">-</span><span class="dv">4</span>, <span class="dv">4</span> <span class="op">*</span> np.tan(<span class="fl">0.005</span>)], np.eye(<span class="dv">5</span>) <span class="op">*</span> <span class="fl">0.01</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    nu <span class="op">=</span> innovation(mu, P, np.array([<span class="dv">4</span>, <span class="fl">0.005</span> <span class="op">-</span> np.pi]), <span class="dv">0</span>)[<span class="dv">0</span>]</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(nu, [<span class="dv">0</span>, <span class="fl">0.01</span>], atol<span class="op">=</span><span class="fl">1e-4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>When we removed that <code>wrap</code>, every number that <code>main()</code> prints stayed the same, because no landmark in this world is ever measured across ±180°. The bug would have waited for another route.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> innovation(mu, P, z, j, at<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""z minus what slot j predicts, its covariance S, and P H'.</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="co">    at: take the derivatives at these (x, l), not at the estimate."""</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> np.r_[<span class="dv">0</span>:<span class="dv">3</span>, <span class="dv">3</span> <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> j, <span class="dv">4</span> <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> j]</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    zhat, H <span class="op">=</span> observe(mu[:<span class="dv">3</span>], mu[c[<span class="dv">3</span>:]])</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> at <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>        H <span class="op">=</span> observe(at[:<span class="dv">3</span>], at[<span class="dv">3</span>:])[<span class="dv">1</span>]</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    PH <span class="op">=</span> P[:, c] <span class="op">@</span> H.T</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    nu <span class="op">=</span> z <span class="op">-</span> zhat</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    nu[<span class="dv">1</span>] <span class="op">=</span> wrap(nu[<span class="dv">1</span>])</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> nu, H <span class="op">@</span> PH[c] <span class="op">+</span> R, PH</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> update(mu, P, z, j, at<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Measure slot j again. Every number in the state may move."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    nu, S, PH <span class="op">=</span> innovation(mu, P, z, j, at)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> np.linalg.solve(S, PH.T).T</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    mu <span class="op">=</span> mu <span class="op">+</span> K <span class="op">@</span> nu</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    mu[<span class="dv">2</span>] <span class="op">=</span> wrap(mu[<span class="dv">2</span>])</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> P <span class="op">-</span> K <span class="op">@</span> PH.T</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> mu, (P <span class="op">+</span> P.T) <span class="op">/</span> <span class="dv">2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> distance(mu, P, z, j):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Squared Mahalanobis distance of z from what slot j predicts."""</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    nu, S, _ <span class="op">=</span> innovation(mu, P, z, j)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> nu <span class="op">@</span> np.linalg.solve(S, nu)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The argument <code>at</code> is for steps 5 and 6. <code>P[:, c]</code> picks the five columns that <span class="math inline">\(H\)</span> touches, so the product costs <span class="math inline">\(O(n)\)</span> (<a href="#sec-ekfslam-cost" class="quarto-xref"><span>Section 6.2.2</span></a>).</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-the-loop-and-one-test-for-the-whole-covariance" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-the-loop-and-one-test-for-the-whole-covariance">Step 4: the loop, and one test for the whole covariance</h3>
+<p>You need a world with a known truth, and a loop that decides for each measurement whether to update or to add:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> world(seed, deg<span class="op">=</span><span class="fl">0.4</span>, noise<span class="op">=</span><span class="fl">1.0</span>, steps<span class="op">=</span><span class="dv">75</span>, n<span class="op">=</span><span class="dv">20</span>):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A circle among n landmarks, 60 poses to the lap: true poses and</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co">    landmarks, odometry, its covariance, and per pose [(id, z), ...]."""</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.arange(n) <span class="op">*</span> <span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">/</span> n</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    far <span class="op">=</span> <span class="dv">10</span> <span class="op">+</span> rng.uniform(<span class="fl">1.5</span>, <span class="dv">4</span>, n) <span class="op">*</span> rng.choice([<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>], n)</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    L <span class="op">=</span> np.c_[far <span class="op">*</span> np.sin(a), <span class="dv">10</span> <span class="op">-</span> far <span class="op">*</span> np.cos(a)]</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    sigma <span class="op">=</span> np.array([<span class="fl">0.04</span>, <span class="fl">0.02</span>, np.radians(deg)])</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    step, X <span class="op">=</span> np.array([<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">/</span> <span class="dv">60</span>]), [np.zeros(<span class="dv">3</span>)]</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(steps):</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>        X.append(move(X[<span class="op">-</span><span class="dv">1</span>], step)[<span class="dv">0</span>])</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>    U <span class="op">=</span> step <span class="op">+</span> noise <span class="op">*</span> sigma <span class="op">*</span> rng.normal(size<span class="op">=</span>(steps, <span class="dv">3</span>))</span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>    Z <span class="op">=</span> []</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> x <span class="kw">in</span> X:</span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>        z <span class="op">=</span> np.array([observe(x, l)[<span class="dv">0</span>] <span class="cf">for</span> l <span class="kw">in</span> L])</span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>        near <span class="op">=</span> np.flatnonzero(z[:, <span class="dv">0</span>] <span class="op">&lt;</span> <span class="dv">5</span>)</span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>        z <span class="op">+=</span> noise <span class="op">*</span> rng.normal(size<span class="op">=</span>z.shape) <span class="op">@</span> np.sqrt(R)</span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a>        Z.append([(j, z[j]) <span class="cf">for</span> j <span class="kw">in</span> near])</span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(X), L, U, np.diag(sigma<span class="op">**</span><span class="dv">2</span>), Z</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>To test the whole of <code>P</code>, use the batch problem of <a href="#sec-slam2d-graph" class="quarto-xref"><span>Section 6.5</span></a>. Without noise the filter’s estimate is always the truth, so its derivatives are taken at the truth. A linear filter and least squares then agree exactly: <code>P</code> must equal the block of <span class="math inline">\((J^\top J)^{-1}\)</span> that belongs to the last pose and the landmarks. The test writes every residual of the run in one function and differentiates it numerically, so it uses none of your derivatives:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_covariance_against_batch():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    X, L, U, Q, Z <span class="op">=</span> world(<span class="dv">1</span>, noise<span class="op">=</span><span class="dv">0</span>, steps<span class="op">=</span><span class="dv">12</span>)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    history, slots <span class="op">=</span> slam(U, Q, Z)</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    mu, P <span class="op">=</span> history[<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    ids <span class="op">=</span> [s[<span class="dv">0</span>] <span class="cf">for</span> s <span class="kw">in</span> slots]</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(mu, np.r_[X[<span class="op">-</span><span class="dv">1</span>], L[ids].ravel()], atol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> residuals(v):</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>        x, l <span class="op">=</span> v[: X.size].reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>), v[X.size :].reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>        out <span class="op">=</span> [x[<span class="dv">0</span>] <span class="op">/</span> <span class="fl">1e-3</span>]</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k, u <span class="kw">in</span> <span class="bu">enumerate</span>(U):</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>            back <span class="op">=</span> np.r_[<span class="dv">0</span>, <span class="dv">0</span>, <span class="op">-</span>x[k, <span class="dv">2</span>]]</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>            d <span class="op">=</span> move(back, x[k <span class="op">+</span> <span class="dv">1</span>] <span class="op">-</span> x[k])[<span class="dv">0</span>] <span class="op">-</span> back <span class="op">-</span> u</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>            out.append(np.r_[d[:<span class="dv">2</span>], wrap(d[<span class="dv">2</span>])] <span class="op">/</span> np.sqrt(np.diag(Q)))</span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k, seen <span class="kw">in</span> <span class="bu">enumerate</span>(Z):</span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> i, z <span class="kw">in</span> seen:</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>                d <span class="op">=</span> observe(x[k], l[ids.index(i)])[<span class="dv">0</span>] <span class="op">-</span> z</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a>                out.append(np.r_[d[<span class="dv">0</span>], wrap(d[<span class="dv">1</span>])] <span class="op">/</span> np.sqrt(np.diag(R)))</span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.concatenate(out)</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> np.r_[X.ravel(), L[ids].ravel()]</span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> [(residuals(v <span class="op">+</span> d) <span class="op">-</span> residuals(v <span class="op">-</span> d)) <span class="op">/</span> <span class="fl">2e-5</span></span>
+<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a>         <span class="cf">for</span> d <span class="kw">in</span> np.eye(<span class="bu">len</span>(v)) <span class="op">*</span> <span class="fl">1e-5</span>]</span>
+<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> np.linalg.inv(np.array(J) <span class="op">@</span> np.array(J).T)</span>
+<span id="cb20-25"><a href="#cb20-25" aria-hidden="true" tabindex="-1"></a>    keep <span class="op">=</span> np.r_[X.size <span class="op">-</span> <span class="dv">3</span> : <span class="bu">len</span>(v)]  <span class="co"># last pose and all landmarks</span></span>
+<span id="cb20-26"><a href="#cb20-26" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(P, C[np.ix_(keep, keep)], atol<span class="op">=</span><span class="fl">1e-7</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Of seven bugs that we planted in the filter, it caught six: a missing cross block in <code>predict</code> or in <code>add</code>, odometry noise left in the robot’s frame, a wrong sign, a landmark without sensor noise, and <code>place</code> without the range in its derivative. The seventh was the missing <code>wrap</code>.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> slam(U, Q, Z, pairing<span class="op">=</span><span class="st">"known"</span>, new<span class="op">=</span>GATE):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""known: trust the landmark ids. nearest: the nearest slot, if inside</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the gate. joint: all measurements of a pose together. A new slot is</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="co">    opened only beyond `new`. Returns the state after every pose, and the</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a><span class="co">    ids that went into every slot."""</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    mu, P, slots, history <span class="op">=</span> np.zeros(<span class="dv">3</span>), np.eye(<span class="dv">3</span>) <span class="op">*</span> <span class="fl">1e-6</span>, [], []</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k, seen <span class="kw">in</span> <span class="bu">enumerate</span>(Z):</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> k:</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>            mu, P <span class="op">=</span> predict(mu, P, U[k <span class="op">-</span> <span class="dv">1</span>], Q)</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>        pairs <span class="op">=</span> (joint(mu, P, [z <span class="cf">for</span> _, z <span class="kw">in</span> seen])</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>                 <span class="cf">if</span> pairing <span class="op">==</span> <span class="st">"joint"</span> <span class="cf">else</span> {})</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> m, (i, z) <span class="kw">in</span> <span class="bu">enumerate</span>(seen):</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> pairing <span class="op">==</span> <span class="st">"known"</span>:</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>                j <span class="op">=</span> <span class="bu">next</span>((j <span class="cf">for</span> j, s <span class="kw">in</span> <span class="bu">enumerate</span>(slots) <span class="cf">if</span> i <span class="kw">in</span> s), <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>                d2 <span class="op">=</span> np.inf <span class="cf">if</span> j <span class="op">&lt;</span> <span class="dv">0</span> <span class="cf">else</span> <span class="dv">0</span></span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>            <span class="cf">else</span>:</span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>                ds <span class="op">=</span> [distance(mu, P, z, j) <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(slots))]</span>
+<span id="cb21-18"><a href="#cb21-18" aria-hidden="true" tabindex="-1"></a>                j, d2 <span class="op">=</span> np.argmin(ds <span class="op">+</span> [<span class="fl">1e9</span>]), <span class="bu">min</span>(ds <span class="op">+</span> [<span class="fl">1e9</span>])</span>
+<span id="cb21-19"><a href="#cb21-19" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> m <span class="kw">in</span> pairs:</span>
+<span id="cb21-20"><a href="#cb21-20" aria-hidden="true" tabindex="-1"></a>                    j, d2 <span class="op">=</span> pairs[m], <span class="dv">0</span></span>
+<span id="cb21-21"><a href="#cb21-21" aria-hidden="true" tabindex="-1"></a>                <span class="cf">elif</span> pairing <span class="op">==</span> <span class="st">"joint"</span>:  <span class="co"># refused: new, or ignored</span></span>
+<span id="cb21-22"><a href="#cb21-22" aria-hidden="true" tabindex="-1"></a>                    d2 <span class="op">=</span> <span class="bu">max</span>(d2, GATE)</span>
+<span id="cb21-23"><a href="#cb21-23" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> d2 <span class="op">&lt;</span> GATE:</span>
+<span id="cb21-24"><a href="#cb21-24" aria-hidden="true" tabindex="-1"></a>                mu, P <span class="op">=</span> update(mu, P, z, j)</span>
+<span id="cb21-25"><a href="#cb21-25" aria-hidden="true" tabindex="-1"></a>                slots[j].append(i)</span>
+<span id="cb21-26"><a href="#cb21-26" aria-hidden="true" tabindex="-1"></a>            <span class="cf">elif</span> d2 <span class="op">&gt;</span> new:</span>
+<span id="cb21-27"><a href="#cb21-27" aria-hidden="true" tabindex="-1"></a>                mu, P <span class="op">=</span> add(mu, P, z)</span>
+<span id="cb21-28"><a href="#cb21-28" aria-hidden="true" tabindex="-1"></a>                slots.append([i])</span>
+<span id="cb21-29"><a href="#cb21-29" aria-hidden="true" tabindex="-1"></a>        history.append((mu, P))</span>
+<span id="cb21-30"><a href="#cb21-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> history, slots</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>slots</code> keeps the true ids that went into each slot. The filter reads it only for <code>known</code>. It is there to count mistakes afterwards.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-break-it-twice" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-break-it-twice">Step 5: break it twice</h3>
+<p>The first failure needs only one landmark and a robot that does not move, as in <a href="#sec-ekfslam-julier" class="quarto-xref"><span>Section 6.2.4</span></a>. <code>parked</code> runs the filter with the derivatives at the estimate or, through <code>at</code>, at another point. Before you run it, decide what 300 looks at one landmark can teach the robot about its heading:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> parked(seed, where, n<span class="op">=</span><span class="dv">300</span>):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A robot that never moves measures one landmark n times. where: take</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the derivatives at the estimate, at the truth, or at the first</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="co">    estimate for ever. Returns heading variance over prior, and NEES."""</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    P0 <span class="op">=</span> np.diag([<span class="fl">0.5</span>, <span class="fl">0.5</span>, np.radians(<span class="dv">5</span>)]) <span class="op">**</span> <span class="dv">2</span></span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    x, l <span class="op">=</span> rng.normal(size<span class="op">=</span><span class="dv">3</span>) <span class="op">@</span> np.sqrt(P0), np.array([<span class="fl">30.0</span>, <span class="fl">20.0</span>])</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    zs <span class="op">=</span> observe(x, l)[<span class="dv">0</span>] <span class="op">+</span> rng.normal(size<span class="op">=</span>(n, <span class="dv">2</span>)) <span class="op">@</span> np.sqrt(R)</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    mu, P <span class="op">=</span> add(np.zeros(<span class="dv">3</span>), P0, zs[<span class="dv">0</span>])</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    at <span class="op">=</span> {<span class="st">"estimate"</span>: <span class="va">None</span>, <span class="st">"truth"</span>: np.r_[x, l], <span class="st">"first"</span>: mu}[where]</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> where <span class="op">==</span> <span class="st">"truth"</span>:</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>        Gx, Gz <span class="op">=</span> place(x, observe(x, l)[<span class="dv">0</span>])[<span class="dv">1</span>:]</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>        P[<span class="dv">3</span>:, :<span class="dv">3</span>], P[:<span class="dv">3</span>, <span class="dv">3</span>:] <span class="op">=</span> Gx <span class="op">@</span> P0, P0 <span class="op">@</span> Gx.T</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>        P[<span class="dv">3</span>:, <span class="dv">3</span>:] <span class="op">=</span> Gx <span class="op">@</span> P0 <span class="op">@</span> Gx.T <span class="op">+</span> Gz <span class="op">@</span> R <span class="op">@</span> Gz.T</span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> z <span class="kw">in</span> zs[<span class="dv">1</span>:]:</span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>        mu, P <span class="op">=</span> update(mu, P, z, <span class="dv">0</span>, at)</span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> P[<span class="dv">2</span>, <span class="dv">2</span>] <span class="op">/</span> P0[<span class="dv">2</span>, <span class="dv">2</span>], wrap(mu[<span class="dv">2</span>] <span class="op">-</span> x[<span class="dv">2</span>]) <span class="op">**</span> <span class="dv">2</span> <span class="op">/</span> P[<span class="dv">2</span>, <span class="dv">2</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The second failure is association. <code>main()</code> runs a world with 40 landmarks and 2° of heading noise per step, with the true ids and with nearest neighbour behind one gate. The other rows of both tables belong to step 6:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    X, L, U, Q, Z <span class="op">=</span> world(<span class="dv">0</span>)</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    history, slots <span class="op">=</span> slam(U, Q, Z)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    ids <span class="op">=</span> [s[<span class="dv">0</span>] <span class="cf">for</span> s <span class="kw">in</span> slots]</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> <span class="dv">3</span> <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> ids.index(<span class="dv">10</span>)  <span class="co"># landmark 10, across the circle</span></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> <span class="dv">3</span> <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> ids.index(<span class="dv">11</span>)  <span class="co"># and its neighbour</span></span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    k <span class="op">=</span> <span class="bu">next</span>(k <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">30</span>, <span class="dv">75</span>) <span class="cf">if</span> <span class="bu">dict</span>(Z[k]).keys() <span class="op">&amp;</span> <span class="bu">dict</span>(Z[<span class="dv">0</span>]))</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"a landmark of pose 0 is seen again at pose </span><span class="sc">{</span>k<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, when <span class="kw">in</span> ((k <span class="op">-</span> <span class="dv">1</span>, <span class="st">"before"</span>), (k, <span class="st">"after "</span>)):</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>        mu, P <span class="op">=</span> history[i]</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>        off <span class="op">=</span> np.linalg.norm(mu[c : c <span class="op">+</span> <span class="dv">2</span>] <span class="op">-</span> L[<span class="dv">10</span>])</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>        sigma <span class="op">=</span> np.sqrt(P[c, c] <span class="op">+</span> P[c <span class="op">+</span> <span class="dv">1</span>, c <span class="op">+</span> <span class="dv">1</span>])</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>        both <span class="op">=</span> P[c, d] <span class="op">/</span> np.sqrt(P[c, c] <span class="op">*</span> P[d, d])</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>when<span class="sc">}</span><span class="ss">: landmark 10 is </span><span class="sc">{</span>off<span class="sc">:.2f}</span><span class="ss"> m off, sigma "</span></span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>sigma<span class="sc">:.2f}</span><span class="ss"> m, correlation with 11 </span><span class="sc">{</span>both<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"parked robot, 300 looks, 50 runs   sigma left   NEES (is 1)"</span>)</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> where <span class="kw">in</span> (<span class="st">"estimate"</span>, <span class="st">"truth"</span>, <span class="st">"first"</span>):</span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>        out <span class="op">=</span> np.array([parked(s, where) <span class="cf">for</span> s <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">50</span>)])</span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>        left, nees <span class="op">=</span> np.sqrt(np.median(out[:, <span class="dv">0</span>])), out[:, <span class="dv">1</span>].mean()</span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"derivatives at the </span><span class="sc">{</span>where<span class="sc">:&lt;8}</span><span class="ss"> </span><span class="sc">{</span>left<span class="sc">:17.2f}</span><span class="ss"> </span><span class="sc">{</span>nees<span class="sc">:12.1f}</span><span class="ss">"</span>)</span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"40 landmarks, 8 runs    duplicates  wrong pairs  worst error"</span>)</span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, known, new <span class="kw">in</span> ((<span class="st">"known ids"</span>, <span class="st">"known"</span>, GATE),</span>
+<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a>                             (<span class="st">"one gate"</span>, <span class="st">"nearest"</span>, GATE),</span>
+<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a>                             (<span class="st">"new only beyond 20"</span>, <span class="st">"nearest"</span>, <span class="dv">20</span>),</span>
+<span id="cb23-25"><a href="#cb23-25" aria-hidden="true" tabindex="-1"></a>                             (<span class="st">"the same, joint"</span>, <span class="st">"joint"</span>, <span class="dv">20</span>)):</span>
+<span id="cb23-26"><a href="#cb23-26" aria-hidden="true" tabindex="-1"></a>        extra, wrong, off <span class="op">=</span> <span class="dv">0</span>, <span class="dv">0</span>, []</span>
+<span id="cb23-27"><a href="#cb23-27" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> s <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">8</span>):</span>
+<span id="cb23-28"><a href="#cb23-28" aria-hidden="true" tabindex="-1"></a>            X, L, U, Q, Z <span class="op">=</span> world(s, deg<span class="op">=</span><span class="dv">2</span>, n<span class="op">=</span><span class="dv">40</span>)</span>
+<span id="cb23-29"><a href="#cb23-29" aria-hidden="true" tabindex="-1"></a>            history, slots <span class="op">=</span> slam(U, Q, Z, known, new)</span>
+<span id="cb23-30"><a href="#cb23-30" aria-hidden="true" tabindex="-1"></a>            extra <span class="op">+=</span> <span class="bu">len</span>(slots) <span class="op">-</span> <span class="bu">len</span>({i <span class="cf">for</span> seen <span class="kw">in</span> Z <span class="cf">for</span> i, _ <span class="kw">in</span> seen})</span>
+<span id="cb23-31"><a href="#cb23-31" aria-hidden="true" tabindex="-1"></a>            wrong <span class="op">+=</span> <span class="bu">sum</span>(i <span class="op">!=</span> s[<span class="dv">0</span>] <span class="cf">for</span> s <span class="kw">in</span> slots <span class="cf">for</span> i <span class="kw">in</span> s)</span>
+<span id="cb23-32"><a href="#cb23-32" aria-hidden="true" tabindex="-1"></a>            off.append(np.linalg.norm(history[<span class="op">-</span><span class="dv">1</span>][<span class="dv">0</span>][:<span class="dv">2</span>] <span class="op">-</span> X[<span class="op">-</span><span class="dv">1</span>, :<span class="dv">2</span>]))</span>
+<span id="cb23-33"><a href="#cb23-33" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:&lt;24}</span><span class="ss"> </span><span class="sc">{</span>extra<span class="sc">:9}</span><span class="ss"> </span><span class="sc">{</span>wrong<span class="sc">:12}</span><span class="ss"> </span><span class="sc">{</span><span class="bu">max</span>(off)<span class="sc">:10.2f}</span><span class="ss"> m"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_landmark_by_hand
+ok test_landmark_behind
+ok test_joint_where_nearest_fails
+ok test_covariance_against_batch
+a landmark of pose 0 is seen again at pose 54
+before: landmark 10 is 0.92 m off, sigma 0.54 m, correlation with 11 0.96
+after : landmark 10 is 0.28 m off, sigma 0.36 m, correlation with 11 0.97
+parked robot, 300 looks, 50 runs   sigma left   NEES (is 1)
+derivatives at the estimate              0.38         19.2
+derivatives at the truth                 1.00          1.0
+derivatives at the first                 1.00          1.0
+40 landmarks, 8 runs    duplicates  wrong pairs  worst error
+known ids                        0            0       0.30 m
+one gate                        41           16       1.04 m
+new only beyond 20              11           16       1.07 m
+the same, joint                 11           16       0.91 m</code></pre>
+</div>
+<p>The first lines show what the full covariance is for. Landmark 10 stands across the circle and is not in view when the loop closes, yet one pose moves it from 0.92 m off to 0.28 m. The correlation did that.</p>
+<p>The parked robot should learn nothing about its heading, and with derivatives at the truth it does not. With derivatives at the estimate the filter believes that its heading σ fell to 0.38 of the prior, and the mean NEES of 19.2, where 1 is right, says that the belief is false. The point of linearisation moves between looks, and each move adds a little information that nobody measured.</p>
+<p>In the last table, one gate makes 41 duplicates and 16 wrong pairs. All 16 wrong pairs are in one of the eight runs, and it is the run that ends 1 m off. Six of the other seven have duplicates but no wrong pair, and end within 0.26 m.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>For the false information, the cure is not a better estimate but a fixed one. Keep the derivatives at the first estimate for ever, <code>at = mu</code> right after <code>add</code>, and the point of linearisation cannot move. We expected the row <code>first</code> to equal the row <code>truth</code>, and it does. The first estimate is wrong, but it is wrong in the same way at every look. A robot that moves needs one stored first estimate per landmark and per pose. <a href="../32-consistency/index.html#sec-consistency-write" class="quarto-xref"><span>Section 32.9</span></a> does it for a robot that moves.</p>
+<p>The duplicates come from one limit that answers two questions. Give “is this landmark <span class="math inline">\(j\)</span>?” and “is this a new landmark?” separate limits, and ignore what falls between, as <a href="#sec-assoc-failure" class="quarto-xref"><span>Section 6.4.4</span></a> asks. The row <code>new only beyond 20</code> has 11 duplicates instead of 41, at the price of some unused measurements. It does not remove one wrong pair.</p>
+<p>For wrong pairs the textbook remedy is to test all measurements of a pose together (<a href="#eq-assoc-jc" class="quarto-xref">Equation&nbsp;<span>6.11</span></a>). We test three small scenes. Nearest neighbour gets the first one wrong:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_joint_where_nearest_fails():</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># posts on an arc of 5 m; the heading is known to 0.2 rad</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> np.diag(np.r_[<span class="fl">1e-6</span>, <span class="fl">1e-6</span>, <span class="fl">0.04</span>, np.full(<span class="dv">6</span>, <span class="fl">1e-6</span>)])</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    posts <span class="op">=</span> <span class="kw">lambda</span> b: <span class="dv">5</span> <span class="op">*</span> np.c_[np.cos(b), np.sin(b)].ravel()</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># three posts 0.2 rad apart, and a robot that is turned by 0.2 rad:</span></span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    <span class="co"># each post appears where the next one should be</span></span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    mu <span class="op">=</span> np.r_[<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, posts(np.array([<span class="fl">0.2</span>, <span class="dv">0</span>, <span class="op">-</span><span class="fl">0.2</span>]))]</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>    zs <span class="op">=</span> np.array([[<span class="dv">5</span>, <span class="dv">0</span>], [<span class="dv">5</span>, <span class="fl">0.2</span>], [<span class="dv">5</span>, <span class="fl">0.4</span>]])</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    near <span class="op">=</span> [np.argmin([distance(mu, P, z, j) <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>)])</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> z <span class="kw">in</span> zs]</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> near <span class="op">==</span> [<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>]</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> joint(mu, P, zs) <span class="op">==</span> {<span class="dv">0</span>: <span class="dv">2</span>, <span class="dv">1</span>: <span class="dv">1</span>, <span class="dv">2</span>: <span class="dv">0</span>}</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># no turn of the robot moves one post left and another one right</span></span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>    mu <span class="op">=</span> np.r_[<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, posts(np.array([<span class="fl">1.5</span>, <span class="dv">0</span>, <span class="op">-</span><span class="fl">1.5</span>]))]</span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(joint(mu, P, np.array([[<span class="dv">5</span>, <span class="fl">1.8</span>], [<span class="dv">5</span>, <span class="op">-</span><span class="fl">1.8</span>]]))) <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>    <span class="co"># one post cannot be measured twice in one scan</span></span>
+<span id="cb26-17"><a href="#cb26-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(joint(mu, P, np.array([[<span class="dv">5</span>, <span class="dv">0</span>], [<span class="dv">5</span>, <span class="fl">0.01</span>]]))) <span class="op">==</span> <span class="dv">1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/06-slam-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/06-slam-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> joint(mu, P, zs):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""For all measurements of one pose: the largest set of pairs that is</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co">    likely as a whole. Returns {measurement: slot}."""</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    slots, best <span class="op">=</span> <span class="bu">range</span>(<span class="bu">len</span>(mu) <span class="op">//</span> <span class="dv">2</span> <span class="op">-</span> <span class="dv">1</span>), [{}, <span class="fl">0.0</span>]</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    fits <span class="op">=</span> [[(j, <span class="op">*</span>innovation(mu, P, z, j)) <span class="cf">for</span> j <span class="kw">in</span> slots</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>             <span class="cf">if</span> distance(mu, P, z, j) <span class="op">&lt;</span> GATE] <span class="cf">for</span> z <span class="kw">in</span> zs]</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> search(i, pairs, nu, PH):</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">len</span>(pairs) <span class="op">+</span> <span class="bu">len</span>(zs) <span class="op">-</span> i <span class="op">&lt;</span> <span class="bu">len</span>(best[<span class="dv">0</span>]):</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span>  <span class="co"># cannot become the largest any more</span></span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> i <span class="op">==</span> <span class="bu">len</span>(zs):</span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>            d2 <span class="op">=</span> nu <span class="op">@</span> np.linalg.solve(spread(pairs, PH), nu) <span class="cf">if</span> pairs <span class="cf">else</span> <span class="dv">0</span></span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="bu">len</span>(pairs) <span class="op">&gt;</span> <span class="bu">len</span>(best[<span class="dv">0</span>]) <span class="kw">or</span> d2 <span class="op">&lt;</span> best[<span class="dv">1</span>]:</span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>                best[:] <span class="op">=</span> pairs, d2</span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span></span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> j, n, _, ph <span class="kw">in</span> fits[i]:</span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> j <span class="kw">not</span> <span class="kw">in</span> pairs.values():</span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>                p, a, b <span class="op">=</span> {<span class="op">**</span>pairs, i: j}, np.r_[nu, n], np.c_[PH, ph]</span>
+<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a>                d2 <span class="op">=</span> a <span class="op">@</span> np.linalg.solve(spread(p, b), a)</span>
+<span id="cb27-20"><a href="#cb27-20" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> d2 <span class="op">&lt;</span> chi2.ppf(<span class="fl">0.99</span>, <span class="bu">len</span>(a)):</span>
+<span id="cb27-21"><a href="#cb27-21" aria-hidden="true" tabindex="-1"></a>                    search(i <span class="op">+</span> <span class="dv">1</span>, p, a, b)</span>
+<span id="cb27-22"><a href="#cb27-22" aria-hidden="true" tabindex="-1"></a>        search(i <span class="op">+</span> <span class="dv">1</span>, pairs, nu, PH)</span>
+<span id="cb27-23"><a href="#cb27-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-24"><a href="#cb27-24" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> spread(pairs, PH):</span>
+<span id="cb27-25"><a href="#cb27-25" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""H P H' + R of all pairs together."""</span></span>
+<span id="cb27-26"><a href="#cb27-26" aria-hidden="true" tabindex="-1"></a>        rows <span class="op">=</span> []</span>
+<span id="cb27-27"><a href="#cb27-27" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> j <span class="kw">in</span> pairs.values():</span>
+<span id="cb27-28"><a href="#cb27-28" aria-hidden="true" tabindex="-1"></a>            c <span class="op">=</span> np.r_[<span class="dv">0</span>:<span class="dv">3</span>, <span class="dv">3</span> <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> j, <span class="dv">4</span> <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> j]</span>
+<span id="cb27-29"><a href="#cb27-29" aria-hidden="true" tabindex="-1"></a>            rows.append(observe(mu[:<span class="dv">3</span>], mu[c[<span class="dv">3</span>:]])[<span class="dv">1</span>] <span class="op">@</span> PH[c])</span>
+<span id="cb27-30"><a href="#cb27-30" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.concatenate(rows) <span class="op">+</span> np.kron(np.eye(<span class="bu">len</span>(pairs)), R)</span>
+<span id="cb27-31"><a href="#cb27-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-32"><a href="#cb27-32" aria-hidden="true" tabindex="-1"></a>    search(<span class="dv">0</span>, {}, np.zeros(<span class="dv">0</span>), np.zeros((<span class="bu">len</span>(mu), <span class="dv">0</span>)))</span>
+<span id="cb27-33"><a href="#cb27-33" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> best[<span class="dv">0</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>P[:, c]</code> of every pair is kept, so the joint covariance has the correlations between the predicted measurements. Without them the second scene keeps both pairs, and the test fails.</p>
+</div>
+</div>
+</div>
+<p>It passes the test and does not repair the run: the last row still has 16 wrong pairs. In 48 worlds with the wider limit, nearest neighbour made 225 wrong pairs in 12 of them, and joint compatibility 217 in 13. We blamed the filter’s own <span class="math inline">\(P\)</span>, and that was wrong. At the first wrong pair of all 13 runs the true pairs pass the joint test easily. In 12 of them the search found one pair more than the truth has: a landmark that is not in the map yet was given to an old one near the closing loop, and the largest set wins. The remedy that is left is to be able to take a pair back later: a graph that keeps the measurements, with the robust costs of <a href="../14-robust-backends/index.html" class="quarto-xref"><span>Chapter 14</span></a>.</p>
+</section>
+</section>
+<section id="sec-slam2d-disagree" class="level2" data-number="6.7">
+<h2 data-number="6.7" class="anchored" data-anchor-id="sec-slam2d-disagree"><span class="header-section-number">6.7</span> When your numbers disagree</h2>
 <p>Ten checks of this chapter failed, and none of the failures was a bug in <code>slamkit</code>. Each time the code was right and the prediction had assumed something about the data that the data did not do. The habit that found every cause was the same: before changing anything, write down what each candidate cause predicts for one more measurement, then make that measurement.</p>
 <p>Your number misses a value printed in a paper (J1b). Either your implementation differs from theirs, or the printed value is one draw from a wide distribution. Run the property the paper proves before the number it prints: the ideal EKF kept the heading variance exactly (J1a), so the setup matched. Then plot the distribution over runs and find the printed value in it: 5 of 50 runs ended below 6 %, the 10th percentile was 0.097. Julier and Uhlmann’s figure is one run, and the check had compared it with a median. Compare a single printed run with a percentile range, never with a mean or median.</p>
 <p>An effect you expected is absent at the moment you chose to look (E1b). Plot the statistic over the whole run rather than at one instant. The EKF’s NEES peaked at 11.5 at pose 169 and was back inside the band before the last pose. A second test is to compute, from the filter’s own covariance, whether the conditions for the effect ever arose: the heading σ never passed 2.9°, because landmarks were in view at every pose.</p>
 <p>A mean over Monte Carlo runs is far outside its band while most runs look fine (E1d). Print the per-run values before the mean: one run of 50 had a pose NEES of 2707, the rest averaged 2.52. Then restart the solver on that run from two other points, the truth and the EKF’s estimate. Both reached a lower cost than the start from dead reckoning, so LM had stopped in a wrong minimum rather than at a different optimum of a different cost. The same run explains G1’s 49 of 50 at 1.6°.</p>
-<p>A solver misses a gradient tolerance by a small factor (G1). Take ten more Gauss-Newton steps from where it stopped. If the cost changes by less than its own rounding, the tolerance asked for more than the stopping rule can resolve, the same lesson as chapter 05’s G1b (<a href="../05-batch-estimation/index.html#sec-batch-disagree" class="quarto-xref"><span>Section 5.9</span></a>).</p>
+<p>A solver misses a gradient tolerance by a small factor (G1). Take ten more Gauss-Newton steps from where it stopped. If the cost changes by less than its own rounding, the tolerance asked for more than the stopping rule can resolve, the same lesson as chapter 05’s G1b (<a href="../05-batch-estimation/index.html#sec-batch-disagree" class="quarto-xref"><span>Section 5.10</span></a>).</p>
 <p>A timing slope is off (Q1a). Time the simplest operation that touches the same memory, a plain copy of <span class="math inline">\(P\)</span>, at the same sizes and under the same machine load. Its cost per entry jumped where <span class="math inline">\(P\)</span> outgrew the last-level cache, and ten repeats of the full run’s timing all gave slopes above the band, so the measured slope belongs to the memory hierarchy and the other jobs on the machine, not to the algorithm. Compare the matrix sizes with the cache sizes before choosing the sizes to time.</p>
 <p>Error rates do not follow the predicted trend (A1a to A1c). Classify every error by its kind before counting them. At 2 m most of nearest neighbour’s errors paired a first sighting with a mapped twin, where the prediction had assumed swaps between two mapped landmarks. Then count what the method needs: JCBB needs two old landmarks in view to check one pairing against the other, and the loop-closure pose had one in every trial. A2 (post hoc) moved the closure to a pose with two and JCBB’s rate fell to a fifth of nearest neighbour’s or less.</p>
 <p>A corruption you injected leaves no trace in the metric (X1, X2). Run the corrupted and clean versions side by side and difference them pose by pose: the wrong update moved the robot by about twice its σ, and a quarter lap of correct measurements pulled the map back. When association stays in the loop the damage is real but takes a form the metric does not count: 76 map slots for 60 landmarks, most of them from the gate’s own false rejections (<a href="#sec-assoc-failure" class="quarto-xref"><span>Section 6.4.4</span></a>). Check that a metric can see the failure by computing it on a hand-made failure before trusting a zero.</p>
 <p>The owner retired these checks on 2026-12-20 for the reasons above, and each replacement fixes the one thing that made its check unpassable, on seeds no earlier run had used: J1br compares the printed run with the share of runs that reach it, E1br reads the NEES at the closure, G1r measures the remaining step in standard deviations, Q1ar counts bytes, A1ar and A1cr space the twins by the gate radius and score swaps and merges apart, A1br closes the loop with two old sites in view, X1r reads the pose right after the wrong update, and X2r counts duplicates and merges. A replacement can fail too: E1br did, on its control, and stays open. Its lesson is this section’s first one again, one level down: test the control before trusting it as one.</p>
 </section>
-<section id="sec-slam2d-lab" class="level2" data-number="6.7">
-<h2 data-number="6.7" class="anchored" data-anchor-id="sec-slam2d-lab"><span class="header-section-number">6.7</span> Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="bu">set</span> <span class="at">-a</span><span class="kw">;</span> <span class="bu">source</span> .env.local<span class="kw">;</span> <span class="bu">set</span> +a</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_assoc.py</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/06-slam-2d/validate.py <span class="at">--smoke</span></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/06-slam-2d/validate.py</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/06-slam-2d/exercise.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="sec-slam2d-lab" class="level2" data-number="6.8">
+<h2 data-number="6.8" class="anchored" data-anchor-id="sec-slam2d-lab"><span class="header-section-number">6.8</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="bu">set</span> <span class="at">-a</span><span class="kw">;</span> <span class="bu">source</span> .env.local<span class="kw">;</span> <span class="bu">set</span> +a</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_assoc.py</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/06-slam-2d/validate.py <span class="at">--smoke</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/06-slam-2d/validate.py</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/06-slam-2d/exercise.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The full run took 184 s with six worker processes. The smoke run uses the same world, steps, runs and trials, and only three heading levels, three spacings and maps up to 400 landmarks for the timing. Status: open failed checks: E1d, E1br; retired by the owner and replaced: J1b by J1br, E1b by E1br, G1 by G1r, Q1a by Q1ar, A1a by A1ar, A1b by A1br, A1c by A1cr, X1 by X1r, X2 by X2r. Every threshold was written in <code>validate.py</code> before the first run; the post hoc checks were written after the first smoke run and before they were run, and the checks registered after the owner’s ruling of 2026-12-20 were written before their first run, on seeds no earlier run used. So was X2r2, on 23 December 2026, after a pilot on other seeds.</p>
 <div id="tbl-slam2d-checks" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -1816,8 +2314,8 @@ Table&nbsp;6.5: Checks of the chapter 06 lab. The outcome column is that of the 
 </div>
 <p><code>exercise.py</code> holds two functions with their bodies removed: the EKF-SLAM update of <a href="#eq-ekfslam-update" class="quarto-xref">Equation&nbsp;<span>6.4</span></a> and the gate of <a href="#eq-assoc-gate" class="quarto-xref">Equation&nbsp;<span>6.9</span></a>. It runs your update in 50 runs of the loop world at 0.4° per step and prints the mean NEES of the final pose beside the book’s (2.801222); then it carries 50 runs of the twin world at 0.7 m to the loop closure with your update and pairs the measurements there by nearest neighbour with your gate, and prints the fraction of wrong scans beside the book’s (0.280). With <code>--reference</code> it uses <code>slamkit</code> and prints “all agree”. If the NEES agrees and the rate does not, look at the gate’s threshold and its degrees of freedom; if the NEES is far too large, look for an unwrapped bearing in the innovation.</p>
 </section>
-<section id="exercises" class="level2 page-columns page-full" data-number="6.8">
-<h2 data-number="6.8" class="anchored" data-anchor-id="exercises"><span class="header-section-number">6.8</span> Exercises</h2>
+<section id="exercises" class="level2 page-columns page-full" data-number="6.9">
+<h2 data-number="6.9" class="anchored" data-anchor-id="exercises"><span class="header-section-number">6.9</span> Exercises</h2>
 <ol type="1">
 <li>Before running: with <span class="math inline">\(M\)</span> = 1000 particles instead of 100, how many distinct ancestors at pose 0 will FastSLAM’s final set have? Change <code>M</code> in <code>fast_run</code> and count. What does the answer say about buying consistency with particles?</li>
 <li>Raise the sensor range from 6 m to 10 m and predict, from <a href="#sec-assoc-twins" class="quarto-xref"><span>Section 6.4.3</span></a>, what happens to JCBB’s error rate at <span class="math inline">\(k_c\)</span> at 0.7 m. Then measure it</li>
@@ -1829,8 +2327,8 @@ Table&nbsp;6.5: Checks of the chapter 06 lab. The outcome column is that of the 
 <div class="no-row-height column-margin column-container"><div id="ref-huang2008analysis" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[105] </div><div class="csl-right-inline">G. P. Huang, A. I. Mourikis, and S. I. Roumeliotis, <span>‘Analysis and improvement of the consistency of extended <span>Kalman</span> filter based <span>SLAM</span>’</span>, in <em>IEEE international conference on robotics and automation (ICRA)</em>, 2008. doi: <a href="https://doi.org/10.1109/robot.2008.4543252">10.1109/robot.2008.4543252</a>.</div>
 </div></div></section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="6.9">
-<h2 data-number="6.9" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">6.9</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="6.10">
+<h2 data-number="6.10" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">6.10</span> Where this stops</h2>
 <p>The assumption that breaks first is that a landmark carries no identity beyond its position. Every association in this chapter rests on geometry alone, and with twins 0.7 m apart nearest neighbour in the loop left 76 map slots for 60 landmarks. Real landmarks also look different from different viewpoints <span class="citation" data-cites="durrantwhyte2006slam"><a href="../../references.html#ref-durrantwhyte2006slam" role="doc-biblioref">[61]</a>, pdf p.&nbsp;5</span>. <a href="../08-features/index.html" class="quarto-xref"><span>Chapter 8</span></a> gives each point a descriptor that can separate twins that geometry cannot, and <a href="../14-robust-backends/index.html" class="quarto-xref"><span>Chapter 14</span></a> tests loop closures for consistency with each other when descriptors fail too. The closest source read for this chapter is Durrant-Whyte and Bailey’s tutorial, which names convergence, computational cost, data association and non-linearity as the four key issues of EKF-SLAM in a paragraph each, and calls the filter especially fragile to incorrect association <span class="citation" data-cites="durrantwhyte2006slam"><a href="../../references.html#ref-durrantwhyte2006slam" role="doc-biblioref">[61]</a>, pdf p.&nbsp;5</span>. This chapter measures three of them, the cost, the association errors and the inconsistency that non-linearity causes, on one simulated world against a detection floor computed before the runs, and finds the fragility to one wrong association only when association stays in the loop.</p>
 
 

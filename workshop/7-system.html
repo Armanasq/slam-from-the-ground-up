@@ -983,31 +983,31 @@ Table&nbsp;1: One run each. The three runs of this system shared the machine, so
 <tbody>
 <tr class="odd">
 <td>tracking only (<code>--no-loops --no-ba</code>)</td>
-<td><p>18.84</p></td>
-<td><p>0</p></td>
+<td>18.84</td>
 <td>0</td>
-<td><p>233</p></td>
+<td>0</td>
+<td>233</td>
 </tr>
 <tr class="even">
 <td>with bundle adjustment (<code>--no-loops</code>)</td>
-<td><p>5.67</p></td>
-<td><p>0</p></td>
+<td>5.67</td>
 <td>0</td>
-<td><p>268</p></td>
+<td>0</td>
+<td>268</td>
 </tr>
 <tr class="odd">
 <td>full system</td>
-<td><p>1.61</p></td>
-<td><p>0</p></td>
-<td><p>30</p></td>
-<td><p>277</p></td>
+<td>1.61</td>
+<td>0</td>
+<td>30</td>
+<td>277</td>
 </tr>
 <tr class="even">
 <td><code>slamkit</code>, <a href="../chapters/16-keyframe-slam/index.html">chapter 16</a></td>
-<td><p>1.74</p></td>
-<td><p>0</p></td>
-<td><p>21</p></td>
-<td><p>209.64</p></td>
+<td>1.74</td>
+<td>0</td>
+<td>21</td>
+<td>209.64</td>
 </tr>
 </tbody>
 </table>
@@ -1195,6 +1195,10 @@ Table&nbsp;3: Where the time goes, averaged over 160 frames.
 </figure>
 </div>
 <p>Bundle adjustment is the part people optimise first. Making it free would save 7 %. Detection in the left and right image does not share data, so two threads could run it, and OpenCV releases Python’s lock while it works.</p>
+<p>More threads can also make a program slower. numpy hands each matrix product to one thread per core. For small matrices the threads wait for each other longer than they calculate, above all when other programs run. On our busy machine with 32 threads, one solve of a 300 × 300 system took 549 ms with all of them and 3.3 ms with one. The number is fixed when numpy is loaded, so set it in the shell and measure again:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="va">OPENBLAS_NUM_THREADS</span><span class="op">=</span>1 <span class="ex">python</span> <span class="at">-m</span> myslam.slam ... <span class="at">--frames</span> 200</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="va">OPENBLAS_NUM_THREADS</span><span class="op">=</span>4 <span class="ex">python</span> <span class="at">-m</span> myslam.slam ... <span class="at">--frames</span> 200</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>For the whole system, 4 was the best of the three settings we tried: 266 ms per frame, against 402 ms with 1 and 387 ms with the default.</p>
 </section>
 <section id="now-make-it-yours" class="level2">
 <h2 class="anchored" data-anchor-id="now-make-it-yours">Now make it yours</h2>

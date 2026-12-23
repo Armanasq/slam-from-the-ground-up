@@ -763,6 +763,7 @@ window.Quarto = {
   <li><a href="#why-the-two-kinds-of-error-grow-differently" id="toc-why-the-two-kinds-of-error-grow-differently" class="nav-link" data-scroll-target="#why-the-two-kinds-of-error-grow-differently">Why the two kinds of error grow differently</a></li>
   <li><a href="#what-slam-adds" id="toc-what-slam-adds" class="nav-link" data-scroll-target="#what-slam-adds">What SLAM adds</a></li>
   <li><a href="#the-parts-of-a-system" id="toc-the-parts-of-a-system" class="nav-link" data-scroll-target="#the-parts-of-a-system">The parts of a system</a></li>
+  <li><a href="#sec-slam-problem-write" id="toc-sec-slam-problem-write" class="nav-link" data-scroll-target="#sec-slam-problem-write">Write it yourself</a></li>
   <li><a href="#sec-slam-problem-disagree" id="toc-sec-slam-problem-disagree" class="nav-link" data-scroll-target="#sec-slam-problem-disagree">When your numbers disagree</a></li>
   <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops">Where this stops</a></li>
   <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab">Lab</a></li>
@@ -1025,21 +1026,414 @@ Figure&nbsp;2: RMS position error against frame number, on log axes. Translation
 </tbody>
 </table>
 </section>
+<section id="sec-slam-problem-write" class="level2">
+<h2 class="anchored" data-anchor-id="sec-slam-problem-write">Write it yourself</h2>
+<p>The chapter showed the drift. You now remove it with the smallest SLAM there is: a robot on a line that counts its steps and measures how far ahead two landmarks are. There are no rotations, so the whole problem is one system of linear equations. You need an empty file, <code>scratch.py</code>, and numpy.</p>
+<p>Each step says what to write and shows its test. Copy the test, see it fail, write the function, and open our version when yours passes or when you have been stuck for twenty minutes. Start with this:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 00 from scratch: the smallest SLAM. A robot on a line, two</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co">landmarks, one linear least-squares problem. Run it: python scratch.py"""</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co"># standard deviations in metres: first pose, one step, one sighting</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>PRIOR, STEP, SIGHT <span class="op">=</span> <span class="fl">0.01</span>, <span class="fl">0.1</span>, <span class="fl">0.1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="sec-slam-problem-triangle" class="level3">
+<h3 class="anchored" data-anchor-id="sec-slam-problem-triangle">Step 1: three measurements that disagree, on paper</h3>
+<p>The robot starts at 0. Odometry says it moved 1.00 m, with a standard deviation of 0.2 m. From the start it saw a landmark 2.00 m ahead, and after the step it saw the same landmark 1.06 m ahead, both with a standard deviation of 0.1 m. The step plus the second sighting gives 2.06 m, and the first sighting says 2.00 m. Where is the robot?</p>
+<p>The 6 cm must be shared out. Least squares gives each measurement a share in proportion to its variance: 0.04, 0.01 and 0.01, so four parts, one part and one part. The step is shortened by 4 cm, the second sighting by 1 cm, and the first sighting is lengthened by 1 cm. The robot is at 0.96 m and the landmark at 2.01 m.</p>
+<p>The landmark was unknown, and seeing it twice still improved the position.</p>
+</section>
+<section id="step-2-one-row-per-measurement" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-one-row-per-measurement">Step 2: one row per measurement</h3>
+<p>Every measurement here has the same form: unknown <span class="math inline">\(j\)</span> lies <span class="math inline">\(z\)</span> metres ahead of unknown <span class="math inline">\(i\)</span>, so <span class="math inline">\(x_j - x_i = z\)</span>. Number the unknowns, poses first and landmarks after them. Write <code>rows(edges, n)</code>, where <code>edges</code> is a list of <code>(i, j, z, sigma)</code> and <code>n</code> is the number of unknowns. It returns <code>A</code>, of shape <code>(m, n)</code> with one row per measurement, and <code>b</code>, of shape <code>(m,)</code>. Divide each row by its sigma, so that every row counts errors in the same unit, standard deviations. The start of the line is not an unknown, so a measurement from there has <code>i = None</code>.</p>
+<p>Then write <code>solve(edges, n)</code>. The <span class="math inline">\(x\)</span> that makes <span class="math inline">\(\|Ax-b\|^2\)</span> smallest solves <span class="math inline">\(Hx = A^\top b\)</span> with <span class="math inline">\(H = A^\top A\)</span> (<a href="../05-batch-estimation/index.html" class="quarto-xref"><span>5&nbsp; Batch estimation: least squares on manifolds</span></a> derives this). <code>H</code> is called the information matrix. The test is the example you just did by hand:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_triangle_by_hand():</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># one step and one landmark seen twice: 1.00 + 1.06 is not 2.00</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    edges <span class="op">=</span> [(<span class="va">None</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.1</span>), (<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="fl">0.2</span>)]</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    edges <span class="op">+=</span> [(<span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">2</span>, <span class="fl">0.1</span>), (<span class="dv">1</span>, <span class="dv">2</span>, <span class="fl">1.06</span>, <span class="fl">0.1</span>)]</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    x, H <span class="op">=</span> solve(edges, <span class="dv">3</span>)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(x, [<span class="dv">0</span>, <span class="fl">0.96</span>, <span class="fl">2.01</span>], atol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    by_hand <span class="op">=</span> [[<span class="dv">225</span>, <span class="op">-</span><span class="dv">25</span>, <span class="op">-</span><span class="dv">100</span>], [<span class="op">-</span><span class="dv">25</span>, <span class="dv">125</span>, <span class="op">-</span><span class="dv">100</span>], [<span class="op">-</span><span class="dv">100</span>, <span class="op">-</span><span class="dv">100</span>, <span class="dv">200</span>]]</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(H, by_hand)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(np.linalg.inv(H)[<span class="dv">1</span>, <span class="dv">1</span>], <span class="fl">0.07</span> <span class="op">/</span> <span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The last line checks the uncertainty too. The inverse of <code>H</code> is the covariance of the solution, with the variances on its diagonal. By hand: the direct way to the robot has variance 0.04, the way over the landmark 0.01 + 0.01 = 0.02, and two ways in parallel give 0.04 · 0.02 / 0.06 = 0.0133. The start adds its own 0.01, which makes 0.0233.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rows(edges, n):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""One row per measurement (i, j, z, sigma), which says that unknown j</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co">    lies z metres ahead of unknown i. Returns A (m, n) and b (m,)."""</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    A, b <span class="op">=</span> np.zeros((<span class="bu">len</span>(edges), n)), np.zeros(<span class="bu">len</span>(edges))</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k, (i, j, z, sigma) <span class="kw">in</span> <span class="bu">enumerate</span>(edges):</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>        <span class="co"># i is None when j is measured from the origin of the line</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> i <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>            A[k, i] <span class="op">=</span> <span class="op">-</span><span class="dv">1</span> <span class="op">/</span> sigma</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>        A[k, j] <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> sigma</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>        b[k] <span class="op">=</span> z <span class="op">/</span> sigma</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> A, b</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> solve(edges, n):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The x that minimises |A x - b|^2, and the information matrix H."""</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    A, b <span class="op">=</span> rows(edges, n)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> A.T <span class="op">@</span> A</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.solve(H, A.T <span class="op">@</span> b), H</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>np.zeros((m, n))</code> makes a table of zeros with <code>m</code> rows and <code>n</code> columns. The shape is one argument, so it has its own brackets</li>
+<li><code>A.T</code> is the transpose, and <code>@</code> is the matrix product. <code>*</code> would multiply entry by entry</li>
+<li><code>np.linalg.solve(H, g)</code> finds <code>x</code> with <code>H @ x = g</code>, without computing the inverse</li>
+<li>write <code>if i is not None</code>, not <code>if i</code>. The first pose has index 0, and Python treats 0 as false, so <code>if i</code> drops every link to the first pose. We tried it: the noise-free test below still passes, because that pose is at 0 anyway, and this hand example fails</li>
+<li>multiplying by sigma instead of dividing also passes the noise-free test. Perfect measurements agree with each other whatever their weights are</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-a-world-whose-answer-you-know" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-a-world-whose-answer-you-know">Step 3: a world whose answer you know</h3>
+<p>Write <code>world(n, landmarks, rng)</code>. The robot makes <code>n - 1</code> steps of 1 m and sees every landmark from every pose. Return the true values and three lists of edges: the prior on the first pose, the steps, and the sightings. We measure a signed distance, positive ahead. A plain range has no sign, and <span class="math inline">\(|x_j - x_i|\)</span> is not linear.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_perfect_measurements_give_the_truth():</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    truth, prior, steps, sights <span class="op">=</span> world(<span class="dv">20</span>, [<span class="dv">5</span>, <span class="dv">30</span>])</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    x, _ <span class="op">=</span> solve(prior <span class="op">+</span> steps <span class="op">+</span> sights, <span class="dv">22</span>)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(x, truth, atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>With the steps alone, <span class="math inline">\(H\)</span> must reproduce the drift law of this chapter. There is one direction here instead of three, so <a href="#eq-drift-sum" class="quarto-xref">Equation&nbsp;<span>2</span></a> gives a variance of <span class="math inline">\(k\sigma^2\)</span> after <span class="math inline">\(k\)</span> steps, plus that of the prior:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_steps_alone_grow_with_the_square_root():</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    _, prior, steps, _ <span class="op">=</span> world(<span class="dv">50</span>, [])</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    _, H <span class="op">=</span> solve(prior <span class="op">+</span> steps, <span class="dv">50</span>)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    variance <span class="op">=</span> PRIOR<span class="op">**</span><span class="dv">2</span> <span class="op">+</span> np.arange(<span class="dv">50</span>) <span class="op">*</span> STEP<span class="op">**</span><span class="dv">2</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(np.diag(np.linalg.inv(H)), variance)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> world(n, landmarks, rng<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A robot makes n - 1 steps of 1 m and sees every landmark from every</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="co">    pose. Unknowns: n poses, then the landmarks. No rng: no noise."""</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    truth <span class="op">=</span> np.r_[np.arange(n) <span class="op">*</span> <span class="fl">1.0</span>, landmarks]</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> edge(i, j, sigma):</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>        noise <span class="op">=</span> <span class="dv">0</span> <span class="cf">if</span> rng <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> rng.normal(<span class="dv">0</span>, sigma)</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> i, j, truth[j] <span class="op">-</span> truth[i] <span class="op">+</span> noise, sigma</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    prior <span class="op">=</span> [(<span class="va">None</span>, <span class="dv">0</span>, <span class="fl">0.0</span>, PRIOR)]</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    steps <span class="op">=</span> [edge(k, k <span class="op">+</span> <span class="dv">1</span>, STEP) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n <span class="op">-</span> <span class="dv">1</span>)]</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    sights <span class="op">=</span> [</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>        edge(k, n <span class="op">+</span> m, SIGHT)</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n)</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> m <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(landmarks))</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> truth, prior, steps, sights</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rms(e, axis<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.sqrt(np.mean(np.square(e), axis<span class="op">=</span>axis))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>np.arange(n)</code> counts 0, 1, up to n - 1, and <code>np.r_[a, b]</code> joins two arrays end to end</li>
+<li><code>rng.normal(0, sigma)</code> draws one random number. A generator with a fixed seed gives the same noise in every run, so a bug stays where it is while you look for it</li>
+<li>landmark <code>m</code> is unknown <code>n + m</code>. If you are one off there, the last landmark is in no equation, and numpy raises <code>Singular matrix</code></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-the-prior-is-not-a-detail" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-the-prior-is-not-a-detail">Step 4: the prior is not a detail</h3>
+<p>Every measurement except the first compares two unknowns. Move the robot and both landmarks 5 m to the right, and none of those measurements changes. Without the prior the equations have no single answer:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_without_prior_one_direction_is_free():</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    _, _, steps, sights <span class="op">=</span> world(<span class="dv">20</span>, [<span class="dv">5</span>, <span class="dv">30</span>])</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    A, _ <span class="op">=</span> rows(steps <span class="op">+</span> sights, <span class="dv">22</span>)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.linalg.matrix_rank(A) <span class="op">==</span> <span class="dv">21</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># moving everything by the same amount changes no measurement</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(A <span class="op">@</span> np.ones(<span class="dv">22</span>), <span class="dv">0</span>, atol<span class="op">=</span><span class="fl">1e-12</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>np.linalg.matrix_rank</code> counts the independent columns: 21, for 22 unknowns. Do not expect numpy to tell you this. When we left out the prior, <code>solve</code> raised <code>Singular matrix</code> for 4 poses. For 101 poses it raised nothing, and returned a map of the right shape, tens of metres from where it should be, because rounding had made the zero eigenvalue slightly different from zero. Count the small eigenvalues of <code>H</code> instead. <a href="../05-batch-estimation/index.html#sec-gauge" class="quarto-xref"><span>Gauge freedom</span></a> treats this freedom in two and three dimensions.</p>
+</section>
+<section id="step-5-run-it-then-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-run-it-then-break-it">Step 5: run it, then break it</h3>
+<p>Predict two things. The steps alone drift by about 1 m in 100 steps: how large is the error of the solved pose 100? And if one of the 202 sightings is matched to the wrong landmark, how far does pose 50 move?</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    _, prior, steps, sights <span class="op">=</span> world(<span class="dv">4</span>, [<span class="dv">2</span>, <span class="dv">9</span>])</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    A, _ <span class="op">=</span> rows(prior <span class="op">+</span> steps <span class="op">+</span> sights, <span class="dv">6</span>)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"information matrix, 4 poses then 2 landmarks"</span>)</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>((A.T <span class="op">@</span> A).<span class="bu">round</span>().astype(<span class="bu">int</span>))</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    n, marks, rng <span class="op">=</span> <span class="dv">101</span>, [<span class="dv">30</span>, <span class="dv">70</span>], np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    alone, joint <span class="op">=</span> [], []</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>):</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>        truth, prior, steps, sights <span class="op">=</span> world(n, marks, rng)</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>        alone.append(np.cumsum([<span class="dv">0</span>] <span class="op">+</span> [z <span class="cf">for</span> _, _, z, _ <span class="kw">in</span> steps]))</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>        x, H <span class="op">=</span> solve(prior <span class="op">+</span> steps <span class="op">+</span> sights, n <span class="op">+</span> <span class="dv">2</span>)</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>        joint.append(x)</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>    alone <span class="op">=</span> rms(np.array(alone) <span class="op">-</span> truth[:n], axis<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>    joint <span class="op">=</span> rms(np.array(joint) <span class="op">-</span> truth, axis<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>    sigma <span class="op">=</span> np.sqrt(np.diag(np.linalg.inv(H)))</span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"pose   steps alone  sqrt(k) rule   solved  from H"</span>)</span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">4</span>, <span class="dv">25</span>, <span class="dv">100</span>):</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>k<span class="sc">:4d}</span><span class="ss"> </span><span class="sc">{</span>alone[k]<span class="sc">:11.3f}</span><span class="ss"> m </span><span class="sc">{</span>STEP <span class="op">*</span> k<span class="op">**</span><span class="fl">0.5</span><span class="sc">:11.3f}</span><span class="ss"> m"</span>, end<span class="op">=</span><span class="st">""</span>)</span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f" </span><span class="sc">{</span>joint[k]<span class="sc">:6.3f}</span><span class="ss"> m </span><span class="sc">{</span>sigma[k]<span class="sc">:5.3f}</span><span class="ss"> m"</span>)</span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"eigenvalues of H below 1e-6:"</span>)</span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, edges <span class="kw">in</span> ((<span class="st">"with"</span>, prior), (<span class="st">"without"</span>, [])):</span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>        A, _ <span class="op">=</span> rows(edges <span class="op">+</span> steps <span class="op">+</span> sights, n <span class="op">+</span> <span class="dv">2</span>)</span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>        small <span class="op">=</span> (np.linalg.eigvalsh(A.T <span class="op">@</span> A) <span class="op">&lt;</span> <span class="fl">1e-6</span>).<span class="bu">sum</span>()</span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss"> the first pose: </span><span class="sc">{</span>small<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a>    <span class="co"># one lie: from pose 50, landmark 0 is taken for landmark 1</span></span>
+<span id="cb14-29"><a href="#cb14-29" aria-hidden="true" tabindex="-1"></a>    bad <span class="op">=</span> <span class="bu">list</span>(sights)</span>
+<span id="cb14-30"><a href="#cb14-30" aria-hidden="true" tabindex="-1"></a>    i, _, z, sigma <span class="op">=</span> sights[<span class="dv">2</span> <span class="op">*</span> <span class="dv">50</span>]</span>
+<span id="cb14-31"><a href="#cb14-31" aria-hidden="true" tabindex="-1"></a>    bad[<span class="dv">2</span> <span class="op">*</span> <span class="dv">50</span>] <span class="op">=</span> i, n <span class="op">+</span> <span class="dv">1</span>, z, sigma</span>
+<span id="cb14-32"><a href="#cb14-32" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, s <span class="kw">in</span> ((<span class="st">"all matches right"</span>, sights), (<span class="st">"one wrong"</span>, bad)):</span>
+<span id="cb14-33"><a href="#cb14-33" aria-hidden="true" tabindex="-1"></a>        edges <span class="op">=</span> prior <span class="op">+</span> steps <span class="op">+</span> s</span>
+<span id="cb14-34"><a href="#cb14-34" aria-hidden="true" tabindex="-1"></a>        x, _ <span class="op">=</span> solve(edges, n <span class="op">+</span> <span class="dv">2</span>)</span>
+<span id="cb14-35"><a href="#cb14-35" aria-hidden="true" tabindex="-1"></a>        A, b <span class="op">=</span> rows(edges, n <span class="op">+</span> <span class="dv">2</span>)</span>
+<span id="cb14-36"><a href="#cb14-36" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> A <span class="op">@</span> x <span class="op">-</span> b</span>
+<span id="cb14-37"><a href="#cb14-37" aria-hidden="true" tabindex="-1"></a>        worst <span class="op">=</span> np.<span class="bu">abs</span>(r).argmax()</span>
+<span id="cb14-38"><a href="#cb14-38" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: poses </span><span class="sc">{</span>rms((x <span class="op">-</span> truth)[:n])<span class="sc">:.3f}</span><span class="ss"> m,"</span>, end<span class="op">=</span><span class="st">" "</span>)</span>
+<span id="cb14-39"><a href="#cb14-39" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"pose 50 </span><span class="sc">{</span><span class="bu">abs</span>(x[<span class="dv">50</span>] <span class="op">-</span> <span class="dv">50</span>)<span class="sc">:.2f}</span><span class="ss"> m,"</span>, end<span class="op">=</span><span class="st">" "</span>)</span>
+<span id="cb14-40"><a href="#cb14-40" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"cost </span><span class="sc">{</span>r <span class="op">@</span> r<span class="sc">:.0f}</span><span class="ss"> for </span><span class="sc">{</span><span class="bu">len</span>(r) <span class="op">-</span> n <span class="op">-</span> <span class="dv">2</span><span class="sc">}</span><span class="ss"> spare rows"</span>)</span>
+<span id="cb14-41"><a href="#cb14-41" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"largest residual: row </span><span class="sc">{</span>worst<span class="sc">}</span><span class="ss">, </span><span class="sc">{</span><span class="bu">abs</span>(r[worst])<span class="sc">:.0f}</span><span class="ss"> sigma"</span>)</span>
+<span id="cb14-42"><a href="#cb14-42" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"the wrong match:  row </span><span class="sc">{</span>n <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> <span class="dv">50</span><span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb14-43"><a href="#cb14-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-44"><a href="#cb14-44" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> repair(name, s):</span>
+<span id="cb14-45"><a href="#cb14-45" aria-hidden="true" tabindex="-1"></a>        x, removed <span class="op">=</span> careful_solve(prior <span class="op">+</span> steps <span class="op">+</span> s, n <span class="op">+</span> <span class="dv">2</span>)</span>
+<span id="cb14-46"><a href="#cb14-46" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: poses </span><span class="sc">{</span>rms((x <span class="op">-</span> truth)[:n])<span class="sc">:.3f}</span><span class="ss"> m,"</span>, end<span class="op">=</span><span class="st">" "</span>)</span>
+<span id="cb14-47"><a href="#cb14-47" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(removed)<span class="sc">}</span><span class="ss"> removed"</span>)</span>
+<span id="cb14-48"><a href="#cb14-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-49"><a href="#cb14-49" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"with surprising measurements taken out"</span>)</span>
+<span id="cb14-50"><a href="#cb14-50" aria-hidden="true" tabindex="-1"></a>    repair(<span class="st">"all matches right"</span>, sights)</span>
+<span id="cb14-51"><a href="#cb14-51" aria-hidden="true" tabindex="-1"></a>    repair(<span class="st">"one wrong"</span>, bad)</span>
+<span id="cb14-52"><a href="#cb14-52" aria-hidden="true" tabindex="-1"></a>    <span class="co"># from pose 50 on, both landmarks are taken for one another</span></span>
+<span id="cb14-53"><a href="#cb14-53" aria-hidden="true" tabindex="-1"></a>    swap <span class="op">=</span> [(i, <span class="dv">2</span> <span class="op">*</span> n <span class="op">+</span> <span class="dv">1</span> <span class="op">-</span> j, z, s) <span class="cf">for</span> i, j, z, s <span class="kw">in</span> sights[<span class="dv">2</span> <span class="op">*</span> <span class="dv">50</span> :]]</span>
+<span id="cb14-54"><a href="#cb14-54" aria-hidden="true" tabindex="-1"></a>    repair(<span class="st">"matches swapped"</span>, sights[: <span class="dv">2</span> <span class="op">*</span> <span class="dv">50</span>] <span class="op">+</span> swap)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_triangle_by_hand
+ok test_perfect_measurements_give_the_truth
+ok test_steps_alone_grow_with_the_square_root
+ok test_without_prior_one_direction_is_free
+ok test_surprise_by_hand
+ok test_one_lie_is_found
+ok test_no_prior_is_refused
+information matrix, 4 poses then 2 landmarks
+[[10300  -100     0     0  -100  -100]
+ [ -100   400  -100     0  -100  -100]
+ [    0  -100   400  -100  -100  -100]
+ [    0     0  -100   300  -100  -100]
+ [ -100  -100  -100  -100   400     0]
+ [ -100  -100  -100  -100     0   400]]
+pose   steps alone  sqrt(k) rule   solved  from H
+   1       0.101 m       0.100 m  0.067 m 0.069 m
+   4       0.197 m       0.200 m  0.078 m 0.081 m
+  25       0.503 m       0.500 m  0.077 m 0.082 m
+ 100       1.073 m       1.000 m  0.084 m 0.086 m
+eigenvalues of H below 1e-6:
+  with the first pose: 0
+  without the first pose: 1
+all matches right: poses 0.070 m, pose 50 0.02 m, cost 174 for 200 spare rows
+one wrong: poses 1.236 m, pose 50 11.52 m, cost 113451 for 200 spare rows
+largest residual: row 201, 284 sigma
+the wrong match:  row 201
+with surprising measurements taken out
+all matches right: poses 0.070 m, 0 removed
+one wrong: poses 0.071 m, 1 removed
+matches swapped: poses 28.401 m, 51 removed</code></pre>
+</div>
+<p>Read the matrix first. Each step and each sighting adds 100 to two diagonal entries and puts -100 where its two unknowns meet. A zero means that no measurement links the two: pose 0 and pose 2, or the two landmarks. In a long run most entries are zero, and fast solvers live from that (<a href="../13-factor-graphs/index.html" class="quarto-xref"><span>13&nbsp; Factor graphs, pose graphs and incremental smoothing</span></a>).</p>
+<p>The steps alone follow the square root. The solved poses stop getting worse, because each one is tied to the same two landmarks, and these do not move. What remains is the noise of the sightings and the uncertainty of the landmarks themselves. The last column comes from <code>np.linalg.inv(H)</code>, without any simulated run, and agrees with the 200 runs. <code>np.linalg.eigvalsh</code> gives the eigenvalues of a symmetric matrix, and <code>np.cumsum</code> the running sum that is dead reckoning on a line.</p>
+<p>Then comes the lie. At pose 50 the robot sees the landmark at 30 m and takes it for the one at 70 m. That single row wants the pose 40 m further on. The solution gives in by 11.5 m, and the other 28.5 m stay as a residual. The cost shows it at once: it should be near the number of spare rows, measurements minus unknowns, and it is hundreds of times larger. Print that comparison in every solver you write. Here the largest residual also points at the guilty row. <a href="../14-robust-backends/index.html" class="quarto-xref"><span>14&nbsp; Outliers and robust back ends</span></a> deals with maps in which it is not that easy.</p>
+<p>Matching a sighting to its landmark is the front end’s work, and solving is the back end’s. The solver did nothing wrong here.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>Both failures have the same cause: <code>solve</code> accepts whatever it is given. The repair is to ask two questions around it. Before solving, is there anything that fixes the map? After solving, does any measurement contradict all the others?</p>
+<p>For the second question, the plain residual is not enough, because each measurement pulls the solution towards itself. <code>surprise</code> divides by the standard deviation that the residual should have. Try it on the triangle first. By hand, the loop misses by 0.06 m and its three sides together have a variance of 0.06 m², so each side is off by <span class="math inline">\(0.06/\sqrt{0.06} = 0.24\)</span> standard deviations:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_surprise_by_hand():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the triangle misses by 0.06 m, and its three sides together have a</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># variance of 0.04 + 0.01 + 0.01. All three are equally suspect.</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    edges <span class="op">=</span> [(<span class="va">None</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.1</span>), (<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="fl">0.2</span>)]</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    edges <span class="op">+=</span> [(<span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">2</span>, <span class="fl">0.1</span>), (<span class="dv">1</span>, <span class="dv">2</span>, <span class="fl">1.06</span>, <span class="fl">0.1</span>)]</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    _, s <span class="op">=</span> surprise(edges, <span class="dv">3</span>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(s, [np.nan, <span class="op">*</span>[<span class="fl">0.06</span> <span class="op">/</span> <span class="fl">0.06</span><span class="op">**</span><span class="fl">0.5</span>] <span class="op">*</span> <span class="dv">3</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>All three get the same number. One loop tells you that something is wrong, and never which side. The prior gets <code>nan</code>: nothing else says where the line begins, so nobody can check it.</p>
+<p>With more sightings a lie stands out, and it can be taken out:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_one_lie_is_found():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    truth, prior, steps, sights <span class="op">=</span> world(<span class="dv">20</span>, [<span class="dv">5</span>, <span class="dv">30</span>])</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    lie <span class="op">=</span> <span class="dv">7</span>, <span class="dv">20</span>, <span class="fl">23.0</span>, SIGHT  <span class="co"># landmark 1 taken for landmark 0</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    sights[<span class="dv">2</span> <span class="op">*</span> <span class="dv">7</span> <span class="op">+</span> <span class="dv">1</span>] <span class="op">=</span> lie</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    x, removed <span class="op">=</span> careful_solve(prior <span class="op">+</span> steps <span class="op">+</span> sights, <span class="dv">22</span>)</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> removed <span class="op">==</span> [lie]</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(x, truth, atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_no_prior_is_refused():</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    _, _, steps, sights <span class="op">=</span> world(<span class="dv">101</span>, [<span class="dv">30</span>, <span class="dv">70</span>])</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>        surprise(steps <span class="op">+</span> sights, <span class="dv">103</span>)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ValueError</span>:</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">"a map without a place was accepted"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> surprise(edges, n):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""How many standard deviations each measurement lies from what all</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the others say. nan where the others say nothing about it."""</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    A, b <span class="op">=</span> rows(edges, n)</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> A.T <span class="op">@</span> A</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> np.linalg.eigvalsh(H)[<span class="dv">0</span>] <span class="op">&lt;</span> <span class="fl">1e-6</span>:</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">"nothing fixes the map: is there a prior?"</span>)</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.linalg.solve(H, A.T <span class="op">@</span> b)</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the part of each measurement that the others can check, 0 to 1</span></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    free <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> np.<span class="bu">sum</span>(A <span class="op">*</span> np.linalg.solve(H, A.T).T, axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    free[free <span class="op">&lt;</span> <span class="fl">1e-9</span>] <span class="op">=</span> np.nan</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x, np.<span class="bu">abs</span>(A <span class="op">@</span> x <span class="op">-</span> b) <span class="op">/</span> np.sqrt(free)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/00-slam-problem/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/00-slam-problem/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> careful_solve(edges, n, limit<span class="op">=</span><span class="dv">4</span>):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Solve, take out the most surprising measurement, and repeat until</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="co">    none is above the limit. Returns x and the measurements removed."""</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    edges, removed <span class="op">=</span> <span class="bu">list</span>(edges), []</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="va">True</span>:</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>        x, s <span class="op">=</span> surprise(edges, n)</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>        worst <span class="op">=</span> np.nanargmax(s)</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> s[worst] <span class="op">&lt;</span> limit:</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> x, removed</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>        removed.append(edges.pop(worst))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>take out one measurement at a time and solve again. A lie also makes its honest neighbours look bad</li>
+<li>the limit follows from the noise and not from the demo. Four standard deviations are passed by chance about once in 16,000 measurements. In 200 worlds without any lie, two lost a good measurement</li>
+</ul>
+</div>
+</div>
+</div>
+<p>The last three lines of the output above are the result. With one wrong match the error is back at 0.071 m, and without a lie nothing is removed. The price is one more solve per removal.</p>
+<p>In the last line, the robot takes each landmark for the other from pose 50 on. Now the wrong matches support one another. The function removes one step of the odometry and 50 sightings, and returns a map whose second half is 40 m off and in which nothing is surprising any more. A check of this kind finds lies that are rare and unrelated. When it wants to remove a large part of your data, stop and look at the matching. A better front end prevents this case, and <a href="../14-robust-backends/index.html" class="quarto-xref"><span>14&nbsp; Outliers and robust back ends</span></a> has methods that search for a consistent group.</p>
+</section>
+</section>
 <section id="sec-slam-problem-disagree" class="level2">
 <h2 class="anchored" data-anchor-id="sec-slam-problem-disagree">When your numbers disagree</h2>
 <p>A Monte Carlo result that misses its hand calculation has three possible causes: the model behind the hand calculation, the code, or the Monte Carlo estimate itself, which may be too noisy for the bound. The cheapest test that separates them changes only the third: run many more samples on the same data.</p>
 <p>The first smoke run of this lab failed C2 with a ratio of 1.155 against a ±10 % bound. The same 200 frames with 4,000 runs instead of 20 gave 1.009, so neither the model nor the code was at fault; the bound was. Per run, <span class="math inline">\(\|e_k\|^2/(k\sigma_t^2)\)</span> is a chi-square variable with three degrees of freedom, whose variance is 2/3 of its squared mean. Averaging <span class="math inline">\(N\)</span> runs divides that by <span class="math inline">\(N\)</span>, and taking the square root halves the relative spread, so the RMS of <span class="math inline">\(N\)</span> runs has a relative standard deviation of <span class="math inline">\(\sqrt{1/(6N)}\)</span>: 9.1 % for 20 runs, which a ±10 % bound cannot hold, and 2.9 % for 200. The smoke mode had cut the number of runs to save time. It now cuts frames and keeps all 200 runs, and the bound was not moved. The rule to take away: a smoke run may shrink the data, never the sample a checked statistic is computed from.</p>
 <p>The second symptom is one you will meet if you write the simulation yourself: the heading-noise runs stay on the road in the top view, or the error grows without the runs leaving the road. The noise is then applied about the wrong axis. In KITTI’s camera frame <span class="math inline">\(y\)</span> points down and <span class="math inline">\(z\)</span> forward, so a turn is a rotation about <span class="math inline">\(y\)</span>. The vehicle habit of rotating about <span class="math inline">\(z\)</span> turns the car about its own direction of travel, and a rotation about <span class="math inline">\(x\)</span> tilts the route up or down, which no top view shows. The separating test is one bad step per axis, with the error split into its ground plane and vertical parts:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> axis <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.zeros(<span class="dv">3</span>)<span class="op">;</span> w[axis] <span class="op">=</span> np.radians(<span class="fl">1.0</span>)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> T.copy()</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(dT)):</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>        step <span class="op">=</span> dT[k].copy()</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> k <span class="op">==</span> <span class="dv">0</span>:</span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>            step[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> pose.rotvec_to_R(w) <span class="op">@</span> step[:<span class="dv">3</span>, :<span class="dv">3</span>]</span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>        E[k <span class="op">+</span> <span class="dv">1</span>] <span class="op">=</span> E[k] <span class="op">@</span> step</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> E[<span class="dv">120</span>, :<span class="dv">3</span>, <span class="dv">3</span>] <span class="op">-</span> T[<span class="dv">120</span>, :<span class="dv">3</span>, <span class="dv">3</span>]</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"xyz"</span>[axis], <span class="ss">f"ground plane </span><span class="sc">{</span>np<span class="sc">.</span>hypot(d[<span class="dv">0</span>], d[<span class="dv">2</span>])<span class="sc">:.3f}</span><span class="ss"> m, vertical </span><span class="sc">{</span><span class="bu">abs</span>(d[<span class="dv">1</span>])<span class="sc">:.3f}</span><span class="ss"> m"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> axis <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.zeros(<span class="dv">3</span>)<span class="op">;</span> w[axis] <span class="op">=</span> np.radians(<span class="fl">1.0</span>)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> T.copy()</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(dT)):</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>        step <span class="op">=</span> dT[k].copy()</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> k <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>            step[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> pose.rotvec_to_R(w) <span class="op">@</span> step[:<span class="dv">3</span>, :<span class="dv">3</span>]</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>        E[k <span class="op">+</span> <span class="dv">1</span>] <span class="op">=</span> E[k] <span class="op">@</span> step</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> E[<span class="dv">120</span>, :<span class="dv">3</span>, <span class="dv">3</span>] <span class="op">-</span> T[<span class="dv">120</span>, :<span class="dv">3</span>, <span class="dv">3</span>]</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"xyz"</span>[axis], <span class="ss">f"ground plane </span><span class="sc">{</span>np<span class="sc">.</span>hypot(d[<span class="dv">0</span>], d[<span class="dv">2</span>])<span class="sc">:.3f}</span><span class="ss"> m, vertical </span><span class="sc">{</span><span class="bu">abs</span>(d[<span class="dv">1</span>])<span class="sc">:.3f}</span><span class="ss"> m"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <pre class="text"><code>x ground plane 0.068 m, vertical 1.538 m
 y ground plane 1.539 m, vertical 0.000 m
 z ground plane 0.055 m, vertical 0.013 m</code></pre>
@@ -1053,9 +1447,9 @@ z ground plane 0.055 m, vertical 0.013 m</code></pre>
 </div></div></section>
 <section id="lab" class="level2 page-columns page-full">
 <h2 class="anchored" data-anchor-id="lab">Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/00-slam-problem/validate.py <span class="at">--smoke</span>   <span class="co"># 200 frames, a few seconds</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/00-slam-problem/validate.py           <span class="co"># the full sequence, about 30 s</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/00-slam-problem/exercise.py           <span class="co"># your functions, a few seconds</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/00-slam-problem/validate.py <span class="at">--smoke</span>   <span class="co"># 200 frames, a few seconds</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/00-slam-problem/validate.py           <span class="co"># the full sequence, about 30 s</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/00-slam-problem/exercise.py           <span class="co"># your functions, a few seconds</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The script makes three checks, written before its first run: the sequence has 4,541 poses and timestamps, as the devkit’s table of frame ranges states <span class="citation" data-cites="kittidevkit"><a href="../../references.html#ref-kittidevkit" role="doc-biblioref">[85]</a>,<code>readme.txt</code></span>; the translation-noise drift matches <span class="math inline">\(\sqrt{3k}\,\sigma_t\)</span> within 10 %; no simulated trajectory contains a NaN. Status: all checks pass. The first smoke run failed the second check, for the reason given in <a href="#sec-slam-problem-disagree">When your numbers disagree</a>; the change made then is recorded in <code>LEDGER.md</code>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-kittidevkit" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[85] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘<span>KITTI</span> visual odometry / <span>SLAM</span> benchmark development kit’</span>. readme.txt and cpp/evaluate_odometry.cpp in devkit_odometry.zip, cvlibs.net. Available: <a href="https://www.cvlibs.net/datasets/kitti/eval_odometry.php">https://www.cvlibs.net/datasets/kitti/eval_odometry.php</a></div>

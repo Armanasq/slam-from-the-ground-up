@@ -766,10 +766,11 @@ window.Quarto = {
   <li><a href="#sec-certify-certificate" id="toc-sec-certify-certificate" class="nav-link" data-scroll-target="#sec-certify-certificate"><span class="header-section-number">33.5</span> The certificate</a></li>
   <li><a href="#sec-certify-sweep" id="toc-sec-certify-sweep" class="nav-link" data-scroll-target="#sec-certify-sweep"><span class="header-section-number">33.6</span> Newton, the staircase and where tightness ends</a></li>
   <li><a href="#sec-certify-accuracy" id="toc-sec-certify-accuracy" class="nav-link" data-scroll-target="#sec-certify-accuracy"><span class="header-section-number">33.7</span> How accurate is the optimum</a></li>
-  <li><a href="#sec-certify-disagree" id="toc-sec-certify-disagree" class="nav-link" data-scroll-target="#sec-certify-disagree"><span class="header-section-number">33.8</span> When your numbers disagree</a></li>
-  <li><a href="#sec-certify-stops" id="toc-sec-certify-stops" class="nav-link" data-scroll-target="#sec-certify-stops"><span class="header-section-number">33.9</span> Where this stops</a></li>
-  <li><a href="#sec-certify-lab" id="toc-sec-certify-lab" class="nav-link" data-scroll-target="#sec-certify-lab"><span class="header-section-number">33.10</span> Lab</a></li>
-  <li><a href="#sec-certify-exercises" id="toc-sec-certify-exercises" class="nav-link" data-scroll-target="#sec-certify-exercises"><span class="header-section-number">33.11</span> Exercises</a></li>
+  <li><a href="#sec-certify-write" id="toc-sec-certify-write" class="nav-link" data-scroll-target="#sec-certify-write"><span class="header-section-number">33.8</span> Write it yourself</a></li>
+  <li><a href="#sec-certify-disagree" id="toc-sec-certify-disagree" class="nav-link" data-scroll-target="#sec-certify-disagree"><span class="header-section-number">33.9</span> When your numbers disagree</a></li>
+  <li><a href="#sec-certify-stops" id="toc-sec-certify-stops" class="nav-link" data-scroll-target="#sec-certify-stops"><span class="header-section-number">33.10</span> Where this stops</a></li>
+  <li><a href="#sec-certify-lab" id="toc-sec-certify-lab" class="nav-link" data-scroll-target="#sec-certify-lab"><span class="header-section-number">33.11</span> Lab</a></li>
+  <li><a href="#sec-certify-exercises" id="toc-sec-certify-exercises" class="nav-link" data-scroll-target="#sec-certify-exercises"><span class="header-section-number">33.12</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/33-certificates/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/33-certificates/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -811,7 +812,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Checks: open failed checks: H1; findings about a reference: G1; retired by the owner and replaced: K1 by K1r (passes now). Each failure has a test that found its cause, in <code>ledger.md</code> and in <a href="#sec-certify-disagree" class="quarto-xref"><span>Section 33.8</span></a>. The course owner ruled on them on 20 December 2026. G1 is a finding about GTSAM: its chordal initialiser anchors the first rotation softly, which on an inconsistent graph is a different estimator (<a href="#sec-certify-chordal" class="quarto-xref"><span>Section 33.3</span></a>). K1 was retired: the gap of SE-Sync’s rounded estimate on the cube depends on how many loop closures the cube has, which the paper does not specify. Since the noise sampler was corrected on 22 December 2026 K1 lands inside its band, at a setting that is not the paper’s, so it stays retired (<a href="#sec-certify-disagree" class="quarto-xref"><span>Section 33.8</span></a>). Its replacement K1r takes this book’s own cube as the reference and passes on ten new realisations per level. H1 stays open: the maximum-likelihood estimate does not reach the Cramér-Rao bound at intel’s own noise level; it does at a tenth of it (<a href="#sec-certify-accuracy" class="quarto-xref"><span>Section 33.7</span></a>), a limit of the estimator, not of the code.</p>
+<p>Checks: open failed checks: H1; findings about a reference: G1; retired by the owner and replaced: K1 by K1r (passes now). Each failure has a test that found its cause, in <code>ledger.md</code> and in <a href="#sec-certify-disagree" class="quarto-xref"><span>Section 33.9</span></a>. The course owner ruled on them on 20 December 2026. G1 is a finding about GTSAM: its chordal initialiser anchors the first rotation softly, which on an inconsistent graph is a different estimator (<a href="#sec-certify-chordal" class="quarto-xref"><span>Section 33.3</span></a>). K1 was retired: the gap of SE-Sync’s rounded estimate on the cube depends on how many loop closures the cube has, which the paper does not specify. Since the noise sampler was corrected on 22 December 2026 K1 lands inside its band, at a setting that is not the paper’s, so it stays retired (<a href="#sec-certify-disagree" class="quarto-xref"><span>Section 33.9</span></a>). Its replacement K1r takes this book’s own cube as the reference and passes on ten new realisations per level. H1 stays open: the maximum-likelihood estimate does not reach the Cramér-Rao bound at intel’s own noise level; it does at a tenth of it (<a href="#sec-certify-accuracy" class="quarto-xref"><span>Section 33.7</span></a>), a limit of the estimator, not of the code.</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -977,110 +978,110 @@ Table&nbsp;33.1: Three starts on four benchmarks, SE-Sync’s objective <a href=
 <tr class="odd">
 <td>intel</td>
 <td>odometry</td>
-<td style="text-align: right;"><p>878.9</p></td>
-<td style="text-align: right;"><p>52.34823</p></td>
-<td style="text-align: right;"><p>21</p></td>
-<td style="text-align: right;"><p>-1.6e-13</p></td>
-<td><p>yes</p></td>
+<td style="text-align: right;">878.9</td>
+<td style="text-align: right;">52.34823</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">-1.6e-13</td>
+<td>yes</td>
 </tr>
 <tr class="even">
 <td></td>
 <td>chordal</td>
-<td style="text-align: right;"><p>53.39</p></td>
-<td style="text-align: right;"><p>52.34823</p></td>
-<td style="text-align: right;"><p>16</p></td>
-<td style="text-align: right;"><p>-4.2e-13</p></td>
-<td><p>yes</p></td>
+<td style="text-align: right;">53.39</td>
+<td style="text-align: right;">52.34823</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">-4.2e-13</td>
+<td>yes</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td>random</td>
-<td style="text-align: right;"><p>1.594e+06</p></td>
-<td style="text-align: right;"><p>26202.48</p></td>
-<td style="text-align: right;"><p>300+</p></td>
-<td style="text-align: right;"><p>-1.4e+02</p></td>
-<td><p>no</p></td>
+<td style="text-align: right;">1.594e+06</td>
+<td style="text-align: right;">26202.48</td>
+<td style="text-align: right;">300+</td>
+<td style="text-align: right;">-1.4e+02</td>
+<td>no</td>
 </tr>
 <tr class="even">
 <td>manhattan</td>
 <td>odometry</td>
-<td style="text-align: right;"><p>8.122e+05</p></td>
-<td style="text-align: right;"><p>6431.391</p></td>
-<td style="text-align: right;"><p>22</p></td>
-<td style="text-align: right;"><p>2.7e-13</p></td>
-<td><p>yes</p></td>
+<td style="text-align: right;">8.122e+05</td>
+<td style="text-align: right;">6431.391</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">2.7e-13</td>
+<td>yes</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td>chordal</td>
-<td style="text-align: right;"><p>6438</p></td>
-<td style="text-align: right;"><p>6431.391</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>-1.4e-12</p></td>
-<td><p>yes</p></td>
+<td style="text-align: right;">6438</td>
+<td style="text-align: right;">6431.391</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">-1.4e-12</td>
+<td>yes</td>
 </tr>
 <tr class="even">
 <td></td>
 <td>random</td>
-<td style="text-align: right;"><p>1.375e+08</p></td>
-<td style="text-align: right;"><p>721844.8</p></td>
-<td style="text-align: right;"><p>300+</p></td>
-<td style="text-align: right;"><p>-7.9e+03</p></td>
-<td><p>no</p></td>
+<td style="text-align: right;">1.375e+08</td>
+<td style="text-align: right;">721844.8</td>
+<td style="text-align: right;">300+</td>
+<td style="text-align: right;">-7.9e+03</td>
+<td>no</td>
 </tr>
 <tr class="odd">
 <td>sphere2500</td>
 <td>odometry</td>
-<td style="text-align: right;"><p>1.294e+05</p></td>
-<td style="text-align: right;"><p>1687.006</p></td>
-<td style="text-align: right;"><p>43</p></td>
-<td style="text-align: right;"><p>5.8e-13</p></td>
-<td><p>yes</p></td>
+<td style="text-align: right;">1.294e+05</td>
+<td style="text-align: right;">1687.006</td>
+<td style="text-align: right;">43</td>
+<td style="text-align: right;">5.8e-13</td>
+<td>yes</td>
 </tr>
 <tr class="even">
 <td></td>
 <td>chordal</td>
-<td style="text-align: right;"><p>1971</p></td>
-<td style="text-align: right;"><p>1687.006</p></td>
-<td style="text-align: right;"><p>22</p></td>
-<td style="text-align: right;"><p>2.4e-13</p></td>
-<td><p>yes</p></td>
+<td style="text-align: right;">1971</td>
+<td style="text-align: right;">1687.006</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">2.4e-13</td>
+<td>yes</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td>random</td>
-<td style="text-align: right;"><p>3.315e+06</p></td>
-<td style="text-align: right;"><p>16246.03</p></td>
-<td style="text-align: right;"><p>300+</p></td>
-<td style="text-align: right;"><p>-9.9e+01</p></td>
-<td><p>no</p></td>
+<td style="text-align: right;">3.315e+06</td>
+<td style="text-align: right;">16246.03</td>
+<td style="text-align: right;">300+</td>
+<td style="text-align: right;">-9.9e+01</td>
+<td>no</td>
 </tr>
 <tr class="even">
 <td>parking-garage</td>
 <td>odometry</td>
-<td style="text-align: right;"><p>22.97</p></td>
-<td style="text-align: right;"><p>1.262524</p></td>
-<td style="text-align: right;"><p>28</p></td>
-<td style="text-align: right;"><p>-6.6e-13</p></td>
-<td><p>yes</p></td>
+<td style="text-align: right;">22.97</td>
+<td style="text-align: right;">1.262524</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">-6.6e-13</td>
+<td>yes</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td>chordal</td>
-<td style="text-align: right;"><p>1.415</p></td>
-<td style="text-align: right;"><p>1.262524</p></td>
-<td style="text-align: right;"><p>27</p></td>
-<td style="text-align: right;"><p>-3.5e-14</p></td>
-<td><p>yes</p></td>
+<td style="text-align: right;">1.415</td>
+<td style="text-align: right;">1.262524</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">-3.5e-14</td>
+<td>yes</td>
 </tr>
 <tr class="even">
 <td></td>
 <td>random</td>
-<td style="text-align: right;"><p>1.287e+05</p></td>
-<td style="text-align: right;"><p>316.479</p></td>
-<td style="text-align: right;"><p>300+</p></td>
-<td style="text-align: right;"><p>-1.2e+00</p></td>
-<td><p>no</p></td>
+<td style="text-align: right;">1.287e+05</td>
+<td style="text-align: right;">316.479</td>
+<td style="text-align: right;">300+</td>
+<td style="text-align: right;">-1.2e+00</td>
+<td>no</td>
 </tr>
 </tbody>
 </table>
@@ -1332,99 +1333,99 @@ p^\star_{\mathrm{SDP}}\)</span> for the rounded estimate as SE-Sync reports it, 
 </thead>
 <tbody>
 <tr class="odd">
-<td style="text-align: right;"><p>4.0</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>0.0e+00</p></td>
-<td style="text-align: right;"><p>0.0e+00</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;">4.0</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0.0e+00</td>
+<td style="text-align: right;">0.0e+00</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
-<td style="text-align: right;"><p>8.1</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>0.0e+00</p></td>
-<td style="text-align: right;"><p>0.0e+00</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;">8.1</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0.0e+00</td>
+<td style="text-align: right;">0.0e+00</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="odd">
-<td style="text-align: right;"><p>10.0</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>0.0e+00</p></td>
-<td style="text-align: right;"><p>0.0e+00</p></td>
-<td style="text-align: right;"><p>7</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;">10.0</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0.0e+00</td>
+<td style="text-align: right;">0.0e+00</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
-<td style="text-align: right;"><p>12.0</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>0.0e+00</p></td>
-<td style="text-align: right;"><p>0.0e+00</p></td>
-<td style="text-align: right;"><p>3</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;">12.0</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0.0e+00</td>
+<td style="text-align: right;">0.0e+00</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="odd">
-<td style="text-align: right;"><p>14.1</p></td>
-<td style="text-align: right;"><p>8</p></td>
-<td style="text-align: right;"><p>8</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>2.0e-04</p></td>
-<td style="text-align: right;"><p>5.6e-05</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;">14.1</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2.0e-04</td>
+<td style="text-align: right;">5.6e-05</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
-<td style="text-align: right;"><p>16.1</p></td>
-<td style="text-align: right;"><p>6</p></td>
-<td style="text-align: right;"><p>6</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>6.3e-04</p></td>
-<td style="text-align: right;"><p>2.3e-04</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>10</p></td>
-<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;">16.1</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">6.3e-04</td>
+<td style="text-align: right;">2.3e-04</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="odd">
-<td style="text-align: right;"><p>18.3</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>2</p></td>
-<td style="text-align: right;"><p>6.4e-03</p></td>
-<td style="text-align: right;"><p>1.7e-03</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>8</p></td>
-<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;">18.3</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">6.4e-03</td>
+<td style="text-align: right;">1.7e-03</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
-<td style="text-align: right;"><p>20.3</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>1</p></td>
-<td style="text-align: right;"><p>1.1e-02</p></td>
-<td style="text-align: right;"><p>2.9e-03</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>9</p></td>
-<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;">20.3</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1.1e-02</td>
+<td style="text-align: right;">2.9e-03</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">0</td>
 </tr>
 </tbody>
 </table>
 </div>
 </figure>
 </div>
-<p>Up to 12 degrees the relaxation is tight in every realisation (10 of 10 at 12 degrees). At 14 degrees it is tight in 8, at 16 in 6, and at 18 in 0; there the staircase climbs, to rank 6 at most, before the certificate passes (K2). SE-Sync reports exactness up to about 15 degrees on its cube <span class="citation" data-cites="rosen2019sesync"><a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">[170]</a>, pdf pp.&nbsp;20 to 21</span>. Above the threshold the rounded estimate degrades: its mean gap at 20 degrees is 1.1e-02. That is close to SE-Sync’s published curve, and <a href="#sec-certify-disagree" class="quarto-xref"><span>Section 33.8</span></a> explains why it is not evidence that the two experiments are the same. The curve is a property of this cube, not of the ten realisations drawn: ten new ones per level give a mean gap of 1.9e-02 at 20 degrees, and no level differs from the first ten by an exact permutation test (smallest p 0.26, against 0.0013 for eight levels; K1r). Refined by Newton, the same estimate is within 2.9e-03 of the bound on average.</p>
+<p>Up to 12 degrees the relaxation is tight in every realisation (10 of 10 at 12 degrees). At 14 degrees it is tight in 8, at 16 in 6, and at 18 in 0; there the staircase climbs, to rank 6 at most, before the certificate passes (K2). SE-Sync reports exactness up to about 15 degrees on its cube <span class="citation" data-cites="rosen2019sesync"><a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">[170]</a>, pdf pp.&nbsp;20 to 21</span>. Above the threshold the rounded estimate degrades: its mean gap at 20 degrees is 1.1e-02. That is close to SE-Sync’s published curve, and <a href="#sec-certify-disagree" class="quarto-xref"><span>Section 33.9</span></a> explains why it is not evidence that the two experiments are the same. The curve is a property of this cube, not of the ten realisations drawn: ten new ones per level give a mean gap of 1.9e-02 at 20 degrees, and no level differs from the first ten by an exact permutation test (smallest p 0.26, against 0.0013 for eight levels; K1r). Refined by Newton, the same estimate is within 2.9e-03 of the bound on average.</p>
 <div class="no-row-height column-margin column-container"></div><p>The starts separate as the noise grows. Random rotations never reach the best answer. Odometry reaches it in 10 of 10 at 8 degrees and 0 at 20; the chordal start in 10 and 9. The chordal start also needs fewer LM iterations: a median of 69 against 132 at 8 degrees.</p>
 <p>At 18 degrees the chordal start, after LM and Newton, ends at <span class="math inline">\(F\)</span> = 1108.7, with a gradient that is zero to rounding. The best rank-3 answer for the same graph costs 1086.7, so this one is 2.0 % worse. The number itself says nothing: the best answers of the realisations at the same noise level range from 927 to 1197, and the wrong one sits among them. Correct answers to different graphs from the same model differ by more than this one is wrong. The certificate rejects it with <span class="math inline">\(\lambda_{\min}\)</span> = -0.74. The same table shows the certificate’s limit: above the tightness threshold it fails at every chordal answer, the right ones included (0 of 10 certified at 20 degrees), because no rank-3 answer can match the relaxation’s bound there. Then the certificate says “not proven”, and the staircase’s bound says by how much at most.</p>
 </section>
@@ -1447,8 +1448,495 @@ Figure&nbsp;33.3: The Cramér-Rao bound on intel, pose 0 held. Left: position σ
 <p>The Monte Carlo check uses SE-Sync’s generative model: the certified intel optimum is taken as the truth, and 200 graphs are drawn with Langevin rotation noise and Gaussian translation noise at intel’s own weights (median 3.32 degrees and 8.5 cm per edge), each solved by Newton from the truth. At the pose farthest from pose 0 (pose 780, 25.5 m away), the bound gives σ = 593.1 cm in position and 16.07 degrees in heading; the Monte Carlo optima scatter by 608.7 cm and 16.98 degrees. The size is right. The shape is not: the mean normalised error squared per degree of freedom is 1.82, outside the 99 % band [0.86, 1.15] of an efficient estimator (H1 fails). A heading error of that size swings the position along an arc, and the bound, a linearisation, describes the spread with an ellipse. Two tests decide between a wrong harness and a real effect (<code>ledger.md</code>). The draws with the largest errors are all certified global optima, so they are not wrong local minima. And with the noise σ divided by 10, the same Monte Carlo gives 1.07, inside the band (H1b, post hoc). The Handbook promises the bound only asymptotically, as the number of measurements grows <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf pp.&nbsp;190 to 191</span>, so a miss at intel’s real noise does not contradict it. H1b tests the small-noise limit, not that one: the graph and its number of measurements stay fixed. Over all poses jointly the normalised error is 1.042 per degree of freedom, close to one because most poses are near pose 0 or close to a loop closure.</p>
 <div class="no-row-height column-margin column-container"></div><p>Knowing the rotations would shrink the farthest pose’s position σ to 68.2 cm: most of the position uncertainty on intel comes from the headings, the same unknowns that make the cost non-convex.</p>
 </section>
-<section id="sec-certify-disagree" class="level2 page-columns page-full" data-number="33.8">
-<h2 data-number="33.8" class="anchored" data-anchor-id="sec-certify-disagree"><span class="header-section-number">33.8</span> When your numbers disagree</h2>
+<section id="sec-certify-write" class="level2 page-columns page-full" data-number="33.8">
+<h2 data-number="33.8" class="anchored" data-anchor-id="sec-certify-write"><span class="header-section-number">33.8</span> Write it yourself</h2>
+<p>You write rotation averaging with a proof attached: a start that needs no guess, a solver, the certificate, and the lift that tells a bad answer from a relaxation that is not tight. There are no translations, so <span class="math inline">\(\tilde Q\)</span> in <a href="#eq-certify-t" class="quarto-xref">Equation&nbsp;<span>33.3</span></a> is the matrix you build from the edges, and it is small enough to be dense. The code takes <code>d</code> from its input, so the triangle of <a href="#sec-certify-hand" class="quarto-xref"><span>Section 33.3.1</span></a> and rotations in space use the same functions.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 33 from scratch: rotation averaging, a certificate that says</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">whether the answer is the best one, and the lift that says what a failed</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co">certificate means. Run it: python scratch.py"""</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>PROVEN <span class="op">=</span> <span class="fl">1e-5</span>  <span class="co"># a gap this small is rounding, for costs near 10</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-the-cost-as-one-matrix" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-the-cost-as-one-matrix">Step 1: the cost as one matrix</h3>
+<p>Rotations live in an array <code>(n, d, d)</code>. The mathematics wants them side by side in a <code>(d, n d)</code> matrix. Write the two conversions <code>row</code> and <code>stack</code> first, then <code>data_matrix(I, J, Z, n)</code> and <code>cost</code>. The test adds the residuals of the edges one by one, as in <a href="#eq-certify-problem" class="quarto-xref">Equation&nbsp;<span>33.1</span></a> without the translations, at rotations that have nothing to do with the data:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_cost_is_the_sum_over_edges():</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    _, I, J, Z <span class="op">=</span> random_graph(<span class="dv">6</span>, <span class="dv">4</span>, <span class="fl">0.5</span>, rng)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> nearest(rng.normal(size<span class="op">=</span>(<span class="dv">6</span>, <span class="dv">3</span>, <span class="dv">3</span>)), <span class="va">True</span>)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    F <span class="op">=</span> <span class="bu">sum</span>(np.<span class="bu">sum</span>((R[j] <span class="op">-</span> R[i] <span class="op">@</span> z) <span class="op">**</span> <span class="dv">2</span>) <span class="cf">for</span> i, j, z <span class="kw">in</span> <span class="bu">zip</span>(I, J, Z))</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(cost(data_matrix(I, J, Z, <span class="dv">6</span>), R), F)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> data_matrix(I, J, Z, n):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Q with sum |R_j - R_i Z_ij|^2 = tr(R Q R'), R = [R_0 .. R_n-1]."""</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> Z.shape[<span class="dv">1</span>]</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> np.zeros((n, n, d, d))</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, j, z <span class="kw">in</span> <span class="bu">zip</span>(I, J, Z):</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>        Q[i, i] <span class="op">+=</span> np.eye(d)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>        Q[j, j] <span class="op">+=</span> np.eye(d)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>        Q[i, j] <span class="op">-=</span> z</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>        Q[j, i] <span class="op">-=</span> z.T</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Q.swapaxes(<span class="dv">1</span>, <span class="dv">2</span>).reshape(n <span class="op">*</span> d, n <span class="op">*</span> d)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> row(R):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n, r, d) blocks side by side, (r, n d)."""</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R.swapaxes(<span class="dv">0</span>, <span class="dv">1</span>).reshape(R.shape[<span class="dv">1</span>], <span class="op">-</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> stack(Y, d):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The inverse of row."""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Y.reshape(<span class="bu">len</span>(Y), <span class="op">-</span><span class="dv">1</span>, d).swapaxes(<span class="dv">0</span>, <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cost(Q, R):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.<span class="bu">sum</span>(row(R) <span class="op">@</span> Q <span class="op">*</span> row(R))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>the test must use random rotations. At the true ones a wrong <code>Q</code> can still give a cost near zero</li>
+<li><code>z</code> stands at block <code>(i, j)</code> and <code>z.T</code> at <code>(j, i)</code>. The swapped version is also a symmetric matrix, and it solves the problem with every measurement inverted</li>
+<li><code>Y.reshape(-1, r, d)</code> without the <code>swapaxes</code> has the right shape and the wrong numbers. All later tests see it</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-project-and-start" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-project-and-start">Step 2: project and start</h3>
+<p>Write <code>nearest(A, proper)</code>, <a href="#eq-certify-project" class="quarto-xref">Equation&nbsp;<span>33.5</span></a>, and <code>chordal(Q, d)</code>, <a href="#eq-certify-chordal" class="quarto-xref">Equation&nbsp;<span>33.4</span></a>. The first test is about reflections, the second is the triangle, whose chordal headings and excess cost you have from <a href="#sec-certify-hand" class="quarto-xref"><span>Section 33.3.1</span></a>. It also calls <code>judge</code> from step 4.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_nearest_rotation():</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.diag([<span class="fl">3.0</span>, <span class="dv">2</span>, <span class="op">-</span><span class="dv">1</span>])[<span class="va">None</span>]  <span class="co"># a reflection: the identity is best</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(nearest(A, <span class="va">True</span>)[<span class="dv">0</span>], np.eye(<span class="dv">3</span>), atol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(nearest(A, <span class="va">False</span>)[<span class="dv">0</span>], np.diag([<span class="dv">1</span>, <span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>]))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> triangle():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Three rotations, each measured 130 degrees from the one before."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> data_matrix(<span class="op">*</span>ring(<span class="dv">3</span>), turn(np.radians([<span class="dv">130</span>, <span class="dv">130</span>, <span class="dv">130</span>])), <span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_chordal_by_hand():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> triangle()</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> chordal(Q, <span class="dv">2</span>)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.degrees(np.arctan2(R[:, <span class="dv">1</span>, <span class="dv">0</span>], R[:, <span class="dv">0</span>, <span class="dv">0</span>])) <span class="op">%</span> <span class="dv">360</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(a, [<span class="dv">0</span>, <span class="fl">120.10391</span>, <span class="fl">239.89609</span>], atol<span class="op">=</span><span class="fl">1e-5</span>)</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    F, _, gap <span class="op">=</span> judge(Q, R)</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    best <span class="op">=</span> <span class="dv">12</span> <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> np.cos(np.radians(<span class="dv">10</span>)))</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="dv">0</span> <span class="op">&lt;</span> F <span class="op">-</span> best <span class="op">&lt;</span> gap <span class="op">&lt;</span> <span class="fl">4e-5</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> nearest(A, proper):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The nearest matrices with orthonormal columns to A (n, r, d), and</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co">    if proper the nearest rotations, whose determinant is +1."""</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    U, _, V <span class="op">=</span> np.linalg.svd(A, full_matrices<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> proper:</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>        U[:, :, <span class="op">-</span><span class="dv">1</span>] <span class="op">*=</span> np.linalg.det(U <span class="op">@</span> V)[:, <span class="va">None</span>]</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> U <span class="op">@</span> V</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> chordal(Q, d):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Drop "is a rotation", hold R_0 = I, solve, and project."""</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.linalg.solve(Q[d:, d:], <span class="op">-</span>Q[d:, :d])</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> nearest(stack(np.c_[np.eye(d), X.T], d), <span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>We first had no test for the determinant, removed that line, and everything passed. On our graphs the relaxed blocks are close to rotations. With 45° of noise per axis, 12 of 300 blocks came out as reflections.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-a-solver-without-derivatives" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-a-solver-without-derivatives">Step 3: a solver without derivatives</h3>
+<p>The cost is <span class="math inline">\(\operatorname{tr}(R\tilde Q R^\top)\)</span>, and every <span class="math inline">\(R\)</span> has the same length. So minimising it is the same as maximising <span class="math inline">\(\operatorname{tr}(R A R^\top)\)</span> with <span class="math inline">\(A = \lambda_{\max} I - \tilde Q\)</span>. <span class="math inline">\(A\)</span> has no negative eigenvalue, which makes that function convex, and a convex function lies above its tangent. Take the rotations that maximise the tangent, <code>nearest(R A)</code>, and the cost cannot rise. That is the whole solver.</p>
+<p>The judge is <code>least_squares</code> from scipy, on rotation vectors:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> spin(v):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Rotation vectors (n, 3) to (n, 3, 3) rotations."""</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.linalg.norm(v, axis<span class="op">=</span><span class="dv">1</span>)[:, <span class="va">None</span>, <span class="va">None</span>]</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> np.cross(np.eye(<span class="dv">3</span>), v[:, <span class="va">None</span>] <span class="op">/</span> a)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.eye(<span class="dv">3</span>) <span class="op">+</span> np.sin(a) <span class="op">*</span> K <span class="op">+</span> (<span class="dv">1</span> <span class="op">-</span> np.cos(a)) <span class="op">*</span> K <span class="op">@</span> K</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_descend_against_scipy():</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> scipy.optimize <span class="im">import</span> least_squares</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    T, I, J, Z <span class="op">=</span> random_graph(<span class="dv">8</span>, <span class="dv">8</span>, <span class="fl">0.3</span>, np.random.default_rng(<span class="dv">1</span>))</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> residuals(v):</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> T <span class="op">@</span> spin(v.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>))</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> (R[J] <span class="op">-</span> R[I] <span class="op">@</span> Z).ravel()</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> least_squares(residuals, np.full(<span class="dv">24</span>, <span class="fl">1e-3</span>), xtol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> data_matrix(I, J, Z, <span class="dv">8</span>)</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>    F, _, gap <span class="op">=</span> judge(Q, descend(Q, chordal(Q, <span class="dv">3</span>)))</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(F, <span class="dv">2</span> <span class="op">*</span> ref.cost, rtol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(gap) <span class="op">&lt;</span> <span class="fl">1e-7</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> descend(Q, R, iters<span class="op">=</span><span class="dv">100000</span>, tol<span class="op">=</span><span class="fl">1e-10</span>):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Go downhill from R until it stands still. Blocks (n, r, d) with</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co">    r &gt; d are allowed: they are the relaxed problem of rank r."""</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    n, r, d <span class="op">=</span> R.shape</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># no negative eigenvalue: then no step can raise the cost</span></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.linalg.eigvalsh(Q)[<span class="op">-</span><span class="dv">1</span>] <span class="op">*</span> np.eye(<span class="bu">len</span>(Q)) <span class="op">-</span> Q</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>        new <span class="op">=</span> nearest(stack(row(R) <span class="op">@</span> A, d), r <span class="op">==</span> d)</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>        done <span class="op">=</span> np.<span class="bu">abs</span>(new <span class="op">-</span> R).<span class="bu">max</span>() <span class="op">&lt;</span> tol</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> new</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> done:</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>With <span class="math inline">\(-\tilde Q\)</span> alone, without the shift, the cost of the graph in the test climbs from 5.6 to over 100. The solver is slow near the noise level where tightness ends. We first stopped it at 20,000 steps, and two of 80 graphs then failed a proof that they pass with more. <a href="#sec-certify-sweep" class="quarto-xref"><span>Section 33.6</span></a> has the fast method.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-the-certificate" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-the-certificate">Step 4: the certificate</h3>
+<p>Write <code>certificate(Q, R)</code>, <a href="#eq-certify-S" class="quarto-xref">Equation&nbsp;<span>33.8</span></a>, and <code>judge(Q, R)</code>, which returns the cost, the size of the gradient <span class="math inline">\(R\tilde S\)</span> and the bound of <a href="#eq-certify-gap" class="quarto-xref">Equation&nbsp;<span>33.9</span></a>. There are two answers to test with. The eigenvalues at the optimum of the triangle are in <a href="#sec-certify-certificate" class="quarto-xref"><span>Section 33.5</span></a>. The second one is a ring of twelve rotations with perfect measurements, all zero, and an answer that makes one full turn on the way round. Each edge is wrong by 30°. By symmetry nothing pulls it to either side, so its gradient is zero:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> turn(a):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Angles (n,) to (n, 2, 2) rotations."""</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(a), np.sin(a)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.stack([np.stack([c, <span class="op">-</span>s], <span class="op">-</span><span class="dv">1</span>), np.stack([s, c], <span class="op">-</span><span class="dv">1</span>)], <span class="op">-</span><span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ring(n):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.arange(n), (np.arange(n) <span class="op">+</span> <span class="dv">1</span>) <span class="op">%</span> n</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_certificate_by_hand():</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> triangle()</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> descend(Q, chordal(Q, <span class="dv">2</span>))</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.linalg.eigvalsh(certificate(Q, R))</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    k <span class="op">=</span> <span class="dv">2</span> <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> np.cos(np.radians([<span class="dv">10</span>, <span class="dv">130</span>, <span class="dv">250</span>]))</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(s, np.sort([<span class="op">*</span>k, <span class="op">*</span>k]) <span class="op">-</span> k[<span class="dv">0</span>], atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_wound_ring():</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># perfect measurements, but the answer makes one extra turn</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> data_matrix(<span class="op">*</span>ring(<span class="dv">12</span>), turn(np.zeros(<span class="dv">12</span>)), <span class="dv">12</span>)</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    F, gradient, gap <span class="op">=</span> judge(Q, turn(<span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">*</span> np.arange(<span class="dv">12</span>) <span class="op">/</span> <span class="dv">12</span>))</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> gradient <span class="op">&lt;</span> <span class="fl">1e-12</span></span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(F, <span class="dv">48</span> <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> np.cos(np.pi <span class="op">/</span> <span class="dv">6</span>)))</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(gap, <span class="dv">24</span> <span class="op">*</span> (<span class="dv">2</span> <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> np.cos(np.pi <span class="op">/</span> <span class="dv">6</span>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> certificate(Q, R):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""S = Q - Diag(L_i). S &gt;= 0 proves that R is the global minimum."""</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    n, _, d <span class="op">=</span> R.shape</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    L <span class="op">=</span> R.swapaxes(<span class="dv">1</span>, <span class="dv">2</span>) <span class="op">@</span> stack(row(R) <span class="op">@</span> Q, d)</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> Q.copy()</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(n):</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>        S[d <span class="op">*</span> i : d <span class="op">*</span> i <span class="op">+</span> d, d <span class="op">*</span> i : d <span class="op">*</span> i <span class="op">+</span> d] <span class="op">-=</span> (L[i] <span class="op">+</span> L[i].T) <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> S</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> judge(Q, R):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Cost, size of the gradient, and how far below this cost the global</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co">    minimum can be: zero, up to rounding, is a proof."""</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> certificate(Q, R)</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    gap <span class="op">=</span> <span class="op">-</span>np.linalg.eigvalsh(S)[<span class="dv">0</span>] <span class="op">*</span> <span class="bu">len</span>(Q)</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> cost(Q, R), np.linalg.norm(row(R) <span class="op">@</span> S), gap</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Take the symmetric part of the multiplier. At a critical point <code>L[i]</code> is symmetric already, so only the test at the chordal start, which is not a critical point, sees the difference.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-when-the-proof-fails" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-when-the-proof-fails">Step 5: when the proof fails</h3>
+<p>A failed certificate has two meanings, and <code>lift</code> separates them. Give every block <code>extra</code> more rows, disturb it a little, and go downhill again. With more rows a wrong minimum usually has a way out. If the result has rank 3 the relaxation was tight, and if not, no rotations can reach its cost.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lift(Q, R, extra, rng):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The relaxed minimum, reached from R with `extra` more rows."""</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>    n, r, d <span class="op">=</span> R.shape</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> np.concatenate([R, np.zeros((n, extra, d))], <span class="dv">1</span>)</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> descend(Q, nearest(R <span class="op">+</span> <span class="fl">1e-3</span> <span class="op">*</span> rng.normal(size<span class="op">=</span>R.shape), <span class="va">False</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>One extra row is not enough. From the ring with one turn it stopped at half the cost, and with two rows it went down to zero.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-6-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-break-it">Step 6: break it</h3>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> random_graph(n, m, sigma, rng):</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""n random rotations in space, a ring of edges and m more, measured</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="co">    with rotation noise of sigma radians per axis."""</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> nearest(rng.normal(size<span class="op">=</span>(n, <span class="dv">3</span>, <span class="dv">3</span>)), <span class="va">True</span>)</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    more <span class="op">=</span> np.array([rng.choice(n, <span class="dv">2</span>, replace<span class="op">=</span><span class="va">False</span>) <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(m)])</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    I, J <span class="op">=</span> np.r_[ring(n)[<span class="dv">0</span>], more[:, <span class="dv">0</span>]], np.r_[ring(n)[<span class="dv">1</span>], more[:, <span class="dv">1</span>]]</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>    noise <span class="op">=</span> spin(sigma <span class="op">*</span> rng.normal(size<span class="op">=</span>(<span class="bu">len</span>(I), <span class="dv">3</span>)))</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R, I, J, R[I].swapaxes(<span class="dv">1</span>, <span class="dv">2</span>) <span class="op">@</span> R[J] <span class="op">@</span> noise</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>First start a hundred solvers at random on the perfect ring. Then raise the noise on random graphs, and compare the chordal start with a random one. Predict how many of the hundred will be wrong, although the data are perfect.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    n, rng <span class="op">=</span> <span class="dv">12</span>, np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> data_matrix(<span class="op">*</span>ring(n), turn(np.zeros(n)), n)</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    angles <span class="op">=</span> [rng.uniform(<span class="op">-</span>np.pi, np.pi, n) <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">100</span>)]</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    found <span class="op">=</span> [descend(Q, turn(a)) <span class="cf">for</span> a <span class="kw">in</span> angles]</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    ends <span class="op">=</span> np.array([judge(Q, R) <span class="cf">for</span> R <span class="kw">in</span> found])</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"perfect ring, 100 random starts"</span>)</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> F <span class="kw">in</span> np.unique(ends[:, <span class="dv">0</span>].<span class="bu">round</span>(<span class="dv">6</span>)):</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> ends[np.isclose(ends[:, <span class="dv">0</span>], F, atol<span class="op">=</span><span class="fl">1e-5</span>)]</span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(e)<span class="sc">:3d}</span><span class="ss"> end at cost </span><span class="sc">{</span>F<span class="sc">:.3f}</span><span class="ss">, gradient below 1e-8:"</span>,</span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>np<span class="sc">.</span><span class="bu">all</span>(e[:, <span class="dv">1</span>] <span class="op">&lt;</span> <span class="fl">1e-8</span>)<span class="sc">}</span><span class="ss">, gap at most </span><span class="sc">{</span>e[:, <span class="dv">2</span>]<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a>    wrong <span class="op">=</span> [R <span class="cf">for</span> R <span class="kw">in</span> found <span class="cf">if</span> judge(Q, R)[<span class="dv">2</span>] <span class="op">&gt;</span> PROVEN]</span>
+<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a>    again <span class="op">=</span> [land(Q, lift(Q, R, <span class="dv">4</span>, rng)) <span class="cf">for</span> R <span class="kw">in</span> wrong]</span>
+<span id="cb32-14"><a href="#cb32-14" aria-hidden="true" tabindex="-1"></a>    good <span class="op">=</span> <span class="bu">sum</span>(judge(Q, R)[<span class="dv">2</span>] <span class="op">&lt;</span> PROVEN <span class="cf">for</span> R <span class="kw">in</span> again)</span>
+<span id="cb32-15"><a href="#cb32-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"lifted and landed: </span><span class="sc">{</span>good<span class="sc">}</span><span class="ss"> of the </span><span class="sc">{</span><span class="bu">len</span>(wrong)<span class="sc">}</span><span class="ss"> proven optimal"</span>)</span>
+<span id="cb32-16"><a href="#cb32-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"10 graphs  proven optimal     mean cost           mean  relaxed"</span>)</span>
+<span id="cb32-17"><a href="#cb32-17" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"per axis  chordal random  chordal  landed relaxed   gap  rank 3"</span>)</span>
+<span id="cb32-18"><a href="#cb32-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> deg <span class="kw">in</span> [<span class="dv">15</span>, <span class="dv">35</span>, <span class="dv">45</span>]:</span>
+<span id="cb32-19"><a href="#cb32-19" aria-hidden="true" tabindex="-1"></a>        rows <span class="op">=</span> []</span>
+<span id="cb32-20"><a href="#cb32-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">10</span>):</span>
+<span id="cb32-21"><a href="#cb32-21" aria-hidden="true" tabindex="-1"></a>            rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb32-22"><a href="#cb32-22" aria-hidden="true" tabindex="-1"></a>            _, <span class="op">*</span>edges <span class="op">=</span> random_graph(<span class="dv">15</span>, <span class="dv">15</span>, np.radians(deg), rng)</span>
+<span id="cb32-23"><a href="#cb32-23" aria-hidden="true" tabindex="-1"></a>            Q <span class="op">=</span> data_matrix(<span class="op">*</span>edges, <span class="dv">15</span>)</span>
+<span id="cb32-24"><a href="#cb32-24" aria-hidden="true" tabindex="-1"></a>            R <span class="op">=</span> descend(Q, chordal(Q, <span class="dv">3</span>))</span>
+<span id="cb32-25"><a href="#cb32-25" aria-hidden="true" tabindex="-1"></a>            other <span class="op">=</span> descend(Q, nearest(rng.normal(size<span class="op">=</span>(<span class="dv">15</span>, <span class="dv">3</span>, <span class="dv">3</span>)), <span class="va">True</span>))</span>
+<span id="cb32-26"><a href="#cb32-26" aria-hidden="true" tabindex="-1"></a>            Y <span class="op">=</span> lift(Q, R, <span class="dv">4</span>, rng)</span>
+<span id="cb32-27"><a href="#cb32-27" aria-hidden="true" tabindex="-1"></a>            s <span class="op">=</span> np.linalg.svd(row(Y), compute_uv<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb32-28"><a href="#cb32-28" aria-hidden="true" tabindex="-1"></a>            F, _, gap <span class="op">=</span> judge(Q, R)</span>
+<span id="cb32-29"><a href="#cb32-29" aria-hidden="true" tabindex="-1"></a>            low, _, zero <span class="op">=</span> judge(Q, Y)</span>
+<span id="cb32-30"><a href="#cb32-30" aria-hidden="true" tabindex="-1"></a>            low <span class="op">-=</span> <span class="bu">max</span>(zero, <span class="dv">0</span>)  <span class="co"># a lower bound even if Y is not done</span></span>
+<span id="cb32-31"><a href="#cb32-31" aria-hidden="true" tabindex="-1"></a>            rows.append([gap <span class="op">&lt;</span> PROVEN, judge(Q, other)[<span class="dv">2</span>] <span class="op">&lt;</span> PROVEN,</span>
+<span id="cb32-32"><a href="#cb32-32" aria-hidden="true" tabindex="-1"></a>                         F, cost(Q, land(Q, Y)), low, gap,</span>
+<span id="cb32-33"><a href="#cb32-33" aria-hidden="true" tabindex="-1"></a>                         s[<span class="dv">3</span>] <span class="op">&lt;</span> <span class="fl">1e-3</span> <span class="op">*</span> s[<span class="dv">0</span>]])</span>
+<span id="cb32-34"><a href="#cb32-34" aria-hidden="true" tabindex="-1"></a>        m <span class="op">=</span> np.mean(rows, <span class="dv">0</span>)</span>
+<span id="cb32-35"><a href="#cb32-35" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>deg<span class="sc">:4d}</span><span class="ss"> deg  </span><span class="sc">{</span><span class="dv">10</span> <span class="op">*</span> m[<span class="dv">0</span>]<span class="sc">:7.0f}</span><span class="ss"> </span><span class="sc">{</span><span class="dv">10</span> <span class="op">*</span> m[<span class="dv">1</span>]<span class="sc">:6.0f}</span><span class="ss">"</span>,</span>
+<span id="cb32-36"><a href="#cb32-36" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>m[<span class="dv">2</span>]<span class="sc">:8.2f}</span><span class="ss"> </span><span class="sc">{</span>m[<span class="dv">3</span>]<span class="sc">:7.2f}</span><span class="ss"> </span><span class="sc">{</span>m[<span class="dv">4</span>]<span class="sc">:7.2f}</span><span class="ss"> </span><span class="sc">{</span>m[<span class="dv">5</span>]<span class="sc">:5.2f}</span><span class="ss">"</span>,</span>
+<span id="cb32-37"><a href="#cb32-37" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span><span class="dv">10</span> <span class="op">*</span> m[<span class="dv">6</span>]<span class="sc">:7.0f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_cost_is_the_sum_over_edges
+ok test_nearest_rotation
+ok test_chordal_by_hand
+ok test_certificate_by_hand
+ok test_wound_ring
+ok test_lift_and_land_unwind_the_ring
+ok test_descend_against_scipy
+perfect ring, 100 random starts
+ 62 end at cost 0.000, gradient below 1e-8: True, gap at most 0.000
+ 38 end at cost 6.431, gradient below 1e-8: True, gap at most 6.431
+lifted and landed: 38 of the 38 proven optimal
+10 graphs  proven optimal     mean cost           mean  relaxed
+per axis  chordal random  chordal  landed relaxed   gap  rank 3
+  15 deg       10     10     6.44    6.44    6.44  0.00      10
+  35 deg        8      7    31.32   31.32   31.32  0.16       8
+  45 deg        1      1    45.91   45.11   44.16 16.40       1</code></pre>
+</div>
+<p>Thirty-eight of the hundred stop at the answer with the extra turn, and their gradient is zero to rounding. A solver would report success. The certificate says that a better answer may exist, by up to 6.431, and here that is exactly the distance to the minimum.</p>
+<p>At 15° everything is proven. The mean cost is close to what the noise model gives, <span class="math inline">\(2\sigma^2\)</span> for each of the <span class="math inline">\(3 \cdot 30 - 3 \cdot 14 = 48\)</span> degrees of freedom, which is 6.6. At 35° one random start ends in a wrong minimum that the chordal start avoids. The other two failures are of the second kind. The relaxed solution has a rank above 3, so no rotations can pass, and the lift shows that the chordal answers are at most a few thousandths above the best.</p>
+<p>At 45° one graph in ten is proven. The certificate alone allows an improvement of 16.4 on average, the lift only 1.75. Whether better rotations exist inside that 1.75, the relaxation cannot say. “Not proven” is not “wrong”.</p>
+</section>
+<section id="step-7-what-a-mature-system-does" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="step-7-what-a-mature-system-does">Step 7: what a mature system does</h3>
+<p>A wrong minimum can be left through the lift. SE-Sync works this way: when the certificate fails it adds dimensions, solves again, and rounds the result <span class="citation" data-cites="rosen2019sesync"><a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">[170]</a>, pdf pp.&nbsp;16 and 18</span>. You have the first half. The second half, <code>land</code>, keeps the <span class="math inline">\(d\)</span> strongest directions of the relaxed answer, projects each block and goes downhill once more:</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_lift_and_land_unwind_the_ring():</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> data_matrix(<span class="op">*</span>ring(<span class="dv">12</span>), turn(np.zeros(<span class="dv">12</span>)), <span class="dv">12</span>)</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> turn(<span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">*</span> np.arange(<span class="dv">12</span>) <span class="op">/</span> <span class="dv">12</span>)</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>    Y <span class="op">=</span> lift(Q, R, <span class="dv">4</span>, np.random.default_rng(<span class="dv">0</span>))</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> cost(Q, land(Q, Y)) <span class="op">&lt;</span> <span class="fl">1e-12</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/33-certificates/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb36" data-filename="chapters/33-certificates/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> land(Q, Y):</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""From a relaxed answer Y back to rotations: keep the d strongest</span></span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a><span class="co">    directions, project, and go downhill once more."""</span></span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> Y.shape[<span class="dv">2</span>]</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>    V <span class="op">=</span> np.linalg.svd(row(Y), full_matrices<span class="op">=</span><span class="va">False</span>)[<span class="dv">2</span>][:d]</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> stack(V, d).copy()</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> np.mean(np.linalg.det(R) <span class="op">&lt;</span> <span class="dv">0</span>) <span class="op">&gt;</span> <span class="fl">0.5</span>:  <span class="co"># the whole set is mirrored</span></span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>        R[:, <span class="op">-</span><span class="dv">1</span>] <span class="op">*=</span> <span class="op">-</span><span class="dv">1</span></span>
+<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> descend(Q, nearest(R, <span class="va">True</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The relaxed answer is known up to a rotation or a reflection of the whole set. If most determinants are negative, one row changes sign.</p>
+</div>
+</div>
+</div>
+<p>On the ring it works every time: all 38 wrong answers end at the global minimum, with proof. No better start was needed.</p>
+<p>For the noise we expected less, and that is what we got. At 35° nothing changes, because the chordal answers were already as good as the bound allows. At 45° the mean cost falls from 45.91 to 45.11, so some chordal answers had been wrong minima. Not one more graph is proven. The relaxed cost is 44.16, and the rest of the gap belongs to the relaxation, not to the solver.</p>
+<p>What helps there is not a better algorithm but better data: more edges, or edges with less noise. The practical rule is to return the landed answer together with its gap, and to let the user of the map decide whether the gap is acceptable. A lift can cost twenty times the first solve, as it did at 35°, so run it only when the certificate fails. And remember what the proof says: the best answer for these edges. If one edge is a false closure, the best answer is a wrong map (<a href="../14-robust-backends/index.html" class="quarto-xref"><span>Chapter 14</span></a>).</p>
+<p>For a pose graph, build <span class="math inline">\(\tilde Q\)</span> from <a href="#eq-certify-t" class="quarto-xref">Equation&nbsp;<span>33.3</span></a>. Steps 2 to 5 stay the same.</p>
+</section>
+</section>
+<section id="sec-certify-disagree" class="level2 page-columns page-full" data-number="33.9">
+<h2 data-number="33.9" class="anchored" data-anchor-id="sec-certify-disagree"><span class="header-section-number">33.9</span> When your numbers disagree</h2>
 <p>Every failure in this chapter came from one of three places: the instrument (a default or a limit inside a solver), the reference (another code, or a paper, that computes something slightly different), or the expectation. The order that found each cause was the same. First make sure the number compared is what it is meant to be, with a test that needs no reference: a certificate, a dense eigensolver, a uniqueness check. Then rebuild the reference’s own computation. Only then question the expectation, and when the expectation goes, add a post hoc check that records what the test found, labelled as such, and leave the failed check failed.</p>
 <section id="the-eigensolver-crashes-twice" class="level3">
 <h3 class="anchored" data-anchor-id="the-eigensolver-crashes-twice">The eigensolver crashes, twice</h3>
@@ -1474,14 +1962,14 @@ Figure&nbsp;33.3: The Cramér-Rao bound on intel, pose 0 held. Left: position σ
 <p>The farthest pose’s NEES per degree of freedom is 1.82, outside [0.86, 1.15]. The candidates predict different things for one more run. A harness error (a wrong Fisher information, tangent frame or noise model) stays when the noise shrinks; an estimator that is only asymptotically efficient converges to the band. With the noise σ divided by 10 the same Monte Carlo gives 1.07, inside the band (H1b, post hoc). The third candidate, wrong local minima in the tail, predicts that the worst draws fail the certificate, and they all pass. What failed is the expectation: the maximum-likelihood estimate is guaranteed to reach the bound only asymptotically, as the number of measurements grows <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf pp.&nbsp;190 to 191</span>, and at its real noise intel’s far end does not.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 </section>
-<section id="sec-certify-stops" class="level2 page-columns page-full" data-number="33.9">
-<h2 data-number="33.9" class="anchored" data-anchor-id="sec-certify-stops"><span class="header-section-number">33.9</span> Where this stops</h2>
+<section id="sec-certify-stops" class="level2 page-columns page-full" data-number="33.10">
+<h2 data-number="33.10" class="anchored" data-anchor-id="sec-certify-stops"><span class="header-section-number">33.10</span> Where this stops</h2>
 <p>The assumption that breaks first is that every edge is an inlier drawn from the noise its weight claims. The relaxation is guaranteed exact only below a noise level that depends on the graph <span class="citation" data-cites="rosen2019sesync"><a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">[170]</a>, pdf p.&nbsp;13, Proposition 2</span>, and in the cube it began to lose tightness at 14 degrees of rotation noise; one false loop closure is an error of tens of degrees or metres on a single edge. Relaxations that keep a truncated cost inside the certified problem exist, with exactness reported at 60 to 90 % outliers but run times far from real time <span class="citation" data-cites="yang2022certifiable"><a href="../../references.html#ref-yang2022certifiable" role="doc-biblioref">[208]</a>, pdf p.&nbsp;1</span>; this chapter does not build one. With the quadratic cost used here the certificate then fails because the relaxation is no longer tight, or it certifies the global optimum of a cost whose optimum is the wrong map, and in neither case does it say which edge is to blame. <a href="../14-robust-backends/index.html" class="quarto-xref"><span>Chapter 14</span></a> injects false closures into KITTI 00, intel and M3500 and measures which kernels and consistency tests remove them. The closest source read for this chapter is Rosen et al.’s SE-Sync paper, which derives the relaxation, the certificate and the staircase and reports the cube experiment <span class="citation" data-cites="rosen2019sesync"><a href="../../references.html#ref-rosen2019sesync" role="doc-biblioref">[170]</a>, pdf pp.&nbsp;8 to 22 and 37 to 38</span>. This chapter rebuilds them on sparse matrices, checks them against brute force, LAPACK and GTSAM, and shows that the cube’s published suboptimality depends by more than two orders of magnitude on a loop-closure rule the paper leaves undefined.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-yang2022certifiable" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[208] </div><div class="csl-right-inline">H. Yang and L. Carlone, <span>‘Certifiably optimal outlier-robust geometric perception: Semidefinite relaxations and scalable global optimization’</span>, <em>IEEE Transactions on Pattern Analysis and Machine Intelligence</em>, 2022, Available: <a href="https://arxiv.org/abs/2109.03349">https://arxiv.org/abs/2109.03349</a></div>
 </div></div></section>
-<section id="sec-certify-lab" class="level2 page-columns page-full" data-number="33.10">
-<h2 data-number="33.10" class="anchored" data-anchor-id="sec-certify-lab"><span class="header-section-number">33.10</span> Lab</h2>
+<section id="sec-certify-lab" class="level2 page-columns page-full" data-number="33.11">
+<h2 data-number="33.11" class="anchored" data-anchor-id="sec-certify-lab"><span class="header-section-number">33.11</span> Lab</h2>
 <p><code>validate.py</code> runs everything above. Data: the four g2o benchmarks of <a href="../13-factor-graphs/index.html" class="quarto-xref"><span>Chapter 13</span></a> in <code>$SLAM_EXTRA/g2o</code>, with their sha256 checked; the toy and the cube are generated with fixed seeds. The smoke run uses intel and parking-garage, the cube at two noise levels, and the Monte Carlo unchanged. The full run takes 12 min on 28 processes. Checks: open failed checks: H1; findings about a reference: G1; retired by the owner and replaced: K1 by K1r (passes now). The thresholds were written in <code>validate.py</code> before the first run, with the answerability argument for each; K1b and H1b were added after the second smoke run had failed K1 and H1, and are labelled post hoc; a design probe had run the certificate on garage and intel and the cube at six noise levels before then, and its numbers set no threshold.</p>
 <div id="tbl-certify-checks" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
 <figure class="quarto-float quarto-float-tbl figure page-columns page-full">
@@ -1589,7 +2077,7 @@ Table&nbsp;33.3: Checks of the chapter 33 lab. The outcome column is that of the
 <td>the cube’s optimal cost per degree of freedom, lowest noise level</td>
 <td>3 + 3 units per edge, 6 per free pose, by hand</td>
 <td>0.95 to 1.05</td>
-<td><p>0.99</p></td>
+<td>0.99</td>
 </tr>
 <tr class="odd">
 <td>K2</td>
@@ -1626,11 +2114,11 @@ Table&nbsp;33.3: Checks of the chapter 33 lab. The outcome column is that of the
 </div></div></div>
 </figure>
 </div>
-<p>Three checks fail; <a href="#sec-certify-disagree" class="quarto-xref"><span>Section 33.8</span></a> takes each through the test that found its cause, and <code>ledger.md</code> has the scripts and their numbers. The smoke runs also stopped twice in the instrument rather than in a check, the ARPACK crash and the staircase’s rank cap; both were fixed in <code>certify.py</code> with no check or threshold changed.</p>
+<p>Three checks fail; <a href="#sec-certify-disagree" class="quarto-xref"><span>Section 33.9</span></a> takes each through the test that found its cause, and <code>ledger.md</code> has the scripts and their numbers. The smoke runs also stopped twice in the instrument rather than in a check, the ARPACK crash and the staircase’s rank cap; both were fixed in <code>certify.py</code> with no check or threshold changed.</p>
 <p><code>exercise.py</code> holds two functions to write: <code>chordal_rotations</code> (<a href="#eq-certify-chordal" class="quarto-xref">Equation&nbsp;<span>33.4</span></a> and <a href="#eq-certify-project" class="quarto-xref">Equation&nbsp;<span>33.5</span></a>) and <code>multipliers</code> (<a href="#eq-certify-lambda" class="quarto-xref">Equation&nbsp;<span>33.7</span></a>). It runs them on intel: the cost of the chordal start and the certificate’s smallest eigenvalue there, then Newton to the optimum, its cost and the certificate’s first non-zero eigenvalue. The book’s values are 53.394944, -0.00294637, 52.348227 and 0.055351. A correct implementation agrees to the printed tolerances; a chordal solve that forgets the projection, or multipliers without the symmetrisation, does not. <code>python exercise.py --reference</code> runs the book’s functions and must print “all agree”.</p>
 </section>
-<section id="sec-certify-exercises" class="level2 page-columns page-full" data-number="33.11">
-<h2 data-number="33.11" class="anchored" data-anchor-id="sec-certify-exercises"><span class="header-section-number">33.11</span> Exercises</h2>
+<section id="sec-certify-exercises" class="level2 page-columns page-full" data-number="33.12">
+<h2 data-number="33.12" class="anchored" data-anchor-id="sec-certify-exercises"><span class="header-section-number">33.12</span> Exercises</h2>
 <ol type="1">
 <li>In the toy, change the claimed rotation noise from 0.6 rad to 0.05 rad, the noise actually drawn. Predict before running whether the second minimum survives, and if it does, whether its cost would still pass a <span class="math inline">\(\chi^2\)</span> test</li>
 <li>Before running <code>exercise.py</code>, predict the sign of <span class="math inline">\(\lambda_{\min}\)</span> at the chordal start on intel and its order of magnitude relative to <span class="math inline">\(\eta\)</span>. Then use <a href="#eq-certify-gap" class="quarto-xref">Equation&nbsp;<span>33.9</span></a> to turn the measured value into a bound on the start’s suboptimality, and compare it with the start’s actual excess cost over the optimum</li>

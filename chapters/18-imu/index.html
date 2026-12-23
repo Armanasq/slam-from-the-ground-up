@@ -768,9 +768,10 @@ window.Quarto = {
   <li><a href="#the-failure-gravity-with-the-wrong-sign" id="toc-the-failure-gravity-with-the-wrong-sign" class="nav-link" data-scroll-target="#the-failure-gravity-with-the-wrong-sign"><span class="header-section-number">18.7</span> The failure: gravity with the wrong sign</a></li>
   <li><a href="#units-and-conventions-in-the-files" id="toc-units-and-conventions-in-the-files" class="nav-link" data-scroll-target="#units-and-conventions-in-the-files"><span class="header-section-number">18.8</span> Units and conventions in the files</a></li>
   <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">18.9</span> Lab</a></li>
-  <li><a href="#sec-imu-disagree" id="toc-sec-imu-disagree" class="nav-link" data-scroll-target="#sec-imu-disagree"><span class="header-section-number">18.10</span> When your numbers disagree</a></li>
-  <li><a href="#sec-imu-stops" id="toc-sec-imu-stops" class="nav-link" data-scroll-target="#sec-imu-stops"><span class="header-section-number">18.11</span> Where this stops</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">18.12</span> Exercises</a></li>
+  <li><a href="#sec-imu-write" id="toc-sec-imu-write" class="nav-link" data-scroll-target="#sec-imu-write"><span class="header-section-number">18.10</span> Write it yourself</a></li>
+  <li><a href="#sec-imu-disagree" id="toc-sec-imu-disagree" class="nav-link" data-scroll-target="#sec-imu-disagree"><span class="header-section-number">18.11</span> When your numbers disagree</a></li>
+  <li><a href="#sec-imu-stops" id="toc-sec-imu-stops" class="nav-link" data-scroll-target="#sec-imu-stops"><span class="header-section-number">18.12</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">18.13</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/18-imu/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/18-imu/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -1398,20 +1399,515 @@ Figure&nbsp;18.4: The first V2_01 window integrated for 1 s with the correct gra
 </table>
 <p>The reader’s lab is <code>exercise.py</code>. Write <code>allan_deviation</code> (<a href="#eq-avar" class="quarto-xref">Equation&nbsp;<span>18.4</span></a>) and <code>strapdown_step</code> (<a href="#eq-strapdown" class="quarto-xref">Equation&nbsp;<span>18.5</span></a>), then run <code>python chapters/18-imu/exercise.py</code>. It computes the Allan deviation of the V2_01 <span class="math inline">\(x\)</span> gyroscope on the ground at <span class="math inline">\(m\)</span> = 1, 5 and 20 samples and in flight at <span class="math inline">\(m\)</span> = 200, integrates the chapter’s first window for 1 s, and repeats it with gravity flipped. Agreement means the Allan deviations within 1 %, the position within 1 mm of (-0.59, 0.12, 1.57) m (the ground truth is at (-0.67, 0.09, 1.58) m), and the gravity-sign difference of 9.81 m. <code>--reference</code> runs slamkit’s functions through the same harness and must print “all agree”.</p>
 </section>
-<section id="sec-imu-disagree" class="level2" data-number="18.10">
-<h2 data-number="18.10" class="anchored" data-anchor-id="sec-imu-disagree"><span class="header-section-number">18.10</span> When your numbers disagree</h2>
+<section id="sec-imu-write" class="level2" data-number="18.10">
+<h2 data-number="18.10" class="anchored" data-anchor-id="sec-imu-write"><span class="header-section-number">18.10</span> Write it yourself</h2>
+<p>EuRoC’s IMU never tells you the truth: its bias, its noise and its motion come mixed. In <code>scratch.py</code> you write an IMU whose truth you know, integrate it, and then add one error at a time. Chapters 19 and 20 need such a simulator again.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 18 from scratch: an IMU simulated from a smooth flight, the</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co">integration of its samples, its noise, and what each error costs.</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">Run it: python scratch.py"""</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>GRAVITY <span class="op">=</span> np.array([<span class="fl">0.0</span>, <span class="fl">0.0</span>, <span class="op">-</span><span class="fl">9.81</span>])  <span class="co"># in the world, z up</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="co"># densities of EuRoC's sensor.yaml: gyroscope, accelerometer</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>WHITE <span class="op">=</span> np.array([<span class="fl">1.6968e-4</span>, <span class="fl">2.0e-3</span>])</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>WALK <span class="op">=</span> np.array([<span class="fl">1.9393e-5</span>, <span class="fl">3.0e-3</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-a-flight-in-closed-form" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-a-flight-in-closed-form">Step 1: a flight in closed form</h3>
+<p>Write <code>flight(t)</code>, which returns the attitude <code>(n, 3, 3)</code>, position, velocity and acceleration in the world, and the angular rate in the body. Take sines for position and for roll, pitch and yaw, and differentiate on paper. Do not get the velocity by numerical differences: the errors you want to study later are hundredths of a millimetre, and the simulator has to be better than that.</p>
+<p>The rate is the only hard part. Roll, pitch and yaw rates belong to three different axes, and each axis has to be turned into the body by the rotations that come after it. The test takes the rate from <span class="math inline">\(R^\top \dot R\)</span> instead:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_exp_against_scipy():</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> scipy.spatial.transform <span class="im">import</span> Rotation</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>).normal(size<span class="op">=</span>(<span class="dv">50</span>, <span class="dv">3</span>))</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    v[<span class="dv">0</span>], v[<span class="dv">1</span>] <span class="op">=</span> <span class="dv">0</span>, <span class="fl">1e-9</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(Exp(v), Rotation.from_rotvec(v).as_matrix(),</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>                               atol<span class="op">=</span><span class="fl">1e-14</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_flight_is_consistent():</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    t, h <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">10</span>, <span class="dv">40</span>), <span class="fl">1e-5</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    R, p, v, a, omega <span class="op">=</span> flight(t)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    R1, p1, v1, <span class="op">*</span>_ <span class="op">=</span> flight(t <span class="op">+</span> h)</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    R0, p0, v0, <span class="op">*</span>_ <span class="op">=</span> flight(t <span class="op">-</span> h)</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose((p1 <span class="op">-</span> p0) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h), v, atol<span class="op">=</span><span class="fl">1e-8</span>)</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose((v1 <span class="op">-</span> v0) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h), a, atol<span class="op">=</span><span class="fl">1e-8</span>)</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># R' = R [omega]x, so the rate stands in R^T R'</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> R.transpose(<span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">1</span>) <span class="op">@</span> (R1 <span class="op">-</span> R0) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h)</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(W[:, [<span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">1</span>], [<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">0</span>]], omega, atol<span class="op">=</span><span class="fl">1e-8</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> Exp(v):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(..., 3) rotation vectors to (..., 3, 3) rotations."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    x, y, z <span class="op">=</span> np.moveaxis(v, <span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    o <span class="op">=</span> np.zeros_like(x)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> np.stack([o, <span class="op">-</span>z, y, z, o, <span class="op">-</span>x, <span class="op">-</span>y, x, o], <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> K.reshape(v.shape <span class="op">+</span> (<span class="dv">3</span>,))</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.linalg.norm(v, axis<span class="op">=-</span><span class="dv">1</span>)[..., <span class="va">None</span>, <span class="va">None</span>]</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># np.sinc(x) is sin(pi x) / (pi x), and safe at zero</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    b, c <span class="op">=</span> np.sinc(a <span class="op">/</span> np.pi), np.sinc(a <span class="op">/</span> <span class="dv">2</span> <span class="op">/</span> np.pi) <span class="op">**</span> <span class="dv">2</span> <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.eye(<span class="dv">3</span>) <span class="op">+</span> b <span class="op">*</span> K <span class="op">+</span> c <span class="op">*</span> K <span class="op">@</span> K</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> flight(t):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The true R_WB (n, 3, 3), position, velocity and acceleration in the</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">    world, and the angular rate in the body, all in closed form."""</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    size, w <span class="op">=</span> np.array([<span class="fl">2.0</span>, <span class="fl">1.5</span>, <span class="fl">0.5</span>]), np.array([<span class="fl">0.7</span>, <span class="fl">0.9</span>, <span class="fl">1.3</span>])</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    s, c <span class="op">=</span> np.sin(np.outer(t, w)), np.cos(np.outer(t, w))</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    p, v, a <span class="op">=</span> size <span class="op">*</span> s, size <span class="op">*</span> w <span class="op">*</span> c, <span class="op">-</span>size <span class="op">*</span> w <span class="op">*</span> w <span class="op">*</span> s</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># roll, pitch and yaw swing too: R = Rz(yaw) Ry(pitch) Rx(roll)</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    size, w <span class="op">=</span> np.array([<span class="fl">0.3</span>, <span class="fl">0.2</span>, <span class="fl">0.8</span>]), np.array([<span class="fl">1.1</span>, <span class="fl">0.8</span>, <span class="fl">0.5</span>])</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    s, c <span class="op">=</span> np.sin(np.outer(t, w)), np.cos(np.outer(t, w))</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    angle, rate <span class="op">=</span> size <span class="op">*</span> s, size <span class="op">*</span> w <span class="op">*</span> c</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>    x, y, z <span class="op">=</span> np.eye(<span class="dv">3</span>)</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>    roll, pitch, yaw <span class="op">=</span> angle.T[:, :, <span class="va">None</span>]</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    R_roll, R_pitch <span class="op">=</span> Exp(roll <span class="op">*</span> x), Exp(pitch <span class="op">*</span> y)</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> Exp(yaw <span class="op">*</span> z) <span class="op">@</span> R_pitch <span class="op">@</span> R_roll</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the yaw axis as seen after pitch and roll, the pitch axis after roll</span></span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>    omega <span class="op">=</span> rate[:, :<span class="dv">1</span>] <span class="op">*</span> x <span class="op">+</span> rate[:, <span class="dv">1</span>:<span class="dv">2</span>] <span class="op">*</span> (y <span class="op">@</span> R_roll)</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>    omega <span class="op">+=</span> rate[:, <span class="dv">2</span>:] <span class="op">*</span> (z <span class="op">@</span> (R_pitch <span class="op">@</span> R_roll))</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R, p, v, a, omega</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The usual shortcut is to use the three angle rates as the body rate. That is right only while roll and pitch are zero, so a test on a flight with yaw alone would pass.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-what-the-sensors-read" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-what-the-sensors-read">Step 2: what the sensors read</h3>
+<p>Write <code>imu(R, a, omega)</code>, <a href="#eq-imu-model" class="quarto-xref">Equation&nbsp;<span>18.1</span></a> without noise. The test is a sensor that lies on its side with <span class="math inline">\(x\)</span> up:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_sample_at_rest():</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># lying on its side, x up: the table pushes along +x</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> Exp(np.array([[<span class="dv">0</span>, <span class="op">-</span>np.pi <span class="op">/</span> <span class="dv">2</span>, <span class="dv">0</span>]]))</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    _, f <span class="op">=</span> imu(R, np.zeros((<span class="dv">1</span>, <span class="dv">3</span>)), np.zeros((<span class="dv">1</span>, <span class="dv">3</span>)))</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(f, [[<span class="fl">9.81</span>, <span class="dv">0</span>, <span class="dv">0</span>]], atol<span class="op">=</span><span class="fl">1e-12</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then write <code>noise(shape, dt, rng)</code>. It returns white noise and a bias walk for each sensor, scaled by <a href="#eq-white-discrete" class="quarto-xref">Equation&nbsp;<span>18.2</span></a> and <a href="#eq-walk-discrete" class="quarto-xref">Equation&nbsp;<span>18.3</span></a>, and it is where the square roots go wrong. The referee is <code>allan</code>, <a href="#eq-avar" class="quarto-xref">Equation&nbsp;<span>18.4</span></a>, and <code>allan</code> needs a referee of its own first. A signal that alternates between 0 and 2 can be done in the head:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_allan_by_hand():</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.tile([<span class="fl">0.0</span>, <span class="fl">2.0</span>], <span class="dv">50</span>)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.isclose(allan(x, <span class="dv">1</span>, <span class="dv">1</span>), np.sqrt(<span class="dv">2</span>))  <span class="co"># neighbours differ by 2</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.isclose(allan(x, <span class="dv">1</span>, <span class="dv">2</span>), <span class="dv">0</span>)  <span class="co"># all pairs have the mean 1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_noise_against_its_densities():</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    n, dt <span class="op">=</span> <span class="dv">400_000</span>, <span class="fl">0.005</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    parts <span class="op">=</span> noise((n, <span class="dv">3</span>), dt, np.random.default_rng(<span class="dv">1</span>))</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">2</span>):</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>        white, walk <span class="op">=</span> parts[<span class="dv">2</span> <span class="op">*</span> i][:, <span class="dv">0</span>], parts[<span class="dv">2</span> <span class="op">*</span> i <span class="op">+</span> <span class="dv">1</span>][:, <span class="dv">0</span>]</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> m <span class="kw">in</span> (<span class="dv">20</span>, <span class="dv">200</span>, <span class="dv">2000</span>):</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>            tau, error <span class="op">=</span> m <span class="op">*</span> dt, <span class="dv">1</span> <span class="op">/</span> np.sqrt(<span class="dv">2</span> <span class="op">*</span> (n <span class="op">/</span> m <span class="op">-</span> <span class="dv">1</span>))</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>            r <span class="op">=</span> allan(white, dt, m) <span class="op">/</span> (WHITE[i] <span class="op">/</span> np.sqrt(tau))</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> <span class="bu">abs</span>(r <span class="op">-</span> <span class="dv">1</span>) <span class="op">&lt;</span> <span class="dv">3</span> <span class="op">*</span> error</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>            r <span class="op">=</span> allan(walk, dt, m) <span class="op">/</span> (WALK[i] <span class="op">*</span> np.sqrt(tau <span class="op">/</span> <span class="dv">3</span>))</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> <span class="bu">abs</span>(r <span class="op">-</span> <span class="dv">1</span>) <span class="op">&lt;</span> <span class="dv">3</span> <span class="op">*</span> error</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The second test compares with <span class="math inline">\(N/\sqrt\tau\)</span> and <span class="math inline">\(K\sqrt{\tau/3}\)</span> and allows three standard errors, which follow from the number of clusters.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> imu(R, a, omega):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Perfect samples: the rate and the specific force in the body."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> omega, ((a <span class="op">-</span> GRAVITY)[:, <span class="va">None</span>] <span class="op">@</span> R)[:, <span class="dv">0</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> noise(shape, dt, rng):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""White noise and a bias walk (runs, n, 3) for both sensors."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> []</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> white, walk <span class="kw">in</span> <span class="bu">zip</span>(WHITE, WALK):</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>        n <span class="op">=</span> white <span class="op">/</span> np.sqrt(dt) <span class="op">*</span> rng.normal(size<span class="op">=</span>shape)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>        steps <span class="op">=</span> walk <span class="op">*</span> np.sqrt(dt) <span class="op">*</span> rng.normal(size<span class="op">=</span>shape)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>        out <span class="op">+=</span> [n, np.cumsum(steps, axis<span class="op">=-</span><span class="dv">2</span>)]</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> out</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> allan(x, dt, m):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Overlapping Allan deviation of x (n,) for clusters of m samples."""</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> np.r_[<span class="dv">0</span>, np.cumsum(x)]</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    mean <span class="op">=</span> (S[m:] <span class="op">-</span> S[:<span class="op">-</span>m]) <span class="op">/</span> m</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.sqrt(np.mean((mean[m:] <span class="op">-</span> mean[:<span class="op">-</span>m]) <span class="op">**</span> <span class="dv">2</span>) <span class="op">/</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>a row vector times <span class="math inline">\(R\)</span> is <span class="math inline">\(R^\top\)</span> times the column vector. <code>(a - g)[:, None] @ R</code> therefore turns world vectors into the body</li>
+<li>we planted five wrong scalings, and this test caught each one: the density used as it stands, <span class="math inline">\(\sqrt{\Delta t}\)</span> on the wrong side for white noise and for the walk, no scaling of the walk, and no <span class="math inline">\(\tfrac12\)</span> in the Allan variance</li>
+<li>the overlapping clusters are <code>m</code> samples apart. With <code>mean[1:] - mean[:-1]</code> the two averages share all but one sample. The hand example with <code>m = 1</code> cannot see that, the noise test does</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-integrate" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-integrate">Step 3: integrate</h3>
+<p>Write <code>strapdown(gyro, acc, dt, R, v, p)</code> in two forms: <a href="#eq-strapdown" class="quarto-xref">Equation&nbsp;<span>18.5</span></a>, which holds a sample until the next one arrives, and a centred form, which turns with the mean of two rates and averages the two specific forces after each has been rotated by its own attitude. Give all arrays leading dimensions, so that one loop over time integrates a thousand runs.</p>
+<p>What can you test when no integration is exact? The rate at which the error disappears. Halve <span class="math inline">\(\Delta t\)</span>, and the error of the first form must halve and that of the second must fall to a quarter:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> end_error(T, dt, centred):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Position error after T seconds of perfect samples."""</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> np.arange(<span class="bu">round</span>(T <span class="op">/</span> dt) <span class="op">+</span> <span class="dv">1</span>) <span class="op">*</span> dt</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    R, p, v, a, omega <span class="op">=</span> flight(t)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> strapdown(<span class="op">*</span>imu(R, a, omega), dt, R[<span class="dv">0</span>], v[<span class="dv">0</span>], p[<span class="dv">0</span>],</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>                    centred<span class="op">=</span>centred)</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.norm(out[<span class="dv">2</span>] <span class="op">-</span> p[<span class="op">-</span><span class="dv">1</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_order_of_convergence():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> centred, ratio <span class="kw">in</span> ((<span class="va">False</span>, <span class="dv">2</span>), (<span class="va">True</span>, <span class="dv">4</span>)):</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> [end_error(<span class="dv">4</span>, dt, centred) <span class="cf">for</span> dt <span class="kw">in</span> (<span class="fl">0.01</span>, <span class="fl">0.005</span>, <span class="fl">0.0025</span>)]</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">abs</span>(e[<span class="dv">0</span>] <span class="op">/</span> e[<span class="dv">1</span>] <span class="op">-</span> ratio) <span class="op">&lt;</span> <span class="fl">0.1</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">abs</span>(e[<span class="dv">1</span>] <span class="op">/</span> e[<span class="dv">2</span>] <span class="op">-</span> ratio) <span class="op">&lt;</span> <span class="fl">0.1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> strapdown(gyro, acc, dt, R, v, p, g<span class="op">=</span>GRAVITY, centred<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Integrate samples (..., n, 3) from the state at the first one.</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns R, v and p at the last sample."""</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    v, p <span class="op">=</span> v <span class="op">+</span> <span class="dv">0</span> <span class="op">*</span> acc[..., <span class="dv">0</span>, :], p <span class="op">+</span> <span class="dv">0</span> <span class="op">*</span> acc[..., <span class="dv">0</span>, :]</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(gyro.shape[<span class="op">-</span><span class="dv">2</span>] <span class="op">-</span> <span class="dv">1</span>):</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>        w0, w1 <span class="op">=</span> gyro[..., k, :], gyro[..., k <span class="op">+</span> <span class="dv">1</span>, :]</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>        f0, f1 <span class="op">=</span> acc[..., k, :, <span class="va">None</span>], acc[..., k <span class="op">+</span> <span class="dv">1</span>, :, <span class="va">None</span>]</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> centred:</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>            R1 <span class="op">=</span> R <span class="op">@</span> Exp((w0 <span class="op">+</span> w1) <span class="op">/</span> <span class="dv">2</span> <span class="op">*</span> dt)</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>            a <span class="op">=</span> ((R <span class="op">@</span> f0 <span class="op">+</span> R1 <span class="op">@</span> f1) <span class="op">/</span> <span class="dv">2</span>)[..., <span class="dv">0</span>] <span class="op">+</span> g</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:  <span class="co"># hold sample k until the next one arrives</span></span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>            R1 <span class="op">=</span> R <span class="op">@</span> Exp(w0 <span class="op">*</span> dt)</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>            a <span class="op">=</span> (R <span class="op">@</span> f0)[..., <span class="dv">0</span>] <span class="op">+</span> g</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> p <span class="op">+</span> v <span class="op">*</span> dt <span class="op">+</span> a <span class="op">*</span> dt<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>        v <span class="op">=</span> v <span class="op">+</span> a <span class="op">*</span> dt</span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> R1</span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R, v, p</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>This test finds bugs that a tolerance hides. Update <code>v</code> before <code>p</code>, rotate both forces by the new attitude, or forget <span class="math inline">\(\tfrac12 a\Delta t^2\)</span>, and the trajectory still looks right, because each error shrinks with <span class="math inline">\(\Delta t\)</span>. It just shrinks too slowly, and the ratio of 4 is gone.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-what-each-error-costs" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-what-each-error-costs">Step 4: what each error costs</h3>
+<p>Write <code>drift</code>, which integrates the same flight with and without a disturbance and returns the difference. For white noise on a still body the answer is an integral you can do. Noise in the acceleration, integrated twice, has the variance <span class="math inline">\(\sigma_a^2\int_0^t (t-s)^2 ds = \sigma_a^2 t^3/3\)</span>. Noise in the rate first tilts gravity, so its variance is <span class="math inline">\(g^2\sigma_g^2\int_0^t \tfrac14 (t-s)^4 ds = g^2\sigma_g^2 t^5/20\)</span>. The last assertion is <a href="#eq-gravity-sign" class="quarto-xref">Equation&nbsp;<span>18.7</span></a>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_drift_of_a_still_body():</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># white noise integrated twice is t^1.5 / sqrt(3), and in the rate it</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># turns gravity on the way: g t^2.5 / sqrt(20)</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    T, dt, runs <span class="op">=</span> <span class="dv">2</span>, <span class="fl">0.01</span>, <span class="dv">1000</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    shape, rng <span class="op">=</span> (runs, <span class="bu">round</span>(T <span class="op">/</span> dt) <span class="op">+</span> <span class="dv">1</span>, <span class="dv">3</span>), np.random.default_rng(<span class="dv">2</span>)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    ng, _, na, _ <span class="op">=</span> noise(shape, dt, rng)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    want <span class="op">=</span> WHITE[<span class="dv">1</span>] <span class="op">*</span> T<span class="op">**</span><span class="fl">1.5</span> <span class="op">/</span> np.sqrt(<span class="dv">3</span>)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> drift(T, dt, da<span class="op">=</span>na, moving<span class="op">=</span><span class="va">False</span>)[:, :<span class="dv">2</span>]</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(p.std() <span class="op">/</span> want <span class="op">-</span> <span class="dv">1</span>) <span class="op">&lt;</span> <span class="dv">3</span> <span class="op">/</span> np.sqrt(<span class="dv">4</span> <span class="op">*</span> runs)</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    want <span class="op">=</span> <span class="fl">9.81</span> <span class="op">*</span> WHITE[<span class="dv">0</span>] <span class="op">*</span> T<span class="op">**</span><span class="fl">2.5</span> <span class="op">/</span> np.sqrt(<span class="dv">20</span>)</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> drift(T, dt, dg<span class="op">=</span>ng, moving<span class="op">=</span><span class="va">False</span>)[:, :<span class="dv">2</span>]</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(p.std() <span class="op">/</span> want <span class="op">-</span> <span class="dv">1</span>) <span class="op">&lt;</span> <span class="dv">3</span> <span class="op">/</span> np.sqrt(<span class="dv">4</span> <span class="op">*</span> runs)</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a wrong sign of gravity: g t^2, also in flight</span></span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> drift(T, dt, g<span class="op">=-</span>GRAVITY)</span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(p, [<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">9.81</span> <span class="op">*</span> T<span class="op">**</span><span class="dv">2</span>], atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> drift(T, dt, dg<span class="op">=</span><span class="fl">0.0</span>, da<span class="op">=</span><span class="fl">0.0</span>, moving<span class="op">=</span><span class="va">True</span>, levelled<span class="op">=</span><span class="va">False</span>, <span class="op">**</span>options):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""How far dg on the gyroscope, da on the accelerometer or an option</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co">    of strapdown moves the position after T seconds."""</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    R, p, v, a, omega <span class="op">=</span> flight(np.arange(<span class="bu">round</span>(T <span class="op">/</span> dt) <span class="op">+</span> <span class="dv">1</span>) <span class="op">*</span> dt)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> moving:  <span class="co"># a body that lies still and level</span></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>        R, v, a, omega <span class="op">=</span> np.eye(<span class="dv">3</span>) <span class="op">+</span> <span class="dv">0</span> <span class="op">*</span> R, <span class="dv">0</span> <span class="op">*</span> v, <span class="dv">0</span> <span class="op">*</span> a, <span class="dv">0</span> <span class="op">*</span> omega</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    gyro, acc <span class="op">=</span> imu(R, a, omega)</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> R[<span class="dv">0</span>], v[<span class="dv">0</span>], p[<span class="dv">0</span>]</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>    good <span class="op">=</span> strapdown(gyro, acc, dt, <span class="op">*</span>start)[<span class="dv">2</span>]</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> levelled:  <span class="co"># the flight starts level and without acceleration</span></span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>        start <span class="op">=</span> level((acc <span class="op">+</span> da)[<span class="dv">0</span>]), v[<span class="dv">0</span>], p[<span class="dv">0</span>]</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> strapdown(gyro <span class="op">+</span> dg, acc <span class="op">+</span> da, dt, <span class="op">*</span>start, <span class="op">**</span>options)[<span class="dv">2</span>] <span class="op">-</span> good</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The option <code>levelled</code> belongs to step 5.</p>
+</div>
+</div>
+</div>
+<p>Before you run the comparison, decide which is worse after 4 s of flight: the noise of the real sensor, or holding each sample for 5 ms.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    dt <span class="op">=</span> <span class="fl">0.005</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"perfect samples, error after 4 s (mm)"</span>)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  rate (Hz)  hold  centred"</span>)</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> hz <span class="kw">in</span> (<span class="dv">50</span>, <span class="dv">100</span>, <span class="dv">200</span>, <span class="dv">400</span>):</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> [<span class="dv">1000</span> <span class="op">*</span> end_error(<span class="dv">4</span>, <span class="dv">1</span> <span class="op">/</span> hz, c) <span class="cf">for</span> c <span class="kw">in</span> (<span class="va">False</span>, <span class="va">True</span>)]</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>hz<span class="sc">:9}</span><span class="ss"> </span><span class="sc">{</span>e[<span class="dv">0</span>]<span class="sc">:5.1f}</span><span class="ss"> </span><span class="sc">{</span>e[<span class="dv">1</span>]<span class="sc">:8.3f}</span><span class="ss">"</span>)</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="dv">720_000</span></span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    white, walk, _, _ <span class="op">=</span> noise((n, <span class="dv">3</span>), dt, np.random.default_rng(<span class="dv">3</span>))</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> (white <span class="op">+</span> walk)[:, <span class="dv">0</span>]</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"one hour of gyroscope noise (mrad/s)"</span>)</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  tau (s)   Allan  white   walk  clusters"</span>)</span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> m <span class="kw">in</span> (<span class="dv">20</span>, <span class="dv">200</span>, <span class="dv">2000</span>, <span class="dv">20000</span>, <span class="dv">60000</span>):</span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>        tau <span class="op">=</span> m <span class="op">*</span> dt</span>
+<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>        lines <span class="op">=</span> WHITE[<span class="dv">0</span>] <span class="op">/</span> np.sqrt(tau), WALK[<span class="dv">0</span>] <span class="op">*</span> np.sqrt(tau <span class="op">/</span> <span class="dv">3</span>)</span>
+<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>tau<span class="sc">:7.1f}</span><span class="ss">  </span><span class="sc">{</span><span class="dv">1000</span> <span class="op">*</span> allan(x, dt, m)<span class="sc">:6.4f}</span><span class="ss">"</span></span>
+<span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f" </span><span class="sc">{</span><span class="dv">1000</span> <span class="op">*</span> lines[<span class="dv">0</span>]<span class="sc">:6.4f}</span><span class="ss"> </span><span class="sc">{</span><span class="dv">1000</span> <span class="op">*</span> lines[<span class="dv">1</span>]<span class="sc">:6.4f}</span><span class="ss"> </span><span class="sc">{</span>n <span class="op">//</span> m<span class="sc">:9}</span><span class="ss">"</span>)</span>
+<span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-20"><a href="#cb24-20" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"in flight, position error (m), in brackets as predicted"</span>)</span>
+<span id="cb24-21"><a href="#cb24-21" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  t (s)  noise   acc 0.05 m/s^2  levelled     gyro 1 mrad/s"</span></span>
+<span id="cb24-22"><a href="#cb24-22" aria-hidden="true" tabindex="-1"></a>          <span class="st">"   gravity +"</span>)</span>
+<span id="cb24-23"><a href="#cb24-23" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.array([<span class="fl">1.0</span>, <span class="dv">0</span>, <span class="dv">0</span>])</span>
+<span id="cb24-24"><a href="#cb24-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> T <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">4</span>, <span class="dv">8</span>, <span class="dv">16</span>):</span>
+<span id="cb24-25"><a href="#cb24-25" aria-hidden="true" tabindex="-1"></a>        shape <span class="op">=</span> <span class="dv">100</span>, <span class="bu">round</span>(T <span class="op">/</span> dt) <span class="op">+</span> <span class="dv">1</span>, <span class="dv">3</span></span>
+<span id="cb24-26"><a href="#cb24-26" aria-hidden="true" tabindex="-1"></a>        ng, bg, na, ba <span class="op">=</span> noise(shape, dt, np.random.default_rng(<span class="dv">4</span>))</span>
+<span id="cb24-27"><a href="#cb24-27" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> drift(T, dt, ng <span class="op">+</span> bg, na <span class="op">+</span> ba)</span>
+<span id="cb24-28"><a href="#cb24-28" aria-hidden="true" tabindex="-1"></a>        rms <span class="op">=</span> np.sqrt((p<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>).mean())</span>
+<span id="cb24-29"><a href="#cb24-29" aria-hidden="true" tabindex="-1"></a>        acc, tilt, gyro, sign <span class="op">=</span> (np.linalg.norm(p) <span class="cf">for</span> p <span class="kw">in</span> (</span>
+<span id="cb24-30"><a href="#cb24-30" aria-hidden="true" tabindex="-1"></a>            drift(T, dt, da<span class="op">=</span><span class="fl">0.05</span> <span class="op">*</span> x),</span>
+<span id="cb24-31"><a href="#cb24-31" aria-hidden="true" tabindex="-1"></a>            drift(T, dt, da<span class="op">=</span><span class="fl">0.05</span> <span class="op">*</span> x, levelled<span class="op">=</span><span class="va">True</span>),</span>
+<span id="cb24-32"><a href="#cb24-32" aria-hidden="true" tabindex="-1"></a>            drift(T, dt, dg<span class="op">=</span><span class="fl">0.001</span> <span class="op">*</span> x), drift(T, dt, g<span class="op">=-</span>GRAVITY)))</span>
+<span id="cb24-33"><a href="#cb24-33" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>T<span class="sc">:5}</span><span class="ss"> </span><span class="sc">{</span>rms<span class="sc">:6.3f}</span><span class="ss"> </span><span class="sc">{</span>acc<span class="sc">:7.3f}</span><span class="ss"> (</span><span class="sc">{</span><span class="fl">0.05</span> <span class="op">*</span> T<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> <span class="dv">2</span><span class="sc">:5.3f}</span><span class="ss">)"</span></span>
+<span id="cb24-34"><a href="#cb24-34" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f" </span><span class="sc">{</span>tilt<span class="sc">:9.3f}</span><span class="ss"> </span><span class="sc">{</span>gyro<span class="sc">:9.3f}</span><span class="ss"> (</span><span class="sc">{</span><span class="fl">9.81e-3</span> <span class="op">*</span> T<span class="op">**</span><span class="dv">3</span> <span class="op">/</span> <span class="dv">6</span><span class="sc">:5.3f}</span><span class="ss">)"</span></span>
+<span id="cb24-35"><a href="#cb24-35" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f" </span><span class="sc">{</span>sign<span class="sc">:9.2f}</span><span class="ss">"</span>)</span>
+<span id="cb24-36"><a href="#cb24-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-37"><a href="#cb24-37" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"still before take-off, in brackets as predicted"</span>)</span>
+<span id="cb24-38"><a href="#cb24-38" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  for (s)  gyro bias left (mrad/s)  position after 16 s (m)"</span>)</span>
+<span id="cb24-39"><a href="#cb24-39" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> T <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">4</span>, <span class="dv">15</span>, <span class="dv">60</span>, <span class="dv">240</span>):</span>
+<span id="cb24-40"><a href="#cb24-40" aria-hidden="true" tabindex="-1"></a>        left <span class="op">=</span> bias_left(T, dt, <span class="dv">100</span>, np.random.default_rng(<span class="dv">6</span>))</span>
+<span id="cb24-41"><a href="#cb24-41" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> drift(<span class="dv">16</span>, dt, left[:, <span class="va">None</span>])</span>
+<span id="cb24-42"><a href="#cb24-42" aria-hidden="true" tabindex="-1"></a>        want <span class="op">=</span> np.sqrt(WHITE[<span class="dv">0</span>] <span class="op">**</span> <span class="dv">2</span> <span class="op">/</span> T <span class="op">+</span> WALK[<span class="dv">0</span>] <span class="op">**</span> <span class="dv">2</span> <span class="op">*</span> T <span class="op">/</span> <span class="dv">3</span>)</span>
+<span id="cb24-43"><a href="#cb24-43" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>T<span class="sc">:7}</span><span class="ss"> </span><span class="sc">{</span><span class="dv">1000</span> <span class="op">*</span> left<span class="sc">.</span>std()<span class="sc">:10.3f}</span><span class="ss"> (</span><span class="sc">{</span><span class="dv">1000</span> <span class="op">*</span> want<span class="sc">:5.3f}</span><span class="ss">)"</span></span>
+<span id="cb24-44"><a href="#cb24-44" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f" </span><span class="sc">{</span>np<span class="sc">.</span>sqrt((p<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>).mean())<span class="sc">:19.2f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_exp_against_scipy
+ok test_flight_is_consistent
+ok test_sample_at_rest
+ok test_order_of_convergence
+ok test_allan_by_hand
+ok test_noise_against_its_densities
+ok test_drift_of_a_still_body
+ok test_level
+ok test_bias_left
+perfect samples, error after 4 s (mm)
+  rate (Hz)  hold  centred
+         50 229.3    0.678
+        100 115.2    0.169
+        200  57.8    0.042
+        400  28.9    0.011
+one hour of gyroscope noise (mrad/s)
+  tau (s)   Allan  white   walk  clusters
+      0.1  0.5356 0.5366 0.0035     36000
+      1.0  0.1708 0.1697 0.0112      3600
+     10.0  0.0646 0.0537 0.0354       360
+    100.0  0.1034 0.0170 0.1120        36
+    300.0  0.1076 0.0098 0.1939        12
+in flight, position error (m), in brackets as predicted
+  t (s)  noise   acc 0.05 m/s^2  levelled     gyro 1 mrad/s   gravity +
+      1  0.002   0.025 (0.025)     0.004     0.002 (0.002)      9.81
+      2  0.009   0.098 (0.100)     0.028     0.012 (0.013)     39.24
+      4  0.044   0.387 (0.400)     0.182     0.098 (0.105)    156.96
+      8  0.217   1.523 (1.600)     0.751     0.794 (0.837)    627.84
+     16  1.227   5.479 (6.400)     1.451     5.907 (6.697)   2511.36
+still before take-off, in brackets as predicted
+  for (s)  gyro bias left (mrad/s)  position after 16 s (m)
+        1      0.167 (0.170)                1.35
+        4      0.091 (0.088)                0.74
+       15      0.058 (0.062)                0.48
+       60      0.085 (0.089)                0.69
+      240      0.169 (0.174)                1.37</code></pre>
+</div>
+<p>Holding is worse. At 200 Hz it costs 58 mm on perfect samples, and all the noise together 44 mm. The centred form costs a few more operations and leaves 0.04 mm. A higher rate is no substitute, because the first form gains only a factor of two per doubling.</p>
+<p>In the second table the measured curve follows the white line up to 1 s and then leaves it. At 10 s both parts count: <span class="math inline">\(\sqrt{0.0537^2 + 0.0354^2} = 0.0643\)</span>. The last row is 45 % too low, which is no error in the code. An hour contains only 12 clusters of 300 s, and the relative error is then <span class="math inline">\(1/\sqrt{2 \cdot 11} = 21\%\)</span>. We repeated the hour 40 times: the ratio to the model scattered by 21 % around 0.96, so this record is a rare but possible one. Read the end of an Allan plot with the number of clusters beside it.</p>
+<p>The third table is <a href="#eq-drift" class="quarto-xref">Equation&nbsp;<span>18.6</span></a> in flight. Up to 4 s the predictions are within 7 %. After 16 s both are too high, by 17 % and 13 %, because the bias is fixed to a body that has turned meanwhile, the third condition of <a href="#sec-imu-drift" class="quarto-xref"><span>Section 18.6</span></a>. Between 8 and 16 s the gyroscope’s 1 mrad/s overtakes the accelerometer’s 0.05 m/s², as <span class="math inline">\(t_\times = 15\)</span> s says. The wrong sign of gravity follows <span class="math inline">\(g t^2\)</span> to every digit shown and does not care how the body moves.</p>
+</section>
+<section id="step-5-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-what-a-mature-system-does">Step 5: what a mature system does</h3>
+<p>Holding a sample is a wrong model of what happens between two samples, and the centred form is its repair. The gravity sign needs a check before the first flight: integrate a second at rest, and the position must stay where it is. The two biases are the real problem, because they are different after every switch-on. Both can be measured while the vehicle stands still.</p>
+<p>For the gyroscope, average the samples before take-off and subtract the mean. How long should it stand? Averaging reduces the white noise, but the bias walks meanwhile. What is left at take-off has the variance <span class="math inline">\(N^2/T + K^2T/3\)</span>, smallest at <span class="math inline">\(T = \sqrt3\,N/K\)</span>, which is 15 s for this sensor. Predict what four minutes of standing do, then write <code>bias_left</code> and <code>level</code>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_bias_left():</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the mean of the noise, and the end of a walk minus its mean</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> T <span class="kw">in</span> (<span class="dv">2</span>, <span class="dv">60</span>):</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>        left <span class="op">=</span> bias_left(T, <span class="fl">0.01</span>, <span class="dv">1000</span>, np.random.default_rng(<span class="dv">5</span>))</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>        want <span class="op">=</span> np.sqrt(WHITE[<span class="dv">0</span>] <span class="op">**</span> <span class="dv">2</span> <span class="op">/</span> T <span class="op">+</span> WALK[<span class="dv">0</span>] <span class="op">**</span> <span class="dv">2</span> <span class="op">*</span> T <span class="op">/</span> <span class="dv">3</span>)</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">abs</span>(left.std() <span class="op">/</span> want <span class="op">-</span> <span class="dv">1</span>) <span class="op">&lt;</span> <span class="dv">3</span> <span class="op">/</span> np.sqrt(<span class="dv">2</span> <span class="op">*</span> <span class="dv">3000</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_level():</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> f <span class="kw">in</span> ([<span class="fl">9.81</span>, <span class="dv">0</span>, <span class="dv">0</span>], [<span class="fl">3.0</span>, <span class="op">-</span><span class="dv">4</span>, <span class="dv">5</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">9.81</span>]):</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>        up <span class="op">=</span> [<span class="dv">0</span>, <span class="dv">0</span>, np.linalg.norm(f)]</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(level(np.array(f)) <span class="op">@</span> f, up, atol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># at rest the tilt hides the bias, except for the length of the sum</span></span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> drift(<span class="dv">4</span>, <span class="fl">0.01</span>, da<span class="op">=</span>[<span class="fl">0.05</span>, <span class="dv">0</span>, <span class="dv">0</span>], moving<span class="op">=</span><span class="va">False</span>, levelled<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    up <span class="op">=</span> (np.hypot(<span class="fl">9.81</span>, <span class="fl">0.05</span>) <span class="op">-</span> <span class="fl">9.81</span>) <span class="op">*</span> <span class="dv">4</span><span class="op">**</span><span class="dv">2</span> <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(p, [<span class="dv">0</span>, <span class="dv">0</span>, up], atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The accelerometer has no such mean, since gravity is in it. <code>level</code> turns the start attitude so that the whole reading at rest points up. A bias of 0.05 m/s² then tilts the start by 5 mrad, and tilt and bias cancel.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-11-contents" aria-controls="callout-11" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-11" class="callout-11-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> level(f):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The attitude without yaw in which a sensor at rest reads f (3,)."""</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    axis <span class="op">=</span> np.cross(f, [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>])</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.linalg.norm(axis)</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Exp(axis <span class="op">*</span> np.arctan2(s, f[<span class="dv">2</span>]) <span class="op">/</span> <span class="bu">max</span>(s, <span class="fl">1e-12</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/18-imu/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/18-imu/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> bias_left(T, dt, runs, rng):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""What remains of the gyroscope bias at take-off when the mean of T</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="co">    seconds at rest is subtracted. The bias itself cancels."""</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    white, walk, _, _ <span class="op">=</span> noise((runs, <span class="bu">round</span>(T <span class="op">/</span> dt), <span class="dv">3</span>), dt, rng)</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> walk[:, <span class="op">-</span><span class="dv">1</span>] <span class="op">-</span> (white <span class="op">+</span> walk).mean(<span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<p>The last table shows the first remedy: 15 s of standing leave 0.06 mrad/s, and the error after 16 s falls from 5.9 m to 0.5 m. Standing for 240 s is as bad as standing for one. The column <code>levelled</code> shows that the second remedy helps only for a while. At 1 s the error is 4 mm instead of 25 mm, at 8 s it is still half. The tilt stays in the world, the bias turns with the body, and they stop cancelling.</p>
+<p>Neither removes the noise, 1.2 m after 16 s, or what the bias does after take-off. And “still” must be checked: EuRoC’s vehicle turned on the ground (<a href="#sec-imu-bias" class="quarto-xref"><span>Section 18.4</span></a>). For more, something else has to observe the motion. Then the biases become unknowns of the estimator, in every keyframe, as in <a href="../20-visual-inertial/index.html" class="quarto-xref"><span>Chapter 20</span></a>.</p>
+</section>
+</section>
+<section id="sec-imu-disagree" class="level2" data-number="18.11">
+<h2 data-number="18.11" class="anchored" data-anchor-id="sec-imu-disagree"><span class="header-section-number">18.11</span> When your numbers disagree</h2>
 <p>An IMU error usually has a fingerprint before any code is read: a factor, a direction or a power of <span class="math inline">\(t\)</span>. A ratio of <span class="math inline">\(\sqrt{1/\Delta t}\)</span> or <span class="math inline">\(1/\Delta t\)</span> points at units, an error that is vertical and grows as <span class="math inline">\(t^2\)</span> points at gravity, a horizontal one that grows as <span class="math inline">\(t^2\)</span> or <span class="math inline">\(t^3\)</span> points at tilt or a gyroscope bias. The entries below start from that fingerprint and end at the test that separated the causes; the first two are B1 and S1 of <code>ledger.md</code>.</p>
 <p>A still sensor’s mean disagrees with a reference bias. B1 found 10 of 15 window-axes outside a bound built from the noise, by up to 1.74 times. The test does not touch the IMU at all: ask the reference whether the body was still. The ground-truth orientation at the two ends of each window gives the mean rate <span class="math inline">\(\operatorname{Log}(R_{\text{start}}^\top R_{\text{end}})/T\)</span>; the “still” windows turn by 0.09° to 0.83°, and subtracting that rate shrinks the largest difference to 1.40 mrad/s. Then test the bound rather than assuming it: if the window’s Allan deviation at <span class="math inline">\(T/4\)</span> and <span class="math inline">\(T/3\)</span> follows the white-noise line extrapolated from <span class="math inline">\(T/9\)</span>, the standard error <span class="math inline">\(u\)</span> is not underestimated, and it does follow. What remains is a <span class="math inline">\(y\)</span> residual with the same sign in all five windows, and a sign that repeats over independent windows is a systematic effect, not noise. Its candidate causes are untested, so B1 stays failed and the rotation-corrected residual is a diagnostic, not a new check. A replacement needs still windows that B1 has not seen, and these flights have none. Tiled into 1.5 s and 3 s pieces, the pieces whose ground-truth rate is below their noise all lie in flight, where the bound comes out 1.1 to 22 times the bias itself (<code>ledger.md</code>). A check there would pass a gyroscope with no bias correction, so it was written only once other flights (V1_01, V1_03) were shown to hold still windows long enough for the bound. The reusable step is the first one: before blaming the sensor or the estimator, use the reference to check the assumption the test makes about the world.</p>
 <p>Two implementations of the same model disagree. S1 compared the strapdown with GTSAM: position and velocity agreed, rotation missed <span class="math inline">\(10^{-4}\)</span> rad after 1 s, and the smoke run on V2_01 alone had passed because that flight turns more slowly than V2_02 and V2_03. Halve the step and integrate again. A bug leaves the gap roughly where it was; two discretisations of different order make it shrink with <span class="math inline">\(\Delta t\)</span>, and here it halved (ratio 2.000), so the gap is first order. Then compare each side with an exact answer for the same input model, a product of constant-rate rotations in scipy, which slamkit matches to 5e-15 rad. The fix is to the bound: GTSAM’s tangent-space update was readable before the run (<code>ledger.md</code>), and a tolerance derived from it would have grown with rotation rate, as the gap did. S1r is that test made into a check, on segments the failure had not touched. A smoke run on the gentlest sequence is also the one least likely to show an error that grows with rate.</p>
 <p>A filter is overconfident by a round factor. If its NEES is about 200 at 200 Hz, or its errors are about 14 times their predicted standard deviation, compare the noise it was given with the hand numbers of <a href="#sec-imu-hand" class="quarto-xref"><span>Section 18.2.1</span></a>. A ratio of <span class="math inline">\(1/\Delta t\)</span> in variance is the density used as a per-sample standard deviation, the trap in Solà’s notes; <a href="../19-preintegration/index.html" class="quarto-xref"><span>Chapter 19</span></a> scores exactly that mistake in its check N2 and finds the factor 200.</p>
 <p>The position climbs by metres in a second. Integrate a window for 1 s and look at the direction of the error. Vertical and equal to <span class="math inline">\(g t^2\)</span>, 9.81 m, is a flipped gravity sign, whatever the attitude (<a href="#eq-gravity-sign" class="quarto-xref">Equation&nbsp;<span>18.7</span></a>). Horizontal and a few centimetres is tilt, <span class="math inline">\(\tfrac12 g\sin\epsilon\,t^2\)</span>, as in check S3; growing as <span class="math inline">\(t^3\)</span> is a gyroscope bias left in (<a href="#eq-drift" class="quarto-xref">Equation&nbsp;<span>18.6</span></a>). Reading the direction and the slope is a one-line test, and it splits the three causes before any Jacobian is checked.</p>
 </section>
-<section id="sec-imu-stops" class="level2 page-columns page-full" data-number="18.11">
-<h2 data-number="18.11" class="anchored" data-anchor-id="sec-imu-stops"><span class="header-section-number">18.11</span> Where this stops</h2>
+<section id="sec-imu-stops" class="level2 page-columns page-full" data-number="18.12">
+<h2 data-number="18.12" class="anchored" data-anchor-id="sec-imu-stops"><span class="header-section-number">18.12</span> Where this stops</h2>
 <p>Every integration in this chapter starts from the ground-truth state and subtracts the ground-truth biases. That is the assumption that breaks first: without them, the horizontal 79.7 mrad/s of the gyroscope bias alone puts the position 1.02 m off after 2 s (median), and the tilt that <a href="../01-frames/index.html#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a> measured costs 5.3 cm after 1 s. A real system must estimate the biases and the attitude from another sensor, and must do it every fraction of a second. <a href="../19-preintegration/index.html" class="quarto-xref"><span>Chapter 19</span></a> summarises the samples between two keyframes in a form whose bias can be corrected without integrating again (<a href="../19-preintegration/index.html#sec-preint-bias" class="quarto-xref"><span>Section 19.4</span></a>), which is what a visual-inertial back end needs. The constant bias is the next assumption to go: B1’s <span class="math inline">\(y\)</span> residual is a bias that the ground truth and a still IMU do not agree on, and this data cannot say why. The closest source read for this chapter is Woodman’s report <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[204]</a>, pdf p.&nbsp;24</span>, which measures strapdown drift on a stationary Xsens device over 500 recordings and attributes nearly all of it to an error in orientation; this chapter derives the <span class="math inline">\(t^3\)</span> term that a growing tilt adds, measures its slope on a flying vehicle, and separates the two biases by integrating the same windows three times.</p>
 <div class="no-row-height column-margin column-container"></div></section>
-<section id="exercises" class="level2 page-columns page-full" data-number="18.12">
-<h2 data-number="18.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">18.12</span> Exercises</h2>
+<section id="exercises" class="level2 page-columns page-full" data-number="18.13">
+<h2 data-number="18.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">18.13</span> Exercises</h2>
 <ol type="1">
 <li>Before computing it: a gyroscope with the EuRoC white-noise density is integrated for 60 s with no bias. What is the standard deviation of the heading error, in degrees? Use Woodman’s angle random walk <span class="citation" data-cites="woodman2007inertial"><a href="../../references.html#ref-woodman2007inertial" role="doc-biblioref">[204]</a>, pdf p.&nbsp;11</span> and <a href="#eq-white-discrete" class="quarto-xref">Equation&nbsp;<span>18.2</span></a></li>
 <li>Predict the <span class="math inline">\(\tau\)</span> at which a record of 12 hours at 100 Hz would let you read a random walk of <span class="math inline">\(K\)</span> = 1.9393e-05 rad/s²/√Hz, and how many clusters you would have there. Then simulate it with <code>imu.allan_deviation</code></li>

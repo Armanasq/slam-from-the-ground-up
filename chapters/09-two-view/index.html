@@ -770,10 +770,11 @@ window.Quarto = {
   <li><a href="#sec-pure-rotation" id="toc-sec-pure-rotation" class="nav-link" data-scroll-target="#sec-pure-rotation"><span class="header-section-number">9.9</span> Pure rotation: a confident, meaningless translation</a></li>
   <li><a href="#sec-sweep" id="toc-sec-sweep" class="nav-link" data-scroll-target="#sec-sweep"><span class="header-section-number">9.10</span> Baseline and noise, interactively</a></li>
   <li><a href="#sec-pnp" id="toc-sec-pnp" class="nav-link" data-scroll-target="#sec-pnp"><span class="header-section-number">9.11</span> PnP: the pose from known points</a></li>
-  <li><a href="#sec-two-view-disagree" id="toc-sec-two-view-disagree" class="nav-link" data-scroll-target="#sec-two-view-disagree"><span class="header-section-number">9.12</span> When your numbers disagree</a></li>
-  <li><a href="#sec-lab" id="toc-sec-lab" class="nav-link" data-scroll-target="#sec-lab"><span class="header-section-number">9.13</span> The lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">9.14</span> Exercises</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">9.15</span> Where this stops</a></li>
+  <li><a href="#sec-twoview-write" id="toc-sec-twoview-write" class="nav-link" data-scroll-target="#sec-twoview-write"><span class="header-section-number">9.12</span> Write it yourself</a></li>
+  <li><a href="#sec-two-view-disagree" id="toc-sec-two-view-disagree" class="nav-link" data-scroll-target="#sec-two-view-disagree"><span class="header-section-number">9.13</span> When your numbers disagree</a></li>
+  <li><a href="#sec-lab" id="toc-sec-lab" class="nav-link" data-scroll-target="#sec-lab"><span class="header-section-number">9.14</span> The lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">9.15</span> Exercises</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">9.16</span> Where this stops</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/09-two-view/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/09-two-view/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -815,7 +816,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Status of this chapter’s lab: open failed checks: C1r, T3r, T3cr; findings about a reference: P2; retired by the owner and replaced: C1 by C1r, C2 by C2r, T3 by T3r, T3c by T3cr. See the lab section and <code>ledger.md</code>. P2 is a finding about OpenCV 4.10: <code>findEssentialMat</code> ignores the global random seed. The owner retired four checks on 2026-12-20 that could not pass as written: C1 compared two estimators that do not compute the same thing (OpenCV returns a five-match model without refitting it), C2 let a pair with a 1 mm baseline into a median of twenty, and T3 and T3c measured the error of KITTI’s ground-truth poses more than the triangulation. Their replacements ran on held-out frames. C2r passes. C1r fails on EuRoC, where 35 pairs cannot place the course’s rotation within 0.05° of OpenCV’s; T3r fails in its nearest bin only, and T3cr in its three nearest. These three are open, and <a href="#sec-two-view-disagree" class="quarto-xref"><span>Section 9.12</span></a> says what each shows.</p>
+<p>Status of this chapter’s lab: open failed checks: C1r, T3r, T3cr; findings about a reference: P2; retired by the owner and replaced: C1 by C1r, C2 by C2r, T3 by T3r, T3c by T3cr. See the lab section and <code>ledger.md</code>. P2 is a finding about OpenCV 4.10: <code>findEssentialMat</code> ignores the global random seed. The owner retired four checks on 2026-12-20 that could not pass as written: C1 compared two estimators that do not compute the same thing (OpenCV returns a five-match model without refitting it), C2 let a pair with a 1 mm baseline into a median of twenty, and T3 and T3c measured the error of KITTI’s ground-truth poses more than the triangulation. Their replacements ran on held-out frames. C2r passes. C1r fails on EuRoC, where 35 pairs cannot place the course’s rotation within 0.05° of OpenCV’s; T3r fails in its nearest bin only, and T3cr in its three nearest. These three are open, and <a href="#sec-two-view-disagree" class="quarto-xref"><span>Section 9.13</span></a> says what each shows.</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -975,7 +976,7 @@ Figure&nbsp;9.1: Left: condition number <span class="math inline">\(\kappa = d_1
 <p>In the course’s convention the call swaps the images, because OpenCV’s constraint has its second argument on the left:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>E, mask <span class="op">=</span> cv2.findEssentialMat(x2, x1, np.eye(<span class="dv">3</span>), cv2.RANSAC, <span class="fl">0.999</span>, <span class="fl">1.0</span> <span class="op">/</span> f)   <span class="co"># normalised coordinates</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>_, R, t, _ <span class="op">=</span> cv2.recoverPose(E, x2, x1, np.eye(<span class="dv">3</span>), mask<span class="op">=</span>mask)                    <span class="co"># T_12 = (R, t)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>One property of OpenCV’s result was found by the lab rather than read in its documentation. The returned <span class="math inline">\(E\)</span> fits exactly five distinct matches to <span class="math inline">\(10^{-9}\)</span> px on every one of the 178 real pairs (check C1b): it is the model of the best minimal sample, not a refit to all the inliers. The course’s RANSAC refits its eight-point solution to the inliers at the end. The two therefore differ by roughly the error of a five-match solution, which is why the comparison C1 fails (<a href="#sec-lab" class="quarto-xref"><span>Section 9.13</span></a>).</p>
+<p>One property of OpenCV’s result was found by the lab rather than read in its documentation. The returned <span class="math inline">\(E\)</span> fits exactly five distinct matches to <span class="math inline">\(10^{-9}\)</span> px on every one of the 178 real pairs (check C1b): it is the model of the best minimal sample, not a refit to all the inliers. The course’s RANSAC refits its eight-point solution to the inliers at the end. The two therefore differ by roughly the error of a five-match solution, which is why the comparison C1 fails (<a href="#sec-lab" class="quarto-xref"><span>Section 9.14</span></a>).</p>
 </section>
 <section id="sec-ransac" class="level2 page-columns page-full" data-number="9.5">
 <h2 data-number="9.5" class="anchored" data-anchor-id="sec-ransac"><span class="header-section-number">9.5</span> RANSAC</h2>
@@ -1024,31 +1025,31 @@ Table&nbsp;9.1: RANSAC samples for <span class="math inline">\(p = 0.99\)</span>
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">ORB nearest neighbours, KITTI</td>
-<td style="text-align: right;"><p>66</p></td>
-<td style="text-align: right;"><p>14</p></td>
-<td style="text-align: right;"><p>35</p></td>
-<td style="text-align: right;"><p>126</p></td>
+<td style="text-align: right;">66</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">35</td>
+<td style="text-align: right;">126</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">SIFT nearest neighbours, KITTI</td>
-<td style="text-align: right;"><p>46</p></td>
-<td style="text-align: right;"><p>45</p></td>
-<td style="text-align: right;"><p>222</p></td>
-<td style="text-align: right;"><p>2295</p></td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">45</td>
+<td style="text-align: right;">222</td>
+<td style="text-align: right;">2295</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">SIFT after the ratio test, KITTI gap 1</td>
-<td style="text-align: right;"><p>95</p></td>
-<td style="text-align: right;"><p>3</p></td>
-<td style="text-align: right;"><p>4</p></td>
-<td style="text-align: right;"><p>5</p></td>
+<td style="text-align: right;">95</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">5</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">SIFT after the ratio test, EuRoC gap 16</td>
-<td style="text-align: right;"><p>90</p></td>
-<td style="text-align: right;"><p>4</p></td>
-<td style="text-align: right;"><p>6</p></td>
-<td style="text-align: right;"><p>9</p></td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">9</td>
 </tr>
 </tbody>
 </table>
@@ -1091,7 +1092,7 @@ W = \begin{pmatrix} 0 &amp; -1 &amp; 0\\ 1 &amp; 0 &amp; 0\\ 0 &amp; 0 &amp; 1 \
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> U[:, <span class="dv">2</span>]</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [(U <span class="op">@</span> W <span class="op">@</span> Vt, t), (U <span class="op">@</span> W <span class="op">@</span> Vt, <span class="op">-</span>t), (U <span class="op">@</span> W.T <span class="op">@</span> Vt, t), (U <span class="op">@</span> W.T <span class="op">@</span> Vt, <span class="op">-</span>t)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>The projection <a href="#eq-e-project" class="quarto-xref">Equation&nbsp;<span>9.6</span></a> looks harmless, and in most pairs it is. On KITTI’s rectified stereo pairs it was not. The eight-point refit to several hundred inliers left them about a tenth of a pixel from their epipolar lines as a rank-2 matrix. Setting its two singular values equal, which changed them by less than half a percent, moved the same matches beyond the 1 px threshold, and the “refined” model kept fewer than ten of the inliers its sample had found (ledger.md, full run 2); <a href="#sec-two-view-disagree" class="quarto-xref"><span>Section 9.12</span></a> derives why. The library now keeps the refit only when it keeps at least as many inliers as the best sample, and a regression test holds it to that.</p>
+<p>The projection <a href="#eq-e-project" class="quarto-xref">Equation&nbsp;<span>9.6</span></a> looks harmless, and in most pairs it is. On KITTI’s rectified stereo pairs it was not. The eight-point refit to several hundred inliers left them about a tenth of a pixel from their epipolar lines as a rank-2 matrix. Setting its two singular values equal, which changed them by less than half a percent, moved the same matches beyond the 1 px threshold, and the “refined” model kept fewer than ten of the inliers its sample had found (ledger.md, full run 2); <a href="#sec-two-view-disagree" class="quarto-xref"><span>Section 9.13</span></a> derives why. The library now keeps the refit only when it keeps at least as many inliers as the best sample, and a regression test holds it to that.</p>
 <p>A call site with real arguments: the exercise’s pair, KITTI 00 frames 1000 and 1002, through the course’s RANSAC, the cheirality test and the parallax flag of <a href="#sec-pure-rotation" class="quarto-xref"><span>Section 9.9</span></a>.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> cv2, numpy <span class="im">as</span> np</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> camera <span class="im">as</span> cam, datasets, twoview <span class="im">as</span> tv</span>
@@ -1243,9 +1244,7 @@ R = \big[\,Hv_2\;\; Hw\;\; Hv_2 \times Hw\,\big]\,\big[\,v_2\;\; w\;\; n\,\big]^
 R_H = \frac{S_H}{S_H + S_F}
 \tag{9.19}\]</span></span></p>
 <p>and selects the homography if <span class="math inline">\(R_H &gt; 0.45\)</span> <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[146]</a>, pdf p.&nbsp;7</span>. The ORB-SLAM3 code uses a different threshold, <code>RH &gt; 0.50</code>, with a comment that gives the range 0.40 to 0.45 <span class="citation" data-cites="orbslam3code"><a href="../../references.html#ref-orbslam3code" role="doc-biblioref">[37]</a>, <code>src/TwoViewReconstruction.cc</code>, line 119</span>. With <span class="math inline">\(H\)</span> and <span class="math inline">\(E\)</span> estimated as above, the score is one call. <code>orb_scores</code> wants the homography that maps image 1 to image 2, so the course’s is inverted:</p>
-<div class="no-row-height column-margin column-container"><div id="ref-murartal2015orbslam" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[146] </div><div class="csl-right-inline">R. Mur-Artal, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM</span>: A versatile and accurate monocular <span>SLAM</span> system’</span>, <em>IEEE Transactions on Robotics</em>, vol. 31, no. 5, 2015, Available: <a href="https://arxiv.org/abs/1502.00956">https://arxiv.org/abs/1502.00956</a></div>
-</div><div id="ref-orbslam3code" class="csl-entry" role="listitem">
+<div class="no-row-height column-margin column-container"><div id="ref-orbslam3code" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[37] </div><div class="csl-right-inline">C. Campos, R. Elvira, J. J. Gómez Rodríguez, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM3</span> V1.0 source code, commit 4452a3c’</span>. 2021. Available: <a href="https://github.com/UZ-SLAMLab/ORB_SLAM3">https://github.com/UZ-SLAMLab/ORB_SLAM3</a></div>
 </div></div><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>H, inliers, k <span class="op">=</span> tv.ransac_homography(u1, u2)                       <span class="co"># u1 ~ H u2</span></span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>E, _, _ <span class="op">=</span> tv.ransac_essential(x1, x2, K)                           <span class="co"># normalised coordinates</span></span>
@@ -1454,8 +1453,580 @@ Figure&nbsp;9.4: Translation-direction error against two degeneracy flags, one m
 </div>
 <p>On KITTI, with stereo points of frame <span class="math inline">\(i\)</span> and SIFT pixels of frame <span class="math inline">\(i+1\)</span> (445 inliers in the median), Gauss-Newton converges in 4 iterations and agrees with OpenCV’s Levenberg-Marquardt refinement (<code>SOLVEPNP_ITERATIVE</code>) to 1e-10 m and 6e-10° (check N1). Against ground truth the refined pose is off by 0.012 m and 0.029° (check N2), against 0.014 m and 0.027° for the EPnP start; the RMS reprojection error falls from 0.495 px to 0.422 px. The refinement lowers the cost it was asked to lower and leaves the pose error about where it was; differences this small are below what KITTI’s ground truth can resolve (chapter 08’s trust test). The direction of the PnP translation is off by 0.653° against 0.9° for the essential matrix on the same frame gap, and it has a scale.</p>
 </section>
-<section id="sec-two-view-disagree" class="level2 page-columns page-full" data-number="9.12">
-<h2 data-number="9.12" class="anchored" data-anchor-id="sec-two-view-disagree"><span class="header-section-number">9.12</span> When your numbers disagree</h2>
+<section id="sec-twoview-write" class="level2 page-columns page-full" data-number="9.12">
+<h2 data-number="9.12" class="anchored" data-anchor-id="sec-twoview-write"><span class="header-section-number">9.12</span> Write it yourself</h2>
+<p>You now recover the motion between two cameras from an empty file, <code>scratch.py</code>: 300 matches go in, 90 of them wrong, and a rotation and a direction come out. The convention is the chapter’s, <span class="math inline">\(X_1 = R X_2 + t\)</span>. <code>cv2</code> only checks the eight-point solver. Put each test in your file, watch it fail, write the function, and open ours only when yours passes or you are stuck.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 09 from scratch: the relative pose of two cameras from</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="co">matches, some of them wrong. Run it: python scratch.py"""</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> cv2  <span class="co"># only to check our answers</span></span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.optimize <span class="im">import</span> least_squares</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.spatial.transform <span class="im">import</span> Rotation</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>K <span class="op">=</span> np.array([[<span class="fl">500.0</span>, <span class="dv">0</span>, <span class="dv">320</span>], [<span class="dv">0</span>, <span class="dv">500</span>, <span class="dv">240</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]])</span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>Ki <span class="op">=</span> np.linalg.inv(K)</span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>T0 <span class="op">=</span> np.array([<span class="fl">0.6</span>, <span class="fl">0.1</span>, <span class="fl">0.3</span>])  <span class="co"># camera 2 in the frame of camera 1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-a-residual-in-pixels" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-a-residual-in-pixels">Step 1: a residual in pixels</h3>
+<p>Start with the judge, not with the solver. Write <code>hom</code>, <code>cross</code> and <code>distance(F, u1, u2)</code>: <code>(3, 3)</code> and two <code>(n, 2)</code> arrays in, <code>(n,)</code> pixels out. Two motions can be checked on paper. For a move to the side the epipolar lines are the image rows. For a move straight ahead they all run through the image centre:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_lines_by_hand():</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> F(t):</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Ki.T <span class="op">@</span> cross(t) <span class="op">@</span> Ki</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a move to the side, no turn: lines are image rows</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    u1, u2 <span class="op">=</span> np.array([[<span class="fl">100.0</span>, <span class="dv">50</span>]]), np.array([[<span class="fl">80.0</span>, <span class="dv">53</span>]])</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(distance(F([<span class="fl">1.0</span>, <span class="dv">0</span>, <span class="dv">0</span>]), u1, u2), <span class="dv">3</span>)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a move ahead: lines run through the centre. u1 is 100 px from it,</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># u2 200 px in a direction with sine 0.8 to that: 80 and 160 px</span></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>    u1, u2 <span class="op">=</span> K[:<span class="dv">2</span>, <span class="dv">2</span>] <span class="op">+</span> [[<span class="fl">100.0</span>, <span class="dv">0</span>]], K[:<span class="dv">2</span>, <span class="dv">2</span>] <span class="op">+</span> [[<span class="fl">120.0</span>, <span class="dv">160</span>]]</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(distance(F([<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">1.0</span>]), u1, u2), <span class="dv">160</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> hom(u):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n, 2) points to (n, 3) homogeneous ones."""</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.c_[u, np.ones(<span class="bu">len</span>(u))]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cross(t):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The matrix with cross(t) v = t x v."""</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([[<span class="dv">0</span>, <span class="op">-</span>t[<span class="dv">2</span>], t[<span class="dv">1</span>]], [t[<span class="dv">2</span>], <span class="dv">0</span>, <span class="op">-</span>t[<span class="dv">0</span>]], [<span class="op">-</span>t[<span class="dv">1</span>], t[<span class="dv">0</span>], <span class="dv">0</span>]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> distance(F, u1, u2):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pixels from point to epipolar line, the larger of both images."""</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    l1, l2 <span class="op">=</span> hom(u2) <span class="op">@</span> F.T, hom(u1) <span class="op">@</span> F</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> np.<span class="bu">abs</span>((hom(u1) <span class="op">*</span> l1).<span class="bu">sum</span>(<span class="dv">1</span>))</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> e <span class="op">/</span> np.minimum(np.linalg.norm(l1[:, :<span class="dv">2</span>], axis<span class="op">=</span><span class="dv">1</span>),</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>                          np.linalg.norm(l2[:, :<span class="dv">2</span>], axis<span class="op">=</span><span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>For points stored as rows, <span class="math inline">\(F\tilde u_2\)</span> is <code>hom(u2) @ F.T</code> and <span class="math inline">\(F^\top \tilde u_1\)</span> is <code>hom(u1) @ F</code>. The second case of the test has different distances in the two images, 80 and 160 px. With only the first case, taking the smaller one passes.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-eight-points" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-eight-points">Step 2: eight points</h3>
+<p>Write <code>spread</code>, <a href="#eq-hartley-T" class="quarto-xref">Equation&nbsp;<span>9.7</span></a>, <code>rows</code>, <a href="#eq-eight-row" class="quarto-xref">Equation&nbsp;<span>9.4</span></a>, and <code>eight_point</code>, <a href="#eq-eight-point" class="quarto-xref">Equation&nbsp;<span>9.5</span></a>. The world for the tests is <code>scene</code>. It can be a room or a flat wall, with or without noise and wrong matches:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scene(t<span class="op">=</span>T0, n<span class="op">=</span><span class="dv">300</span>, wrong<span class="op">=</span><span class="fl">0.3</span>, noise<span class="op">=</span><span class="fl">0.5</span>, flat<span class="op">=</span><span class="va">False</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""u1, u2, the true R, and which of the matches are right."""</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> Rotation.from_rotvec(np.radians([<span class="dv">2</span>, <span class="dv">8</span>, <span class="op">-</span><span class="dv">3</span>])).as_matrix()</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    u1 <span class="op">=</span> rng.uniform([<span class="dv">40</span>, <span class="dv">40</span>], [<span class="dv">600</span>, <span class="dv">440</span>], (n, <span class="dv">2</span>))</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> rng.uniform(<span class="dv">4</span>, <span class="dv">12</span>, n)</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> flat:  <span class="co"># on a plane 1 / z is linear in the pixel</span></span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>        z <span class="op">=</span> <span class="dv">8</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> <span class="fl">0.001</span> <span class="op">*</span> (u1[:, <span class="dv">0</span>] <span class="op">-</span> <span class="dv">320</span>))</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>    X1 <span class="op">=</span> hom(u1) <span class="op">@</span> Ki.T <span class="op">*</span> z[:, <span class="va">None</span>]</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> (X1 <span class="op">-</span> t) <span class="op">@</span> R <span class="op">@</span> K.T</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>    u2 <span class="op">=</span> p[:, :<span class="dv">2</span>] <span class="op">/</span> p[:, <span class="dv">2</span>:] <span class="op">+</span> rng.normal(<span class="dv">0</span>, noise, (n, <span class="dv">2</span>))</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>    right <span class="op">=</span> np.arange(n) <span class="op">&gt;=</span> wrong <span class="op">*</span> n</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>    u2[<span class="op">~</span>right] <span class="op">=</span> rng.uniform([<span class="dv">0</span>, <span class="dv">0</span>], [<span class="dv">640</span>, <span class="dv">480</span>], (n, <span class="dv">2</span>))[<span class="op">~</span>right]</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> u1 <span class="op">+</span> rng.normal(<span class="dv">0</span>, noise, (n, <span class="dv">2</span>)), u2, R, right</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_eight_point_against_opencv():</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># findFundamentalMat reads its points in single precision</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    u1, u2 <span class="op">=</span> (u.astype(np.float32) <span class="cf">for</span> u <span class="kw">in</span> scene(wrong<span class="op">=</span><span class="dv">0</span>)[:<span class="dv">2</span>])</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    F <span class="op">=</span> eight_point(u1.astype(<span class="bu">float</span>), u2.astype(<span class="bu">float</span>))</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> cv2.findFundamentalMat(u2, u1, cv2.FM_8POINT)[<span class="dv">0</span>]</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">*=</span> np.sign((F <span class="op">*</span> ref).<span class="bu">sum</span>()) <span class="op">/</span> np.linalg.norm(ref)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(F, ref, atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_plane_leaves_three_directions():</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> flat, rank <span class="kw">in</span> ((<span class="va">False</span>, <span class="dv">8</span>), (<span class="va">True</span>, <span class="dv">6</span>)):</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>        u1, u2, _, _ <span class="op">=</span> scene(wrong<span class="op">=</span><span class="dv">0</span>, noise<span class="op">=</span><span class="dv">0</span>, flat<span class="op">=</span>flat)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>        a, b <span class="op">=</span> ((hom(u) <span class="op">@</span> spread(u).T)[:, :<span class="dv">2</span>] <span class="cf">for</span> u <span class="kw">in</span> (u1, u2))</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> np.linalg.svd(rows(a, b), compute_uv<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> (s <span class="op">&gt;</span> <span class="fl">1e-9</span> <span class="op">*</span> s[<span class="dv">0</span>]).<span class="bu">sum</span>() <span class="op">==</span> rank</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> spread(u):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The matrix that moves the centre to 0, mean distance to sqrt 2."""</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> u.mean(<span class="dv">0</span>)</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.sqrt(<span class="dv">2</span>) <span class="op">/</span> np.linalg.norm(u <span class="op">-</span> c, axis<span class="op">=</span><span class="dv">1</span>).mean()</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([[s, <span class="dv">0</span>, <span class="op">-</span>s <span class="op">*</span> c[<span class="dv">0</span>]], [<span class="dv">0</span>, s, <span class="op">-</span>s <span class="op">*</span> c[<span class="dv">1</span>]], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rows(u1, u2):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The (n, 9) matrix A with A f = 0 for hom(u1) F hom(u2) = 0."""</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (hom(u1)[:, :, <span class="va">None</span>] <span class="op">*</span> hom(u2)[:, <span class="va">None</span>, :]).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> eight_point(u1, u2, normalise<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""F (3, 3) of rank 2 from n &gt;= 8 matches (n, 2)."""</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    T1, T2 <span class="op">=</span> (spread(u1), spread(u2)) <span class="cf">if</span> normalise <span class="cf">else</span> (np.eye(<span class="dv">3</span>),) <span class="op">*</span> <span class="dv">2</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> rows((hom(u1) <span class="op">@</span> T1.T)[:, :<span class="dv">2</span>], (hom(u2) <span class="op">@</span> T2.T)[:, :<span class="dv">2</span>])</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    U, s, Vt <span class="op">=</span> np.linalg.svd(np.linalg.svd(A)[<span class="dv">2</span>][<span class="op">-</span><span class="dv">1</span>].reshape(<span class="dv">3</span>, <span class="dv">3</span>))</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    F <span class="op">=</span> T1.T <span class="op">@</span> (U <span class="op">*</span> [s[<span class="dv">0</span>], s[<span class="dv">1</span>], <span class="dv">0</span>]) <span class="op">@</span> Vt <span class="op">@</span> T2</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> F <span class="op">/</span> np.linalg.norm(F)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>the usual bug is <span class="math inline">\(\tilde u_2\)</span> on the left where the text has <span class="math inline">\(\tilde u_1\)</span>. That gives <span class="math inline">\(F^\top\)</span>, and nothing looks wrong until the pose comes out inverted</li>
+<li>the test on the plane found a mistake in our data, not in our solver. Our first wall had a depth that grew linearly with the pixel. That is not a plane, because on a plane <span class="math inline">\(1/z\)</span> is linear in the pixel, and the rank came out as 8. A test with a closed form checks the simulator too</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-from-f-to-a-pose" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-from-f-to-a-pose">Step 3: from <span class="math inline">\(F\)</span> to a pose</h3>
+<p>Write <code>triangulate</code>, <a href="#eq-tri-linear" class="quarto-xref">Equation&nbsp;<span>9.12</span></a>, and <code>motion</code>, which forms <span class="math inline">\(E\)</span>, takes it apart by <a href="#eq-e-decomp" class="quarto-xref">Equation&nbsp;<span>9.11</span></a>, and counts for each of the four candidates the points in front of both cameras. Without noise exactly one candidate gets all the points:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_exact_matches_give_the_motion():</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    u1, u2, R0, _ <span class="op">=</span> scene(wrong<span class="op">=</span><span class="dv">0</span>, noise<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> sign <span class="kw">in</span> (<span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>):  <span class="co"># F has no sign</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>        R, t, front <span class="op">=</span> motion(sign <span class="op">*</span> eight_point(u1, u2), u1, u2)</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">max</span>(errors(R, t, R0)) <span class="op">&lt;</span> <span class="fl">1e-9</span></span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">sorted</span>(front) <span class="op">==</span> [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">300</span>]</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    x1, x2 <span class="op">=</span> ((u <span class="op">-</span> K[:<span class="dv">2</span>, <span class="dv">2</span>]) <span class="op">/</span> <span class="dv">500</span> <span class="cf">for</span> u <span class="kw">in</span> (u1, u2))</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> triangulate(R, t, x1, x2)</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> x, v <span class="kw">in</span> ((x1, X), (x2, (X <span class="op">-</span> t) <span class="op">@</span> R)):</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(v[:, :<span class="dv">2</span>] <span class="op">/</span> v[:, <span class="dv">2</span>:], x, atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> triangulate(R, t, x1, x2):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Points (n, 3) in camera 1 from rays (n, 2) in both cameras."""</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>    P1, P2 <span class="op">=</span> np.eye(<span class="dv">3</span>, <span class="dv">4</span>), np.c_[R.T, <span class="op">-</span>R.T <span class="op">@</span> t]</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.stack([x[:, i, <span class="va">None</span>] <span class="op">*</span> P[<span class="dv">2</span>] <span class="op">-</span> P[i]</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>                  <span class="cf">for</span> x, P <span class="kw">in</span> ((x1, P1), (x2, P2)) <span class="cf">for</span> i <span class="kw">in</span> (<span class="dv">0</span>, <span class="dv">1</span>)], <span class="dv">1</span>)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.linalg.svd(A)[<span class="dv">2</span>][:, <span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X[:, :<span class="dv">3</span>] <span class="op">/</span> X[:, <span class="dv">3</span>:]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> motion(F, u1, u2):</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""R and t of X1 = R X2 + t with |t| = 1, and for each of the four</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="co">    candidates how many points it puts in front of both cameras."""</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    U, _, Vt <span class="op">=</span> np.linalg.svd(K.T <span class="op">@</span> F <span class="op">@</span> K)</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    U, Vt <span class="op">=</span> U <span class="op">*</span> np.linalg.det(U), Vt <span class="op">*</span> np.linalg.det(Vt)</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    turn <span class="op">=</span> np.array([[<span class="fl">0.0</span>, <span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>], [<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]])</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>    x1, x2 <span class="op">=</span> ((u <span class="op">-</span> K[:<span class="dv">2</span>, <span class="dv">2</span>]) <span class="op">/</span> K[<span class="dv">0</span>, <span class="dv">0</span>] <span class="cf">for</span> u <span class="kw">in</span> (u1, u2))</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>    four, front <span class="op">=</span> [], []</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> R <span class="kw">in</span> (U <span class="op">@</span> turn <span class="op">@</span> Vt, U <span class="op">@</span> turn.T <span class="op">@</span> Vt):</span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> t <span class="kw">in</span> (U[:, <span class="dv">2</span>], <span class="op">-</span>U[:, <span class="dv">2</span>]):</span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a>            X <span class="op">=</span> triangulate(R, t, x1, x2)</span>
+<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a>            four.append((R, t))</span>
+<span id="cb31-13"><a href="#cb31-13" aria-hidden="true" tabindex="-1"></a>            ahead <span class="op">=</span> (X[:, <span class="dv">2</span>] <span class="op">&gt;</span> <span class="dv">0</span>) <span class="op">&amp;</span> (((X <span class="op">-</span> t) <span class="op">@</span> R)[:, <span class="dv">2</span>] <span class="op">&gt;</span> <span class="dv">0</span>)</span>
+<span id="cb31-14"><a href="#cb31-14" aria-hidden="true" tabindex="-1"></a>            front.append(<span class="bu">int</span>(ahead.<span class="bu">sum</span>()))</span>
+<span id="cb31-15"><a href="#cb31-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">*</span>four[np.argmax(front)], front</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> angle(a, b):</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Degrees between unit vectors. arccos(a b) is blind below 1e-6."""</span></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.degrees(<span class="dv">2</span> <span class="op">*</span> np.arcsin(np.linalg.norm(a <span class="op">-</span> b, axis<span class="op">=-</span><span class="dv">1</span>) <span class="op">/</span> <span class="dv">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> errors(R, t, R0):</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Degrees from the true rotation and from the true direction."""</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    turn <span class="op">=</span> np.linalg.norm(Rotation.from_matrix(R.T <span class="op">@</span> R0).as_rotvec())</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.degrees(turn), angle(t, T0 <span class="op">/</span> np.linalg.norm(T0))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>F</code> and <code>-F</code> are the same answer, so the test tries both. Without the two determinants, one of the signs gives a reflection instead of a rotation</li>
+<li>depth must be positive in both cameras. With only the first one checked, two candidates tie</li>
+<li><code>angle</code> avoids the arccosine. Near zero that function turns a rounding error of <span class="math inline">\(10^{-16}\)</span> into <span class="math inline">\(10^{-6}\)</span> degrees, and our exact test first failed for that reason</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-wrong-matches" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-wrong-matches">Step 4: wrong matches</h3>
+<p>Write <code>draws</code>, <a href="#eq-ransac-k" class="quarto-xref">Equation&nbsp;<span>9.9</span></a>, <code>ransac</code>, and <code>refine</code>, which minimises the Sampson distance <a href="#eq-sampson" class="quarto-xref">Equation&nbsp;<span>9.10</span></a> over the five numbers that a motion really has:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_draws_as_printed():</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(draws(<span class="fl">0.5</span>, <span class="dv">4</span>, <span class="fl">0.9</span>) <span class="op">-</span> <span class="fl">35.7</span>) <span class="op">&lt;</span> <span class="fl">0.05</span>  <span class="co"># Fischler and Bolles</span></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> draws(<span class="dv">1</span> <span class="op">/</span> <span class="dv">132</span>, <span class="dv">8</span>, <span class="fl">0.999</span>) <span class="op">&gt;</span> <span class="fl">1e16</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_wrong_matches_and_a_poor_start():</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>    u1, u2, R0, right <span class="op">=</span> scene(noise<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>    F, ok, k <span class="op">=</span> ransac(u1, u2, np.random.default_rng(<span class="dv">0</span>), thr<span class="op">=</span><span class="fl">1e-3</span>)</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_array_equal(ok, right)</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> k <span class="op">&gt;=</span> np.log(<span class="fl">0.001</span>) <span class="op">/</span> np.log(<span class="dv">1</span> <span class="op">-</span> <span class="fl">0.7</span><span class="op">**</span><span class="dv">8</span>)</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">max</span>(errors(<span class="op">*</span>motion(F, u1[ok], u2[ok])[:<span class="dv">2</span>], R0)) <span class="op">&lt;</span> <span class="fl">1e-9</span></span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>    R, start <span class="op">=</span> R0 <span class="op">@</span> R0, np.array([<span class="fl">0.8</span>, <span class="dv">0</span>, <span class="fl">0.6</span>])  <span class="co"># 8.8 degrees too far</span></span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> refine(R, start, u1[ok], u2[ok])</span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">max</span>(errors(<span class="op">*</span>out, R0)) <span class="op">&lt;</span> <span class="fl">1e-6</span> <span class="op">&lt;</span> <span class="bu">max</span>(errors(R, start, R0))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb36" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> draws(w, s, p):</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Samples of s matches until one is clean with probability p, when a</span></span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a><span class="co">    share w of the matches is right."""</span></span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> w <span class="op">&gt;=</span> <span class="dv">1</span>:</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="fl">1.0</span></span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.log(<span class="dv">1</span> <span class="op">-</span> p) <span class="op">/</span> np.log1p(<span class="op">-</span>(w<span class="op">**</span>s)) <span class="cf">if</span> w <span class="op">&gt;</span> <span class="dv">0</span> <span class="cf">else</span> np.inf</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb37" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ransac(u1, u2, rng, thr<span class="op">=</span><span class="fl">2.0</span>, p<span class="op">=</span><span class="fl">0.999</span>, most<span class="op">=</span><span class="dv">20000</span>, fit<span class="op">=</span>eight_point,</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>           off<span class="op">=</span>distance, size<span class="op">=</span><span class="dv">8</span>):</span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""F, or another model, its inliers (n,), and the number of samples."""</span></span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>    best, k, need <span class="op">=</span> np.zeros(<span class="bu">len</span>(u1), <span class="bu">bool</span>), <span class="dv">0</span>, most</span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> k <span class="op">&lt;</span> <span class="bu">min</span>(need, most):</span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>        k <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a>        some <span class="op">=</span> rng.choice(<span class="bu">len</span>(u1), size, replace<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> off(fit(u1[some], u2[some]), u1, u2) <span class="op">&lt;</span> thr</span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> ok.<span class="bu">sum</span>() <span class="op">&gt;</span> best.<span class="bu">sum</span>():</span>
+<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a>            best, need <span class="op">=</span> ok, draws(ok.mean(), size, p)</span>
+<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">10</span>):  <span class="co"># fit to all inliers until they stay the same</span></span>
+<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a>        F, old <span class="op">=</span> fit(u1[best], u2[best]), best</span>
+<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a>        best <span class="op">=</span> off(F, u1, u2) <span class="op">&lt;</span> thr</span>
+<span id="cb37-14"><a href="#cb37-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> (best <span class="op">==</span> old).<span class="bu">all</span>():</span>
+<span id="cb37-15"><a href="#cb37-15" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb37-16"><a href="#cb37-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> F, best, k</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb38" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> refine(R, t, u1, u2):</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Minimise the distances to the lines over the 5 numbers of (R, t)."""</span></span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>    side <span class="op">=</span> np.linalg.svd(t[<span class="va">None</span>])[<span class="dv">2</span>][<span class="dv">1</span>:]  <span class="co"># both perpendicular to t</span></span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> pose(d):</span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> t <span class="op">+</span> d[<span class="dv">3</span>:] <span class="op">@</span> side</span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>        turn <span class="op">=</span> Rotation.from_rotvec(d[:<span class="dv">3</span>]).as_matrix()</span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> R <span class="op">@</span> turn, s <span class="op">/</span> np.linalg.norm(s)</span>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> r(d):</span>
+<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a>        Rd, td <span class="op">=</span> pose(d)</span>
+<span id="cb38-12"><a href="#cb38-12" aria-hidden="true" tabindex="-1"></a>        F <span class="op">=</span> Ki.T <span class="op">@</span> cross(td) <span class="op">@</span> Rd <span class="op">@</span> Ki</span>
+<span id="cb38-13"><a href="#cb38-13" aria-hidden="true" tabindex="-1"></a>        l1, l2 <span class="op">=</span> hom(u2) <span class="op">@</span> F.T, hom(u1) <span class="op">@</span> F</span>
+<span id="cb38-14"><a href="#cb38-14" aria-hidden="true" tabindex="-1"></a>        size <span class="op">=</span> np.sqrt((l1[:, :<span class="dv">2</span>] <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>) <span class="op">+</span> (l2[:, :<span class="dv">2</span>] <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>))</span>
+<span id="cb38-15"><a href="#cb38-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> (hom(u1) <span class="op">*</span> l1).<span class="bu">sum</span>(<span class="dv">1</span>) <span class="op">/</span> size</span>
+<span id="cb38-16"><a href="#cb38-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-17"><a href="#cb38-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pose(least_squares(r, np.zeros(<span class="dv">5</span>)).x)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>the number of draws is computed again whenever a better sample is found. It starts at the cap, because before the first good sample nothing is known about the share of right matches</li>
+<li>the formula counts samples without a wrong match, but noise makes some of those poor too. The loop at the end repairs that: it fits to all inliers until they stay the same. With one fit only, the room of step 5 had a direction error of 2.3° instead of 1.0°</li>
+<li><code>fit</code>, <code>off</code> and <code>size</code> are for step 6</li>
+<li>a direction has two degrees of freedom. <code>refine</code> adds a step in the plane across <code>t</code> and scales back to length one. With three free numbers for <code>t</code>, the length would drift without changing any residual</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-a-wall-and-a-camera-that-only-turns" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-a-wall-and-a-camera-that-only-turns">Step 5: a wall, and a camera that only turns</h3>
+<p><code>main()</code> repeats the whole chain on four kinds of scene, ten times each. The last column is the median motion that is left when the rotation is undone. The lines with <code>decided</code> belong to step 6:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb39" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> parallax(R, u1, u2):</span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Median motion in pixels that is left when the turn is undone."""</span></span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.median(moved(K <span class="op">@</span> R <span class="op">@</span> Ki, u1, u2))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Which columns will look healthy for the wall? Which for the turn?</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb40" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>    u1, u2 <span class="op">=</span> scene(wrong<span class="op">=</span><span class="dv">0</span>)[:<span class="dv">2</span>]</span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>    ab <span class="op">=</span> [(hom(u) <span class="op">@</span> spread(u).T)[:, :<span class="dv">2</span>] <span class="cf">for</span> u <span class="kw">in</span> (u1, u2)]</span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> [np.linalg.svd(rows(<span class="op">*</span>u))[<span class="dv">1</span>] <span class="cf">for</span> u <span class="kw">in</span> ((u1, u2), ab)]</span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"condition number in pixels </span><span class="sc">{:.0e}</span><span class="st">, scaled </span><span class="sc">{:.0e}</span><span class="st">"</span>.<span class="bu">format</span>(</span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>        <span class="op">*</span>((x[<span class="dv">0</span>] <span class="op">/</span> x[<span class="dv">7</span>]) <span class="op">**</span> <span class="dv">2</span> <span class="cf">for</span> x <span class="kw">in</span> s)))</span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"10 scenes   inliers  in front   turn  direction  refined"</span></span>
+<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a>          <span class="st">"  unscaled  parallax"</span>)</span>
+<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, kw <span class="kw">in</span> ((<span class="st">"room"</span>, {}), (<span class="st">"flat wall"</span>, {<span class="st">"flat"</span>: <span class="va">True</span>}),</span>
+<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>                     (<span class="st">"wall, clean"</span>, {<span class="st">"flat"</span>: <span class="va">True</span>, <span class="st">"wrong"</span>: <span class="dv">0</span>}),</span>
+<span id="cb40-11"><a href="#cb40-11" aria-hidden="true" tabindex="-1"></a>                     (<span class="st">"turn only"</span>, {<span class="st">"t"</span>: np.zeros(<span class="dv">3</span>)})):</span>
+<span id="cb40-12"><a href="#cb40-12" aria-hidden="true" tabindex="-1"></a>        out, told <span class="op">=</span> [], []</span>
+<span id="cb40-13"><a href="#cb40-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">10</span>):</span>
+<span id="cb40-14"><a href="#cb40-14" aria-hidden="true" tabindex="-1"></a>            u1, u2, R0, _ <span class="op">=</span> scene(seed<span class="op">=</span>seed, <span class="op">**</span>kw)</span>
+<span id="cb40-15"><a href="#cb40-15" aria-hidden="true" tabindex="-1"></a>            F, ok, _ <span class="op">=</span> ransac(u1, u2, np.random.default_rng(seed))</span>
+<span id="cb40-16"><a href="#cb40-16" aria-hidden="true" tabindex="-1"></a>            a, b <span class="op">=</span> u1[ok], u2[ok]</span>
+<span id="cb40-17"><a href="#cb40-17" aria-hidden="true" tabindex="-1"></a>            R, t, front <span class="op">=</span> motion(F, a, b)</span>
+<span id="cb40-18"><a href="#cb40-18" aria-hidden="true" tabindex="-1"></a>            raw <span class="op">=</span> motion(eight_point(a, b, normalise<span class="op">=</span><span class="va">False</span>), a, b)</span>
+<span id="cb40-19"><a href="#cb40-19" aria-hidden="true" tabindex="-1"></a>            out.append((ok.<span class="bu">sum</span>(), <span class="bu">max</span>(front), <span class="op">*</span>errors(R, t, R0),</span>
+<span id="cb40-20"><a href="#cb40-20" aria-hidden="true" tabindex="-1"></a>                        errors(<span class="op">*</span>refine(R, t, a, b), R0)[<span class="dv">1</span>],</span>
+<span id="cb40-21"><a href="#cb40-21" aria-hidden="true" tabindex="-1"></a>                        errors(<span class="op">*</span>raw[:<span class="dv">2</span>], R0)[<span class="dv">1</span>], parallax(R, a, b)))</span>
+<span id="cb40-22"><a href="#cb40-22" aria-hidden="true" tabindex="-1"></a>            word, <span class="op">*</span>best <span class="op">=</span> decide(u1, u2, np.random.default_rng(seed))</span>
+<span id="cb40-23"><a href="#cb40-23" aria-hidden="true" tabindex="-1"></a>            told.append(word <span class="cf">if</span> best[<span class="dv">1</span>] <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span></span>
+<span id="cb40-24"><a href="#cb40-24" aria-hidden="true" tabindex="-1"></a>                        <span class="ss">f"</span><span class="sc">{</span>word<span class="sc">}</span><span class="ss"> </span><span class="sc">{</span>errors(<span class="op">*</span>best, R0)[<span class="dv">1</span>]<span class="sc">:.1f}</span><span class="ss">"</span>)</span>
+<span id="cb40-25"><a href="#cb40-25" aria-hidden="true" tabindex="-1"></a>        m <span class="op">=</span> np.median(out, <span class="dv">0</span>)</span>
+<span id="cb40-26"><a href="#cb40-26" aria-hidden="true" tabindex="-1"></a>        m[<span class="dv">3</span>:<span class="dv">6</span>] <span class="op">*=</span> np.nan <span class="cf">if</span> name <span class="op">==</span> <span class="st">"turn only"</span> <span class="cf">else</span> <span class="dv">1</span>  <span class="co"># no direction</span></span>
+<span id="cb40-27"><a href="#cb40-27" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:&lt;11}</span><span class="ss"> </span><span class="sc">{</span>m[<span class="dv">0</span>]<span class="sc">:7.0f}</span><span class="ss"> </span><span class="sc">{</span>m[<span class="dv">1</span>]<span class="sc">:9.0f}</span><span class="ss"> </span><span class="sc">{</span>m[<span class="dv">2</span>]<span class="sc">:6.2f}</span><span class="ss"> </span><span class="sc">{</span>m[<span class="dv">3</span>]<span class="sc">:10.1f}</span><span class="ss">"</span></span>
+<span id="cb40-28"><a href="#cb40-28" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f" </span><span class="sc">{</span>m[<span class="dv">4</span>]<span class="sc">:8.1f}</span><span class="ss"> </span><span class="sc">{</span>m[<span class="dv">5</span>]<span class="sc">:9.1f}</span><span class="ss"> </span><span class="sc">{</span>m[<span class="dv">6</span>]<span class="sc">:6.1f}</span><span class="ss"> px"</span>)</span>
+<span id="cb40-29"><a href="#cb40-29" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="st">"    decided:"</span>, <span class="st">", "</span>.join(told[:<span class="dv">5</span>]))</span>
+<span id="cb40-30"><a href="#cb40-30" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> []</span>
+<span id="cb40-31"><a href="#cb40-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> F, ok, _ <span class="kw">in</span> (ransac(u1, u2, np.random.default_rng(k))</span>
+<span id="cb40-32"><a href="#cb40-32" aria-hidden="true" tabindex="-1"></a>                     <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">20</span>)):</span>
+<span id="cb40-33"><a href="#cb40-33" aria-hidden="true" tabindex="-1"></a>        t.append(motion(F, u1[ok], u2[ok])[<span class="dv">1</span>])</span>
+<span id="cb40-34"><a href="#cb40-34" aria-hidden="true" tabindex="-1"></a>    apart <span class="op">=</span> np.median(angle(np.array(t[:<span class="dv">10</span>]), np.array(t[<span class="dv">10</span>:])))</span>
+<span id="cb40-35"><a href="#cb40-35" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"turn only, same matches, 10 pairs of RANSAC seeds: directions "</span></span>
+<span id="cb40-36"><a href="#cb40-36" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>apart<span class="sc">:.0f}</span><span class="ss"> degrees apart"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb41" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb41-4"><a href="#cb41-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb41-5"><a href="#cb41-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb41-6"><a href="#cb41-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_lines_by_hand
+ok test_eight_point_against_opencv
+ok test_exact_matches_give_the_motion
+ok test_wrong_matches_and_a_poor_start
+ok test_draws_as_printed
+ok test_plane_leaves_three_directions
+ok test_wall_by_hand
+condition number in pixels 1e+11, scaled 1e+03
+10 scenes   inliers  in front   turn  direction  refined  unscaled  parallax
+room            210       209   0.11        1.0      0.4       4.5   41.2 px
+    decided: room 0.2, room 0.5, room 1.9, room 0.4, room 0.4
+flat wall       210       208   1.71       48.0     42.1      61.4   30.3 px
+    decided: wall 1.3, wall 2.7, wall 1.9, wall 0.5, wall 0.6
+wall, clean     299       299   1.52       46.4      1.5      67.3   31.6 px
+    decided: wall 1.0, wall 1.6, wall 1.9, wall 1.4, wall 0.0
+turn only       212       128   0.05        nan      nan       nan    0.9 px
+    decided: turn, turn, turn, turn, turn
+turn only, same matches, 10 pairs of RANSAC seeds: directions 77 degrees apart</code></pre>
+</div>
+<p>In the room everything works. Refinement brings the direction from 1.0° to 0.4°, since it minimises pixels, and only over real motions. Without the scaling the same inliers give 4.5°.</p>
+<p>The wall is the dangerous row. There are 210 right matches and RANSAC returns 210 inliers, nearly all in front of both cameras, and the direction is wrong by almost 50°. This is the family of solutions derived in <a href="#sec-five-point" class="quarto-xref"><span>Section 9.4</span></a>. The third row separates two questions. With only right matches the eight-point answer is as bad, yet refinement from that bad start ends at 1.5°, because five numbers cannot use the freedom that nine had. With wrong matches it stays at 42°. One to four of them pass RANSAC. In the room the right ones outvote them. On the wall the right ones do not care, so the wrong ones choose.</p>
+<p>For the camera that only turns, the rotation is the best of the table and the direction means nothing. On the same matches, two seeds of RANSAC disagree by 77° in the median. No inlier count shows it. The parallax does: 0.9 px, where the other rows have 30 px or more, and 0.9 px is about what 0.5 px of noise per axis in both images leaves by itself.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>It fits both models and lets the matches choose, then asks whether there is a translation to report. Write <code>homography</code>, the wall’s model, and <code>from_plane</code>, <a href="#eq-h-pose" class="quarto-xref">Equation&nbsp;<span>9.18</span></a>. The wall of <code>scene</code> has a known normal and distance, so the test needs no other library:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb43" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_wall_by_hand():</span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># scene's wall is n X = 8 in camera 1 with n = (0.5, 0, 1)</span></span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>    u1, u2, R0, _ <span class="op">=</span> scene(wrong<span class="op">=</span><span class="dv">0</span>, noise<span class="op">=</span><span class="dv">0</span>, flat<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> homography(u1, u2)</span>
+<span id="cb43-5"><a href="#cb43-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> moved(H, u1, u2).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-9</span></span>
+<span id="cb43-6"><a href="#cb43-6" aria-hidden="true" tabindex="-1"></a>    (R, t, n), <span class="op">=</span> from_plane(<span class="op">-</span>H, u1, u2)  <span class="co"># H has no sign either</span></span>
+<span id="cb43-7"><a href="#cb43-7" aria-hidden="true" tabindex="-1"></a>    n1 <span class="op">=</span> np.array([<span class="fl">0.5</span>, <span class="dv">0</span>, <span class="dv">1</span>]) <span class="op">/</span> np.sqrt(<span class="fl">1.25</span>)</span>
+<span id="cb43-8"><a href="#cb43-8" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> <span class="dv">8</span> <span class="op">/</span> np.sqrt(<span class="fl">1.25</span>) <span class="op">-</span> n1 <span class="op">@</span> T0  <span class="co"># from camera 2 to the wall</span></span>
+<span id="cb43-9"><a href="#cb43-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(np.c_[R, t, n], np.c_[R0, T0 <span class="op">/</span> d, n1 <span class="op">@</span> R0],</span>
+<span id="cb43-10"><a href="#cb43-10" aria-hidden="true" tabindex="-1"></a>                               atol<span class="op">=</span><span class="fl">1e-10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then <code>decide</code>. The homography wins when it has at least 45 % of the two inlier counts together, the share that ORB-SLAM asks of its scores <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[146]</a>, pdf p.&nbsp;7</span>. The limit of 2 px is the one of <a href="#sec-pure-rotation" class="quarto-xref"><span>Section 9.9</span></a>:</p>
+<div class="no-row-height column-margin column-container"><div id="ref-murartal2015orbslam" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[146] </div><div class="csl-right-inline">R. Mur-Artal, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM</span>: A versatile and accurate monocular <span>SLAM</span> system’</span>, <em>IEEE Transactions on Robotics</em>, vol. 31, no. 5, 2015, Available: <a href="https://arxiv.org/abs/1502.00956">https://arxiv.org/abs/1502.00956</a></div>
+</div></div><div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb44" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> homography(u1, u2):</span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""H (3, 3) with hom(u1) ~ H hom(u2), from n &gt;= 4 matches."""</span></span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>    T1, T2 <span class="op">=</span> spread(u1), spread(u2)</span>
+<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> hom(u1) <span class="op">@</span> T1.T, hom(u2) <span class="op">@</span> T2.T</span>
+<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>    o <span class="op">=</span> np.zeros_like(b)</span>
+<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.r_[np.c_[b, o, <span class="op">-</span>a[:, :<span class="dv">1</span>] <span class="op">*</span> b], np.c_[o, b, <span class="op">-</span>a[:, <span class="dv">1</span>:<span class="dv">2</span>] <span class="op">*</span> b]]</span>
+<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> np.linalg.svd(A)[<span class="dv">2</span>][<span class="op">-</span><span class="dv">1</span>].reshape(<span class="dv">3</span>, <span class="dv">3</span>)</span>
+<span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.inv(T1) <span class="op">@</span> H <span class="op">@</span> T2</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb45" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> moved(H, u1, u2):</span>
+<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pixels in image 1 from u1 to where H puts u2."""</span></span>
+<span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> hom(u2) <span class="op">@</span> H.T</span>
+<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.norm(u1 <span class="op">-</span> v[:, :<span class="dv">2</span>] <span class="op">/</span> v[:, <span class="dv">2</span>:], axis<span class="op">=</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb46" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> from_plane(H, u1, u2):</span>
+<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""All (R, t / d, n) of H = R + t n' / d with a plane, normal n, that</span></span>
+<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a><span class="co">    every match sees in front of camera 2."""</span></span>
+<span id="cb46-4"><a href="#cb46-4" aria-hidden="true" tabindex="-1"></a>    x1, x2, G <span class="op">=</span> hom(u1) <span class="op">@</span> Ki.T, hom(u2) <span class="op">@</span> Ki.T, Ki <span class="op">@</span> H <span class="op">@</span> K</span>
+<span id="cb46-5"><a href="#cb46-5" aria-hidden="true" tabindex="-1"></a>    G <span class="op">=</span> G <span class="op">*</span> np.sign((x1 <span class="op">*</span> (x2 <span class="op">@</span> G.T)).<span class="bu">sum</span>())  <span class="co"># depths are positive</span></span>
+<span id="cb46-6"><a href="#cb46-6" aria-hidden="true" tabindex="-1"></a>    s, V <span class="op">=</span> np.linalg.eigh(G.T <span class="op">@</span> G)  <span class="co"># smallest first</span></span>
+<span id="cb46-7"><a href="#cb46-7" aria-hidden="true" tabindex="-1"></a>    G, s <span class="op">=</span> G <span class="op">/</span> np.sqrt(s[<span class="dv">1</span>]), s <span class="op">/</span> s[<span class="dv">1</span>]</span>
+<span id="cb46-8"><a href="#cb46-8" aria-hidden="true" tabindex="-1"></a>    found <span class="op">=</span> []</span>
+<span id="cb46-9"><a href="#cb46-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> sign <span class="kw">in</span> (<span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>):</span>
+<span id="cb46-10"><a href="#cb46-10" aria-hidden="true" tabindex="-1"></a>        <span class="co"># v2 and w span a plane in which G keeps every length</span></span>
+<span id="cb46-11"><a href="#cb46-11" aria-hidden="true" tabindex="-1"></a>        w <span class="op">=</span> np.sqrt(<span class="dv">1</span> <span class="op">-</span> s[<span class="dv">0</span>]) <span class="op">*</span> V[:, <span class="dv">2</span>] <span class="op">+</span> sign <span class="op">*</span> np.sqrt(s[<span class="dv">2</span>] <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> V[:, <span class="dv">0</span>]</span>
+<span id="cb46-12"><a href="#cb46-12" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> np.c_[V[:, <span class="dv">1</span>], w <span class="op">/</span> np.linalg.norm(w)]</span>
+<span id="cb46-13"><a href="#cb46-13" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> np.c_[A, np.cross(<span class="op">*</span>A.T)]</span>
+<span id="cb46-14"><a href="#cb46-14" aria-hidden="true" tabindex="-1"></a>        B <span class="op">=</span> G <span class="op">@</span> A</span>
+<span id="cb46-15"><a href="#cb46-15" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> np.c_[B[:, :<span class="dv">2</span>], np.cross(B[:, <span class="dv">0</span>], B[:, <span class="dv">1</span>])] <span class="op">@</span> A.T</span>
+<span id="cb46-16"><a href="#cb46-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> n <span class="kw">in</span> (A[:, <span class="dv">2</span>], <span class="op">-</span>A[:, <span class="dv">2</span>]):</span>
+<span id="cb46-17"><a href="#cb46-17" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> (x2 <span class="op">@</span> n <span class="op">&gt;</span> <span class="dv">0</span>).<span class="bu">all</span>():</span>
+<span id="cb46-18"><a href="#cb46-18" aria-hidden="true" tabindex="-1"></a>                found.append((R, (G <span class="op">-</span> R) <span class="op">@</span> n, n))</span>
+<span id="cb46-19"><a href="#cb46-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> found</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/09-two-view/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb47" data-filename="chapters/09-two-view/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> decide(u1, u2, rng):</span>
+<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The model that the matches support, and its R and t, or None."""</span></span>
+<span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a>    F, ok, _ <span class="op">=</span> ransac(u1, u2, rng)</span>
+<span id="cb47-4"><a href="#cb47-4" aria-hidden="true" tabindex="-1"></a>    share <span class="op">=</span> <span class="fl">0.45</span> <span class="op">/</span> <span class="fl">0.55</span> <span class="op">*</span> ok.mean()  <span class="co"># what a wall must explain at least</span></span>
+<span id="cb47-5"><a href="#cb47-5" aria-hidden="true" tabindex="-1"></a>    H, on, _ <span class="op">=</span> ransac(u1, u2, rng, most<span class="op">=</span>draws(share, <span class="dv">4</span>, <span class="fl">0.999</span>),</span>
+<span id="cb47-6"><a href="#cb47-6" aria-hidden="true" tabindex="-1"></a>                      fit<span class="op">=</span>homography, off<span class="op">=</span>moved, size<span class="op">=</span><span class="dv">4</span>)</span>
+<span id="cb47-7"><a href="#cb47-7" aria-hidden="true" tabindex="-1"></a>    wall <span class="op">=</span> on.mean() <span class="op">&gt;=</span> share</span>
+<span id="cb47-8"><a href="#cb47-8" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> (u[on <span class="cf">if</span> wall <span class="cf">else</span> ok] <span class="cf">for</span> u <span class="kw">in</span> (u1, u2))</span>
+<span id="cb47-9"><a href="#cb47-9" aria-hidden="true" tabindex="-1"></a>    G <span class="op">=</span> Ki <span class="op">@</span> H <span class="op">@</span> K <span class="op">/</span> np.cbrt(np.linalg.det(H))  <span class="co"># its nearest rotation</span></span>
+<span id="cb47-10"><a href="#cb47-10" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> Rotation.from_matrix(G).as_matrix() <span class="cf">if</span> wall <span class="cf">else</span> motion(F, a, b)[<span class="dv">0</span>]</span>
+<span id="cb47-11"><a href="#cb47-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> parallax(R, a, b) <span class="op">&lt;</span> <span class="dv">2</span>:</span>
+<span id="cb47-12"><a href="#cb47-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="st">"turn"</span>, <span class="va">None</span>, <span class="va">None</span></span>
+<span id="cb47-13"><a href="#cb47-13" aria-hidden="true" tabindex="-1"></a>    poses <span class="op">=</span> from_plane(H, a, b) <span class="cf">if</span> wall <span class="cf">else</span> [motion(F, a, b)]</span>
+<span id="cb47-14"><a href="#cb47-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">len</span>(poses) <span class="op">!=</span> <span class="dv">1</span>:</span>
+<span id="cb47-15"><a href="#cb47-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="st">"unclear"</span>, <span class="va">None</span>, <span class="va">None</span></span>
+<span id="cb47-16"><a href="#cb47-16" aria-hidden="true" tabindex="-1"></a>    R, t, _ <span class="op">=</span> poses[<span class="dv">0</span>]</span>
+<span id="cb47-17"><a href="#cb47-17" aria-hidden="true" tabindex="-1"></a>    R, t <span class="op">=</span> refine(R, t <span class="op">/</span> np.linalg.norm(t), a, b)</span>
+<span id="cb47-18"><a href="#cb47-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">"wall"</span> <span class="cf">if</span> wall <span class="cf">else</span> <span class="st">"room"</span>, R, t</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The homography needs few samples, because it only has to be found if it explains nearly as much as <span class="math inline">\(F\)</span> does.</p>
+</div>
+</div>
+</div>
+<p>We expected the homography to repair the wall, since on a wall a wrong match must hit a point and not only a line, and it does. The direction error falls from 42° to about 1.3°, less than with right matches only and <span class="math inline">\(F\)</span>. In 40 scenes of each kind the four answers were right every time, and the worst direction was 4.2° off.</p>
+<p>Our first version took the rotation for the parallax check from <span class="math inline">\(E\)</span> in every case. Two of 40 turning cameras then passed as a wall, because that rotation was itself poor. The rotation nearest to <span class="math inline">\(H\)</span> repaired it.</p>
+<p>Two limits remain. When only one half of the wall is in view, both planes of <a href="#sec-h-by-hand" class="quarto-xref"><span>Section 9.8.2</span></a> explain all matches, and <code>decide</code> answers <code>unclear</code>, in 40 of 40 scenes. Only a third view can tell. And for a turn, the right answer is no translation: use the rotation, and wait for a frame that has moved.</p>
+</section>
+</section>
+<section id="sec-two-view-disagree" class="level2 page-columns page-full" data-number="9.13">
+<h2 data-number="9.13" class="anchored" data-anchor-id="sec-two-view-disagree"><span class="header-section-number">9.13</span> When your numbers disagree</h2>
 <p>Two-view code returns a pose for almost any input, and a wrong pose looks like a right one: a rotation, a unit direction, a healthy inlier count. Each case below was met while building this chapter, and each was settled the same way: state the symptom as a number, list the causes that could produce it, and run the smallest test whose answer differs between them.</p>
 <section id="your-solver-and-a-librarys-disagree-on-clean-pairs" class="level3">
 <h3 class="anchored" data-anchor-id="your-solver-and-a-librarys-disagree-on-clean-pairs">Your solver and a library’s disagree on clean pairs</h3>
@@ -1491,8 +2062,8 @@ Figure&nbsp;9.4: Translation-direction error against two degeneracy flags, one m
 <p>The first smoke run stopped after two RANSAC samples. At an inlier ratio of one match in 132, <span class="math inline">\(w^8\)</span> is about <span class="math inline">\(10^{-17}\)</span>, <code>1 - w**s</code> rounds to exactly 1, its logarithm is 0, and <a href="#eq-ransac-k" class="quarto-xref">Equation&nbsp;<span>9.9</span></a> returns minus infinity. Evaluating a formula at the extremes of its inputs, before the run, finds this class of error; <code>log1p</code> fixes it.</p>
 </section>
 </section>
-<section id="sec-lab" class="level2" data-number="9.13">
-<h2 data-number="9.13" class="anchored" data-anchor-id="sec-lab"><span class="header-section-number">9.13</span> The lab</h2>
+<section id="sec-lab" class="level2" data-number="9.14">
+<h2 data-number="9.14" class="anchored" data-anchor-id="sec-lab"><span class="header-section-number">9.14</span> The lab</h2>
 <p><code>validate.py</code> runs on KITTI 00 and EuRoC V2_01 cam0. It takes 20 reference frames per sequence, evenly spread (KITTI from frame 100, since chapter 24 found KITTI’s ground truth wrong for frames 0 to 13; EuRoC inside the span with valid ground truth), and pairs each with the frames 1, 2, 4, 8 and 16 later on KITTI and 1, 4, 16 and 32 later on EuRoC. Matches are SIFT with chapter 08’s ratio test at 0.8, undistorted on EuRoC. On every pair it runs the course’s eight-point RANSAC (1 px), OpenCV’s five-point RANSAC on the same matches, the normalised and unnormalised eight-point solvers on the course’s inliers, and the degeneracy flags. Two pairs gave no estimate because no eight matches agreed (KITTI 3268 to 3284 (44 deg, 77 matches); EuRoC 423 to 455 (36 deg, 46 matches)); they are listed and left out of the medians. On KITTI it also triangulates against the Velodyne and runs PnP. The checks were written before the first run (<a href="#tbl-twoview-checks" class="quarto-xref">Table&nbsp;<span>9.2</span></a>).</p>
 <div id="tbl-twoview-checks" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -1705,7 +2276,7 @@ Table&nbsp;9.2: Checks of <code>validate.py</code>, written before the first run
 </div>
 </figure>
 </div>
-<p>C1 compared two estimators that do not compute the same thing, C2 missed by less than twenty pairs can resolve, T3 and T3c measured KITTI’s baseline error (all four retired and replaced), and P2 found a seed OpenCV does not use (a finding). <a href="#sec-two-view-disagree" class="quarto-xref"><span>Section 9.12</span></a> takes each apart with the test that found its cause; <code>ledger.md</code> has the numbers.</p>
+<p>C1 compared two estimators that do not compute the same thing, C2 missed by less than twenty pairs can resolve, T3 and T3c measured KITTI’s baseline error (all four retired and replaced), and P2 found a seed OpenCV does not use (a finding). <a href="#sec-two-view-disagree" class="quarto-xref"><span>Section 9.13</span></a> takes each apart with the test that found its cause; <code>ledger.md</code> has the numbers.</p>
 <p><a href="#tbl-twoview-results" class="quarto-xref">Table&nbsp;<span>9.3</span></a> and <a href="#fig-baseline" class="quarto-xref">Figure&nbsp;<span>9.5</span></a> give the errors against ground truth per frame gap. KITTI’s ground truth limits what can be read from them: at gap 8 its own epipolar residual is of the size of the rotation errors (ledger.md, smoke run 2), so these are upper bounds.</p>
 <div id="tbl-twoview-results" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -1743,111 +2314,111 @@ Table&nbsp;9.3: Medians per frame gap over the reference frames: ground-truth ba
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">baseline (m)</td>
-<td style="text-align: right;"><p>0.85</p></td>
-<td style="text-align: right;"><p>1.69</p></td>
-<td style="text-align: right;"><p>3.37</p></td>
-<td style="text-align: right;"><p>6.71</p></td>
-<td style="text-align: right;"><p>13.33</p></td>
-<td style="text-align: right;"><p>0.016</p></td>
-<td style="text-align: right;"><p>0.060</p></td>
-<td style="text-align: right;"><p>0.24</p></td>
-<td style="text-align: right;"><p>0.46</p></td>
+<td style="text-align: right;">0.85</td>
+<td style="text-align: right;">1.69</td>
+<td style="text-align: right;">3.37</td>
+<td style="text-align: right;">6.71</td>
+<td style="text-align: right;">13.33</td>
+<td style="text-align: right;">0.016</td>
+<td style="text-align: right;">0.060</td>
+<td style="text-align: right;">0.24</td>
+<td style="text-align: right;">0.46</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">rotation (°)</td>
-<td style="text-align: right;"><p>0.4</p></td>
-<td style="text-align: right;"><p>0.7</p></td>
-<td style="text-align: right;"><p>1.0</p></td>
-<td style="text-align: right;"><p>1.8</p></td>
-<td style="text-align: right;"><p>2.4</p></td>
-<td style="text-align: right;"><p>0.6</p></td>
-<td style="text-align: right;"><p>2.7</p></td>
-<td style="text-align: right;"><p>4.1</p></td>
-<td style="text-align: right;"><p>5.0</p></td>
+<td style="text-align: right;">0.4</td>
+<td style="text-align: right;">0.7</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">1.8</td>
+<td style="text-align: right;">2.4</td>
+<td style="text-align: right;">0.6</td>
+<td style="text-align: right;">2.7</td>
+<td style="text-align: right;">4.1</td>
+<td style="text-align: right;">5.0</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">rotation error, course (°)</td>
-<td style="text-align: right;"><p>0.051</p></td>
-<td style="text-align: right;"><p>0.065</p></td>
-<td style="text-align: right;"><p>0.092</p></td>
-<td style="text-align: right;"><p>0.096</p></td>
-<td style="text-align: right;"><p>0.221</p></td>
-<td style="text-align: right;"><p>0.078</p></td>
-<td style="text-align: right;"><p>0.210</p></td>
-<td style="text-align: right;"><p>0.212</p></td>
-<td style="text-align: right;"><p>0.300</p></td>
+<td style="text-align: right;">0.051</td>
+<td style="text-align: right;">0.065</td>
+<td style="text-align: right;">0.092</td>
+<td style="text-align: right;">0.096</td>
+<td style="text-align: right;">0.221</td>
+<td style="text-align: right;">0.078</td>
+<td style="text-align: right;">0.210</td>
+<td style="text-align: right;">0.212</td>
+<td style="text-align: right;">0.300</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">rotation error, OpenCV (°)</td>
-<td style="text-align: right;"><p>0.077</p></td>
-<td style="text-align: right;"><p>0.091</p></td>
-<td style="text-align: right;"><p>0.135</p></td>
-<td style="text-align: right;"><p>0.117</p></td>
-<td style="text-align: right;"><p>0.268</p></td>
-<td style="text-align: right;"><p>0.137</p></td>
-<td style="text-align: right;"><p>0.176</p></td>
-<td style="text-align: right;"><p>0.219</p></td>
-<td style="text-align: right;"><p>0.475</p></td>
+<td style="text-align: right;">0.077</td>
+<td style="text-align: right;">0.091</td>
+<td style="text-align: right;">0.135</td>
+<td style="text-align: right;">0.117</td>
+<td style="text-align: right;">0.268</td>
+<td style="text-align: right;">0.137</td>
+<td style="text-align: right;">0.176</td>
+<td style="text-align: right;">0.219</td>
+<td style="text-align: right;">0.475</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">direction error, course (°)</td>
-<td style="text-align: right;"><p>0.9</p></td>
-<td style="text-align: right;"><p>0.8</p></td>
-<td style="text-align: right;"><p>0.8</p></td>
-<td style="text-align: right;"><p>0.7</p></td>
-<td style="text-align: right;"><p>0.8</p></td>
-<td style="text-align: right;"><p>21</p></td>
-<td style="text-align: right;"><p>8.5</p></td>
-<td style="text-align: right;"><p>3.1</p></td>
-<td style="text-align: right;"><p>1.6</p></td>
+<td style="text-align: right;">0.9</td>
+<td style="text-align: right;">0.8</td>
+<td style="text-align: right;">0.8</td>
+<td style="text-align: right;">0.7</td>
+<td style="text-align: right;">0.8</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">8.5</td>
+<td style="text-align: right;">3.1</td>
+<td style="text-align: right;">1.6</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">direction error, OpenCV (°)</td>
-<td style="text-align: right;"><p>1.2</p></td>
-<td style="text-align: right;"><p>1.5</p></td>
-<td style="text-align: right;"><p>0.9</p></td>
-<td style="text-align: right;"><p>0.6</p></td>
-<td style="text-align: right;"><p>0.7</p></td>
-<td style="text-align: right;"><p>22</p></td>
-<td style="text-align: right;"><p>4.1</p></td>
-<td style="text-align: right;"><p>2.0</p></td>
-<td style="text-align: right;"><p>2.1</p></td>
+<td style="text-align: right;">1.2</td>
+<td style="text-align: right;">1.5</td>
+<td style="text-align: right;">0.9</td>
+<td style="text-align: right;">0.6</td>
+<td style="text-align: right;">0.7</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">4.1</td>
+<td style="text-align: right;">2.0</td>
+<td style="text-align: right;">2.1</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">inliers, course (%)</td>
-<td style="text-align: right;"><p>91</p></td>
-<td style="text-align: right;"><p>87</p></td>
-<td style="text-align: right;"><p>80</p></td>
-<td style="text-align: right;"><p>67</p></td>
-<td style="text-align: right;"><p>44</p></td>
-<td style="text-align: right;"><p>91</p></td>
-<td style="text-align: right;"><p>80</p></td>
-<td style="text-align: right;"><p>66</p></td>
-<td style="text-align: right;"><p>55</p></td>
+<td style="text-align: right;">91</td>
+<td style="text-align: right;">87</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">67</td>
+<td style="text-align: right;">44</td>
+<td style="text-align: right;">91</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">66</td>
+<td style="text-align: right;">55</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><span class="math inline">\(R_H\)</span></td>
-<td style="text-align: right;"><p>0.33</p></td>
-<td style="text-align: right;"><p>0.31</p></td>
-<td style="text-align: right;"><p>0.30</p></td>
-<td style="text-align: right;"><p>0.33</p></td>
-<td style="text-align: right;"><p>0.35</p></td>
-<td style="text-align: right;"><p>0.48</p></td>
-<td style="text-align: right;"><p>0.41</p></td>
-<td style="text-align: right;"><p>0.34</p></td>
-<td style="text-align: right;"><p>0.35</p></td>
+<td style="text-align: right;">0.33</td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">0.30</td>
+<td style="text-align: right;">0.33</td>
+<td style="text-align: right;">0.35</td>
+<td style="text-align: right;">0.48</td>
+<td style="text-align: right;">0.41</td>
+<td style="text-align: right;">0.34</td>
+<td style="text-align: right;">0.35</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">derotated parallax (px)</td>
-<td style="text-align: right;"><p>7.4</p></td>
-<td style="text-align: right;"><p>11.4</p></td>
-<td style="text-align: right;"><p>15.7</p></td>
-<td style="text-align: right;"><p>16.1</p></td>
-<td style="text-align: right;"><p>18.5</p></td>
-<td style="text-align: right;"><p>1.7</p></td>
-<td style="text-align: right;"><p>5.7</p></td>
-<td style="text-align: right;"><p>24.5</p></td>
-<td style="text-align: right;"><p>43.9</p></td>
+<td style="text-align: right;">7.4</td>
+<td style="text-align: right;">11.4</td>
+<td style="text-align: right;">15.7</td>
+<td style="text-align: right;">16.1</td>
+<td style="text-align: right;">18.5</td>
+<td style="text-align: right;">1.7</td>
+<td style="text-align: right;">5.7</td>
+<td style="text-align: right;">24.5</td>
+<td style="text-align: right;">43.9</td>
 </tr>
 </tbody>
 </table>
@@ -1873,8 +2444,8 @@ python chapters/09-two-view/exercise.py --reference  # slamkit's</code></pre>
 <p>The book’s numbers are 399 inliers, a median epipolar distance of 0.138984 px, a rotation error of 0.055248°, a direction error of 0.526874°, a median depth of 28.488631 m and 397 points in front of both cameras. A correct implementation agrees to the printed digits. If the epipolar distance agrees and the pose does not, look at the order of the Kronecker product in <a href="#eq-eight-row" class="quarto-xref">Equation&nbsp;<span>9.4</span></a>; if nothing agrees, at the undoing of the normalisation.</p>
 </section>
 </section>
-<section id="exercises" class="level2" data-number="9.14">
-<h2 data-number="9.14" class="anchored" data-anchor-id="exercises"><span class="header-section-number">9.14</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="9.15">
+<h2 data-number="9.15" class="anchored" data-anchor-id="exercises"><span class="header-section-number">9.15</span> Exercises</h2>
 <ol type="1">
 <li>Predict, before running, how the condition number <span class="math inline">\(\kappa\)</span> of the pixel design matrix changes if the images are EuRoC’s <span class="math inline">\(752 \times 480\)</span> instead of KITTI’s, using <a href="#eq-kappa-bound" class="quarto-xref">Equation&nbsp;<span>9.8</span></a>. Then compute it from the lab’s EuRoC pairs.</li>
 <li>A match lies at 30 m on KITTI, seen from frames one gap apart (baseline 0.85 m, almost along the optical axis). Use <a href="#eq-tri-sigma" class="quarto-xref">Equation&nbsp;<span>9.14</span></a> with <span class="math inline">\(b_\perp\)</span> the part of the baseline across the ray to estimate its depth sigma at 0.2 px noise for a point near the image centre and for one near the image edge. Which points of a forward-moving camera can be triangulated at all?</li>
@@ -1886,8 +2457,8 @@ python chapters/09-two-view/exercise.py --reference  # slamkit's</code></pre>
 <li>Replace the course’s inlier test (both point-to-line distances within 1 px) with a Sampson distance within 1 px and rerun check C1 on the smoke set. Does the course’s RANSAC move closer to OpenCV’s, and on which dataset?</li>
 </ol>
 </section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="9.15">
-<h2 data-number="9.15" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">9.15</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="9.16">
+<h2 data-number="9.16" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">9.16</span> Where this stops</h2>
 <p>The assumption that breaks first is that each pair stands alone. A trajectory chained from pairs inherits every pair’s direction error and a new unknown scale at each step, and near a pure rotation the direction is noise that neither flag catches every time (<a href="#sec-pure-rotation" class="quarto-xref"><span>Section 9.9</span></a>). Chapter 10 (<a href="../10-visual-odometry/index.html" class="quarto-xref"><span>Chapter 10</span></a>) tracks each frame against a map of points kept over many frames with the PnP of <a href="#sec-pnp" class="quarto-xref"><span>Section 9.11</span></a>, so the map carries the scale and a frame that only turned still has points with depth to fix its pose. The closest source read for this chapter is Gao and Zhang’s first visual odometry lecture, which derives the same constraint, decomposition, triangulation and PnP and runs each on one pair of images <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[82]</a>, pdf pp.&nbsp;159-180</span>; this chapter runs them on 178 pairs against ground truth and a lidar, and shows that a pure rotation does not give the zero <span class="math inline">\(E\)</span> that lecture describes but a confident translation fitted to noise.</p>
 
 

@@ -770,9 +770,10 @@ window.Quarto = {
   <li><a href="#sec-robust-sweep" id="toc-sec-robust-sweep" class="nav-link" data-scroll-target="#sec-robust-sweep"><span class="header-section-number">14.7</span> Sweeping the share of false loop closures</a></li>
   <li><a href="#sec-robust-init" id="toc-sec-robust-init" class="nav-link" data-scroll-target="#sec-robust-init"><span class="header-section-number">14.8</span> What the start does</a></li>
   <li><a href="#sec-robust-lab" id="toc-sec-robust-lab" class="nav-link" data-scroll-target="#sec-robust-lab"><span class="header-section-number">14.9</span> Lab</a></li>
-  <li><a href="#sec-robust-disagree" id="toc-sec-robust-disagree" class="nav-link" data-scroll-target="#sec-robust-disagree"><span class="header-section-number">14.10</span> When your numbers disagree</a></li>
-  <li><a href="#sec-robust-stops" id="toc-sec-robust-stops" class="nav-link" data-scroll-target="#sec-robust-stops"><span class="header-section-number">14.11</span> Where this stops</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">14.12</span> Exercises</a></li>
+  <li><a href="#sec-robust-write" id="toc-sec-robust-write" class="nav-link" data-scroll-target="#sec-robust-write"><span class="header-section-number">14.10</span> Write it yourself</a></li>
+  <li><a href="#sec-robust-disagree" id="toc-sec-robust-disagree" class="nav-link" data-scroll-target="#sec-robust-disagree"><span class="header-section-number">14.11</span> When your numbers disagree</a></li>
+  <li><a href="#sec-robust-stops" id="toc-sec-robust-stops" class="nav-link" data-scroll-target="#sec-robust-stops"><span class="header-section-number">14.12</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">14.13</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/14-robust-backends/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/14-robust-backends/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -866,11 +867,6 @@ Table&nbsp;14.1: One false loop closure on KITTI 00, every method from dead reck
 </figcaption>
 <div aria-describedby="tbl-robust-fold-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
-<colgroup>
-<col style="width: 27%">
-<col style="width: 36%">
-<col style="width: 36%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>back end</th>
@@ -881,48 +877,48 @@ Table&nbsp;14.1: One false loop closure on KITTI 00, every method from dead reck
 <tbody>
 <tr class="odd">
 <td>least squares</td>
-<td style="text-align: right;"><p>1.3e+02</p></td>
-<td style="text-align: right;"><p>32</p></td>
+<td style="text-align: right;">1.3e+02</td>
+<td style="text-align: right;">32</td>
 </tr>
 <tr class="even">
 <td>Huber</td>
-<td style="text-align: right;"><p>41</p></td>
-<td style="text-align: right;"><p>13</p></td>
+<td style="text-align: right;">41</td>
+<td style="text-align: right;">13</td>
 </tr>
 <tr class="odd">
 <td>Cauchy</td>
-<td style="text-align: right;"><p>0.44</p></td>
-<td style="text-align: right;"><p>3</p></td>
+<td style="text-align: right;">0.44</td>
+<td style="text-align: right;">3</td>
 </tr>
 <tr class="even">
 <td>Geman-McClure, <span class="math inline">\(c^2 = 1\)</span></td>
-<td style="text-align: right;"><p>11</p></td>
-<td style="text-align: right;"><p>82</p></td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">82</td>
 </tr>
 <tr class="odd">
 <td>DCS, <span class="math inline">\(\Phi = 1\)</span></td>
-<td style="text-align: right;"><p>11</p></td>
-<td style="text-align: right;"><p>82</p></td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">82</td>
 </tr>
 <tr class="even">
 <td>switchable constraints, <span class="math inline">\(\Xi = 1\)</span></td>
-<td style="text-align: right;"><p>11</p></td>
-<td style="text-align: right;"><p>82</p></td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">82</td>
 </tr>
 <tr class="odd">
 <td>GNC, Geman-McClure</td>
-<td style="text-align: right;"><p>0.66</p></td>
-<td style="text-align: right;"><p>4</p></td>
+<td style="text-align: right;">0.66</td>
+<td style="text-align: right;">4</td>
 </tr>
 <tr class="even">
 <td>GNC, truncated least squares</td>
-<td style="text-align: right;"><p>0.94</p></td>
-<td style="text-align: right;"><p>3</p></td>
+<td style="text-align: right;">0.94</td>
+<td style="text-align: right;">3</td>
 </tr>
 <tr class="odd">
 <td>PCM, then least squares</td>
-<td style="text-align: right;"><p>0.94</p></td>
-<td style="text-align: right;"><p>4</p></td>
+<td style="text-align: right;">0.94</td>
+<td style="text-align: right;">4</td>
 </tr>
 </tbody>
 </table>
@@ -1162,84 +1158,84 @@ Table&nbsp;14.2: The smallest share of false loop closures at which any of the t
 <tbody>
 <tr class="odd">
 <td>least squares</td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="even">
 <td>Huber</td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="odd">
 <td>Cauchy</td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="even">
 <td>Geman-McClure</td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>70 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">70 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="odd">
 <td>DCS</td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>70 %</p></td>
-<td style="text-align: right;"><p>70 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">70 %</td>
+<td style="text-align: right;">70 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="even">
 <td>switchable constraints</td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>70 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">70 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="odd">
 <td>GNC-GM</td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="even">
 <td>GNC-TLS</td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>10 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">10 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="odd">
 <td>PCM</td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>5 %</p></td>
-<td style="text-align: right;"><p>10 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">5 %</td>
+<td style="text-align: right;">10 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 </tbody>
 </table>
@@ -1278,84 +1274,84 @@ Table&nbsp;14.3: The same, measured from the answer each method gives on the sam
 <tbody>
 <tr class="odd">
 <td>least squares</td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="even">
 <td>Huber</td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="odd">
 <td>Cauchy</td>
-<td style="text-align: right;"><p>30 %</p></td>
-<td style="text-align: right;"><p>10 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">30 %</td>
+<td style="text-align: right;">10 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="even">
 <td>Geman-McClure</td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>70 %</p></td>
-<td style="text-align: right;"><p>20 %</p></td>
-<td style="text-align: right;"><p>40 %</p></td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">70 %</td>
+<td style="text-align: right;">20 %</td>
+<td style="text-align: right;">40 %</td>
 </tr>
 <tr class="odd">
 <td>DCS</td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>70 %</p></td>
-<td style="text-align: right;"><p>70 %</p></td>
-<td style="text-align: right;"><p>50 %</p></td>
-<td style="text-align: right;"><p>10 %</p></td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">70 %</td>
+<td style="text-align: right;">70 %</td>
+<td style="text-align: right;">50 %</td>
+<td style="text-align: right;">10 %</td>
 </tr>
 <tr class="even">
 <td>switchable constraints</td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>70 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">70 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="odd">
 <td>GNC-GM</td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>30 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">30 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">1 %</td>
 </tr>
 <tr class="even">
 <td>GNC-TLS</td>
-<td style="text-align: right;"><p>70 %</p></td>
-<td style="text-align: right;"><p>70 %</p></td>
-<td style="text-align: right;"><p>10 %</p></td>
-<td style="text-align: right;"><p>1 %</p></td>
-<td style="text-align: right;"><p>10 %</p></td>
-<td style="text-align: right;"><p>5 %</p></td>
+<td style="text-align: right;">70 %</td>
+<td style="text-align: right;">70 %</td>
+<td style="text-align: right;">10 %</td>
+<td style="text-align: right;">1 %</td>
+<td style="text-align: right;">10 %</td>
+<td style="text-align: right;">5 %</td>
 </tr>
 <tr class="odd">
 <td>PCM</td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>5 %</p></td>
-<td style="text-align: right;"><p>10 %</p></td>
-<td style="text-align: right;"><p>5 %</p></td>
-<td style="text-align: right;"><p>20 %</p></td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">5 %</td>
+<td style="text-align: right;">10 %</td>
+<td style="text-align: right;">5 %</td>
+<td style="text-align: right;">20 %</td>
 </tr>
 </tbody>
 </table>
@@ -1367,7 +1363,7 @@ Table&nbsp;14.3: The same, measured from the answer each method gives on the sam
 </div>
 <p>Neither table ranks the methods. An entry is the first of eight ratios at which one of three draws failed, and the first failure among so few draws moves by several rows from one set of seeds to the next. What follows describes these draws. Two methods whose entries differ by a row or two are not separated by these tables, and only a gap from a few per cent to “holds” is large against three draws. <a href="#sec-robust-paired" class="quarto-xref"><span>Section 14.7.3</span></a> compares four pairs of methods on thirty new draws.</p>
 <p>On KITTI 00, PCM stays within 0.1 of its own answer up to 70 % with both kinds of false closure (table entries holds and holds). A group of 20 false closures forms its own clique, smaller than the 82 true ones (<a href="#fig-robust-pcm" class="quarto-xref">Figure&nbsp;<span>14.4</span></a>). It does so under a condition no real front end offers: the odometry covariance in its statistic is the one that generated the noise. <a href="#sec-robust-misstated" class="quarto-xref"><span>Section 14.7.2</span></a> measures what happens when it is not. GNC-TLS breaks at 70 % random and 70 % grouped. Geman-McClure, DCS and switchable constraints also “hold”, but at dead reckoning: they reject all 82 true closures at 0 % already and stay 11 m from <span class="math inline">\(X^\star\)</span>, so nothing the false closures do can move them. A method that rejects everything is never broken by outliers. That is a result about <span class="math inline">\(\Phi = 1\)</span>: a true closure with six degrees of freedom has an expected <span class="math inline">\(\chi^2\)</span> of 6, so <span class="math inline">\(\Phi = 1\)</span> starts to down-weight it well below its usual size (<a href="#sec-robust-hand" class="quarto-xref"><span>Section 14.5.1</span></a>). <a href="#sec-robust-phi" class="quarto-xref"><span>Section 14.7.1</span></a> gives the same rows for <span class="math inline">\(\Phi = 10\)</span>, where they change.</p>
-<p>Intel turns this round. Its true loop closures are underconfident (mean <span class="math inline">\(\chi^2\)</span> at <span class="math inline">\(X^\star\)</span> 0.033 against 3 for a calibrated 3-dof block), so from dead reckoning the true closures already look good under <span class="math inline">\(\Phi = 1\)</span>, and DCS holds to 70 % random and 70 % grouped, with median distance 0.0013 from <span class="math inline">\(X^\star\)</span> at 50 % grouped. Three draws flatter it: of thirty new ones at 10 / 30 / 50 %, DCS accepts a false closure in 0 / 2 / 2 (random) and 0 / 1 / 3 (grouped). PCM breaks at 5 % random and 10 % grouped, and the lab does not say why. The obvious candidate, that large loop covariances make the pairwise gate loose, was tested and fails: at 10 % random PCM accepts 3, 4, 5 of 87 false closures on the three draws with the file’s loop information, and 3, 4, 4 with that information multiplied by 100. GNC breaks at 10 % (TLS) and 1 % (Geman-McClure) with random closures; <a href="#sec-robust-disagree" class="quarto-xref"><span>Section 14.10</span></a> has the two causes the lab found.</p>
+<p>Intel turns this round. Its true loop closures are underconfident (mean <span class="math inline">\(\chi^2\)</span> at <span class="math inline">\(X^\star\)</span> 0.033 against 3 for a calibrated 3-dof block), so from dead reckoning the true closures already look good under <span class="math inline">\(\Phi = 1\)</span>, and DCS holds to 70 % random and 70 % grouped, with median distance 0.0013 from <span class="math inline">\(X^\star\)</span> at 50 % grouped. Three draws flatter it: of thirty new ones at 10 / 30 / 50 %, DCS accepts a false closure in 0 / 2 / 2 (random) and 0 / 1 / 3 (grouped). PCM breaks at 5 % random and 10 % grouped, and the lab does not say why. The obvious candidate, that large loop covariances make the pairwise gate loose, was tested and fails: at 10 % random PCM accepts 3, 4, 5 of 87 false closures on the three draws with the file’s loop information, and 3, 4, 4 with that information multiplied by 100. GNC breaks at 10 % (TLS) and 1 % (Geman-McClure) with random closures; <a href="#sec-robust-disagree" class="quarto-xref"><span>Section 14.11</span></a> has the two causes the lab found.</p>
 <p>On M3500 with grouped closures every method but PCM (20 %) and Geman-McClure (40 %) leaves its own answer by 10 % or earlier, and switchable constraints leave it at 1 % even with random ones, without accepting a single false closure (<code>ledger.md</code>, P1b). Distance is therefore a poor measure of rejection on this graph; the precision and recall rows of <a href="#fig-robust-curves-random" class="quarto-xref">Figure&nbsp;<span>14.5</span></a> are the better one. Sünderhauf and Protzel report all Manhattan trials but one successful with up to 1000 outliers <span class="citation" data-cites="sunderhauf2012switchable"><a href="../../references.html#ref-sunderhauf2012switchable" role="doc-biblioref">[190]</a>, pdf p.&nbsp;4, Table II</span>; their start and their Manhattan file differ from the lab’s, and their error is the relative pose error between poses, which a map bent by a slow drift barely raises. P1 shows that the claim does not carry over to this setup.</p>
 <div class="no-row-height column-margin column-container"></div><section id="sec-robust-phi" class="level3">
 <h3 class="anchored" data-anchor-id="sec-robust-phi">Phi at the scale of a true closure</h3>
@@ -1399,30 +1395,30 @@ Table&nbsp;14.4: KITTI 00, 82 true loop closures: DCS and switchable constraints
 <tr class="odd">
 <td>DCS, <span class="math inline">\(\Phi = 1\)</span></td>
 <td style="text-align: right;">82 / 25</td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>82 to 82</p></td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">82 to 82</td>
 </tr>
 <tr class="even">
 <td>DCS, <span class="math inline">\(\Phi = 10\)</span></td>
 <td style="text-align: right;">2 / 2</td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>2 to 2</p></td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">2 to 2</td>
 </tr>
 <tr class="odd">
 <td>switchable constraints, <span class="math inline">\(\Phi = 1\)</span></td>
 <td style="text-align: right;">82 / 49</td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>82 to 82</p></td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">82 to 82</td>
 </tr>
 <tr class="even">
 <td>switchable constraints, <span class="math inline">\(\Phi = 10\)</span></td>
 <td style="text-align: right;">31 / 6</td>
-<td style="text-align: right;"><p>holds</p></td>
-<td style="text-align: right;"><p>40 %</p></td>
-<td style="text-align: right;"><p>6 to 74</p></td>
+<td style="text-align: right;">holds</td>
+<td style="text-align: right;">40 %</td>
+<td style="text-align: right;">6 to 74</td>
 </tr>
 </tbody>
 </table>
@@ -1475,24 +1471,24 @@ Table&nbsp;14.5: PCM on 20 noise draws of KITTI 00, 82 true closures and 35 or 8
 <tbody>
 <tr class="odd">
 <td><span class="math inline">\(k = 0.25\)</span>, understated</td>
-<td style="text-align: right;"><p>44</p></td>
+<td style="text-align: right;">44</td>
 <td style="text-align: right;">45.5 (30 to 61)</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>2.8</p></td>
+<td style="text-align: right;">2.8</td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(k = 1\)</span>, exact</td>
-<td style="text-align: right;"><p>0.65</p></td>
+<td style="text-align: right;">0.65</td>
 <td style="text-align: right;">4 (0 to 17)</td>
 <td style="text-align: right;">0 / 0</td>
 <td style="text-align: right;"></td>
 </tr>
 <tr class="odd">
 <td><span class="math inline">\(k = 4\)</span>, overstated</td>
-<td style="text-align: right;"><p>0.0015</p></td>
+<td style="text-align: right;">0.0015</td>
 <td style="text-align: right;">0 (0 to 1)</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>0.095</p></td>
+<td style="text-align: right;">0.095</td>
 </tr>
 </tbody>
 </table>
@@ -1539,41 +1535,41 @@ Table&nbsp;14.6: Four comparisons on 30 paired draws at 30 % false closures.
 <td>intel, random</td>
 <td>DCS</td>
 <td>GNC-TLS</td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>4</p></td>
-<td style="text-align: right;"><p>2</p></td>
-<td style="text-align: right;"><p>0.12</p></td>
-<td><p>not separated</p></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0.12</td>
+<td>not separated</td>
 </tr>
 <tr class="even">
 <td>KITTI 00, random</td>
 <td>PCM</td>
 <td>GNC-TLS</td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>1</p></td>
-<td><p>not separated</p></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td>not separated</td>
 </tr>
 <tr class="odd">
 <td>KITTI 00, grouped</td>
 <td>PCM</td>
 <td>GNC-TLS</td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>1</p></td>
-<td><p>not separated</p></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td>not separated</td>
 </tr>
 <tr class="even">
 <td>intel, grouped</td>
 <td>DCS</td>
 <td>PCM</td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>29</p></td>
-<td style="text-align: right;"><p>1</p></td>
-<td style="text-align: right;"><p>3.7e-09</p></td>
-<td><p>DCS fails less</p></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">3.7e-09</td>
+<td>DCS fails less</td>
 </tr>
 </tbody>
 </table>
@@ -1611,84 +1607,84 @@ Table&nbsp;14.7: Failures in 30 draws at 10 / 30 / 50 % false closures, every me
 <tbody>
 <tr class="odd">
 <td>least squares</td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
 </tr>
 <tr class="even">
 <td>Huber</td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
 </tr>
 <tr class="odd">
 <td>Cauchy</td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>29 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>8 / 30 / 30</p></td>
-<td style="text-align: right;"><p>17 / 30 / 30</p></td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">29 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">8 / 30 / 30</td>
+<td style="text-align: right;">17 / 30 / 30</td>
 </tr>
 <tr class="even">
 <td>Geman-McClure</td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>0 / 1 / 2</p></td>
-<td style="text-align: right;"><p>0 / 1 / 2</p></td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">0 / 1 / 2</td>
+<td style="text-align: right;">0 / 1 / 2</td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">0 / 0 / 0</td>
 </tr>
 <tr class="odd">
 <td>DCS</td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>0 / 2 / 2</p></td>
-<td style="text-align: right;"><p>0 / 1 / 3</p></td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">0 / 2 / 2</td>
+<td style="text-align: right;">0 / 1 / 3</td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">0 / 0 / 0</td>
 </tr>
 <tr class="even">
 <td>switchable constraints</td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>0 / 1 / 1</p></td>
-<td style="text-align: right;"><p>0 / 1 / 3</p></td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>0 / 1 / 2</p></td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">0 / 1 / 1</td>
+<td style="text-align: right;">0 / 1 / 3</td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">0 / 1 / 2</td>
 </tr>
 <tr class="odd">
 <td>GNC-GM</td>
-<td style="text-align: right;"><p>8 / 7 / 9</p></td>
-<td style="text-align: right;"><p>7 / 11 / 15</p></td>
-<td style="text-align: right;"><p>24 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>21 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
+<td style="text-align: right;">8 / 7 / 9</td>
+<td style="text-align: right;">7 / 11 / 15</td>
+<td style="text-align: right;">24 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">21 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
 </tr>
 <tr class="even">
 <td>GNC-TLS</td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>0 / 0 / 3</p></td>
-<td style="text-align: right;"><p>5 / 6 / 20</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">0 / 0 / 3</td>
+<td style="text-align: right;">5 / 6 / 20</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">30 / 30 / 30</td>
 </tr>
 <tr class="odd">
 <td>PCM</td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>0 / 0 / 0</p></td>
-<td style="text-align: right;"><p>30 / 30 / 30</p></td>
-<td style="text-align: right;"><p>23 / 30 / 30</p></td>
-<td style="text-align: right;"><p>3 / 6 / 14</p></td>
-<td style="text-align: right;"><p>1 / 4 / 19</p></td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">0 / 0 / 0</td>
+<td style="text-align: right;">30 / 30 / 30</td>
+<td style="text-align: right;">23 / 30 / 30</td>
+<td style="text-align: right;">3 / 6 / 14</td>
+<td style="text-align: right;">1 / 4 / 19</td>
 </tr>
 </tbody>
 </table>
@@ -1897,101 +1893,101 @@ Table&nbsp;14.8: Each method on the graph without false loop closures: distance 
 <tbody>
 <tr class="odd">
 <td>least squares</td>
-<td style="text-align: right;"><p>0</p></td>
+<td style="text-align: right;">0</td>
 <td style="text-align: right;">2 / 2</td>
-<td style="text-align: right;"><p>3.3e-07</p></td>
+<td style="text-align: right;">3.3e-07</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>3.2e-13</p></td>
+<td style="text-align: right;">3.2e-13</td>
 <td style="text-align: right;">1 / 1</td>
 </tr>
 <tr class="even">
 <td>Huber</td>
-<td style="text-align: right;"><p>0.0029</p></td>
+<td style="text-align: right;">0.0029</td>
 <td style="text-align: right;">2 / 2</td>
-<td style="text-align: right;"><p>2.8e-07</p></td>
+<td style="text-align: right;">2.8e-07</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>0.0016</p></td>
+<td style="text-align: right;">0.0016</td>
 <td style="text-align: right;">1 / 1</td>
 </tr>
 <tr class="odd">
 <td>Cauchy</td>
-<td style="text-align: right;"><p>0.43</p></td>
+<td style="text-align: right;">0.43</td>
 <td style="text-align: right;">3 / 3</td>
-<td style="text-align: right;"><p>0.00089</p></td>
+<td style="text-align: right;">0.00089</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>0.25</p></td>
+<td style="text-align: right;">0.25</td>
 <td style="text-align: right;">9 / 9</td>
 </tr>
 <tr class="even">
 <td>Geman-McClure</td>
-<td style="text-align: right;"><p>11</p></td>
+<td style="text-align: right;">11</td>
 <td style="text-align: right;">82 / 49</td>
-<td style="text-align: right;"><p>0.022</p></td>
+<td style="text-align: right;">0.022</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>19</p></td>
+<td style="text-align: right;">19</td>
 <td style="text-align: right;">326 / 105</td>
 </tr>
 <tr class="odd">
 <td>DCS</td>
-<td style="text-align: right;"><p>11</p></td>
+<td style="text-align: right;">11</td>
 <td style="text-align: right;">82 / 25</td>
-<td style="text-align: right;"><p>2.8e-07</p></td>
+<td style="text-align: right;">2.8e-07</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>13</p></td>
+<td style="text-align: right;">13</td>
 <td style="text-align: right;">179 / 54</td>
 </tr>
 <tr class="even">
 <td>switchable constraints</td>
-<td style="text-align: right;"><p>11</p></td>
+<td style="text-align: right;">11</td>
 <td style="text-align: right;">82 / 49</td>
-<td style="text-align: right;"><p>0.022</p></td>
+<td style="text-align: right;">0.022</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>9.9</p></td>
+<td style="text-align: right;">9.9</td>
 <td style="text-align: right;">258 / 107</td>
 </tr>
 <tr class="odd">
 <td>DCS, <span class="math inline">\(\Phi = 10\)</span></td>
-<td style="text-align: right;"><p>0.25</p></td>
+<td style="text-align: right;">0.25</td>
 <td style="text-align: right;">2 / 2</td>
-<td style="text-align: right;"><p>3.3e-07</p></td>
+<td style="text-align: right;">3.3e-07</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>6.1</p></td>
+<td style="text-align: right;">6.1</td>
 <td style="text-align: right;">12 / 1</td>
 </tr>
 <tr class="even">
 <td>switchable constraints, <span class="math inline">\(\Phi = 10\)</span></td>
-<td style="text-align: right;"><p>4.9</p></td>
+<td style="text-align: right;">4.9</td>
 <td style="text-align: right;">31 / 6</td>
-<td style="text-align: right;"><p>0.0014</p></td>
+<td style="text-align: right;">0.0014</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>0.22</p></td>
+<td style="text-align: right;">0.22</td>
 <td style="text-align: right;">24 / 21</td>
 </tr>
 <tr class="odd">
 <td>GNC-GM</td>
-<td style="text-align: right;"><p>0.67</p></td>
+<td style="text-align: right;">0.67</td>
 <td style="text-align: right;">4 / 4</td>
-<td style="text-align: right;"><p>0.0017</p></td>
+<td style="text-align: right;">0.0017</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>0.31</p></td>
+<td style="text-align: right;">0.31</td>
 <td style="text-align: right;">10 / 10</td>
 </tr>
 <tr class="even">
 <td>GNC-TLS</td>
-<td style="text-align: right;"><p>0.94</p></td>
+<td style="text-align: right;">0.94</td>
 <td style="text-align: right;">3 / 3</td>
-<td style="text-align: right;"><p>3.3e-07</p></td>
+<td style="text-align: right;">3.3e-07</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>0.63</p></td>
+<td style="text-align: right;">0.63</td>
 <td style="text-align: right;">5 / 5</td>
 </tr>
 <tr class="odd">
 <td>PCM</td>
-<td style="text-align: right;"><p>0.94</p></td>
+<td style="text-align: right;">0.94</td>
 <td style="text-align: right;">4 / 4</td>
-<td style="text-align: right;"><p>3.3e-07</p></td>
+<td style="text-align: right;">3.3e-07</td>
 <td style="text-align: right;">0 / 0</td>
-<td style="text-align: right;"><p>0.31</p></td>
+<td style="text-align: right;">0.31</td>
 <td style="text-align: right;">25 / 25</td>
 </tr>
 </tbody>
@@ -2144,8 +2140,518 @@ Table&nbsp;14.9: Checks of the chapter 14 lab, outcomes of the full run. K, G an
 <p>P1r replaces P1 with the reference the ledger asked for, switchable constraints’ own answer on the clean graph from the same start, and with bounds measured in the same run: how far that clean answer moves between a start at dead reckoning and a start at <span class="math inline">\(X^\star\)</span>, 5.9, and how far its count of rejected true closures moves, 151 around 258. On three new draws at five ratios it rejected every false closure (recall 1.000), and the true rejections stayed between 239 and 348. It failed on distance in 3 of 15 cases, all on one draw at 10 % and above, up to 19 from the clean answer. With every false closure rejected, that is the many-minimum behaviour P1b found, now larger than the start’s own effect; P1r stays open. Two of its solves stopped at the iteration cap. 7 solves of the main sweep stopped at the 1000-iteration cap; the four the log names are Geman-McClure and switchable constraints on M3500 at 20 to 40 %. The run raised no warning.</p>
 <p><code>exercise.py</code> holds the two functions that carry this chapter’s methods with their bodies removed: the DCS scale of <a href="#eq-robust-dcs" class="quarto-xref">Equation&nbsp;<span>14.5</span></a> and the GNC weight update of <a href="#eq-robust-gnc-gm" class="quarto-xref">Equation&nbsp;<span>14.7</span></a> and <a href="#eq-robust-gnc-tls" class="quarto-xref">Equation&nbsp;<span>14.8</span></a>. It rebuilds the lab’s intel graph with 20 % grouped false closures (seed 0), runs DCS with your scale and GNC-TLS with your weights from dead reckoning, and prints your rejection precision, recall and distance from <span class="math inline">\(X^\star\)</span> beside the book’s: precision 1.0000, recall 1.0000 and 0.0003 m for DCS, and 0.4466, 0.2347 and 12.6729 m for GNC-TLS. With <code>--reference</code> it uses <code>slamkit</code> and prints “all agree”. If DCS is close but not equal, look at the cap at 1 and the factor 2. If GNC-TLS differs, check the two band edges of <a href="#eq-robust-gnc-tls" class="quarto-xref">Equation&nbsp;<span>14.8</span></a>: a weight that is 1 or 0 on the wrong side of an edge changes which closures survive the first iterations, and the run diverges from there.</p>
 </section>
-<section id="sec-robust-disagree" class="level2" data-number="14.10">
-<h2 data-number="14.10" class="anchored" data-anchor-id="sec-robust-disagree"><span class="header-section-number">14.10</span> When your numbers disagree</h2>
+<section id="sec-robust-write" class="level2" data-number="14.10">
+<h2 data-number="14.10" class="anchored" data-anchor-id="sec-robust-write"><span class="header-section-number">14.10</span> Write it yourself</h2>
+<p>The kernel you wrote in <a href="../05-batch-estimation/index.html#sec-batch-write" class="quarto-xref"><span>Section 5.9</span></a> failed in one case: with odometry that turns 2° too far at every step, it threw away every true loop closure and the error rose from 1.35 m to 14.22 m. You now write two methods that do not start by judging closures one by one at a bad start, in the same world. Then you look for the cases that defeat them.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 14 from scratch: two ways to find false loop closures in a</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co">pose graph, and the cases that defeat both. Run it: python scratch.py"""</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> itertools <span class="im">import</span> combinations</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> chi2</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>GATE <span class="op">=</span> chi2.ppf(<span class="fl">0.99</span>, <span class="dv">3</span>)  <span class="co"># 11.34</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="co"># wrong closures (i, j, z): one, and 22 that agree with each other, because</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="co"># they take every place for one ten poses further on</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>LIE <span class="op">=</span> [(<span class="dv">0</span>, <span class="dv">30</span>, (<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>))]</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>CROWD <span class="op">=</span> [(i, i <span class="op">+</span> <span class="dv">70</span>, (<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">0</span>, <span class="dv">44</span>, <span class="dv">2</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-a-solver-with-a-weight-on-every-edge" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-a-solver-with-a-weight-on-every-edge">Step 1: a solver with a weight on every edge</h3>
+<p>Write <code>solve(X, g, w)</code>. The graph <code>g</code> is a dictionary with the edges <code>I</code>, <code>J</code>, the measurements <code>Z</code> <code>(m, 3)</code> and the noise. The weight <code>w</code> <code>(m,)</code> multiplies the squared residual. You have all of it from <a href="../05-batch-estimation/index.html#sec-batch-write" class="quarto-xref"><span>Section 5.9</span></a>. With 120 poses a dense matrix is fast enough. Test it with random weights, so that a weight in the wrong place shows:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> circle(false<span class="op">=</span>(), bias<span class="op">=</span><span class="fl">0.0</span>, n<span class="op">=</span><span class="dv">60</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The world of chapter 05: a circle driven twice, a loop closure at</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co">    every fifth pose. false lists wrong closures (i, j, z). Returns the</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co">    truth, dead reckoning, the graph and which edges are closures."""</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    rng, sigma <span class="op">=</span> np.random.default_rng(seed), np.array([<span class="fl">0.05</span>, <span class="fl">0.05</span>, <span class="fl">0.01</span>])</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.arange(<span class="dv">2</span> <span class="op">*</span> n) <span class="op">*</span> <span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">/</span> n</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.c_[<span class="dv">10</span> <span class="op">*</span> np.sin(a), <span class="dv">10</span> <span class="op">-</span> <span class="dv">10</span> <span class="op">*</span> np.cos(a), wrap(a)]</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>    I <span class="op">=</span> np.r_[np.arange(<span class="dv">2</span> <span class="op">*</span> n <span class="op">-</span> <span class="dv">1</span>), np.arange(<span class="dv">0</span>, n, <span class="dv">5</span>)]</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.r_[np.arange(<span class="dv">1</span>, <span class="dv">2</span> <span class="op">*</span> n), np.arange(<span class="dv">0</span>, n, <span class="dv">5</span>) <span class="op">+</span> n]</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    Z <span class="op">=</span> between(X[I], X[J]) <span class="op">+</span> rng.normal(size<span class="op">=</span>(<span class="bu">len</span>(I), <span class="dv">3</span>)) <span class="op">*</span> sigma</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>    Z[: <span class="dv">2</span> <span class="op">*</span> n <span class="op">-</span> <span class="dv">1</span>, <span class="dv">2</span>] <span class="op">+=</span> bias</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, j, z <span class="kw">in</span> false:</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>        z <span class="op">=</span> z <span class="op">+</span> rng.normal(size<span class="op">=</span><span class="dv">3</span>) <span class="op">*</span> sigma</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>        I, J, Z <span class="op">=</span> np.r_[I, i], np.r_[J, j], np.r_[Z, [z]]</span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> {<span class="st">"I"</span>: I, <span class="st">"J"</span>: J, <span class="st">"Z"</span>: Z, <span class="st">"sigma"</span>: sigma}</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>    loops <span class="op">=</span> np.arange(<span class="bu">len</span>(I)) <span class="op">&gt;=</span> <span class="dv">2</span> <span class="op">*</span> n <span class="op">-</span> <span class="dv">1</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X, chain(X[:<span class="dv">1</span>], Z[<span class="op">~</span>loops]), g, loops</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> chain(x, Z):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Dead reckoning from pose x (1, 3)."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> z <span class="kw">in</span> Z:</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> np.r_[x, compose(x[<span class="op">-</span><span class="dv">1</span>:], z[<span class="va">None</span>])]</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_solver_against_scipy():</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> scipy.optimize <span class="im">import</span> least_squares</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    _, x, g, _ <span class="op">=</span> circle(n<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>).uniform(<span class="fl">0.1</span>, <span class="dv">1</span>, <span class="bu">len</span>(g[<span class="st">"I"</span>]))</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> r(d):</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>        Y <span class="op">=</span> x <span class="op">+</span> np.r_[np.zeros(<span class="dv">3</span>), d].reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>)</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> between(Y[g[<span class="st">"I"</span>]], Y[g[<span class="st">"J"</span>]]) <span class="op">-</span> g[<span class="st">"Z"</span>]</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>        e[:, <span class="dv">2</span>] <span class="op">=</span> wrap(e[:, <span class="dv">2</span>])</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> (e <span class="op">/</span> g[<span class="st">"sigma"</span>] <span class="op">*</span> np.sqrt(w)[:, <span class="va">None</span>]).ravel()</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> least_squares(r, np.zeros(<span class="dv">3</span> <span class="op">*</span> <span class="bu">len</span>(x) <span class="op">-</span> <span class="dv">3</span>), xtol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    ours <span class="op">=</span> solve(x, g, w)</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(w <span class="op">@</span> chi_square(ours, g), <span class="dv">2</span> <span class="op">*</span> ref.cost)</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose((ours <span class="op">-</span> x).ravel()[<span class="dv">3</span>:], ref.x, atol<span class="op">=</span><span class="fl">1e-5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> wrap(a):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (a <span class="op">+</span> np.pi) <span class="op">%</span> (<span class="dv">2</span> <span class="op">*</span> np.pi) <span class="op">-</span> np.pi</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rot(a):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n,) angles to (n, 2, 2) rotations."""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(a), np.sin(a)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([[c, <span class="op">-</span>s], [s, c]]).transpose(<span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> between(Xi, Xj):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pose j seen from pose i, for (n, 3) arrays of (x, y, heading)."""</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> (rot(<span class="op">-</span>Xi[:, <span class="dv">2</span>]) <span class="op">@</span> (Xj <span class="op">-</span> Xi)[:, :<span class="dv">2</span>, <span class="va">None</span>])[..., <span class="dv">0</span>]</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.column_stack([t, wrap(Xj[:, <span class="dv">2</span>] <span class="op">-</span> Xi[:, <span class="dv">2</span>])])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compose(Xi, Z):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The poses that lie at Z as seen from the poses Xi."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> (rot(Xi[:, <span class="dv">2</span>]) <span class="op">@</span> Z[:, :<span class="dv">2</span>, <span class="va">None</span>])[..., <span class="dv">0</span>]</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.column_stack([Xi[:, :<span class="dv">2</span>] <span class="op">+</span> t, wrap(Xi[:, <span class="dv">2</span>] <span class="op">+</span> Z[:, <span class="dv">2</span>])])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> chi_square(X, g):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The squared, whitened residual of every edge."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> between(X[g[<span class="st">"I"</span>]], X[g[<span class="st">"J"</span>]]) <span class="op">-</span> g[<span class="st">"Z"</span>]</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    r[:, <span class="dv">2</span>] <span class="op">=</span> wrap(r[:, <span class="dv">2</span>])</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ((r <span class="op">/</span> g[<span class="st">"sigma"</span>]) <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> solve(X, g, w, iters<span class="op">=</span><span class="dv">100</span>):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Levenberg-Marquardt over all poses but the first. g holds edges</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co">    I -&gt; J, measurements Z and noise sigma; w weighs each edge."""</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    n, (I, J) <span class="op">=</span> <span class="bu">len</span>(X), (g[<span class="st">"I"</span>], g[<span class="st">"J"</span>])</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    cost, mu <span class="op">=</span> w <span class="op">@</span> chi_square(X, g), <span class="fl">1e-3</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> between(X[I], X[J]) <span class="op">-</span> g[<span class="st">"Z"</span>]</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>        p, r[:, <span class="dv">2</span>] <span class="op">=</span> r[:, :<span class="dv">2</span>] <span class="op">+</span> g[<span class="st">"Z"</span>][:, :<span class="dv">2</span>], wrap(r[:, <span class="dv">2</span>])</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>        A, B <span class="op">=</span> np.zeros((<span class="bu">len</span>(I), <span class="dv">3</span>, <span class="dv">3</span>)), np.zeros((<span class="bu">len</span>(I), <span class="dv">3</span>, <span class="dv">3</span>))</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>        B[:, :<span class="dv">2</span>, :<span class="dv">2</span>], B[:, <span class="dv">2</span>, <span class="dv">2</span>] <span class="op">=</span> rot(<span class="op">-</span>X[I, <span class="dv">2</span>]), <span class="dv">1</span></span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>        A[:] <span class="op">=</span> <span class="op">-</span>B</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>        A[:, <span class="dv">0</span>, <span class="dv">2</span>], A[:, <span class="dv">1</span>, <span class="dv">2</span>] <span class="op">=</span> p[:, <span class="dv">1</span>], <span class="op">-</span>p[:, <span class="dv">0</span>]</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>        W <span class="op">=</span> w[:, <span class="va">None</span>] <span class="op">/</span> g[<span class="st">"sigma"</span>] <span class="op">**</span> <span class="dv">2</span></span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>        H, b <span class="op">=</span> np.zeros((n, n, <span class="dv">3</span>, <span class="dv">3</span>)), np.zeros((n, <span class="dv">3</span>))</span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> P, a <span class="kw">in</span> ((A, I), (B, J)):</span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>            Pt <span class="op">=</span> np.swapaxes(P <span class="op">*</span> W[..., <span class="va">None</span>], <span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>            np.add.at(b, a, (Pt <span class="op">@</span> r[..., <span class="va">None</span>])[..., <span class="dv">0</span>])</span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> Q, c <span class="kw">in</span> ((A, I), (B, J)):</span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>                np.add.at(H, (a, c), Pt <span class="op">@</span> Q)</span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>        H <span class="op">=</span> H.transpose(<span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">1</span>, <span class="dv">3</span>).reshape(<span class="dv">3</span> <span class="op">*</span> n, <span class="dv">3</span> <span class="op">*</span> n)[<span class="dv">3</span>:, <span class="dv">3</span>:]</span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>        H <span class="op">+=</span> mu <span class="op">*</span> np.diag(np.diag(H))</span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> np.linalg.solve(H, <span class="op">-</span>b.ravel()[<span class="dv">3</span>:]).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>)</span>
+<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a>        new <span class="op">=</span> X <span class="op">+</span> np.r_[np.zeros((<span class="dv">1</span>, <span class="dv">3</span>)), d]</span>
+<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a>        c_new <span class="op">=</span> w <span class="op">@</span> chi_square(new, g)</span>
+<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> c_new <span class="op">&lt;</span> cost:</span>
+<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a>            X, cost, mu <span class="op">=</span> new, c_new, mu <span class="op">/</span> <span class="dv">10</span></span>
+<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a>            mu <span class="op">*=</span> <span class="dv">10</span></span>
+<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> np.<span class="bu">abs</span>(d).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-9</span> <span class="kw">or</span> mu <span class="op">&gt;</span> <span class="fl">1e9</span>:</span>
+<span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb18-31"><a href="#cb18-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-graduated-non-convexity" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-graduated-non-convexity">Step 2: graduated non-convexity</h3>
+<p>Write <code>tls_weight(c, mu)</code>, <a href="#eq-robust-gnc-tls" class="quarto-xref">Equation&nbsp;<span>14.8</span></a>, and then <code>gnc(X, g, loops)</code>. Solve once with all weights at 1, set <span class="math inline">\(\mu\)</span> from the worst closure, and repeat: weights, solve, raise <span class="math inline">\(\mu\)</span> by 1.4. Only the closures get weights. The first test is the example of <a href="#sec-robust-hand" class="quarto-xref"><span>Section 14.5.1</span></a>. The second has a strong answer: when the lie has weight 0 and all others have 1, the result must equal the graph without the lie.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_weight_by_hand():</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> tls_weight(np.array([<span class="fl">5.6</span>, <span class="fl">6.41</span>, <span class="fl">22.7</span>]), <span class="fl">1.0</span>)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(w, [<span class="dv">1</span>, <span class="fl">0.8814</span>, <span class="dv">0</span>], atol<span class="op">=</span><span class="fl">1e-4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_gnc_ends_as_if_the_lie_were_never_told():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    _, x, g, loops <span class="op">=</span> circle(LIE)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    clean <span class="op">=</span> {k: v <span class="cf">if</span> k <span class="op">==</span> <span class="st">"sigma"</span> <span class="cf">else</span> v[:<span class="op">-</span><span class="dv">1</span>] <span class="cf">for</span> k, v <span class="kw">in</span> g.items()}</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    want <span class="op">=</span> solve(x, clean, np.ones(<span class="bu">len</span>(loops) <span class="op">-</span> <span class="dv">1</span>))</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    out, w <span class="op">=</span> gnc(x, g, loops)</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> w[<span class="op">-</span><span class="dv">1</span>] <span class="op">==</span> <span class="dv">0</span> <span class="kw">and</span> w[:<span class="op">-</span><span class="dv">1</span>].<span class="bu">min</span>() <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out, want, atol<span class="op">=</span><span class="fl">1e-6</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tls_weight(c, mu):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The weight of an edge with chi-square c: eq-robust-gnc-tls."""</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.sqrt(GATE <span class="op">*</span> mu <span class="op">*</span> (mu <span class="op">+</span> <span class="dv">1</span>) <span class="op">/</span> np.maximum(c, <span class="fl">1e-12</span>)) <span class="op">-</span> mu</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.clip(w, <span class="dv">0</span>, <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gnc(X, g, loops):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Graduated non-convexity. loops marks the edges that may be false.</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns the poses and the final weights."""</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.ones(<span class="bu">len</span>(loops))</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> solve(X, g, w)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    worst <span class="op">=</span> chi_square(X, g)[loops].<span class="bu">max</span>(initial<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> worst <span class="op">&lt;=</span> GATE:</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> X, w</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    mu <span class="op">=</span> GATE <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> worst <span class="op">-</span> GATE)</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="va">True</span>:</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>        w[loops] <span class="op">=</span> tls_weight(chi_square(X, g)[loops], mu)</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>        X <span class="op">=</span> solve(X, g, w)</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> np.<span class="bu">all</span>((w <span class="op">==</span> <span class="dv">0</span>) <span class="op">|</span> (w <span class="op">==</span> <span class="dv">1</span>)) <span class="kw">or</span> mu <span class="op">&gt;</span> <span class="fl">1e6</span>:</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> X, w</span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>        mu <span class="op">*=</span> <span class="fl">1.4</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>np.clip</code> replaces the three cases of the formula, because the middle one is above 1 where the first applies and below 0 where the last does</li>
+<li>start <span class="math inline">\(\mu\)</span> where the formula says. We tried <span class="math inline">\(\mu = 1\)</span>. One lie was still found, but with twelve closures that agree on a wrong place the error was 1.66 m instead of 0.19 m</li>
+<li>when odometry gets a weight too, all edges of a pose can end at zero. In three of six runs with false closures the matrix became singular</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-do-two-closures-agree" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-do-two-closures-agree">Step 3: do two closures agree?</h3>
+<p>A closure from <span class="math inline">\(i\)</span> to <span class="math inline">\(j\)</span> asks for a motion of the plane: the one that carries the dead-reckoned pose <span class="math inline">\(j\)</span> to where it was seen from <span class="math inline">\(i\)</span>. Two true closures ask for the same motion, up to noise. Write <code>pair_statistic(X, g, loops)</code>, an <code>(m, m)</code> array of the <span class="math inline">\(q_{ab}\)</span> of <a href="#eq-robust-pcm" class="quarto-xref">Equation&nbsp;<span>14.9</span></a>. The work is in the covariance, and a mistake there gives no error, only wrong decisions. So test its distribution. For true closures the mean must be 3:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_statistic_is_chi_square():</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># true closures must have a mean of 3: four between any two poses,</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># and four side by side, where the closures' own noise counts most</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    rng, means <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>), []</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">60</span>):</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>        X, _, _, _ <span class="op">=</span> circle(seed<span class="op">=</span>seed)</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>        ij <span class="op">=</span> [np.sort(rng.choice(<span class="dv">120</span>, <span class="dv">2</span>, replace<span class="op">=</span><span class="va">False</span>)) <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">4</span>)]</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>        ij <span class="op">+=</span> [(k, k <span class="op">+</span> <span class="dv">60</span>) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">20</span>, <span class="dv">24</span>)]</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>        more <span class="op">=</span> [(i, j, between(X[[i]], X[[j]])[<span class="dv">0</span>]) <span class="cf">for</span> i, j <span class="kw">in</span> ij]</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>        _, x, g, loops <span class="op">=</span> circle(more, seed<span class="op">=</span>seed)</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>        loops[:<span class="op">-</span><span class="dv">8</span>] <span class="op">=</span> <span class="va">False</span></span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>        q <span class="op">=</span> pair_statistic(x, g, loops)</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>        u <span class="op">=</span> np.triu_indices(<span class="dv">4</span>, <span class="dv">1</span>)</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>        means.append([np.diag(q).mean(), q[:<span class="dv">4</span>, :<span class="dv">4</span>][u].mean(),</span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>                      q[<span class="dv">4</span>:, <span class="dv">4</span>:][u].mean()])</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>    m, s <span class="op">=</span> np.mean(means, <span class="dv">0</span>), np.std(means, <span class="dv">0</span>) <span class="op">/</span> np.sqrt(<span class="dv">60</span>)</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.<span class="bu">all</span>(np.<span class="bu">abs</span>(m <span class="op">-</span> <span class="dv">3</span>) <span class="op">&lt;</span> <span class="dv">3</span> <span class="op">*</span> s)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> adjoint(X):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n, 3, 3): a small motion of a pose in its own axes, as a motion of</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the whole plane."""</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.zeros((<span class="bu">len</span>(X), <span class="dv">3</span>, <span class="dv">3</span>))</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    A[:, :<span class="dv">2</span>, :<span class="dv">2</span>], A[:, <span class="dv">2</span>, <span class="dv">2</span>] <span class="op">=</span> rot(X[:, <span class="dv">2</span>]), <span class="dv">1</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    A[:, <span class="dv">0</span>, <span class="dv">2</span>], A[:, <span class="dv">1</span>, <span class="dv">2</span>] <span class="op">=</span> X[:, <span class="dv">1</span>], <span class="op">-</span>X[:, <span class="dv">0</span>]</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> A</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pair_statistic(X, g, loops):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(m, m) chi-square values. A closure asks for a motion D of the</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co">    plane that takes the dead-reckoned pose J to where it was seen from</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="co">    pose I. Two true closures ask for the same D, up to noise."""</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> spread(A):</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> (A <span class="op">*</span> g[<span class="st">"sigma"</span>] <span class="op">**</span> <span class="dv">2</span>) <span class="op">@</span> np.swapaxes(A, <span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    I, J, Z <span class="op">=</span> g[<span class="st">"I"</span>][loops], g[<span class="st">"J"</span>][loops], g[<span class="st">"Z"</span>][loops]</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    seen, k <span class="op">=</span> compose(X[I], Z), np.arange(<span class="bu">len</span>(X))</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    turn <span class="op">=</span> seen[:, <span class="dv">2</span>] <span class="op">-</span> X[J, <span class="dv">2</span>]</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> np.column_stack(</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>        [seen[:, :<span class="dv">2</span>] <span class="op">-</span> (rot(turn) <span class="op">@</span> X[J, :<span class="dv">2</span>, <span class="va">None</span>])[..., <span class="dv">0</span>], turn])</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>    A, own, step <span class="op">=</span> adjoint(D), spread(adjoint(seen)), spread(adjoint(X))</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>    <span class="co"># one closure against the odometry alone, on the diagonal</span></span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> np.zeros((<span class="bu">len</span>(I), <span class="bu">len</span>(I)))</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> a <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(I)):</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>        S <span class="op">=</span> step[I[a] <span class="op">+</span> <span class="dv">1</span> : J[a] <span class="op">+</span> <span class="dv">1</span>].<span class="bu">sum</span>(<span class="dv">0</span>) <span class="op">+</span> own[a]</span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> np.r_[D[a, :<span class="dv">2</span>], wrap(turn[a])]</span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a>        q[a, a] <span class="op">=</span> e <span class="op">@</span> np.linalg.solve(S, e)</span>
+<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> a, b <span class="kw">in</span> combinations(<span class="bu">range</span>(<span class="bu">len</span>(I)), <span class="dv">2</span>):</span>
+<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a>        t <span class="op">=</span> turn[a] <span class="op">-</span> turn[b]</span>
+<span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> D[a, :<span class="dv">2</span>] <span class="op">-</span> rot(np.array([t]))[<span class="dv">0</span>] <span class="op">@</span> D[b, :<span class="dv">2</span>]</span>
+<span id="cb25-23"><a href="#cb25-23" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> np.r_[e, wrap(t)]</span>
+<span id="cb25-24"><a href="#cb25-24" aria-hidden="true" tabindex="-1"></a>        <span class="co"># the odometry between the starts, and between the ends</span></span>
+<span id="cb25-25"><a href="#cb25-25" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> <span class="fl">1.0</span> <span class="op">*</span> ((k <span class="op">&gt;</span> I[a]) <span class="op">&amp;</span> (k <span class="op">&lt;=</span> I[b])) <span class="op">-</span> ((k <span class="op">&gt;</span> I[b]) <span class="op">&amp;</span> (k <span class="op">&lt;=</span> I[a]))</span>
+<span id="cb25-26"><a href="#cb25-26" aria-hidden="true" tabindex="-1"></a>        f <span class="op">=</span> <span class="fl">1.0</span> <span class="op">*</span> ((k <span class="op">&gt;</span> J[a]) <span class="op">&amp;</span> (k <span class="op">&lt;=</span> J[b])) <span class="op">-</span> ((k <span class="op">&gt;</span> J[b]) <span class="op">&amp;</span> (k <span class="op">&lt;=</span> J[a]))</span>
+<span id="cb25-27"><a href="#cb25-27" aria-hidden="true" tabindex="-1"></a>        S, F, both <span class="op">=</span> (np.tensordot(c, step, <span class="dv">1</span>)</span>
+<span id="cb25-28"><a href="#cb25-28" aria-hidden="true" tabindex="-1"></a>                      <span class="cf">for</span> c <span class="kw">in</span> (s <span class="op">*</span> s, f <span class="op">*</span> f, s <span class="op">*</span> f))</span>
+<span id="cb25-29"><a href="#cb25-29" aria-hidden="true" tabindex="-1"></a>        cross <span class="op">=</span> A[a] <span class="op">@</span> both</span>
+<span id="cb25-30"><a href="#cb25-30" aria-hidden="true" tabindex="-1"></a>        S <span class="op">=</span> S <span class="op">+</span> A[a] <span class="op">@</span> F <span class="op">@</span> A[a].T <span class="op">-</span> cross <span class="op">-</span> cross.T <span class="op">+</span> own[a] <span class="op">+</span> own[b]</span>
+<span id="cb25-31"><a href="#cb25-31" aria-hidden="true" tabindex="-1"></a>        q[a, b] <span class="op">=</span> q[b, a] <span class="op">=</span> e <span class="op">@</span> np.linalg.solve(S, e)</span>
+<span id="cb25-32"><a href="#cb25-32" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> q</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>With every motion written in the frame of the map, <a href="#eq-robust-pcm-cov" class="quarto-xref">Equation&nbsp;<span>14.11</span></a> becomes short: each odometry step between the two starts or between the two ends adds its covariance, and a step in both adds the cross term. The diagonal holds another number, one closure judged against the odometry alone. You need it in step 6. The four neighbours in the test are there because the first version of it did not notice when we left out the noise of the closures: over long stretches the odometry hides it.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-the-largest-set-that-agrees" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-the-largest-set-that-agrees">Step 4: the largest set that agrees</h3>
+<p>Write <code>largest_clique(ok)</code> for a boolean <code>(m, m)</code> array. Try every set, but leave a branch when it cannot beat the best one so far. For nine closures you can compare with all 511 subsets:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_clique_against_all_subsets():</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">20</span>):</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> rng.random((<span class="dv">9</span>, <span class="dv">9</span>)) <span class="op">&lt;</span> <span class="fl">0.6</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> np.triu(ok, <span class="dv">1</span>) <span class="op">|</span> np.triu(ok, <span class="dv">1</span>).T</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>        best <span class="op">=</span> <span class="bu">max</span>(k <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">10</span>)</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>                   <span class="cf">for</span> c <span class="kw">in</span> combinations(<span class="bu">range</span>(<span class="dv">9</span>), k)</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>                   <span class="cf">if</span> <span class="bu">all</span>(ok[a, b] <span class="cf">for</span> a, b <span class="kw">in</span> combinations(c, <span class="dv">2</span>)))</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>        found <span class="op">=</span> largest_clique(ok)</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">len</span>(found) <span class="op">==</span> best</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">all</span>(ok[a, b] <span class="cf">for</span> a, b <span class="kw">in</span> combinations(found, <span class="dv">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> largest_clique(ok):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The largest set in which every pair is ok, by trying all, but</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co">    leaving a branch when it cannot beat the best."""</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    near <span class="op">=</span> [<span class="bu">set</span>(np.flatnonzero(row)) <span class="op">-</span> {k} <span class="cf">for</span> k, row <span class="kw">in</span> <span class="bu">enumerate</span>(ok)]</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    best <span class="op">=</span> []</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> grow(chosen, left):</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>        <span class="kw">nonlocal</span> best</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">len</span>(chosen) <span class="op">&gt;</span> <span class="bu">len</span>(best):</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>            best <span class="op">=</span> chosen</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> v <span class="kw">in</span> <span class="bu">sorted</span>(left, key<span class="op">=</span><span class="kw">lambda</span> v: <span class="op">-</span><span class="bu">len</span>(near[v] <span class="op">&amp;</span> left)):</span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="bu">len</span>(chosen) <span class="op">+</span> <span class="bu">len</span>(left) <span class="op">&lt;=</span> <span class="bu">len</span>(best):</span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span></span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>            grow(chosen <span class="op">+</span> [v], left <span class="op">&amp;</span> near[v])</span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>            left <span class="op">=</span> left <span class="op">-</span> {v}</span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>    grow([], <span class="bu">set</span>(<span class="bu">range</span>(<span class="bu">len</span>(ok))))</span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">sorted</span>(best)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pcm(X, g, loops):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pairwise consistency maximisation, then plain least squares."""</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    keep <span class="op">=</span> largest_clique(pair_statistic(X, g, loops) <span class="op">&lt;</span> GATE)</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.ones(<span class="bu">len</span>(loops))</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    w[loops] <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    w[np.flatnonzero(loops)[keep]] <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> solve(X, g, w), w</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>This is exact and fine for some dozens of closures. The time can grow exponentially, so for hundreds use a heuristic, as <a href="#sec-robust-pcm" class="quarto-xref"><span>Section 14.6</span></a> does.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-break-both" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-break-both">Step 5: break both</h3>
+<p>Six cases: no lie, one lie, 22 lies that agree, and the same three with biased odometry. Before you run them, write down which method fails where. Look at the first three columns now. The last two are the subject of step 6.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    bias <span class="op">=</span> np.radians(<span class="dv">2</span>)</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"error (m), and true/false closures kept"</span>)</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">" "</span> <span class="op">*</span> <span class="dv">18</span> <span class="op">+</span> <span class="st">"least squares     GNC          PCM       "</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>          <span class="st">"gate, GNC    PCM, bias"</span>)</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, false, b <span class="kw">in</span> (</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>            (<span class="st">"no lie"</span>, [], <span class="dv">0</span>), (<span class="st">"one lie"</span>, LIE, <span class="dv">0</span>), (<span class="st">"22 agree"</span>, CROWD, <span class="dv">0</span>),</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>            (<span class="st">"bias"</span>, [], bias), (<span class="st">"bias, one lie"</span>, LIE, bias),</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>            (<span class="st">"bias, 22 agree"</span>, CROWD, bias)):</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>        X, x, g, loops <span class="op">=</span> circle(false, b)</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>        n <span class="op">=</span> <span class="bu">len</span>(loops) <span class="op">-</span> <span class="bu">len</span>(false)</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>        results <span class="op">=</span> [(solve(x, g, np.ones(<span class="bu">len</span>(loops))), np.ones(<span class="bu">len</span>(loops)))]</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>        results <span class="op">+=</span> [method(x, g, loops) <span class="cf">for</span> method <span class="kw">in</span></span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>                    (gnc, pcm, gate_then_gnc, pcm_then_bias)]</span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>        line <span class="op">=</span> <span class="ss">f"  </span><span class="sc">{</span>name<span class="sc">:16}</span><span class="ss">"</span></span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> Y, w <span class="kw">in</span> results:</span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>            e <span class="op">=</span> np.sqrt(((Y <span class="op">-</span> X)[:, :<span class="dv">2</span>] <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>).mean())</span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>            kept <span class="op">=</span> <span class="ss">f"</span><span class="sc">{</span>(w[:n][loops[:n]] <span class="op">&gt;</span> <span class="dv">0</span>)<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">/</span><span class="sc">{</span>(w[n:] <span class="op">&gt;</span> <span class="dv">0</span>)<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">"</span></span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a>            line <span class="op">+=</span> <span class="ss">f"</span><span class="sc">{</span>e<span class="sc">:7.2f}{</span>kept<span class="sc">:&gt;6}</span><span class="ss">"</span></span>
+<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(line)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_weight_by_hand
+ok test_solver_against_scipy
+ok test_clique_against_all_subsets
+ok test_statistic_is_chi_square
+ok test_gnc_ends_as_if_the_lie_were_never_told
+error (m), and true/false closures kept
+                  least squares     GNC          PCM       gate, GNC    PCM, bias
+  no lie             0.19  12/0   0.19  12/0   0.23   9/0   0.19  12/0   0.23   9/0
+  one lie           16.14  12/1   0.19  12/0   0.23   9/0   0.19  12/0   0.23   9/0
+  22 agree          12.91 12/22   8.13  0/15   9.96  0/14   0.19  12/0  11.06  0/12
+  bias               1.35  12/0   1.35  12/0   1.35  11/0  14.18   0/0   0.23   9/0
+  bias, one lie     16.30  12/1  14.18   0/0   1.35  11/0  14.18   0/0   0.23   9/0
+  bias, 22 agree    14.01 12/22  14.18   0/0  11.28  0/16  14.18   0/0  11.98  0/17</code></pre>
+</div>
+<p>One lie is harmless for both. PCM keeps only 9 of the 12 true closures here. That is an unlucky draw: over 50 seeds it keeps 11.6 on average.</p>
+<p>22 lies that agree outvote 12 true closures. PCM looks for the largest group and finds the wrong one. GNC is fooled as well, since dropping the true closures is cheaper than dropping the lies. The map is smooth, the weights are 0 and 1, and nothing in the output looks wrong.</p>
+<p>With biased odometry alone, GNC does repair the failure of chapter 05: it begins with plain least squares, where all closures fit, and rejects none. But the 1.35 m of the bias stay. Add one lie, and it rejects everything and returns dead reckoning. PCM survives this case, for a reason that belongs to this world: both laps turn too far by the same amount, so the bias cancels between two closures. With the bias in the second lap only, PCM kept 2 of the 12.</p>
+</section>
+<section id="sec-robust-write-mature" class="level3">
+<h3 class="anchored" data-anchor-id="sec-robust-write-mature">Step 6: what a mature system does</h3>
+<p>The two failures have different causes, so they need different repairs.</p>
+<p>The wrong majority agrees with itself but not with the odometry. Over 70 steps the heading of the odometry is good to about 5°, and the lies ask for 60°. So judge each closure alone first, with the diagonal of <code>pair_statistic</code>, and give GNC only what passes.</p>
+<p>The bias is a model error. No weight can remove it, but it can be estimated: after PCM, the mean difference between the turns the odometry reports and the turns of the solution is the bias. Subtract it, integrate again, and judge all closures again.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gate_then_gnc(X, g, loops):</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Remove what the odometry alone calls impossible, then GNC."""</span></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>    keep <span class="op">=</span> np.ones(<span class="bu">len</span>(loops), <span class="bu">bool</span>)</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    keep[loops] <span class="op">=</span> np.diag(pair_statistic(X, g, loops)) <span class="op">&lt;</span> GATE</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    small <span class="op">=</span> {k: v <span class="cf">if</span> k <span class="op">==</span> <span class="st">"sigma"</span> <span class="cf">else</span> v[keep] <span class="cf">for</span> k, v <span class="kw">in</span> g.items()}</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    X, some <span class="op">=</span> gnc(X, small, loops[keep])</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.zeros(<span class="bu">len</span>(loops))</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    w[keep] <span class="op">=</span> some</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X, w</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/14-robust-backends/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/14-robust-backends/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pcm_then_bias(X, g, loops, rounds<span class="op">=</span><span class="dv">5</span>):</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""PCM, then the turn that odometry adds at every step is estimated</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="co">    from what is left, taken out, and all closures are judged again."""</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    g, odo <span class="op">=</span> {<span class="op">**</span>g, <span class="st">"Z"</span>: g[<span class="st">"Z"</span>].copy()}, <span class="op">~</span>loops</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    Y, w <span class="op">=</span> pcm(X, g, loops)</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(rounds):</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>        turned <span class="op">=</span> between(Y[g[<span class="st">"I"</span>][odo]], Y[g[<span class="st">"J"</span>][odo]])[:, <span class="dv">2</span>]</span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>        g[<span class="st">"Z"</span>][odo, <span class="dv">2</span>] <span class="op">-=</span> np.mean(wrap(g[<span class="st">"Z"</span>][odo, <span class="dv">2</span>] <span class="op">-</span> turned))</span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>        Y, w <span class="op">=</span> pcm(chain(X[:<span class="dv">1</span>], g[<span class="st">"Z"</span>][odo]), g, loops)</span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Y, w</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>We expected each to repair its own case and to fail on the other, and the last two columns say so. The gate believes the stated noise of the odometry, so with a bias it rejects every true closure. The bias estimate believes the closures it has, so the wrong majority teaches it a wrong bias. When both happen at once, neither helps, and we know no repair inside the graph. The missing information has to come from outside: look at the places again. <a href="../15-loop-closure/index.html#sec-place-gv" class="quarto-xref"><span>Section 15.4</span></a> checks the geometry of the images before a closure enters, and that is where a system should spend its effort. Whatever you use, compare the number of closures that you keep with the number you were offered. “0 of 12” is the clearest sign in this table, and least squares would not have told you.</p>
+</section>
+</section>
+<section id="sec-robust-disagree" class="level2" data-number="14.11">
+<h2 data-number="14.11" class="anchored" data-anchor-id="sec-robust-disagree"><span class="header-section-number">14.11</span> When your numbers disagree</h2>
 <p>Every failure in this lab looked at first like a broken method, and none was. The test that separated the causes was the same each time: change one thing about the run (the graph, the start, the draw count, a tolerance) while holding the rest, and see which change moves the number. The entries below are from <code>ledger.md</code>.</p>
 <p>A robust method ends far from <span class="math inline">\(X^\star\)</span> with no false closure on the graph. Run it from <span class="math inline">\(X^\star\)</span> itself on the clean graph. If it moves away and its cost falls, the kernel’s own minimum is elsewhere: switchable constraints with <span class="math inline">\(\Xi = 1\)</span> on M3500 move units away from <span class="math inline">\(X^\star\)</span> and roughly halve their cost (<code>ledger.md</code>, P1), and GTSAM’s Geman-McClure does the same. The kernel then judges true closures against a <span class="math inline">\(\chi^2\)</span> of 1 (<a href="#sec-robust-hand" class="quarto-xref"><span>Section 14.5.1</span></a>), and the first thing to change is <span class="math inline">\(\Phi\)</span>, not the method: at <span class="math inline">\(\Phi = 10\)</span> switchable constraints reject 24 true closures on that graph instead of 258 and end 0.22 from <span class="math inline">\(X^\star\)</span> instead of 9.9. Any threshold on distance from <span class="math inline">\(X^\star\)</span> must be measured against this 0 % row first; the lab’s P1 was not, and the ledger records that.</p>
 <p>The method ends at different places on graphs that differ only in closures it rejected. Count the false closures it accepted and compare its final cost with the cost of its clean answer on the same graph. When nothing false is accepted and the clean answer costs less, the solve reached a different stationary point, and the distance measures the path, not the rejection. Switchable constraints on M3500 behave this way: started from their own clean answer they still move by more than a unit, with every false closure’s <span class="math inline">\(\chi^2\)</span> in the thousands (<code>ledger.md</code>, P1b). Measure the path’s own effect before bounding a distance by it: P1r took that effect from two starts on the clean graph, and one new draw still went three times further while rejecting every false closure, so two starts underestimate how far the path can carry this cost.</p>
@@ -2155,14 +2661,14 @@ Table&nbsp;14.9: Checks of the chapter 14 lab, outcomes of the full run. K, G an
 <p>A calibration statistic lands just outside its band. Before suspecting the covariance, repeat the measurement on many more independent draws and cut it into blocks of the original size. M2’s 20-draw fraction spreads by more than its band allows, because the pairs of one draw share the odometry noise; over 400 draws the mean sits where it should. A band chosen without that spread fails a correct implementation in a fair share of draws (3 of 20 blocks here).</p>
 <p>A “perfect” rejector does not return <span class="math inline">\(X^\star\)</span>. Count how many true closures already exceed the gate at <span class="math inline">\(X^\star\)</span>. On the full KITTI 00 graph some do, so any rule that drops closures above the gate drops them too, and the answer moves by a fraction of a metre with the false closure correctly rejected. Report distance from the method’s own clean answer beside distance from <span class="math inline">\(X^\star\)</span> (<a href="#tbl-robust-break0" class="quarto-xref">Table&nbsp;<span>14.3</span></a>).</p>
 </section>
-<section id="sec-robust-stops" class="level2 page-columns page-full" data-number="14.11">
-<h2 data-number="14.11" class="anchored" data-anchor-id="sec-robust-stops"><span class="header-section-number">14.11</span> Where this stops</h2>
+<section id="sec-robust-stops" class="level2 page-columns page-full" data-number="14.12">
+<h2 data-number="14.12" class="anchored" data-anchor-id="sec-robust-stops"><span class="header-section-number">14.12</span> Where this stops</h2>
 <p>Every method here trusts the odometry and solves locally from dead reckoning. The local solve is the assumption that broke first in this lab: the redescending kernels with <span class="math inline">\(\Phi = 1\)</span> reject everything from a start that is metres off, GNC with a local inner solver keeps a closure that the first solve absorbed, and switchable constraints land in whichever of many nearby stationary points the path reaches. Yang et al.&nbsp;avoid the first two by solving each GNC stage to global optimality with SE-Sync <span class="citation" data-cites="yang2020gnc"><a href="../../references.html#ref-yang2020gnc" role="doc-biblioref">[207]</a>, pdf pp.&nbsp;4, 6</span>, and <a href="../33-certificates/index.html" class="quarto-xref"><span>Chapter 33</span></a> builds the chordal start and the certificate that make a local answer checkable. Trusted odometry is the next to go: wheel slip or a failed lidar alignment puts the outlier in the backbone that PCM and every kernel here use to judge loop closures. With two corrupted odometry measurements, the Handbook’s GNC, PCM and PCM followed by GNC all fail on M3500 <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf pp.&nbsp;112 to 114</span>. The closest source read for this chapter is the Handbook’s chapter on outliers <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf pp.&nbsp;91 to 116</span>, which derives these methods side by side and shows them on a few graphs. The list is not complete: max-mixtures, which gives each closure an explicit outlier component, and consistency tests over clusters of closures in time are two families left out here. This chapter runs all nine on the same three graphs with exactly known false closures, so each method’s bias without outliers and its dependence on the start are measured rather than shown, and its breaking point is located to within what three draws allow, or thirty at the three ratios of <a href="#sec-robust-paired" class="quarto-xref"><span>Section 14.7.3</span></a>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-yang2020gnc" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[207] </div><div class="csl-right-inline">H. Yang, P. Antonante, V. Tzoumas, and L. Carlone, <span>‘Graduated non-convexity for robust spatial perception: From non-minimal solvers to global outlier rejection’</span>, <em>IEEE Robotics and Automation Letters</em>, 2020, Available: <a href="https://arxiv.org/abs/1909.08605">https://arxiv.org/abs/1909.08605</a></div>
 </div></div></section>
-<section id="exercises" class="level2 page-columns page-full" data-number="14.12">
-<h2 data-number="14.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">14.12</span> Exercises</h2>
+<section id="exercises" class="level2 page-columns page-full" data-number="14.13">
+<h2 data-number="14.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">14.13</span> Exercises</h2>
 <ol type="1">
 <li><a href="#tbl-robust-zero" class="quarto-xref">Table&nbsp;<span>14.8</span></a> gives DCS on the clean M3500 subset at <span class="math inline">\(\Phi = 1\)</span> and 10. Before running anything: at <span class="math inline">\(\Phi = 100\)</span>, will it end closer to <span class="math inline">\(X^\star\)</span> from dead reckoning, and what will it cost once 10 % of the closures are false? Work out the DCS weight of a closure with <span class="math inline">\(\chi^2 = 3\)</span> and of one with <span class="math inline">\(\chi^2 = 1000\)</span> for the three values, then measure</li>
 <li>Multiply the information of every intel loop closure by 100, which brings their mean <span class="math inline">\(\chi^2\)</span> at <span class="math inline">\(X^\star\)</span> near that of a calibrated 3-dof block. Predict whether GNC-TLS still keeps a false closure at 1 % (P2’s failure), then run it</li>

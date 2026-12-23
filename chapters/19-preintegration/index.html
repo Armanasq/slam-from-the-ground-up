@@ -772,9 +772,10 @@ window.Quarto = {
   <li><a href="#sec-preint-residual" id="toc-sec-preint-residual" class="nav-link" data-scroll-target="#sec-preint-residual"><span class="header-section-number">19.7</span> The residual a back end sees</a></li>
   <li><a href="#sec-preint-factor" id="toc-sec-preint-factor" class="nav-link" data-scroll-target="#sec-preint-factor"><span class="header-section-number">19.8</span> The IMU factor in a graph</a></li>
   <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">19.9</span> Lab</a></li>
-  <li><a href="#sec-preint-disagree" id="toc-sec-preint-disagree" class="nav-link" data-scroll-target="#sec-preint-disagree"><span class="header-section-number">19.10</span> When your numbers disagree</a></li>
-  <li><a href="#sec-preint-stops" id="toc-sec-preint-stops" class="nav-link" data-scroll-target="#sec-preint-stops"><span class="header-section-number">19.11</span> Where this stops</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">19.12</span> Exercises</a></li>
+  <li><a href="#sec-preint-write" id="toc-sec-preint-write" class="nav-link" data-scroll-target="#sec-preint-write"><span class="header-section-number">19.10</span> Write it yourself</a></li>
+  <li><a href="#sec-preint-disagree" id="toc-sec-preint-disagree" class="nav-link" data-scroll-target="#sec-preint-disagree"><span class="header-section-number">19.11</span> When your numbers disagree</a></li>
+  <li><a href="#sec-preint-stops" id="toc-sec-preint-stops" class="nav-link" data-scroll-target="#sec-preint-stops"><span class="header-section-number">19.12</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">19.13</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/19-preintegration/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/19-preintegration/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -864,28 +865,28 @@ Table&nbsp;19.1: Operations to bring one IMU factor up to date after the estimat
 <tbody>
 <tr class="odd">
 <td>integrate the mean again (operations)</td>
-<td style="text-align: right;"><p>6,426</p></td>
-<td style="text-align: right;"><p>30,906</p></td>
+<td style="text-align: right;">6,426</td>
+<td style="text-align: right;">30,906</td>
 </tr>
 <tr class="even">
 <td>mean, Jacobians and covariance again (operations)</td>
-<td style="text-align: right;"><p>111,888</p></td>
-<td style="text-align: right;"><p>538,128</p></td>
+<td style="text-align: right;">111,888</td>
+<td style="text-align: right;">538,128</td>
 </tr>
 <tr class="odd">
 <td>first-order correction (operations)</td>
-<td style="text-align: right;"><p>219</p></td>
-<td style="text-align: right;"><p>219</p></td>
+<td style="text-align: right;">219</td>
+<td style="text-align: right;">219</td>
 </tr>
 <tr class="even">
 <td>ratio, mean only</td>
-<td style="text-align: right;"><p>29</p></td>
-<td style="text-align: right;"><p>141</p></td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">141</td>
 </tr>
 <tr class="odd">
 <td>ratio, with covariance</td>
-<td style="text-align: right;"><p>511</p></td>
-<td style="text-align: right;"><p>2,457</p></td>
+<td style="text-align: right;">511</td>
+<td style="text-align: right;">2,457</td>
 </tr>
 </tbody>
 </table>
@@ -1012,14 +1013,6 @@ Table&nbsp;19.2: NEES of 2000 noisy preintegrations against <a href="#eq-cov-rec
 </figcaption>
 <div aria-describedby="tbl-nees-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
-<colgroup>
-<col style="width: 13%">
-<col style="width: 17%">
-<col style="width: 17%">
-<col style="width: 17%">
-<col style="width: 17%">
-<col style="width: 17%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>T (s)</th>
@@ -1033,19 +1026,19 @@ Table&nbsp;19.2: NEES of 2000 noisy preintegrations against <a href="#eq-cov-rec
 <tbody>
 <tr class="odd">
 <td>mean NEES</td>
-<td style="text-align: right;"><p>8.82</p></td>
-<td style="text-align: right;"><p>9.13</p></td>
-<td style="text-align: right;"><p>9.05</p></td>
-<td style="text-align: right;"><p>8.93</p></td>
-<td style="text-align: right;"><p>9.07</p></td>
+<td style="text-align: right;">8.82</td>
+<td style="text-align: right;">9.13</td>
+<td style="text-align: right;">9.05</td>
+<td style="text-align: right;">8.93</td>
+<td style="text-align: right;">9.07</td>
 </tr>
 <tr class="even">
 <td>inside the 95 % region</td>
-<td style="text-align: right;"><p>0.954</p></td>
-<td style="text-align: right;"><p>0.940</p></td>
-<td style="text-align: right;"><p>0.947</p></td>
-<td style="text-align: right;"><p>0.950</p></td>
-<td style="text-align: right;"><p>0.951</p></td>
+<td style="text-align: right;">0.954</td>
+<td style="text-align: right;">0.940</td>
+<td style="text-align: right;">0.947</td>
+<td style="text-align: right;">0.950</td>
+<td style="text-align: right;">0.951</td>
 </tr>
 </tbody>
 </table>
@@ -1186,43 +1179,43 @@ Table&nbsp;19.3: Bias change at which each block’s correction error reaches it
 <tbody>
 <tr class="odd">
 <td>velocity crosses at (rad/s)</td>
-<td style="text-align: right;"><p>0.833</p></td>
-<td style="text-align: right;"><p>0.352</p></td>
-<td style="text-align: right;"><p>0.213</p></td>
-<td style="text-align: right;"><p>0.150</p></td>
-<td style="text-align: right;"><p>0.114</p></td>
+<td style="text-align: right;">0.833</td>
+<td style="text-align: right;">0.352</td>
+<td style="text-align: right;">0.213</td>
+<td style="text-align: right;">0.150</td>
+<td style="text-align: right;">0.114</td>
 </tr>
 <tr class="even">
 <td><a href="#eq-crossing" class="quarto-xref">Equation&nbsp;<span>19.11</span></a> predicts (rad/s)</td>
-<td style="text-align: right;"><p>0.832</p></td>
-<td style="text-align: right;"><p>0.351</p></td>
-<td style="text-align: right;"><p>0.212</p></td>
-<td style="text-align: right;"><p>0.149</p></td>
-<td style="text-align: right;"><p>0.113</p></td>
+<td style="text-align: right;">0.832</td>
+<td style="text-align: right;">0.351</td>
+<td style="text-align: right;">0.212</td>
+<td style="text-align: right;">0.149</td>
+<td style="text-align: right;">0.113</td>
 </tr>
 <tr class="odd">
 <td>position crosses at (rad/s)</td>
-<td style="text-align: right;"><p>beyond 1</p></td>
-<td style="text-align: right;"><p>0.534</p></td>
-<td style="text-align: right;"><p>0.322</p></td>
-<td style="text-align: right;"><p>0.226</p></td>
-<td style="text-align: right;"><p>0.171</p></td>
+<td style="text-align: right;">beyond 1</td>
+<td style="text-align: right;">0.534</td>
+<td style="text-align: right;">0.322</td>
+<td style="text-align: right;">0.226</td>
+<td style="text-align: right;">0.171</td>
 </tr>
 <tr class="even">
 <td>rotation crosses at (rad/s)</td>
-<td style="text-align: right;"><p>beyond 1</p></td>
-<td style="text-align: right;"><p>beyond 1</p></td>
-<td style="text-align: right;"><p>0.708</p></td>
-<td style="text-align: right;"><p>0.493</p></td>
-<td style="text-align: right;"><p>0.396</p></td>
+<td style="text-align: right;">beyond 1</td>
+<td style="text-align: right;">beyond 1</td>
+<td style="text-align: right;">0.708</td>
+<td style="text-align: right;">0.493</td>
+<td style="text-align: right;">0.396</td>
 </tr>
 <tr class="odd">
 <td>velocity error at EuRoC’s bias (σ)</td>
-<td style="text-align: right;"><p>0.01</p></td>
-<td style="text-align: right;"><p>0.06</p></td>
-<td style="text-align: right;"><p>0.16</p></td>
-<td style="text-align: right;"><p>0.33</p></td>
-<td style="text-align: right;"><p>0.57</p></td>
+<td style="text-align: right;">0.01</td>
+<td style="text-align: right;">0.06</td>
+<td style="text-align: right;">0.16</td>
+<td style="text-align: right;">0.33</td>
+<td style="text-align: right;">0.57</td>
 </tr>
 </tbody>
 </table>
@@ -1230,18 +1223,18 @@ Table&nbsp;19.3: Bias change at which each block’s correction error reaches it
 </figure>
 </div>
 <p>Velocity crosses first at every interval length (check F5). EuRoC’s gyroscope bias is 85 mrad/s. A change of that size, the one a VIO system makes when it starts from a zero bias estimate and the estimate reaches the truth, gives a correction error of 0.57 σ with keyframes 0.5 s apart; at 0.1 s it costs 0.01 σ. GTSAM’s correction, linear in its tangent coordinates rather than multiplicative, crosses at 0.112 rad/s for 0.5 s, the same place: the two first-order schemes share the missing second-order term.</p>
-<p>Forster et al.&nbsp;tested the correction with bias changes of 0.04 to 0.2 over 100 random samples and called the errors “negligible, even for relatively large bias perturbations” <span class="citation" data-cites="forster2017preintegration"><a href="../../references.html#ref-forster2017preintegration" role="doc-biblioref">[71]</a>, pdf p.&nbsp;12</span>. Their figure gives absolute errors, not errors against the noise, and does not state the sample rate or the units of the bias change <span class="citation" data-cites="forster2017preintegration"><a href="../../references.html#ref-forster2017preintegration" role="doc-biblioref">[71]</a>, pdf p.&nbsp;13, Fig. 11</span>. On this data the claim holds for 0.1 s keyframes up to 0.833 rad/s and for 0.5 s keyframes only up to 0.114 rad/s. The practical rule that follows: when a bias estimate has moved by more than a fraction of <span class="math inline">\(s^*\)</span> for the keyframe interval in use, integrate that factor again. VINS-Mono states the same policy, a first-order correction for a small change and integration again otherwise <span class="citation" data-cites="qin2018vinsmono"><a href="../../references.html#ref-qin2018vinsmono" role="doc-biblioref">[163]</a>, pdf p.&nbsp;5</span>. Its source carries thresholds for it, 0.01 rad/s and 0.10 m/s² whatever the interval, in a block that is compiled out <span class="citation" data-cites="vinsmonocode"><a href="../../references.html#ref-vinsmonocode" role="doc-biblioref">[164]</a>,<code>imu_factor.h</code></span>. By <a href="#tbl-crossing" class="quarto-xref">Table&nbsp;<span>19.3</span></a> a fixed 0.01 rad/s is cautious at every interval here, and the accelerometer threshold is not needed at all, since that correction is exact.</p>
+<p>Forster et al.&nbsp;tested the correction with bias changes of 0.04 to 0.2 over 100 random samples and called the errors “negligible, even for relatively large bias perturbations” <span class="citation" data-cites="forster2017preintegration"><a href="../../references.html#ref-forster2017preintegration" role="doc-biblioref">[71]</a>, pdf p.&nbsp;12</span>. Their figure gives absolute errors, not errors against the noise, and does not state the sample rate or the units of the bias change <span class="citation" data-cites="forster2017preintegration"><a href="../../references.html#ref-forster2017preintegration" role="doc-biblioref">[71]</a>, pdf p.&nbsp;13, Fig. 11</span>. On this data the claim holds for 0.1 s keyframes up to 0.833 rad/s and for 0.5 s keyframes only up to 0.114 rad/s. The practical rule that follows: when a bias estimate has moved by more than a fraction of <span class="math inline">\(s^*\)</span> for the keyframe interval in use, integrate that factor again. VINS-Mono states the same policy, a first-order correction for a small change and integration again otherwise <span class="citation" data-cites="qin2018vinsmono"><a href="../../references.html#ref-qin2018vinsmono" role="doc-biblioref">[163]</a>, pdf p.&nbsp;5</span>. Its source carries thresholds for it, 0.01 rad/s and 0.10 m/s² whatever the interval, in a block that is compiled out <span class="citation" data-cites="vinsmonocode"><a href="../../references.html#ref-vinsmonocode" role="doc-biblioref">[164]</a>,<code>imu_factor.h</code></span>. By <a href="#tbl-crossing" class="quarto-xref">Table&nbsp;<span>19.3</span></a> a fixed 0.01 rad/s is cautious at every interval here. The accelerometer needs no threshold as long as the gyroscope bias stays, since that correction is then exact. When both move, a product term remains (<a href="#sec-preint-write" class="quarto-xref"><span>Section 19.10</span></a>).</p>
 <div class="no-row-height column-margin column-container"></div><p>Move the interval and the bias change. The three curves are the correction errors of rotation, velocity and position divided by their noise levels (medians over the 103 intervals of that length).</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="456" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 455;"><span id="cb6-456"><a href="#cb6-456" aria-hidden="true" tabindex="-1"></a>bias <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/bias.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
-<span id="cb6-457"><a href="#cb6-457" aria-hidden="true" tabindex="-1"></a>viewof T <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">radio</span>(bias<span class="op">.</span><span class="at">T</span><span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="fl">0.5</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"keyframe interval T (s)"</span>})</span>
-<span id="cb6-458"><a href="#cb6-458" aria-hidden="true" tabindex="-1"></a>viewof logs <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="op">-</span><span class="dv">3</span><span class="op">,</span> <span class="dv">0</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">log10</span>(bias<span class="op">.</span><span class="at">bg_norm</span>)<span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.01</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"log10 bias change (rad/s)"</span>})</span>
-<span id="cb6-459"><a href="#cb6-459" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> <span class="dv">10</span> <span class="op">**</span> logs</span>
-<span id="cb6-460"><a href="#cb6-460" aria-hidden="true" tabindex="-1"></a>cur <span class="op">=</span> bias<span class="op">.</span><span class="at">curves</span>[<span class="bu">String</span>(T)]</span>
-<span id="cb6-461"><a href="#cb6-461" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> [[<span class="st">"phi"</span><span class="op">,</span> <span class="st">"rotation"</span>]<span class="op">,</span> [<span class="st">"v"</span><span class="op">,</span> <span class="st">"velocity"</span>]<span class="op">,</span> [<span class="st">"p"</span><span class="op">,</span> <span class="st">"position"</span>]]</span>
-<span id="cb6-462"><a href="#cb6-462" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> names<span class="op">.</span><span class="fu">flatMap</span>(([k<span class="op">,</span> lab]) <span class="kw">=&gt;</span> bias<span class="op">.</span><span class="at">s</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({<span class="dt">s</span><span class="op">:</span> x<span class="op">,</span> <span class="dt">e</span><span class="op">:</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(cur[k][i]<span class="op">,</span> <span class="fl">1e-9</span>)<span class="op">,</span> <span class="dt">block</span><span class="op">:</span> lab})))</span>
-<span id="cb6-463"><a href="#cb6-463" aria-hidden="true" tabindex="-1"></a>at <span class="op">=</span> y <span class="kw">=&gt;</span> { <span class="kw">const</span> i <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">min</span>(<span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(bias<span class="op">.</span><span class="at">s</span><span class="op">.</span><span class="fu">findIndex</span>(x <span class="kw">=&gt;</span> x <span class="op">&gt;=</span> s)<span class="op">,</span> <span class="dv">1</span>)<span class="op">,</span> bias<span class="op">.</span><span class="at">s</span><span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>)<span class="op">,</span> f <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">log</span>(s <span class="op">/</span> bias<span class="op">.</span><span class="at">s</span>[i <span class="op">-</span> <span class="dv">1</span>]) <span class="op">/</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">log</span>(bias<span class="op">.</span><span class="at">s</span>[i] <span class="op">/</span> bias<span class="op">.</span><span class="at">s</span>[i <span class="op">-</span> <span class="dv">1</span>])<span class="op">;</span> <span class="cf">return</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">exp</span>((<span class="dv">1</span> <span class="op">-</span> f) <span class="op">*</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">log</span>(y[i <span class="op">-</span> <span class="dv">1</span>]) <span class="op">+</span> f <span class="op">*</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">log</span>(y[i])) }</span>
-<span id="cb6-464"><a href="#cb6-464" aria-hidden="true" tabindex="-1"></a><span class="fu">md</span><span class="vs">`Bias change **</span><span class="sc">${</span>s<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">3</span>)<span class="sc">}</span><span class="vs"> rad/s**, T = </span><span class="sc">${</span>T<span class="sc">}</span><span class="vs"> s: correction error / noise is </span><span class="sc">${</span><span class="fu">at</span>(cur<span class="op">.</span><span class="at">phi</span>)<span class="op">.</span><span class="fu">toExponential</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> (rotation), **</span><span class="sc">${</span><span class="fu">at</span>(cur<span class="op">.</span><span class="at">v</span>)<span class="op">.</span><span class="fu">toExponential</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> (velocity)**, </span><span class="sc">${</span><span class="fu">at</span>(cur<span class="op">.</span><span class="at">p</span>)<span class="op">.</span><span class="fu">toExponential</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> (position).`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="457" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 456;"><span id="cb6-457"><a href="#cb6-457" aria-hidden="true" tabindex="-1"></a>bias <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/bias.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb6-458"><a href="#cb6-458" aria-hidden="true" tabindex="-1"></a>viewof T <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">radio</span>(bias<span class="op">.</span><span class="at">T</span><span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="fl">0.5</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"keyframe interval T (s)"</span>})</span>
+<span id="cb6-459"><a href="#cb6-459" aria-hidden="true" tabindex="-1"></a>viewof logs <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="op">-</span><span class="dv">3</span><span class="op">,</span> <span class="dv">0</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">log10</span>(bias<span class="op">.</span><span class="at">bg_norm</span>)<span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.01</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"log10 bias change (rad/s)"</span>})</span>
+<span id="cb6-460"><a href="#cb6-460" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> <span class="dv">10</span> <span class="op">**</span> logs</span>
+<span id="cb6-461"><a href="#cb6-461" aria-hidden="true" tabindex="-1"></a>cur <span class="op">=</span> bias<span class="op">.</span><span class="at">curves</span>[<span class="bu">String</span>(T)]</span>
+<span id="cb6-462"><a href="#cb6-462" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> [[<span class="st">"phi"</span><span class="op">,</span> <span class="st">"rotation"</span>]<span class="op">,</span> [<span class="st">"v"</span><span class="op">,</span> <span class="st">"velocity"</span>]<span class="op">,</span> [<span class="st">"p"</span><span class="op">,</span> <span class="st">"position"</span>]]</span>
+<span id="cb6-463"><a href="#cb6-463" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> names<span class="op">.</span><span class="fu">flatMap</span>(([k<span class="op">,</span> lab]) <span class="kw">=&gt;</span> bias<span class="op">.</span><span class="at">s</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({<span class="dt">s</span><span class="op">:</span> x<span class="op">,</span> <span class="dt">e</span><span class="op">:</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(cur[k][i]<span class="op">,</span> <span class="fl">1e-9</span>)<span class="op">,</span> <span class="dt">block</span><span class="op">:</span> lab})))</span>
+<span id="cb6-464"><a href="#cb6-464" aria-hidden="true" tabindex="-1"></a>at <span class="op">=</span> y <span class="kw">=&gt;</span> { <span class="kw">const</span> i <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">min</span>(<span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(bias<span class="op">.</span><span class="at">s</span><span class="op">.</span><span class="fu">findIndex</span>(x <span class="kw">=&gt;</span> x <span class="op">&gt;=</span> s)<span class="op">,</span> <span class="dv">1</span>)<span class="op">,</span> bias<span class="op">.</span><span class="at">s</span><span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>)<span class="op">,</span> f <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">log</span>(s <span class="op">/</span> bias<span class="op">.</span><span class="at">s</span>[i <span class="op">-</span> <span class="dv">1</span>]) <span class="op">/</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">log</span>(bias<span class="op">.</span><span class="at">s</span>[i] <span class="op">/</span> bias<span class="op">.</span><span class="at">s</span>[i <span class="op">-</span> <span class="dv">1</span>])<span class="op">;</span> <span class="cf">return</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">exp</span>((<span class="dv">1</span> <span class="op">-</span> f) <span class="op">*</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">log</span>(y[i <span class="op">-</span> <span class="dv">1</span>]) <span class="op">+</span> f <span class="op">*</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">log</span>(y[i])) }</span>
+<span id="cb6-465"><a href="#cb6-465" aria-hidden="true" tabindex="-1"></a><span class="fu">md</span><span class="vs">`Bias change **</span><span class="sc">${</span>s<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">3</span>)<span class="sc">}</span><span class="vs"> rad/s**, T = </span><span class="sc">${</span>T<span class="sc">}</span><span class="vs"> s: correction error / noise is </span><span class="sc">${</span><span class="fu">at</span>(cur<span class="op">.</span><span class="at">phi</span>)<span class="op">.</span><span class="fu">toExponential</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> (rotation), **</span><span class="sc">${</span><span class="fu">at</span>(cur<span class="op">.</span><span class="at">v</span>)<span class="op">.</span><span class="fu">toExponential</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> (velocity)**, </span><span class="sc">${</span><span class="fu">at</span>(cur<span class="op">.</span><span class="at">p</span>)<span class="op">.</span><span class="fu">toExponential</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs"> (position).`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <div id="ojs-cell-1-1" data-nodetype="declaration">
@@ -1307,19 +1300,19 @@ Table&nbsp;19.3: Bias change at which each block’s correction error reaches it
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb7" data-startfrom="468" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 467;"><span id="cb7-468"><a href="#cb7-468" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
-<span id="cb7-469"><a href="#cb7-469" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">700</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">380</span><span class="op">,</span> <span class="dt">marginRight</span><span class="op">:</span> <span class="dv">70</span><span class="op">,</span></span>
-<span id="cb7-470"><a href="#cb7-470" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"gyro bias change (rad/s)"</span><span class="op">,</span> <span class="dt">domain</span><span class="op">:</span> [<span class="fl">1e-3</span><span class="op">,</span> <span class="dv">1</span>]}<span class="op">,</span></span>
-<span id="cb7-471"><a href="#cb7-471" aria-hidden="true" tabindex="-1"></a>  <span class="dt">y</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"correction error / noise"</span><span class="op">,</span> <span class="dt">domain</span><span class="op">:</span> [<span class="fl">1e-7</span><span class="op">,</span> <span class="fl">1e3</span>]<span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
-<span id="cb7-472"><a href="#cb7-472" aria-hidden="true" tabindex="-1"></a>  <span class="dt">color</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="st">"rotation"</span><span class="op">,</span> <span class="st">"velocity"</span><span class="op">,</span> <span class="st">"position"</span>]<span class="op">,</span> <span class="dt">range</span><span class="op">:</span> [<span class="st">"#257de0"</span><span class="op">,</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="st">"#f47230"</span>]}<span class="op">,</span></span>
-<span id="cb7-473"><a href="#cb7-473" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
-<span id="cb7-474"><a href="#cb7-474" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleY</span>([<span class="dv">1</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span>})<span class="op">,</span></span>
-<span id="cb7-475"><a href="#cb7-475" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleX</span>([bias<span class="op">.</span><span class="at">bg_norm</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#666666"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"2,3"</span>})<span class="op">,</span></span>
-<span id="cb7-476"><a href="#cb7-476" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleX</span>([s]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.5</span>})<span class="op">,</span></span>
-<span id="cb7-477"><a href="#cb7-477" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(rows<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"s"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"block"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">block</span> <span class="op">===</span> <span class="st">"velocity"</span> <span class="op">?</span> <span class="kw">null</span> <span class="op">:</span> d<span class="op">.</span><span class="at">block</span> <span class="op">===</span> <span class="st">"rotation"</span> <span class="op">?</span> <span class="st">"2,3"</span> <span class="op">:</span> <span class="st">"6,3"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.8</span>})<span class="op">,</span></span>
-<span id="cb7-478"><a href="#cb7-478" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>(names<span class="op">.</span><span class="fu">map</span>(([k<span class="op">,</span> lab]) <span class="kw">=&gt;</span> ({<span class="dt">s</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">e</span><span class="op">:</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(cur[k][cur[k]<span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>]<span class="op">,</span> <span class="fl">1e-9</span>)<span class="op">,</span> <span class="dt">block</span><span class="op">:</span> lab}))<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"s"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> <span class="st">"block"</span><span class="op">,</span> <span class="dt">dx</span><span class="op">:</span> <span class="dv">6</span><span class="op">,</span> <span class="dt">textAnchor</span><span class="op">:</span> <span class="st">"start"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"block"</span>})</span>
-<span id="cb7-479"><a href="#cb7-479" aria-hidden="true" tabindex="-1"></a>  ]</span>
-<span id="cb7-480"><a href="#cb7-480" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb7" data-startfrom="469" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 468;"><span id="cb7-469"><a href="#cb7-469" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb7-470"><a href="#cb7-470" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">700</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">380</span><span class="op">,</span> <span class="dt">marginRight</span><span class="op">:</span> <span class="dv">70</span><span class="op">,</span></span>
+<span id="cb7-471"><a href="#cb7-471" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"gyro bias change (rad/s)"</span><span class="op">,</span> <span class="dt">domain</span><span class="op">:</span> [<span class="fl">1e-3</span><span class="op">,</span> <span class="dv">1</span>]}<span class="op">,</span></span>
+<span id="cb7-472"><a href="#cb7-472" aria-hidden="true" tabindex="-1"></a>  <span class="dt">y</span><span class="op">:</span> {<span class="dt">type</span><span class="op">:</span> <span class="st">"log"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"correction error / noise"</span><span class="op">,</span> <span class="dt">domain</span><span class="op">:</span> [<span class="fl">1e-7</span><span class="op">,</span> <span class="fl">1e3</span>]<span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb7-473"><a href="#cb7-473" aria-hidden="true" tabindex="-1"></a>  <span class="dt">color</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="st">"rotation"</span><span class="op">,</span> <span class="st">"velocity"</span><span class="op">,</span> <span class="st">"position"</span>]<span class="op">,</span> <span class="dt">range</span><span class="op">:</span> [<span class="st">"#257de0"</span><span class="op">,</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="st">"#f47230"</span>]}<span class="op">,</span></span>
+<span id="cb7-474"><a href="#cb7-474" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb7-475"><a href="#cb7-475" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleY</span>([<span class="dv">1</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span>})<span class="op">,</span></span>
+<span id="cb7-476"><a href="#cb7-476" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleX</span>([bias<span class="op">.</span><span class="at">bg_norm</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#666666"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"2,3"</span>})<span class="op">,</span></span>
+<span id="cb7-477"><a href="#cb7-477" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">ruleX</span>([s]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.5</span>})<span class="op">,</span></span>
+<span id="cb7-478"><a href="#cb7-478" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(rows<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"s"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"block"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">block</span> <span class="op">===</span> <span class="st">"velocity"</span> <span class="op">?</span> <span class="kw">null</span> <span class="op">:</span> d<span class="op">.</span><span class="at">block</span> <span class="op">===</span> <span class="st">"rotation"</span> <span class="op">?</span> <span class="st">"2,3"</span> <span class="op">:</span> <span class="st">"6,3"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.8</span>})<span class="op">,</span></span>
+<span id="cb7-479"><a href="#cb7-479" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">text</span>(names<span class="op">.</span><span class="fu">map</span>(([k<span class="op">,</span> lab]) <span class="kw">=&gt;</span> ({<span class="dt">s</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">e</span><span class="op">:</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(cur[k][cur[k]<span class="op">.</span><span class="at">length</span> <span class="op">-</span> <span class="dv">1</span>]<span class="op">,</span> <span class="fl">1e-9</span>)<span class="op">,</span> <span class="dt">block</span><span class="op">:</span> lab}))<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"s"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"e"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> <span class="st">"block"</span><span class="op">,</span> <span class="dt">dx</span><span class="op">:</span> <span class="dv">6</span><span class="op">,</span> <span class="dt">textAnchor</span><span class="op">:</span> <span class="st">"start"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"block"</span>})</span>
+<span id="cb7-480"><a href="#cb7-480" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb7-481"><a href="#cb7-481" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div id="ojs-cell-2" data-nodetype="expression">
 
@@ -1489,59 +1482,59 @@ Table&nbsp;19.5: The IMU factor’s residual on EuRoC V2_01’s ground truth, 10
 <tbody>
 <tr class="odd">
 <td><span class="math inline">\(\lvert r_{\Delta v}\rvert\)</span>, median (mm/s)</td>
-<td style="text-align: right;"><p>9</p></td>
-<td style="text-align: right;"><p>18</p></td>
-<td style="text-align: right;"><p>28</p></td>
-<td style="text-align: right;"><p>36</p></td>
-<td style="text-align: right;"><p>45</p></td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">45</td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(\sqrt{\operatorname{tr}\Sigma_{vv}}\)</span> (mm/s)</td>
-<td style="text-align: right;"><p>1.1</p></td>
-<td style="text-align: right;"><p>1.5</p></td>
-<td style="text-align: right;"><p>1.9</p></td>
-<td style="text-align: right;"><p>2.2</p></td>
-<td style="text-align: right;"><p>2.5</p></td>
+<td style="text-align: right;">1.1</td>
+<td style="text-align: right;">1.5</td>
+<td style="text-align: right;">1.9</td>
+<td style="text-align: right;">2.2</td>
+<td style="text-align: right;">2.5</td>
 </tr>
 <tr class="odd">
 <td><span class="math inline">\(\lvert r_{\Delta p}\rvert\)</span>, median (mm)</td>
-<td style="text-align: right;"><p>0.8</p></td>
-<td style="text-align: right;"><p>2.5</p></td>
-<td style="text-align: right;"><p>5.0</p></td>
-<td style="text-align: right;"><p>8.5</p></td>
-<td style="text-align: right;"><p>12.9</p></td>
+<td style="text-align: right;">0.8</td>
+<td style="text-align: right;">2.5</td>
+<td style="text-align: right;">5.0</td>
+<td style="text-align: right;">8.5</td>
+<td style="text-align: right;">12.9</td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(\sqrt{\operatorname{tr}\Sigma_{pp}}\)</span> (mm)</td>
-<td style="text-align: right;"><p>0.06</p></td>
-<td style="text-align: right;"><p>0.18</p></td>
-<td style="text-align: right;"><p>0.33</p></td>
-<td style="text-align: right;"><p>0.51</p></td>
-<td style="text-align: right;"><p>0.71</p></td>
+<td style="text-align: right;">0.06</td>
+<td style="text-align: right;">0.18</td>
+<td style="text-align: right;">0.33</td>
+<td style="text-align: right;">0.51</td>
+<td style="text-align: right;">0.71</td>
 </tr>
 <tr class="odd">
 <td><span class="math inline">\(\lvert r_{\Delta R}\rvert\)</span>, median (mrad)</td>
-<td style="text-align: right;"><p>0.21</p></td>
-<td style="text-align: right;"><p>0.38</p></td>
-<td style="text-align: right;"><p>0.58</p></td>
-<td style="text-align: right;"><p>0.79</p></td>
-<td style="text-align: right;"><p>1.00</p></td>
+<td style="text-align: right;">0.21</td>
+<td style="text-align: right;">0.38</td>
+<td style="text-align: right;">0.58</td>
+<td style="text-align: right;">0.79</td>
+<td style="text-align: right;">1.00</td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(\sqrt{\operatorname{tr}\Sigma_{\phi\phi}}\)</span> (mrad)</td>
-<td style="text-align: right;"><p>0.092</p></td>
-<td style="text-align: right;"><p>0.131</p></td>
-<td style="text-align: right;"><p>0.160</p></td>
-<td style="text-align: right;"><p>0.185</p></td>
-<td style="text-align: right;"><p>0.207</p></td>
+<td style="text-align: right;">0.092</td>
+<td style="text-align: right;">0.131</td>
+<td style="text-align: right;">0.160</td>
+<td style="text-align: right;">0.185</td>
+<td style="text-align: right;">0.207</td>
 </tr>
 <tr class="odd">
 <td>NEES, median</td>
-<td style="text-align: right;"><p>566</p></td>
-<td style="text-align: right;"><p>643</p></td>
-<td style="text-align: right;"><p>832</p></td>
-<td style="text-align: right;"><p>1073</p></td>
-<td style="text-align: right;"><p>1239</p></td>
+<td style="text-align: right;">566</td>
+<td style="text-align: right;">643</td>
+<td style="text-align: right;">832</td>
+<td style="text-align: right;">1073</td>
+<td style="text-align: right;">1239</td>
 </tr>
 </tbody>
 </table>
@@ -1614,35 +1607,35 @@ Table&nbsp;19.6: Four covariances for the residual of <a href="#tbl-residual" cl
 <tbody>
 <tr class="odd">
 <td><span class="math inline">\(c\)</span> that <span class="math inline">\(\Sigma\)</span> would need</td>
-<td style="text-align: right;"><p>73</p></td>
-<td style="text-align: right;"><p>80</p></td>
-<td style="text-align: right;"><p>101</p></td>
-<td style="text-align: right;"><p>123</p></td>
-<td style="text-align: right;"><p>147</p></td>
+<td style="text-align: right;">73</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">101</td>
+<td style="text-align: right;">123</td>
+<td style="text-align: right;">147</td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(c\,\Sigma\)</span> with the first half’s <span class="math inline">\(c\)</span> = 250 at 0.5 s</td>
-<td style="text-align: right;"><p>2.6</p></td>
-<td style="text-align: right;"><p>2.9</p></td>
-<td style="text-align: right;"><p>3.6</p></td>
-<td style="text-align: right;"><p>4.4</p></td>
-<td style="text-align: right;"><p>5.3</p></td>
+<td style="text-align: right;">2.6</td>
+<td style="text-align: right;">2.9</td>
+<td style="text-align: right;">3.6</td>
+<td style="text-align: right;">4.4</td>
+<td style="text-align: right;">5.3</td>
 </tr>
 <tr class="odd">
 <td><span class="math inline">\(\Sigma'\)</span>, constant rate and force error</td>
-<td style="text-align: right;"><p>399</p></td>
-<td style="text-align: right;"><p>196</p></td>
-<td style="text-align: right;"><p>145</p></td>
-<td style="text-align: right;"><p>137</p></td>
-<td style="text-align: right;"><p>149</p></td>
+<td style="text-align: right;">399</td>
+<td style="text-align: right;">196</td>
+<td style="text-align: right;">145</td>
+<td style="text-align: right;">137</td>
+<td style="text-align: right;">149</td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(\Sigma'\)</span> and the reference’s velocity error</td>
-<td style="text-align: right;"><p>5.4</p></td>
-<td style="text-align: right;"><p>5.5</p></td>
-<td style="text-align: right;"><p>5.7</p></td>
-<td style="text-align: right;"><p>6.0</p></td>
-<td style="text-align: right;"><p>6.4</p></td>
+<td style="text-align: right;">5.4</td>
+<td style="text-align: right;">5.5</td>
+<td style="text-align: right;">5.7</td>
+<td style="text-align: right;">6.0</td>
+<td style="text-align: right;">6.4</td>
 </tr>
 </tbody>
 </table>
@@ -1834,7 +1827,7 @@ Figure&nbsp;19.4: Three keyframes of a visual-inertial graph. Each IMU factor jo
 <td>15 × 15 covariance, held-out intervals</td>
 <td>as G2r, combined</td>
 <td>as G2</td>
-<td><p>2.4e-03</p></td>
+<td>2.4e-03</td>
 </tr>
 <tr class="even">
 <td>G4</td>
@@ -1917,8 +1910,503 @@ Figure&nbsp;19.4: Three keyframes of a visual-inertial graph. Each IMU factor jo
 </table>
 <p>The reader’s lab is <code>exercise.py</code>. Write <code>preint_step</code> (<a href="#eq-preint" class="quarto-xref">Equation&nbsp;<span>19.3</span></a>) and <code>bias_correct</code> (<a href="#eq-bias-update" class="quarto-xref">Equation&nbsp;<span>19.9</span></a>), then run <code>python chapters/19-preintegration/exercise.py</code>. It preintegrates the chapter’s first 0.5 s interval, which starts 5.64 s into the recording, at the ground-truth biases, then moves the gyro bias estimate to zero with your correction and compares it with integrating again. Agreement means the rotation vector of <span class="math inline">\(\Delta R\)</span> and the two increments within <span class="math inline">\(2\times10^{-6}\)</span> of the book’s (for example <span class="math inline">\(\Delta v\)</span> = (4.369022, 0.137069, -1.487212) m/s), and correction errors of 1.292 mm/s and 0.161 mm. <code>--reference</code> runs slamkit’s functions through the same harness and must print “all agree”.</p>
 </section>
-<section id="sec-preint-disagree" class="level2 page-columns page-full" data-number="19.10">
-<h2 data-number="19.10" class="anchored" data-anchor-id="sec-preint-disagree"><span class="header-section-number">19.10</span> When your numbers disagree</h2>
+<section id="sec-preint-write" class="level2" data-number="19.10">
+<h2 data-number="19.10" class="anchored" data-anchor-id="sec-preint-write"><span class="header-section-number">19.10</span> Write it yourself</h2>
+<p>You write the IMU factor of a visual-inertial system: samples in, three increments, one covariance and one derivative out. It is about sixty lines, and a wrong sign in any of them still gives a plausible trajectory, so most of this section is about tests. The samples come from the simulated flight of <a href="../18-imu/index.html#sec-imu-write" class="quarto-xref"><span>Section 18.10</span></a>. Copy <code>flight</code> from there into the new <code>scratch.py</code>.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 19 from scratch: IMU samples between two keyframes summed once,</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="co">with their covariance and their dependence on the biases.</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="co">Run it: python scratch.py"""</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>GRAVITY <span class="op">=</span> np.array([<span class="fl">0.0</span>, <span class="fl">0.0</span>, <span class="op">-</span><span class="fl">9.81</span>])</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="co"># densities of EuRoC's sensor.yaml: gyroscope, accelerometer</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>WHITE <span class="op">=</span> np.array([<span class="fl">1.6968e-4</span>, <span class="fl">2.0e-3</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-tools-for-rotations" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-tools-for-rotations">Step 1: tools for rotations</h3>
+<p>Write <code>skew</code>, <code>Exp</code>, <code>right_jacobian</code> and <code>Log</code> for arrays of vectors <code>(..., 3)</code>. Leading dimensions let one loop over time carry 2000 noisy copies of an interval, which the covariance test will need.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> skew(v):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    x, y, z <span class="op">=</span> np.moveaxis(v, <span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>)</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    o <span class="op">=</span> np.zeros_like(x)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> np.stack([o, <span class="op">-</span>z, y, z, o, <span class="op">-</span>x, <span class="op">-</span>y, x, o], <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> K.reshape(v.shape <span class="op">+</span> (<span class="dv">3</span>,))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> Exp(v):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># below 1e-8 the terms are zero to machine precision, and 0/0 is not</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.maximum(np.linalg.norm(v, axis<span class="op">=-</span><span class="dv">1</span>), <span class="fl">1e-8</span>)[..., <span class="va">None</span>, <span class="va">None</span>]</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> skew(v)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.eye(<span class="dv">3</span>) <span class="op">+</span> np.sin(a) <span class="op">/</span> a <span class="op">*</span> K <span class="op">+</span> (<span class="dv">1</span> <span class="op">-</span> np.cos(a)) <span class="op">/</span> a<span class="op">**</span><span class="dv">2</span> <span class="op">*</span> K <span class="op">@</span> K</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> right_jacobian(v):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Exp(v + d) = Exp(v) Exp(J d) for small d."""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.maximum(np.linalg.norm(v, axis<span class="op">=-</span><span class="dv">1</span>), <span class="fl">1e-8</span>)[..., <span class="va">None</span>, <span class="va">None</span>]</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> skew(v)</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.eye(<span class="dv">3</span>) <span class="op">-</span> (<span class="dv">1</span> <span class="op">-</span> np.cos(a)) <span class="op">/</span> a<span class="op">**</span><span class="dv">2</span> <span class="op">*</span> K</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> J <span class="op">+</span> (a <span class="op">-</span> np.sin(a)) <span class="op">/</span> a<span class="op">**</span><span class="dv">3</span> <span class="op">*</span> K <span class="op">@</span> K</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> Log(R):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The rotation vector, for angles well below pi."""</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> R <span class="op">-</span> np.swapaxes(R, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>)</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> np.stack([W[..., <span class="dv">2</span>, <span class="dv">1</span>], W[..., <span class="dv">0</span>, <span class="dv">2</span>], W[..., <span class="dv">1</span>, <span class="dv">0</span>]], <span class="op">-</span><span class="dv">1</span>) <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.maximum(np.linalg.norm(v, axis<span class="op">=-</span><span class="dv">1</span>), <span class="fl">1e-12</span>)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.arctan2(s, (np.trace(R, axis1<span class="op">=-</span><span class="dv">2</span>, axis2<span class="op">=-</span><span class="dv">1</span>) <span class="op">-</span> <span class="dv">1</span>) <span class="op">/</span> <span class="dv">2</span>)</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (a <span class="op">/</span> s)[..., <span class="va">None</span>] <span class="op">*</span> v</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Gyroscope samples are often exactly zero in simulation, so the zero angle is no rare case here. Clamping the angle at <span class="math inline">\(10^{-8}\)</span> is enough, because the terms it changes are multiplied by the vector itself.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-the-increments" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-the-increments">Step 2: the increments</h3>
+<p>Write the first half of <code>preintegrate(gyro, acc, dt, bias)</code>: <a href="#eq-preint" class="quarto-xref">Equation&nbsp;<span>19.3</span></a> with the cells of <a href="#sec-preint-meas" class="quarto-xref"><span>Section 19.2</span></a>, returning <span class="math inline">\(\Delta R\)</span>, <span class="math inline">\(\Delta v\)</span> and <span class="math inline">\(\Delta p\)</span>. The end samples count for half a step. Then write <code>predict</code>, <a href="#eq-predict" class="quarto-xref">Equation&nbsp;<span>19.4</span></a>. You have done the first test by hand in <a href="#sec-preint-hand" class="quarto-xref"><span>Section 19.2.1</span></a>. The lines about <code>J</code> can wait until step 3:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_three_samples_by_hand():</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    gyro, acc <span class="op">=</span> np.tile([<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.5</span>], (<span class="dv">3</span>, <span class="dv">1</span>)), np.tile([<span class="dv">2</span>, <span class="dv">0</span>, <span class="fl">9.81</span>], (<span class="dv">3</span>, <span class="dv">1</span>))</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    dR, dv, dp, _, J <span class="op">=</span> preintegrate(gyro, acc, <span class="fl">0.1</span>)</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(dv, [<span class="fl">0.399250</span>, <span class="fl">0.019979</span>, <span class="fl">1.962</span>], atol<span class="op">=</span><span class="fl">1e-6</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(dp, [<span class="fl">0.039963</span>, <span class="fl">0.001249</span>, <span class="fl">0.1962</span>], atol<span class="op">=</span><span class="fl">1e-6</span>)</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(Log(dR), [<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.1</span>], atol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a larger gyroscope bias about z: less turn, by T times the change</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.isclose(J[<span class="dv">2</span>, <span class="dv">2</span>], <span class="op">-</span><span class="fl">0.2</span>)</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(<span class="fl">0.01</span> <span class="op">*</span> J[<span class="dv">3</span>:<span class="dv">6</span>, <span class="dv">2</span>], [<span class="fl">3e-5</span>, <span class="op">-</span><span class="fl">3.99e-4</span>, <span class="dv">0</span>],</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>                               atol<span class="op">=</span><span class="fl">1e-6</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The second test compares with the closed-form flight, two seconds of it:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> interval(T<span class="op">=</span><span class="fl">0.5</span>, dt<span class="op">=</span><span class="fl">0.005</span>, start<span class="op">=</span><span class="fl">1.0</span>):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The true states at both keyframes and the perfect samples."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    R, v, p, gyro, acc <span class="op">=</span> flight(start <span class="op">+</span> np.arange(<span class="bu">round</span>(T <span class="op">/</span> dt) <span class="op">+</span> <span class="dv">1</span>) <span class="op">*</span> dt)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (R[<span class="dv">0</span>], v[<span class="dv">0</span>], p[<span class="dv">0</span>]), (R[<span class="op">-</span><span class="dv">1</span>], v[<span class="op">-</span><span class="dv">1</span>], p[<span class="op">-</span><span class="dv">1</span>]), gyro, acc</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> difference(one, two):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""How far increments `one` are from `two`, as (..., 9) numbers."""</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    turn <span class="op">=</span> Log(np.swapaxes(two[<span class="dv">0</span>], <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>) <span class="op">@</span> one[<span class="dv">0</span>])</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.concatenate([turn, one[<span class="dv">1</span>] <span class="op">-</span> two[<span class="dv">1</span>], one[<span class="dv">2</span>] <span class="op">-</span> two[<span class="dv">2</span>]], <span class="op">-</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_prediction_reaches_the_truth():</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> error(dt):</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>        start, end, gyro, acc <span class="op">=</span> interval(<span class="fl">2.0</span>, dt)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>        out <span class="op">=</span> predict(start, preintegrate(gyro, acc, dt)[:<span class="dv">3</span>], <span class="fl">2.0</span>)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.linalg.norm(difference(out, end))</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> error(<span class="fl">0.005</span>) <span class="op">&lt;</span> <span class="fl">1e-4</span></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(error(<span class="fl">0.01</span>) <span class="op">/</span> error(<span class="fl">0.005</span>) <span class="op">-</span> <span class="dv">4</span>) <span class="op">&lt;</span> <span class="fl">0.1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The ratio of 4 is the important line. If you hold each sample after its stamp, or update <span class="math inline">\(\Delta v\)</span> before <span class="math inline">\(\Delta p\)</span>, it fails.</p>
+</section>
+<section id="step-3-covariance-and-bias-derivative-in-one-recursion" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-covariance-and-bias-derivative-in-one-recursion">Step 3: covariance and bias derivative in one recursion</h3>
+<p><a href="#eq-cov-rec" class="quarto-xref">Equation&nbsp;<span>19.7</span></a> has a matrix <span class="math inline">\(A\)</span> that carries the old error over one sample and a matrix <span class="math inline">\(B\)</span> that adds the error of the new one, in the order <span class="math inline">\((\phi, v, p)\)</span>. A change of the bias estimate enters exactly where the noise of a sample enters, with the opposite sign, and it is the same for every sample. So the five derivatives of <a href="#eq-bias-jac" class="quarto-xref">Equation&nbsp;<span>19.8</span></a> are one matrix with nine rows and six columns, and one line:</p>
+<p><span id="eq-preint-write"><span class="math display">\[
+J \leftarrow A J - B, \qquad \Sigma \leftarrow A \Sigma A^\top + B Q B^\top .
+\tag{19.15}\]</span></span></p>
+<p>This saves code, but the main gain is in testing. Take the derivative numerically:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_bias_derivative():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>_, gyro, acc <span class="op">=</span> interval()</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    bias, h <span class="op">=</span> np.array([<span class="fl">0.01</span>, <span class="op">-</span><span class="fl">0.02</span>, <span class="fl">0.03</span>, <span class="fl">0.1</span>, <span class="fl">0.2</span>, <span class="op">-</span><span class="fl">0.1</span>]), <span class="fl">1e-5</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> preintegrate(gyro, acc, <span class="fl">0.005</span>, bias)[<span class="dv">4</span>]</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">6</span>):</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> h <span class="op">*</span> np.eye(<span class="dv">6</span>)[k]</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>        plus, minus <span class="op">=</span> (preintegrate(gyro, acc, <span class="fl">0.005</span>, b)</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>                       <span class="cf">for</span> b <span class="kw">in</span> (bias <span class="op">+</span> d, bias <span class="op">-</span> d))</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(difference(plus, minus) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h),</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>                                   J[:, k], atol<span class="op">=</span><span class="fl">1e-8</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then draw noise and compare the errors with <span class="math inline">\(\Sigma\)</span>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> draws(n, T<span class="op">=</span><span class="fl">0.5</span>, dt<span class="op">=</span><span class="fl">0.005</span>):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Errors (n, 9) of n noisy preintegrations, and the covariance."""</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>_, gyro, acc <span class="op">=</span> interval(T, dt)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    rng, s <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>), WHITE <span class="op">/</span> np.sqrt(dt)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    noisy <span class="op">=</span> [x <span class="op">+</span> a <span class="op">*</span> rng.normal(size<span class="op">=</span>(n,) <span class="op">+</span> x.shape)</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>             <span class="cf">for</span> x, a <span class="kw">in</span> <span class="bu">zip</span>((gyro, acc), s)]</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    clean <span class="op">=</span> preintegrate(gyro, acc, dt)</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> difference(preintegrate(<span class="op">*</span>noisy, dt), clean), clean[<span class="dv">3</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> nees(e, P):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (e <span class="op">*</span> np.linalg.solve(P, e[..., <span class="va">None</span>])[..., <span class="dv">0</span>]).<span class="bu">sum</span>(<span class="op">-</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_covariance_against_draws():</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    e, P <span class="op">=</span> draws(<span class="dv">2000</span>)</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># chi-square with 9 degrees of freedom: mean 9, variance 18</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(nees(e, P).mean() <span class="op">-</span> <span class="dv">9</span>) <span class="op">&lt;</span> <span class="dv">3</span> <span class="op">*</span> np.sqrt(<span class="dv">18</span> <span class="op">/</span> <span class="dv">2000</span>)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># each block by itself, so that errors cannot cancel</span></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">0</span>, <span class="dv">9</span>, <span class="dv">3</span>):</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>        q <span class="op">=</span> nees(e[:, i : i <span class="op">+</span> <span class="dv">3</span>], P[i : i <span class="op">+</span> <span class="dv">3</span>, i : i <span class="op">+</span> <span class="dv">3</span>]).mean()</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">abs</span>(q <span class="op">-</span> <span class="dv">3</span>) <span class="op">&lt;</span> <span class="dv">3</span> <span class="op">*</span> np.sqrt(<span class="dv">6</span> <span class="op">/</span> <span class="dv">2000</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> preintegrate(gyro, acc, dt, bias<span class="op">=</span>np.zeros(<span class="dv">6</span>)):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Samples (..., n, 3) at the stamps 0, dt, ..., T. bias is (gyro, acc).</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns dR, dv, dp, their covariance P and derivative J in the bias."""</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    shape <span class="op">=</span> gyro.shape[:<span class="op">-</span><span class="dv">2</span>]</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    dR <span class="op">=</span> np.broadcast_to(np.eye(<span class="dv">3</span>), shape <span class="op">+</span> (<span class="dv">3</span>, <span class="dv">3</span>))</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    dv, dp <span class="op">=</span> np.zeros((<span class="dv">2</span>,) <span class="op">+</span> shape <span class="op">+</span> (<span class="dv">3</span>,))</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    P, J <span class="op">=</span> np.zeros(shape <span class="op">+</span> (<span class="dv">9</span>, <span class="dv">9</span>)), np.zeros(shape <span class="op">+</span> (<span class="dv">9</span>, <span class="dv">6</span>))</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> np.diag(np.repeat(WHITE<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> dt, <span class="dv">3</span>))</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    A, B <span class="op">=</span> np.zeros((<span class="dv">9</span>, <span class="dv">9</span>)) <span class="op">+</span> P, np.zeros((<span class="dv">9</span>, <span class="dv">6</span>)) <span class="op">+</span> J</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    A[..., <span class="dv">3</span>:<span class="dv">6</span>, <span class="dv">3</span>:<span class="dv">6</span>] <span class="op">=</span> A[..., <span class="dv">6</span>:, <span class="dv">6</span>:] <span class="op">=</span> np.eye(<span class="dv">3</span>)</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> gyro.shape[<span class="op">-</span><span class="dv">2</span>]</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n):</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>        <span class="co"># a sample counts half a step before its stamp and half after it</span></span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>        h, H <span class="op">=</span> (k <span class="op">&gt;</span> <span class="dv">0</span>) <span class="op">*</span> dt <span class="op">/</span> <span class="dv">2</span>, ((k <span class="op">&gt;</span> <span class="dv">0</span>) <span class="op">+</span> (k <span class="op">&lt;</span> n <span class="op">-</span> <span class="dv">1</span>)) <span class="op">*</span> dt <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>        w, a <span class="op">=</span> gyro[..., k, :] <span class="op">-</span> bias[:<span class="dv">3</span>], acc[..., k, :] <span class="op">-</span> bias[<span class="dv">3</span>:]</span>
+<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>        turn, half <span class="op">=</span> Exp(w <span class="op">*</span> H), Exp(w <span class="op">*</span> h)</span>
+<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a>        Rk <span class="op">=</span> dR <span class="op">@</span> half  <span class="co"># the rotation at the stamp</span></span>
+<span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a>        tilt <span class="op">=</span> <span class="op">-</span>Rk <span class="op">@</span> skew(a)</span>
+<span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a>        half, whole <span class="op">=</span> np.swapaxes(half, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>), np.swapaxes(turn, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>)</span>
+<span id="cb24-20"><a href="#cb24-20" aria-hidden="true" tabindex="-1"></a>        A[..., :<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> whole</span>
+<span id="cb24-21"><a href="#cb24-21" aria-hidden="true" tabindex="-1"></a>        A[..., <span class="dv">3</span>:<span class="dv">6</span>, :<span class="dv">3</span>] <span class="op">=</span> tilt <span class="op">@</span> half <span class="op">*</span> H</span>
+<span id="cb24-22"><a href="#cb24-22" aria-hidden="true" tabindex="-1"></a>        A[..., <span class="dv">6</span>:, :<span class="dv">3</span>] <span class="op">=</span> tilt <span class="op">@</span> half <span class="op">*</span> H<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb24-23"><a href="#cb24-23" aria-hidden="true" tabindex="-1"></a>        A[..., <span class="dv">6</span>:, <span class="dv">3</span>:<span class="dv">6</span>] <span class="op">=</span> np.eye(<span class="dv">3</span>) <span class="op">*</span> H</span>
+<span id="cb24-24"><a href="#cb24-24" aria-hidden="true" tabindex="-1"></a>        B[..., :<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> right_jacobian(w <span class="op">*</span> H) <span class="op">*</span> H</span>
+<span id="cb24-25"><a href="#cb24-25" aria-hidden="true" tabindex="-1"></a>        B[..., <span class="dv">3</span>:<span class="dv">6</span>, :<span class="dv">3</span>] <span class="op">=</span> tilt <span class="op">@</span> right_jacobian(w <span class="op">*</span> h) <span class="op">*</span> h <span class="op">*</span> H</span>
+<span id="cb24-26"><a href="#cb24-26" aria-hidden="true" tabindex="-1"></a>        B[..., <span class="dv">6</span>:, :<span class="dv">3</span>] <span class="op">=</span> B[..., <span class="dv">3</span>:<span class="dv">6</span>, :<span class="dv">3</span>] <span class="op">*</span> H <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb24-27"><a href="#cb24-27" aria-hidden="true" tabindex="-1"></a>        B[..., <span class="dv">3</span>:<span class="dv">6</span>, <span class="dv">3</span>:] <span class="op">=</span> Rk <span class="op">*</span> H</span>
+<span id="cb24-28"><a href="#cb24-28" aria-hidden="true" tabindex="-1"></a>        B[..., <span class="dv">6</span>:, <span class="dv">3</span>:] <span class="op">=</span> Rk <span class="op">*</span> H<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb24-29"><a href="#cb24-29" aria-hidden="true" tabindex="-1"></a>        P <span class="op">=</span> A <span class="op">@</span> P <span class="op">@</span> np.swapaxes(A, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>) <span class="op">+</span> B <span class="op">@</span> Q <span class="op">@</span> np.swapaxes(B, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>)</span>
+<span id="cb24-30"><a href="#cb24-30" aria-hidden="true" tabindex="-1"></a>        J <span class="op">=</span> A <span class="op">@</span> J <span class="op">-</span> B</span>
+<span id="cb24-31"><a href="#cb24-31" aria-hidden="true" tabindex="-1"></a>        f <span class="op">=</span> (Rk <span class="op">@</span> a[..., <span class="va">None</span>])[..., <span class="dv">0</span>]</span>
+<span id="cb24-32"><a href="#cb24-32" aria-hidden="true" tabindex="-1"></a>        dp <span class="op">=</span> dp <span class="op">+</span> dv <span class="op">*</span> H <span class="op">+</span> f <span class="op">*</span> H<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb24-33"><a href="#cb24-33" aria-hidden="true" tabindex="-1"></a>        dv <span class="op">=</span> dv <span class="op">+</span> f <span class="op">*</span> H</span>
+<span id="cb24-34"><a href="#cb24-34" aria-hidden="true" tabindex="-1"></a>        dR <span class="op">=</span> dR <span class="op">@</span> turn</span>
+<span id="cb24-35"><a href="#cb24-35" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> dR, dv, dp, P, J</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>We planted errors in <span class="math inline">\(A\)</span> and <span class="math inline">\(B\)</span> and looked at which test complains. Without <span class="math inline">\(J_r\)</span> in <span class="math inline">\(B\)</span>, or without carrying the old rotation error into the new frame, the 2000 draws noticed nothing: the mean NEES stayed at 8.98. At 200 Hz the one is a change of less than a percent, and the other only turns a noise that is nearly the same in all directions. The numeric derivative caught both at once, because it is exact to <span class="math inline">\(10^{-8}\)</span> and has no sampling error. As <span class="math inline">\(J\)</span> and <span class="math inline">\(\Sigma\)</span> share their matrices, the sharp test of one protects the other. What the draws alone can test is <span class="math inline">\(Q\)</span>, the scale of the noise.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-the-correction-and-the-residual" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-the-correction-and-the-residual">Step 4: the correction and the residual</h3>
+<p>Write <code>correct(pre, db)</code>, <a href="#eq-bias-update" class="quarto-xref">Equation&nbsp;<span>19.9</span></a>, and <code>residual(start, end, increments, T)</code>, <a href="#eq-residual" class="quarto-xref">Equation&nbsp;<span>19.12</span></a>. A first-order correction has an error, so do not test it with a tolerance. Halve the change of the bias: the error must fall to a quarter, in rotation, velocity and position separately.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_correction():</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>_, gyro, acc <span class="op">=</span> interval()</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    pre <span class="op">=</span> preintegrate(gyro, acc, <span class="fl">0.005</span>)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> error(db):</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>        again <span class="op">=</span> preintegrate(gyro, acc, <span class="fl">0.005</span>, db)</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> difference(correct(pre, db), again)</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># what is left is second order in the gyroscope bias, in every block</span></span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> np.array([<span class="fl">0.02</span>, <span class="fl">0.01</span>, <span class="op">-</span><span class="fl">0.02</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>])</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">0</span>, <span class="dv">9</span>, <span class="dv">3</span>):</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>        one, half <span class="op">=</span> (np.linalg.norm(error(x)[i : i <span class="op">+</span> <span class="dv">3</span>])</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>                     <span class="cf">for</span> x <span class="kw">in</span> (d, d <span class="op">/</span> <span class="dv">2</span>))</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">abs</span>(one <span class="op">/</span> half <span class="op">-</span> <span class="dv">4</span>) <span class="op">&lt;</span> <span class="fl">0.05</span></span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># and nothing is left for the accelerometer, however large the change</span></span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.<span class="bu">abs</span>(error(np.array([<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">1.0</span>, <span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>]))).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-13</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The residual has a test that needs no numbers. An IMU knows neither its position nor its heading, so moving both states together and turning them about gravity must change nothing. Tilting them must:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_residual():</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    start, end, gyro, acc <span class="op">=</span> interval(<span class="fl">0.5</span>, <span class="fl">0.0005</span>)</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    pre <span class="op">=</span> preintegrate(gyro, acc, <span class="fl">0.0005</span>)[:<span class="dv">3</span>]</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.<span class="bu">abs</span>(residual(start, end, pre, <span class="fl">0.5</span>)).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-7</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># turn about gravity and move the whole world: no IMU can tell</span></span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    Z, d <span class="op">=</span> Exp(np.array([<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">1.0</span>])), np.array([<span class="fl">5.0</span>, <span class="op">-</span><span class="dv">3</span>, <span class="dv">2</span>])</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    one, two <span class="op">=</span> ((Z <span class="op">@</span> R, Z <span class="op">@</span> v, Z <span class="op">@</span> p <span class="op">+</span> d) <span class="cf">for</span> R, v, p <span class="kw">in</span> (start, end))</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.<span class="bu">abs</span>(residual(one, two, pre, <span class="fl">0.5</span>)).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-7</span></span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># tilt it, and gravity is in the wrong place</span></span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> Exp(np.array([<span class="fl">0.01</span>, <span class="dv">0</span>, <span class="dv">0</span>]))</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    one, two <span class="op">=</span> ((X <span class="op">@</span> R, X <span class="op">@</span> v, X <span class="op">@</span> p) <span class="cf">for</span> R, v, p <span class="kw">in</span> (start, end))</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.linalg.norm(residual(one, two, pre, <span class="fl">0.5</span>)[<span class="dv">3</span>:<span class="dv">6</span>])</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.isclose(r, <span class="dv">2</span> <span class="op">*</span> np.sin(<span class="fl">0.005</span>) <span class="op">*</span> <span class="fl">9.81</span> <span class="op">*</span> <span class="fl">0.5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> correct(pre, db):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The increments after the bias has moved by db, to first order."""</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    dR, dv, dp, _, J <span class="op">=</span> pre</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> J <span class="op">@</span> db</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> dR <span class="op">@</span> Exp(d[:<span class="dv">3</span>]), dv <span class="op">+</span> d[<span class="dv">3</span>:<span class="dv">6</span>], dp <span class="op">+</span> d[<span class="dv">6</span>:]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> predict(state, increments, T):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    R, v, p <span class="op">=</span> state</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    dR, dv, dp <span class="op">=</span> increments</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (R <span class="op">@</span> dR, v <span class="op">+</span> GRAVITY <span class="op">*</span> T <span class="op">+</span> R <span class="op">@</span> dv,</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>            p <span class="op">+</span> v <span class="op">*</span> T <span class="op">+</span> GRAVITY <span class="op">*</span> T<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> <span class="dv">2</span> <span class="op">+</span> R <span class="op">@</span> dp)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> residual(start, end, increments, T):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""What the states say about the increments, minus the increments."""</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    (Ri, vi, pi), (Rj, vj, pj) <span class="op">=</span> start, end</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    seen <span class="op">=</span> (Ri.T <span class="op">@</span> Rj, Ri.T <span class="op">@</span> (vj <span class="op">-</span> vi <span class="op">-</span> GRAVITY <span class="op">*</span> T),</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>            Ri.T <span class="op">@</span> (pj <span class="op">-</span> pi <span class="op">-</span> vi <span class="op">*</span> T <span class="op">-</span> GRAVITY <span class="op">*</span> T<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> <span class="dv">2</span>))</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> difference(seen, increments)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> flight(t):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""True attitude, velocity, position, rate and specific force."""</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>    size, w <span class="op">=</span> np.array([<span class="fl">2.0</span>, <span class="fl">1.5</span>, <span class="fl">0.5</span>]), np.array([<span class="fl">0.7</span>, <span class="fl">0.9</span>, <span class="fl">1.3</span>])</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    s, c <span class="op">=</span> np.sin(np.outer(t, w)), np.cos(np.outer(t, w))</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    p, v, a <span class="op">=</span> size <span class="op">*</span> s, size <span class="op">*</span> w <span class="op">*</span> c, <span class="op">-</span>size <span class="op">*</span> w <span class="op">*</span> w <span class="op">*</span> s</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    size, w <span class="op">=</span> np.array([<span class="fl">0.3</span>, <span class="fl">0.2</span>, <span class="fl">0.8</span>]), np.array([<span class="fl">1.1</span>, <span class="fl">0.8</span>, <span class="fl">0.5</span>])</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>    s, c <span class="op">=</span> np.sin(np.outer(t, w)), np.cos(np.outer(t, w))</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>    angle, rate <span class="op">=</span> size <span class="op">*</span> s, size <span class="op">*</span> w <span class="op">*</span> c</span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>    x, y, z <span class="op">=</span> np.eye(<span class="dv">3</span>)</span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>    roll, pitch, yaw <span class="op">=</span> angle.T[:, :, <span class="va">None</span>]</span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a>    R_roll, R_pitch <span class="op">=</span> Exp(roll <span class="op">*</span> x), Exp(pitch <span class="op">*</span> y)</span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> Exp(yaw <span class="op">*</span> z) <span class="op">@</span> R_pitch <span class="op">@</span> R_roll</span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a>    omega <span class="op">=</span> rate[:, :<span class="dv">1</span>] <span class="op">*</span> x <span class="op">+</span> rate[:, <span class="dv">1</span>:<span class="dv">2</span>] <span class="op">*</span> (y <span class="op">@</span> R_roll)</span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a>    omega <span class="op">+=</span> rate[:, <span class="dv">2</span>:] <span class="op">*</span> (z <span class="op">@</span> (R_pitch <span class="op">@</span> R_roll))</span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R, v, p, omega, ((a <span class="op">-</span> GRAVITY)[:, <span class="va">None</span>] <span class="op">@</span> R)[:, <span class="dv">0</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The expected value after the tilt is a chord. Gravity turned by 0.01 rad differs from itself by <span class="math inline">\(2 g \sin(0.005)\)</span>, and it acts for 0.5 s.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-how-far-the-first-order-carries-and-where-gravity-belongs" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-how-far-the-first-order-carries-and-where-gravity-belongs">Step 5: how far the first order carries, and where gravity belongs</h3>
+<p>Guess the size of the bias change at which the error of the correction reaches the noise of the velocity, for keyframes 0.5 s apart. <a href="#eq-crossing" class="quarto-xref">Equation&nbsp;<span>19.11</span></a> answers it with <span class="math inline">\(\sigma_v = 2.5\)</span> mm/s and a specific force of about 9 m/s² across the axis.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    e, P <span class="op">=</span> draws(<span class="dv">2000</span>)</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"mean NEES </span><span class="sc">{</span>nees(e, P)<span class="sc">.</span>mean()<span class="sc">:.2f}</span><span class="ss">, should be 9"</span>)</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"density used per sample: </span><span class="sc">{</span>nees(e, P <span class="op">*</span> <span class="fl">0.005</span>)<span class="sc">.</span>mean()<span class="sc">:.0f}</span><span class="ss">"</span>)</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    T, dt <span class="op">=</span> <span class="fl">0.5</span>, <span class="fl">0.005</span></span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>    start, end, gyro, acc <span class="op">=</span> interval(T, dt)</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>    pre <span class="op">=</span> preintegrate(gyro, acc, dt)</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>    sigma <span class="op">=</span> np.sqrt(np.trace(pre[<span class="dv">3</span>][<span class="dv">3</span>:<span class="dv">6</span>, <span class="dv">3</span>:<span class="dv">6</span>]))</span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> np.array([<span class="fl">1.0</span>, <span class="dv">0</span>, <span class="dv">0</span>])</span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a>    across <span class="op">=</span> np.linalg.norm(np.cross(u, acc.mean(<span class="dv">0</span>)))</span>
+<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"bias moved by  velocity error (mm/s)  predicted  in sigma"</span></span>
+<span id="cb31-13"><a href="#cb31-13" aria-hidden="true" tabindex="-1"></a>          <span class="st">"  updated"</span>)</span>
+<span id="cb31-14"><a href="#cb31-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> s <span class="kw">in</span> (<span class="fl">0.01</span>, <span class="fl">0.02</span>, <span class="fl">0.04</span>, <span class="fl">0.08</span>, <span class="fl">0.16</span>, <span class="fl">0.32</span>):</span>
+<span id="cb31-15"><a href="#cb31-15" aria-hidden="true" tabindex="-1"></a>        db <span class="op">=</span> np.r_[s <span class="op">*</span> u, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>]</span>
+<span id="cb31-16"><a href="#cb31-16" aria-hidden="true" tabindex="-1"></a>        again <span class="op">=</span> preintegrate(gyro, acc, dt, db)</span>
+<span id="cb31-17"><a href="#cb31-17" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> np.linalg.norm(difference(correct(pre, db), again)[<span class="dv">3</span>:<span class="dv">6</span>])</span>
+<span id="cb31-18"><a href="#cb31-18" aria-hidden="true" tabindex="-1"></a>        new <span class="op">=</span> update(pre, db, gyro, acc, dt)</span>
+<span id="cb31-19"><a href="#cb31-19" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>s<span class="sc">:7.2f}</span><span class="ss"> rad/s </span><span class="sc">{</span><span class="dv">1000</span> <span class="op">*</span> e<span class="sc">:17.3f}</span><span class="ss">"</span></span>
+<span id="cb31-20"><a href="#cb31-20" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f" </span><span class="sc">{</span><span class="dv">1000</span> <span class="op">*</span> across <span class="op">*</span> s<span class="op">**</span><span class="dv">2</span> <span class="op">*</span> T<span class="op">**</span><span class="dv">3</span> <span class="op">/</span> <span class="dv">6</span><span class="sc">:14.3f}</span><span class="ss"> </span><span class="sc">{</span>e <span class="op">/</span> sigma<span class="sc">:9.2f}</span><span class="ss">"</span></span>
+<span id="cb31-21"><a href="#cb31-21" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f" </span><span class="sc">{</span>np<span class="sc">.</span>linalg<span class="sc">.</span>norm(new[<span class="dv">1</span>] <span class="op">-</span> again[<span class="dv">1</span>]) <span class="op">/</span> sigma<span class="sc">:8.2f}</span><span class="ss">"</span>)</span>
+<span id="cb31-22"><a href="#cb31-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-23"><a href="#cb31-23" aria-hidden="true" tabindex="-1"></a>    <span class="co"># gravity put into the sum, with an attitude that is 1 degree wrong</span></span>
+<span id="cb31-24"><a href="#cb31-24" aria-hidden="true" tabindex="-1"></a>    R, v <span class="op">=</span> Exp(np.radians([<span class="fl">1.0</span>, <span class="dv">0</span>, <span class="dv">0</span>])) <span class="op">@</span> start[<span class="dv">0</span>], start[<span class="dv">1</span>]</span>
+<span id="cb31-25"><a href="#cb31-25" aria-hidden="true" tabindex="-1"></a>    dv <span class="op">=</span> pre[<span class="dv">1</span>] <span class="op">+</span> R.T <span class="op">@</span> GRAVITY <span class="op">*</span> T</span>
+<span id="cb31-26"><a href="#cb31-26" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"velocity error (m/s)          gravity in the sum  in predict"</span>)</span>
+<span id="cb31-27"><a href="#cb31-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, R <span class="kw">in</span> ((<span class="st">"attitude 1 degree off"</span>, R), (<span class="st">"corrected"</span>, start[<span class="dv">0</span>])):</span>
+<span id="cb31-28"><a href="#cb31-28" aria-hidden="true" tabindex="-1"></a>        inside <span class="op">=</span> v <span class="op">+</span> R <span class="op">@</span> dv <span class="op">-</span> end[<span class="dv">1</span>]</span>
+<span id="cb31-29"><a href="#cb31-29" aria-hidden="true" tabindex="-1"></a>        outside <span class="op">=</span> predict((R, v, start[<span class="dv">2</span>]), pre[:<span class="dv">3</span>], T)[<span class="dv">1</span>] <span class="op">-</span> end[<span class="dv">1</span>]</span>
+<span id="cb31-30"><a href="#cb31-30" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:25}</span><span class="ss"> </span><span class="sc">{</span>np<span class="sc">.</span>linalg<span class="sc">.</span>norm(inside)<span class="sc">:22.5f}</span><span class="ss">"</span></span>
+<span id="cb31-31"><a href="#cb31-31" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f" </span><span class="sc">{</span>np<span class="sc">.</span>linalg<span class="sc">.</span>norm(outside)<span class="sc">:11.5f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_three_samples_by_hand
+ok test_prediction_reaches_the_truth
+ok test_bias_derivative
+ok test_correction
+ok test_update_stays_inside_its_limit
+ok test_covariance_against_draws
+ok test_residual
+mean NEES 8.98, should be 9
+density used per sample: 1796
+bias moved by  velocity error (mm/s)  predicted  in sigma  updated
+   0.01 rad/s             0.018          0.018      0.01     0.01
+   0.02 rad/s             0.072          0.072      0.03     0.03
+   0.04 rad/s             0.289          0.289      0.12     0.00
+   0.08 rad/s             1.156          1.158      0.47     0.00
+   0.16 rad/s             4.624          4.631      1.86     0.00
+   0.32 rad/s            18.489         18.525      7.45     0.00
+velocity error (m/s)          gravity in the sum  in predict
+attitude 1 degree off                    0.07894     0.07894
+corrected                                0.08561     0.00000</code></pre>
+</div>
+<p>The error grows by four per doubling, as <a href="#eq-second-order" class="quarto-xref">Equation&nbsp;<span>19.10</span></a> predicts, and it is within half a percent of the predicted size. It passes one sigma between 0.08 and 0.16 rad/s, and <a href="#eq-crossing" class="quarto-xref">Equation&nbsp;<span>19.11</span></a> gives 0.117. A bias estimate that starts at zero and moves by a few hundredths is safe with this interval. The column <code>updated</code> belongs to step 6.</p>
+<p>The last table is a mistake that looks like a simplification. The accelerometer measures gravity too, so why not remove it from every sample while summing? You can, if you know the attitude, and then the sum contains the attitude you had at that moment. We gave it one that is wrong by 1°. Both versions are then wrong by the same 7.9 cm/s. Now the optimiser corrects the attitude. The factor with gravity in <code>predict</code> is exact again. The other keeps an error of <span class="math inline">\(g \sin(1°) \cdot 0.5 = 8.6\)</span> cm/s, 34 times its own standard deviation, and it cannot be repaired without summing the samples again, which is what preintegration was meant to avoid.</p>
+<p>If the factor of your own system misbehaves, run it on this flight first, with perfect samples. The residual at the true states must be zero up to the error of the discretisation, and that error must fall by four when you double the rate.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>Gravity in the sum has its repair in the table: leave it out of the sum and add it in <code>predict</code>, where the attitude is a variable. The noise density used as if it were the standard deviation of a sample, the 1796 in the second line, is caught by the mean NEES before the factor is used anywhere.</p>
+<p>For the correction the remedy is to know when to stop using it. Write <code>update</code>, which predicts the error of the first order and sums the samples again when that is more than a tenth of a standard deviation. For the test, sum again every time and compare:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_update_stays_inside_its_limit():</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>_, gyro, acc <span class="op">=</span> interval()</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>    pre, rng <span class="op">=</span> preintegrate(gyro, acc, <span class="fl">0.005</span>), np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>    s, kept <span class="op">=</span> np.sqrt(np.trace(pre[<span class="dv">3</span>][<span class="dv">3</span>:<span class="dv">6</span>, <span class="dv">3</span>:<span class="dv">6</span>])), <span class="dv">0</span></span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> size <span class="kw">in</span> np.geomspace(<span class="fl">0.001</span>, <span class="fl">0.5</span>, <span class="dv">100</span>):</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> rng.normal(size<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>        db <span class="op">=</span> np.r_[size <span class="op">*</span> d <span class="op">/</span> np.linalg.norm(d), rng.normal(<span class="dv">0</span>, <span class="fl">0.1</span>, <span class="dv">3</span>)]</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>        out <span class="op">=</span> update(pre, db, gyro, acc, <span class="fl">0.005</span>)</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>        again <span class="op">=</span> preintegrate(gyro, acc, <span class="fl">0.005</span>, db)</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> np.linalg.norm(out[<span class="dv">1</span>] <span class="op">-</span> again[<span class="dv">1</span>]) <span class="op">&lt;</span> <span class="fl">0.1</span> <span class="op">*</span> s</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>        kept <span class="op">+=</span> np.<span class="bu">any</span>(out[<span class="dv">1</span>] <span class="op">!=</span> again[<span class="dv">1</span>])</span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="dv">0</span> <span class="op">&lt;</span> kept <span class="op">&lt;</span> <span class="dv">100</span>  <span class="co"># both ways were taken</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/19-preintegration/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35" data-filename="chapters/19-preintegration/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> update(pre, db, gyro, acc, dt, limit<span class="op">=</span><span class="fl">0.1</span>):</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The increments after the bias has moved by db from the one that pre</span></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a><span class="co">    was summed with, here zero. Sums again when the second order would be</span></span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a><span class="co">    more than `limit` standard deviations of the velocity."""</span></span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> (<span class="bu">len</span>(gyro) <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> dt</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>    turn, push <span class="op">=</span> np.linalg.norm(db[:<span class="dv">3</span>]) <span class="op">*</span> T, np.linalg.norm(db[<span class="dv">3</span>:]) <span class="op">*</span> T</span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># |a| T is about |dv|, and the part of it across db is at most that</span></span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>    second <span class="op">=</span> np.linalg.norm(pre[<span class="dv">1</span>]) <span class="op">*</span> turn<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> <span class="dv">6</span> <span class="op">+</span> push <span class="op">*</span> turn <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> second <span class="op">&gt;</span> limit <span class="op">*</span> np.sqrt(np.trace(pre[<span class="dv">3</span>][<span class="dv">3</span>:<span class="dv">6</span>, <span class="dv">3</span>:<span class="dv">6</span>])):</span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> preintegrate(gyro, acc, dt, db)[:<span class="dv">3</span>]</span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> correct(pre, db)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Our first version predicted with <a href="#eq-second-order" class="quarto-xref">Equation&nbsp;<span>19.10</span></a> alone and failed this test. The accelerometer bias is corrected exactly only while the gyroscope bias stays. When both move, a rotation that changes by <span class="math inline">\(\delta b_g\,t\)</span> meets a force that changes by <span class="math inline">\(\delta b_a\)</span>. The first order leaves out their product, which adds up to <span class="math inline">\(|\delta b_g|\,|\delta b_a|\,T^2/2\)</span> in the velocity. The table moves only one bias and cannot show it.</p>
+</div>
+</div>
+</div>
+<p>In the column <code>updated</code> the first two rows are corrected and the other four are summed again. The price is that the samples must be kept, and that some iterations of the optimiser cost a full sum. This stays rare if the bias settles early, which is a reason to start with a good one (<a href="../18-imu/index.html#sec-imu-bias" class="quarto-xref"><span>Section 18.4</span></a>).</p>
+<p>The limit is stated in standard deviations and not in rad/s, because the error grows with <span class="math inline">\(T^3\)</span> and the noise much more slowly. What a fixed threshold of 0.01 rad/s does is in <a href="#sec-preint-failure" class="quarto-xref"><span>Section 19.5</span></a>. <code>update</code> watches the velocity only, the block that breaks first here. It does not help against a wrong noise density or a bias that changes within the interval.</p>
+</section>
+</section>
+<section id="sec-preint-disagree" class="level2 page-columns page-full" data-number="19.11">
+<h2 data-number="19.11" class="anchored" data-anchor-id="sec-preint-disagree"><span class="header-section-number">19.11</span> When your numbers disagree</h2>
 <p>Two checks of this lab failed, G2 and G3, and <a href="#sec-preint-gtsam" class="quarto-xref"><span>Section 19.6</span></a> says why. The disagreements below are the ones the work met on the way and the ones a first implementation of preintegration meets most often. Most of them carry a scaling fingerprint: change one input by a factor of two (the bias change, <span class="math inline">\(\Delta t\)</span>, the interval) and read the exponent of the change in the error before reading any code.</p>
 <p>The first-order bias correction disagrees with integrating again. Halve the bias change and repeat. If the gap falls by 4, it is the second-order term of <a href="#eq-second-order" class="quarto-xref">Equation&nbsp;<span>19.10</span></a> and the code is right: on the three samples of <a href="#sec-preint-hand" class="quarto-xref"><span>Section 19.2.1</span></a> it goes from <span class="math inline">\(3.0\times10^{-7}\)</span> to <span class="math inline">\(7.5\times10^{-8}\)</span> to <span class="math inline">\(1.9\times10^{-8}\)</span> m/s as the change halves twice from 0.01 rad/s. If it falls by 2, a first-order term is wrong, and the usual one is the sign of a bias Jacobian. The sign has a hand test: raise the gyro bias estimate along the axis the body turns about, and the corrected <span class="math inline">\(\Delta R\)</span> must turn less, by <span class="math inline">\(T\)</span> times the change, as the <span class="math inline">\(-0.2\)</span> s of the example shows. Check J1 then compares all five Jacobians with central differences and finds them equal to 4e-09.</p>
 <p>The predicted state climbs or falls by <span class="math inline">\(gT\)</span>. Feed the predictor samples from a level body at rest, <span class="math inline">\(\tilde a = (0, 0,
@@ -1930,14 +2418,14 @@ g)\)</span> and <span class="math inline">\(\tilde\omega = 0\)</span>, and look 
 <div class="csl-left-margin">[183] </div><div class="csl-right-inline">J. Solà, J. Deray, and D. Atchuthan, <span>‘A micro <span>L</span>ie theory for state estimation in robotics’</span>. 2018. Available: <a href="https://arxiv.org/abs/1812.01537">https://arxiv.org/abs/1812.01537</a></div>
 </div></div><p>A diagnostic number does not match the plot it describes. The first version of the <span class="math inline">\(J_r(\theta)\)</span> diagnostic was taken from the first 0.5 s interval only, and the interactive figure read the nearest grid point while the table interpolated in log-log, so the two showed different correction errors at EuRoC’s bias. Both were found by putting the number beside the figure it summarises, and fixed by computing it the same way over the same set: the median over all intervals, and the same interpolation in both.</p>
 </section>
-<section id="sec-preint-stops" class="level2 page-columns page-full" data-number="19.11">
-<h2 data-number="19.11" class="anchored" data-anchor-id="sec-preint-stops"><span class="header-section-number">19.11</span> Where this stops</h2>
+<section id="sec-preint-stops" class="level2 page-columns page-full" data-number="19.12">
+<h2 data-number="19.12" class="anchored" data-anchor-id="sec-preint-stops"><span class="header-section-number">19.12</span> Where this stops</h2>
 <p>The assumption that breaks first is the noise model, not the algebra. On EuRoC’s own ground truth the residual’s median NEES is 1239 at 0.5 s (<a href="#tbl-residual" class="quarto-xref">Table&nbsp;<span>19.5</span></a>), because the errors that dominate are a tilt and bias that persist from one interval to the next, and <a href="#eq-cov-rec" class="quarto-xref">Equation&nbsp;<span>19.7</span></a> describes only white noise. <a href="#sec-preint-persistent" class="quarto-xref"><span>Section 19.7.1</span></a> gives a covariance for one factor; the correlation between factors is left to the bias states. Holding the bias constant over the interval is the next to go: the random walk of <a href="#eq-bias-factor" class="quarto-xref">Equation&nbsp;<span>19.14</span></a> and the combined measurement of check G3 let it drift, but the first-order correction still limits how far it may move (<a href="#tbl-crossing" class="quarto-xref">Table&nbsp;<span>19.3</span></a>). Estimating the attitude and the biases with a camera is the work of <a href="../20-visual-inertial/index.html" class="quarto-xref"><span>Chapter 20</span></a>, and <a href="../22-continuous-time/index.html" class="quarto-xref"><span>Chapter 22</span></a> replaces the per-sample discretisation with a trajectory that can be queried at any time. The closest source read for this chapter is Forster et al. <span class="citation" data-cites="forster2017preintegration"><a href="../../references.html#ref-forster2017preintegration" role="doc-biblioref">[71]</a>, pdf pp.&nbsp;8 to 17</span>, who derive the same measurements, covariance and Jacobians and judge the bias correction by absolute errors; this chapter measures the bias change at which that correction reaches the noise level for each keyframe interval, predicts it with the second-order term, and checks every quantity against GTSAM after converting its conventions.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-forster2017preintegration" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[71] </div><div class="csl-right-inline">C. Forster, L. Carlone, F. Dellaert, and D. Scaramuzza, <span>‘On-manifold preintegration for real-time visual-inertial odometry’</span>, <em>IEEE Transactions on Robotics</em>, vol. 33, no. 1, 2017, doi: <a href="https://doi.org/10.1109/TRO.2016.2597321">10.1109/TRO.2016.2597321</a>.</div>
 </div></div></section>
-<section id="exercises" class="level2 page-columns page-full" data-number="19.12">
-<h2 data-number="19.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">19.12</span> Exercises</h2>
+<section id="exercises" class="level2 page-columns page-full" data-number="19.13">
+<h2 data-number="19.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">19.13</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything: by <a href="#eq-crossing" class="quarto-xref">Equation&nbsp;<span>19.11</span></a>, at what keyframe interval does a gyro bias change of 0.085 rad/s reach the velocity noise level on a hovering vehicle? Check it against <a href="#tbl-crossing" class="quarto-xref">Table&nbsp;<span>19.3</span></a></li>
 <li>Repeat the failure sweep with the bias change perpendicular to the specific force and then along it. Predict both curves from <a href="#eq-second-order" class="quarto-xref">Equation&nbsp;<span>19.10</span></a> first</li>

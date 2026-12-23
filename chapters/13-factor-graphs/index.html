@@ -771,9 +771,10 @@ window.Quarto = {
   <li><a href="#sec-graph-isam2" id="toc-sec-graph-isam2" class="nav-link" data-scroll-target="#sec-graph-isam2"><span class="header-section-number">13.6</span> iSAM2 and the Bayes tree</a></li>
   <li><a href="#sec-graph-fixedlag" id="toc-sec-graph-fixedlag" class="nav-link" data-scroll-target="#sec-graph-fixedlag"><span class="header-section-number">13.7</span> Fixed-lag smoothing and what it loses</a></li>
   <li><a href="#sec-graph-lab" id="toc-sec-graph-lab" class="nav-link" data-scroll-target="#sec-graph-lab"><span class="header-section-number">13.8</span> Lab</a></li>
-  <li><a href="#sec-graph-disagree" id="toc-sec-graph-disagree" class="nav-link" data-scroll-target="#sec-graph-disagree"><span class="header-section-number">13.9</span> When your numbers disagree</a></li>
-  <li><a href="#sec-graph-stops" id="toc-sec-graph-stops" class="nav-link" data-scroll-target="#sec-graph-stops"><span class="header-section-number">13.10</span> Where this stops</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">13.11</span> Exercises</a></li>
+  <li><a href="#sec-graph-write" id="toc-sec-graph-write" class="nav-link" data-scroll-target="#sec-graph-write"><span class="header-section-number">13.9</span> Write it yourself</a></li>
+  <li><a href="#sec-graph-disagree" id="toc-sec-graph-disagree" class="nav-link" data-scroll-target="#sec-graph-disagree"><span class="header-section-number">13.10</span> When your numbers disagree</a></li>
+  <li><a href="#sec-graph-stops" id="toc-sec-graph-stops" class="nav-link" data-scroll-target="#sec-graph-stops"><span class="header-section-number">13.11</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">13.12</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/13-factor-graphs/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/13-factor-graphs/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -958,43 +959,43 @@ Table&nbsp;13.1: The four g2o benchmarks solved by <code>opt.solve</code> (Leven
 <tbody>
 <tr class="odd">
 <td>intel</td>
-<td style="text-align: right;"><p>1728</p></td>
-<td style="text-align: right;"><p>2512</p></td>
-<td style="text-align: right;"><p>277</p></td>
-<td style="text-align: right;"><p>22.5021</p></td>
-<td style="text-align: right;"><p>16</p></td>
-<td style="text-align: right;"><p>0.3</p></td>
-<td style="text-align: right;"><p>4e-12</p></td>
+<td style="text-align: right;">1728</td>
+<td style="text-align: right;">2512</td>
+<td style="text-align: right;">277</td>
+<td style="text-align: right;">22.5021</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">0.3</td>
+<td style="text-align: right;">4e-12</td>
 </tr>
 <tr class="even">
 <td>manhattan</td>
-<td style="text-align: right;"><p>3500</p></td>
-<td style="text-align: right;"><p>5453</p></td>
-<td style="text-align: right;"><p>1.352e+10</p></td>
-<td style="text-align: right;"><p>1774.52</p></td>
-<td style="text-align: right;"><p>56</p></td>
-<td style="text-align: right;"><p>1.6</p></td>
-<td style="text-align: right;"><p>2e-15</p></td>
+<td style="text-align: right;">3500</td>
+<td style="text-align: right;">5453</td>
+<td style="text-align: right;">1.352e+10</td>
+<td style="text-align: right;">1774.52</td>
+<td style="text-align: right;">56</td>
+<td style="text-align: right;">1.6</td>
+<td style="text-align: right;">2e-15</td>
 </tr>
 <tr class="odd">
 <td>sphere2500</td>
-<td style="text-align: right;"><p>2500</p></td>
-<td style="text-align: right;"><p>4949</p></td>
-<td style="text-align: right;"><p>1.306e+06</p></td>
-<td style="text-align: right;"><p>675.701</p></td>
-<td style="text-align: right;"><p>16</p></td>
-<td style="text-align: right;"><p>2.2</p></td>
-<td style="text-align: right;"><p>2e-14</p></td>
+<td style="text-align: right;">2500</td>
+<td style="text-align: right;">4949</td>
+<td style="text-align: right;">1.306e+06</td>
+<td style="text-align: right;">675.701</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">2.2</td>
+<td style="text-align: right;">2e-14</td>
 </tr>
 <tr class="even">
 <td>parking-garage</td>
-<td style="text-align: right;"><p>1661</p></td>
-<td style="text-align: right;"><p>6275</p></td>
-<td style="text-align: right;"><p>8364</p></td>
-<td style="text-align: right;"><p>0.634192</p></td>
-<td style="text-align: right;"><p>20</p></td>
-<td style="text-align: right;"><p>1.4</p></td>
-<td style="text-align: right;"><p>4e-13</p></td>
+<td style="text-align: right;">1661</td>
+<td style="text-align: right;">6275</td>
+<td style="text-align: right;">8364</td>
+<td style="text-align: right;">0.634192</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">1.4</td>
+<td style="text-align: right;">4e-13</td>
 </tr>
 </tbody>
 </table>
@@ -1159,51 +1160,51 @@ Table&nbsp;13.2: Off-diagonal blocks of the Cholesky factor of <span class="math
 <tbody>
 <tr class="odd">
 <td>natural (pose index)</td>
-<td style="text-align: right;"><p>368012</p></td>
-<td style="text-align: right;"><p>611.0</p></td>
-<td style="text-align: right;"><p>1486</p></td>
-<td style="text-align: right;"><p>1.9</p></td>
+<td style="text-align: right;">368012</td>
+<td style="text-align: right;">611.0</td>
+<td style="text-align: right;">1486</td>
+<td style="text-align: right;">1.9</td>
 </tr>
 <tr class="even">
 <td>minimum degree (<code>graph</code>)</td>
-<td style="text-align: right;"><p>6387</p></td>
-<td style="text-align: right;"><p>3.1</p></td>
-<td style="text-align: right;"><p>814</p></td>
-<td style="text-align: right;"><p>1.6</p></td>
+<td style="text-align: right;">6387</td>
+<td style="text-align: right;">3.1</td>
+<td style="text-align: right;">814</td>
+<td style="text-align: right;">1.6</td>
 </tr>
 <tr class="odd">
 <td>COLAMD (GTSAM)</td>
-<td style="text-align: right;"><p>6362</p></td>
-<td style="text-align: right;"><p>3.1</p></td>
-<td style="text-align: right;"><p>815</p></td>
-<td style="text-align: right;"><p>1.5</p></td>
+<td style="text-align: right;">6362</td>
+<td style="text-align: right;">3.1</td>
+<td style="text-align: right;">815</td>
+<td style="text-align: right;">1.5</td>
 </tr>
 <tr class="even">
 <td>METIS (GTSAM)</td>
-<td style="text-align: right;"><p>7135</p></td>
-<td style="text-align: right;"><p>3.6</p></td>
-<td style="text-align: right;"><p>946</p></td>
-<td style="text-align: right;"><p>1.8</p></td>
+<td style="text-align: right;">7135</td>
+<td style="text-align: right;">3.6</td>
+<td style="text-align: right;">946</td>
+<td style="text-align: right;">1.8</td>
 </tr>
 <tr class="odd">
 <td>random</td>
-<td style="text-align: right;"><p>45545</p></td>
-<td style="text-align: right;"><p>26.7</p></td>
-<td style="text-align: right;"><p>1058</p></td>
-<td style="text-align: right;"><p>2.1</p></td>
+<td style="text-align: right;">45545</td>
+<td style="text-align: right;">26.7</td>
+<td style="text-align: right;">1058</td>
+<td style="text-align: right;">2.1</td>
 </tr>
 <tr class="even">
 <td>maximum degree</td>
-<td style="text-align: right;"><p>823462</p></td>
-<td style="text-align: right;"><p>2753.6</p></td>
-<td style="text-align: right;"><p>4577</p></td>
-<td style="text-align: right;"><p>5.1</p></td>
+<td style="text-align: right;">823462</td>
+<td style="text-align: right;">2753.6</td>
+<td style="text-align: right;">4577</td>
+<td style="text-align: right;">5.1</td>
 </tr>
 <tr class="odd">
 <td>dense factor</td>
-<td style="text-align: right;"><p>1490401</p></td>
+<td style="text-align: right;">1490401</td>
 <td style="text-align: right;"></td>
-<td style="text-align: right;"><p>102831</p></td>
+<td style="text-align: right;">102831</td>
 <td style="text-align: right;"></td>
 </tr>
 </tbody>
@@ -1412,10 +1413,6 @@ Table&nbsp;13.3: Position error on KITTI 00 graph B against the ground truth the
 </figcaption>
 <div aria-describedby="tbl-graph-fixedlag-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
-<colgroup>
-<col style="width: 42%">
-<col style="width: 57%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>estimate</th>
@@ -1425,23 +1422,23 @@ Table&nbsp;13.3: Position error on KITTI 00 graph B against the ground truth the
 <tbody>
 <tr class="odd">
 <td>dead reckoning</td>
-<td style="text-align: right;"><p>8.27</p></td>
+<td style="text-align: right;">8.27</td>
 </tr>
 <tr class="even">
 <td>fixed lag, 100 frames</td>
-<td style="text-align: right;"><p>8.27</p></td>
+<td style="text-align: right;">8.27</td>
 </tr>
 <tr class="odd">
 <td>fixed lag, 1000 frames</td>
-<td style="text-align: right;"><p>6.67</p></td>
+<td style="text-align: right;">6.67</td>
 </tr>
 <tr class="even">
 <td>iSAM2, the full smoother</td>
-<td style="text-align: right;"><p>9.40</p></td>
+<td style="text-align: right;">9.40</td>
 </tr>
 <tr class="odd">
 <td>iSAM2 at the end, every pose smoothed</td>
-<td style="text-align: right;"><p>4.05</p></td>
+<td style="text-align: right;">4.05</td>
 </tr>
 </tbody>
 </table>
@@ -1625,15 +1622,576 @@ Table&nbsp;13.4: Checks of the chapter 13 lab. The outcome column is that of the
 </tr>
 </tbody>
 </table>
-<div class="no-row-height column-margin column-container"><div id="ref-kaess2012isam2" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[112] </div><div class="csl-right-inline">M. Kaess, H. Johannsson, R. Roberts, V. Ila, J. J. Leonard, and F. Dellaert, <span>‘<span class="nocase">iSAM2</span>: Incremental smoothing and mapping using the <span>Bayes</span> tree’</span>, <em>The International Journal of Robotics Research</em>, vol. 31, no. 2, pp. 216–235, 2012, doi: <a href="https://doi.org/10.1177/0278364911430419">10.1177/0278364911430419</a>.</div>
-</div></div></div>
+<div class="no-row-height column-margin column-container"></div></div>
 </figure>
 </div>
 <p><code>exercise.py</code> holds two functions with their bodies removed: the SE(2) relative-pose factor of <a href="#eq-graph-between" class="quarto-xref">Equation&nbsp;<span>13.2</span></a> with its Jacobians (<a href="#eq-graph-expse2" class="quarto-xref">Equation&nbsp;<span>13.3</span></a> to <a href="#eq-graph-jrse2" class="quarto-xref">Equation&nbsp;<span>13.5</span></a>), and the minimum-degree order. It runs ten Gauss-Newton steps on intel from the file’s vertices with your factor, scores your order by the fill it causes on intel and on KITTI 00 graph A, and prints the three numbers beside the book’s (22.502117, 6387 and 814). With <code>--reference</code> it uses <code>slamkit</code> and prints “all agree”. If the cost is close but not equal, look at <span class="math inline">\(J_r^{-1}\)</span>: with <span class="math inline">\(J_r^{-1} = I\)</span> the iteration converges to a different point, as GTSAM’s does. If the fill is close but not equal, look at ties: the book breaks them towards the lowest index.</p>
 </section>
-<section id="sec-graph-disagree" class="level2 page-columns page-full" data-number="13.9">
-<h2 data-number="13.9" class="anchored" data-anchor-id="sec-graph-disagree"><span class="header-section-number">13.9</span> When your numbers disagree</h2>
+<section id="sec-graph-write" class="level2 page-columns page-full" data-number="13.9">
+<h2 data-number="13.9" class="anchored" data-anchor-id="sec-graph-write"><span class="header-section-number">13.9</span> Write it yourself</h2>
+<p>In <a href="../05-batch-estimation/index.html#sec-batch-write" class="quarto-xref"><span>Section 5.9</span></a> you gave a sparse matrix to <code>spsolve</code>, and in <a href="../../workshop/6-loops.html">session 6</a> of the workshop you do it again. Now you write the part inside. The library below never builds the big matrix: it removes one variable at a time from a list of factors. The same function then gives you the fill, the covariance of a pose and the start of an incremental solver.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 13 from scratch: a small factor-graph library that solves by</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">eliminating one variable at a time. Run it: python scratch.py"""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-a-factor-is-a-function" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-a-factor-is-a-function">Step 1: a factor is a function</h3>
+<p>Let <code>prior(k, z, sigma)</code> and <code>between(i, j, z, sigma)</code> return a function. Given all poses <code>(n, 3)</code>, it returns a dictionary with one <code>(3, 3)</code> derivative for each pose it touches, and <code>(3,)</code> residuals, both divided by the noise. The derivatives are those of <a href="../05-batch-estimation/index.html#sec-batch-write" class="quarto-xref"><span>Section 5.9</span></a>, for one edge at a time. The rest of the library sees only variables and blocks, so a new sensor is a new function and nothing else.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_derivatives_numerically():</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    rng, h <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>), <span class="fl">1e-6</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    x, s <span class="op">=</span> rng.normal(size<span class="op">=</span>(<span class="dv">2</span>, <span class="dv">3</span>)), np.array([<span class="fl">0.1</span>, <span class="fl">0.2</span>, <span class="fl">0.3</span>])</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> f <span class="kw">in</span> (between(<span class="dv">0</span>, <span class="dv">1</span>, rng.normal(size<span class="op">=</span><span class="dv">3</span>), s), prior(<span class="dv">1</span>, x[<span class="dv">0</span>], s)):</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k, B <span class="kw">in</span> f(x)[<span class="dv">0</span>].items():</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> c <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>                d <span class="op">=</span> np.zeros((<span class="dv">2</span>, <span class="dv">3</span>))</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>                d[k, c] <span class="op">=</span> h</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>                N <span class="op">=</span> (f(x <span class="op">+</span> d)[<span class="dv">1</span>] <span class="op">-</span> f(x <span class="op">-</span> d)[<span class="dv">1</span>]) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h)</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>                np.testing.assert_allclose(B[:, c], N, atol<span class="op">=</span><span class="fl">1e-7</span>)</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># from a heading of 3 to one of -3 rad is a turn of 0.28 to the left</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.array([[<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">3.0</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="op">-</span><span class="dv">3</span>]])</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> between(<span class="dv">0</span>, <span class="dv">1</span>, np.array([<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">-</span> <span class="dv">6</span>]), s)(x)[<span class="dv">1</span>]</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(r, <span class="dv">0</span>, atol<span class="op">=</span><span class="fl">1e-12</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> wrap(a):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (a <span class="op">+</span> np.pi) <span class="op">%</span> (<span class="dv">2</span> <span class="op">*</span> np.pi) <span class="op">-</span> np.pi</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> turn(a):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([[np.cos(a), <span class="op">-</span>np.sin(a)], [np.sin(a), np.cos(a)]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> prior(k, z, sigma):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A factor is a function of the poses x (n, 3). It returns its</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="co">    derivative by each pose it touches, {k: (3, 3)}, and its residual,</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="co">    both divided by the noise."""</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> factor(x):</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> x[k] <span class="op">-</span> z</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {k: np.diag(<span class="dv">1</span> <span class="op">/</span> sigma)}, np.r_[r[:<span class="dv">2</span>], wrap(r[<span class="dv">2</span>])] <span class="op">/</span> sigma</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> factor</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> between(i, j, z, sigma):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pose j was measured from pose i as z = (x, y, heading)."""</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> factor(x):</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>        Rt <span class="op">=</span> turn(<span class="op">-</span>x[i, <span class="dv">2</span>])</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> Rt <span class="op">@</span> (x[j] <span class="op">-</span> x[i])[:<span class="dv">2</span>]</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> np.r_[p <span class="op">-</span> z[:<span class="dv">2</span>], wrap(x[j, <span class="dv">2</span>] <span class="op">-</span> x[i, <span class="dv">2</span>] <span class="op">-</span> z[<span class="dv">2</span>])]</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>        A, B <span class="op">=</span> np.zeros((<span class="dv">3</span>, <span class="dv">3</span>)), np.eye(<span class="dv">3</span>)</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>        A[:<span class="dv">2</span>], A[<span class="dv">2</span>, <span class="dv">2</span>] <span class="op">=</span> np.c_[<span class="op">-</span>Rt, [p[<span class="dv">1</span>], <span class="op">-</span>p[<span class="dv">0</span>]]], <span class="op">-</span><span class="dv">1</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>        B[:<span class="dv">2</span>, :<span class="dv">2</span>] <span class="op">=</span> Rt</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>        w <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> sigma[:, <span class="va">None</span>]</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {i: w <span class="op">*</span> A, j: w <span class="op">*</span> B}, r <span class="op">/</span> sigma</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> factor</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The last lines of the test are there because no other test noticed when we took <code>wrap</code> out. In this data a lane never crosses from <span class="math inline">\(\pi\)</span> to <span class="math inline">\(-\pi\)</span>, and the solver repaired the rest by itself.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-remove-one-variable" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-remove-one-variable">Step 2: remove one variable</h3>
+<p>Write <code>eliminate(rows, order)</code>. To remove <code>v</code>, take the factors that touch it, stack their blocks with <code>v</code> first and the right side last, and do a QR decomposition. The first rows are what is known about <code>v</code> given its neighbours. The rows below no longer contain <code>v</code>: they are a new factor on the neighbours, and it goes back into the list. This is <a href="#eq-graph-elim" class="quarto-xref">Equation&nbsp;<span>13.6</span></a> without forming <span class="math inline">\(H\)</span>. The test is the example of <a href="#sec-graph-hand-elim" class="quarto-xref"><span>Section 13.4.1</span></a>, in both orders:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scalar_graph(pairs):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Numbers instead of poses, with a prior on the first."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    one <span class="op">=</span> np.ones((<span class="dv">1</span>, <span class="dv">1</span>))</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [({<span class="dv">0</span>: one}, np.zeros(<span class="dv">1</span>))] <span class="op">+</span> [</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>        ({i: <span class="op">-</span>one, j: one}, np.zeros(<span class="dv">1</span>)) <span class="cf">for</span> i, j <span class="kw">in</span> pairs]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_four_poses_by_hand():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    rows <span class="op">=</span> scalar_graph([(<span class="dv">0</span>, <span class="dv">1</span>), (<span class="dv">1</span>, <span class="dv">2</span>), (<span class="dv">2</span>, <span class="dv">3</span>), (<span class="dv">3</span>, <span class="dv">1</span>)])</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> eliminate(rows, [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>]), eliminate(rows, [<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">3</span>])</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> fill(a) <span class="op">==</span> <span class="dv">4</span> <span class="kw">and</span> fill(b) <span class="op">==</span> <span class="dv">6</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># order B: a block between 0 and 2 that no factor put there</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(b[<span class="dv">1</span>][<span class="dv">1</span>][<span class="dv">2</span>] <span class="op">/</span> b[<span class="dv">1</span>][<span class="dv">1</span>][<span class="dv">0</span>], <span class="op">-</span><span class="fl">0.2</span>, atol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> net <span class="kw">in</span> (a, b):</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> np.array([[net[<span class="dv">2</span>][<span class="dv">1</span>][<span class="dv">2</span>][<span class="dv">0</span>, <span class="dv">0</span>], net[<span class="dv">2</span>][<span class="dv">1</span>][<span class="dv">3</span>][<span class="dv">0</span>, <span class="dv">0</span>]],</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>                      [<span class="dv">0</span>, net[<span class="dv">3</span>][<span class="dv">1</span>][<span class="dv">3</span>][<span class="dv">0</span>, <span class="dv">0</span>]]])</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(R.T <span class="op">@</span> R, [[<span class="fl">1.6</span>, <span class="op">-</span><span class="fl">1.4</span>], [<span class="op">-</span><span class="fl">1.4</span>, <span class="fl">1.6</span>]])</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> by_degree(rows) <span class="op">==</span> [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>] <span class="kw">and</span> by_degree(rows, <span class="bu">max</span>)[<span class="dv">0</span>] <span class="op">==</span> <span class="dv">1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> eliminate(rows, order):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Least squares |J d + r|^2 one variable at a time. rows is a list</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co">    of ({variable: block}, r). Returns, in the order of elimination,</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="co">    (v, blocks, y): R_vv d_v + sum of R_vs d_s = y."""</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    net <span class="op">=</span> []</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> v <span class="kw">in</span> order:</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>        mine <span class="op">=</span> [f <span class="cf">for</span> f <span class="kw">in</span> rows <span class="cf">if</span> v <span class="kw">in</span> f[<span class="dv">0</span>]]</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>        rows <span class="op">=</span> [f <span class="cf">for</span> f <span class="kw">in</span> rows <span class="cf">if</span> v <span class="kw">not</span> <span class="kw">in</span> f[<span class="dv">0</span>]]</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>        size <span class="op">=</span> {k: B.shape[<span class="dv">1</span>] <span class="cf">for</span> J, _ <span class="kw">in</span> mine <span class="cf">for</span> k, B <span class="kw">in</span> J.items()}</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>        keys <span class="op">=</span> [v] <span class="op">+</span> <span class="bu">sorted</span>(<span class="bu">set</span>(size) <span class="op">-</span> {v})</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>        M <span class="op">=</span> np.vstack([np.column_stack(</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>            [J.get(k, np.zeros((<span class="bu">len</span>(r), size[k]))) <span class="cf">for</span> k <span class="kw">in</span> keys] <span class="op">+</span> [<span class="op">-</span>r])</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> J, r <span class="kw">in</span> mine])</span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>        R, at <span class="op">=</span> np.linalg.qr(M, <span class="st">"r"</span>), size[v]</span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>        cols <span class="op">=</span> np.split(R[:, :<span class="op">-</span><span class="dv">1</span>], np.cumsum([size[k] <span class="cf">for</span> k <span class="kw">in</span> keys])[:<span class="op">-</span><span class="dv">1</span>],</span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>                        axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>        net.append((v, {k: C[:at] <span class="cf">for</span> k, C <span class="kw">in</span> <span class="bu">zip</span>(keys, cols)}, R[:at, <span class="op">-</span><span class="dv">1</span>]))</span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">len</span>(keys) <span class="op">&gt;</span> <span class="dv">1</span>:</span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>            <span class="co"># what the rows of v say about its neighbours: a new factor</span></span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>            rest <span class="op">=</span> {k: C[at:] <span class="cf">for</span> k, C <span class="kw">in</span> <span class="bu">zip</span>(keys[<span class="dv">1</span>:], cols[<span class="dv">1</span>:])}</span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>            rows.append((rest, <span class="op">-</span>R[at:, <span class="op">-</span><span class="dv">1</span>]))</span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> net</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fill(net):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">sum</span>(<span class="bu">len</span>(R) <span class="op">-</span> <span class="dv">1</span> <span class="cf">for</span> _, R, _ <span class="kw">in</span> net)  <span class="co"># blocks off the diagonal</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>the blocks have any size, so the numbers of the hand example and the poses go through the same code</li>
+<li>the signs of a QR decomposition are not unique. The test therefore compares <span class="math inline">\(R^\top R\)</span>, or a ratio inside one row, and never <code>R</code> itself</li>
+<li>the sign of the right side changes twice, because a factor stores <span class="math inline">\(r\)</span> and the system stores <span class="math inline">\(-r\)</span>. Get one of them wrong and the hand test still passes, as it has no residuals. The next test fails</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-solve-in-any-order" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-solve-in-any-order">Step 3: solve, in any order</h3>
+<p>Write <code>back_substitute(net)</code>, from the last variable to the first, and <code>by_degree(rows)</code>, which chooses the order by the fewest neighbours. You need a graph with some width for this. A robot mows a lawn in eight lanes and recognises every second place of the lane beside it:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lawn(heading<span class="op">=</span><span class="fl">0.03</span>, seed<span class="op">=</span><span class="dv">0</span>, noise<span class="op">=</span><span class="dv">1</span>, lanes<span class="op">=</span><span class="dv">8</span>, n<span class="op">=</span><span class="dv">12</span>):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A robot mows a lawn, lane beside lane, and in every lane it</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">    recognises the places beside it. Returns the true poses, odometry</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="co">    factors, loop factors and dead reckoning."""</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    lane, u <span class="op">=</span> np.<span class="bu">divmod</span>(np.arange(lanes <span class="op">*</span> n), n)</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    back <span class="op">=</span> lane <span class="op">%</span> <span class="dv">2</span> <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.c_[np.where(back, n <span class="op">-</span> <span class="dv">1</span> <span class="op">-</span> u, u), lane, np.pi <span class="op">*</span> back]</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    sigma <span class="op">=</span> np.array([<span class="fl">0.05</span>, <span class="fl">0.05</span>, heading])</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> measure(i, j):</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> turn(<span class="op">-</span>X[i, <span class="dv">2</span>]) <span class="op">@</span> (X[j] <span class="op">-</span> X[i])[:<span class="dv">2</span>]</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>        error <span class="op">=</span> noise <span class="op">*</span> rng.normal(size<span class="op">=</span><span class="dv">3</span>) <span class="op">*</span> sigma</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.r_[p, X[j, <span class="dv">2</span>] <span class="op">-</span> X[i, <span class="dv">2</span>]] <span class="op">+</span> error</span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>    zs <span class="op">=</span> [measure(k, k <span class="op">+</span> <span class="dv">1</span>) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(X) <span class="op">-</span> <span class="dv">1</span>)]</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> [X[<span class="dv">0</span>]]</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> z <span class="kw">in</span> zs:</span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>        x.append(x[<span class="op">-</span><span class="dv">1</span>] <span class="op">+</span> np.r_[turn(x[<span class="op">-</span><span class="dv">1</span>][<span class="dv">2</span>]) <span class="op">@</span> z[:<span class="dv">2</span>], z[<span class="dv">2</span>]])</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>    odo <span class="op">=</span> [between(k, k <span class="op">+</span> <span class="dv">1</span>, z, sigma) <span class="cf">for</span> k, z <span class="kw">in</span> <span class="bu">enumerate</span>(zs)]</span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>    loops <span class="op">=</span> []</span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n, <span class="bu">len</span>(X), <span class="dv">2</span>):</span>
+<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a>        i <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> n <span class="op">*</span> (k <span class="op">//</span> n) <span class="op">-</span> <span class="dv">1</span> <span class="op">-</span> k  <span class="co"># the same column one lane back</span></span>
+<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> k <span class="op">-</span> i <span class="op">&gt;</span> <span class="dv">1</span>:</span>
+<span id="cb20-25"><a href="#cb20-25" aria-hidden="true" tabindex="-1"></a>            loops.append(between(i, k, measure(i, k), sigma))</span>
+<span id="cb20-26"><a href="#cb20-26" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> prior(<span class="dv">0</span>, X[<span class="dv">0</span>], np.array([<span class="fl">0.01</span>, <span class="fl">0.01</span>, <span class="fl">0.01</span>]))</span>
+<span id="cb20-27"><a href="#cb20-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X, [start] <span class="op">+</span> odo, loops, np.array(x)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> dense(rows, n):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The whole Jacobian (m, 3 n) and residual, to check against."""</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.zeros((<span class="dv">3</span> <span class="op">*</span> <span class="bu">len</span>(rows), <span class="dv">3</span> <span class="op">*</span> n))</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> m, (blocks, _) <span class="kw">in</span> <span class="bu">enumerate</span>(rows):</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k, B <span class="kw">in</span> blocks.items():</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>            J[<span class="dv">3</span> <span class="op">*</span> m : <span class="dv">3</span> <span class="op">*</span> m <span class="op">+</span> <span class="dv">3</span>, <span class="dv">3</span> <span class="op">*</span> k : <span class="dv">3</span> <span class="op">*</span> k <span class="op">+</span> <span class="dv">3</span>] <span class="op">=</span> B</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> J, np.concatenate([r <span class="cf">for</span> _, r <span class="kw">in</span> rows])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The answer must not depend on the order, and <code>numpy</code> can count the fill without knowing about graphs:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_every_order_gives_the_same_step():</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    X, odo, loops, x <span class="op">=</span> lawn()</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    rows, n <span class="op">=</span> [f(x) <span class="cf">for</span> f <span class="kw">in</span> odo <span class="op">+</span> loops], <span class="bu">len</span>(X)</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    J, r <span class="op">=</span> dense(rows, n)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    want <span class="op">=</span> np.linalg.lstsq(J, <span class="op">-</span>r, rcond<span class="op">=</span><span class="va">None</span>)[<span class="dv">0</span>].reshape(n, <span class="dv">3</span>)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> order <span class="kw">in</span> (<span class="bu">range</span>(n), by_degree(rows),</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>                  np.random.default_rng(<span class="dv">0</span>).permutation(n)):</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> back_substitute(net <span class="op">:=</span> eliminate(rows, order))</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> np.array([d[k] <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n)])</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(d, want, atol<span class="op">=</span><span class="fl">1e-8</span>)</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>        <span class="co"># numpy's factor of the reordered H has the same blocks</span></span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>        P <span class="op">=</span> (<span class="dv">3</span> <span class="op">*</span> np.array(order)[:, <span class="va">None</span>] <span class="op">+</span> np.arange(<span class="dv">3</span>)).ravel()</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>        L <span class="op">=</span> np.linalg.cholesky((J.T <span class="op">@</span> J)[np.ix_(P, P)]).reshape(n, <span class="dv">3</span>, n, <span class="dv">3</span>)</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> fill(net) <span class="op">==</span> (np.<span class="bu">abs</span>(L).<span class="bu">max</span>((<span class="dv">1</span>, <span class="dv">3</span>)) <span class="op">&gt;</span> <span class="fl">1e-9</span>).<span class="bu">sum</span>() <span class="op">-</span> n</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_order_of_a_ring_by_hand():</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># without 0 its neighbours 2 and 3 are joined, so they still have two</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    ring <span class="op">=</span> scalar_graph([(<span class="dv">0</span>, <span class="dv">3</span>), (<span class="dv">3</span>, <span class="dv">1</span>), (<span class="dv">1</span>, <span class="dv">4</span>), (<span class="dv">4</span>, <span class="dv">2</span>), (<span class="dv">2</span>, <span class="dv">0</span>)])</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> by_degree(ring) <span class="op">==</span> [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">4</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> back_substitute(net):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The last variable depends on nothing, so begin there."""</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> {}</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> v, R, y <span class="kw">in</span> <span class="bu">reversed</span>(net):</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>        y <span class="op">=</span> y <span class="op">-</span> <span class="bu">sum</span>(R[k] <span class="op">@</span> d[k] <span class="cf">for</span> k <span class="kw">in</span> R <span class="cf">if</span> k <span class="op">!=</span> v)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>        d[v] <span class="op">=</span> np.linalg.solve(R[v], y)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> d</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> by_degree(rows, pick<span class="op">=</span><span class="bu">min</span>):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""An elimination order: next the variable with the fewest</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co">    neighbours that are left, or with pick=max the most."""</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    near <span class="op">=</span> {k: <span class="bu">set</span>() <span class="cf">for</span> J, _ <span class="kw">in</span> rows <span class="cf">for</span> k <span class="kw">in</span> J}</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> J, _ <span class="kw">in</span> rows:</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k <span class="kw">in</span> J:</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>            near[k] <span class="op">|=</span> <span class="bu">set</span>(J) <span class="op">-</span> {k}</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    order <span class="op">=</span> []</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> near:</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>        v <span class="op">=</span> pick(near, key<span class="op">=</span><span class="kw">lambda</span> k: (<span class="bu">len</span>(near[k]), k))</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>        order.append(v)</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>        nb <span class="op">=</span> near.pop(v)</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k <span class="kw">in</span> nb:</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>            near[k] <span class="op">=</span> (near[k] <span class="op">|</span> nb) <span class="op">-</span> {k, v}</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> order</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>If you forget to join the neighbours in <code>by_degree</code>, you still get a valid order and the right answer, with other fill than you think. Only the ring shows it.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-how-well-do-you-know-one-pose" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-how-well-do-you-know-one-pose">Step 4: how well do you know one pose?</h3>
+<p>The variable that is eliminated last has no neighbours left, so its block of the factor is all the information about it. Write <code>marginal(rows, v)</code> in three lines and compare it with the inverse of the whole matrix:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_marginal_is_a_block_of_the_inverse():</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    X, odo, loops, x <span class="op">=</span> lawn()</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    rows <span class="op">=</span> [f(x) <span class="cf">for</span> f <span class="kw">in</span> odo <span class="op">+</span> loops]</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> dense(rows, <span class="bu">len</span>(X))[<span class="dv">0</span>]</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> np.linalg.inv(J.T <span class="op">@</span> J)</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> v <span class="kw">in</span> (<span class="dv">0</span>, <span class="dv">40</span>, <span class="dv">95</span>):</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>        at <span class="op">=</span> <span class="bu">slice</span>(<span class="dv">3</span> <span class="op">*</span> v, <span class="dv">3</span> <span class="op">*</span> v <span class="op">+</span> <span class="dv">3</span>)</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(marginal(rows, v), C[at, at], atol<span class="op">=</span><span class="fl">1e-11</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> marginal(rows, v):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Covariance of v: eliminate it last, and its R is all there is."""</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    order <span class="op">=</span> [k <span class="cf">for</span> k <span class="kw">in</span> by_degree(rows) <span class="cf">if</span> k <span class="op">!=</span> v] <span class="op">+</span> [v]</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> np.linalg.inv(eliminate(rows, order)[<span class="op">-</span><span class="dv">1</span>][<span class="dv">1</span>][v])</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R <span class="op">@</span> R.T</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The covariance is <span class="math inline">\(R^{-1}R^{-\top}\)</span>, not <span class="math inline">\(R^{-\top}R^{-1}\)</span>. Both are symmetric and positive, and both have a believable size. Only the comparison tells you.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-add-one-factor-to-a-finished-factorisation" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-add-one-factor-to-a-finished-factorisation">Step 5: add one factor to a finished factorisation</h3>
+<p>When a new measurement arrives, most of the factor stays valid. Write <code>add_row(R, y, a, b)</code>. It adds one equation to a triangular system: each Givens rotation mixes the new row with one row of <code>R</code> so that one entry of the new row becomes zero. What is left at the end is zero everywhere.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_one_factor_at_a_time_equals_all_at_once():</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    X, odo, loops, x <span class="op">=</span> lawn()</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    rows, n <span class="op">=</span> [f(x) <span class="cf">for</span> f <span class="kw">in</span> odo <span class="op">+</span> loops], <span class="bu">len</span>(X)</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    R, y <span class="op">=</span> np.zeros((<span class="dv">3</span> <span class="op">*</span> n, <span class="dv">3</span> <span class="op">*</span> n)), np.zeros(<span class="dv">3</span> <span class="op">*</span> n)</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> blocks, r <span class="kw">in</span> rows:</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>        add_factor(R, y, blocks, r)</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    (J, r), tol <span class="op">=</span> dense(rows, n), <span class="fl">1e-8</span> <span class="op">*</span> R.<span class="bu">max</span>() <span class="op">**</span> <span class="dv">2</span></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(R.T <span class="op">@</span> R, J.T <span class="op">@</span> J, atol<span class="op">=</span>tol)</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(R.T <span class="op">@</span> y, <span class="op">-</span>J.T <span class="op">@</span> r, atol<span class="op">=</span>tol)</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.<span class="bu">abs</span>(np.tril(R, <span class="op">-</span><span class="dv">1</span>)).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-12</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> add_row(R, y, a, b):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Add one equation a d = b to the triangular system R d = y, in</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co">    place, by Givens rotations. Returns how many it took."""</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    a, count <span class="op">=</span> a.copy(), <span class="dv">0</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(a)):</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> a[k] <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>            <span class="cf">continue</span></span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>        h <span class="op">=</span> np.hypot(R[k, k], a[k])</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>        c, s <span class="op">=</span> R[k, k] <span class="op">/</span> h, a[k] <span class="op">/</span> h</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>        R[k], a <span class="op">=</span> c <span class="op">*</span> R[k] <span class="op">+</span> s <span class="op">*</span> a, c <span class="op">*</span> a <span class="op">-</span> s <span class="op">*</span> R[k]</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>        y[k], b <span class="op">=</span> c <span class="op">*</span> y[k] <span class="op">+</span> s <span class="op">*</span> b, c <span class="op">*</span> b <span class="op">-</span> s <span class="op">*</span> y[k]</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>        a[k] <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>        count <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> count</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> add_factor(R, y, blocks, r):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    count <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> m <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(r)):</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>        a <span class="op">=</span> np.zeros(<span class="bu">len</span>(y))</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k, B <span class="kw">in</span> blocks.items():</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>            a[<span class="dv">3</span> <span class="op">*</span> k : <span class="dv">3</span> <span class="op">*</span> k <span class="op">+</span> <span class="dv">3</span>] <span class="op">=</span> B[m]</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>        count <span class="op">+=</span> add_row(R, y, a, <span class="op">-</span>r[m])</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> count</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The two new values of a rotation must both come from the old ones. If you assign <code>R[k]</code> first and then use it for <code>a</code>, the result is wrong and nothing complains. A tuple assignment avoids it.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-6-the-whole-solver-and-two-ways-to-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-the-whole-solver-and-two-ways-to-break-it">Step 6: the whole solver, and two ways to break it</h3>
+<p>Gauss-Newton is now a few lines. Perfect measurements must give the truth:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> optimise(x, factors, order, iters<span class="op">=</span><span class="dv">20</span>, tol<span class="op">=</span><span class="fl">1e-9</span>):</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Gauss-Newton: linearise all, eliminate, step."""</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> back_substitute(eliminate([f(x) <span class="cf">for</span> f <span class="kw">in</span> factors], order))</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> x <span class="op">+</span> np.array([d[k] <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(x))])</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">max</span>(np.<span class="bu">abs</span>(v).<span class="bu">max</span>() <span class="cf">for</span> v <span class="kw">in</span> d.values()) <span class="op">&lt;</span> tol:</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cost(x, factors):</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="bu">sum</span>(r <span class="op">@</span> r <span class="cf">for</span> _, r <span class="kw">in</span> (f(x) <span class="cf">for</span> f <span class="kw">in</span> factors))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_perfect_measurements_give_the_truth():</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    X, odo, loops, x <span class="op">=</span> lawn(noise<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    x[<span class="dv">1</span>:] <span class="op">+=</span> np.random.default_rng(<span class="dv">1</span>).normal(<span class="dv">0</span>, <span class="fl">0.1</span>, (<span class="bu">len</span>(X) <span class="op">-</span> <span class="dv">1</span>, <span class="dv">3</span>))</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> out <span class="kw">in</span> (optimise(x, odo <span class="op">+</span> loops, <span class="bu">range</span>(<span class="bu">len</span>(X))),</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>                fluid(x, odo <span class="op">+</span> loops, <span class="bu">range</span>(<span class="bu">len</span>(X)), limit<span class="op">=</span><span class="fl">1e-9</span>)[<span class="dv">0</span>]):</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>        out[:, <span class="dv">2</span>] <span class="op">=</span> wrap(out[:, <span class="dv">2</span>] <span class="op">-</span> X[:, <span class="dv">2</span>])</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(out, X <span class="op">*</span> [<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">0</span>], atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then choose the worst order instead of the best, and stop relinearising. Before you run it, guess the minimum of the cost: there are 131 factors with three rows each and 96 poses.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>    X, odo, loops, x <span class="op">=</span> lawn()</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>    n, rows <span class="op">=</span> <span class="bu">len</span>(X), [f(x) <span class="cf">for</span> f <span class="kw">in</span> odo <span class="op">+</span> loops]</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>n<span class="sc">}</span><span class="ss"> poses, </span><span class="sc">{</span><span class="bu">len</span>(loops)<span class="sc">}</span><span class="ss"> loop closures, blocks in the factor"</span>)</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, order <span class="kw">in</span> ((<span class="st">"pose order"</span>, <span class="bu">range</span>(n)),</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>                        (<span class="st">"fewest neighbours"</span>, by_degree(rows)),</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>                        (<span class="st">"most neighbours"</span>, by_degree(rows, <span class="bu">max</span>))):</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>name<span class="sc">:20}{</span>fill(eliminate(rows, order))<span class="sc">:5d}</span><span class="ss">"</span>)</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span><span class="st">'all there could be'</span><span class="sc">:20}{</span>n <span class="op">*</span> (n <span class="op">-</span> <span class="dv">1</span>) <span class="op">//</span> <span class="dv">2</span><span class="sc">:5d}</span><span class="ss">"</span>)</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, use <span class="kw">in</span> ((<span class="st">"odometry"</span>, rows[:n]), (<span class="st">"and loops"</span>, rows)):</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> np.sqrt(np.diag(marginal(use, n <span class="op">-</span> <span class="dv">1</span>)))</span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"last pose, </span><span class="sc">{</span>name<span class="sc">:9}</span><span class="ss">: x </span><span class="sc">{</span>s[<span class="dv">0</span>]<span class="sc">:.2f}</span><span class="ss"> m, y </span><span class="sc">{</span>s[<span class="dv">1</span>]<span class="sc">:.2f}</span><span class="ss"> m, "</span></span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"heading </span><span class="sc">{</span>np<span class="sc">.</span>degrees(s[<span class="dv">2</span>])<span class="sc">:.1f}</span><span class="ss"> deg"</span>)</span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>    R, y, count <span class="op">=</span> np.zeros((<span class="dv">3</span> <span class="op">*</span> n, <span class="dv">3</span> <span class="op">*</span> n)), np.zeros(<span class="dv">3</span> <span class="op">*</span> n), ([], [])</span>
+<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> J, r <span class="kw">in</span> <span class="bu">sorted</span>(rows, key<span class="op">=</span><span class="kw">lambda</span> f: <span class="bu">max</span>(f[<span class="dv">0</span>])):</span>
+<span id="cb34-17"><a href="#cb34-17" aria-hidden="true" tabindex="-1"></a>        count[<span class="bu">max</span>(J) <span class="op">-</span> <span class="bu">min</span>(J) <span class="op">&gt;</span> <span class="dv">1</span>].append(add_factor(R, y, J, r))</span>
+<span id="cb34-18"><a href="#cb34-18" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"rotations for an odometry factor: </span><span class="sc">{</span>np<span class="sc">.</span>median(count[<span class="dv">0</span>])<span class="sc">:.0f}</span><span class="ss">, "</span></span>
+<span id="cb34-19"><a href="#cb34-19" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"for a loop: </span><span class="sc">{</span><span class="bu">min</span>(count[<span class="dv">1</span>])<span class="sc">}</span><span class="ss"> to </span><span class="sc">{</span><span class="bu">max</span>(count[<span class="dv">1</span>])<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb34-20"><a href="#cb34-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-21"><a href="#cb34-21" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"cost by noise per turn   linearised once, if moved, always"</span>)</span>
+<span id="cb34-22"><a href="#cb34-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> heading <span class="kw">in</span> (<span class="fl">0.003</span>, <span class="fl">0.03</span>, <span class="fl">0.1</span>):</span>
+<span id="cb34-23"><a href="#cb34-23" aria-hidden="true" tabindex="-1"></a>        c <span class="op">=</span> []</span>
+<span id="cb34-24"><a href="#cb34-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">8</span>):</span>
+<span id="cb34-25"><a href="#cb34-25" aria-hidden="true" tabindex="-1"></a>            X, odo, loops, x <span class="op">=</span> lawn(heading, seed)</span>
+<span id="cb34-26"><a href="#cb34-26" aria-hidden="true" tabindex="-1"></a>            f <span class="op">=</span> odo <span class="op">+</span> loops</span>
+<span id="cb34-27"><a href="#cb34-27" aria-hidden="true" tabindex="-1"></a>            order <span class="op">=</span> by_degree([g(x) <span class="cf">for</span> g <span class="kw">in</span> f])</span>
+<span id="cb34-28"><a href="#cb34-28" aria-hidden="true" tabindex="-1"></a>            y, count <span class="op">=</span> fluid(x, f, order)</span>
+<span id="cb34-29"><a href="#cb34-29" aria-hidden="true" tabindex="-1"></a>            c.append([cost(optimise(x, f, order, <span class="dv">1</span>), f), cost(y, f),</span>
+<span id="cb34-30"><a href="#cb34-30" aria-hidden="true" tabindex="-1"></a>                      cost(optimise(x, f, order), f), count <span class="op">/</span> <span class="bu">len</span>(f)])</span>
+<span id="cb34-31"><a href="#cb34-31" aria-hidden="true" tabindex="-1"></a>        m <span class="op">=</span> np.median(c, <span class="dv">0</span>)</span>
+<span id="cb34-32"><a href="#cb34-32" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>heading<span class="sc">:5}</span><span class="ss"> rad</span><span class="sc">{</span>m[<span class="dv">0</span>]<span class="sc">:29.1f}{</span>m[<span class="dv">1</span>]<span class="sc">:10.1f}{</span>m[<span class="dv">2</span>]<span class="sc">:8.1f}</span><span class="ss">   "</span></span>
+<span id="cb34-33"><a href="#cb34-33" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"(if moved: </span><span class="sc">{</span>m[<span class="dv">3</span>]<span class="sc">:.1f}</span><span class="ss"> times per factor)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_four_poses_by_hand
+ok test_order_of_a_ring_by_hand
+ok test_derivatives_numerically
+ok test_every_order_gives_the_same_step
+ok test_marginal_is_a_block_of_the_inverse
+ok test_one_factor_at_a_time_equals_all_at_once
+ok test_perfect_measurements_give_the_truth
+96 poses, 35 loop closures, blocks in the factor
+  pose order            515
+  fewest neighbours     330
+  most neighbours      2374
+  all there could be   4560
+last pose, odometry : x 1.11 m, y 2.24 m, heading 16.8 deg
+last pose, and loops: x 0.28 m, y 0.22 m, heading 3.7 deg
+rotations for an odometry factor: 13, for a loop: 52 to 196
+cost by noise per turn   linearised once, if moved, always
+  0.003 rad                         49.8      49.8    49.8   (if moved: 1.9 times per factor)
+   0.03 rad                        181.6      47.5    47.5   (if moved: 2.7 times per factor)
+    0.1 rad                       7853.0      47.2    47.1   (if moved: 3.8 times per factor)</code></pre>
+</div>
+<p>The worst order fills seven times as many blocks as the best, for the same answer. It takes the variable with the most neighbours first, and each time ties all of them together.</p>
+<p>An odometry factor costs 13 rotations, because it touches only the newest poses. A loop closure to a pose further back must go through every column in between, so its cost grows with the length of the loop. That is the difference iSAM2 shows in <a href="#sec-graph-isam2" class="quarto-xref"><span>Section 13.6</span></a>.</p>
+<p>You can predict the last column. The expected cost is half of the rows minus the unknowns, <span class="math inline">\((393 - 288)/2 = 52.5\)</span>, and the relinearised solver is close to that at every noise. In the first column every factor is linearised once, at the dead-reckoned poses. Adding the factors one by one with Givens rotations gives exactly this result. With 0.003 rad of noise per step it loses nothing. With 0.1 rad dead reckoning is up to 90° wrong in the first of the eight runs, the derivatives belong to another map, and the cost is 7853. Compare your cost with the number you can count, and you will see it without knowing the truth.</p>
+</section>
+<section id="step-7-what-a-mature-system-does" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="step-7-what-a-mature-system-does">Step 7: what a mature system does</h3>
+<p>For the bad order, <code>by_degree</code> is already the repair in small. Finding the best order is too hard, so real libraries use fast versions of the same rule or cut the graph along small separators (<a href="#sec-graph-elimination" class="quarto-xref"><span>Section 13.4</span></a>). Order whole poses, count the fill before you factorise, and never number the variables by hand.</p>
+<p>For the old derivatives, the repair is to linearise again, but only where it matters. Most poses hardly move when a factor arrives. Keep for each pose the value at which it was linearised, and when the solution has moved away from it by more than a limit, compute the factors of that pose again:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/13-factor-graphs/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb37" data-filename="chapters/13-factor-graphs/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fluid(x, factors, order, limit<span class="op">=</span><span class="fl">0.1</span>, rounds<span class="op">=</span><span class="dv">20</span>):</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Gauss-Newton that linearises again only the factors of poses that</span></span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a><span class="co">    have moved by more than limit since they were last linearised.</span></span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns the poses and how many factors were linearised."""</span></span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>    x, rows, count <span class="op">=</span> x.copy(), [f(x) <span class="cf">for</span> f <span class="kw">in</span> factors], <span class="bu">len</span>(factors)</span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(rounds):</span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> back_substitute(eliminate(rows, order))</span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> np.array([d[k] <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(x))])</span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a>        moved <span class="op">=</span> np.<span class="bu">abs</span>(d).<span class="bu">max</span>(<span class="dv">1</span>) <span class="op">&gt;</span> limit</span>
+<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> moved.<span class="bu">any</span>():</span>
+<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a>        x[moved] <span class="op">+=</span> d[moved]</span>
+<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> m, (J, _) <span class="kw">in</span> <span class="bu">enumerate</span>(rows):</span>
+<span id="cb37-14"><a href="#cb37-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="bu">any</span>(moved[k] <span class="cf">for</span> k <span class="kw">in</span> J):</span>
+<span id="cb37-15"><a href="#cb37-15" aria-hidden="true" tabindex="-1"></a>                rows[m] <span class="op">=</span> factors[m](x)</span>
+<span id="cb37-16"><a href="#cb37-16" aria-hidden="true" tabindex="-1"></a>                count <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb37-17"><a href="#cb37-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x <span class="op">+</span> d, count</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>This is the fluid relinearisation of iSAM2 <span class="citation" data-cites="kaess2012isam2"><a href="../../references.html#ref-kaess2012isam2" role="doc-biblioref">[112]</a>, pdf pp.&nbsp;9 to 10</span>. We expected it to reach the full cost with less work, and the middle column says it does: within 0.2 % at every noise, with each factor linearised 1.9 to 3.8 times. The limit is 0.1 m and 0.1 rad. It is a promise about the size of the error you accept, so choose it from what your map is for, and check it once against the solver that relinearises everything.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-kaess2012isam2" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[112] </div><div class="csl-right-inline">M. Kaess, H. Johannsson, R. Roberts, V. Ila, J. J. Leonard, and F. Dellaert, <span>‘<span class="nocase">iSAM2</span>: Incremental smoothing and mapping using the <span>Bayes</span> tree’</span>, <em>The International Journal of Robotics Research</em>, vol. 31, no. 2, pp. 216–235, 2012, doi: <a href="https://doi.org/10.1177/0278364911430419">10.1177/0278364911430419</a>.</div>
+</div></div><p>Two things are missing. <code>fluid</code> still eliminates all variables in every round. iSAM2 also keeps the parts of the factor that did not change, which needs the tree of <a href="#sec-graph-isam2" class="quarto-xref"><span>Section 13.6</span></a>, and that is where the time is saved in a long run. And no relinearisation helps when the start is in the wrong valley or a loop closure is false. For the first see <a href="../33-certificates/index.html" class="quarto-xref"><span>Chapter 33</span></a>, for the second <a href="../14-robust-backends/index.html" class="quarto-xref"><span>Chapter 14</span></a>.</p>
+</section>
+</section>
+<section id="sec-graph-disagree" class="level2 page-columns page-full" data-number="13.10">
+<h2 data-number="13.10" class="anchored" data-anchor-id="sec-graph-disagree"><span class="header-section-number">13.10</span> When your numbers disagree</h2>
 <p>Three checks of this lab failed, and none of the failures was a bug in slamkit or GTSAM. Each time the first question was whether the two sides of the check measure the same quantity, and the smallest test answered it by printing one intermediate that the check had folded into a single number. The entries are from <code>ledger.md</code>.</p>
 <p>A reader comparison fails while every number it compares agrees. R1 failed on manhattan with measurements, keys and information matrices agreeing to 3e-18. Print the size of each container the two readers return, separately: the factor counts matched and the vertex counts did not, 0 against 3500. GTSAM’s reader composes vertices from the odometry when a file has none <span class="citation" data-cites="gtsam42between"><a href="../../references.html#ref-gtsam42between" role="doc-biblioref">[52]</a>, dataset.cpp lines 536 to 541</span>, so the expectation was wrong. The fix is a check of what the library does (R1b: its vertices equal <code>graph.odometry_chain</code> within 0), not a change to either reader.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-gtsam42between" class="csl-entry" role="listitem">
@@ -1645,14 +2203,14 @@ Table&nbsp;13.4: Checks of the chapter 13 lab. The outcome column is that of the
 <p>An estimate that should improve gets worse. On seed 0 the online iSAM2 error exceeds dead reckoning (<a href="#tbl-graph-fixedlag" class="quarto-xref">Table&nbsp;<span>13.3</span></a>). Rerun the measurement on other draws before looking for a bug: the same code beats dead reckoning on 20 of 20 other seeds. Then explain the one draw with the quantity the method acts on, here the dead-reckoned error at both ends of each loop closure.</p>
 <p>A sentence in the text can fail like a check. The first draft said a 1000-frame lag reaches most loop closures; counting the spans of graph B’s closures showed that most are longer (<a href="#sec-graph-fixedlag" class="quarto-xref"><span>Section 13.7</span></a>), and the text was corrected before the full run.</p>
 </section>
-<section id="sec-graph-stops" class="level2 page-columns page-full" data-number="13.10">
-<h2 data-number="13.10" class="anchored" data-anchor-id="sec-graph-stops"><span class="header-section-number">13.10</span> Where this stops</h2>
+<section id="sec-graph-stops" class="level2 page-columns page-full" data-number="13.11">
+<h2 data-number="13.11" class="anchored" data-anchor-id="sec-graph-stops"><span class="header-section-number">13.11</span> Where this stops</h2>
 <p>Every factor in this chapter is correct. The odometry and loop closures are drawn from the noise their information matrices claim, so least squares is the right cost and the optimum is the right answer. The first assumption to break on real data is that every loop closure is true: one false closure folds the KITTI 00 trajectory (<a href="../05-batch-estimation/index.html" class="quarto-xref"><span>Chapter 5</span></a>), and <a href="../14-robust-backends/index.html" class="quarto-xref"><span>Chapter 14</span></a> injects them at known rates into the same graphs and measures which back ends survive. The second is that a local solve from the given start finds the global optimum; B2 checked it against SE-Sync’s published optimum for two graphs, and <a href="../33-certificates/index.html" class="quarto-xref"><span>Chapter 33</span></a> builds the certificate. The closest source read for this chapter is Dellaert and Kaess’s monograph, which explains elimination, ordering and fixed-lag smoothing on small examples and cites Agarwal and Olson for the ordering comparison on SLAM problems <span class="citation" data-cites="dellaert2017factor"><a href="../../references.html#ref-dellaert2017factor" role="doc-biblioref">[57]</a>, pdf pp.&nbsp;66, 75 to 76</span>. This chapter counts the fill of six orders on real graphs and checks the count against the factor SuperLU produces, checks a Schur complement against the dense inverse, and measures what a 100- and a 1000-frame lag lose on KITTI 00.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-dellaert2017factor" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[57] </div><div class="csl-right-inline">F. Dellaert and M. Kaess, <span>‘Factor graphs for robot perception’</span>, <em>Foundations and Trends in Robotics</em>, vol. 6, no. 1–2, pp. 1–139, 2017, doi: <a href="https://doi.org/10.1561/2300000043">10.1561/2300000043</a>.</div>
 </div></div></section>
-<section id="exercises" class="level2" data-number="13.11">
-<h2 data-number="13.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">13.11</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="13.12">
+<h2 data-number="13.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">13.12</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything: on intel, will the reverse pose order (newest pose first) fill more or less than pose order? Count it with <code>graph.eliminate</code></li>
 <li>Write the factor graph of a planar robot that measures range and bearing to three landmarks from four poses. Which order eliminates the landmarks with no fill, and what graph is left on the poses? Compare with <a href="#eq-graph-schur" class="quarto-xref">Equation&nbsp;<span>13.7</span></a></li>

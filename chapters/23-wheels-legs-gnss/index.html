@@ -775,9 +775,10 @@ window.Quarto = {
   <li><a href="#sec-wlg-coloured" id="toc-sec-wlg-coloured" class="nav-link" data-scroll-target="#sec-wlg-coloured"><span class="header-section-number">23.10</span> Fixes that err together</a></li>
   <li><a href="#sec-wlg-tight" id="toc-sec-wlg-tight" class="nav-link" data-scroll-target="#sec-wlg-tight"><span class="header-section-number">23.11</span> Loose and tight coupling</a></li>
   <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">23.12</span> Lab</a></li>
-  <li><a href="#sec-wlg-disagree" id="toc-sec-wlg-disagree" class="nav-link" data-scroll-target="#sec-wlg-disagree"><span class="header-section-number">23.13</span> When your numbers disagree</a></li>
-  <li><a href="#sec-wlg-stops" id="toc-sec-wlg-stops" class="nav-link" data-scroll-target="#sec-wlg-stops"><span class="header-section-number">23.14</span> Where this stops</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">23.15</span> Exercises</a></li>
+  <li><a href="#sec-wlg-write" id="toc-sec-wlg-write" class="nav-link" data-scroll-target="#sec-wlg-write"><span class="header-section-number">23.13</span> Write it yourself</a></li>
+  <li><a href="#sec-wlg-disagree" id="toc-sec-wlg-disagree" class="nav-link" data-scroll-target="#sec-wlg-disagree"><span class="header-section-number">23.14</span> When your numbers disagree</a></li>
+  <li><a href="#sec-wlg-stops" id="toc-sec-wlg-stops" class="nav-link" data-scroll-target="#sec-wlg-stops"><span class="header-section-number">23.15</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">23.16</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/23-wheels-legs-gnss/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/23-wheels-legs-gnss/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -897,9 +898,7 @@ x = 0.979974 \cos 0.0125 = 0.979898 \text{ m}, \qquad y = 0.979974 \sin 0.0125 =
 <pre><code>[0.979898 0.012249 0.025   ]
 [0.98237  0.013815 0.028125]</code></pre>
 <p>Wheels slip, and slip makes odometry wrong in a way the encoders cannot see <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf p.&nbsp;113</span>. What matters is how the error enters <a href="#eq-diff-drive" class="quarto-xref">Equation&nbsp;<span>23.1</span></a>. Borenstein and Feng separate systematic errors, which stay the same from step to step, from the rest, and name two that dominate on differential-drive robots: unequal wheel diameters and an uncertain effective wheelbase <span class="citation" data-cites="borenstein1996odometry"><a href="../../references.html#ref-borenstein1996odometry" role="doc-biblioref">[27]</a>, pdf p.&nbsp;5</span>. The first is the case of one wheel. Suppose the right wheel reads a fraction <span class="math inline">\(\varepsilon\)</span> long, because its radius is wrong, its tyre is softer, or it spins a little on every step. Each heading increment is then too large by <span class="math inline">\(\varepsilon s_R / b\)</span>, and the heading error after <span class="math inline">\(K\)</span> steps is</p>
-<div class="no-row-height column-margin column-container"><div id="ref-borenstein1996odometry" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[27] </div><div class="csl-right-inline">J. Borenstein and L. Feng, <span>‘Measurement and correction of systematic odometry errors in mobile robots’</span>, <em>IEEE Transactions on Robotics and Automation</em>, vol. 12, no. 6, pp. 869–880, 1996, Available: <a href="http://www-personal.umich.edu/~johannb/Papers/paper58.pdf">http://www-personal.umich.edu/~johannb/Papers/paper58.pdf</a></div>
-</div></div><p><span id="eq-slip-unequal"><span class="math display">\[
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-slip-unequal"><span class="math display">\[
 \delta\theta_K = \frac{\varepsilon}{b} \sum_{k&lt;K} s_{R,k} .
 \tag{23.2}\]</span></span></p>
 <p>It grows with distance driven, whatever the path. With <span class="math inline">\(b\)</span> = 1.6 m and <span class="math inline">\(\varepsilon\)</span> = 0.5 %, that is 17.9° of heading for every 100 m. A heading error turns every later step, so the position error grows faster than linearly until the heading error passes a few tens of degrees.</p>
@@ -1207,13 +1206,6 @@ Table&nbsp;23.1: RMS 3D position error, measured over 200 runs and predicted on 
 </figcaption>
 <div aria-describedby="tbl-results-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
-<colgroup>
-<col style="width: 20%">
-<col style="width: 20%">
-<col style="width: 20%">
-<col style="width: 20%">
-<col style="width: 20%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>quantity</th>
@@ -1227,51 +1219,51 @@ Table&nbsp;23.1: RMS 3D position error, measured over 200 runs and predicted on 
 <tr class="odd">
 <td>dead reckoning, last frame</td>
 <td>T</td>
-<td><p>2.33</p></td>
-<td><p>2.33</p></td>
-<td><p>1.00</p></td>
+<td>2.33</td>
+<td>2.33</td>
+<td>1.00</td>
 </tr>
 <tr class="even">
 <td>dead reckoning, last frame</td>
 <td>H</td>
-<td><p>15.23</p></td>
-<td><p>16.13</p></td>
-<td><p>0.94</p></td>
+<td>15.23</td>
+<td>16.13</td>
+<td>0.94</td>
 </tr>
 <tr class="odd">
 <td>fused, steady state</td>
 <td>T</td>
-<td><p>0.313</p></td>
-<td><p>0.308</p></td>
-<td><p>1.02</p></td>
+<td>0.313</td>
+<td>0.308</td>
+<td>1.02</td>
 </tr>
 <tr class="even">
 <td>fused, steady state</td>
 <td>H</td>
-<td><p>0.356</p></td>
-<td><p>0.358</p></td>
-<td><p>1.00</p></td>
+<td>0.356</td>
+<td>0.358</td>
+<td>1.00</td>
 </tr>
 <tr class="odd">
 <td>real time, end of outage</td>
 <td>T</td>
-<td><p>0.96</p></td>
-<td><p>0.89</p></td>
-<td><p>1.08</p></td>
+<td>0.96</td>
+<td>0.89</td>
+<td>1.08</td>
 </tr>
 <tr class="even">
 <td>smoother, middle of outage</td>
 <td>T</td>
-<td><p>0.55</p></td>
-<td><p>0.49</p></td>
-<td><p>1.11</p></td>
+<td>0.55</td>
+<td>0.49</td>
+<td>1.11</td>
 </tr>
 <tr class="odd">
 <td>real time, end of outage</td>
 <td>H</td>
-<td><p>3.19</p></td>
-<td><p>3.03</p></td>
-<td><p>1.05</p></td>
+<td>3.19</td>
+<td>3.03</td>
+<td>1.05</td>
 </tr>
 </tbody>
 </table>
@@ -1468,45 +1460,45 @@ Table&nbsp;23.2: The same fused chain with fixes of 1 m whose errors are indepen
 <tbody>
 <tr class="odd">
 <td>RMS error (m)</td>
-<td style="text-align: right;"><p>0.31</p></td>
-<td style="text-align: right;"><p>1.29</p></td>
-<td style="text-align: right;"><p>0.85</p></td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">1.29</td>
+<td style="text-align: right;">0.85</td>
 </tr>
 <tr class="even">
 <td>predicted by <a href="#eq-rw-smooth" class="quarto-xref">Equation&nbsp;<span>23.10</span></a> or <a href="#eq-coloured-smooth" class="quarto-xref">Equation&nbsp;<span>23.16</span></a> (m)</td>
-<td style="text-align: right;"><p>0.31</p></td>
-<td style="text-align: right;"><p>1.29</p></td>
-<td style="text-align: right;"><p>0.85</p></td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">1.29</td>
+<td style="text-align: right;">0.85</td>
 </tr>
 <tr class="odd">
 <td>reported by the graph (m)</td>
-<td style="text-align: right;"><p>0.31</p></td>
-<td style="text-align: right;"><p>0.31</p></td>
-<td style="text-align: right;"><p>0.86</p></td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">0.86</td>
 </tr>
 <tr class="even">
 <td>true variance over reported</td>
-<td style="text-align: right;"><p>1.0</p></td>
-<td style="text-align: right;"><p>17.7</p></td>
-<td style="text-align: right;"><p>1.0</p></td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">17.7</td>
+<td style="text-align: right;">1.0</td>
 </tr>
 <tr class="odd">
 <td>standard deviation of the fix residuals (m)</td>
-<td style="text-align: right;"><p>0.98</p></td>
-<td style="text-align: right;"><p>0.50</p></td>
-<td style="text-align: right;"><p>0.92</p></td>
+<td style="text-align: right;">0.98</td>
+<td style="text-align: right;">0.50</td>
+<td style="text-align: right;">0.92</td>
 </tr>
 <tr class="even">
 <td>correlation of neighbouring fix residuals</td>
-<td style="text-align: right;"><p>-0.03</p></td>
-<td style="text-align: right;"><p>0.86</p></td>
-<td style="text-align: right;"><p>0.96</p></td>
+<td style="text-align: right;">-0.03</td>
+<td style="text-align: right;">0.86</td>
+<td style="text-align: right;">0.96</td>
 </tr>
 <tr class="odd">
 <td>twice the cost over its degrees of freedom</td>
-<td style="text-align: right;"><p>1.00</p></td>
-<td style="text-align: right;"><p>0.37</p></td>
-<td style="text-align: right;"><p>0.02</p></td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">0.37</td>
+<td style="text-align: right;">0.02</td>
 </tr>
 </tbody>
 </table>
@@ -1716,8 +1708,516 @@ Figure&nbsp;23.6: RMS error at the end of the canyon, split along the street, ac
 <p>The failure shown is M1 (<a href="#sec-wlg-m1" class="quarto-xref"><span>Section 23.9</span></a>): the closed form of <a href="#eq-rw-smooth" class="quarto-xref">Equation&nbsp;<span>23.10</span></a> against GTSAM’s marginals, off by 5.93 % because the graph does not know its absolute orientation.</p>
 <p>The reader’s lab is <code>exercise.py</code>. Write <code>gnss_factor</code> (<a href="#eq-gnss-factor" class="quarto-xref">Equation&nbsp;<span>23.7</span></a>) and <code>build_graph</code>, the odometry chain with one GNSS factor per fix and no prior, then run <code>python chapters/23-wheels-legs-gnss/exercise.py</code>. It simulates the first three runs of scenario H with the lab’s seeds, solves your graph, and prints the RMS error over the steady-state frames and at the middle of the outage beside the book’s, 0.3640 m and 1.2462 m. Agreement means within 2 mm and 5 mm. <code>--reference</code> runs slamkit’s functions through the same harness and must print “all agree”.</p>
 </section>
-<section id="sec-wlg-disagree" class="level2" data-number="23.13">
-<h2 data-number="23.13" class="anchored" data-anchor-id="sec-wlg-disagree"><span class="header-section-number">23.13</span> When your numbers disagree</h2>
+<section id="sec-wlg-write" class="level2 page-columns page-full" data-number="23.13">
+<h2 data-number="23.13" class="anchored" data-anchor-id="sec-wlg-write"><span class="header-section-number">23.13</span> Write it yourself</h2>
+<p>You calibrate the wheels of a small robot and then fuse them with GNSS fixes from an antenna that is not at the centre of the robot. The robot lives in the plane, and the solver is yours. The lab left both the calibration and the lever arm out.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 23 from scratch: calibrate a differential-drive robot, then</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="co">fuse its wheels with GNSS fixes. Run it: python scratch.py"""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.sparse <span class="im">as</span> sp</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.sparse.linalg <span class="im">import</span> spsolve</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a><span class="co"># what the robot really is, and what its software believes</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>TRUE <span class="op">=</span> np.array([<span class="fl">1.002</span>, <span class="fl">0.999</span>, <span class="fl">0.405</span>])  <span class="co"># scale right, scale left, base (m)</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>BOOK <span class="op">=</span> np.array([<span class="fl">1.0</span>, <span class="fl">1.0</span>, <span class="fl">0.40</span>])</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>SLIP <span class="op">=</span> <span class="fl">0.001</span>  <span class="co"># m per square root of a metre, random, each wheel</span></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>TAPE <span class="op">=</span> <span class="fl">0.01</span>  <span class="co"># m, reading the end position on the floor</span></span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>ARM <span class="op">=</span> np.array([<span class="fl">0.8</span>, <span class="fl">0.3</span>])  <span class="co"># antenna in the body frame, m</span></span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>FIX <span class="op">=</span> <span class="fl">0.5</span>  <span class="co"># m per axis</span></span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>GYRO <span class="op">=</span> <span class="fl">1e-4</span>  <span class="co"># rad per step</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-wheels-to-poses" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-wheels-to-poses">Step 1: wheels to poses</h3>
+<p>Write <code>steps</code>, which turns the metres of both encoders into forward motion and turn of every step, <a href="#eq-diff-drive" class="quarto-xref">Equation&nbsp;<span>23.1</span></a>, and <code>drive</code>, which chains steps into <code>(n + 1, 3)</code> poses. Keep them apart: calibration changes the first, fusion replaces the second. The test is the step of <a href="#sec-wlg-hand" class="quarto-xref"><span>Section 23.2.1</span></a>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_step_by_hand():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the step of the chapter: 1.000 m and 0.960 m, base 1.6 m</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    end <span class="op">=</span> drive(steps(np.array([[<span class="dv">1</span>, <span class="fl">0.96</span>]]), np.array([<span class="dv">1</span>, <span class="dv">1</span>, <span class="fl">1.6</span>])))[<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(end, [<span class="fl">0.979898</span>, <span class="fl">0.012249</span>, <span class="fl">0.025</span>], atol<span class="op">=</span><span class="fl">1e-6</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rot(a):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(a), np.sin(a)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.stack([np.stack([c, <span class="op">-</span>s], <span class="op">-</span><span class="dv">1</span>), np.stack([s, c], <span class="op">-</span><span class="dv">1</span>)], <span class="op">-</span><span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> steps(ticks, p):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n, 3) chord and turn of every step: forward, left (zero) and</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co">    turn, in the frame at the middle of the step. ticks (n, 2) are the</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="co">    metres that the right and the left encoder report."""</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    right, left <span class="op">=</span> ticks[:, <span class="dv">0</span>] <span class="op">*</span> p[<span class="dv">0</span>], ticks[:, <span class="dv">1</span>] <span class="op">*</span> p[<span class="dv">1</span>]</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    turn <span class="op">=</span> (right <span class="op">-</span> left) <span class="op">/</span> p[<span class="dv">2</span>]</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    chord <span class="op">=</span> (right <span class="op">+</span> left) <span class="op">/</span> <span class="dv">2</span> <span class="op">*</span> np.sinc(turn <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> np.pi))</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.c_[chord, <span class="dv">0</span> <span class="op">*</span> chord, turn]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> drive(d, start<span class="op">=</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Poses (n + 1, 3) from the steps d (n, 3)."""</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> start[<span class="dv">2</span>] <span class="op">+</span> np.r_[<span class="dv">0</span>, np.cumsum(d[:, <span class="dv">2</span>])]</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    mid <span class="op">=</span> a[:<span class="op">-</span><span class="dv">1</span>] <span class="op">+</span> d[:, <span class="dv">2</span>] <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    xy <span class="op">=</span> np.cumsum((rot(mid) <span class="op">@</span> d[:, :<span class="dv">2</span>, <span class="va">None</span>])[..., <span class="dv">0</span>], <span class="dv">0</span>)</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.c_[np.r_[[start[:<span class="dv">2</span>]], start[:<span class="dv">2</span>] <span class="op">+</span> xy], a]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The usual bug is <code>np.sinc(turn / 2)</code>. numpy’s <code>sinc</code> already contains a factor <span class="math inline">\(\pi\)</span>, so the chord is wrong, and in a step of 0.025 rad by only a quarter of a millimetre. The hand example has six digits for that reason.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-a-robot-to-calibrate" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="step-2-a-robot-to-calibrate">Step 2: a robot to calibrate</h3>
+<p>Borenstein and Feng find that unequal wheels and a wrong base dominate the systematic error <span class="citation" data-cites="borenstein1996odometry"><a href="../../references.html#ref-borenstein1996odometry" role="doc-biblioref">[27]</a>, pdf p.&nbsp;5</span>. Drive a square of 4 m to the left and to the right, five times each, and measure with a tape where the robot stopped. Our robot also drives 8 m straight. You will see why.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-borenstein1996odometry" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[27] </div><div class="csl-right-inline">J. Borenstein and L. Feng, <span>‘Measurement and correction of systematic odometry errors in mobile robots’</span>, <em>IEEE Transactions on Robotics and Automation</em>, vol. 12, no. 6, pp. 869–880, 1996, Available: <a href="http://www-personal.umich.edu/~johannb/Papers/paper58.pdf">http://www-personal.umich.edu/~johannb/Papers/paper58.pdf</a></div>
+</div></div><div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> encoders(motion, rng, noise<span class="op">=</span><span class="fl">1.0</span>):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""What the encoders report while the robot makes the true steps</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="co">    motion (n, 2): metres forward and radians."""</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    half <span class="op">=</span> motion[:, <span class="dv">1</span>] <span class="op">*</span> TRUE[<span class="dv">2</span>] <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.c_[motion[:, <span class="dv">0</span>] <span class="op">+</span> half, motion[:, <span class="dv">0</span>] <span class="op">-</span> half]</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> s <span class="op">+</span> noise <span class="op">*</span> SLIP <span class="op">*</span> np.sqrt(np.<span class="bu">abs</span>(s)) <span class="op">*</span> rng.normal(size<span class="op">=</span>s.shape)</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> s <span class="op">/</span> TRUE[:<span class="dv">2</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> square(side, sign):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Four sides, with a turn on the spot after each: sign 1 is left."""</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    line <span class="op">=</span> np.tile([<span class="fl">0.1</span>, <span class="dv">0</span>], (<span class="bu">int</span>(side <span class="op">/</span> <span class="fl">0.1</span>), <span class="dv">1</span>))</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    corner <span class="op">=</span> np.tile([<span class="dv">0</span>, sign <span class="op">*</span> np.pi <span class="op">/</span> <span class="dv">40</span>], (<span class="dv">20</span>, <span class="dv">1</span>))</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.vstack([line, corner] <span class="op">*</span> <span class="dv">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tape(rng, noise<span class="op">=</span><span class="fl">1.0</span>, signs<span class="op">=</span>(<span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>), line<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Five squares per sign and one straight line; at the end somebody</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co">    measures with a tape where the robot stands."""</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    runs <span class="op">=</span> [square(<span class="dv">4</span>, s) <span class="cf">for</span> s <span class="kw">in</span> signs <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)]</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    runs <span class="op">+=</span> [np.tile([<span class="fl">0.1</span>, <span class="dv">0</span>], (<span class="dv">80</span>, <span class="dv">1</span>))] <span class="op">*</span> line</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> []</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> m <span class="kw">in</span> runs:</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>        end <span class="op">=</span> drive(np.insert(m, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>))[<span class="op">-</span><span class="dv">1</span>, :<span class="dv">2</span>]</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>        out.append((encoders(m, rng, noise),</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>                    end <span class="op">+</span> noise <span class="op">*</span> rng.normal(<span class="dv">0</span>, TAPE, <span class="dv">2</span>)))</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> out</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The random slip has a variance that grows with distance. Then the result does not depend on how finely you cut the path into steps.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-three-numbers-from-eleven-parking-positions" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-three-numbers-from-eleven-parking-positions">Step 3: three numbers from eleven parking positions</h3>
+<p>Before the fit, compute how uncertain an end position is. A small slip early in a square swings all the rest of the path around, so the covariance is not round and not the same for the square and the line. Write it down by propagation, and check it against 2000 simulated runs:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_end_covariance_against_runs():</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    rng, m <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>), square(<span class="dv">4</span>, <span class="dv">1</span>)[:<span class="dv">100</span>]</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    ends <span class="op">=</span> [drive(steps(encoders(m, rng), TRUE))[<span class="op">-</span><span class="dv">1</span>, :<span class="dv">2</span>]</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">2000</span>)]</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> end_cov(encoders(m, rng, <span class="dv">0</span>), TRUE) <span class="op">-</span> TAPE<span class="op">**</span><span class="dv">2</span> <span class="op">*</span> np.eye(<span class="dv">2</span>)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(np.cov(np.array(ends).T), C,</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>                               atol<span class="op">=</span><span class="fl">0.1</span> <span class="op">*</span> C.<span class="bu">max</span>())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then fit both wheel scales and the base by Gauss-Newton:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_calibration_without_noise():</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    runs <span class="op">=</span> tape(np.random.default_rng(<span class="dv">0</span>), <span class="dv">0</span>)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(calibrate(runs)[<span class="dv">0</span>], TRUE, atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> end_cov(ticks, p):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Covariance (2, 2) of the end position, from the random slip of</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="co">    every step and the reading of the tape."""</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    X, d <span class="op">=</span> drive(steps(ticks, p)), np.<span class="bu">abs</span>(ticks)</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    mid <span class="op">=</span> (X[<span class="dv">1</span>:, <span class="dv">2</span>] <span class="op">+</span> X[:<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>]) <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    ahead <span class="op">=</span> np.c_[np.cos(mid), np.sin(mid)] <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a turn at this step swings all the way that is left sideways</span></span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>    rest <span class="op">=</span> X[<span class="op">-</span><span class="dv">1</span>, :<span class="dv">2</span>] <span class="op">-</span> (X[<span class="dv">1</span>:, :<span class="dv">2</span>] <span class="op">+</span> X[:<span class="op">-</span><span class="dv">1</span>, :<span class="dv">2</span>]) <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    swing <span class="op">=</span> np.c_[<span class="op">-</span>rest[:, <span class="dv">1</span>], rest[:, <span class="dv">0</span>]] <span class="op">/</span> p[<span class="dv">2</span>]</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> TAPE<span class="op">**</span><span class="dv">2</span> <span class="op">*</span> np.eye(<span class="dv">2</span>)</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> wheel, G <span class="kw">in</span> ((<span class="dv">0</span>, ahead <span class="op">+</span> swing), (<span class="dv">1</span>, ahead <span class="op">-</span> swing)):</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>        C <span class="op">+=</span> SLIP<span class="op">**</span><span class="dv">2</span> <span class="op">*</span> (G <span class="op">*</span> d[:, wheel, <span class="va">None</span>]).T <span class="op">@</span> G</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> C</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> calibrate(runs, p<span class="op">=</span>BOOK):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""runs is a list of (ticks, measured end position from the start).</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns the three parameters and their covariance."""</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    p, h <span class="op">=</span> p.copy(), <span class="fl">1e-6</span></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> [np.linalg.inv(np.linalg.cholesky(end_cov(t, p))) <span class="cf">for</span> t, _ <span class="kw">in</span> runs]</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> res(q):</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.concatenate([w <span class="op">@</span> (drive(steps(t, q))[<span class="op">-</span><span class="dv">1</span>, :<span class="dv">2</span>] <span class="op">-</span> z)</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>                               <span class="cf">for</span> w, (t, z) <span class="kw">in</span> <span class="bu">zip</span>(W, runs)])</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">10</span>):</span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>        J <span class="op">=</span> [(res(p <span class="op">+</span> h <span class="op">*</span> e) <span class="op">-</span> res(p <span class="op">-</span> h <span class="op">*</span> e)) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h) <span class="cf">for</span> e <span class="kw">in</span> np.eye(<span class="dv">3</span>)]</span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>        J <span class="op">=</span> np.array(J).T</span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> p <span class="op">-</span> np.linalg.pinv(J, rcond<span class="op">=</span><span class="fl">1e-9</span>) <span class="op">@</span> res(p)</span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> p, np.linalg.pinv(J.T <span class="op">@</span> J, rcond<span class="op">=</span><span class="fl">1e-14</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Use half a square in the test of the covariance. On a full square the way to the end and the way to the start are the same line, and we could compute <code>rest</code> from the wrong end without the test noticing. The weights <code>W</code> hardly change the estimate here. They are what makes the reported deviations true: over 100 simulated calibrations the spread of the base was 0.6 mm, and 0.6 mm is what the function reports.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-the-graph" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-the-graph">Step 4: the graph</h3>
+<p>One residual per step and one per fix. The step compares the motion between two poses, seen from the mean heading, with the wheels. The fix is <a href="#eq-gnss-factor" class="quarto-xref">Equation&nbsp;<span>23.7</span></a> with the lever arm, <span class="math inline">\(t_k + R_k l - z_k\)</span>. The rotation column of its Jacobian is no longer zero: it is the lever arm turned by 90°. Check all of it by differences:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_graph():</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    X, d <span class="op">=</span> rng.normal(size<span class="op">=</span>(<span class="dv">6</span>, <span class="dv">3</span>)), rng.normal(size<span class="op">=</span>(<span class="dv">5</span>, <span class="dv">3</span>))</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    sd, at, z <span class="op">=</span> np.full((<span class="dv">5</span>, <span class="dv">3</span>), <span class="fl">0.7</span>), np.array([<span class="dv">1</span>, <span class="dv">4</span>]), np.ones((<span class="dv">2</span>, <span class="dv">2</span>))</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> f(x):</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>        r1, r2, _ <span class="op">=</span> graph(x.reshape(<span class="dv">6</span>, <span class="dv">3</span>), d, sd, at, z, ARM)</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.r_[r1.ravel(), r2.ravel()]</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>    x, h <span class="op">=</span> X.ravel(), <span class="fl">1e-6</span></span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>    N <span class="op">=</span> [(f(x <span class="op">+</span> h <span class="op">*</span> e) <span class="op">-</span> f(x <span class="op">-</span> h <span class="op">*</span> e)) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h) <span class="cf">for</span> e <span class="kw">in</span> np.eye(<span class="dv">18</span>)]</span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> graph(X, d, sd, at, z, ARM)[<span class="dv">2</span>].toarray()</span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(J, np.array(N).T, atol<span class="op">=</span><span class="fl">1e-7</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>A Jacobian test cannot see a residual that is wrong in itself. If the lever arm has the wrong sign in both, it passes. So build one case by hand, with the antenna on the left, start badly, and ask for the truth. The second half belongs to the last step:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_fusion_without_noise():</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># start 5 m away and turned by a radian; the antenna is on the left</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> drive(np.insert(square(<span class="dv">4</span>, <span class="dv">1</span>), <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>), (<span class="dv">3</span>, <span class="dv">2</span>, <span class="dv">1</span>))</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    at, arm <span class="op">=</span> np.arange(<span class="dv">0</span>, <span class="bu">len</span>(X), <span class="dv">10</span>), np.array([<span class="dv">0</span>, <span class="fl">0.5</span>])</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> X[at, :<span class="dv">2</span>] <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> np.c_[<span class="op">-</span>np.sin(X[at, <span class="dv">2</span>]), np.cos(X[at, <span class="dv">2</span>])]</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> np.insert(square(<span class="dv">4</span>, <span class="dv">1</span>), <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>)</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> fuse(d, np.full(d.shape, <span class="fl">0.01</span>), at, z, arm, (<span class="dv">8</span>, <span class="dv">2</span>, <span class="dv">2</span>))[<span class="dv">0</span>]</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out, X, atol<span class="op">=</span><span class="fl">1e-8</span>)</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># arm and gyro bias unknown: they come out of the same data</span></span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>    out, _, s <span class="op">=</span> fuse(d <span class="op">+</span> [<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.002</span>], np.full(d.shape, <span class="fl">0.01</span>), at, z,</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>                     <span class="dv">0</span> <span class="op">*</span> arm, (<span class="dv">8</span>, <span class="dv">2</span>, <span class="dv">2</span>), free<span class="op">=</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>))</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out, X, atol<span class="op">=</span><span class="fl">1e-8</span>)</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(s, [<span class="op">*</span>arm, <span class="fl">0.002</span>], atol<span class="op">=</span><span class="fl">1e-8</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> graph(X, d, sd, at, z, arm):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Whitened residuals and Jacobian of all poses X (n, 3): the steps</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="co">    d (n - 1, 3) between them and the fixes z on the poses `at`."""</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    n, m, mid <span class="op">=</span> <span class="bu">len</span>(X), <span class="bu">len</span>(at), (X[<span class="dv">1</span>:, <span class="dv">2</span>] <span class="op">+</span> X[:<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>]) <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    RT, dX <span class="op">=</span> rot(<span class="op">-</span>mid), np.diff(X, axis<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    move <span class="op">=</span> (RT <span class="op">@</span> dX[:, :<span class="dv">2</span>, <span class="va">None</span>])[..., <span class="dv">0</span>]</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>    r1 <span class="op">=</span> (np.c_[move, dX[:, <span class="dv">2</span>]] <span class="op">-</span> d) <span class="op">/</span> sd</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.zeros((n <span class="op">-</span> <span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">6</span>))  <span class="co"># pose k, then pose k + 1</span></span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>    A[:, :<span class="dv">2</span>, :<span class="dv">2</span>], A[:, :<span class="dv">2</span>, <span class="dv">3</span>:<span class="dv">5</span>] <span class="op">=</span> <span class="op">-</span>RT, RT</span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>    A[:, :<span class="dv">2</span>, <span class="dv">2</span>] <span class="op">=</span> A[:, :<span class="dv">2</span>, <span class="dv">5</span>] <span class="op">=</span> <span class="fl">0.5</span> <span class="op">*</span> np.c_[move[:, <span class="dv">1</span>], <span class="op">-</span>move[:, <span class="dv">0</span>]]</span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a>    A[:, <span class="dv">2</span>, <span class="dv">2</span>], A[:, <span class="dv">2</span>, <span class="dv">5</span>] <span class="op">=</span> <span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span></span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a>    lever <span class="op">=</span> (rot(X[at, <span class="dv">2</span>]) <span class="op">@</span> arm[:, <span class="va">None</span>])[..., <span class="dv">0</span>]</span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a>    r2 <span class="op">=</span> (X[at, :<span class="dv">2</span>] <span class="op">+</span> lever <span class="op">-</span> z) <span class="op">/</span> FIX</span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a>    B <span class="op">=</span> np.zeros((m, <span class="dv">2</span>, <span class="dv">3</span>))</span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a>    B[:, <span class="dv">0</span>, <span class="dv">0</span>] <span class="op">=</span> B[:, <span class="dv">1</span>, <span class="dv">1</span>] <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a>    B[:, :, <span class="dv">2</span>] <span class="op">=</span> np.c_[<span class="op">-</span>lever[:, <span class="dv">1</span>], lever[:, <span class="dv">0</span>]]</span>
+<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> sp.vstack([blocks(A <span class="op">/</span> sd[:, :, <span class="va">None</span>], np.arange(n <span class="op">-</span> <span class="dv">1</span>), <span class="dv">3</span> <span class="op">*</span> n),</span>
+<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a>                   blocks(B <span class="op">/</span> FIX, at, <span class="dv">3</span> <span class="op">*</span> n)])</span>
+<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> r1, r2, J</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> blocks(A, first, width):</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Sparse matrix from the blocks A (m, a, b); block i begins in the</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="co">    column of pose first[i]."""</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    m, a, b <span class="op">=</span> A.shape</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    row <span class="op">=</span> np.arange(m <span class="op">*</span> a).reshape(m, a, <span class="dv">1</span>) <span class="op">+</span> np.zeros(b, <span class="bu">int</span>)</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    col <span class="op">=</span> <span class="dv">3</span> <span class="op">*</span> first[:, <span class="va">None</span>, <span class="va">None</span>] <span class="op">+</span> np.arange(b) <span class="op">+</span> np.zeros((a, <span class="dv">1</span>), <span class="bu">int</span>)</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>    at <span class="op">=</span> row.ravel(), col.ravel()</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> sp.csr_matrix((A.ravel(), at), (m <span class="op">*</span> a, width))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> shared(X, sd, at):</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Jacobian of the same residuals in what all of them share: the two</span></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a><span class="co">    numbers of the lever arm and the bias of the gyro, rad per step."""</span></span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    A, B <span class="op">=</span> np.zeros((<span class="op">*</span>sd.shape, <span class="dv">3</span>)), np.zeros((<span class="bu">len</span>(at), <span class="dv">2</span>, <span class="dv">3</span>))</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    A[:, <span class="dv">2</span>, <span class="dv">2</span>], B[:, :, :<span class="dv">2</span>] <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> sd[:, <span class="dv">2</span>], rot(X[at, <span class="dv">2</span>]) <span class="op">/</span> FIX</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.vstack([A.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>), B.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fuse(d, sd, at, z, arm, start, doubt<span class="op">=</span><span class="st">""</span>, free<span class="op">=</span>(), rounds<span class="op">=</span><span class="dv">20</span>):</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""All poses from the steps and the fixes. doubt names the sensors</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="co">    under a Cauchy kernel: "fixes", "wheels". free are the columns of</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a><span class="co">    `shared` to estimate too. Returns poses, residuals, (arm, bias)."""</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    X, w1, w2 <span class="op">=</span> drive(d, start), np.ones(<span class="bu">len</span>(d)), np.ones(<span class="bu">len</span>(at))</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    s, free <span class="op">=</span> np.r_[arm, <span class="fl">0.0</span>], <span class="bu">list</span>(free)</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(rounds):</span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>        r1, r2, J <span class="op">=</span> graph(X, d <span class="op">-</span> [<span class="dv">0</span>, <span class="dv">0</span>, s[<span class="dv">2</span>]], sd, at, z, s[:<span class="dv">2</span>])</span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>        J <span class="op">=</span> sp.hstack([J, shared(X, sd, at)[:, free]]).tocsr()</span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> k <span class="op">&gt;</span> <span class="dv">2</span> <span class="kw">and</span> <span class="st">"wheels"</span> <span class="kw">in</span> doubt:</span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>            w1 <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> (r1<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>) <span class="op">/</span> <span class="fl">2.8</span><span class="op">**</span><span class="dv">2</span>)</span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> k <span class="op">&gt;</span> <span class="dv">2</span> <span class="kw">and</span> <span class="st">"fixes"</span> <span class="kw">in</span> doubt:</span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>            w2 <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> (r2<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>) <span class="op">/</span> <span class="fl">2.4</span><span class="op">**</span><span class="dv">2</span>)</span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a>        W <span class="op">=</span> np.r_[np.repeat(w1, <span class="dv">3</span>), np.repeat(w2, <span class="dv">2</span>)]</span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>        g <span class="op">=</span> J.T <span class="op">@</span> (W <span class="op">*</span> np.r_[r1.ravel(), r2.ravel()])</span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> spsolve((J.T <span class="op">@</span> sp.diags(W) <span class="op">@</span> J).tocsc(), g)</span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a>        X, s[free] <span class="op">=</span> X <span class="op">-</span> e[: X.size].reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>), s[free] <span class="op">-</span> e[X.size :]</span>
+<span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X, r2, s</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>shared</code> and <code>free</code> are for the last step. Leave them out until then.</p>
+<p>There is no prior on the first pose. The fixes hold the graph (<a href="#sec-wlg-gauge" class="quarto-xref"><span>Section 23.5</span></a>), and <code>spsolve</code> warns about a singular matrix if they do not. The kernel waits three rounds, because at dead reckoning every fix looks like an outlier.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-break-it">Step 5: break it</h3>
+<p>Predict three things. What will the calibration say if it sees squares only? How large is the position error when a lever arm of 0.85 m is ignored? And if a wheel spins for 3 m, does a robust kernel on the fixes help?</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"calibration          right    left     base     sd of each"</span>)</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, kw <span class="kw">in</span> ((<span class="st">"squares only"</span>, <span class="bu">dict</span>(line<span class="op">=</span><span class="va">False</span>)),</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>                     (<span class="st">"left, and line"</span>, <span class="bu">dict</span>(signs<span class="op">=</span>(<span class="dv">1</span>,))),</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>                     (<span class="st">"both, and line"</span>, {})):</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>        p, C <span class="op">=</span> calibrate(tape(rng, <span class="op">**</span>kw))</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:14s}</span><span class="ss">"</span> <span class="op">+</span> <span class="st">"</span><span class="sc">%9.4f</span><span class="st">"</span> <span class="op">*</span> <span class="dv">3</span> <span class="op">%</span> <span class="bu">tuple</span>(p) <span class="op">+</span> <span class="st">"   "</span></span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>              <span class="op">+</span> <span class="st">"</span><span class="sc">%8.4f</span><span class="st">"</span> <span class="op">*</span> <span class="dv">3</span> <span class="op">%</span> <span class="bu">tuple</span>(np.sqrt(np.diag(C))))</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 300 m on a road that bends both ways, a step every 0.1 m</span></span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.arange(<span class="dv">3000</span>) <span class="op">*</span> <span class="fl">0.1</span></span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>    motion <span class="op">=</span> np.c_[<span class="dv">0</span> <span class="op">*</span> s <span class="op">+</span> <span class="fl">0.1</span>, <span class="fl">0.03</span> <span class="op">*</span> np.sin(s <span class="op">/</span> <span class="dv">9</span>) <span class="op">+</span> <span class="fl">0.001</span>]</span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> drive(np.insert(motion, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>))</span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>    ticks <span class="op">=</span> encoders(motion, rng)</span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, q <span class="kw">in</span> (<span class="st">"book"</span>, BOOK), (<span class="st">"calibrated"</span>, p):</span>
+<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> drive(steps(ticks, q))[<span class="op">-</span><span class="dv">1</span>] <span class="op">-</span> X[<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb34-17"><a href="#cb34-17" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"wheels, </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: end </span><span class="sc">{</span>np<span class="sc">.</span>hypot(<span class="op">*</span>e[:<span class="dv">2</span>])<span class="sc">:.1f}</span><span class="ss"> m off, "</span></span>
+<span id="cb34-18"><a href="#cb34-18" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"heading </span><span class="sc">{</span>np<span class="sc">.</span>degrees(e[<span class="dv">2</span>])<span class="sc">:.1f}</span><span class="ss"> deg"</span>)</span>
+<span id="cb34-19"><a href="#cb34-19" aria-hidden="true" tabindex="-1"></a>    at <span class="op">=</span> np.arange(<span class="dv">0</span>, <span class="dv">3001</span>, <span class="dv">10</span>)</span>
+<span id="cb34-20"><a href="#cb34-20" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> X[at, :<span class="dv">2</span>] <span class="op">+</span> (rot(X[at, <span class="dv">2</span>]) <span class="op">@</span> ARM[:, <span class="va">None</span>])[..., <span class="dv">0</span>]</span>
+<span id="cb34-21"><a href="#cb34-21" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> z <span class="op">+</span> rng.normal(<span class="dv">0</span>, FIX, z.shape)</span>
+<span id="cb34-22"><a href="#cb34-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-23"><a href="#cb34-23" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> steps(ticks, p)</span>
+<span id="cb34-24"><a href="#cb34-24" aria-hidden="true" tabindex="-1"></a>    sd <span class="op">=</span> np.tile([SLIP <span class="op">*</span> np.sqrt(<span class="fl">0.05</span>), <span class="fl">1e-4</span>, SLIP <span class="op">*</span> np.sqrt(<span class="fl">0.2</span>) <span class="op">/</span> p[<span class="dv">2</span>]],</span>
+<span id="cb34-25"><a href="#cb34-25" aria-hidden="true" tabindex="-1"></a>                 (<span class="bu">len</span>(d), <span class="dv">1</span>))</span>
+<span id="cb34-26"><a href="#cb34-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-27"><a href="#cb34-27" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> error(d, z, arm<span class="op">=</span>ARM, doubt<span class="op">=</span><span class="st">""</span>, sd<span class="op">=</span>sd, free<span class="op">=</span>()):</span>
+<span id="cb34-28"><a href="#cb34-28" aria-hidden="true" tabindex="-1"></a>        Y, r, s <span class="op">=</span> fuse(d, sd, at, z, arm, X[<span class="dv">0</span>], doubt, free)</span>
+<span id="cb34-29"><a href="#cb34-29" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> np.sqrt(((Y <span class="op">-</span> X)[:, :<span class="dv">2</span>] <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>).mean())</span>
+<span id="cb34-30"><a href="#cb34-30" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> e, np.sqrt((r<span class="op">**</span><span class="dv">2</span>).mean()), <span class="op">*</span>s[:<span class="dv">2</span>]</span>
+<span id="cb34-31"><a href="#cb34-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-32"><a href="#cb34-32" aria-hidden="true" tabindex="-1"></a>    text <span class="op">=</span> <span class="st">"lever arm </span><span class="sc">%-8s</span><span class="st"> </span><span class="sc">%.2f</span><span class="st"> m, fix residual </span><span class="sc">%.2f</span><span class="st">, arm (</span><span class="sc">%.2f</span><span class="st">, </span><span class="sc">%.2f</span><span class="st">)"</span></span>
+<span id="cb34-33"><a href="#cb34-33" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(text <span class="op">%</span> (<span class="st">"known:"</span>, <span class="op">*</span>error(d, z)))</span>
+<span id="cb34-34"><a href="#cb34-34" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(text <span class="op">%</span> (<span class="st">"ignored:"</span>, <span class="op">*</span>error(d, z, <span class="dv">0</span> <span class="op">*</span> ARM)))</span>
+<span id="cb34-35"><a href="#cb34-35" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(text <span class="op">%</span> (<span class="st">"found:"</span>, <span class="op">*</span>error(d, z, <span class="dv">0</span> <span class="op">*</span> ARM, free<span class="op">=</span>(<span class="dv">0</span>, <span class="dv">1</span>))))</span>
+<span id="cb34-36"><a href="#cb34-36" aria-hidden="true" tabindex="-1"></a>    burst, slow, slip <span class="op">=</span> z.copy(), z.copy(), ticks.copy()</span>
+<span id="cb34-37"><a href="#cb34-37" aria-hidden="true" tabindex="-1"></a>    burst[<span class="dv">140</span>:<span class="dv">160</span>, <span class="dv">0</span>] <span class="op">+=</span> <span class="dv">6</span></span>
+<span id="cb34-38"><a href="#cb34-38" aria-hidden="true" tabindex="-1"></a>    slow[<span class="dv">100</span>:<span class="dv">200</span>, <span class="dv">0</span>] <span class="op">+=</span> <span class="dv">6</span> <span class="op">*</span> np.sin(np.arange(<span class="dv">100</span>) <span class="op">*</span> np.pi <span class="op">/</span> <span class="dv">100</span>)</span>
+<span id="cb34-39"><a href="#cb34-39" aria-hidden="true" tabindex="-1"></a>    slip[<span class="dv">1500</span>:<span class="dv">1530</span>, <span class="dv">0</span>] <span class="op">*=</span> <span class="fl">1.3</span></span>
+<span id="cb34-40"><a href="#cb34-40" aria-hidden="true" tabindex="-1"></a>    doubts <span class="op">=</span> <span class="st">"nobody"</span>, <span class="st">"fixes"</span>, <span class="st">"wheels"</span>, <span class="st">"fixes and wheels"</span></span>
+<span id="cb34-41"><a href="#cb34-41" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"rms error in m; doubt:"</span> <span class="op">+</span> <span class="st">"</span><span class="sc">%9s</span><span class="st">"</span> <span class="op">*</span> <span class="dv">5</span></span>
+<span id="cb34-42"><a href="#cb34-42" aria-hidden="true" tabindex="-1"></a>          <span class="op">%</span> (<span class="op">*</span>doubts[:<span class="dv">3</span>], <span class="st">"both"</span>, <span class="st">"gyro"</span>))</span>
+<span id="cb34-43"><a href="#cb34-43" aria-hidden="true" tabindex="-1"></a>    turn <span class="op">=</span> motion[:, <span class="dv">1</span>] <span class="op">+</span> <span class="fl">0.001</span> <span class="op">+</span> rng.normal(<span class="dv">0</span>, GYRO, <span class="bu">len</span>(d))</span>
+<span id="cb34-44"><a href="#cb34-44" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, a, b <span class="kw">in</span> ((<span class="st">"no fault"</span>, d, z), (<span class="st">"20 fixes 6 m off"</span>, d, burst),</span>
+<span id="cb34-45"><a href="#cb34-45" aria-hidden="true" tabindex="-1"></a>                       (<span class="st">"slow bias to 6 m"</span>, d, slow),</span>
+<span id="cb34-46"><a href="#cb34-46" aria-hidden="true" tabindex="-1"></a>                       (<span class="st">"wheel spins for 3 m"</span>, steps(slip, p), z)):</span>
+<span id="cb34-47"><a href="#cb34-47" aria-hidden="true" tabindex="-1"></a>        e <span class="op">=</span> [error(a, b, ARM, x)[<span class="dv">0</span>] <span class="cf">for</span> x <span class="kw">in</span> doubts]</span>
+<span id="cb34-48"><a href="#cb34-48" aria-hidden="true" tabindex="-1"></a>        a, better, _ <span class="op">=</span> with_gyro(a, sd, turn)</span>
+<span id="cb34-49"><a href="#cb34-49" aria-hidden="true" tabindex="-1"></a>        e.append(error(a, b, ARM, <span class="st">"fixes"</span>, better, (<span class="dv">2</span>,))[<span class="dv">0</span>])</span>
+<span id="cb34-50"><a href="#cb34-50" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:22s}</span><span class="ss">"</span> <span class="op">+</span> <span class="st">"</span><span class="sc">%9.2f</span><span class="st">"</span> <span class="op">*</span> <span class="dv">5</span> <span class="op">%</span> <span class="bu">tuple</span>(e))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_step_by_hand
+ok test_calibration_without_noise
+ok test_end_covariance_against_runs
+ok test_graph
+ok test_fusion_without_noise
+ok test_gyro_finds_the_slip
+calibration          right    left     base     sd of each
+squares only    -0.0296  -0.0295  -0.0119     0.2762  0.2754  0.1115
+left, and line   1.0009   0.9980   0.4041     0.0014  0.0013  0.0018
+both, and line   1.0022   0.9991   0.4048     0.0013  0.0013  0.0006
+wheels, book: end 28.8 m off, heading -123.8 deg
+wheels, calibrated: end 1.5 m off, heading 6.6 deg
+lever arm known:   0.11 m, fix residual 0.93, arm (0.80, 0.30)
+lever arm ignored: 0.17 m, fix residual 1.46, arm (0.00, 0.00)
+lever arm found:   0.11 m, fix residual 0.93, arm (0.84, 0.27)
+rms error in m; doubt:   nobody    fixes   wheels     both     gyro
+no fault                   0.11     0.11     0.11     0.11     0.04
+20 fixes 6 m off           0.64     0.11     0.64     0.11     0.03
+slow bias to 6 m           1.89     0.88     1.91     0.89     0.28
+wheel spins for 3 m        1.81    17.69     0.49     7.74     0.04</code></pre>
+</div>
+<p>With squares only, the answer is a robot that does not move: three numbers near zero. It is a perfect solution. A robot with wheels of size zero also ends every square where it started, and so does one of any other size. A closed path says nothing about scale, and the deviations of 0.28 are the only sign. One straight line repairs it. With left squares alone the base is known three times less well, because unequal wheels and a wrong base then bend the path in the same way.</p>
+<p>The wheels of the book differ from the real ones by 0.3 %. By <a href="#eq-slip-unequal" class="quarto-xref">Equation&nbsp;<span>23.2</span></a> that is <span class="math inline">\(0.003 \times 300 / 0.4 = 2.25\)</span> rad or 129° after 300 m, and the wrong base takes back 5° of it on this road. The run has 124°, and random slip alone scatters by 3°.</p>
+<p>The ignored lever arm costs 0.17 m and not 0.85, because this road bends. The error turns with the robot, the solution averages over many headings, and most of it ends in the residuals of the fixes, which rise from 0.93 to 1.46. Take the bends away, with zeros in <code>motion</code>, and it is the other way round: the position is 0.86 m off, and the residual is the same as with the right arm. So look for a lever arm on a road with turns, by averaging the fix residuals in the body frame. In our run that average was (0.72, 0.33) m for a true arm of (0.8, 0.3).</p>
+<p>The last table is the reason to know your sensors. Doubt on the fixes removes a burst of 20 bad ones completely, and removes only half of the harm of a bias that comes and goes slowly, because the path can follow it (<a href="#sec-wlg-coloured" class="quarto-xref"><span>Section 23.10</span></a>). When the wheel spins, the heading is wrong by about 120° from one moment to the next, all later fixes disagree with it, and the kernel throws away the fixes: 18 m, ten times worse than no kernel. Put the doubt on the wheels, which are the ones that lie, and it is 0.5 m. It was 27 m in one of four further runs with other noise. Doubt on both is no safe choice either. Here it gave 7.7 m, and 0.3 to 0.5 m in those four: two groups of measurements contradict each other, and the start decides which one wins. A gyroscope would decide it with evidence.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>The squares had too little motion, and the straight line has repaired that. The deviations are what a program should check: refuse a calibration that is not known to 1 %.</p>
+<p>An unknown lever arm is best treated as an unknown. All fixes share its two numbers, so they are two more columns of the Jacobian. <code>shared</code> has them, and a third one for the bias of a gyro. The second half of <code>test_fusion_without_noise</code> starts with no lever arm and has to find it. With noise <code>main()</code> finds (0.84, 0.27) m, and the position is as good as with the true arm. On a straight road these columns would depend on the others, so keep the result from a road with bends.</p>
+<p>A wheel that spins is found by comparing it with a sensor that cannot spin, before the graph sees it. Over one step the gyro is good to 0.1 mrad and the wheels to about one. Whatever differs by more than four deviations has slipped:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb37" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_gyro_finds_the_slip():</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> np.insert(square(<span class="dv">4</span>, <span class="dv">1</span>), <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>) <span class="op">+</span> [<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.01</span>]</span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>    bad, sd <span class="op">=</span> m.copy(), np.full(m.shape, <span class="fl">0.01</span>)</span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>    bad[<span class="dv">50</span>:<span class="dv">53</span>, <span class="dv">2</span>] <span class="op">+=</span> <span class="fl">0.2</span></span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>    d, sd, slipped <span class="op">=</span> with_gyro(bad, sd, m[:, <span class="dv">2</span>] <span class="op">+</span> <span class="fl">0.03</span>)</span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_array_equal(np.flatnonzero(slipped), [<span class="dv">50</span>, <span class="dv">51</span>, <span class="dv">52</span>])</span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(d, m, atol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># two readings of one angle: the weights add</span></span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(sd[<span class="dv">0</span>, <span class="dv">2</span>] <span class="op">**</span> <span class="op">-</span><span class="dv">2</span>, <span class="fl">0.01</span><span class="op">**-</span><span class="dv">2</span> <span class="op">+</span> GYRO<span class="op">**-</span><span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/23-wheels-legs-gnss/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb38" data-filename="chapters/23-wheels-legs-gnss/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> with_gyro(d, sd, turn):</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Check the turn of the wheels against a gyro before it is used.</span></span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a><span class="co">    turn (n,) are the turns of the gyro, with an unknown constant bias.</span></span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns better steps, their deviations, and which steps slipped."""</span></span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>    d, sd, turn <span class="op">=</span> d.copy(), sd.copy(), turn <span class="op">-</span> np.median(turn <span class="op">-</span> d[:, <span class="dv">2</span>])</span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>    slipped <span class="op">=</span> np.<span class="bu">abs</span>(turn <span class="op">-</span> d[:, <span class="dv">2</span>]) <span class="op">&gt;</span> <span class="dv">4</span> <span class="op">*</span> np.hypot(sd[:, <span class="dv">2</span>], GYRO)</span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.where(slipped, <span class="dv">0</span>, GYRO<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> (GYRO<span class="op">**</span><span class="dv">2</span> <span class="op">+</span> sd[:, <span class="dv">2</span>] <span class="op">**</span> <span class="dv">2</span>))</span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>    d[:, <span class="dv">2</span>] <span class="op">=</span> (<span class="dv">1</span> <span class="op">-</span> w) <span class="op">*</span> turn <span class="op">+</span> w <span class="op">*</span> d[:, <span class="dv">2</span>]</span>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>    sd[:, <span class="dv">2</span>] <span class="op">=</span> GYRO <span class="op">*</span> np.sqrt(<span class="dv">1</span> <span class="op">-</span> w)</span>
+<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a>    sd[slipped, <span class="dv">0</span>] <span class="op">=</span> <span class="fl">0.1</span>  <span class="co"># the way is unknown too, up to a whole step</span></span>
+<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> d, sd, slipped</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>the median gives a first bias, because most steps do not slip. It is good enough to find the slips and not to steer by. When we stopped there, the row without a fault became worse, 0.25 m in place of 0.11. With the bias as an unknown of the graph it is 0.04 m</li>
+<li>where a wheel slipped, the way is as uncertain as the turn. That step gets a deviation of 0.1 m, its whole length</li>
+</ul>
+</div>
+</div>
+</div>
+<p>The column “gyro” also keeps the doubt on the fixes. The spinning wheel now costs nothing, 0.04 m, because the heading stays right and the kernel has no reason to throw away a good fix. The slow bias of the fixes falls from 0.88 to 0.28 m and stays the largest error in the column. No check on the wheels can remove it. It needs its own state in the graph, with a correlation time as in <a href="#sec-wlg-coloured" class="quarto-xref"><span>Section 23.10</span></a>, or a second kind of position.</p>
+</section>
+</section>
+<section id="sec-wlg-disagree" class="level2" data-number="23.14">
+<h2 data-number="23.14" class="anchored" data-anchor-id="sec-wlg-disagree"><span class="header-section-number">23.14</span> When your numbers disagree</h2>
 <p>Every disagreement in this lab was between a number from the graph and a number from paper. The question that separated the causes was the same each time: what does the paper model hold fixed that the graph has to estimate, or the other way round? Change that one thing in the graph, leave everything else as it was, and see whether the gap closes.</p>
 <p>A covariance from the graph is a few per cent larger than the closed form. M1’s GTSAM marginals were 1.059 times <a href="#eq-rw-smooth" class="quarto-xref">Equation&nbsp;<span>23.10</span></a> at a fix node and 1.149 times at the middle of the outage. Two causes fit: a bug in one of the two computations, or a quantity the closed form treats as known. Changing the odometry’s small rotation sigma barely moved the ratio; changing the path from KITTI 00 to a straight line did, and a bug would not care about the path. Pinning the orientation of the first pose brought the ratio to 1.018, so the cause is the orientation of the whole trajectory, which the closed form assumes and the graph infers from 1 m fixes (<a href="#sec-wlg-m1" class="quarto-xref"><span>Section 23.9</span></a>). The fix is in the comparison, not in the graph: pin what the closed form assumes, or derive a closed form that carries it. M1r does the first, on nodes and noise the failure had not touched. Before writing a tight bound on a comparison between a model and a solver, list what the model takes as known.</p>
 <p>A check fails on the smoke frames and passes on the full run. O1’s smoother at the middle of the outage failed its 15 % bound on frames 0 to 2999 and passed on all frames with a ratio of 1.11. Before reading the pass as a fix, ask whether the cause scales with the amount of data. Here it does: a longer trajectory has more fixes and longer lever arms, so its orientation is better determined and the same excess shrinks under the bound. The test is to compute the graph’s own marginal ratio, as in M1, on both subsets; if it follows the failure, the full-run pass is the same error at a smaller size, which is why <code>ledger.md</code> keeps O1 open.</p>
@@ -1731,14 +2231,14 @@ Figure&nbsp;23.6: RMS error at the end of the canyon, split along the street, ac
 <li>fix residuals that change with heading: an antenna offset the factor does not model (<a href="#sec-wlg-factor" class="quarto-xref"><span>Section 23.4.1</span></a>). Plot the fix residuals against heading; a lever arm <span class="math inline">\(l\)</span> makes a sinusoid of amplitude <span class="math inline">\(\lVert l \rVert\)</span> in the horizontal</li>
 </ul>
 </section>
-<section id="sec-wlg-stops" class="level2 page-columns page-full" data-number="23.14">
-<h2 data-number="23.14" class="anchored" data-anchor-id="sec-wlg-stops"><span class="header-section-number">23.14</span> Where this stops</h2>
+<section id="sec-wlg-stops" class="level2 page-columns page-full" data-number="23.15">
+<h2 data-number="23.15" class="anchored" data-anchor-id="sec-wlg-stops"><span class="header-section-number">23.15</span> Where this stops</h2>
 <p>The assumption that breaks first is that a fix is the truth plus white noise. In a street with tall buildings, where the outages also happen, multipath makes the fix error biased and correlated over seconds (<a href="#sec-wlg-gnss" class="quarto-xref"><span>Section 23.4</span></a>). The smoother averages about 158 frames of fixes, which divides white noise and leaves a bias that persists over that window untouched. <a href="#sec-wlg-coloured" class="quarto-xref"><span>Section 23.10</span></a> puts a number on it for one axis and a correlation time I chose; no real receiver’s noise is measured in this chapter. GVINS reports such a bias in its own real-world results and attributes it to orbit error, atmospheric modelling and multipath <span class="citation" data-cites="cao2022gvins"><a href="../../references.html#ref-cao2022gvins" role="doc-biblioref">[40]</a>, pdf p.&nbsp;13</span>. The robust kernels of <a href="../05-batch-estimation/index.html#sec-robust" class="quarto-xref"><span>Section 5.8</span></a> down-weight a fix that disagrees with the odometry, which helps against one bad fix but not against a slowly varying bias; that needs a bias state in the graph, which exercise 8 asks for. The closest source read for this chapter is GVINS, which fuses raw pseudoranges with vision and an IMU and scores its errors against RTK on real data <span class="citation" data-cites="cao2022gvins"><a href="../../references.html#ref-cao2022gvins" role="doc-biblioref">[40]</a>, pdf p.&nbsp;12</span>. This chapter solves a simpler problem, odometry and fixes with known noise, and predicts each error on paper before measuring it, including the one place where the prediction is wrong and why (M1).</p>
 <div class="no-row-height column-margin column-container"><div id="ref-cao2022gvins" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[40] </div><div class="csl-right-inline">S. Cao, X. Lu, and S. Shen, <span>‘<span>GVINS</span>: Tightly coupled <span>GNSS</span>-visual-inertial fusion for smooth and consistent state estimation’</span>, <em>IEEE Transactions on Robotics</em>, vol. 38, no. 4, pp. 2004–2021, 2022, Available: <a href="https://arxiv.org/abs/2103.07899">https://arxiv.org/abs/2103.07899</a></div>
 </div></div></section>
-<section id="exercises" class="level2" data-number="23.15">
-<h2 data-number="23.15" class="anchored" data-anchor-id="exercises"><span class="header-section-number">23.15</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="23.16">
+<h2 data-number="23.16" class="anchored" data-anchor-id="exercises"><span class="header-section-number">23.16</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything, use the continuous limit <span class="math inline">\(a_1 = \sqrt{q\,r N}\)</span> to predict the steady-state smoother error of scenario T with fixes every 50 frames instead of 10, and with fixes of 3 m instead of 1 m. Then change <code>EVERY</code> or <code>SIG_G</code> in <code>exercise.py</code> and measure</li>
 <li>A robot’s track width is set 1 % too large in its odometry. Which of <a href="#eq-slip-unequal" class="quarto-xref">Equation&nbsp;<span>23.2</span></a> and <a href="#eq-slip-equal" class="quarto-xref">Equation&nbsp;<span>23.3</span></a> does that error resemble? Predict the heading error at the end of KITTI 00 and check it with <code>diff_drive</code></li>

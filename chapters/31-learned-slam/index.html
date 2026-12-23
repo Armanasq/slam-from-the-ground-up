@@ -767,10 +767,11 @@ window.Quarto = {
   <li><a href="#sec-learned-dust3r" id="toc-sec-learned-dust3r" class="nav-link" data-scroll-target="#sec-learned-dust3r"><span class="header-section-number">31.6</span> Pointmaps: DUSt3R and MASt3R</a></li>
   <li><a href="#sec-learned-splat" id="toc-sec-learned-splat" class="nav-link" data-scroll-target="#sec-learned-splat"><span class="header-section-number">31.7</span> Neural fields and Gaussian splatting inside SLAM</a></li>
   <li><a href="#sec-learned-reading" id="toc-sec-learned-reading" class="nav-link" data-scroll-target="#sec-learned-reading"><span class="header-section-number">31.8</span> Reading a learned-SLAM result</a></li>
-  <li><a href="#sec-learned-disagree" id="toc-sec-learned-disagree" class="nav-link" data-scroll-target="#sec-learned-disagree"><span class="header-section-number">31.9</span> When your numbers disagree</a></li>
-  <li><a href="#sec-learned-stops" id="toc-sec-learned-stops" class="nav-link" data-scroll-target="#sec-learned-stops"><span class="header-section-number">31.10</span> Where this stops</a></li>
-  <li><a href="#sec-learned-lab" id="toc-sec-learned-lab" class="nav-link" data-scroll-target="#sec-learned-lab"><span class="header-section-number">31.11</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">31.12</span> Exercises</a></li>
+  <li><a href="#sec-learned-write" id="toc-sec-learned-write" class="nav-link" data-scroll-target="#sec-learned-write"><span class="header-section-number">31.9</span> Write it yourself</a></li>
+  <li><a href="#sec-learned-disagree" id="toc-sec-learned-disagree" class="nav-link" data-scroll-target="#sec-learned-disagree"><span class="header-section-number">31.10</span> When your numbers disagree</a></li>
+  <li><a href="#sec-learned-stops" id="toc-sec-learned-stops" class="nav-link" data-scroll-target="#sec-learned-stops"><span class="header-section-number">31.11</span> Where this stops</a></li>
+  <li><a href="#sec-learned-lab" id="toc-sec-learned-lab" class="nav-link" data-scroll-target="#sec-learned-lab"><span class="header-section-number">31.12</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">31.13</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/31-learned-slam/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/31-learned-slam/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -1267,36 +1268,36 @@ Table&nbsp;31.3: DPVO’s ATE after Sim(3) alignment, every run, against the pap
 <tbody>
 <tr class="odd">
 <td>V2_01</td>
-<td style="text-align: right;"><p>57</p></td>
-<td><p>50, 53, 57, 62, 70</p></td>
-<td><p>57, 50, 61, 66, 52, 46, 50, 46, 60, 64</p></td>
-<td style="text-align: right;"><p>54.7</p></td>
-<td style="text-align: right;"><p>0.96</p></td>
-<td><p>reproduced</p></td>
-<td style="text-align: right;"><p>73.6</p></td>
-<td><p>not reproduced</p></td>
+<td style="text-align: right;">57</td>
+<td>50, 53, 57, 62, 70</td>
+<td>57, 50, 61, 66, 52, 46, 50, 46, 60, 64</td>
+<td style="text-align: right;">54.7</td>
+<td style="text-align: right;">0.96</td>
+<td>reproduced</td>
+<td style="text-align: right;">73.6</td>
+<td>not reproduced</td>
 </tr>
 <tr class="even">
 <td>V2_02</td>
-<td style="text-align: right;"><p>49</p></td>
-<td><p>38, 44, 49, 53, 74</p></td>
-<td><p>52, 50, 46, 46, 79</p></td>
-<td style="text-align: right;"><p>50.0</p></td>
-<td style="text-align: right;"><p>1.02</p></td>
-<td><p>reproduced</p></td>
-<td style="text-align: right;"><p>64.6</p></td>
-<td><p>not reproduced</p></td>
+<td style="text-align: right;">49</td>
+<td>38, 44, 49, 53, 74</td>
+<td>52, 50, 46, 46, 79</td>
+<td style="text-align: right;">50.0</td>
+<td style="text-align: right;">1.02</td>
+<td>reproduced</td>
+<td style="text-align: right;">64.6</td>
+<td>not reproduced</td>
 </tr>
 <tr class="odd">
 <td>V2_03</td>
-<td style="text-align: right;"><p>211</p></td>
-<td><p>151, 165, 211, 213, 226</p></td>
-<td><p>214, 208, 186, 648, 217</p></td>
-<td style="text-align: right;"><p>214.0</p></td>
-<td style="text-align: right;"><p>1.01</p></td>
-<td><p>reproduced</p></td>
-<td style="text-align: right;"><p>218.8</p></td>
-<td><p>reproduced</p></td>
+<td style="text-align: right;">211</td>
+<td>151, 165, 211, 213, 226</td>
+<td>214, 208, 186, 648, 217</td>
+<td style="text-align: right;">214.0</td>
+<td style="text-align: right;">1.01</td>
+<td>reproduced</td>
+<td style="text-align: right;">218.8</td>
+<td>reproduced</td>
 </tr>
 </tbody>
 </table>
@@ -1427,21 +1428,21 @@ Table&nbsp;31.4: DPVO on two held-out EuRoC flights, 20 fresh runs each, Sim(3) 
 <tbody>
 <tr class="odd">
 <td>MH_01</td>
-<td style="text-align: right;"><p>87</p></td>
-<td><p>63, 67, 87, 99, 105</p></td>
-<td><p>67, 55, 92, 66, 96, 121, 89, 70, 58, 73, 62, 90, 78, 38, 56, 81, 76, 104, 132, 116</p></td>
-<td style="text-align: right;"><p>77.1</p></td>
+<td style="text-align: right;">87</td>
+<td>63, 67, 87, 99, 105</td>
+<td>67, 55, 92, 66, 96, 121, 89, 70, 58, 73, 62, 90, 78, 38, 56, 81, 76, 104, 132, 116</td>
+<td style="text-align: right;">77.1</td>
 <td>55 to 121</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>MH_03</td>
-<td style="text-align: right;"><p>158</p></td>
-<td><p>146, 152, 159, 162, 177</p></td>
-<td><p>135, 163, 170, 145, 111, 140, 169, 165, 132, 125, 143, 157, 123, 158, 155, 135, 170, 151, 136, 147</p></td>
-<td style="text-align: right;"><p>146.3</p></td>
+<td style="text-align: right;">158</td>
+<td>146, 152, 159, 162, 177</td>
+<td>135, 163, 170, 145, 111, 140, 169, 165, 132, 125, 143, 157, 123, 158, 155, 135, 170, 151, 136, 147</td>
+<td style="text-align: right;">146.3</td>
 <td>123 to 170</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 </tbody>
 </table>
@@ -1478,24 +1479,24 @@ Table&nbsp;31.5: ATE in mm. The sensors differ: DPVO sees one camera, M3 and ORB
 <tbody>
 <tr class="odd">
 <td>V2_01</td>
-<td style="text-align: right;"><p>54.7</p></td>
-<td style="text-align: right;"><p>45.5</p></td>
-<td style="text-align: right;"><p>37.4</p></td>
-<td style="text-align: right;"><p>24.5</p></td>
+<td style="text-align: right;">54.7</td>
+<td style="text-align: right;">45.5</td>
+<td style="text-align: right;">37.4</td>
+<td style="text-align: right;">24.5</td>
 </tr>
 <tr class="even">
 <td>V2_02</td>
-<td style="text-align: right;"><p>50.0</p></td>
-<td style="text-align: right;"><p>50.6</p></td>
-<td style="text-align: right;"><p>13.9</p></td>
-<td style="text-align: right;"><p>13.2</p></td>
+<td style="text-align: right;">50.0</td>
+<td style="text-align: right;">50.6</td>
+<td style="text-align: right;">13.9</td>
+<td style="text-align: right;">13.2</td>
 </tr>
 <tr class="odd">
 <td>V2_03</td>
-<td style="text-align: right;"><p>214.0</p></td>
+<td style="text-align: right;">214.0</td>
 <td style="text-align: right;">(not run)</td>
-<td style="text-align: right;"><p>37.1</p></td>
-<td style="text-align: right;"><p>37.0</p></td>
+<td style="text-align: right;">37.1</td>
+<td style="text-align: right;">37.0</td>
 </tr>
 </tbody>
 </table>
@@ -1622,8 +1623,464 @@ Table&nbsp;31.6: Questions for a learned SLAM result, applied to DPVO <span clas
 </figure>
 </div>
 </section>
-<section id="sec-learned-disagree" class="level2" data-number="31.9">
-<h2 data-number="31.9" class="anchored" data-anchor-id="sec-learned-disagree"><span class="header-section-number">31.9</span> When your numbers disagree</h2>
+<section id="sec-learned-write" class="level2" data-number="31.9">
+<h2 data-number="31.9" class="anchored" data-anchor-id="sec-learned-write"><span class="header-section-number">31.9</span> Write it yourself</h2>
+<p><code>slamkit.learned</code> asks PyTorch for its derivatives. Here you write the part PyTorch does, in numpy, and then learn six range weights through a Gauss-Newton solve. We choose the noise of the ranges, so the right weights are known. Work as in <a href="../05-batch-estimation/index.html#sec-batch-write" class="quarto-xref"><span>Section 5.9</span></a>. Six beacons stand on a circle of 4 m, and every second one is six times noisier than its neighbours:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 31 from scratch: automatic differentiation, and range weights</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co">learned through a Gauss-Newton solve. Run it: python scratch.py"""</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.optimize <span class="im">import</span> minimize</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>SIGMA <span class="op">=</span> np.array([<span class="fl">0.05</span>, <span class="fl">0.3</span>] <span class="op">*</span> <span class="dv">3</span>)[:, <span class="va">None</span>]  <span class="co"># noise of the six beacons, m</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>ANGLE <span class="op">=</span> np.arange(<span class="dv">6</span>) <span class="op">*</span> np.pi <span class="op">/</span> <span class="dv">3</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>BEACONS <span class="op">=</span> <span class="dv">4</span> <span class="op">*</span> np.c_[np.cos(ANGLE), np.sin(ANGLE)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-an-array-that-remembers-where-it-came-from" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-an-array-that-remembers-where-it-came-from">Step 1: an array that remembers where it came from</h3>
+<p>Every operation returns its value and, for each input, a function that turns “gradient with respect to my output” into “gradient with respect to this input”. Going back is then a walk over the recorded operations in reverse order, which adds up what arrives at every array. First write the referee, central differences:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> slope(f, x, h<span class="op">=</span><span class="fl">1e-5</span>):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Central differences of f in every entry of x. f returns a Var."""</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    steps <span class="op">=</span> h <span class="op">*</span> np.eye(x.size).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="op">*</span>x.shape)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    rise <span class="op">=</span> [(f(x <span class="op">+</span> d) <span class="op">-</span> f(x <span class="op">-</span> d)).value.item() <span class="cf">for</span> d <span class="kw">in</span> steps]</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.reshape(rise, x.shape) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then write a class <code>Var</code> with <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>**</code>, <code>@</code> and <code>sum</code>, the functions <code>mT</code> (transpose of the last two axes), <code>exp</code> and <code>solve</code>, and <code>backward(out, seed)</code>. Leave <code>solve</code> until the others pass. Its rule follows from <span class="math inline">\(x = A^{-1} b\)</span>: if <span class="math inline">\(g\)</span> is the gradient with respect to <span class="math inline">\(x\)</span>, then <span class="math inline">\(A^{-\top} g\)</span> is the one with respect to <span class="math inline">\(b\)</span>, and <span class="math inline">\(-A^{-\top} g\, x^\top\)</span> the one with respect to <span class="math inline">\(A\)</span>.</p>
+<p>The first test has an answer you can do in your head, and it uses <code>x</code> three times on purpose. The second mixes the shapes <code>(5, 2, 2)</code>, <code>(2, 1)</code> and <code>(2,)</code>, so that numpy has to stretch all of them:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_used_twice():</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> Var([[<span class="fl">3.0</span>]])  <span class="co"># y = x / 2 + x x, so dy/dx = 1 / 2 + 2 x</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    backward(x <span class="op">/</span> <span class="dv">2</span> <span class="op">+</span> x <span class="op">*</span> x)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> x.grad <span class="op">==</span> <span class="fl">6.5</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_every_operation():</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    A, b, c <span class="op">=</span> rng.normal(size<span class="op">=</span>(<span class="dv">5</span>, <span class="dv">2</span>, <span class="dv">2</span>)), rng.random((<span class="dv">2</span>, <span class="dv">1</span>)), rng.random(<span class="dv">2</span>)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> f(<span class="op">*</span>args):</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>        A, b, c <span class="op">=</span> <span class="bu">map</span>(as_var, args)</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>        y <span class="op">=</span> solve(mT(A) <span class="op">+</span> <span class="dv">4</span> <span class="op">*</span> np.eye(<span class="dv">2</span>), b <span class="op">*</span> c <span class="op">-</span> A) <span class="op">@</span> b</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> (exp(y) <span class="op">/</span> (np.ones(<span class="dv">2</span>) <span class="op">-</span> b) <span class="op">**</span> <span class="dv">2</span> <span class="op">*</span> c).<span class="bu">sum</span>()</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> Var(A), Var(b), Var(c)</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>    backward(f(<span class="op">*</span>v))</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>        num <span class="op">=</span> slope(<span class="kw">lambda</span> x: f(<span class="op">*</span>v[:k], x, <span class="op">*</span>v[k <span class="op">+</span> <span class="dv">1</span> :]), v[k].value)</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(v[k].grad, num, rtol<span class="op">=</span><span class="fl">1e-6</span>, atol<span class="op">=</span><span class="fl">1e-7</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fit_shape(g, shape):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Undo broadcasting: sum g over the axes numpy had stretched."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> g.<span class="bu">sum</span>(<span class="bu">tuple</span>(<span class="bu">range</span>(g.ndim <span class="op">-</span> <span class="bu">len</span>(shape))))</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    axes <span class="op">=</span> <span class="bu">tuple</span>(k <span class="cf">for</span> k, n <span class="kw">in</span> <span class="bu">enumerate</span>(shape) <span class="cf">if</span> n <span class="op">==</span> <span class="dv">1</span>)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> g.<span class="bu">sum</span>(axes, keepdims<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Var:</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""An array that remembers which arrays it was computed from. back</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">    holds one function per parent: gradient here -&gt; gradient there."""</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    __array_ufunc__ <span class="op">=</span> <span class="va">None</span>  <span class="co"># let array - Var reach Var.__rsub__</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, value, parents<span class="op">=</span>(), back<span class="op">=</span>()):</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.value <span class="op">=</span> np.asarray(value, <span class="bu">float</span>)</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.parents, <span class="va">self</span>.back <span class="op">=</span> parents, back</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__add__</span>(a, b):</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>        b <span class="op">=</span> as_var(b)</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Var(a.value <span class="op">+</span> b.value, (a, b), (<span class="kw">lambda</span> g: g, <span class="kw">lambda</span> g: g))</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__mul__</span>(a, b):</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>        b <span class="op">=</span> as_var(b)</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>        back <span class="op">=</span> (<span class="kw">lambda</span> g: g <span class="op">*</span> b.value, <span class="kw">lambda</span> g: g <span class="op">*</span> a.value)</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Var(a.value <span class="op">*</span> b.value, (a, b), back)</span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__pow__</span>(a, n):</span>
+<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a>        back <span class="op">=</span> (<span class="kw">lambda</span> g: g <span class="op">*</span> n <span class="op">*</span> a.value <span class="op">**</span> (n <span class="op">-</span> <span class="dv">1</span>),)</span>
+<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Var(a.value<span class="op">**</span>n, (a,), back)</span>
+<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__matmul__</span>(a, b):</span>
+<span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>        b <span class="op">=</span> as_var(b)</span>
+<span id="cb12-26"><a href="#cb12-26" aria-hidden="true" tabindex="-1"></a>        back <span class="op">=</span> (<span class="kw">lambda</span> g: g <span class="op">@</span> mT(b.value), <span class="kw">lambda</span> g: mT(a.value) <span class="op">@</span> g)</span>
+<span id="cb12-27"><a href="#cb12-27" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Var(a.value <span class="op">@</span> b.value, (a, b), back)</span>
+<span id="cb12-28"><a href="#cb12-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-29"><a href="#cb12-29" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__sub__</span>(a, b):</span>
+<span id="cb12-30"><a href="#cb12-30" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> a <span class="op">+</span> as_var(b) <span class="op">*</span> <span class="op">-</span><span class="fl">1.0</span></span>
+<span id="cb12-31"><a href="#cb12-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-32"><a href="#cb12-32" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__rsub__</span>(a, b):</span>
+<span id="cb12-33"><a href="#cb12-33" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> as_var(b) <span class="op">-</span> a</span>
+<span id="cb12-34"><a href="#cb12-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-35"><a href="#cb12-35" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__truediv__</span>(a, b):</span>
+<span id="cb12-36"><a href="#cb12-36" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> a <span class="op">*</span> as_var(b) <span class="op">**</span> <span class="op">-</span><span class="fl">1.0</span></span>
+<span id="cb12-37"><a href="#cb12-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-38"><a href="#cb12-38" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="bu">sum</span>(a, axis<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb12-39"><a href="#cb12-39" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> a.value.<span class="bu">sum</span>(axis, keepdims<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb12-40"><a href="#cb12-40" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Var(s, (a,), (<span class="kw">lambda</span> g: g <span class="op">*</span> np.ones_like(a.value),))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> as_var(x):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x <span class="cf">if</span> <span class="bu">isinstance</span>(x, Var) <span class="cf">else</span> Var(x)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mT(a):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Transpose the last two axes of an array or a Var."""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">isinstance</span>(a, Var):</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Var(mT(a.value), (a,), (mT,))</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> a.swapaxes(<span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> exp(a):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> np.exp(a.value)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Var(e, (a,), (<span class="kw">lambda</span> g: g <span class="op">*</span> e,))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> solve(A, b):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""x = A^-1 b for (..., n, n) and (..., n, 1)."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    x, B <span class="op">=</span> np.linalg.solve(A.value, b.value), np.linalg.inv(mT(A.value))</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Var(x, (A, b), (<span class="kw">lambda</span> g: <span class="op">-</span>B <span class="op">@</span> g <span class="op">@</span> mT(x), <span class="kw">lambda</span> g: B <span class="op">@</span> g))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> backward(out, seed<span class="op">=</span><span class="fl">1.0</span>):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Put d(sum(seed * out)) / dv into v.grad for every v behind out."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    order, seen <span class="op">=</span> [], <span class="bu">set</span>()</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> visit(v):</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">id</span>(v) <span class="kw">not</span> <span class="kw">in</span> seen:</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>            seen.add(<span class="bu">id</span>(v))</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> p <span class="kw">in</span> v.parents:</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>                visit(p)</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>            order.append(v)</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>    visit(out)</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> v <span class="kw">in</span> order:</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>        v.grad <span class="op">=</span> np.zeros_like(v.value)</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>    out.grad <span class="op">=</span> out.grad <span class="op">+</span> seed</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> v <span class="kw">in</span> <span class="bu">reversed</span>(order):</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> p, back <span class="kw">in</span> <span class="bu">zip</span>(v.parents, v.back):</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>            p.grad <span class="op">=</span> p.grad <span class="op">+</span> fit_shape(back(v.grad), p.value.shape)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>p.grad = p.grad + ...</code> adds. With <code>p.grad = ...</code> the last use of an array wins, and all four tests of this file fail. An example that uses every array once does not show this bug</li>
+<li><code>order</code> holds an array only after everything it was computed from. If it is appended before its parents are visited, an array can hand its gradient on before all of it has arrived</li>
+<li><code>fit_shape</code> undoes broadcasting: a value that numpy copied five times on the way out gets the sum of five gradients back</li>
+<li>in <code>test_every_operation</code> the matrix for <code>solve</code> is not symmetric. The usual bug here is to forget the transpose, and in a Gauss-Newton solve nothing shows it, because <span class="math inline">\(J^\top W J\)</span> is symmetric</li>
+<li><code>__array_ufunc__ = None</code> is for <code>array - Var</code>. Without it numpy subtracts element by element, and you get an array of <code>Var</code> objects instead of one <code>Var</code></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-the-hand-example-through-your-solver" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-the-hand-example-through-your-solver">Step 2: the hand example, through your solver</h3>
+<p>The weighted mean of <a href="#sec-learned-hand" class="quarto-xref"><span>Section 31.2.1</span></a> is one call of <code>solve</code>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_weighted_mean_by_hand():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    y, w <span class="op">=</span> Var([[<span class="fl">1.0</span>], [<span class="fl">3.0</span>]]), Var([[<span class="fl">1.0</span>], [<span class="fl">3.0</span>]])</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> solve(w.<span class="bu">sum</span>(<span class="dv">0</span>), (w <span class="op">*</span> y).<span class="bu">sum</span>(<span class="dv">0</span>))</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    backward(x)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(x.value, [[<span class="fl">2.5</span>]])</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(w.grad, [[<span class="op">-</span><span class="fl">0.375</span>], [<span class="fl">0.125</span>]])</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(y.grad, [[<span class="fl">0.25</span>], [<span class="fl">0.75</span>]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-3-the-two-gradients-of-a-range-solve" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-the-two-gradients-of-a-range-solve">Step 3: the two gradients of a range solve</h3>
+<p>Now the problem of <a href="#sec-learned-range" class="quarto-xref"><span>Section 31.2.2</span></a>, for <code>T</code> positions at once. Write <code>gradient(x, z, w)</code>, which returns <span class="math inline">\(J^\top W r\)</span> and <span class="math inline">\(J^\top W J\)</span> with shapes <code>(T, 2, 1)</code> and <code>(T, 2, 2)</code>, and <code>positions(z, w, steps)</code>, a Gauss-Newton loop from the centre. With your own operations inside, the unrolled gradient is there for free.</p>
+<p>Then write <code>implicit</code>, <a href="#eq-learned-ift" class="quarto-xref">Equation&nbsp;<span>31.3</span></a>. It gets the solution as plain numbers. The full Hessian needs no second derivatives by hand: it is the derivative of the gradient <span class="math inline">\(g\)</span>, and <code>backward</code> can take that, one row at a time.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_two_ways_agree_with_differences():</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    num, (unrolled, ift, _), w, _ <span class="op">=</span> ways(<span class="dv">12</span>)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    top <span class="op">=</span> np.<span class="bu">abs</span>(num).<span class="bu">max</span>()</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(unrolled <span class="op">/</span> top, num <span class="op">/</span> top, atol<span class="op">=</span><span class="fl">1e-7</span>)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(ift, unrolled, rtol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    <span class="co"># twice every weight is the same problem, so along w nothing changes</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>((w <span class="op">*</span> ift).<span class="bu">sum</span>()) <span class="op">&lt;</span> <span class="fl">1e-12</span> <span class="op">*</span> top</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Doubling all the weights leaves the minimum where it is, so the gradient along <span class="math inline">\(w\)</span> itself must be zero. The last line checks that. This helper runs everything on one position:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ways(steps):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""dU/dw after K steps for one position: differences, unrolled,</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">    implicit, implicit with J' W J. Also the distance still to go."""</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    truth, z <span class="op">=</span> flight(<span class="dv">1</span>, <span class="dv">3</span>)</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> Var(np.linspace(<span class="fl">0.5</span>, <span class="fl">1.5</span>, <span class="dv">6</span>)[:, <span class="va">None</span>])</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    x, U <span class="op">=</span> upper(z, w, truth, steps)</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    backward(U)</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    num <span class="op">=</span> slope(<span class="kw">lambda</span> w: upper(z, w, truth, steps)[<span class="dv">1</span>], w.value)</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    args <span class="op">=</span> x.value, z, w.value, <span class="dv">2</span> <span class="op">*</span> (x.value <span class="op">-</span> truth)</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    grads <span class="op">=</span> [w.grad, implicit(<span class="op">*</span>args), implicit(<span class="op">*</span>args, drop<span class="op">=</span><span class="va">True</span>)]</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    left <span class="op">=</span> positions(Var(z), w, <span class="dv">20</span>).value <span class="op">-</span> x.value</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> num, grads, w.value, np.linalg.norm(left)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gradient(x, z, w):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""g = J' W r and J' W J of the ranges, for positions x (T, 1, 2),</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="co">    ranges z (T, 6, 1) and weights w (6, 1)."""</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> x <span class="op">-</span> BEACONS</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> (e<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="op">-</span><span class="dv">1</span>) <span class="op">**</span> <span class="fl">0.5</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> e <span class="op">/</span> d</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> mT(J) <span class="op">@</span> (w <span class="op">*</span> (d <span class="op">-</span> z)), mT(J) <span class="op">@</span> (w <span class="op">*</span> J)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> positions(z, w, steps):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Gauss-Newton from the centre, for all T positions at once."""</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> Var(np.zeros((<span class="bu">len</span>(z.value), <span class="dv">1</span>, <span class="dv">2</span>)))</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(steps):</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>        g, H <span class="op">=</span> gradient(x, z, w)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> x <span class="op">-</span> mT(solve(H, g))</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> implicit(x_star, z, w, dU_dx, drop<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""dU/dw at a solution, from one linearisation and no history. drop</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co">    uses J' W J for the Hessian, without the second derivatives."""</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    x, w <span class="op">=</span> Var(x_star), Var(w)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    g, H_gn <span class="op">=</span> gradient(x, Var(z), w)</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    rows <span class="op">=</span> []</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">2</span>):  <span class="co"># the full H is the derivative of g</span></span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>        backward(g, np.eye(<span class="dv">2</span>)[k][:, <span class="va">None</span>])</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>        rows.append(x.grad[:, <span class="dv">0</span>])</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> H_gn.value <span class="cf">if</span> drop <span class="cf">else</span> np.stack(rows, <span class="dv">1</span>)</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>    backward(g, <span class="op">-</span>np.linalg.solve(mT(H), mT(dU_dx)))</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> w.grad</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> upper(z, w, truth, steps<span class="op">=</span><span class="dv">8</span>):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The solution, and U, its mean squared distance from the truth."""</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> positions(as_var(z), as_var(w), steps)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x, ((x <span class="op">-</span> truth) <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>() <span class="op">*</span> (<span class="dv">1</span> <span class="op">/</span> <span class="bu">len</span>(truth))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>positions <code>(T, 1, 2)</code> minus beacons <code>(6, 2)</code> give <code>(T, 6, 2)</code>, and that divided by the distances is <span class="math inline">\(J\)</span> for all positions at once</li>
+<li><code>implicit</code> starts from a new <code>Var(x_star)</code>, which has no parents. The solver’s history is not used, which saves the memory measured in <a href="#sec-learned-cost" class="quarto-xref"><span>Section 31.2.4</span></a></li>
+<li><code>backward</code> sets the gradients to zero before it starts. <code>implicit</code> calls it three times on the same arrays, and without the reset the rows of the Hessian add up</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-learn-the-weights" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-learn-the-weights">Step 4: learn the weights</h3>
+<p>The network of this chapter is reduced to its last layer: six numbers <span class="math inline">\(s_i\)</span> with <span class="math inline">\(w_i = e^{s_i}\)</span>, which keeps every weight positive. Write the loss for <code>scipy.optimize.minimize</code>, a generator of flights, and the training call:</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> loss(s, z, truth, steps<span class="op">=</span><span class="dv">8</span>):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""U with weights exp(s), and dU/ds."""</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> Var(np.reshape(s, (<span class="dv">6</span>, <span class="dv">1</span>)))</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    U <span class="op">=</span> upper(z, exp(s), truth, steps)[<span class="dv">1</span>]</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    backward(U)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> U.value.item(), s.grad.ravel()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> flight(n, seed):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""n true positions near the centre and their noisy ranges."""</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> rng.uniform(<span class="op">-</span><span class="dv">2</span>, <span class="dv">2</span>, (n, <span class="dv">1</span>, <span class="dv">2</span>))</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> np.linalg.norm(x <span class="op">-</span> BEACONS, axis<span class="op">=-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x, z <span class="op">+</span> SIGMA <span class="op">*</span> rng.normal(size<span class="op">=</span>z.shape)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> learn(x, z, steps<span class="op">=</span><span class="dv">8</span>, kinds<span class="op">=</span>np.eye(<span class="dv">6</span>)):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Log weights that minimise U, and the root of that U. kinds (6, k):</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co">    s = kinds @ a, so that beacons can share one of k numbers."""</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> shared(a):</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>        U, g <span class="op">=</span> loss(kinds <span class="op">@</span> a, z, x, steps)</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> U, kinds.T <span class="op">@</span> g</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> np.zeros(kinds.shape[<span class="dv">1</span>])</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> minimize(shared, start, method<span class="op">=</span><span class="st">"BFGS"</span>, jac<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> kinds <span class="op">@</span> out.x, out.fun<span class="op">**</span><span class="fl">0.5</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>kinds</code> lets several beacons share one number. Leave it at the identity for now. Step 6 needs it.</p>
+</div>
+</div>
+</div>
+<p>Theory gives the target. For small errors the best weights are <span class="math inline">\(1/\sigma_i^2\)</span>, so a good beacon should weigh 36 times as much as a noisy one. Only this ratio can be learned, for the reason in the last test of step 3.</p>
+</section>
+<section id="step-5-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-break-it">Step 5: break it</h3>
+<p>Train on 5, 20, 100 and 500 positions and measure each result on 4000 new ones. Then train through a solver that takes one step only. Before you run it, guess which training set gives the smallest training error.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"steps  distance left  unrolled  implicit  with J'WJ"</span>)</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> K <span class="kw">in</span> [<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">4</span>, <span class="dv">6</span>, <span class="dv">8</span>]:</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>        num, grads, _, left <span class="op">=</span> ways(K)</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>        err <span class="op">=</span> [np.<span class="bu">abs</span>(g <span class="op">-</span> num).<span class="bu">max</span>() <span class="op">/</span> np.<span class="bu">abs</span>(num).<span class="bu">max</span>() <span class="cf">for</span> g <span class="kw">in</span> grads]</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>K<span class="sc">:5d}</span><span class="ss">  </span><span class="sc">{</span>left<span class="sc">:11.0e}</span><span class="ss"> m"</span>, <span class="op">*</span>(<span class="ss">f"</span><span class="sc">{</span>e<span class="sc">:9.0e}</span><span class="ss">"</span> <span class="cf">for</span> e <span class="kw">in</span> err))</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    truth, z <span class="op">=</span> flight(<span class="dv">4000</span>, <span class="dv">100</span>)</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> report(name, s, own<span class="op">=</span><span class="st">"   -   "</span>):</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>        ratio <span class="op">=</span> np.exp(s[::<span class="dv">2</span>].mean() <span class="op">-</span> s[<span class="dv">1</span>::<span class="dv">2</span>].mean())</span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>        new <span class="op">=</span> loss(s, z, truth)[<span class="dv">0</span>] <span class="op">**</span> <span class="fl">0.5</span></span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:21s}</span><span class="ss"> </span><span class="sc">{</span>ratio<span class="sc">:9.0f}</span><span class="ss">   </span><span class="sc">{</span>own<span class="sc">}</span><span class="ss">  </span><span class="sc">{</span>new<span class="sc">:.3f}</span><span class="ss"> m"</span>)</span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"weights             good : bad  training  4000 new positions"</span>)</span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a>    report(<span class="st">"all equal"</span>, np.zeros(<span class="dv">6</span>))</span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>    report(<span class="st">"1 / sigma^2"</span>, <span class="op">-</span><span class="dv">2</span> <span class="op">*</span> np.log(SIGMA.ravel()))</span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> n, steps <span class="kw">in</span> [(<span class="dv">5</span>, <span class="dv">8</span>), (<span class="dv">20</span>, <span class="dv">8</span>), (<span class="dv">100</span>, <span class="dv">8</span>), (<span class="dv">500</span>, <span class="dv">8</span>), (<span class="dv">500</span>, <span class="dv">1</span>)]:</span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a>        s, own <span class="op">=</span> learn(<span class="op">*</span>flight(n, <span class="dv">0</span>), steps)</span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a>        report(<span class="ss">f"</span><span class="sc">{</span>n<span class="sc">}</span><span class="ss"> positions, K = </span><span class="sc">{</span>steps<span class="sc">}</span><span class="ss">"</span>, s, <span class="ss">f"</span><span class="sc">{</span>own<span class="sc">:.3f}</span><span class="ss"> m"</span>)</span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a>    s, own <span class="op">=</span> learn(<span class="op">*</span>flight(<span class="dv">5</span>, <span class="dv">0</span>), kinds<span class="op">=</span>np.tile(np.eye(<span class="dv">2</span>), (<span class="dv">3</span>, <span class="dv">1</span>)))</span>
+<span id="cb28-21"><a href="#cb28-21" aria-hidden="true" tabindex="-1"></a>    report(<span class="st">"5, one per kind"</span>, s, <span class="ss">f"</span><span class="sc">{</span>own<span class="sc">:.3f}</span><span class="ss"> m"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/31-learned-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/31-learned-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_used_twice
+ok test_every_operation
+ok test_weighted_mean_by_hand
+ok test_two_ways_agree_with_differences
+steps  distance left  unrolled  implicit  with J'WJ
+    1        1e-01 m     2e-10     7e-01     7e-01
+    2        2e-03 m     9e-10     1e-01     9e-02
+    3        6e-05 m     1e-09     2e-03     4e-02
+    4        2e-06 m     1e-09     6e-05     4e-02
+    6        2e-09 m     7e-10     9e-08     4e-02
+    8        2e-12 m     9e-10     9e-10     4e-02
+weights             good : bad  training  4000 new positions
+all equal                     1      -     0.176 m
+1 / sigma^2                  36      -     0.059 m
+5 positions, K = 8          603   0.034 m  0.072 m
+20 positions, K = 8         985   0.054 m  0.062 m
+100 positions, K = 8         49   0.061 m  0.059 m
+500 positions, K = 8         33   0.061 m  0.059 m
+500 positions, K = 1          3   0.142 m  0.108 m
+5, one per kind              21   0.050 m  0.059 m</code></pre>
+</div>
+<p>In the upper table the unrolled gradient is right in every row, because it differentiates what the program does, finished or not. The implicit one assumes a minimum. After one step <span class="math inline">\(x\)</span> is not there yet, and the gradient is wrong by 70 %. It gets as good as the other as the distance left shrinks. The last column stops at 4 %, the term Gauss-Newton drops, and more steps do not help.</p>
+<p>In the lower table, five positions give the smallest training error and the worst weights of the four converged runs. Six free weights fit the noise of thirty ranges. With 500 positions the ratio is 33, and new positions are as accurate as with <span class="math inline">\(1/\sigma^2\)</span>. The training error cannot tell you which case you are in. New positions can.</p>
+<p>The row with <span class="math inline">\(K = 1\)</span> has enough data and a correct gradient, and the weights are still wrong. One step from the centre does not reach the minimum, so the training loss contains the error of the solver too. Set the noise to zero and the one-step error is more than three times larger with <span class="math inline">\(1/\sigma^2\)</span> than with equal weights. Training finds weights that hide the unfinished solve, and they are the wrong noise model for a solver that converges. Check the distance left before you trust learned weights.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>The overfit has a cause that can be removed: there were more free weights than the data can support. The six beacons are of two kinds, so two numbers are enough. That is <code>kinds</code>, and its gradient is one product, <span class="math inline">\(K^\top\, dU/ds\)</span> for <span class="math inline">\(s = K a\)</span>. With the same five positions the last row of the output gives a ratio of 21 instead of 603, and new positions are as accurate as with five hundred. We tried four more flights of five positions: every one improved, but on two of them the ratio came out near 7 and the error stayed near 0.07 m. Fewer numbers reduce the need for data, they do not remove it. Someone also has to know which sensors are alike. If you do not, start from the weights of the data sheet and stop training when the error on held-out flights rises.</p>
+<p>The unfinished solve needs a check, and the check is cheap. Take one more step before you use a gradient, and look at its length. In the upper table the implicit gradient has an error of <span class="math inline">\(9 \times 10^{-8}\)</span> when <span class="math inline">\(2 \times 10^{-9}\)</span> m are left. The row “500 positions, K = 8” is the repair of the last failure: same data, same gradient code, a finished solve. If you cannot afford to finish, use the unrolled gradient, which is right for the steps you did take, and then also run the solver with that number of steps in the field.</p>
+<p>Neither repair tells you that the training flights resemble the ones to come. <a href="#sec-learned-reading" class="quarto-xref"><span>Section 31.8</span></a> has the questions for that.</p>
+<p>To go on, replace <code>gradient</code> by the reprojection error of <a href="../12-bundle-adjustment/index.html" class="quarto-xref"><span>Chapter 12</span></a> and the six numbers by the output of a network. <code>Var</code> and <code>backward</code> stay as they are.</p>
+</section>
+</section>
+<section id="sec-learned-disagree" class="level2" data-number="31.10">
+<h2 data-number="31.10" class="anchored" data-anchor-id="sec-learned-disagree"><span class="header-section-number">31.10</span> When your numbers disagree</h2>
 <p>A learned system adds two layers in which a disagreement can hide, the software stack and the training distribution, to the scorer and data of chapters 02 and 35. The method stays the same: separate the causes with the cheapest test that can tell them apart, and write the rule before the test.</p>
 <p>A gradient check fails by a large factor where it should be exact (G3(a)). Before suspecting the derivative, print the size of what the error is divided by. Here the finite-difference gradient was 1.2e-26, because the upper loss was at its minimum; the test of the method is the same comparison on a loss whose gradient is not zero (P-G3, then G3r on new draws, with a bound taken from the rounding floor of the finite differences themselves).</p>
 <p>An implicit gradient is off by a few percent while the unrolled one is exact. Compare <span class="math inline">\(J^\top W J\)</span> with the autograd Hessian at the solution. A difference of the order of residual over curvature is the term Gauss-Newton drops (<a href="#eq-learned-ift" class="quarto-xref">Equation&nbsp;<span>31.3</span></a>), and it vanishes on noise-free data; a larger one is a bug in <span class="math inline">\(\partial g / \partial \theta\)</span>.</p>
@@ -1634,8 +2091,8 @@ Table&nbsp;31.6: Questions for a learned SLAM result, applied to DPVO <span clas
 <p>A reproduction is worse by roughly the same few centimetres on the accurate sequences and agrees on the inaccurate one. An offset that matters only where the errors are small points to the reference, not the method. Compare one row of the authors’ ground-truth file with the dataset’s own file before scoring anything. Here the rows were the body moved to the camera, and the course scorer had been given the body (GT1, P-GT1). Compare the stamps with every sensor’s, not only with the ground truth’s: here they were the camera’s, and a third of them sit 256 ns off the ground-truth grid in the dataset itself.</p>
 <p>A learned system fails on a new dataset. Separate “the network’s measurement fails” from “the estimator’s known weakness appears” with a quantity only one of them moves. On KITTI that quantity was rotation drift per distance, which scale drift leaves alone (K2). State what the quantity cannot see as well: here, flow errors that spare the rotation.</p>
 </section>
-<section id="sec-learned-stops" class="level2 page-columns page-full" data-number="31.10">
-<h2 data-number="31.10" class="anchored" data-anchor-id="sec-learned-stops"><span class="header-section-number">31.10</span> Where this stops</h2>
+<section id="sec-learned-stops" class="level2 page-columns page-full" data-number="31.11">
+<h2 data-number="31.11" class="anchored" data-anchor-id="sec-learned-stops"><span class="header-section-number">31.11</span> Where this stops</h2>
 <p>The assumption that breaks first is that the test images resemble the training images. A review of learned navigation names lighting, camera hardware and texture as what changes between them <span class="citation" data-cites="golroudbari2023review"><a href="../../references.html#ref-golroudbari2023review" role="doc-biblioref">[18]</a>, pdf p.&nbsp;32</span>, and nothing inside the network reports when the assumption stops holding: the confidences DPVO uses as weights are themselves outputs of the same network, and the owner’s study found them overconfident by a factor that grew from about 4 to more than 20 as the visual condition moved away from nominal <span class="citation" data-cites="learnedvo2026"><a href="../../references.html#ref-learnedvo2026" role="doc-biblioref">[15]</a>, REPORT_STAGE_A</span>. Chapter 32 tests a covariance against ground truth with NEES, which is the tool for checking a learned weight as much as a hand-set one, and chapter 13’s factor graphs are where an IMU or loop closures bound the drift that <a href="#sec-learned-kitti" class="quarto-xref"><span>Section 31.5</span></a> measured. The closest source read for this chapter is the Handbook’s chapter on differentiable optimisation, which presents unrolled, truncated and implicit differentiation side by side <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf pp.&nbsp;120 to 124</span>. This chapter checks each against finite differences on one problem, works out the truncation rate for Gauss-Newton started at its detached solution (<a href="#eq-learned-trunc" class="quarto-xref">Equation&nbsp;<span>31.4</span></a>, a case of the known geometric decay <span class="citation" data-cites="shaban2019truncated"><a href="../../references.html#ref-shaban2019truncated" role="doc-biblioref">[179]</a>, pdf p.&nbsp;3</span>), and re-runs DPVO under the course’s scorer against the authors’ own logged runs.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-golroudbari2023review" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[18] </div><div class="csl-right-inline">A. Asgharpoor Golroudbari and M. H. Sabour, <span>‘Recent advancements in deep learning applications and methods for autonomous navigation: A comprehensive review’</span>. 2023. Available: <a href="https://arxiv.org/abs/2302.11089">https://arxiv.org/abs/2302.11089</a></div>
@@ -1646,21 +2103,21 @@ Table&nbsp;31.6: Questions for a learned SLAM result, applied to DPVO <span clas
 </div><div id="ref-shaban2019truncated" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[179] </div><div class="csl-right-inline">A. Shaban, C.-A. Cheng, N. Hatch, and B. Boots, <span>‘Truncated back-propagation for bilevel optimization’</span>, in <em>International conference on artificial intelligence and statistics (AISTATS)</em>, 2019. Available: <a href="https://arxiv.org/abs/1810.10667">https://arxiv.org/abs/1810.10667</a></div>
 </div></div></section>
-<section id="sec-learned-lab" class="level2 page-columns page-full" data-number="31.11">
-<h2 data-number="31.11" class="anchored" data-anchor-id="sec-learned-lab"><span class="header-section-number">31.11</span> Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="bu">set</span> <span class="at">-a</span><span class="kw">;</span> <span class="bu">source</span> .env.local<span class="kw">;</span> <span class="bu">set</span> +a<span class="kw">;</span> <span class="bu">source</span> .venv/bin/activate</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">DPVO_PYTHON</span><span class="op">=</span>~/.venv/bin/python   <span class="co"># a Python with torch and DPVO's extensions; compat/README.txt</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">DPVO_PYTHONPATH</span><span class="op">=</span><span class="va">$SLAM_EXTRA</span>/dpvo/runs/ch31/build:<span class="va">$PWD</span>/chapters/31-learned-slam/compat</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 10 <span class="at">--seqs</span> V2_01_easy <span class="at">--smoke</span>   <span class="co"># 10 runs of V2_01</span></span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 5 <span class="at">--seqs</span> kitti_00 <span class="at">--smoke</span>      <span class="co"># first 400 KITTI images</span></span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 10 <span class="at">--first-seed</span> 10 <span class="at">--suffix</span> _k1r <span class="at">--seqs</span> kitti_00 <span class="at">--smoke</span></span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/validate.py <span class="at">--smoke</span></span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 10 <span class="at">--same-seed</span> 2 <span class="at">--seqs</span> V2_01_easy</span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 5 <span class="at">--seqs</span> V2_02_medium V2_03_difficult</span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 3 <span class="at">--seqs</span> kitti_00</span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 10 <span class="at">--first-seed</span> 10 <span class="at">--suffix</span> _k1r <span class="at">--seqs</span> kitti_00   <span class="co"># K1r</span></span>
-<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/validate.py</span>
-<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_learned.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="sec-learned-lab" class="level2 page-columns page-full" data-number="31.12">
+<h2 data-number="31.12" class="anchored" data-anchor-id="sec-learned-lab"><span class="header-section-number">31.12</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="bu">set</span> <span class="at">-a</span><span class="kw">;</span> <span class="bu">source</span> .env.local<span class="kw">;</span> <span class="bu">set</span> +a<span class="kw">;</span> <span class="bu">source</span> .venv/bin/activate</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">DPVO_PYTHON</span><span class="op">=</span>~/.venv/bin/python   <span class="co"># a Python with torch and DPVO's extensions; compat/README.txt</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">DPVO_PYTHONPATH</span><span class="op">=</span><span class="va">$SLAM_EXTRA</span>/dpvo/runs/ch31/build:<span class="va">$PWD</span>/chapters/31-learned-slam/compat</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 10 <span class="at">--seqs</span> V2_01_easy <span class="at">--smoke</span>   <span class="co"># 10 runs of V2_01</span></span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 5 <span class="at">--seqs</span> kitti_00 <span class="at">--smoke</span>      <span class="co"># first 400 KITTI images</span></span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 10 <span class="at">--first-seed</span> 10 <span class="at">--suffix</span> _k1r <span class="at">--seqs</span> kitti_00 <span class="at">--smoke</span></span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/validate.py <span class="at">--smoke</span></span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 10 <span class="at">--same-seed</span> 2 <span class="at">--seqs</span> V2_01_easy</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 5 <span class="at">--seqs</span> V2_02_medium V2_03_difficult</span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 3 <span class="at">--seqs</span> kitti_00</span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/run_dpvo.py <span class="at">--runs</span> 10 <span class="at">--first-seed</span> 10 <span class="at">--suffix</span> _k1r <span class="at">--seqs</span> kitti_00   <span class="co"># K1r</span></span>
+<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/31-learned-slam/validate.py</span>
+<span id="cb31-13"><a href="#cb31-13" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_learned.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The DPVO runs take most of the time (182 min for the 75 runs here, on a GPU shared with other jobs); <code>validate.py</code> only scores them and runs the gradient checks, 1.7 min here. Status: open failed checks: GT1; findings about a reference: P-GT1; retired by the owner and replaced: G3 by G3r, E1 by E1r, R-V2_01 by R-V2_01r, R-V2_02 by R-V2_02r, K1 by K1r.</p>
 <p>Every check was written in <code>validate.py</code> before its first run, except those marked post hoc, which were added after a failure and do not replace it. The checks ending in r were registered after the owner’s ruling of 20 December 2026, before their first run.</p>
 <div id="tbl-learned-checks" class="quarto-float quarto-figure quarto-figure-center anchored page-columns page-full">
@@ -1692,21 +2149,21 @@ Table&nbsp;31.7: Checks of the chapter 31 lab and their outcomes in the full run
 <td><span class="math inline">\(x^*\)</span>, <span class="math inline">\(dx^*/dw\)</span>, <span class="math inline">\(dx^*/dy\)</span> of the weighted mean</td>
 <td>the hand calculation of <a href="#sec-learned-hand" class="quarto-xref"><span>Section 31.2.1</span></a></td>
 <td><span class="math inline">\(10^{-12}\)</span></td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>G1</td>
 <td>unrolled gradient, 30 steps</td>
 <td>central finite differences of the solve</td>
 <td><span class="math inline">\(10^{-6}\)</span> relative</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="odd">
 <td>G2</td>
 <td>implicit gradient, full Hessian</td>
 <td>finite differences</td>
 <td><span class="math inline">\(10^{-6}\)</span> relative</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>G3</td>
@@ -1720,56 +2177,56 @@ Table&nbsp;31.7: Checks of the chapter 31 lab and their outcomes in the full run
 <td>as G3(a) with <span class="math inline">\(U_2 = c^\top x\)</span></td>
 <td>finite differences</td>
 <td><span class="math inline">\(10^{-8}\)</span></td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>G3r</td>
 <td>as G3 with <span class="math inline">\(U_2\)</span>, seeds 32 to 36</td>
 <td>finite differences; full-Hessian control</td>
 <td>(a) 10 × the rounding floor; (b) more than 100 × full Hessian</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="odd">
 <td>G4</td>
 <td>truncated unroll from the detached solution, <span class="math inline">\(K = 1\)</span> to 6</td>
 <td><a href="#eq-learned-trunc" class="quarto-xref">Equation&nbsp;<span>31.4</span></a></td>
 <td><span class="math inline">\(10^{-9}\)</span> relative</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>M1</td>
 <td>peak GPU memory against <span class="math inline">\(K\)</span></td>
 <td>linear growth; implicit below <span class="math inline">\(K = 2\)</span></td>
 <td><span class="math inline">\(R^2 &gt; 0.99\)</span></td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="odd">
 <td>S1</td>
 <td><code>torch_scatter</code> stand-in</td>
 <td>Python loops</td>
 <td><span class="math inline">\(10^{-12}\)</span></td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>A1</td>
 <td>authors’ 5 runs per sequence</td>
 <td>their own median</td>
 <td>within 1.5 ×</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="odd">
 <td>F1</td>
 <td>every run’s file</td>
 <td>frames processed, their timestamps</td>
 <td>exact, finite</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>GT1</td>
 <td>DPVO’s ground-truth files</td>
 <td>EuRoC <code>state_groundtruth_estimate0</code></td>
 <td><span class="math inline">\(10^{-9}\)</span></td>
-<td><p>FAIL</p></td>
+<td>FAIL</td>
 </tr>
 <tr class="odd">
 <td>E1</td>
@@ -1783,7 +2240,7 @@ Table&nbsp;31.7: Checks of the chapter 31 lab and their outcomes in the full run
 <td>Sim(3) ATE, same reference to both tools, DPVO and chapter 35’s ORB-SLAM3 runs</td>
 <td>evo 1.38</td>
 <td><span class="math inline">\(10^{-6}\)</span> m, same pairs</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="odd">
 <td>P-GT1 (post hoc)</td>
@@ -1797,7 +2254,7 @@ Table&nbsp;31.7: Checks of the chapter 31 lab and their outcomes in the full run
 <td>as E1, slamkit given the camera’s ground truth</td>
 <td>evo 1.38</td>
 <td><span class="math inline">\(10^{-6}\)</span> m</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="odd">
 <td>R</td>
@@ -1839,14 +2296,14 @@ Table&nbsp;31.7: Checks of the chapter 31 lab and their outcomes in the full run
 <td>KITTI 00, 10 new runs, seeds 10 to 19</td>
 <td>DPV-SLAM Table 2(b)</td>
 <td>inside the 99 % prediction interval of one run; factor 1.5</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="odd">
 <td>K2</td>
 <td>KITTI 00 rotation drift</td>
 <td>monocular ORB-SLAM3, chapter 10’s runs</td>
 <td>within 2 ×</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 </tbody>
 </table>
@@ -1863,8 +2320,8 @@ Table&nbsp;31.7: Checks of the chapter 31 lab and their outcomes in the full run
 <p><code>exercise.py</code> holds the range problem of <a href="#sec-learned-range" class="quarto-xref"><span>Section 31.2.2</span></a> and one function to write, <code>implicit_grad_range</code>: the implicit gradient of <a href="#eq-learned-ift" class="quarto-xref">Equation&nbsp;<span>31.3</span></a> with every derivative written out by hand, no autograd. The hint in the function lists <span class="math inline">\(u_i\)</span>, <span class="math inline">\(\nabla^2 r_i\)</span>, <span class="math inline">\(\partial g / \partial z_i\)</span> and <span class="math inline">\(\partial g / \partial w_i\)</span>. Run it and it prints your twelve numbers beside finite differences of the solve, then beside the book’s. If yours differ from both by about 2.0 %, you used <span class="math inline">\(J^\top W J\)</span> instead of the full Hessian; if every sign is flipped, look at the minus sign in <span class="math inline">\(dU/d\theta = -q^\top \partial g / \partial \theta\)</span>.</p>
 </section>
 </section>
-<section id="exercises" class="level2 page-columns page-full" data-number="31.12">
-<h2 data-number="31.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">31.12</span> Exercises</h2>
+<section id="exercises" class="level2 page-columns page-full" data-number="31.13">
+<h2 data-number="31.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">31.13</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything: with the residuals of <a href="#sec-learned-range" class="quarto-xref"><span>Section 31.2.2</span></a> halved, by what factor does the Gauss-Newton-Hessian gradient error change, and how many truncated steps does <a href="#eq-learned-trunc" class="quarto-xref">Equation&nbsp;<span>31.4</span></a> then need to reach <span class="math inline">\(10^{-8}\)</span>? Check with <code>validate.py</code>’s problem and <code>SIGMA = 0.15</code></li>
 <li>Make the weighted mean of <a href="#sec-learned-hand" class="quarto-xref"><span>Section 31.2.1</span></a> nonlinear by measuring <span class="math inline">\(y_i = x^2\)</span>. Derive <span class="math inline">\(dx^*/dw\)</span> by hand from <a href="#eq-learned-ift" class="quarto-xref">Equation&nbsp;<span>31.3</span></a>, then with <code>learned.implicit_grad</code>, then with <span class="math inline">\(J^\top W J\)</span>. Which of the three agree, and why?</li>

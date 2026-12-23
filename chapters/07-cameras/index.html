@@ -770,10 +770,11 @@ window.Quarto = {
   <li><a href="#sec-rectify" id="toc-sec-rectify" class="nav-link" data-scroll-target="#sec-rectify"><span class="header-section-number">7.5</span> Rectifying a raw stereo pair</a></li>
   <li><a href="#stereo-depth-from-disparity" id="toc-stereo-depth-from-disparity" class="nav-link" data-scroll-target="#stereo-depth-from-disparity"><span class="header-section-number">7.6</span> Stereo: depth from disparity</a></li>
   <li><a href="#rgb-d-cameras" id="toc-rgb-d-cameras" class="nav-link" data-scroll-target="#rgb-d-cameras"><span class="header-section-number">7.7</span> RGB-D cameras</a></li>
-  <li><a href="#when-your-numbers-disagree" id="toc-when-your-numbers-disagree" class="nav-link" data-scroll-target="#when-your-numbers-disagree"><span class="header-section-number">7.8</span> When your numbers disagree</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">7.9</span> Where this stops</a></li>
-  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">7.10</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">7.11</span> Exercises</a></li>
+  <li><a href="#sec-cameras-write" id="toc-sec-cameras-write" class="nav-link" data-scroll-target="#sec-cameras-write"><span class="header-section-number">7.8</span> Write it yourself</a></li>
+  <li><a href="#when-your-numbers-disagree" id="toc-when-your-numbers-disagree" class="nav-link" data-scroll-target="#when-your-numbers-disagree"><span class="header-section-number">7.9</span> When your numbers disagree</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">7.10</span> Where this stops</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">7.11</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">7.12</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/07-cameras/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/07-cameras/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -1183,27 +1184,27 @@ Figure&nbsp;7.3: Rendered views. Top: tilted 20 to 45°. Bottom: every view para
 <tbody>
 <tr class="odd">
 <td><span class="math inline">\(f_x\)</span></td>
-<td style="text-align: right;"><p>458.74</p></td>
-<td style="text-align: right;"><p>+0.08</p></td>
-<td style="text-align: right;"><p>0.17</p></td>
+<td style="text-align: right;">458.74</td>
+<td style="text-align: right;">+0.08</td>
+<td style="text-align: right;">0.17</td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(f_y\)</span></td>
-<td style="text-align: right;"><p>457.39</p></td>
-<td style="text-align: right;"><p>+0.09</p></td>
-<td style="text-align: right;"><p>0.18</p></td>
+<td style="text-align: right;">457.39</td>
+<td style="text-align: right;">+0.09</td>
+<td style="text-align: right;">0.18</td>
 </tr>
 <tr class="odd">
 <td><span class="math inline">\(c_x\)</span></td>
-<td style="text-align: right;"><p>367.28</p></td>
-<td style="text-align: right;"><p>+0.06</p></td>
-<td style="text-align: right;"><p>0.23</p></td>
+<td style="text-align: right;">367.28</td>
+<td style="text-align: right;">+0.06</td>
+<td style="text-align: right;">0.23</td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(c_y\)</span></td>
-<td style="text-align: right;"><p>248.33</p></td>
-<td style="text-align: right;"><p>-0.05</p></td>
-<td style="text-align: right;"><p>0.18</p></td>
+<td style="text-align: right;">248.33</td>
+<td style="text-align: right;">-0.05</td>
+<td style="text-align: right;">0.18</td>
 </tr>
 </tbody>
 </table>
@@ -1451,111 +1452,111 @@ Table&nbsp;7.1: Stereo depth against Velodyne depth on KITTI 00. Spreads are 1.4
 <tbody>
 <tr class="odd">
 <td>3 to 5</td>
-<td style="text-align: right;"><p>17415</p></td>
-<td style="text-align: right;"><p>-0.028</p></td>
-<td style="text-align: right;"><p>0.090</p></td>
-<td style="text-align: right;"><p>0.032</p></td>
-<td style="text-align: right;"><p>1.94</p></td>
-<td style="text-align: right;"><p>25.5</p></td>
+<td style="text-align: right;">17415</td>
+<td style="text-align: right;">-0.028</td>
+<td style="text-align: right;">0.090</td>
+<td style="text-align: right;">0.032</td>
+<td style="text-align: right;">1.94</td>
+<td style="text-align: right;">25.5</td>
 </tr>
 <tr class="even">
 <td>5 to 7.5</td>
-<td style="text-align: right;"><p>147762</p></td>
-<td style="text-align: right;"><p>-0.061</p></td>
-<td style="text-align: right;"><p>0.081</p></td>
-<td style="text-align: right;"><p>0.070</p></td>
-<td style="text-align: right;"><p>0.73</p></td>
-<td style="text-align: right;"><p>6.4</p></td>
+<td style="text-align: right;">147762</td>
+<td style="text-align: right;">-0.061</td>
+<td style="text-align: right;">0.081</td>
+<td style="text-align: right;">0.070</td>
+<td style="text-align: right;">0.73</td>
+<td style="text-align: right;">6.4</td>
 </tr>
 <tr class="odd">
 <td>7.5 to 10</td>
-<td style="text-align: right;"><p>157690</p></td>
-<td style="text-align: right;"><p>-0.058</p></td>
-<td style="text-align: right;"><p>0.121</p></td>
-<td style="text-align: right;"><p>0.119</p></td>
-<td style="text-align: right;"><p>0.65</p></td>
-<td style="text-align: right;"><p>7.3</p></td>
+<td style="text-align: right;">157690</td>
+<td style="text-align: right;">-0.058</td>
+<td style="text-align: right;">0.121</td>
+<td style="text-align: right;">0.119</td>
+<td style="text-align: right;">0.65</td>
+<td style="text-align: right;">7.3</td>
 </tr>
 <tr class="even">
 <td>10 to 15</td>
-<td style="text-align: right;"><p>226819</p></td>
-<td style="text-align: right;"><p>-0.034</p></td>
-<td style="text-align: right;"><p>0.242</p></td>
-<td style="text-align: right;"><p>0.244</p></td>
-<td style="text-align: right;"><p>0.63</p></td>
-<td style="text-align: right;"><p>8.0</p></td>
+<td style="text-align: right;">226819</td>
+<td style="text-align: right;">-0.034</td>
+<td style="text-align: right;">0.242</td>
+<td style="text-align: right;">0.244</td>
+<td style="text-align: right;">0.63</td>
+<td style="text-align: right;">8.0</td>
 </tr>
 <tr class="odd">
 <td>15 to 20</td>
-<td style="text-align: right;"><p>124705</p></td>
-<td style="text-align: right;"><p>+0.040</p></td>
-<td style="text-align: right;"><p>0.447</p></td>
-<td style="text-align: right;"><p>0.475</p></td>
-<td style="text-align: right;"><p>0.58</p></td>
-<td style="text-align: right;"><p>8.3</p></td>
+<td style="text-align: right;">124705</td>
+<td style="text-align: right;">+0.040</td>
+<td style="text-align: right;">0.447</td>
+<td style="text-align: right;">0.475</td>
+<td style="text-align: right;">0.58</td>
+<td style="text-align: right;">8.3</td>
 </tr>
 <tr class="even">
 <td>20 to 25</td>
-<td style="text-align: right;"><p>56203</p></td>
-<td style="text-align: right;"><p>+0.054</p></td>
-<td style="text-align: right;"><p>0.773</p></td>
-<td style="text-align: right;"><p>0.800</p></td>
-<td style="text-align: right;"><p>0.59</p></td>
-<td style="text-align: right;"><p>8.5</p></td>
+<td style="text-align: right;">56203</td>
+<td style="text-align: right;">+0.054</td>
+<td style="text-align: right;">0.773</td>
+<td style="text-align: right;">0.800</td>
+<td style="text-align: right;">0.59</td>
+<td style="text-align: right;">8.5</td>
 </tr>
 <tr class="odd">
 <td>25 to 30</td>
-<td style="text-align: right;"><p>34674</p></td>
-<td style="text-align: right;"><p>+0.072</p></td>
-<td style="text-align: right;"><p>1.168</p></td>
-<td style="text-align: right;"><p>1.199</p></td>
-<td style="text-align: right;"><p>0.60</p></td>
-<td style="text-align: right;"><p>10.6</p></td>
+<td style="text-align: right;">34674</td>
+<td style="text-align: right;">+0.072</td>
+<td style="text-align: right;">1.168</td>
+<td style="text-align: right;">1.199</td>
+<td style="text-align: right;">0.60</td>
+<td style="text-align: right;">10.6</td>
 </tr>
 <tr class="even">
 <td>30 to 35</td>
-<td style="text-align: right;"><p>22754</p></td>
-<td style="text-align: right;"><p>+0.139</p></td>
-<td style="text-align: right;"><p>1.649</p></td>
-<td style="text-align: right;"><p>1.685</p></td>
-<td style="text-align: right;"><p>0.61</p></td>
-<td style="text-align: right;"><p>10.2</p></td>
+<td style="text-align: right;">22754</td>
+<td style="text-align: right;">+0.139</td>
+<td style="text-align: right;">1.649</td>
+<td style="text-align: right;">1.685</td>
+<td style="text-align: right;">0.61</td>
+<td style="text-align: right;">10.2</td>
 </tr>
 <tr class="odd">
 <td>35 to 40</td>
-<td style="text-align: right;"><p>13886</p></td>
-<td style="text-align: right;"><p>+0.037</p></td>
-<td style="text-align: right;"><p>1.878</p></td>
-<td style="text-align: right;"><p>2.212</p></td>
-<td style="text-align: right;"><p>0.52</p></td>
-<td style="text-align: right;"><p>8.7</p></td>
+<td style="text-align: right;">13886</td>
+<td style="text-align: right;">+0.037</td>
+<td style="text-align: right;">1.878</td>
+<td style="text-align: right;">2.212</td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">8.7</td>
 </tr>
 <tr class="even">
 <td>40 to 50</td>
-<td style="text-align: right;"><p>19553</p></td>
-<td style="text-align: right;"><p>-0.069</p></td>
-<td style="text-align: right;"><p>2.552</p></td>
-<td style="text-align: right;"><p>3.228</p></td>
-<td style="text-align: right;"><p>0.51</p></td>
-<td style="text-align: right;"><p>8.3</p></td>
+<td style="text-align: right;">19553</td>
+<td style="text-align: right;">-0.069</td>
+<td style="text-align: right;">2.552</td>
+<td style="text-align: right;">3.228</td>
+<td style="text-align: right;">0.51</td>
+<td style="text-align: right;">8.3</td>
 </tr>
 <tr class="odd">
 <td>50 to 60</td>
-<td style="text-align: right;"><p>9293</p></td>
-<td style="text-align: right;"><p>+0.182</p></td>
-<td style="text-align: right;"><p>4.114</p></td>
-<td style="text-align: right;"><p>4.752</p></td>
-<td style="text-align: right;"><p>0.54</p></td>
-<td style="text-align: right;"><p>7.7</p></td>
+<td style="text-align: right;">9293</td>
+<td style="text-align: right;">+0.182</td>
+<td style="text-align: right;">4.114</td>
+<td style="text-align: right;">4.752</td>
+<td style="text-align: right;">0.54</td>
+<td style="text-align: right;">7.7</td>
 </tr>
 <tr class="even">
 <td>60 to 80</td>
-<td style="text-align: right;"><p>8226</p></td>
-<td style="text-align: right;"><p>-0.252</p></td>
-<td style="text-align: right;"><p>4.745</p></td>
-<td style="text-align: right;"><p>7.086</p></td>
-<td style="text-align: right;"><p>0.41</p></td>
-<td style="text-align: right;"><p>5.0</p></td>
+<td style="text-align: right;">8226</td>
+<td style="text-align: right;">-0.252</td>
+<td style="text-align: right;">4.745</td>
+<td style="text-align: right;">7.086</td>
+<td style="text-align: right;">0.41</td>
+<td style="text-align: right;">5.0</td>
 </tr>
 </tbody>
 </table>
@@ -1588,8 +1589,472 @@ Figure&nbsp;7.7: Left: spread of the stereo depth error against Velodyne depth, 
 <div class="csl-left-margin">[90] </div><div class="csl-right-inline">J. J. Gómez Rodríguez, C. Campos, and J. D. Tardós, <em>Calibration tutorial for <span>ORB-SLAM3</span> v1.0</em>. 2021.</div>
 </div></div><p>Turning a depth image into points is the pinhole read backwards, <span class="math inline">\(p = z\,K^{-1}(u, v, 1)^\top\)</span>, with <span class="math inline">\(z\)</span> the depth along the optical axis. The Handbook writes it as <span class="math inline">\(p = K^\dagger (u, v, r_{u,v})^\top\)</span> with <span class="math inline">\(r_{u,v}\)</span> called a range <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf p.&nbsp;137</span>. As printed, that applies <span class="math inline">\(K^{-1}\)</span> to <span class="math inline">\((u, v, z)\)</span> instead of <span class="math inline">\(z\,(u, v, 1)\)</span>, which gives a wrong point whenever <span class="math inline">\(z \ne 1\)</span>; and a range along the ray differs from the depth along <span class="math inline">\(z\)</span> by a factor of <span class="math inline">\(1/\cos\)</span> of the ray’s angle off axis. Check which one a sensor stores before converting. ORB-SLAM3’s <code>RGBD.DepthMapFactor</code> is the other number to get right: the scale from stored integers to metres <span class="citation" data-cites="gomez2021orbslam3calib"><a href="../../references.html#ref-gomez2021orbslam3calib" role="doc-biblioref">[90]</a>, pdf p.&nbsp;9</span>.</p>
 </section>
-<section id="when-your-numbers-disagree" class="level2" data-number="7.8">
-<h2 data-number="7.8" class="anchored" data-anchor-id="when-your-numbers-disagree"><span class="header-section-number">7.8</span> When your numbers disagree</h2>
+<section id="sec-cameras-write" class="level2" data-number="7.8">
+<h2 data-number="7.8" class="anchored" data-anchor-id="sec-cameras-write"><span class="header-section-number">7.8</span> Write it yourself</h2>
+<p>You now write the lens and the calibration of this chapter from an empty file, <code>scratch.py</code>, with numpy and scipy. <code>cv2</code> is imported too, but only the tests call it. The camera is EuRoC’s cam0, and its eight numbers stand in one array, because the optimiser will want them that way. Put each test in your file, watch it fail, write the function, and open ours only when yours passes or you are stuck.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 07 from scratch: a lens model and its inverse, then camera</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="co">calibration from views of a board. Run it: python scratch.py"""</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> cv2  <span class="co"># only to check our answers</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.optimize <span class="im">import</span> least_squares</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.spatial.transform <span class="im">import</span> Rotation</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a><span class="co"># EuRoC cam0: fx, fy, cx, cy and k1, k2, p1, p2</span></span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>TRUE <span class="op">=</span> np.array([<span class="fl">458.654</span>, <span class="fl">457.296</span>, <span class="fl">367.215</span>, <span class="fl">248.375</span>,</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>                 <span class="op">-</span><span class="fl">0.28340811</span>, <span class="fl">0.07395907</span>, <span class="fl">0.00019359</span>, <span class="fl">1.76187114e-05</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-the-lens-and-its-derivative" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-the-lens-and-its-derivative">Step 1: the lens and its derivative</h3>
+<p>Write <code>distort(x, d)</code>, <a href="#eq-radtan" class="quarto-xref">Equation&nbsp;<span>7.2</span></a> without <span class="math inline">\(k_3\)</span>. Rays <code>(n, 2)</code> go in. The distorted rays and one <span class="math inline">\(2 \times 2\)</span> derivative per ray come out. The first test is the point worked by hand at the start of the chapter:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_lens_by_hand():</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    y, _ <span class="op">=</span> distort(np.array([[<span class="fl">0.366891</span>, <span class="fl">0.012753</span>]]), TRUE[<span class="dv">4</span>:])</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    uv <span class="op">=</span> y <span class="op">*</span> TRUE[:<span class="dv">2</span>] <span class="op">+</span> TRUE[<span class="dv">2</span>:<span class="dv">4</span>]</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(uv, [[<span class="fl">529.294</span>, <span class="fl">254.004</span>]], atol<span class="op">=</span><span class="fl">1e-3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>On that point the tangential terms move the pixel by less than 0.02 px. The second test uses a lens with much larger ones, and compares with OpenCV and with a numeric derivative. It also calls <code>undistort</code>, <a href="#eq-undistort-newton" class="quarto-xref">Equation&nbsp;<span>7.5</span></a>, which you write next:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_undistort():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>).uniform(<span class="op">-</span><span class="fl">0.8</span>, <span class="fl">0.8</span>, (<span class="dv">500</span>, <span class="dv">2</span>))</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> np.array([<span class="op">-</span><span class="fl">0.28</span>, <span class="fl">0.07</span>, <span class="fl">0.01</span>, <span class="op">-</span><span class="fl">0.02</span>])</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    y, J <span class="op">=</span> distort(x, d)</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(undistort(y, d), x, atol<span class="op">=</span><span class="fl">1e-10</span>)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    N <span class="op">=</span> [(distort(x <span class="op">+</span> h, d)[<span class="dv">0</span>] <span class="op">-</span> distort(x <span class="op">-</span> h, d)[<span class="dv">0</span>]) <span class="op">/</span> <span class="fl">2e-6</span></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>         <span class="cf">for</span> h <span class="kw">in</span> np.eye(<span class="dv">2</span>) <span class="op">*</span> <span class="fl">1e-6</span>]</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(J, np.stack(N, <span class="op">-</span><span class="dv">1</span>), atol<span class="op">=</span><span class="fl">1e-8</span>)</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> cv2.projectPoints(np.c_[x, np.ones(<span class="dv">500</span>)], np.zeros(<span class="dv">3</span>),</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>                            np.zeros(<span class="dv">3</span>), np.eye(<span class="dv">3</span>), d)[<span class="dv">0</span>][:, <span class="dv">0</span>]</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(y, ref, atol<span class="op">=</span><span class="fl">1e-12</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> distort(x, d):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Rays (n, 2) through the lens d = (k1, k2, p1, p2), and the (2, 2)</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co">    derivative of every point."""</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    (a, b), (k1, k2, p1, p2) <span class="op">=</span> x.T, d</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> a <span class="op">*</span> a <span class="op">+</span> b <span class="op">*</span> b</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    s, ds <span class="op">=</span> <span class="dv">1</span> <span class="op">+</span> k1 <span class="op">*</span> q <span class="op">+</span> k2 <span class="op">*</span> q <span class="op">*</span> q, k1 <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> k2 <span class="op">*</span> q  <span class="co"># ds = d s / d q</span></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> np.c_[a <span class="op">*</span> s <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> p1 <span class="op">*</span> a <span class="op">*</span> b <span class="op">+</span> p2 <span class="op">*</span> (q <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> a <span class="op">*</span> a),</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>              b <span class="op">*</span> s <span class="op">+</span> p1 <span class="op">*</span> (q <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> b <span class="op">*</span> b) <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> p2 <span class="op">*</span> a <span class="op">*</span> b]</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.empty((<span class="bu">len</span>(x), <span class="dv">2</span>, <span class="dv">2</span>))</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>    J[:, <span class="dv">0</span>, <span class="dv">0</span>] <span class="op">=</span> s <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> a <span class="op">*</span> a <span class="op">*</span> ds <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> p1 <span class="op">*</span> b <span class="op">+</span> <span class="dv">6</span> <span class="op">*</span> p2 <span class="op">*</span> a</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>    J[:, <span class="dv">1</span>, <span class="dv">1</span>] <span class="op">=</span> s <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> b <span class="op">*</span> b <span class="op">*</span> ds <span class="op">+</span> <span class="dv">6</span> <span class="op">*</span> p1 <span class="op">*</span> b <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> p2 <span class="op">*</span> a</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>    J[:, <span class="dv">0</span>, <span class="dv">1</span>] <span class="op">=</span> J[:, <span class="dv">1</span>, <span class="dv">0</span>] <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> a <span class="op">*</span> b <span class="op">*</span> ds <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> p1 <span class="op">*</span> a <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> p2 <span class="op">*</span> b</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> y, J</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The two off-diagonal entries are equal, for every lens of this kind. If yours differ, one of them is wrong.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-undistort-and-know-when-there-is-no-answer" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-undistort-and-know-when-there-is-no-answer">Step 2: undistort, and know when there is no answer</h3>
+<p>Newton always returns a number. With <span class="math inline">\(k_1\)</span> alone and negative, the distorted radius <span class="math inline">\(r + k_1 r^3\)</span> turns back at <span class="math inline">\(r = 1/\sqrt{-3k_1}\)</span>. Beyond the largest value it reaches there, which is two thirds of that radius, a pixel has no ray:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_undistort_at_the_fold():</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># r + k1 r^3 is largest, 2 r / 3, where its derivative is zero</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> np.array([<span class="op">-</span><span class="fl">0.28</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>])</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    top <span class="op">=</span> <span class="dv">2</span> <span class="op">/</span> <span class="dv">3</span> <span class="op">/</span> np.sqrt(<span class="dv">3</span> <span class="op">*</span> <span class="fl">0.28</span>)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">9</span>)[:, <span class="va">None</span>] <span class="op">*</span> np.pi <span class="op">/</span> <span class="dv">4</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    ring <span class="op">=</span> top <span class="op">*</span> np.c_[np.cos(a), np.sin(a)]</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> undistort(<span class="fl">0.99</span> <span class="op">*</span> ring, d)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> (np.linalg.norm(x, axis<span class="op">=</span><span class="dv">1</span>) <span class="op">&lt;</span> <span class="fl">1.5</span> <span class="op">*</span> top).<span class="bu">all</span>()</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> beyond <span class="kw">in</span> np.linspace(<span class="fl">1.01</span>, <span class="fl">1.4</span>, <span class="dv">50</span>):</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> np.isnan(undistort(beyond <span class="op">*</span> ring, d)).<span class="bu">all</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> undistort(y, d, iters<span class="op">=</span><span class="dv">20</span>):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The rays that distort to y, by Newton. nan where there is none, or</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">    where Newton ended beyond the fold of the lens."""</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> y.copy()</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>        f, J <span class="op">=</span> distort(x, d)</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> x <span class="op">-</span> np.linalg.solve(J, (f <span class="op">-</span> y)[..., <span class="va">None</span>])[..., <span class="dv">0</span>]</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    f, J <span class="op">=</span> distort(x, d)</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    good <span class="op">=</span> np.<span class="bu">abs</span>(f <span class="op">-</span> y).<span class="bu">max</span>(<span class="dv">1</span>) <span class="op">&lt;</span> <span class="fl">1e-9</span></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    good <span class="op">&amp;=</span> (np.linalg.det(J) <span class="op">&gt;</span> <span class="dv">0</span>) <span class="op">&amp;</span> (np.trace(J, axis1<span class="op">=</span><span class="dv">1</span>, axis2<span class="op">=</span><span class="dv">2</span>) <span class="op">&gt;</span> <span class="dv">0</span>)</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.where(good[:, <span class="va">None</span>], x, np.nan)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The three conditions at the end each catch something. The residual catches the pixel without a ray, where Newton wanders: for the corner of EuRoC’s image and <span class="math inline">\(k_1\)</span> alone, 20 steps without this check return a radius of 0.23 instead of <code>nan</code>. The determinant catches a ray beyond the fold. We first stopped there, and it was not enough. On the far side of the image centre both eigenvalues of the derivative are negative and their product is positive again, so 50 steps gave that corner a ray of radius <span class="math inline">\(-2.25\)</span> that distorts exactly to the pixel. The trace catches that one.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-a-camera-from-three-pictures-of-a-plane" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-a-camera-from-three-pictures-of-a-plane">Step 3: a camera from three pictures of a plane</h3>
+<p>Write <code>homography(P, m)</code>, the <span class="math inline">\(3 \times 3\)</span> matrix that maps board points to pixels, then <code>closed_form(Hs)</code>, which solves <a href="#eq-zhang-b" class="quarto-xref">Equation&nbsp;<span>7.6</span></a>, and <code>board_pose(K, H)</code>. Every view gives two rows of a linear system in the six numbers of <span class="math inline">\(B\)</span>. Test the three without noise and without a lens, where the answer must be exact. The boards come from <code>views</code>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> views(n<span class="op">=</span><span class="dv">8</span>, tilt<span class="op">=</span><span class="dv">35</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A 9 x 6 board of 40 mm squares, and n poses of it, tilted by tilt</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="co">    degrees about an axis that goes round with the views."""</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> <span class="fl">0.04</span> <span class="op">*</span> (np.mgrid[:<span class="dv">9</span>, :<span class="dv">6</span>].reshape(<span class="dv">2</span>, <span class="op">-</span><span class="dv">1</span>).T <span class="op">-</span> [<span class="dv">4</span>, <span class="fl">2.5</span>])</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.arange(n) <span class="op">*</span> <span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">/</span> n</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    tilts <span class="op">=</span> np.radians(tilt) <span class="op">*</span> np.c_[np.cos(a), np.sin(a), <span class="dv">0</span> <span class="op">*</span> a]</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> np.c_[rng.uniform(<span class="op">-</span><span class="fl">0.1</span>, <span class="fl">0.1</span>, (n, <span class="dv">2</span>)), rng.uniform(<span class="fl">0.5</span>, <span class="fl">0.8</span>, n)]</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> P, np.c_[tilts, t]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_closed_form_without_noise():</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    P, poses <span class="op">=</span> views()</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> np.r_[TRUE[:<span class="dv">4</span>], np.zeros(<span class="dv">4</span>)]</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> project(c, poses, P)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    Hs <span class="op">=</span> [homography(P, v) <span class="cf">for</span> v <span class="kw">in</span> m]</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> closed_form(Hs)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    want <span class="op">=</span> [[c[<span class="dv">0</span>], <span class="dv">0</span>, c[<span class="dv">2</span>]], [<span class="dv">0</span>, c[<span class="dv">1</span>], c[<span class="dv">3</span>]], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]]</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(K, want, atol<span class="op">=</span><span class="fl">1e-6</span>)</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    got <span class="op">=</span> np.array([board_pose(K, H) <span class="cf">for</span> H <span class="kw">in</span> Hs])</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(got, poses, atol<span class="op">=</span><span class="fl">1e-8</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> homography(P, m):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The 3 x 3 H with m ~ H (P, 1), from n &gt;= 4 pairs of (n, 2)."""</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> norm(p):</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>        c, s <span class="op">=</span> p.mean(<span class="dv">0</span>), np.sqrt(<span class="dv">2</span>) <span class="op">/</span> p.std(<span class="dv">0</span>).mean()</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.array([[s, <span class="dv">0</span>, <span class="op">-</span>s <span class="op">*</span> c[<span class="dv">0</span>]], [<span class="dv">0</span>, s, <span class="op">-</span>s <span class="op">*</span> c[<span class="dv">1</span>]], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]])</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    A, B <span class="op">=</span> norm(P), norm(m)</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    p, q <span class="op">=</span> np.c_[P, np.ones(<span class="bu">len</span>(P))] <span class="op">@</span> A.T, np.c_[m, np.ones(<span class="bu">len</span>(m))] <span class="op">@</span> B.T</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>    zero <span class="op">=</span> np.zeros_like(p)</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>    M <span class="op">=</span> np.r_[np.c_[p, zero, <span class="op">-</span>q[:, :<span class="dv">1</span>] <span class="op">*</span> p], np.c_[zero, p, <span class="op">-</span>q[:, <span class="dv">1</span>:<span class="dv">2</span>] <span class="op">*</span> p]]</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> np.linalg.svd(M)[<span class="dv">2</span>][<span class="op">-</span><span class="dv">1</span>].reshape(<span class="dv">3</span>, <span class="dv">3</span>)</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.inv(B) <span class="op">@</span> H <span class="op">@</span> A</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> closed_form(Hs):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""K (3, 3) from three or more homographies of a plane."""</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> v(H, i, j):</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>        g, h <span class="op">=</span> H[:, i], H[:, j]</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> [g[<span class="dv">0</span>] <span class="op">*</span> h[<span class="dv">0</span>], g[<span class="dv">0</span>] <span class="op">*</span> h[<span class="dv">1</span>] <span class="op">+</span> g[<span class="dv">1</span>] <span class="op">*</span> h[<span class="dv">0</span>], g[<span class="dv">1</span>] <span class="op">*</span> h[<span class="dv">1</span>],</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>                g[<span class="dv">2</span>] <span class="op">*</span> h[<span class="dv">0</span>] <span class="op">+</span> g[<span class="dv">0</span>] <span class="op">*</span> h[<span class="dv">2</span>], g[<span class="dv">2</span>] <span class="op">*</span> h[<span class="dv">1</span>] <span class="op">+</span> g[<span class="dv">1</span>] <span class="op">*</span> h[<span class="dv">2</span>],</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>                g[<span class="dv">2</span>] <span class="op">*</span> h[<span class="dv">2</span>]]</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    V <span class="op">=</span> np.array([row <span class="cf">for</span> H <span class="kw">in</span> Hs <span class="cf">for</span> row <span class="kw">in</span></span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>                  (v(H, <span class="dv">0</span>, <span class="dv">1</span>), np.subtract(v(H, <span class="dv">0</span>, <span class="dv">0</span>), v(H, <span class="dv">1</span>, <span class="dv">1</span>)))])</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    scale <span class="op">=</span> np.linalg.norm(V, axis<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>    a, b, c, d, e, f <span class="op">=</span> np.linalg.svd(V <span class="op">/</span> scale)[<span class="dv">2</span>][<span class="op">-</span><span class="dv">1</span>] <span class="op">/</span> scale</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>    B <span class="op">=</span> np.array([[a, b, d], [b, c, e], [d, e, f]])</span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>    <span class="co"># B is K^-T K^-1 up to scale, and its Cholesky factor is K^-T</span></span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> np.linalg.inv(np.linalg.cholesky(B <span class="op">*</span> np.sign(a))).T</span>
+<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> K <span class="op">/</span> K[<span class="dv">2</span>, <span class="dv">2</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> board_pose(K, H):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Rotation vector and translation (6,) of the board of H."""</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    M <span class="op">=</span> np.linalg.solve(K, H)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    M <span class="op">=</span> M <span class="op">/</span> np.linalg.norm(M[:, <span class="dv">0</span>]) <span class="op">*</span> np.sign(M[<span class="dv">2</span>, <span class="dv">2</span>])  <span class="co"># in front of us</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> np.c_[M[:, :<span class="dv">2</span>], np.cross(M[:, <span class="dv">0</span>], M[:, <span class="dv">1</span>])]</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    U, _, Vt <span class="op">=</span> np.linalg.svd(R)</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.r_[Rotation.from_matrix(U <span class="op">@</span> Vt).as_rotvec(), M[:, <span class="dv">2</span>]]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>each correspondence <span class="math inline">\(m \sim H P\)</span> gives two equations that are linear in the nine entries of <span class="math inline">\(H\)</span>. The answer is the singular vector of the smallest singular value. The scaling in <code>norm</code> is explained in <a href="../09-two-view/index.html" class="quarto-xref"><span>Chapter 9</span></a></li>
+<li>the chapter computes <span class="math inline">\(K\)</span> from <span class="math inline">\(B\)</span> with Zhang’s printed formulas. A Cholesky factorisation gives the same matrix in one line, and it raises an error when <span class="math inline">\(B\)</span> is not positive definite, that is, when no camera fits</li>
+<li>a homography has no sign. <code>np.sign(M[2, 2])</code> puts the board in front of the camera. Without it a board can come out behind the camera, where it projects to the same pixels</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-refine-everything-together" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-refine-everything-together">Step 4: refine everything together</h3>
+<p>Write <code>project(c, poses, P)</code> for all views at once, then <code>refine</code>, which minimises <a href="#eq-calib-cost" class="quarto-xref">Equation&nbsp;<span>7.7</span></a> with scipy, and <code>calibrate</code>, which joins the steps. Return the standard deviations of <a href="#eq-calib-cov" class="quarto-xref">Equation&nbsp;<span>7.8</span></a> as well. OpenCV is the referee, for the estimate and for the standard deviations:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_against_opencv():</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    P, poses <span class="op">=</span> views()</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> project(TRUE, poses, P)</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    m <span class="op">+=</span> np.random.default_rng(<span class="dv">1</span>).normal(<span class="dv">0</span>, <span class="fl">0.3</span>, m.shape)</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    _, c, sd, rms <span class="op">=</span> calibrate(P, m)</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    P3 <span class="op">=</span> np.c_[P, np.zeros(<span class="bu">len</span>(P))].astype(np.float32)</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> cv2.calibrateCameraExtended(</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>        [P3] <span class="op">*</span> <span class="bu">len</span>(m), <span class="bu">list</span>(m.astype(np.float32)), (<span class="dv">752</span>, <span class="dv">480</span>), <span class="va">None</span>, <span class="va">None</span>,</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>        flags<span class="op">=</span>cv2.CALIB_FIX_K3)</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    K, d <span class="op">=</span> ref[<span class="dv">1</span>], ref[<span class="dv">2</span>].ravel()</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    want <span class="op">=</span> [K[<span class="dv">0</span>, <span class="dv">0</span>], K[<span class="dv">1</span>, <span class="dv">1</span>], K[<span class="dv">0</span>, <span class="dv">2</span>], K[<span class="dv">1</span>, <span class="dv">2</span>], <span class="op">*</span>d[:<span class="dv">4</span>]]</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(c, want, atol<span class="op">=</span><span class="fl">1e-2</span>)</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(sd, ref[<span class="dv">5</span>].ravel()[:<span class="dv">8</span>], rtol<span class="op">=</span><span class="fl">0.02</span>)</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(rms <span class="op">*</span> np.sqrt(<span class="dv">2</span>) <span class="op">-</span> ref[<span class="dv">0</span>]) <span class="op">&lt;</span> <span class="fl">1e-4</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> project(c, poses, P):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pixels (views, n, 2) of the board points P (n, 2). c holds the</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co">    eight camera numbers, poses is (views, 6)."""</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> Rotation.from_rotvec(poses[:, :<span class="dv">3</span>]).as_matrix()</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.einsum(<span class="st">"vij,nj-&gt;vni"</span>, R[:, :, :<span class="dv">2</span>], P) <span class="op">+</span> poses[:, <span class="va">None</span>, <span class="dv">3</span>:]</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> distort((X[..., :<span class="dv">2</span>] <span class="op">/</span> X[..., <span class="dv">2</span>:]).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>), c[<span class="dv">4</span>:])[<span class="dv">0</span>]</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (y <span class="op">*</span> c[:<span class="dv">2</span>] <span class="op">+</span> c[<span class="dv">2</span>:<span class="dv">4</span>]).reshape(<span class="bu">len</span>(poses), <span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> refine(c, poses, P, m):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Minimise the reprojection error over camera and poses. Returns the</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="co">    camera, its standard deviations and the RMS error."""</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> r(v):</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> (project(v[:<span class="dv">8</span>], v[<span class="dv">8</span>:].reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">6</span>), P) <span class="op">-</span> m).ravel()</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> least_squares(r, np.r_[c, poses.ravel()], method<span class="op">=</span><span class="st">"lm"</span>,</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>                        x_scale<span class="op">=</span><span class="st">"jac"</span>, xtol<span class="op">=</span><span class="fl">1e-12</span>, ftol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    size <span class="op">=</span> np.linalg.norm(out.jac, axis<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>    _, s, Vt <span class="op">=</span> np.linalg.svd(out.jac <span class="op">/</span> size, full_matrices<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>    var <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> out.cost <span class="op">/</span> (m.size <span class="op">-</span> <span class="bu">len</span>(size))</span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>    sd <span class="op">=</span> np.sqrt(var <span class="op">*</span> ((Vt <span class="op">/</span> s[:, <span class="va">None</span>]) <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">0</span>)) <span class="op">/</span> size</span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> out.x[:<span class="dv">8</span>], sd[:<span class="dv">8</span>], np.sqrt(<span class="dv">2</span> <span class="op">*</span> out.cost <span class="op">/</span> m.size)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> calibrate(P, m, size<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""All of it: homographies, K, one pose per view, refinement. With the</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co">    image size (w, h), the first K is a guess: focal length w, centre."""</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    Hs <span class="op">=</span> [homography(P, v) <span class="cf">for</span> v <span class="kw">in</span> m]</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> size:</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>        w, h <span class="op">=</span> size</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>        K <span class="op">=</span> np.array([[w, <span class="dv">0</span>, w <span class="op">/</span> <span class="dv">2</span>], [<span class="dv">0</span>, w, h <span class="op">/</span> <span class="dv">2</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]])</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>        K <span class="op">=</span> closed_form(Hs)</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> np.r_[K[<span class="dv">0</span>, <span class="dv">0</span>], K[<span class="dv">1</span>, <span class="dv">1</span>], K[<span class="dv">0</span>, <span class="dv">2</span>], K[<span class="dv">1</span>, <span class="dv">2</span>], np.zeros(<span class="dv">4</span>)]</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> start, <span class="op">*</span>refine(start, np.array([board_pose(K, H) <span class="cf">for</span> H <span class="kw">in</span> Hs]),</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>                          P, m)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>out.cost</code> is half the sum of squares. Forget the 2 and all standard deviations are too small by <span class="math inline">\(\sqrt 2\)</span>, which no plot shows. The test does</li>
+<li>the Jacobian’s columns are scaled to length one before the SVD, for the reason given in <a href="#sec-parallel" class="quarto-xref"><span>Section 7.4.4</span></a></li>
+<li><code>size</code> in <code>calibrate</code> is for step 6</li>
+<li>OpenCV’s RMS is over points and ours over coordinates, hence the <span class="math inline">\(\sqrt 2\)</span> in the test</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-turn-the-board-to-face-the-camera" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-turn-the-board-to-face-the-camera">Step 5: turn the board to face the camera</h3>
+<p><code>main()</code> tilts the same eight boards by less and less. Predict two columns before you run it: the RMS error and the standard deviation of the focal length. The rows with extra views and the last word of each row belong to step 6.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">2</span>)</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> look(tilt, more<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>        P, poses <span class="op">=</span> views(tilt<span class="op">=</span>tilt)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>        poses <span class="op">=</span> np.r_[poses, views(more, <span class="dv">35</span>)[<span class="dv">1</span>]]</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>        m <span class="op">=</span> project(TRUE, poses, P)</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> P, poses, m <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.3</span>, m.shape)</span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>    P, _, m <span class="op">=</span> look(<span class="dv">35</span>)</span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a>    start, c, sd, _ <span class="op">=</span> calibrate(P, m)</span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"focal length: true </span><span class="sc">{</span>TRUE[<span class="dv">0</span>]<span class="sc">:.1f}</span><span class="ss">, closed form </span><span class="sc">{</span>start[<span class="dv">0</span>]<span class="sc">:.1f}</span><span class="ss">, "</span></span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"refined </span><span class="sc">{</span>c[<span class="dv">0</span>]<span class="sc">:.1f}</span><span class="ss"> +- </span><span class="sc">{</span>sd[<span class="dv">0</span>]<span class="sc">:.1f}</span><span class="ss"> px"</span>)</span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a>    many <span class="op">=</span> [calibrate(P, look(<span class="dv">35</span>)[<span class="dv">2</span>])[<span class="dv">1</span>][<span class="dv">0</span>] <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">30</span>)]</span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"spread of 30 calibrations </span><span class="sc">{</span>np<span class="sc">.</span>std(many, ddof<span class="op">=</span><span class="dv">1</span>)<span class="sc">:.1f}</span><span class="ss"> px"</span>)</span>
+<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"tilt of 8 views  closed form   refined focal length   RMS"</span>)</span>
+<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> tilt, more <span class="kw">in</span> ((<span class="dv">35</span>, <span class="dv">0</span>), (<span class="dv">10</span>, <span class="dv">0</span>), (<span class="dv">5</span>, <span class="dv">0</span>), (<span class="dv">1</span>, <span class="dv">0</span>), (<span class="dv">0</span>, <span class="dv">0</span>), (<span class="dv">0</span>, <span class="dv">2</span>),</span>
+<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a>                       (<span class="dv">0</span>, <span class="dv">4</span>)):</span>
+<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a>        P, _, m <span class="op">=</span> look(tilt, more)</span>
+<span id="cb30-20"><a href="#cb30-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb30-21"><a href="#cb30-21" aria-hidden="true" tabindex="-1"></a>            f <span class="op">=</span> <span class="ss">f"</span><span class="sc">{</span>closed_form([homography(P, v) <span class="cf">for</span> v <span class="kw">in</span> m])[<span class="dv">0</span>, <span class="dv">0</span>]<span class="sc">:.0f}</span><span class="ss"> px"</span></span>
+<span id="cb30-22"><a href="#cb30-22" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> np.linalg.LinAlgError:</span>
+<span id="cb30-23"><a href="#cb30-23" aria-hidden="true" tabindex="-1"></a>            f <span class="op">=</span> <span class="st">"fails"</span></span>
+<span id="cb30-24"><a href="#cb30-24" aria-hidden="true" tabindex="-1"></a>        _, c, sd, rms <span class="op">=</span> calibrate(P, m, (<span class="dv">752</span>, <span class="dv">480</span>))</span>
+<span id="cb30-25"><a href="#cb30-25" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>tilt<span class="sc">:3}</span><span class="ss"> </span><span class="sc">{</span><span class="ss">f'+ </span><span class="sc">{</span>more<span class="sc">}</span><span class="ss"> at 35'</span> <span class="cf">if</span> more <span class="cf">else</span> <span class="st">''</span><span class="sc">:9}</span><span class="ss"> </span><span class="sc">{</span>f<span class="sc">:&gt;13}</span><span class="ss">"</span></span>
+<span id="cb30-26"><a href="#cb30-26" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>c[<span class="dv">0</span>]<span class="sc">:10.0f}</span><span class="ss"> +- </span><span class="sc">{</span>sd[<span class="dv">0</span>]<span class="sc">:4.0f}</span><span class="ss"> px</span><span class="sc">{</span>rms<span class="sc">:8.2f}</span><span class="ss">  "</span></span>
+<span id="cb30-27"><a href="#cb30-27" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span><span class="st">'use'</span> <span class="cf">if</span> sd[<span class="dv">0</span>] <span class="op">&lt;</span> <span class="fl">0.01</span> <span class="op">*</span> c[<span class="dv">0</span>] <span class="cf">else</span> <span class="st">'refuse'</span><span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb30-28"><a href="#cb30-28" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> np.array([TRUE[<span class="dv">4</span>], <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>])</span>
+<span id="cb30-29"><a href="#cb30-29" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"with k1 alone the lens turns back at radius </span><span class="sc">{</span>fold(d)<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb30-30"><a href="#cb30-30" aria-hidden="true" tabindex="-1"></a>    corner <span class="op">=</span> np.linalg.norm(TRUE[<span class="dv">2</span>:<span class="dv">4</span>] <span class="op">/</span> TRUE[:<span class="dv">2</span>])</span>
+<span id="cb30-31"><a href="#cb30-31" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"image corner, radius </span><span class="sc">{</span>corner<span class="sc">:.2f}</span><span class="ss">:"</span>,</span>
+<span id="cb30-32"><a href="#cb30-32" aria-hidden="true" tabindex="-1"></a>          undistort(np.array([[corner, <span class="dv">0</span>]]), d)[<span class="dv">0</span>])</span>
+<span id="cb30-33"><a href="#cb30-33" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> x <span class="kw">in</span> (<span class="fl">0.9</span>, <span class="fl">1.3</span>):</span>
+<span id="cb30-34"><a href="#cb30-34" aria-hidden="true" tabindex="-1"></a>        y <span class="op">=</span> distort(np.array([[x, <span class="dv">0</span>]]), d)[<span class="dv">0</span>]</span>
+<span id="cb30-35"><a href="#cb30-35" aria-hidden="true" tabindex="-1"></a>        back <span class="op">=</span> undistort(y, d)</span>
+<span id="cb30-36"><a href="#cb30-36" aria-hidden="true" tabindex="-1"></a>        off <span class="op">=</span> np.<span class="bu">abs</span>(distort(back, d)[<span class="dv">0</span>] <span class="op">-</span> y).<span class="bu">max</span>()</span>
+<span id="cb30-37"><a href="#cb30-37" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"ray </span><span class="sc">{</span>x<span class="sc">}</span><span class="ss"> -&gt; lens </span><span class="sc">{</span>y[<span class="dv">0</span>, <span class="dv">0</span>]<span class="sc">:.3f}</span><span class="ss"> -&gt; ray </span><span class="sc">{</span>back[<span class="dv">0</span>, <span class="dv">0</span>]<span class="sc">:.3f}</span><span class="ss">, "</span></span>
+<span id="cb30-38"><a href="#cb30-38" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"round trip off by </span><span class="sc">{</span>off<span class="sc">:.0e}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_lens_by_hand
+ok test_undistort
+ok test_undistort_at_the_fold
+ok test_fold
+ok test_closed_form_without_noise
+ok test_against_opencv
+focal length: true 458.7, closed form 491.9, refined 458.6 +- 1.4 px
+spread of 30 calibrations 1.4 px
+tilt of 8 views  closed form   refined focal length   RMS
+ 35                  492 px       459 +-    1 px    0.27  use
+ 10                  291 px       464 +-    7 px    0.29  refuse
+  5                   fails       440 +-   27 px    0.29  refuse
+  1                   fails       189 +- 1469 px    0.30  refuse
+  0                   fails      4112 +- 1391 px    0.28  refuse
+  0 + 2 at 35        462 px       463 +-    4 px    0.29  use
+  0 + 4 at 35        468 px       458 +-    2 px    0.29  use
+with k1 alone the lens turns back at radius 1.08
+image corner, radius 0.97: [nan nan]
+ray 0.9 -&gt; lens 0.693 -&gt; ray 0.900, round trip off by 0e+00
+ray 1.3 -&gt; lens 0.677 -&gt; ray 0.854, round trip off by 0e+00</code></pre>
+</div>
+<p>At 35° the claimed 1.4 px is also the spread of 30 repeated calibrations, so the covariance can be believed. As the tilt falls the RMS error does not move, and the standard deviation grows from 1 px to more than a thousand. With the boards parallel to the image the camera and the boards can grow together, as <a href="#eq-null-direction" class="quarto-xref">Equation&nbsp;<span>7.9</span></a> says: in one run that ended at 36 times the true focal length, all eight distances were 36 times too large as well.</p>
+<p>The closed form fails much earlier, from 5° on. We suspected the noise, and it was not the noise. Without noise it fails at 5° all the same, and with noise but without a lens it does not fail there in 100 trials. It ignores the lens, and the less the boards are tilted, the more the lens looks like a wrong focal length.</p>
+<p>The last lines are the trap in the lens. A ray of radius 1.3 distorts, undistorts to radius 0.854, and distorts to the same pixel again. The round trip is perfect and the ray is wrong. A round trip that starts at the pixel cannot see this; one that starts at the ray can.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>It does not start from a formula that can fail. We first tried the usual repair, to hold the principal point at the image centre and solve for the two focal lengths only. We expected fewer failures and got more: 12 of 30 sets at 5° against 7. What works is no formula at all. The table’s refinement starts from a guess, the image width as focal length, no distortion and the centre, and reaches the RMS of the noise in every row.</p>
+<p>It refuses a weak result. The RMS cannot decide this, but the standard deviation can. We ask for 1 % of the focal length, a limit for you to choose from what your system needs. In 40 sets each it refused every one tilted by 10° or less and accepted all at 35°. No accepted focal length was more than three standard deviations off. For parallel boards do not read more than “refuse” into the number: 4112 ± 1391 px does not even contain the truth.</p>
+<p>It then asks for the right views, not for more of them. Four boards tilted to four sides, added to the eight parallel ones, bring the focal length to 458 ± 2 px.</p>
+<p>For the fold it keeps the valid radius with the lens and tests every ray before it is projected:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_fold():</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.isclose(fold([<span class="op">-</span><span class="fl">0.28</span>, <span class="dv">0</span>]), <span class="dv">1</span> <span class="op">/</span> np.sqrt(<span class="dv">3</span> <span class="op">*</span> <span class="fl">0.28</span>))</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> fold(TRUE[<span class="dv">4</span>:]) <span class="op">==</span> np.inf  <span class="co"># k2 of this lens removes the fold</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="fl">1.5</span>, <span class="dv">150001</span>)</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> distort(np.c_[r, <span class="dv">0</span> <span class="op">*</span> r], np.array([<span class="op">-</span><span class="fl">0.28</span>, <span class="fl">0.03</span>, <span class="dv">0</span>, <span class="dv">0</span>]))[<span class="dv">0</span>][:, <span class="dv">0</span>]</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(fold([<span class="op">-</span><span class="fl">0.28</span>, <span class="fl">0.03</span>]) <span class="op">-</span> r[y.argmax()]) <span class="op">&lt;</span> <span class="fl">1e-4</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-11-contents" aria-controls="callout-11" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-11" class="callout-11-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/07-cameras/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34" data-filename="chapters/07-cameras/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fold(d):</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The radius beyond which the lens turns back: the smallest q = r^2</span></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="co">    where the derivative of r (1 + k1 r^2 + k2 r^4) is zero."""</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> np.roots([<span class="dv">5</span> <span class="op">*</span> d[<span class="dv">1</span>], <span class="dv">3</span> <span class="op">*</span> d[<span class="dv">0</span>], <span class="dv">1</span>])</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> q[np.isreal(q) <span class="op">&amp;</span> (q.real <span class="op">&gt;</span> <span class="dv">0</span>)].real</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.sqrt(q.<span class="bu">min</span>()) <span class="cf">if</span> <span class="bu">len</span>(q) <span class="cf">else</span> np.inf</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<p>The ray of radius 1.3 is then refused, because 1.3 is more than 1.08. The function treats <span class="math inline">\(p_1\)</span> and <span class="math inline">\(p_2\)</span> as zero. It does not make the lens valid at the corner of the image: for that, fit <span class="math inline">\(k_2\)</span> as well, which for EuRoC’s camera removes the fold, or use the chapter’s model for wide lenses.</p>
+</section>
+</section>
+<section id="when-your-numbers-disagree" class="level2" data-number="7.9">
+<h2 data-number="7.9" class="anchored" data-anchor-id="when-your-numbers-disagree"><span class="header-section-number">7.9</span> When your numbers disagree</h2>
 <p>Five things went wrong while this chapter was built; two were failed checks, now a finding and a retired check. Each paragraph below is a symptom you may meet on your own data, the test that split its causes, the cause and the fix.</p>
 <p>A reproduction misses by a factor of a hundred. Z1 rebuilt Zhang’s simulation and got 23.6% in <span class="math inline">\(\alpha\)</span> where Zhang prints under 0.3%. The causes are your code or the input you gave it, and the separating test is a second implementation written by someone else, on the same input. OpenCV’s <code>calibrateCamera</code> failed the same way, so the code was cleared and the input became the suspect. Then compute what the input implies before trusting it: the printed planes at <span class="math inline">\(t_z \approx 500\)</span> put the pattern on 45 x 42 px of the image, far too small to calibrate from. A cheaper suspect, poor conditioning of Zhang’s linear system, was tested first by pre-scaling the pixel coordinates; it changed nothing, and was dropped. The fix was not to the check: Z1 stays failed in <code>results.json</code>, recorded as a finding about the paper, and Z2 states a different reading of the geometry and is labelled post hoc.</p>
 <p>A reproduction misses by a little. Z2 gave 0.33% against 0.3%. Before suspecting anything, ask what a perfect implementation would get. <a href="#eq-calib-cov" class="quarto-xref">Equation&nbsp;<span>7.8</span></a> at the true parameters gives the smallest covariance an unbiased estimator can have on that geometry and noise, and here it predicts a mean absolute error of 0.325%. The estimator is at its floor, so the threshold cannot be met, and C4 had already shown that slamkit’s spread equals its covariance. When the floor sits above the threshold, the source is underspecified, and no amount of debugging will close the gap. Test the estimator against its floor instead, as Z2r does, and the reproduction becomes a check that can pass or fail.</p>
@@ -1597,19 +2062,19 @@ Figure&nbsp;7.7: Left: spread of the stereo depth error against Velodyne depth, 
 <p>A round trip fails on a few inputs only. Newton undistortion of TUM-VI fisheye pixels re-distorted to <span class="math inline">\(10^{-12}\)</span> everywhere but a small set of pixels. The test was to solve for <span class="math inline">\(\theta\)</span> by bisection, an independent method, and look at where the failing pixels sit: every one was at or beyond 90° from the axis. Locating failures in the input space found the cause, a representation (normalised coordinates on <span class="math inline">\(z = 1\)</span>) that cannot hold those rays, and the fix was <code>unproject</code>, not a tolerance.</p>
 <p>A solver returns a slightly wrong answer without complaint. The first calibration stopped at its evaluation limit with <span class="math inline">\(\alpha\)</span> off in the third decimal. Printing the number of evaluations and the exit status of each solve showed it; a dense Jacobian and MINPACK’s Levenberg-Marquardt converge in a handful of evaluations. Always print why an optimiser stopped.</p>
 </section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="7.9">
-<h2 data-number="7.9" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">7.9</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="7.10">
+<h2 data-number="7.10" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">7.10</span> Where this stops</h2>
 <p>Every model in this chapter gives an image one pose, and that is the assumption a consumer camera breaks first: most use a rolling shutter that exposes rows one after another, so a moving camera images each row from a different pose. The Handbook’s advice is to use a global-shutter camera or to give each row its own pose, which an IMU makes practical <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf p.&nbsp;216</span>. <a href="../22-continuous-time/index.html" class="quarto-xref"><span>Chapter 22</span></a> adds the row time. The closest source read for this chapter is Gao’s lecture on cameras <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[82]</a>, pdf pp.&nbsp;96–104</span>, which gives the pinhole, the radial-tangential model and <span class="math inline">\(z = fb/d\)</span>, bounds stereo depth by <span class="math inline">\(f b\)</span>, and leaves calibration out. This chapter measures what that bound leaves open, the disparity error against a second sensor and the range at which KITTI depth is good to 10%, and shows the direction in which a calibration from square-on views has no focal length.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[41] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
 </div><div id="ref-gao2021slam" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[82] </div><div class="csl-right-inline">X. Gao and T. Zhang, <em>Introduction to visual <span>SLAM</span>: From theory to practice</em>. Springer Nature Singapore, 2021.</div>
 </div></div></section>
-<section id="lab" class="level2" data-number="7.10">
-<h2 data-number="7.10" class="anchored" data-anchor-id="lab"><span class="header-section-number">7.10</span> Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_camera.py          <span class="co"># models against OpenCV, KITTI depth by hand, Zhang's closed form</span></span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/07-cameras/validate.py <span class="at">--smoke</span>    <span class="co"># 5 KITTI frames</span></span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/07-cameras/validate.py            <span class="co"># 51 KITTI frames, about ten minutes</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="lab" class="level2" data-number="7.11">
+<h2 data-number="7.11" class="anchored" data-anchor-id="lab"><span class="header-section-number">7.11</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_camera.py          <span class="co"># models against OpenCV, KITTI depth by hand, Zhang's closed form</span></span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/07-cameras/validate.py <span class="at">--smoke</span>    <span class="co"># 5 KITTI frames</span></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/07-cameras/validate.py            <span class="co"># 51 KITTI frames, about ten minutes</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Status: no open failed checks; findings about a reference: Z1; retired by the owner and replaced: Z2 by Z2r. Each check was written in <code>validate.py</code> before its first run, except Z2, which is labelled post hoc, Z2r, registered after the owner’s ruling of 2026-12-20 and written before its first run, and S1 and S2, added with <a href="#sec-rectify" class="quarto-xref"><span>Section 7.5</span></a> on 2026-12-22 and also written before their first run.</p>
 <table class="caption-top table">
 <colgroup>
@@ -1758,12 +2223,12 @@ Figure&nbsp;7.7: Left: spread of the stereo depth error against Velodyne depth, 
 </tbody>
 </table>
 <p>The reader’s lab is <code>exercise.py</code>. It holds <code>distort</code>, <code>project</code>, <code>undistort</code> and <code>depth_from_disparity</code> with their bodies replaced by <code>NotImplementedError</code> and a hint naming the equation. Fill them in and run</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/07-cameras/exercise.py               <span class="co"># your functions</span></span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/07-cameras/exercise.py <span class="at">--reference</span>   <span class="co"># slamkit's; must print "all agree"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb36"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/07-cameras/exercise.py               <span class="co"># your functions</span></span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/07-cameras/exercise.py <span class="at">--reference</span>   <span class="co"># slamkit's; must print "all agree"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>It projects a point through EuRoC cam0, undistorts the image corner (the book’s shift there is 164.072664 px), and scores stereo depth on KITTI 00 frame 0 against the Velodyne (11253 points between 5 and 20 m, median error -0.079811 m). Agreement means every row prints “yes”: the projection to <span class="math inline">\(10^{-5}\)</span> px, the undistortion to <span class="math inline">\(10^{-7}\)</span>, the depth statistics to <span class="math inline">\(10^{-5}\)</span> m. A fixed-point undistortion with five iterations will fail the corner row, which is the point of it.</p>
 </section>
-<section id="exercises" class="level2" data-number="7.11">
-<h2 data-number="7.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">7.11</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="7.12">
+<h2 data-number="7.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">7.12</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything: by how many pixels does EuRoC’s <span class="math inline">\(k_1\)</span> alone move the point a pinhole would put at <span class="math inline">\((u, v) = (700, 450)\)</span>? Compute it by hand from <a href="#eq-radtan" class="quarto-xref">Equation&nbsp;<span>7.2</span></a>, then with <code>slamkit.camera</code></li>
 <li>Derive the null direction for skew: if <span class="math inline">\(s \ne 0\)</span> is estimated, how does it move along <a href="#eq-null-direction" class="quarto-xref">Equation&nbsp;<span>7.9</span></a>?</li>

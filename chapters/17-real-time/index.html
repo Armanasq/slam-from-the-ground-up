@@ -770,9 +770,10 @@ window.Quarto = {
   <li><a href="#sec-rt-ros" id="toc-sec-rt-ros" class="nav-link" data-scroll-target="#sec-rt-ros"><span class="header-section-number">17.9</span> Running inside ROS 2</a></li>
   <li><a href="#sec-rt-gbp" id="toc-sec-rt-gbp" class="nav-link" data-scroll-target="#sec-rt-gbp"><span class="header-section-number">17.10</span> Distributed computation and Gaussian belief propagation [P]</a></li>
   <li><a href="#sec-rt-lab" id="toc-sec-rt-lab" class="nav-link" data-scroll-target="#sec-rt-lab"><span class="header-section-number">17.11</span> Lab</a></li>
-  <li><a href="#sec-rt-disagree" id="toc-sec-rt-disagree" class="nav-link" data-scroll-target="#sec-rt-disagree"><span class="header-section-number">17.12</span> When your numbers disagree</a></li>
-  <li><a href="#sec-rt-stops" id="toc-sec-rt-stops" class="nav-link" data-scroll-target="#sec-rt-stops"><span class="header-section-number">17.13</span> Where this stops</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">17.14</span> Exercises</a></li>
+  <li><a href="#sec-rt-write" id="toc-sec-rt-write" class="nav-link" data-scroll-target="#sec-rt-write"><span class="header-section-number">17.12</span> Write it yourself</a></li>
+  <li><a href="#sec-rt-disagree" id="toc-sec-rt-disagree" class="nav-link" data-scroll-target="#sec-rt-disagree"><span class="header-section-number">17.13</span> When your numbers disagree</a></li>
+  <li><a href="#sec-rt-stops" id="toc-sec-rt-stops" class="nav-link" data-scroll-target="#sec-rt-stops"><span class="header-section-number">17.14</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">17.15</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/17-real-time/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/17-real-time/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -848,7 +849,7 @@ window.Quarto = {
 \ell_k = f_k - a_k, \qquad f_k = \max(a_k,\ f_{k-1}) + s_k ,
 \tag{17.1}\]</span></span></p>
 <p>where <span class="math inline">\(a_k\)</span> is the arrival and <span class="math inline">\(f_k\)</span> the finish. The recursion on the right is Lindley’s: a frame starts when it has arrived and the previous one is done. Throughput is the number of frames finished per second. With the mean service time <span class="math inline">\(\bar s\)</span>, the utilisation <span class="math inline">\(\rho = \bar s / T\)</span> decides the long run: below 1 the system keeps up on average and latency does not grow without end, though a run of slow frames can still make it large, above 1 the work piles up by <span class="math inline">\(\bar s - T\)</span> per frame and something must give.</p>
-<p>KITTI 00 by hand. The sequence has 4541 frames (image files, timestamps and poses all agree: check H1), and its timestamps run from 0 to 470.58 s, so the mean period is <span class="math inline">\(470.58 / 4540 = 0.10365\)</span> s, 103.65 ms, or 9.65 Hz; single intervals range from 101.9 to 105.6 ms. Chapter 16’s 210 ms per frame would give <span class="math inline">\(\rho = 271 / 103.65 = 2.6\)</span>: the system would finish about two frames in every five, and with an unbounded queue the latency would grow by <span class="math inline">\(0.271 - 0.104 = 0.167\)</span> s per frame, <span class="math inline">\(0.167 \times 4541 \approx 760\)</span> s, about 13 minutes, by the end of the sequence. This chapter measures the same system again under stated conditions, and <a href="#sec-rt-disagree" class="quarto-xref"><span>Section 17.12</span></a> compares the two numbers.</p>
+<p>KITTI 00 by hand. The sequence has 4541 frames (image files, timestamps and poses all agree: check H1), and its timestamps run from 0 to 470.58 s, so the mean period is <span class="math inline">\(470.58 / 4540 = 0.10365\)</span> s, 103.65 ms, or 9.65 Hz; single intervals range from 101.9 to 105.6 ms. Chapter 16’s 210 ms per frame would give <span class="math inline">\(\rho = 271 / 103.65 = 2.6\)</span>: the system would finish about two frames in every five, and with an unbounded queue the latency would grow by <span class="math inline">\(0.271 - 0.104 = 0.167\)</span> s per frame, <span class="math inline">\(0.167 \times 4541 \approx 760\)</span> s, about 13 minutes, by the end of the sequence. This chapter measures the same system again under stated conditions, and <a href="#sec-rt-disagree" class="quarto-xref"><span>Section 17.13</span></a> compares the two numbers.</p>
 <p>A mean hides the frames that matter. Chapter 16’s system does two kinds of frame: one that only tracks, and one that also makes a keyframe and runs local mapping on it. If a fraction <span class="math inline">\(p\)</span> of the frames are keyframes, the mean is <span class="math inline">\(\bar s = p\, s_{\text{kf}} + (1-p)\, s_{\text{track}}\)</span>, but a keyframe frame alone can exceed <span class="math inline">\(T\)</span> while the mean is well inside it. The next sections measure both kinds.</p>
 </section>
 <section id="sec-rt-profiler" class="level2" data-number="17.2">
@@ -963,63 +964,63 @@ Table&nbsp;17.1: Exclusive time per stage of chapter 16’s system on KITTI 00, 
 <tbody>
 <tr class="odd">
 <td>features</td>
-<td style="text-align: right;"><p>19.10</p></td>
-<td style="text-align: right;"><p>29.34</p></td>
-<td style="text-align: right;"><p>25.7</p></td>
+<td style="text-align: right;">19.10</td>
+<td style="text-align: right;">29.34</td>
+<td style="text-align: right;">25.7</td>
 </tr>
 <tr class="even">
 <td>track</td>
-<td style="text-align: right;"><p>9.42</p></td>
-<td style="text-align: right;"><p>8.73</p></td>
-<td style="text-align: right;"><p>12.7</p></td>
+<td style="text-align: right;">9.42</td>
+<td style="text-align: right;">8.73</td>
+<td style="text-align: right;">12.7</td>
 </tr>
 <tr class="odd">
 <td>stereo</td>
-<td style="text-align: right;"><p>5.78</p></td>
-<td style="text-align: right;"><p>18.06</p></td>
-<td style="text-align: right;"><p>7.8</p></td>
+<td style="text-align: right;">5.78</td>
+<td style="text-align: right;">18.06</td>
+<td style="text-align: right;">7.8</td>
 </tr>
 <tr class="even">
 <td>bow</td>
-<td style="text-align: right;"><p>4.97</p></td>
-<td style="text-align: right;"><p>15.56</p></td>
-<td style="text-align: right;"><p>6.7</p></td>
+<td style="text-align: right;">4.97</td>
+<td style="text-align: right;">15.56</td>
+<td style="text-align: right;">6.7</td>
 </tr>
 <tr class="odd">
 <td>culling</td>
-<td style="text-align: right;"><p>2.10</p></td>
-<td style="text-align: right;"><p>6.58</p></td>
-<td style="text-align: right;"><p>2.8</p></td>
+<td style="text-align: right;">2.10</td>
+<td style="text-align: right;">6.58</td>
+<td style="text-align: right;">2.8</td>
 </tr>
 <tr class="even">
 <td>local_ba</td>
-<td style="text-align: right;"><p>20.86</p></td>
-<td style="text-align: right;"><p>65.23</p></td>
-<td style="text-align: right;"><p>28.1</p></td>
+<td style="text-align: right;">20.86</td>
+<td style="text-align: right;">65.23</td>
+<td style="text-align: right;">28.1</td>
 </tr>
 <tr class="odd">
 <td>loop</td>
-<td style="text-align: right;"><p>10.36</p></td>
-<td style="text-align: right;"><p>32.40</p></td>
-<td style="text-align: right;"><p>13.9</p></td>
+<td style="text-align: right;">10.36</td>
+<td style="text-align: right;">32.40</td>
+<td style="text-align: right;">13.9</td>
 </tr>
 <tr class="even">
 <td>covisibility</td>
-<td style="text-align: right;"><p>0.10</p></td>
-<td style="text-align: right;"><p>0.30</p></td>
-<td style="text-align: right;"><p>0.1</p></td>
+<td style="text-align: right;">0.10</td>
+<td style="text-align: right;">0.30</td>
+<td style="text-align: right;">0.1</td>
 </tr>
 <tr class="odd">
 <td>mapping (rest)</td>
-<td style="text-align: right;"><p>1.01</p></td>
-<td style="text-align: right;"><p>3.15</p></td>
-<td style="text-align: right;"><p>1.4</p></td>
+<td style="text-align: right;">1.01</td>
+<td style="text-align: right;">3.15</td>
+<td style="text-align: right;">1.4</td>
 </tr>
 <tr class="even">
 <td>other</td>
-<td style="text-align: right;"><p>0.60</p></td>
-<td style="text-align: right;"><p>0.63</p></td>
-<td style="text-align: right;"><p>0.8</p></td>
+<td style="text-align: right;">0.60</td>
+<td style="text-align: right;">0.63</td>
+<td style="text-align: right;">0.8</td>
 </tr>
 </tbody>
 </table>
@@ -1284,30 +1285,30 @@ Table&nbsp;17.2: Local mapping as a second thread in virtual time, KITTI 00 fram
 <tbody>
 <tr class="odd">
 <td>as measured</td>
-<td style="text-align: right;"><p>165</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>148.4</p></td>
-<td style="text-align: right;"><p>0.39</p></td>
+<td style="text-align: right;">165</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">148.4</td>
+<td style="text-align: right;">0.39</td>
 <td style="text-align: right;">0.15, 0.20</td>
-<td style="text-align: right;"><p>0.85</p></td>
+<td style="text-align: right;">0.85</td>
 </tr>
 <tr class="even">
 <td>2 times slower</td>
-<td style="text-align: right;"><p>165</p></td>
-<td style="text-align: right;"><p>0</p></td>
-<td style="text-align: right;"><p>278.6</p></td>
-<td style="text-align: right;"><p>0.74</p></td>
+<td style="text-align: right;">165</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">278.6</td>
+<td style="text-align: right;">0.74</td>
 <td style="text-align: right;">0.29, 0.51</td>
-<td style="text-align: right;"><p>0.85</p></td>
+<td style="text-align: right;">0.85</td>
 </tr>
 <tr class="odd">
 <td>4 times slower</td>
-<td style="text-align: right;"><p>132</p></td>
-<td style="text-align: right;"><p>104</p></td>
-<td style="text-align: right;"><p>475.8</p></td>
-<td style="text-align: right;"><p>1.01</p></td>
+<td style="text-align: right;">132</td>
+<td style="text-align: right;">104</td>
+<td style="text-align: right;">475.8</td>
+<td style="text-align: right;">1.01</td>
 <td style="text-align: right;">1.75, 2.49</td>
-<td style="text-align: right;"><p>0.64</p></td>
+<td style="text-align: right;">0.64</td>
 </tr>
 </tbody>
 </table>
@@ -1381,69 +1382,69 @@ Table&nbsp;17.3: One change at a time against the budget. Times alone on frames 
 <tbody>
 <tr class="odd">
 <td>base (2000 features, window 10, ratio 0.7)</td>
-<td style="text-align: right;"><p>60.2</p></td>
-<td style="text-align: right;"><p>198.6</p></td>
-<td style="text-align: center;"><p>no</p></td>
-<td style="text-align: right;"><p>1452</p></td>
-<td style="text-align: right;"><p>1.74</p></td>
-<td style="text-align: right;"><p>0.93</p></td>
+<td style="text-align: right;">60.2</td>
+<td style="text-align: right;">198.6</td>
+<td style="text-align: center;">no</td>
+<td style="text-align: right;">1452</td>
+<td style="text-align: right;">1.74</td>
+<td style="text-align: right;">0.93</td>
 <td style="text-align: right;"></td>
 <td style="text-align: center;"></td>
 </tr>
 <tr class="even">
 <td>1000 features</td>
-<td style="text-align: right;"><p>35.5</p></td>
-<td style="text-align: right;"><p>114.6</p></td>
-<td style="text-align: center;"><p>no</p></td>
-<td style="text-align: right;"><p>1425</p></td>
-<td style="text-align: right;"><p>4.04</p></td>
-<td style="text-align: right;"><p>1.45</p></td>
+<td style="text-align: right;">35.5</td>
+<td style="text-align: right;">114.6</td>
+<td style="text-align: center;">no</td>
+<td style="text-align: right;">1425</td>
+<td style="text-align: right;">4.04</td>
+<td style="text-align: right;">1.45</td>
 <td style="text-align: right;">+2.30, +0.52</td>
-<td style="text-align: center;"><p>resolved</p></td>
+<td style="text-align: center;">resolved</td>
 </tr>
 <tr class="odd">
 <td>500 features</td>
-<td style="text-align: right;"><p>24.0</p></td>
-<td style="text-align: right;"><p>66.2</p></td>
-<td style="text-align: center;"><p>yes</p></td>
-<td style="text-align: right;"><p>1460</p></td>
-<td style="text-align: right;"><p>4.63</p></td>
-<td style="text-align: right;"><p>1.56</p></td>
+<td style="text-align: right;">24.0</td>
+<td style="text-align: right;">66.2</td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: right;">1460</td>
+<td style="text-align: right;">4.63</td>
+<td style="text-align: right;">1.56</td>
 <td style="text-align: right;">+2.89, +0.63</td>
-<td style="text-align: center;"><p>resolved</p></td>
+<td style="text-align: center;">resolved</td>
 </tr>
 <tr class="even">
 <td>BA window 5</td>
-<td style="text-align: right;"><p>59.0</p></td>
-<td style="text-align: right;"><p>195.5</p></td>
-<td style="text-align: center;"><p>no</p></td>
-<td style="text-align: right;"><p>1453</p></td>
-<td style="text-align: right;"><p>1.90</p></td>
-<td style="text-align: right;"><p>0.98</p></td>
+<td style="text-align: right;">59.0</td>
+<td style="text-align: right;">195.5</td>
+<td style="text-align: center;">no</td>
+<td style="text-align: right;">1453</td>
+<td style="text-align: right;">1.90</td>
+<td style="text-align: right;">0.98</td>
 <td style="text-align: right;">+0.16, +0.05</td>
-<td style="text-align: center;"><p>unresolved</p></td>
+<td style="text-align: center;">unresolved</td>
 </tr>
 <tr class="odd">
 <td>BA window 3</td>
-<td style="text-align: right;"><p>56.4</p></td>
-<td style="text-align: right;"><p>174.5</p></td>
-<td style="text-align: center;"><p>no</p></td>
-<td style="text-align: right;"><p>1453</p></td>
-<td style="text-align: right;"><p>1.83</p></td>
-<td style="text-align: right;"><p>0.99</p></td>
+<td style="text-align: right;">56.4</td>
+<td style="text-align: right;">174.5</td>
+<td style="text-align: center;">no</td>
+<td style="text-align: right;">1453</td>
+<td style="text-align: right;">1.83</td>
+<td style="text-align: right;">0.99</td>
 <td style="text-align: right;">+0.10, +0.06</td>
-<td style="text-align: center;"><p>unresolved</p></td>
+<td style="text-align: center;">unresolved</td>
 </tr>
 <tr class="even">
 <td>keyframe ratio 0.5</td>
-<td style="text-align: right;"><p>42.8</p></td>
-<td style="text-align: right;"><p>159.3</p></td>
-<td style="text-align: center;"><p>no</p></td>
-<td style="text-align: right;"><p>934</p></td>
-<td style="text-align: right;"><p>2.39</p></td>
-<td style="text-align: right;"><p>1.10</p></td>
+<td style="text-align: right;">42.8</td>
+<td style="text-align: right;">159.3</td>
+<td style="text-align: center;">no</td>
+<td style="text-align: right;">934</td>
+<td style="text-align: right;">2.39</td>
+<td style="text-align: right;">1.10</td>
 <td style="text-align: right;">+0.65, +0.17</td>
-<td style="text-align: center;"><p>unresolved</p></td>
+<td style="text-align: center;">unresolved</td>
 </tr>
 </tbody>
 </table>
@@ -1628,8 +1629,495 @@ Table&nbsp;17.4: Checks of the chapter 17 lab, outcomes of the full run.
 </div>
 <p><code>exercise.py</code> asks for the profiler’s three methods (enter a stage, leave it, close the frame) and the drop rule of a full queue. It runs your profiler on the hand example of <a href="#sec-rt-profiler" class="quarto-xref"><span>Section 17.2</span></a>, where it must give 3, 3, 4 and 10, and on 200 frames of nested stages read from a seeded fake clock, and compares the per-stage sums with the book’s 0.189996, 0.101319 and 0.192284 s. A fake clock is used so that your sums can agree with the book’s to the microsecond. It then pushes the profile’s service times of frames 0 to 599 through your drop rule at three times KITTI’s rate: keep-last with depth 1 must drop 338 frames and drop-newest with depth 2 228. With <code>--reference</code> it prints “all agree”. If your sums agree on the hand example and not on the 200 frames, check that <code>leave</code> charges the stage being left before it pops it; if the drop counts differ, run your rule on the seven frames of <a href="#sec-rt-queue" class="quarto-xref"><span>Section 17.4</span></a> first.</p>
 </section>
-<section id="sec-rt-disagree" class="level2" data-number="17.12">
-<h2 data-number="17.12" class="anchored" data-anchor-id="sec-rt-disagree"><span class="header-section-number">17.12</span> When your numbers disagree</h2>
+<section id="sec-rt-write" class="level2" data-number="17.12">
+<h2 data-number="17.12" class="anchored" data-anchor-id="sec-rt-write"><span class="header-section-number">17.12</span> Write it yourself</h2>
+<p>A bug that depends on thread timing appears once and not again when you look for it. So this chapter’s file contains no threads and no wall clock. You write a virtual clock on which a camera, a tracker and a mapper run, and every run of it can be repeated to the millisecond, on any machine and under any load. Work is a number of milliseconds and not a computation.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 17 from scratch: a camera, a tracker and a mapper on a virtual</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co">clock, so that every queue, lock and race can be replayed exactly.</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">Run it: python scratch.py"""</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> heapq</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> collections <span class="im">import</span> deque</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> itertools <span class="im">import</span> count</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-a-clock-and-a-queue" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-a-clock-and-a-queue">Step 1: a clock and a queue</h3>
+<p>A process is a Python generator. When it yields a number, it works or sleeps that long. When it yields a queue, it waits for an item, and <code>item = yield queue</code> receives it. Write <code>Clock</code> with a heap of events <code>(time, order, process, item)</code> and a loop that takes the earliest event, sets <code>now</code>, and resumes that process until its next <code>yield</code>.</p>
+<p>Write <code>Queue(clock, depth)</code> with <code>put</code>, which hands the item to a waiting consumer or stores it, and pushes out the oldest item when more than <code>depth</code> wait. Then write a camera and a consumer:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> source(clock, queue, items, period):</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> item <span class="kw">in</span> items:</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>        queue.put((item, clock.now))</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">yield</span> period</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> server(clock, queue, work, log):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Serves items for ever. The log holds (item, arrival, finish)."""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="va">True</span>:</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>        item, arrival <span class="op">=</span> <span class="cf">yield</span> queue</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">yield</span> work[item]</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>        log.append((item, arrival, clock.now))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> serve(work, period, depth<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""One source and one server. Returns the log and the dropped."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    clock, log <span class="op">=</span> Clock(), []</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    queue <span class="op">=</span> Queue(clock, depth)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    clock.wake(source(clock, queue, <span class="bu">range</span>(<span class="bu">len</span>(work)), period))</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    clock.wake(server(clock, queue, work, log))</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    clock.run()</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(log), [item <span class="cf">for</span> item, _ <span class="kw">in</span> queue.dropped]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The first test is the hand example of <a href="#sec-rt-queue" class="quarto-xref"><span>Section 17.4</span></a>, the second is <a href="#eq-rt-lindley" class="quarto-xref">Equation&nbsp;<span>17.1</span></a>, and the third is <a href="#eq-rt-drop" class="quarto-xref">Equation&nbsp;<span>17.3</span></a> with its latency bound:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_seven_frames_by_hand():</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    log, dropped <span class="op">=</span> serve([<span class="dv">250</span>] <span class="op">*</span> <span class="dv">7</span>, <span class="dv">100</span>, depth<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> dropped <span class="op">==</span> [<span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">5</span>]</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> log.tolist() <span class="op">==</span> [[<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">250</span>], [<span class="dv">2</span>, <span class="dv">200</span>, <span class="dv">500</span>], [<span class="dv">4</span>, <span class="dv">400</span>, <span class="dv">750</span>],</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>                            [<span class="dv">6</span>, <span class="dv">600</span>, <span class="dv">1000</span>]]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_unbounded_queue_is_lindley():</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    work <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>).integers(<span class="dv">1</span>, <span class="dv">200</span>, <span class="dv">500</span>)</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    log, dropped <span class="op">=</span> serve(work, <span class="dv">100</span>)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    f <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k, s <span class="kw">in</span> <span class="bu">enumerate</span>(work):</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>        f <span class="op">=</span> <span class="bu">max</span>(<span class="dv">100</span> <span class="op">*</span> k, f) <span class="op">+</span> s</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> log[k].tolist() <span class="op">==</span> [k, <span class="dv">100</span> <span class="op">*</span> k, f]</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> dropped <span class="op">==</span> []</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_overload():</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> depth <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">3</span>):</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>        log, dropped <span class="op">=</span> serve([<span class="dv">250</span>] <span class="op">*</span> <span class="dv">5000</span>, <span class="dv">100</span>, depth)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">abs</span>(<span class="bu">len</span>(dropped) <span class="op">/</span> <span class="dv">5000</span> <span class="op">-</span> (<span class="dv">1</span> <span class="op">-</span> <span class="dv">100</span> <span class="op">/</span> <span class="dv">250</span>)) <span class="op">&lt;</span> <span class="fl">0.001</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> (log[:, <span class="dv">2</span>] <span class="op">-</span> log[:, <span class="dv">1</span>]).<span class="bu">max</span>() <span class="op">&lt;=</span> (depth <span class="op">+</span> <span class="dv">1</span>) <span class="op">*</span> <span class="dv">250</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Clock:</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Runs processes in the order of virtual time, in whole ms. A process</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co">    is a generator. It yields a number of ms to work or sleep, or a Queue</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co">    to wait for an item, which `yield` then returns."""</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.now, <span class="va">self</span>.events, <span class="va">self</span>.order <span class="op">=</span> <span class="dv">0</span>, [], count()</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> wake(<span class="va">self</span>, process, item<span class="op">=</span><span class="va">None</span>, after<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>        <span class="co"># the counter decides between events at the same time</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>        event <span class="op">=</span> (<span class="va">self</span>.now <span class="op">+</span> after, <span class="bu">next</span>(<span class="va">self</span>.order), process, item)</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>        heapq.heappush(<span class="va">self</span>.events, event)</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> run(<span class="va">self</span>):</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> <span class="va">self</span>.events:</span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.now, _, process, item <span class="op">=</span> heapq.heappop(<span class="va">self</span>.events)</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>            <span class="cf">try</span>:</span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>                ask <span class="op">=</span> process.send(item)</span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>            <span class="cf">except</span> <span class="pp">StopIteration</span>:</span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a>                <span class="cf">continue</span></span>
+<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="bu">isinstance</span>(ask, Queue):</span>
+<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a>                ask.wait(process)</span>
+<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a>            <span class="cf">else</span>:</span>
+<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a>                <span class="va">self</span>.wake(process, after<span class="op">=</span><span class="bu">int</span>(ask))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Queue:</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Holds at most `depth` waiting items and pushes out the oldest."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, clock, depth<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.clock, <span class="va">self</span>.depth <span class="op">=</span> clock, depth</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.items, <span class="va">self</span>.idle, <span class="va">self</span>.dropped <span class="op">=</span> deque(), deque(), []</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> put(<span class="va">self</span>, item):</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>.idle:</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.clock.wake(<span class="va">self</span>.idle.popleft(), item)</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.items.append(item)</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>.depth <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="kw">and</span> <span class="bu">len</span>(<span class="va">self</span>.items) <span class="op">&gt;</span> <span class="va">self</span>.depth:</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.dropped.append(<span class="va">self</span>.items.popleft())</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> wait(<span class="va">self</span>, process):</span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>.items:</span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.clock.wake(process, <span class="va">self</span>.items.popleft())</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.idle.append(process)</span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> offer(<span class="va">self</span>, item, limit):</span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""Put, unless `limit` items are waiting already."""</span></span>
+<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>        accepted <span class="op">=</span> <span class="bu">len</span>(<span class="va">self</span>.items) <span class="op">&lt;</span> limit</span>
+<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> accepted:</span>
+<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.put(item)</span>
+<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> accepted</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>time is an integer. Two events at the same millisecond are then a true tie, and a replay cannot depend on rounding</li>
+<li><code>order</code> decides ties: what was scheduled first runs first. With the opposite rule the first test fails</li>
+<li>the log keeps the arrival time from the camera. If the consumer notes the time when it receives the item, the waiting is missing from every latency, and the system looks healthy while it falls behind</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-a-queue-that-says-no" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-a-queue-that-says-no">Step 2: a queue that says no</h3>
+<p>Dropping the oldest item is right for a camera and wrong for keyframes. Add <code>offer(item, limit)</code>, which refuses the new item when <code>limit</code> items are waiting. The test is the hand example of <a href="#sec-rt-threads" class="quarto-xref"><span>Section 17.6</span></a>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_seven_keyframes_by_hand():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    clock, log <span class="op">=</span> Clock(), []</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    queue <span class="op">=</span> Queue(clock)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> tracker():</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">7</span>):</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>            accepted.append(queue.offer((k, clock.now), <span class="dv">3</span>))</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>            <span class="cf">yield</span> <span class="dv">100</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>    accepted <span class="op">=</span> []</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>    clock.wake(server(clock, queue, [<span class="dv">250</span>] <span class="op">*</span> <span class="dv">7</span>, log))</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>    clock.wake(tracker())</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>    clock.run()</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> accepted <span class="op">==</span> [<span class="va">True</span>] <span class="op">*</span> <span class="dv">6</span> <span class="op">+</span> [<span class="va">False</span>]</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> [f <span class="op">-</span> a <span class="cf">for</span> _, a, f <span class="kw">in</span> log] <span class="op">==</span> [<span class="dv">250</span>, <span class="dv">400</span>, <span class="dv">550</span>, <span class="dv">700</span>, <span class="dv">850</span>, <span class="dv">1000</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Write <code>percentile</code> too. An interpolated percentile is a latency that no frame had, so take the smallest value that at least <code>p</code> percent of the frames do not exceed:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_percentile():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> percentile([<span class="dv">5</span>, <span class="dv">1</span>, <span class="dv">4</span>, <span class="dv">2</span>, <span class="dv">3</span>], <span class="dv">50</span>) <span class="op">==</span> <span class="dv">3</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.random.default_rng(<span class="dv">2</span>).random(<span class="dv">601</span>)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> p <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">50</span>, <span class="dv">99</span>, <span class="dv">100</span>):</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> percentile(x, p) <span class="op">==</span> np.percentile(x, p,</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>                                                 method<span class="op">=</span><span class="st">"inverted_cdf"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> percentile(x, p):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The smallest value that at least p % of x do not exceed."""</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.sort(x)[<span class="bu">int</span>(np.ceil(p <span class="op">/</span> <span class="dv">100</span> <span class="op">*</span> <span class="bu">len</span>(x))) <span class="op">-</span> <span class="dv">1</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-a-tracker-and-a-mapper-that-share-a-map" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-a-tracker-and-a-mapper-that-share-a-map">Step 3: a tracker and a mapper that share a map</h3>
+<p>The tracker takes 20 to 40 ms per frame and offers every fifth frame that it gets as a keyframe. The mapper takes 150 to 250 ms for a keyframe, and the camera sends a frame every 50 ms. The map has two parts, poses and points, and each carries the number of the keyframe that changed it last. If the tracker reads different numbers, it has seen half of an update. We call that frame torn.</p>
+<p>The three basic ways to share the map are to do nothing, to lock it, and to swap: the mapper prepares a new map beside the old one and replaces it in one assignment, while a tracker that has started keeps the old one. You do not need a new class for the lock. It is a queue that holds one key.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_replay_is_exact():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> Slam(share<span class="op">=</span><span class="st">"bare"</span>), Slam(share<span class="op">=</span><span class="st">"bare"</span>)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> a.log <span class="op">==</span> b.log <span class="kw">and</span> a.torn <span class="op">==</span> b.torn <span class="op">&gt;</span> <span class="dv">0</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> share <span class="kw">in</span> (<span class="st">"lock"</span>, <span class="st">"short lock"</span>, <span class="st">"swap"</span>):</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> Slam(share<span class="op">=</span>share)</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> s.torn <span class="op">==</span> <span class="dv">0</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>        <span class="co"># every frame is served or dropped: nobody waits for ever</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">len</span>(s.log) <span class="op">+</span> <span class="bu">len</span>(s.frames.dropped) <span class="op">==</span> <span class="dv">600</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The last assertion is there for a deadlock. If the mapper forgets to put the key back, everybody waits, no event is left, and the simulation ends as if it were finished, with zero torn frames.</p>
+<p>The car of the simulation moves at about 10 m/s with a changing speed. The tracker loses a frame when its prediction is more than 0.4 m off, and then relocalises. <a href="#eq-rt-cv-gap" class="quarto-xref">Equation&nbsp;<span>17.4</span></a> in one dimension must carry it across dropped frames:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_prediction_across_gaps():</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the car accelerates by at most 1.25 m/s^2: 6 frames after the last</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># one, 0.3 s, a constant velocity is wrong by about 0.1 m, not 0.4</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> Slam(threads<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="dv">0</span> <span class="op">&lt;</span> np.diff([k <span class="cf">for</span> k, _, _ <span class="kw">in</span> s.log]).<span class="bu">max</span>() <span class="op">&lt;=</span> <span class="dv">6</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(s.frames.dropped) <span class="op">&gt;</span> <span class="dv">100</span> <span class="kw">and</span> s.lost <span class="op">==</span> <span class="dv">0</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version. The options <code>"short lock"</code> and <code>stop</code> belong to step 5
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Slam:</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Two threads that share a map. Its two parts, poses and points, carry</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the number of the last keyframe that changed them, so a reader can</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="co">    tell whether it saw one map or a mixture of two."""</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, n<span class="op">=</span><span class="dv">600</span>, period<span class="op">=</span><span class="dv">50</span>, depth<span class="op">=</span><span class="dv">1</span>, threads<span class="op">=</span><span class="dv">2</span>, share<span class="op">=</span><span class="st">"swap"</span>,</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>                 slow<span class="op">=</span><span class="dv">1</span>, limit<span class="op">=</span><span class="dv">3</span>, stamps<span class="op">=</span><span class="va">True</span>, stop<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>                 adjust<span class="op">=</span>(<span class="dv">150</span>, <span class="dv">251</span>)):</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>        rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>        <span class="co"># drawn per frame, so that every variant gets the same work</span></span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.track_ms <span class="op">=</span> rng.integers(<span class="dv">20</span>, <span class="dv">41</span>, n)</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.map_ms <span class="op">=</span> rng.integers(<span class="op">*</span>adjust, n) <span class="op">*</span> slow</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>        t <span class="op">=</span> np.arange(n) <span class="op">*</span> period <span class="op">/</span> <span class="dv">1000</span></span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.x <span class="op">=</span> <span class="dv">10</span> <span class="op">*</span> t <span class="op">+</span> <span class="dv">5</span> <span class="op">*</span> np.sin(t <span class="op">/</span> <span class="dv">2</span>)  <span class="co"># the car, in metres</span></span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.threads, <span class="va">self</span>.share, <span class="va">self</span>.limit <span class="op">=</span> threads, share, limit</span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.stamps, <span class="va">self</span>.stop, <span class="va">self</span>.clock <span class="op">=</span> stamps, stop, Clock()</span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.frames <span class="op">=</span> Queue(<span class="va">self</span>.clock, depth)</span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.keyframes, <span class="va">self</span>.key <span class="op">=</span> Queue(<span class="va">self</span>.clock), Queue(<span class="va">self</span>.clock)</span>
+<span id="cb22-19"><a href="#cb22-19" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.key.put(<span class="st">"the key"</span>)</span>
+<span id="cb22-20"><a href="#cb22-20" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.<span class="bu">map</span> <span class="op">=</span> {<span class="st">"poses"</span>: <span class="dv">0</span>, <span class="st">"points"</span>: <span class="dv">0</span>}</span>
+<span id="cb22-21"><a href="#cb22-21" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.log, <span class="va">self</span>.mapped <span class="op">=</span> [], []</span>
+<span id="cb22-22"><a href="#cb22-22" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.lost <span class="op">=</span> <span class="va">self</span>.torn <span class="op">=</span> <span class="va">self</span>.refused <span class="op">=</span> <span class="va">self</span>.left_out <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb22-23"><a href="#cb22-23" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.clock.wake(source(<span class="va">self</span>.clock, <span class="va">self</span>.frames, <span class="bu">range</span>(n), period))</span>
+<span id="cb22-24"><a href="#cb22-24" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.clock.wake(<span class="va">self</span>.tracker())</span>
+<span id="cb22-25"><a href="#cb22-25" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.clock.wake(<span class="va">self</span>.mapper())</span>
+<span id="cb22-26"><a href="#cb22-26" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.clock.run()</span>
+<span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-28"><a href="#cb22-28" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> tracker(<span class="va">self</span>):</span>
+<span id="cb22-29"><a href="#cb22-29" aria-hidden="true" tabindex="-1"></a>        last, x, v <span class="op">=</span> <span class="op">-</span><span class="dv">1</span>, <span class="va">self</span>.x[<span class="dv">0</span>], <span class="fl">0.0</span></span>
+<span id="cb22-30"><a href="#cb22-30" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> served <span class="kw">in</span> count():</span>
+<span id="cb22-31"><a href="#cb22-31" aria-hidden="true" tabindex="-1"></a>            k, arrival <span class="op">=</span> <span class="cf">yield</span> <span class="va">self</span>.frames</span>
+<span id="cb22-32"><a href="#cb22-32" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="st">"lock"</span> <span class="kw">in</span> <span class="va">self</span>.share:</span>
+<span id="cb22-33"><a href="#cb22-33" aria-hidden="true" tabindex="-1"></a>                <span class="cf">yield</span> <span class="va">self</span>.key</span>
+<span id="cb22-34"><a href="#cb22-34" aria-hidden="true" tabindex="-1"></a>            view <span class="op">=</span> <span class="va">self</span>.<span class="bu">map</span></span>
+<span id="cb22-35"><a href="#cb22-35" aria-hidden="true" tabindex="-1"></a>            poses <span class="op">=</span> view[<span class="st">"poses"</span>]</span>
+<span id="cb22-36"><a href="#cb22-36" aria-hidden="true" tabindex="-1"></a>            <span class="cf">yield</span> <span class="va">self</span>.track_ms[k]</span>
+<span id="cb22-37"><a href="#cb22-37" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.torn <span class="op">+=</span> view[<span class="st">"points"</span>] <span class="op">!=</span> poses</span>
+<span id="cb22-38"><a href="#cb22-38" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="st">"lock"</span> <span class="kw">in</span> <span class="va">self</span>.share:</span>
+<span id="cb22-39"><a href="#cb22-39" aria-hidden="true" tabindex="-1"></a>                <span class="va">self</span>.key.put(<span class="st">"the key"</span>)</span>
+<span id="cb22-40"><a href="#cb22-40" aria-hidden="true" tabindex="-1"></a>            gap <span class="op">=</span> k <span class="op">-</span> last <span class="cf">if</span> <span class="va">self</span>.stamps <span class="cf">else</span> <span class="dv">1</span></span>
+<span id="cb22-41"><a href="#cb22-41" aria-hidden="true" tabindex="-1"></a>            <span class="co"># further off than the search radius: relocalise</span></span>
+<span id="cb22-42"><a href="#cb22-42" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.lost <span class="op">+=</span> <span class="bu">abs</span>(x <span class="op">+</span> v <span class="op">*</span> gap <span class="op">-</span> <span class="va">self</span>.x[k]) <span class="op">&gt;</span> <span class="fl">0.4</span> <span class="kw">and</span> served <span class="op">&gt;</span> <span class="dv">1</span></span>
+<span id="cb22-43"><a href="#cb22-43" aria-hidden="true" tabindex="-1"></a>            last, x, v <span class="op">=</span> k, <span class="va">self</span>.x[k], (<span class="va">self</span>.x[k] <span class="op">-</span> x) <span class="op">/</span> gap</span>
+<span id="cb22-44"><a href="#cb22-44" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> served <span class="op">%</span> <span class="dv">5</span> <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb22-45"><a href="#cb22-45" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> <span class="va">self</span>.threads <span class="op">==</span> <span class="dv">1</span>:</span>
+<span id="cb22-46"><a href="#cb22-46" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">yield</span> <span class="va">self</span>.map_ms[k]</span>
+<span id="cb22-47"><a href="#cb22-47" aria-hidden="true" tabindex="-1"></a>                <span class="cf">elif</span> <span class="kw">not</span> <span class="va">self</span>.keyframes.offer((k, <span class="va">self</span>.clock.now),</span>
+<span id="cb22-48"><a href="#cb22-48" aria-hidden="true" tabindex="-1"></a>                                              <span class="va">self</span>.limit):</span>
+<span id="cb22-49"><a href="#cb22-49" aria-hidden="true" tabindex="-1"></a>                    <span class="va">self</span>.refused <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb22-50"><a href="#cb22-50" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.log.append((k, arrival, <span class="va">self</span>.clock.now))</span>
+<span id="cb22-51"><a href="#cb22-51" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-52"><a href="#cb22-52" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> mapper(<span class="va">self</span>):</span>
+<span id="cb22-53"><a href="#cb22-53" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> <span class="va">True</span>:</span>
+<span id="cb22-54"><a href="#cb22-54" aria-hidden="true" tabindex="-1"></a>            k, arrival <span class="op">=</span> <span class="cf">yield</span> <span class="va">self</span>.keyframes</span>
+<span id="cb22-55"><a href="#cb22-55" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="va">self</span>.share <span class="op">==</span> <span class="st">"lock"</span>:</span>
+<span id="cb22-56"><a href="#cb22-56" aria-hidden="true" tabindex="-1"></a>                <span class="cf">yield</span> <span class="va">self</span>.key</span>
+<span id="cb22-57"><a href="#cb22-57" aria-hidden="true" tabindex="-1"></a>            left <span class="op">=</span> <span class="va">self</span>.map_ms[k] <span class="op">-</span> <span class="dv">10</span>  <span class="co"># adjust a private copy</span></span>
+<span id="cb22-58"><a href="#cb22-58" aria-hidden="true" tabindex="-1"></a>            part <span class="op">=</span> <span class="dv">50</span> <span class="cf">if</span> <span class="va">self</span>.stop <span class="cf">else</span> left</span>
+<span id="cb22-59"><a href="#cb22-59" aria-hidden="true" tabindex="-1"></a>            <span class="cf">while</span> left <span class="op">&gt;</span> <span class="dv">0</span> <span class="kw">and</span> <span class="kw">not</span> (<span class="va">self</span>.stop <span class="kw">and</span> <span class="va">self</span>.keyframes.items):</span>
+<span id="cb22-60"><a href="#cb22-60" aria-hidden="true" tabindex="-1"></a>                <span class="cf">yield</span> <span class="bu">min</span>(part, left)</span>
+<span id="cb22-61"><a href="#cb22-61" aria-hidden="true" tabindex="-1"></a>                left <span class="op">-=</span> part</span>
+<span id="cb22-62"><a href="#cb22-62" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.left_out <span class="op">+=</span> <span class="bu">max</span>(left, <span class="dv">0</span>)</span>
+<span id="cb22-63"><a href="#cb22-63" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="va">self</span>.share <span class="op">==</span> <span class="st">"short lock"</span>:</span>
+<span id="cb22-64"><a href="#cb22-64" aria-hidden="true" tabindex="-1"></a>                <span class="cf">yield</span> <span class="va">self</span>.key</span>
+<span id="cb22-65"><a href="#cb22-65" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="va">self</span>.share <span class="op">==</span> <span class="st">"swap"</span>:</span>
+<span id="cb22-66"><a href="#cb22-66" aria-hidden="true" tabindex="-1"></a>                <span class="cf">yield</span> <span class="dv">10</span></span>
+<span id="cb22-67"><a href="#cb22-67" aria-hidden="true" tabindex="-1"></a>                <span class="va">self</span>.<span class="bu">map</span> <span class="op">=</span> {<span class="st">"poses"</span>: k, <span class="st">"points"</span>: k}</span>
+<span id="cb22-68"><a href="#cb22-68" aria-hidden="true" tabindex="-1"></a>            <span class="cf">else</span>:</span>
+<span id="cb22-69"><a href="#cb22-69" aria-hidden="true" tabindex="-1"></a>                <span class="va">self</span>.<span class="bu">map</span>[<span class="st">"poses"</span>] <span class="op">=</span> k</span>
+<span id="cb22-70"><a href="#cb22-70" aria-hidden="true" tabindex="-1"></a>                <span class="cf">yield</span> <span class="dv">10</span></span>
+<span id="cb22-71"><a href="#cb22-71" aria-hidden="true" tabindex="-1"></a>                <span class="va">self</span>.<span class="bu">map</span>[<span class="st">"points"</span>] <span class="op">=</span> k</span>
+<span id="cb22-72"><a href="#cb22-72" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="st">"lock"</span> <span class="kw">in</span> <span class="va">self</span>.share:</span>
+<span id="cb22-73"><a href="#cb22-73" aria-hidden="true" tabindex="-1"></a>                <span class="va">self</span>.key.put(<span class="st">"the key"</span>)</span>
+<span id="cb22-74"><a href="#cb22-74" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.mapped.append((k, arrival, <span class="va">self</span>.clock.now))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>the amount of work is drawn per frame number, before the run. If each variant drew its times as it went, two variants would drop different frames and then also get different work, and the comparison would mix both effects</li>
+<li>the tracker takes <code>view = self.map</code> once and uses it to the end. Under <code>swap</code> that single line is the whole protection. Reading <code>self.map</code> a second time would undo it</li>
+<li>only the mapper writes. When two threads copy, change and swap, the second one removes the changes of the first</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-overload-it-and-let-it-race" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-overload-it-and-let-it-race">Step 4: overload it, and let it race</h3>
+<p>Predict two numbers from the averages first. With one thread a frame costs 30 ms, and every fifth one 200 ms more, so the mean is about 70 ms against a period of 50. What is the latency of the last of 600 frames without a bound, and what share is dropped with keep-last?</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="st">''</span><span class="sc">:25}</span><span class="ss">frames   lost  torn    latency (ms)     keyframes"</span>)</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="st">''</span><span class="sc">:25}</span><span class="ss">dropped              p50   p99  last  refused  worst"</span>)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, options <span class="kw">in</span> (</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"one thread, no bound"</span>, {<span class="st">"threads"</span>: <span class="dv">1</span>, <span class="st">"depth"</span>: <span class="va">None</span>}),</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"one thread, keep last"</span>, {<span class="st">"threads"</span>: <span class="dv">1</span>}),</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"  no frame numbers"</span>, {<span class="st">"threads"</span>: <span class="dv">1</span>, <span class="st">"stamps"</span>: <span class="va">False</span>}),</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"two threads, swap"</span>, {}),</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"two threads, lock"</span>, {<span class="st">"share"</span>: <span class="st">"lock"</span>}),</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"  only to write"</span>, {<span class="st">"share"</span>: <span class="st">"short lock"</span>}),</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"two threads, nothing"</span>, {<span class="st">"share"</span>: <span class="st">"bare"</span>}),</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"mapper 3 x slower"</span>, {<span class="st">"slow"</span>: <span class="dv">3</span>}),</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"  never refused"</span>, {<span class="st">"slow"</span>: <span class="dv">3</span>, <span class="st">"limit"</span>: np.inf}),</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"  stops when asked"</span>, {<span class="st">"slow"</span>: <span class="dv">3</span>, <span class="st">"stop"</span>: <span class="va">True</span>}),</span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>    ):</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> Slam(<span class="op">**</span>options)</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>        ms <span class="op">=</span> np.array([f <span class="op">-</span> a <span class="cf">for</span> _, a, f <span class="kw">in</span> s.log])</span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>        worst <span class="op">=</span> <span class="bu">max</span>([f <span class="op">-</span> a <span class="cf">for</span> _, a, f <span class="kw">in</span> s.mapped], default<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:22}</span><span class="ss"> </span><span class="sc">{</span><span class="bu">len</span>(s.frames.dropped)<span class="sc">:6}</span><span class="ss"> </span><span class="sc">{</span>s<span class="sc">.</span>lost<span class="sc">:8}</span><span class="ss"> </span><span class="sc">{</span>s<span class="sc">.</span>torn<span class="sc">:5}</span><span class="ss">"</span></span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f" </span><span class="sc">{</span>percentile(ms, <span class="dv">50</span>)<span class="sc">:6}</span><span class="ss"> </span><span class="sc">{</span>percentile(ms, <span class="dv">99</span>)<span class="sc">:5}</span><span class="ss"> </span><span class="sc">{</span>ms[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:5}</span><span class="ss">"</span></span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f" </span><span class="sc">{</span>s<span class="sc">.</span>refused<span class="sc">:6}</span><span class="ss"> </span><span class="sc">{</span>worst<span class="sc">:8}</span><span class="ss">"</span>)</span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>    asked <span class="op">=</span> <span class="bu">sum</span>(s.map_ms[k] <span class="cf">for</span> k, _, _ <span class="kw">in</span> s.mapped)</span>
+<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"stopped mapper: </span><span class="sc">{</span>s<span class="sc">.</span>left_out <span class="op">/</span> asked<span class="sc">:.0%}</span><span class="ss"> of the work left out"</span>)</span>
+<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"torn frames at 150, 151, ... 199 ms, nothing shared safely:"</span>)</span>
+<span id="cb23-25"><a href="#cb23-25" aria-hidden="true" tabindex="-1"></a>    row <span class="op">=</span> torn(<span class="st">"bare"</span>)</span>
+<span id="cb23-26"><a href="#cb23-26" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="op">*</span>row[:<span class="dv">25</span>])</span>
+<span id="cb23-27"><a href="#cb23-27" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="op">*</span>row[<span class="dv">25</span>:])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_seven_frames_by_hand
+ok test_unbounded_queue_is_lindley
+ok test_overload
+ok test_seven_keyframes_by_hand
+ok test_percentile
+ok test_replay_is_exact
+ok test_prediction_across_gaps
+ok test_no_timing_tears
+ok test_stopped_mapper
+                         frames   lost  torn    latency (ms)     keyframes
+                         dropped              p50   p99  last  refused  worst
+one thread, no bound        0        0     0   6480 12742 12775      0        0
+one thread, keep last     234        0     0     38   278   213      0        0
+  no frame numbers        234      145     0     38   278   213      0        0
+two threads, swap           0        0     0     31    40    37      0      249
+two threads, lock         214        0     0     40   259    37      0      250
+  only to write             0        0     0     31    42    37      0      279
+two threads, nothing        0        0    46     31    40    37      0      249
+mapper 3 x slower           0        0     0     31    40    37     68     2734
+  never refused             0        0     0     31    40    37      0    43679
+  stops when asked          0        0     0     31    40    37      0      584
+stopped mapper: 59% of the work left out
+torn frames at 150, 151, ... 199 ms, nothing shared safely:
+52 44 42 37 28 23 22 19 17 14 11 10 6 5 5 4 3 1 0 0 0 9 19 24 32
+41 44 49 55 57 60 66 71 74 75 77 81 82 85 88 97 100 97 93 92 89 84 78 68 63</code></pre>
+</div>
+<ul>
+<li>without a bound, each frame adds 20 ms, so about 12 s in the end. The table has 12.8, because the drawn times average 71.2 ms</li>
+<li>with keep-last the formula <span class="math inline">\(1 - T/s\)</span> promises 30 % and we lose 39 %. It holds for a constant service time. Here a keyframe blocks the consumer for about 230 ms, two to four frames are lost, and then the consumer idles between short frames.</li>
+<li>without frame numbers the same drops cost 145 lost frames. The tracker divides by one frame where several have passed, so the prediction after a gap is wrong</li>
+<li>two threads remove the drops, and the 99th percentile falls from 278 to 40 ms. The lock brings most of the damage back, because our mapper holds it for the whole adjustment</li>
+<li>a slower mapper does not disturb the tracker. With at most three waiting, 68 keyframes are refused and the worst one is in the map after 2.7 s, below the bound of <a href="#eq-rt-bound" class="quarto-xref">Equation&nbsp;<span>17.5</span></a>, <span class="math inline">\(4 \times 750\)</span> ms. If none is refused, the last keyframes enter the map 44 s late, and nothing in the tracker’s columns shows it</li>
+</ul>
+<p>The row “nothing” is the dangerous one. No frame is dropped or lost, the latency is that of <code>swap</code>, and 46 frames were tracked against a mixture of two maps. To shorten the write is no cure: when we made it take 0 ms, 61 frames were torn, because now every update that falls between the tracker’s two reads tears.</p>
+<p>How often it happens is a matter of timing. The last lines of the output give all keyframes the same mapping time, from 150 to 199 ms in steps of 1 ms. The number of torn frames falls from 52 to 0, stays there from 168 to 170 ms, and rises to 100. A test on real threads that passes tells you that today’s timing is harmless.</p>
+</section>
+<section id="step-5-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-what-a-mature-system-does">Step 5: what a mature system does</h3>
+<p>One thread, a lock around everything and a missing frame number have their remedies in the table already. Three things are left.</p>
+<p>For the race there are two repairs. <code>swap</code> costs memory for a second map and the time to copy it, which our 10 ms stand for. The short lock, “only to write”, needs no second map for the readers, but the tracker holds the key for its whole frame and the mapper waits for it. Both drop nothing here. One run without torn frames proves little, so the test sweeps the timing:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> torn(share):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Torn frames when every adjustment takes 150, 151, ... 199 ms."""</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [Slam(share<span class="op">=</span>share, adjust<span class="op">=</span>(ms, ms <span class="op">+</span> <span class="dv">1</span>)).torn</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> ms <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">150</span>, <span class="dv">200</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_no_timing_tears():</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">max</span>(torn(<span class="st">"swap"</span>)) <span class="op">==</span> <span class="bu">max</span>(torn(<span class="st">"short lock"</span>)) <span class="op">==</span> <span class="dv">0</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the same sweep finds the race where there is one, and one lucky</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    <span class="co"># timing where it hides</span></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">min</span>(torn(<span class="st">"bare"</span>)) <span class="op">==</span> <span class="dv">0</span> <span class="op">&lt;</span> <span class="bu">max</span>(torn(<span class="st">"bare"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>A sweep covers the timings in it and no others. That <code>swap</code> is right follows from its single assignment.</p>
+<p>With the slow mapper, refusing keyframes bounds the delay and leaves holes in the map. The cause is an adjustment that nobody can stop. Let it work in parts of 50 ms and look at the queue after each. When a keyframe waits, it writes what it has. ORB-SLAM3 also interrupts its adjustment for a new keyframe. The bound can be worked out before the run:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/17-real-time/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/17-real-time/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_stopped_mapper():</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a keyframe every 250 ms, for each at least 440 ms of adjustment. It</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># waits for a part and a write at most, 60 ms, and is itself stopped</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 60 ms after the next one. The tracker adds 20 ms of jitter</span></span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> Slam(slow<span class="op">=</span><span class="dv">3</span>, stop<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> Slam(stop<span class="op">=</span><span class="va">True</span>).mapped <span class="op">==</span> Slam().mapped  <span class="co"># nobody asks</span></span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> s.refused <span class="op">==</span> <span class="dv">0</span></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">max</span>(f <span class="op">-</span> a <span class="cf">for</span> _, a, f <span class="kw">in</span> s.mapped[:<span class="op">-</span><span class="dv">1</span>]) <span class="op">&lt;=</span> <span class="dv">60</span> <span class="op">+</span> <span class="dv">250</span> <span class="op">+</span> <span class="dv">20</span> <span class="op">+</span> <span class="dv">60</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The row “stops when asked” refuses none. Its worst keyframe, 584 ms, is the last one, which no later one stops. The price is in the line below the table: 59 % of the adjustment is left out. What that does to the accuracy, a simulation of milliseconds cannot say. If the mapper is this slow all the time, you need fewer keyframes or a smaller window.</p>
+<p>Last, the deadlock of step 3. A key that is never returned stops the system without a message. On real threads take the lock in a <code>with</code> block, which returns it also after an exception.</p>
+</section>
+</section>
+<section id="sec-rt-disagree" class="level2" data-number="17.13">
+<h2 data-number="17.13" class="anchored" data-anchor-id="sec-rt-disagree"><span class="header-section-number">17.13</span> When your numbers disagree</h2>
 <p>Timing numbers disagree more often than any other kind, and the causes are rarely in the code being timed. The method is to hold everything fixed except one thing and to read the quantity the comparison rests on.</p>
 <p>A time per frame is several times another chapter’s for the same code. Chapter 16 measured 210 ms per frame, this chapter 74.3 ms. Before comparing algorithms, compare conditions: chapter 16 ran thirteen configurations at once, each process free to start as many BLAS threads as the machine has cores; this chapter runs one process with every library on one thread. The test that would separate the two is the same 200 frames alone, once with one BLAS thread and once with the default 32. Run twice each after the lab, at load averages between 15 and 19, it gave 194 and 82 ms per frame with one thread and 130 and 89 ms with 32: the spread between two runs of the same setting was larger than the difference between settings, so on this machine, at that load, the cause is not isolated (<code>ledger.md</code>). What the test does show is the size of the noise any timing comparison here has to beat.</p>
 <p>A queue model’s prediction misses the real replay. Feed the model the replay’s own measured send and service times. If it then reproduces the drops, as it did here to one frame of 600 (check D2), the model is right and the service times changed: here the mean went from 74.3 ms in the profile to 58.4 ms in the replay, for reasons this chapter did not separate. If it still misses, the queue rule in the model and in the code differ; test the two on a hand case such as <a href="#sec-rt-queue" class="quarto-xref"><span>Section 17.4</span></a>’s seven frames.</p>
@@ -1637,14 +2125,14 @@ Table&nbsp;17.4: Checks of the chapter 17 lab, outcomes of the full run.
 <p>A trajectory is accurate frame by frame but its error against the ground truth is huge. Count the poses against the frames. If there are fewer poses than frames and nothing reported a loss, a queue dropped frames and the poses are being matched to the wrong ground truth; the gaps in the frame numbers, or in the stamps when there are no numbers, show where.</p>
 <p>A stage’s time sums to more than the frame. The profiler is counting inclusive time: an inner stage is charged to its parent too. Feed it a fake clock with a hand example such as the one of <a href="#sec-rt-profiler" class="quarto-xref"><span>Section 17.2</span></a> and compare each stage with the hand result.</p>
 </section>
-<section id="sec-rt-stops" class="level2 page-columns page-full" data-number="17.13">
-<h2 data-number="17.13" class="anchored" data-anchor-id="sec-rt-stops"><span class="header-section-number">17.13</span> Where this stops</h2>
+<section id="sec-rt-stops" class="level2 page-columns page-full" data-number="17.14">
+<h2 data-number="17.14" class="anchored" data-anchor-id="sec-rt-stops"><span class="header-section-number">17.14</span> Where this stops</h2>
 <p>The assumption that breaks first is that the map tracking sees is current. The two-thread model lets every keyframe into the map before the next frame is tracked; real threads track against a map that is a few keyframes behind, and ORB-SLAM3 interrupts a bundle adjustment to take a new keyframe, which this chapter does not model. The second is the single core: everything here was measured on one, with numbers that move with the machine’s load, while a robot’s computer shares its cores with planning, control and drivers. Chapter 18 adds an IMU, whose samples arrive about ten times per camera frame on EuRoC (200 Hz against 20 Hz) and must be integrated at their own timestamps, so the timing of sensor data becomes part of the model rather than only of the schedule. The closest source read for this chapter is Davison’s chapter of the SLAM Handbook <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf pp.&nbsp;537 to 565</span>, which argues for latency and power as metrics and for distributed estimation on future hardware; this chapter measures the latency of a working system on present hardware, frame by frame, with checks whose truth does not depend on the load of the machine they ran on.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[41] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
 </div></div></section>
-<section id="exercises" class="level2" data-number="17.14">
-<h2 data-number="17.14" class="anchored" data-anchor-id="exercises"><span class="header-section-number">17.14</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="17.15">
+<h2 data-number="17.15" class="anchored" data-anchor-id="exercises"><span class="header-section-number">17.15</span> Exercises</h2>
 <ol type="1">
 <li>Before running: with keep-last depth 3 instead of 1 at speed 3, will fewer frames be dropped? Use <a href="#eq-rt-drop" class="quarto-xref">Equation&nbsp;<span>17.3</span></a> to predict, then run <code>profile.simulate_queue</code> on <code>data/queue.json</code> and compare the drop count and the largest latency with depth 1</li>
 <li>The keyframe frames dominate the 99th percentile. Predict the 99th percentile of the frames that only track from <a href="#tbl-rt-stages" class="quarto-xref">Table&nbsp;<span>17.1</span></a>, then compute it from the profile; is a tracking thread alone within the 100 ms period?</li>

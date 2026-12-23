@@ -773,10 +773,11 @@ window.Quarto = {
   <li><a href="#sec-direct-kitti" id="toc-sec-direct-kitti" class="nav-link" data-scroll-target="#sec-direct-kitti"><span class="header-section-number">11.6</span> Odometry on KITTI</a></li>
   <li><a href="#sec-direct-wins" id="toc-sec-direct-wins" class="nav-link" data-scroll-target="#sec-direct-wins"><span class="header-section-number">11.7</span> Where direct wins and where it loses</a></li>
   <li><a href="#sec-direct-svo" id="toc-sec-direct-svo" class="nav-link" data-scroll-target="#sec-direct-svo"><span class="header-section-number">11.8</span> Semi-direct: SVO</a></li>
-  <li><a href="#sec-direct-disagree" id="toc-sec-direct-disagree" class="nav-link" data-scroll-target="#sec-direct-disagree"><span class="header-section-number">11.9</span> When your numbers disagree</a></li>
-  <li><a href="#sec-direct-lab" id="toc-sec-direct-lab" class="nav-link" data-scroll-target="#sec-direct-lab"><span class="header-section-number">11.10</span> The lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">11.11</span> Exercises</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">11.12</span> Where this stops</a></li>
+  <li><a href="#sec-direct-write" id="toc-sec-direct-write" class="nav-link" data-scroll-target="#sec-direct-write"><span class="header-section-number">11.9</span> Write it yourself</a></li>
+  <li><a href="#sec-direct-disagree" id="toc-sec-direct-disagree" class="nav-link" data-scroll-target="#sec-direct-disagree"><span class="header-section-number">11.10</span> When your numbers disagree</a></li>
+  <li><a href="#sec-direct-lab" id="toc-sec-direct-lab" class="nav-link" data-scroll-target="#sec-direct-lab"><span class="header-section-number">11.11</span> The lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">11.12</span> Exercises</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">11.13</span> Where this stops</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/11-direct-methods/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/11-direct-methods/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -1200,35 +1201,35 @@ Table&nbsp;11.2: KITTI 00 frames 1000 to 1299: median one-frame relative pose er
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">direct, with <span class="math inline">\((a, b)\)</span></td>
-<td style="text-align: right;"><p>14.0</p></td>
-<td style="text-align: right;"><p>0.035</p></td>
-<td style="text-align: right;"><p>1.24</p></td>
-<td style="text-align: right;"><p>1.30</p></td>
-<td style="text-align: right;"><p>733</p></td>
+<td style="text-align: right;">14.0</td>
+<td style="text-align: right;">0.035</td>
+<td style="text-align: right;">1.24</td>
+<td style="text-align: right;">1.30</td>
+<td style="text-align: right;">733</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">direct, constant brightness</td>
-<td style="text-align: right;"><p>14.0</p></td>
-<td style="text-align: right;"><p>0.036</p></td>
-<td style="text-align: right;"><p>1.27</p></td>
-<td style="text-align: right;"><p>1.32</p></td>
-<td style="text-align: right;"><p>747</p></td>
+<td style="text-align: right;">14.0</td>
+<td style="text-align: right;">0.036</td>
+<td style="text-align: right;">1.27</td>
+<td style="text-align: right;">1.32</td>
+<td style="text-align: right;">747</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">features, frame to frame (chapter 10)</td>
-<td style="text-align: right;"><p>19.7</p></td>
-<td style="text-align: right;"><p>0.051</p></td>
-<td style="text-align: right;"><p>1.05</p></td>
-<td style="text-align: right;"><p>1.56</p></td>
-<td style="text-align: right;"><p>321</p></td>
+<td style="text-align: right;">19.7</td>
+<td style="text-align: right;">0.051</td>
+<td style="text-align: right;">1.05</td>
+<td style="text-align: right;">1.56</td>
+<td style="text-align: right;">321</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">features, local map (chapter 10)</td>
-<td style="text-align: right;"><p>33.0</p></td>
-<td style="text-align: right;"><p>0.080</p></td>
-<td style="text-align: right;"><p>1.08</p></td>
-<td style="text-align: right;"><p>1.03</p></td>
-<td style="text-align: right;"><p>186</p></td>
+<td style="text-align: right;">33.0</td>
+<td style="text-align: right;">0.080</td>
+<td style="text-align: right;">1.08</td>
+<td style="text-align: right;">1.03</td>
+<td style="text-align: right;">186</td>
 </tr>
 </tbody>
 </table>
@@ -1312,8 +1313,562 @@ Figure&nbsp;11.5: Success rate of the direct alignment and of chapter 10’s fea
 <div class="no-row-height column-margin column-container"><div id="ref-forster2014svo" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[72] </div><div class="csl-right-inline">C. Forster, M. Pizzoli, and D. Scaramuzza, <span>‘<span>SVO</span>: Fast semi-direct monocular visual odometry’</span>, in <em>IEEE international conference on robotics and automation (ICRA)</em>, 2014, pp. 15–22. doi: <a href="https://doi.org/10.1109/icra.2014.6906584">10.1109/icra.2014.6906584</a>.</div>
 </div></div></section>
-<section id="sec-direct-disagree" class="level2 page-columns page-full" data-number="11.9">
-<h2 data-number="11.9" class="anchored" data-anchor-id="sec-direct-disagree"><span class="header-section-number">11.9</span> When your numbers disagree</h2>
+<section id="sec-direct-write" class="level2" data-number="11.9">
+<h2 data-number="11.9" class="anchored" data-anchor-id="sec-direct-write"><span class="header-section-number">11.9</span> Write it yourself</h2>
+<p>You now write a tracker and a camera pose estimator that use grey levels only, from an empty file, <code>scratch.py</code>. The images are made by a formula, so every motion is known exactly. Put each test in your file before the function it tests, and open our version when yours passes or you have been stuck for twenty minutes.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 11 from scratch: a pyramidal Lucas-Kanade tracker, then the</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">camera pose from grey levels and depth. Run it: python scratch.py"""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.linalg <span class="im">import</span> expm</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.ndimage <span class="im">import</span> correlate1d</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>K <span class="op">=</span> np.array([[<span class="fl">240.0</span>, <span class="dv">0</span>, <span class="fl">127.5</span>], [<span class="dv">0</span>, <span class="dv">240</span>, <span class="fl">127.5</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-read-an-image-between-its-pixels" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-read-an-image-between-its-pixels">Step 1: read an image between its pixels</h3>
+<p>Write <code>sample(img, uv)</code>. It takes an image and <code>(n, 2)</code> positions, and returns <code>n</code> grey levels and <code>n</code> booleans that say which positions lie inside. Then write <code>gradient(img, uv)</code>, <code>(n, 2)</code>, by central differences. The test image <span class="math inline">\(2u + 3v + uv\)</span> is one that bilinear interpolation reproduces exactly, so you can work the answers out on paper:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_sample_and_gradient_by_hand():</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    v, u <span class="op">=</span> np.mgrid[<span class="dv">0</span>:<span class="dv">5</span>, <span class="dv">0</span>:<span class="dv">6</span>].astype(<span class="bu">float</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    img <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> u <span class="op">+</span> <span class="dv">3</span> <span class="op">*</span> v <span class="op">+</span> u <span class="op">*</span> v</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    grey, ok <span class="op">=</span> sample(img, np.array([[<span class="fl">2.5</span>, <span class="fl">1.25</span>], [<span class="dv">5</span>, <span class="dv">4</span>], [<span class="fl">5.1</span>, <span class="dv">0</span>]]))</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(grey[:<span class="dv">2</span>], [<span class="fl">11.875</span>, <span class="dv">42</span>])</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> ok.tolist() <span class="op">==</span> [<span class="va">True</span>, <span class="va">True</span>, <span class="va">False</span>]</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(gradient(img, np.array([[<span class="fl">2.5</span>, <span class="fl">1.25</span>]])),</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>                               [[<span class="fl">3.25</span>, <span class="fl">5.5</span>]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> sample(img, uv):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Grey levels at (n, 2) points (u to the right, v down), bilinear,</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">    and a mask of the points that lie inside the image."""</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    h, w <span class="op">=</span> img.shape</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    ok <span class="op">=</span> ((uv <span class="op">&gt;=</span> <span class="dv">0</span>) <span class="op">&amp;</span> (uv <span class="op">&lt;=</span> [w <span class="op">-</span> <span class="dv">1</span>, h <span class="op">-</span> <span class="dv">1</span>])).<span class="bu">all</span>(<span class="dv">1</span>)</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    uv <span class="op">=</span> np.where(ok[:, <span class="va">None</span>], uv, <span class="fl">0.0</span>)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    j, i <span class="op">=</span> np.minimum(uv.astype(<span class="bu">int</span>), [w <span class="op">-</span> <span class="dv">2</span>, h <span class="op">-</span> <span class="dv">2</span>]).T</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> uv[:, <span class="dv">0</span>] <span class="op">-</span> j, uv[:, <span class="dv">1</span>] <span class="op">-</span> i</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    top <span class="op">=</span> (<span class="dv">1</span> <span class="op">-</span> a) <span class="op">*</span> img[i, j] <span class="op">+</span> a <span class="op">*</span> img[i, j <span class="op">+</span> <span class="dv">1</span>]</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    low <span class="op">=</span> (<span class="dv">1</span> <span class="op">-</span> a) <span class="op">*</span> img[i <span class="op">+</span> <span class="dv">1</span>, j] <span class="op">+</span> a <span class="op">*</span> img[i <span class="op">+</span> <span class="dv">1</span>, j <span class="op">+</span> <span class="dv">1</span>]</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (<span class="dv">1</span> <span class="op">-</span> b) <span class="op">*</span> top <span class="op">+</span> b <span class="op">*</span> low, ok</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gradient(img, uv):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n, 2) central differences along u and v."""</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> [sample(img, uv <span class="op">+</span> e)[<span class="dv">0</span>] <span class="op">-</span> sample(img, uv <span class="op">-</span> e)[<span class="dv">0</span>] <span class="cf">for</span> e <span class="kw">in</span> np.eye(<span class="dv">2</span>)]</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.stack(d, <span class="dv">1</span>) <span class="op">/</span> <span class="dv">2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>An image is indexed <code>[row, column]</code> and a position is <code>(u, v)</code>, which is the opposite order. That is why the test image is not symmetric in <span class="math inline">\(u\)</span> and <span class="math inline">\(v\)</span>. The last pixel needs <code>np.minimum</code>: at <span class="math inline">\(u = 5\)</span> in an image six pixels wide there is no pixel to its right.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-one-step-and-how-to-undo-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-one-step-and-how-to-undo-it">Step 2: one step, and how to undo it</h3>
+<p>Write <code>ic_step(J, r)</code>, <a href="#eq-lk-ic" class="quarto-xref">Equation&nbsp;<span>11.3</span></a>, and <code>compose(A, dp)</code>, <a href="#eq-lk-ic-update" class="quarto-xref">Equation&nbsp;<span>11.4</span></a>, with the warp as a 3 × 3 matrix. The numbers of the first test are from <a href="#sec-direct-ic-by-hand" class="quarto-xref"><span>Section 11.2.3</span></a>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_step_by_hand():</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    row <span class="op">=</span> np.array([<span class="dv">35</span>, <span class="dv">41</span>, <span class="dv">45</span>, <span class="dv">55</span>, <span class="dv">67</span>, <span class="dv">72</span>, <span class="dv">77</span>, <span class="dv">88</span>, <span class="fl">105.0</span>])</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    img, x <span class="op">=</span> np.tile(row, (<span class="dv">3</span>, <span class="dv">1</span>)), np.c_[np.arange(<span class="fl">5.0</span>), np.ones(<span class="dv">5</span>)]</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    J, T <span class="op">=</span> gradient(img, x <span class="op">+</span> [<span class="dv">2</span>, <span class="dv">0</span>])[:, :<span class="dv">1</span>], sample(img, x <span class="op">+</span> [<span class="dv">2</span>, <span class="dv">0</span>])[<span class="dv">0</span>]</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.eye(<span class="dv">3</span>)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> want <span class="kw">in</span> (<span class="fl">0.9208</span>, <span class="fl">0.9937</span>, <span class="fl">0.9995</span>):</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> sample(img, x <span class="op">+</span> A[:<span class="dv">2</span>, <span class="dv">2</span>] <span class="op">+</span> [<span class="dv">1</span>, <span class="dv">0</span>])[<span class="dv">0</span>] <span class="op">-</span> T</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> compose(A, np.r_[<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, ic_step(J, r), <span class="dv">0</span>])</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">abs</span>(A[<span class="dv">0</span>, <span class="dv">2</span>] <span class="op">-</span> want) <span class="op">&lt;</span> <span class="fl">5e-5</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_compose_by_hand():</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># undo x -&gt; 2 x + 1, then move by 3: x -&gt; x / 2 + 2.5</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> compose(matrix([<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">3</span>, <span class="dv">0</span>]), [<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">0</span>])</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(A, [[<span class="fl">0.5</span>, <span class="dv">0</span>, <span class="fl">2.5</span>], [<span class="dv">0</span>, <span class="fl">0.5</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> matrix(p):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The affine warp of six numbers as a 3 x 3 matrix."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([[<span class="dv">1</span> <span class="op">+</span> p[<span class="dv">0</span>], p[<span class="dv">2</span>], p[<span class="dv">4</span>]], [p[<span class="dv">1</span>], <span class="dv">1</span> <span class="op">+</span> p[<span class="dv">3</span>], p[<span class="dv">5</span>]],</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>                     [<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">1.0</span>]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compose(A, dp):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Undo the step dp of the template, then apply the old warp."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> A <span class="op">@</span> np.linalg.inv(matrix(dp))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ic_step(J, r):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.solve(J.T <span class="op">@</span> J, J.T <span class="op">@</span> r)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The second test is there because the tracker cannot find an error in <code>compose</code>. We replaced the inverse by <span class="math inline">\(W(\mathbf{x}; -\Delta\mathbf{p})\)</span>. The tracker of step 3 still converged, to a warp that differs by <span class="math inline">\(3 \times 10^{-9}\)</span>, because near the end <span class="math inline">\(\Delta\mathbf{p}\)</span> is almost zero and the two agree. Only a large step tells them apart.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-the-pyramid-and-the-tracker" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-the-pyramid-and-the-tracker">Step 3: the pyramid and the tracker</h3>
+<p>Write <code>pyramid(img)</code>, a list of images, each half as large as the one before. Then write <code>track(P1, P2, c)</code>. It takes two pyramids and a pixel <code>c</code> of image 1 and returns the warp of the patch around <code>c</code>. Work from the top level down and carry the warp along. Before you write it, decide which of its six numbers change between levels.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> texture(seed, waves<span class="op">=</span><span class="dv">40</span>):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A pattern as a function of position, so that any camera can see it</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co">    without resampling an image. Equal contrast in every octave of size,</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="co">    from 8 to 120 pixels, as natural images have roughly."""</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    length <span class="op">=</span> np.exp(rng.uniform(np.log(<span class="dv">8</span>), np.log(<span class="dv">120</span>), waves))</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    turn, phase <span class="op">=</span> rng.uniform(<span class="dv">0</span>, <span class="dv">2</span> <span class="op">*</span> np.pi, (<span class="dv">2</span>, waves))</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    k <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">/</span> length <span class="op">*</span> np.stack([np.cos(turn), np.sin(turn)])</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="kw">lambda</span> uv: <span class="dv">128</span> <span class="op">+</span> <span class="dv">4</span> <span class="op">*</span> np.sin(uv <span class="op">@</span> k <span class="op">+</span> phase).<span class="bu">sum</span>(<span class="op">-</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pixels(n, step<span class="op">=</span><span class="dv">1</span>, edge<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.arange(edge, n <span class="op">-</span> edge, step, dtype<span class="op">=</span><span class="bu">float</span>)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.stack(np.meshgrid(s, s), <span class="op">-</span><span class="dv">1</span>).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_pyramid_keeps_positions():</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    v, u <span class="op">=</span> np.mgrid[<span class="dv">0</span>:<span class="dv">64</span>, <span class="dv">0</span>:<span class="dv">64</span>].astype(<span class="bu">float</span>)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    top <span class="op">=</span> pyramid(<span class="dv">2</span> <span class="op">*</span> u <span class="op">+</span> <span class="dv">3</span> <span class="op">*</span> v, <span class="dv">3</span>)[<span class="dv">2</span>]</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    <span class="co"># pixel (8, 5) two levels up is pixel (32, 20)</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> top.shape <span class="op">==</span> (<span class="dv">16</span>, <span class="dv">16</span>) <span class="kw">and</span> <span class="bu">abs</span>(top[<span class="dv">5</span>, <span class="dv">8</span>] <span class="op">-</span> <span class="dv">124</span>) <span class="op">&lt;</span> <span class="fl">1e-9</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_track_finds_a_known_warp():</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    f, c, uv <span class="op">=</span> texture(<span class="dv">0</span>), np.array([<span class="fl">120.0</span>, <span class="dv">130</span>]), pixels(<span class="dv">256</span>)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> matrix([<span class="fl">0.05</span>, <span class="op">-</span><span class="fl">0.04</span>, <span class="fl">0.06</span>, <span class="op">-</span><span class="fl">0.03</span>, <span class="fl">15.3</span>, <span class="op">-</span><span class="fl">9.6</span>])</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    back <span class="op">=</span> np.linalg.inv(W)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    warped <span class="op">=</span> f(c <span class="op">+</span> (uv <span class="op">-</span> c) <span class="op">@</span> back[:<span class="dv">2</span>, :<span class="dv">2</span>].T <span class="op">+</span> back[:<span class="dv">2</span>, <span class="dv">2</span>])</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    P1, P2 <span class="op">=</span> (pyramid(i.reshape(<span class="dv">256</span>, <span class="dv">256</span>)) <span class="cf">for</span> i <span class="kw">in</span> (f(uv), warped))</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    corner <span class="op">=</span> np.array([[<span class="dv">12</span>, <span class="dv">12</span>, <span class="dv">1</span>], [<span class="op">-</span><span class="dv">12</span>, <span class="dv">12</span>, <span class="dv">1</span>], [<span class="dv">12</span>, <span class="op">-</span><span class="dv">12</span>, <span class="fl">1.0</span>]])</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.<span class="bu">abs</span>(corner <span class="op">@</span> (track(P1, P2, c) <span class="op">-</span> W).T).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">0.05</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The next test has an answer in closed form. If the image is a sine and the patch covers one period, the residual and the template’s gradient sum to a step of <span class="math inline">\(\sin(\omega e)/\omega\)</span> for an error <span class="math inline">\(e\)</span>. It points the right way as long as <span class="math inline">\(|e|\)</span> is less than half a wavelength. With a wavelength of 25 pixels, a start 11.5 pixels away must arrive, and a start 13.5 pixels away must land on the next period:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_basin_of_a_sine_is_half_its_wavelength():</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> image(shift):</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>        uv <span class="op">=</span> pixels(<span class="dv">128</span>) <span class="op">-</span> [shift, <span class="dv">0</span>]</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> [np.sin(uv <span class="op">*</span> <span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">/</span> <span class="dv">25</span>).<span class="bu">sum</span>(<span class="dv">1</span>).reshape(<span class="dv">128</span>, <span class="dv">128</span>)]</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> shift, ends <span class="kw">in</span> ((<span class="fl">11.5</span>, <span class="fl">11.5</span>), (<span class="fl">13.5</span>, <span class="fl">13.5</span> <span class="op">-</span> <span class="dv">25</span>)):</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> track(image(<span class="dv">0</span>), image(shift), np.array([<span class="dv">64</span>, <span class="dv">64</span>]), free<span class="op">=</span>[<span class="dv">4</span>, <span class="dv">5</span>])</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> np.<span class="bu">abs</span>(A[:<span class="dv">2</span>, <span class="dv">2</span>] <span class="op">-</span> [ends, <span class="dv">0</span>]).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">0.02</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pyramid(img, levels<span class="op">=</span><span class="dv">4</span>):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Smooth, then keep every second pixel: u becomes u / 2."""</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    out, k <span class="op">=</span> [img], np.array([<span class="dv">1</span>, <span class="dv">4</span>, <span class="dv">6</span>, <span class="dv">4</span>, <span class="dv">1</span>]) <span class="op">/</span> <span class="dv">16</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(levels <span class="op">-</span> <span class="dv">1</span>):</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>        img <span class="op">=</span> correlate1d(correlate1d(img, k, <span class="dv">0</span>), k, <span class="dv">1</span>)[::<span class="dv">2</span>, ::<span class="dv">2</span>]</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>        out.append(img)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> out</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> track(P1, P2, c, A<span class="op">=</span>np.eye(<span class="dv">3</span>), half<span class="op">=</span><span class="dv">12</span>, free<span class="op">=</span><span class="bu">range</span>(<span class="dv">6</span>), iters<span class="op">=</span><span class="dv">60</span>):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Follow the patch around pixel c of image 1 into image 2, from the</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co">    top of the pyramids down. Returns the warp of offsets from c; A is</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="co">    where to start, free lists the parameters to estimate."""</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    s, free, A <span class="op">=</span> np.arange(<span class="op">-</span>half, half <span class="op">+</span> <span class="fl">1.0</span>), <span class="bu">list</span>(free), A.copy()</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.stack(np.meshgrid(s, s), <span class="op">-</span><span class="dv">1</span>).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    x1 <span class="op">=</span> np.column_stack([x, np.ones(<span class="bu">len</span>(x))])</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> L <span class="kw">in</span> <span class="bu">reversed</span>(<span class="bu">range</span>(<span class="bu">len</span>(P1))):</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>        u <span class="op">=</span> c <span class="op">/</span> <span class="dv">2</span><span class="op">**</span>L <span class="op">+</span> x</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>        T, g <span class="op">=</span> sample(P1[L], u)[<span class="dv">0</span>], gradient(P1[L], u)</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>        <span class="co"># columns gu x, gv x, gu y, gv y, gu, gv</span></span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>        J <span class="op">=</span> np.einsum(<span class="st">"nk,ng-&gt;nkg"</span>, x1, g).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">6</span>)[:, free]</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>        A[:<span class="dv">2</span>, <span class="dv">2</span>] <span class="op">/=</span> <span class="dv">2</span><span class="op">**</span>L</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>            I, ok <span class="op">=</span> sample(P2[L], c <span class="op">/</span> <span class="dv">2</span><span class="op">**</span>L <span class="op">+</span> x1 <span class="op">@</span> A[:<span class="dv">2</span>].T)</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> ok.mean() <span class="op">&lt;</span> <span class="fl">0.5</span>:</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>                <span class="cf">break</span></span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>            dp <span class="op">=</span> np.zeros(<span class="dv">6</span>)</span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a>            dp[free] <span class="op">=</span> ic_step(J[ok], (I <span class="op">-</span> T)[ok])</span>
+<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a>            A <span class="op">=</span> compose(A, dp)</span>
+<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> np.<span class="bu">abs</span>(dp).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-5</span>:</span>
+<span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a>                <span class="cf">break</span></span>
+<span id="cb25-23"><a href="#cb25-23" aria-hidden="true" tabindex="-1"></a>        A[:<span class="dv">2</span>, <span class="dv">2</span>] <span class="op">*=</span> <span class="dv">2</span><span class="op">**</span>L</span>
+<span id="cb25-24"><a href="#cb25-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> A</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>only the shift changes with the level. The other four numbers of the warp have no unit, so they stay</li>
+<li>the shift in the known warp is 18 pixels. With 5 pixels, a tracker that forgot to scale the shift between levels passed, because level 0 alone could repair it. A test of a pyramid must need the pyramid</li>
+<li><code>[::2, ::2]</code> after a symmetric filter puts pixel <span class="math inline">\((u, v)\)</span> at <span class="math inline">\((u/2, v/2)\)</span>. The mean of 2 × 2 pixels puts it a quarter of a coarse pixel away from there. Both images move together, so the tracker’s answer does not change, and only the ramp test sees it</li>
+<li><code>J</code> is built once per level. That is the gain of the inverse form</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-how-a-grey-level-changes-with-the-camera" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-how-a-grey-level-changes-with-the-camera">Step 4: how a grey level changes with the camera</h3>
+<p>Write <code>project</code>, <code>lift</code>, <code>exp</code> and <code>pose_rows(g, X, K)</code>, which turns image gradients <code>(n, 2)</code> and points <code>(n, 3)</code> into the <code>(n, 6)</code> rows of <a href="#eq-direct-jac-ic" class="quarto-xref">Equation&nbsp;<span>11.7</span></a>, without the factor <span class="math inline">\(e^a\)</span>. On an image that is a ramp, the gradient is the same everywhere, and the derivative can be checked without any image:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_pose_rows_numerically():</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    uv, g <span class="op">=</span> pixels(<span class="dv">256</span>, <span class="dv">50</span>, <span class="dv">20</span>), np.array([<span class="fl">2.0</span>, <span class="fl">3.0</span>])</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> lift(uv, <span class="dv">3</span> <span class="op">+</span> uv[:, <span class="dv">0</span>] <span class="op">/</span> <span class="dv">100</span>)</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> pose_rows(np.tile(g, (<span class="bu">len</span>(X), <span class="dv">1</span>)), X, K)</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># on a ramp of slope g the grey level is g . pixel, without an image</span></span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k, d <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="fl">1e-6</span> <span class="op">*</span> np.eye(<span class="dv">6</span>)):</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>        up, down <span class="op">=</span> (project(X <span class="op">@</span> E[:<span class="dv">3</span>, :<span class="dv">3</span>].T <span class="op">+</span> E[:<span class="dv">3</span>, <span class="dv">3</span>], K) <span class="op">@</span> g</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">for</span> E <span class="kw">in</span> (exp(d), exp(<span class="op">-</span>d)))</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(J[:, k], (up <span class="op">-</span> down) <span class="op">/</span> <span class="fl">2e-6</span>, atol<span class="op">=</span><span class="fl">1e-5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> project(X, K):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X[:, :<span class="dv">2</span>] <span class="op">/</span> X[:, <span class="dv">2</span>:] <span class="op">*</span> [K[<span class="dv">0</span>, <span class="dv">0</span>], K[<span class="dv">1</span>, <span class="dv">1</span>]] <span class="op">+</span> K[:<span class="dv">2</span>, <span class="dv">2</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lift(uv, z):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Points of camera 1 from pixels and depths."""</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> (uv <span class="op">-</span> K[:<span class="dv">2</span>, <span class="dv">2</span>]) <span class="op">/</span> [K[<span class="dv">0</span>, <span class="dv">0</span>], K[<span class="dv">1</span>, <span class="dv">1</span>]]</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.column_stack([x, np.ones(<span class="bu">len</span>(x))]) <span class="op">*</span> z[:, <span class="va">None</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> exp(xi):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A 4 x 4 pose from (translation, rotation vector)."""</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    x, y, z, a, b, c <span class="op">=</span> xi</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> expm(np.array([[<span class="dv">0</span>, <span class="op">-</span>c, b, x], [c, <span class="dv">0</span>, <span class="op">-</span>a, y], [<span class="op">-</span>b, a, <span class="dv">0</span>, z],</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>                          [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.0</span>]]))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pose_rows(g, X, K):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n, 6): how the grey level at the pixel of Exp(xi) X changes with</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="co">    xi, from the image gradients g."""</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    x, y, z <span class="op">=</span> X.T</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    gx, gy <span class="op">=</span> g[:, <span class="dv">0</span>] <span class="op">*</span> K[<span class="dv">0</span>, <span class="dv">0</span>] <span class="op">/</span> z, g[:, <span class="dv">1</span>] <span class="op">*</span> K[<span class="dv">1</span>, <span class="dv">1</span>] <span class="op">/</span> z</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    G <span class="op">=</span> np.stack([gx, gy, <span class="op">-</span>(gx <span class="op">*</span> x <span class="op">+</span> gy <span class="op">*</span> y) <span class="op">/</span> z], <span class="dv">1</span>)</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.hstack([G, np.cross(X, G)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>G</code> is the gradient seen from the point: how the grey level changes when the point moves 1 m along each axis. The columns for the rotation are <span class="math inline">\(\mathbf{X} \times \mathbf{g}\)</span>, in that order. Swapped, the sign is wrong.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-the-pose-and-the-light" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-the-pose-and-the-light">Step 5: the pose and the light</h3>
+<p>Write <code>align(P1, P2, uv, z)</code>. It returns the pose <span class="math inline">\(T_{21}\)</span>, the brightness <span class="math inline">\((a, b)\)</span> of <a href="#eq-direct-affine" class="quarto-xref">Equation&nbsp;<span>11.8</span></a> and the root mean square of the residual. The data are two views of a flat textured wall that stands at an angle. A ray meets a plane at a known place, so the second image is exact:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scene(xi, seed<span class="op">=</span><span class="dv">0</span>, n<span class="op">=</span><span class="dv">256</span>, normal<span class="op">=</span>np.array([<span class="fl">0.3</span>, <span class="fl">0.1</span>, <span class="dv">1</span>]), h<span class="op">=</span><span class="fl">4.0</span>):</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Two cameras see the textured wall normal . X = h (in camera 1).</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns both images, chosen pixels of image 1, their depth, T."""</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    T, f, uv <span class="op">=</span> exp(xi), texture(seed), pixels(n)</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    Ti <span class="op">=</span> np.linalg.inv(T)</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> lift(uv, np.ones(<span class="bu">len</span>(uv))) <span class="op">@</span> Ti[:<span class="dv">3</span>, :<span class="dv">3</span>].T</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> (h <span class="op">-</span> normal <span class="op">@</span> Ti[:<span class="dv">3</span>, <span class="dv">3</span>]) <span class="op">/</span> (d <span class="op">@</span> normal)</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>    seen <span class="op">=</span> project(s[:, <span class="va">None</span>] <span class="op">*</span> d <span class="op">+</span> Ti[:<span class="dv">3</span>, <span class="dv">3</span>], K)</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>    at <span class="op">=</span> pixels(n, <span class="dv">4</span>, <span class="dv">16</span>)</span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> h <span class="op">/</span> (lift(at, np.ones(<span class="bu">len</span>(at))) <span class="op">@</span> normal)</span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> f(uv).reshape(n, n), f(seen).reshape(n, n), at, z, T</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> error(T, truth):</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">1e3</span> <span class="op">*</span> np.linalg.norm((np.linalg.inv(truth) <span class="op">@</span> T)[:<span class="dv">3</span>, <span class="dv">3</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_align_finds_pose_and_light():</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    I1, I2, uv, z, T <span class="op">=</span> scene([<span class="fl">0.3</span>, <span class="op">-</span><span class="fl">0.05</span>, <span class="fl">0.1</span>, <span class="fl">0.02</span>, <span class="fl">0.06</span>, <span class="op">-</span><span class="fl">0.03</span>])</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    out, (a, b), _ <span class="op">=</span> align(pyramid(I1), pyramid(<span class="fl">0.6</span> <span class="op">*</span> I2 <span class="op">+</span> <span class="dv">15</span>), uv, z)</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> error(out, T) <span class="op">&lt;</span> <span class="dv">2</span> <span class="kw">and</span> np.<span class="bu">abs</span>((out <span class="op">-</span> T)[:<span class="dv">3</span>, :<span class="dv">3</span>]).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">5e-4</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># reading between pixels costs about 1 % of the contrast</span></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(np.exp(a) <span class="op">/</span> <span class="fl">0.6</span> <span class="op">-</span> <span class="dv">1</span>) <span class="op">&lt;</span> <span class="fl">0.02</span></span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(np.exp(a) <span class="op">*</span> <span class="dv">128</span> <span class="op">+</span> b <span class="op">-</span> (<span class="fl">0.6</span> <span class="op">*</span> <span class="dv">128</span> <span class="op">+</span> <span class="dv">15</span>)) <span class="op">&lt;</span> <span class="fl">0.3</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> align(P1, P2, uv, z, light<span class="op">=</span><span class="va">True</span>, iters<span class="op">=</span><span class="dv">60</span>):</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pose T of camera 1 in camera 2 from the grey levels at pixels uv</span></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="co">    of image 1 with depth z. Returns T, (a, b) and the RMS residual."""</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>    X, T, ab <span class="op">=</span> lift(uv, z), np.eye(<span class="dv">4</span>), np.zeros(<span class="dv">2</span>)</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> L <span class="kw">in</span> <span class="bu">reversed</span>(<span class="bu">range</span>(<span class="bu">len</span>(P1))):</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>        KL <span class="op">=</span> np.diag([<span class="dv">1</span> <span class="op">/</span> <span class="dv">2</span><span class="op">**</span>L, <span class="dv">1</span> <span class="op">/</span> <span class="dv">2</span><span class="op">**</span>L, <span class="dv">1</span>]) <span class="op">@</span> K</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>        I1 <span class="op">=</span> sample(P1[L], uv <span class="op">/</span> <span class="dv">2</span><span class="op">**</span>L)[<span class="dv">0</span>]</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>        Jp <span class="op">=</span> pose_rows(gradient(P1[L], uv <span class="op">/</span> <span class="dv">2</span><span class="op">**</span>L), X, KL)</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>        <span class="kw">def</span> residual(T, ab):</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>            Y <span class="op">=</span> X <span class="op">@</span> T[:<span class="dv">3</span>, :<span class="dv">3</span>].T <span class="op">+</span> T[:<span class="dv">3</span>, <span class="dv">3</span>]</span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>            I2, ok <span class="op">=</span> sample(P2[L], project(Y, KL))</span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>            ok <span class="op">&amp;=</span> Y[:, <span class="dv">2</span>] <span class="op">&gt;</span> <span class="dv">0</span></span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>            r <span class="op">=</span> (I2 <span class="op">-</span> np.exp(ab[<span class="dv">0</span>]) <span class="op">*</span> I1 <span class="op">-</span> ab[<span class="dv">1</span>])[ok]</span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>            <span class="co"># a pose that shows half of the points or fewer is no answer</span></span>
+<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> r, ok, r <span class="op">@</span> r <span class="op">/</span> <span class="bu">len</span>(r) <span class="cf">if</span> ok.mean() <span class="op">&gt;</span> <span class="fl">0.5</span> <span class="cf">else</span> np.inf</span>
+<span id="cb34-17"><a href="#cb34-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-18"><a href="#cb34-18" aria-hidden="true" tabindex="-1"></a>        (r, ok, cost), mu <span class="op">=</span> residual(T, ab), <span class="fl">1e-3</span></span>
+<span id="cb34-19"><a href="#cb34-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb34-20"><a href="#cb34-20" aria-hidden="true" tabindex="-1"></a>            s <span class="op">=</span> np.exp(ab[<span class="dv">0</span>]) <span class="op">*</span> np.column_stack([Jp, <span class="op">-</span>I1])</span>
+<span id="cb34-21"><a href="#cb34-21" aria-hidden="true" tabindex="-1"></a>            J <span class="op">=</span> np.column_stack([s, <span class="op">-</span>np.ones(<span class="bu">len</span>(s))])[ok]</span>
+<span id="cb34-22"><a href="#cb34-22" aria-hidden="true" tabindex="-1"></a>            J <span class="op">=</span> J <span class="cf">if</span> light <span class="cf">else</span> J[:, :<span class="dv">6</span>]</span>
+<span id="cb34-23"><a href="#cb34-23" aria-hidden="true" tabindex="-1"></a>            H, d <span class="op">=</span> J.T <span class="op">@</span> J, np.zeros(<span class="dv">8</span>)</span>
+<span id="cb34-24"><a href="#cb34-24" aria-hidden="true" tabindex="-1"></a>            H <span class="op">+=</span> mu <span class="op">*</span> np.diag(np.diag(H))</span>
+<span id="cb34-25"><a href="#cb34-25" aria-hidden="true" tabindex="-1"></a>            d[: J.shape[<span class="dv">1</span>]] <span class="op">=</span> np.linalg.solve(H, <span class="op">-</span>J.T <span class="op">@</span> r)</span>
+<span id="cb34-26"><a href="#cb34-26" aria-hidden="true" tabindex="-1"></a>            new <span class="op">=</span> T <span class="op">@</span> exp(d[:<span class="dv">6</span>]), ab <span class="op">+</span> d[<span class="dv">6</span>:]</span>
+<span id="cb34-27"><a href="#cb34-27" aria-hidden="true" tabindex="-1"></a>            trial <span class="op">=</span> residual(<span class="op">*</span>new)</span>
+<span id="cb34-28"><a href="#cb34-28" aria-hidden="true" tabindex="-1"></a>            mu <span class="op">=</span> mu <span class="op">/</span> <span class="dv">10</span> <span class="cf">if</span> trial[<span class="dv">2</span>] <span class="op">&lt;</span> cost <span class="cf">else</span> mu <span class="op">*</span> <span class="dv">10</span></span>
+<span id="cb34-29"><a href="#cb34-29" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> trial[<span class="dv">2</span>] <span class="op">&lt;</span> cost:</span>
+<span id="cb34-30"><a href="#cb34-30" aria-hidden="true" tabindex="-1"></a>                (T, ab), (r, ok, cost) <span class="op">=</span> new, trial</span>
+<span id="cb34-31"><a href="#cb34-31" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> np.<span class="bu">abs</span>(d[:<span class="dv">6</span>]).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-6</span> <span class="kw">or</span> mu <span class="op">&gt;</span> <span class="fl">1e8</span>:</span>
+<span id="cb34-32"><a href="#cb34-32" aria-hidden="true" tabindex="-1"></a>                <span class="cf">break</span></span>
+<span id="cb34-33"><a href="#cb34-33" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> T, ab, np.sqrt(cost)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>the intrinsics are divided by <span class="math inline">\(2^L\)</span> at level <span class="math inline">\(L\)</span>, but the depth and the pose are not</li>
+<li>this loop is <code>levenberg</code> from <a href="../05-batch-estimation/index.html#sec-batch-write" class="quarto-xref"><span>Section 5.9</span></a>. Our first version stopped a level as soon as a step raised the cost, and on 12 walls with a move of 0.4 m it found no pose, against 12 for this one. On the first wall the first step was <span class="math inline">\(a = -0.86\)</span>, <span class="math inline">\(b = 110\)</span>. On a straight line that is a gain of 0.14, but <span class="math inline">\(e^{-0.86}\)</span> is 0.42, so every pixel became about 36 grey levels too bright and the cost rose. Damping tries a shorter step instead of giving up</li>
+<li>the estimated gain is about 1 % too small even when nothing is wrong. Reading between pixels averages neighbours, which takes contrast out of image 2, and <span class="math inline">\(a\)</span> explains it. For this texture the expected loss is <span class="math inline">\(\frac{\pi^2}{3}\)</span> times the mean of <span class="math inline">\(1/\lambda^2\)</span> over its wavelengths <span class="math inline">\(\lambda\)</span>, or 0.9 %. That is where the 2 % in the test comes from</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-6-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-break-it">Step 6: break it</h3>
+<p>Two assumptions carry the method: the start lies in the basin, and the light does not change. Break both. Before you run it, guess the error in millimetres when image 2 is 5 % darker and the program does not know:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>    f, uv, turn <span class="op">=</span> texture(<span class="dv">1</span>), pixels(<span class="dv">256</span>), np.arange(<span class="dv">8</span>) <span class="op">*</span> np.pi <span class="op">/</span> <span class="dv">4</span></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>    P1 <span class="op">=</span> pyramid(f(uv).reshape(<span class="dv">256</span>, <span class="dv">256</span>))</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"patches within 0.1 px     1 level   4 levels   search first"</span>)</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> size <span class="kw">in</span> (<span class="dv">8</span>, <span class="dv">16</span>, <span class="dv">32</span>, <span class="dv">40</span>):</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> np.zeros(<span class="dv">3</span>, <span class="bu">int</span>)</span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> shift <span class="kw">in</span> size <span class="op">*</span> np.stack([np.cos(turn), np.sin(turn)], <span class="dv">1</span>):</span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>            P2 <span class="op">=</span> pyramid(f(uv <span class="op">-</span> shift).reshape(<span class="dv">256</span>, <span class="dv">256</span>))</span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> c <span class="kw">in</span> pixels(<span class="dv">256</span>, <span class="dv">35</span>, <span class="dv">110</span>):</span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> k, n <span class="kw">in</span> <span class="bu">enumerate</span>((<span class="dv">1</span>, <span class="dv">4</span>, <span class="dv">4</span>)):</span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a>                    A <span class="op">=</span> search(P1, P2, c) <span class="cf">if</span> k <span class="op">==</span> <span class="dv">2</span> <span class="cf">else</span> np.eye(<span class="dv">3</span>)</span>
+<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a>                    A <span class="op">=</span> track(P1[:n], P2[:n], c, A, free<span class="op">=</span>[<span class="dv">4</span>, <span class="dv">5</span>])</span>
+<span id="cb35-13"><a href="#cb35-13" aria-hidden="true" tabindex="-1"></a>                    ok[k] <span class="op">+=</span> np.hypot(<span class="op">*</span>(A[:<span class="dv">2</span>, <span class="dv">2</span>] <span class="op">-</span> shift)) <span class="op">&lt;</span> <span class="fl">0.1</span></span>
+<span id="cb35-14"><a href="#cb35-14" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"  shift </span><span class="sc">{</span>size<span class="sc">:2d}</span><span class="ss"> px </span><span class="sc">{</span>ok[<span class="dv">0</span>]<span class="sc">:15d}</span><span class="ss">/32</span><span class="sc">{</span>ok[<span class="dv">1</span>]<span class="sc">:8d}</span><span class="ss">/32"</span></span>
+<span id="cb35-15"><a href="#cb35-15" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>ok[<span class="dv">2</span>]<span class="sc">:12d}</span><span class="ss">/32"</span>)</span>
+<span id="cb35-16"><a href="#cb35-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-17"><a href="#cb35-17" aria-hidden="true" tabindex="-1"></a>    scenes <span class="op">=</span> [scene([<span class="fl">0.4</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>], seed) <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">6</span>)]</span>
+<span id="cb35-18"><a href="#cb35-18" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"camera moved 0.4 m, 6 walls  within 2 mm   median  residual"</span>)</span>
+<span id="cb35-19"><a href="#cb35-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> what, levels, gain, bias, light <span class="kw">in</span> (</span>
+<span id="cb35-20"><a href="#cb35-20" aria-hidden="true" tabindex="-1"></a>            (<span class="st">"4 levels"</span>, <span class="dv">4</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="va">True</span>), (<span class="st">"1 level"</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="va">True</span>),</span>
+<span id="cb35-21"><a href="#cb35-21" aria-hidden="true" tabindex="-1"></a>            (<span class="st">"4 levels, 0.95 I"</span>, <span class="dv">4</span>, <span class="fl">0.95</span>, <span class="dv">0</span>, <span class="va">True</span>),</span>
+<span id="cb35-22"><a href="#cb35-22" aria-hidden="true" tabindex="-1"></a>            (<span class="st">"  without a and b"</span>, <span class="dv">4</span>, <span class="fl">0.95</span>, <span class="dv">0</span>, <span class="va">False</span>),</span>
+<span id="cb35-23"><a href="#cb35-23" aria-hidden="true" tabindex="-1"></a>            (<span class="st">"4 levels, 0.6 I + 15"</span>, <span class="dv">4</span>, <span class="fl">0.6</span>, <span class="dv">15</span>, <span class="va">True</span>),</span>
+<span id="cb35-24"><a href="#cb35-24" aria-hidden="true" tabindex="-1"></a>            (<span class="st">"  without a and b"</span>, <span class="dv">4</span>, <span class="fl">0.6</span>, <span class="dv">15</span>, <span class="va">False</span>)):</span>
+<span id="cb35-25"><a href="#cb35-25" aria-hidden="true" tabindex="-1"></a>        out <span class="op">=</span> []</span>
+<span id="cb35-26"><a href="#cb35-26" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> I1, I2, uv, z, T <span class="kw">in</span> scenes:</span>
+<span id="cb35-27"><a href="#cb35-27" aria-hidden="true" tabindex="-1"></a>            P2 <span class="op">=</span> pyramid(gain <span class="op">*</span> I2 <span class="op">+</span> bias, levels)</span>
+<span id="cb35-28"><a href="#cb35-28" aria-hidden="true" tabindex="-1"></a>            Te, _, rms <span class="op">=</span> align(pyramid(I1, levels), P2, uv, z, light)</span>
+<span id="cb35-29"><a href="#cb35-29" aria-hidden="true" tabindex="-1"></a>            out.append((error(Te, T), rms))</span>
+<span id="cb35-30"><a href="#cb35-30" aria-hidden="true" tabindex="-1"></a>        mm, rms <span class="op">=</span> np.median(out, <span class="dv">0</span>)</span>
+<span id="cb35-31"><a href="#cb35-31" aria-hidden="true" tabindex="-1"></a>        found <span class="op">=</span> <span class="bu">sum</span>(e <span class="op">&lt;</span> <span class="dv">2</span> <span class="cf">for</span> e, _ <span class="kw">in</span> out)</span>
+<span id="cb35-32"><a href="#cb35-32" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>what<span class="sc">:22}{</span>found<span class="sc">:12d}</span><span class="ss">/6</span><span class="sc">{</span>mm<span class="sc">:9.1f}</span><span class="ss"> mm</span><span class="sc">{</span>rms<span class="sc">:7.1f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb36" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_sample_and_gradient_by_hand
+ok test_step_by_hand
+ok test_compose_by_hand
+ok test_pyramid_keeps_positions
+ok test_basin_of_a_sine_is_half_its_wavelength
+ok test_track_finds_a_known_warp
+ok test_search_finds_a_far_patch
+ok test_pose_rows_numerically
+ok test_align_finds_pose_and_light
+patches within 0.1 px     1 level   4 levels   search first
+  shift  8 px              25/32      32/32          32/32
+  shift 16 px              10/32      32/32          32/32
+  shift 32 px               3/32      20/32          32/32
+  shift 40 px               1/32      16/32          32/32
+camera moved 0.4 m, 6 walls  within 2 mm   median  residual
+  4 levels                         6/6      0.1 mm    0.1
+  1 level                          1/6    219.5 mm   17.1
+  4 levels, 0.95 I                 6/6      0.1 mm    0.1
+    without a and b                0/6      5.2 mm    6.5
+  4 levels, 0.6 I + 15             6/6      0.1 mm    0.1
+    without a and b                0/6   1246.0 mm   38.5</code></pre>
+</div>
+<p>One level begins to lose patches at 8 pixels, and at 16 it loses most. Four levels hold to 16 pixels and begin to fail at 32, which is 4 pixels at the top level. The last column belongs to step 7.</p>
+<p>A light change of 5 % costs 5 mm on a move of 400 mm, and nothing looks wrong: the pose is close. With 60 % of the light and an offset of 15, the answer is more than a metre away. The residual tells you in both cases. It is 6.5 grey levels where a good alignment leaves 0.1, so print it next to every pose. These images have no noise. On a real camera, compare the residual with the noise of the sensor.</p>
+</section>
+<section id="step-7-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-7-what-a-mature-system-does">Step 7: what a mature system does</h3>
+<p>The first failure is a bad start, and more iterations do not cure it. The remedies are a better start or a wider search. A better start comes from a prediction: the motion of the last frame, or the IMU of <a href="../19-preintegration/index.html" class="quarto-xref"><span>Chapter 19</span></a>. A wider search needs no prediction. Try every whole-pixel shift at the top level, where 13 × 13 shifts cover ±48 pixels, and begin at the best one:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb38" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> search(P1, P2, c, half<span class="op">=</span><span class="dv">12</span>, reach<span class="op">=</span><span class="dv">6</span>):</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The whole-pixel shift at the top of the pyramids, up to reach in u</span></span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a><span class="co">    and v, where the patch looks most alike, as a warp to start from."""</span></span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> <span class="dv">2</span> <span class="op">**</span> (<span class="bu">len</span>(P1) <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>    x, best, A <span class="op">=</span> pixels(<span class="dv">2</span> <span class="op">*</span> half <span class="op">+</span> <span class="dv">1</span>) <span class="op">-</span> half, np.inf, np.eye(<span class="dv">3</span>)</span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> sample(P1[<span class="op">-</span><span class="dv">1</span>], c <span class="op">/</span> s <span class="op">+</span> x)[<span class="dv">0</span>]</span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> shift <span class="kw">in</span> pixels(<span class="dv">2</span> <span class="op">*</span> reach <span class="op">+</span> <span class="dv">1</span>) <span class="op">-</span> reach:</span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>        I, ok <span class="op">=</span> sample(P2[<span class="op">-</span><span class="dv">1</span>], c <span class="op">/</span> s <span class="op">+</span> x <span class="op">+</span> shift)</span>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>        <span class="co"># the variance ignores a change of the mean brightness</span></span>
+<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> ok.mean() <span class="op">&gt;</span> <span class="fl">0.5</span> <span class="kw">and</span> np.var((I <span class="op">-</span> T)[ok]) <span class="op">&lt;</span> best:</span>
+<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a>            best, A[:<span class="dv">2</span>, <span class="dv">2</span>] <span class="op">=</span> np.var((I <span class="op">-</span> T)[ok]), s <span class="op">*</span> shift</span>
+<span id="cb38-12"><a href="#cb38-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> A</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/11-direct-methods/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb39" data-filename="chapters/11-direct-methods/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_search_finds_a_far_patch():</span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a>    f, uv, c <span class="op">=</span> texture(<span class="dv">2</span>), pixels(<span class="dv">256</span>), np.array([<span class="fl">128.0</span>, <span class="dv">128</span>])</span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>    P1, P2 <span class="op">=</span> (pyramid(f(uv <span class="op">-</span> d).reshape(<span class="dv">256</span>, <span class="dv">256</span>))</span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a>              <span class="cf">for</span> d <span class="kw">in</span> ([<span class="dv">0</span>, <span class="dv">0</span>], [<span class="dv">40</span>, <span class="op">-</span><span class="dv">24</span>]))</span>
+<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(search(P1, P2, c)[:<span class="dv">2</span>, <span class="dv">2</span>], [<span class="dv">40</span>, <span class="op">-</span><span class="dv">24</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>We expected this to work as long as the shift stays inside the search, and it does: 32 of 32 at 40 pixels. It took about five times as long as the whole tracker after it, so use it when a track is lost and not in every frame. It also finds only what looks alike: on a repeated pattern the best shift can be a wrong one, and nothing in this method will notice.</p>
+<p>The second failure is a missing part of the model, and <span class="math inline">\((a, b)\)</span> is that part. The table shows the repair working at both changes. It covers one gain and one offset for the whole image. We made only the right half of image 2 darker, by 30 %. On a move of 100 mm the error was 20 mm with <span class="math inline">\((a, b)\)</span> and 15 mm without. A shadow needs a pair for each patch, or an error that ignores the brightness.</p>
+<p>Every pixel here belongs to one rigid wall. For real images add the Huber weights of <a href="#eq-direct-cost" class="quarto-xref">Equation&nbsp;<span>11.5</span></a> and choose pixels with a gradient, as <a href="#sec-direct-se3" class="quarto-xref"><span>Section 11.4</span></a> does.</p>
+</section>
+</section>
+<section id="sec-direct-disagree" class="level2 page-columns page-full" data-number="11.10">
+<h2 data-number="11.10" class="anchored" data-anchor-id="sec-direct-disagree"><span class="header-section-number">11.10</span> When your numbers disagree</h2>
 <p>A direct method returns a pose whether or not it found the right minimum, and the instruments that test it, a reference library, a timing, a pre-registered comparison, have errors of their own. Each case below was met while building this chapter and is written as the symptom, the causes that fit it, and the smallest test that separated them.</p>
 <section id="a-reference-library-misses-a-known-answer" class="level3">
 <h3 class="anchored" data-anchor-id="a-reference-library-misses-a-known-answer">A reference library misses a known answer</h3>
@@ -1343,8 +1898,8 @@ Figure&nbsp;11.5: Success rate of the direct alignment and of chapter 10’s fea
 <p>A semi-direct odometry in SVO’s three steps (<a href="#sec-direct-svo" class="quarto-xref"><span>Section 11.8</span></a>) tracked about 35 KITTI frames with steps 1 and 3 within millimetres to two centimetres of the ground truth per frame, then the error of step 3 grew with every frame and fed the next step 1. Three tests did not find the cause. Corners in place of gradient maxima still diverged. SVO’s affine warp of the keyframe patch, missing from the first version and then written with a known-answer test, still diverged. And KITTI’s ground truth could not serve as a sub-pixel answer for step 2: with the true pose, Lucas-Kanade moved corners about a pixel from their projections, with a common offset. A fourth test, of variants without step 3, came from a script whose two error columns were identical, so its result is not used. The odometry was cut and the ledger keeps the cause open. The test not yet run is a synthetic sequence rendered from known poses, where step 2 has an exact answer.</p>
 </section>
 </section>
-<section id="sec-direct-lab" class="level2" data-number="11.10">
-<h2 data-number="11.10" class="anchored" data-anchor-id="sec-direct-lab"><span class="header-section-number">11.10</span> The lab</h2>
+<section id="sec-direct-lab" class="level2" data-number="11.11">
+<h2 data-number="11.11" class="anchored" data-anchor-id="sec-direct-lab"><span class="header-section-number">11.11</span> The lab</h2>
 <p><code>validate.py</code> runs four parts in parallel processes; the full run takes 6.3 minutes. Part A aligns 20 templates (10 from KITTI 00 frame 1000, 10 from EuRoC V2_02 frame 500) to copies warped by a known affine warp, measures the two step forms, the basin with and without a pyramid, and writes the cost surfaces shown in <a href="#sec-direct-pyramid" class="quarto-xref"><span>Section 11.3</span></a>. Part S aligns 20 KITTI 00 pairs (frames 1000 to 1285, every 15th) on SE(3) and runs the gain, gap, blur and contrast experiments; the replacement checks add 20 templates (KITTI 00 frame 1250, EuRoC V2_01 frame 1000, and an analytic image) and 200 contrast pairs (KITTI 00 frames 1300 to 3290, every 10th). Part E aligns the EuRoC V2_02 exposure and control pairs. Part K runs the four odometries of <a href="#tbl-direct-kitti" class="quarto-xref">Table&nbsp;<span>11.2</span></a>. The smoke run (<code>--smoke</code>) uses the same templates and pairs and 100 frames of odometry.</p>
 <section id="checks" class="level3">
 <h3 class="anchored" data-anchor-id="checks">Checks</h3>
@@ -1553,7 +2108,7 @@ Table&nbsp;11.3: Checks of <code>validate.py</code>. The post hoc checks were ad
 </div>
 </figure>
 </div>
-<p>L2 failed first because the harness ran ECC with its default prefilter, which smooths the cropped template differently from the image; with the prefilter off it passes on its unchanged threshold. L3 was a failure of the instrument, whose known answer was less clean than the check assumed; X2 was a prediction that one pair in 20 decided. Their replacements answer both: the step difference grows with the offset as the derivation says (L3r), and on 200 pairs the direct alignment, started from no motion, loses at low contrast (X2r, X2br, open). <a href="#sec-direct-disagree" class="quarto-xref"><span>Section 11.9</span></a> gives the test behind each.</p>
+<p>L2 failed first because the harness ran ECC with its default prefilter, which smooths the cropped template differently from the image; with the prefilter off it passes on its unchanged threshold. L3 was a failure of the instrument, whose known answer was less clean than the check assumed; X2 was a prediction that one pair in 20 decided. Their replacements answer both: the step difference grows with the offset as the derivation says (L3r), and on 200 pairs the direct alignment, started from no motion, loses at low contrast (X2r, X2br, open). <a href="#sec-direct-disagree" class="quarto-xref"><span>Section 11.10</span></a> gives the test behind each.</p>
 </section>
 <section id="your-turn-exercise.py" class="level3">
 <h3 class="anchored" data-anchor-id="your-turn-exercise.py">Your turn: <code>exercise.py</code></h3>
@@ -1563,8 +2118,8 @@ python chapters/11-direct-methods/exercise.py --reference   # the book's</code><
 <p>With <code>--reference</code> it prints “all agree”. The book’s corner errors for the five templates are 0.0245, 0.0135, 0.0153, 0.0229 and 0.0192 px, the one composition lands 4.8382 px from the starting warp, and the darkened pair gives <span class="math inline">\(a =\)</span> -0.5721, <span class="math inline">\(b =\)</span> 16.177, a translation of (0.32, 9.26, -931.79) mm and a rotation of 0.1578°. The estimated gain is not <span class="math inline">\(\ln 0.6\)</span> alone, because KITTI’s own exposure changed between the two frames. If the templates agree and the composition does not, the update composes with something other than the exact inverse. If the brightness and the pose disagree together, look at the signs of the two derivatives in <a href="#eq-direct-affine" class="quarto-xref">Equation&nbsp;<span>11.8</span></a>.</p>
 </section>
 </section>
-<section id="exercises" class="level2 page-columns page-full" data-number="11.11">
-<h2 data-number="11.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">11.11</span> Exercises</h2>
+<section id="exercises" class="level2 page-columns page-full" data-number="11.12">
+<h2 data-number="11.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">11.12</span> Exercises</h2>
 <ol type="1">
 <li>The Hessian <span class="math inline">\(H_T\)</span> of <a href="#eq-lk-ic" class="quarto-xref">Equation&nbsp;<span>11.3</span></a> for a pure translation warp is the 2 × 2 sum of <span class="math inline">\(\nabla T^\top \nabla T\)</span> over the template. Where have you seen this matrix before (chapter 08), and what does its smaller eigenvalue predict about the alignment of a template that holds a single straight edge? Test it with <code>align_affine</code> on such a template.</li>
 <li>Predict, before running it, the offset at which half the one-level starts converge when the templates are blurred by 2 px. Will it be larger or smaller than 13.3 px, and why? Measure it with the basin code of <code>validate.py</code>.</li>
@@ -1574,8 +2129,8 @@ python chapters/11-direct-methods/exercise.py --reference   # the book's</code><
 <li>Gao’s direct-method code keeps the step that raised the cost <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[82, p. 207]</a></span>. Change <code>align_se3</code> to do the same and compare the median error of S4 and of the gap-2 experiment. When does the difference matter?</li>
 </ol>
 <div class="no-row-height column-margin column-container"></div></section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="11.12">
-<h2 data-number="11.12" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">11.12</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="11.13">
+<h2 data-number="11.13" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">11.13</span> Where this stops</h2>
 <p>The assumption that breaks first is that the start lies inside the basin. The pyramid widens it to tens of pixels, but at a gap of 6 KITTI frames the direct alignment’s failures end in unrelated minima while the feature pipeline’s degrade gradually (<a href="#sec-direct-wins" class="quarto-xref"><span>Section 11.7</span></a>), and a frame-to-frame direct odometry has nothing else to start from than the last motion. A prediction that does not come from the images removes that dependence: chapter 19 integrates the IMU between two frames into a rotation, velocity and position increment that predicts the next state (<a href="../19-preintegration/index.html#eq-predict" class="quarto-xref">Equation&nbsp;<span>19.4</span></a>). The closest source read for this chapter is Gao and Zhang’s practice of the sparse direct method, which aligns five KITTI images to one reference through randomly chosen pixels with stereo disparity, reports about 3.8 m of forward motion by the fifth image and about 8 ms per frame for four pyramid levels, and concludes that the direct method is usually faster than features <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[82, pp. 208–209]</a></span>; this chapter scores the same alignment against ground truth, the stereo baseline and a second implementation, measures its basin, and finds it slower than features in NumPy and behind them on large motion.</p>
 
 

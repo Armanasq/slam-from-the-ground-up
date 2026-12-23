@@ -771,10 +771,11 @@ window.Quarto = {
   <li><a href="#the-lab-odometry-loop-closures-and-a-pose-graph" id="toc-the-lab-odometry-loop-closures-and-a-pose-graph" class="nav-link" data-scroll-target="#the-lab-odometry-loop-closures-and-a-pose-graph"><span class="header-section-number">25.4</span> The lab: odometry, loop closures and a pose graph</a></li>
   <li><a href="#sec-bad-match" id="toc-sec-bad-match" class="nav-link" data-scroll-target="#sec-bad-match"><span class="header-section-number">25.5</span> One bad match</a></li>
   <li><a href="#two-ways-to-close-the-loop" id="toc-two-ways-to-close-the-loop" class="nav-link" data-scroll-target="#two-ways-to-close-the-loop"><span class="header-section-number">25.6</span> Two ways to close the loop</a></li>
-  <li><a href="#sec-lidar2d-disagree" id="toc-sec-lidar2d-disagree" class="nav-link" data-scroll-target="#sec-lidar2d-disagree"><span class="header-section-number">25.7</span> When your numbers disagree</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">25.8</span> Where this stops</a></li>
-  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">25.9</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">25.10</span> Exercises</a></li>
+  <li><a href="#sec-lidar2d-write" id="toc-sec-lidar2d-write" class="nav-link" data-scroll-target="#sec-lidar2d-write"><span class="header-section-number">25.7</span> Write it yourself</a></li>
+  <li><a href="#sec-lidar2d-disagree" id="toc-sec-lidar2d-disagree" class="nav-link" data-scroll-target="#sec-lidar2d-disagree"><span class="header-section-number">25.8</span> When your numbers disagree</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">25.9</span> Where this stops</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">25.10</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">25.11</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/25-lidar-2d/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/25-lidar-2d/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -1002,10 +1003,8 @@ p 0.7858349950801953</code></pre>
 </section>
 <section id="why-the-clamp-matters-when-the-world-changes" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="why-the-clamp-matters-when-the-world-changes">Why the clamp matters when the world changes</h3>
-<p><a href="#eq-logodds-2d" class="quarto-xref">Equation&nbsp;<span>25.1</span></a> adds evidence without limit. A cell under a parked car that is hit in 40 scans climbs to <span class="math inline">\(l = 34\)</span>, and after the car leaves it takes 85 scans through it to bring the cell below zero. Hornung et al.&nbsp;clamp <span class="math inline">\(l\)</span> to <span class="math inline">\([-2, 3.5]\)</span> <span class="citation" data-cites="hornung2013octomap"><a href="../../references.html#ref-hornung2013octomap" role="doc-biblioref">[103]</a>, pdf p.&nbsp;10</span> so that confidence stays bounded and the map can follow changes quickly, and also so that neighbouring voxels reach equal values and compress <span class="citation" data-cites="hornung2013octomap"><a href="../../references.html#ref-hornung2013octomap" role="doc-biblioref">[103]</a>, pdf p.&nbsp;6</span>. Chapter 28 counts what the clamp buys: from the upper bound a cell needs 9 crossing beams to read free, and from zero it reaches the upper bound in 5 hits.</p>
-<div class="no-row-height column-margin column-container"><div id="ref-hornung2013octomap" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[103] </div><div class="csl-right-inline">A. Hornung, K. M. Wurm, M. Bennewitz, C. Stachniss, and W. Burgard, <span>‘<span>OctoMap</span>: An efficient probabilistic <span>3D</span> mapping framework based on octrees’</span>, <em>Autonomous Robots</em>, 2013, doi: <a href="https://doi.org/10.1007/s10514-012-9321-0">10.1007/s10514-012-9321-0</a>.</div>
-</div></div><p>On this stretch, built from ground-truth poses at 0.2 m, the unclamped grid reaches <span class="math inline">\(l\)</span> = 39 on the most-hit cell and -33 on the most-crossed one. Clamping changes the sign of 10773 cells, and 3412 of them go from occupied to free, against 104618 occupied cells in the clamped grid. Those are cells hit while something was there and crossed many times after: parked and moving cars, and the edges of walls seen from many angles. Without the clamp, a cell’s state depends on how often it was observed, not on what it is now.</p>
+<p><a href="#eq-logodds-2d" class="quarto-xref">Equation&nbsp;<span>25.1</span></a> adds evidence without limit. A cell under a parked car that is hit in 40 scans climbs to <span class="math inline">\(l = 34\)</span>, and after the car leaves it takes 85 scans through it to bring the cell back to zero. Hornung et al.&nbsp;clamp <span class="math inline">\(l\)</span> to <span class="math inline">\([-2, 3.5]\)</span> <span class="citation" data-cites="hornung2013octomap"><a href="../../references.html#ref-hornung2013octomap" role="doc-biblioref">[103]</a>, pdf p.&nbsp;10</span> so that confidence stays bounded and the map can follow changes quickly, and also so that neighbouring voxels reach equal values and compress <span class="citation" data-cites="hornung2013octomap"><a href="../../references.html#ref-hornung2013octomap" role="doc-biblioref">[103]</a>, pdf p.&nbsp;6</span>. Chapter 28 counts what the clamp buys: from the upper bound a cell needs 9 crossing beams to read free, and from zero it reaches the upper bound in 5 hits.</p>
+<div class="no-row-height column-margin column-container"></div><p>On this stretch, built from ground-truth poses at 0.2 m, the unclamped grid reaches <span class="math inline">\(l\)</span> = 39 on the most-hit cell and -33 on the most-crossed one. Clamping changes the sign of 10773 cells, and 3412 of them go from occupied to free, against 104618 occupied cells in the clamped grid. Those are cells hit while something was there and crossed many times after: parked and moving cars, and the edges of walls seen from many angles. Without the clamp, a cell’s state depends on how often it was observed, not on what it is now.</p>
 </section>
 </section>
 <section id="correlative-scan-matching" class="level2 page-columns page-full" data-number="25.3">
@@ -1285,12 +1284,6 @@ sd 0.87 cm, 0.82 cm, 0.0144 deg</code></pre>
 \tag{25.9}\]</span></span></p>
 <p>and likewise for the other two. On the 48 test pairs (post hoc):</p>
 <table class="caption-top table">
-<colgroup>
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>Per step, standard deviation</th>
@@ -1302,26 +1295,26 @@ sd 0.87 cm, 0.82 cm, 0.0144 deg</code></pre>
 <tbody>
 <tr class="odd">
 <td>ground truth</td>
-<td style="text-align: right;"><p>1.38</p></td>
-<td style="text-align: right;"><p>1.26</p></td>
-<td style="text-align: right;"><p>17</p></td>
+<td style="text-align: right;">1.38</td>
+<td style="text-align: right;">1.26</td>
+<td style="text-align: right;">17</td>
 </tr>
 <tr class="even">
 <td>correlative matcher</td>
-<td style="text-align: right;"><p>1.15</p></td>
-<td style="text-align: right;"><p>0.88</p></td>
-<td style="text-align: right;"><p>14</p></td>
+<td style="text-align: right;">1.15</td>
+<td style="text-align: right;">0.88</td>
+<td style="text-align: right;">14</td>
 </tr>
 <tr class="odd">
 <td>3D ICP</td>
-<td style="text-align: right;"><p>1.45</p></td>
-<td style="text-align: right;"><p>0.00</p></td>
-<td style="text-align: right;"><p>9</p></td>
+<td style="text-align: right;">1.45</td>
+<td style="text-align: right;">0.00</td>
+<td style="text-align: right;">9</td>
 </tr>
 <tr class="even">
 <td>Laplace covariance of the matcher, median</td>
-<td style="text-align: right;"><p>0.92</p></td>
-<td style="text-align: right;"><p>0.83</p></td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">0.83</td>
 <td style="text-align: right;"></td>
 </tr>
 </tbody>
@@ -1377,27 +1370,27 @@ Table&nbsp;25.1: RMS heading differences on C6r’s 200 steps (post hoc). A turn
 <tbody>
 <tr class="odd">
 <td>in an interpolated turn</td>
-<td style="text-align: right;"><p>5</p></td>
-<td style="text-align: right;"><p>651</p></td>
-<td style="text-align: right;"><p>653</p></td>
-<td style="text-align: right;"><p>615</p></td>
-<td style="text-align: right;"><p>42</p></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">651</td>
+<td style="text-align: right;">653</td>
+<td style="text-align: right;">615</td>
+<td style="text-align: right;">42</td>
 </tr>
 <tr class="even">
 <td>in any other turn</td>
-<td style="text-align: right;"><p>53</p></td>
-<td style="text-align: right;"><p>24</p></td>
-<td style="text-align: right;"><p>26</p></td>
-<td style="text-align: right;"><p>53</p></td>
-<td style="text-align: right;"><p>49</p></td>
+<td style="text-align: right;">53</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">53</td>
+<td style="text-align: right;">49</td>
 </tr>
 <tr class="odd">
 <td>straight</td>
-<td style="text-align: right;"><p>142</p></td>
-<td style="text-align: right;"><p>27</p></td>
-<td style="text-align: right;"><p>27</p></td>
-<td style="text-align: right;"><p>38</p></td>
-<td style="text-align: right;"><p>38</p></td>
+<td style="text-align: right;">142</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">38</td>
+<td style="text-align: right;">38</td>
 </tr>
 </tbody>
 </table>
@@ -1429,34 +1422,34 @@ Table&nbsp;25.1: RMS heading differences on C6r’s 200 steps (post hoc). A turn
 <tr class="odd">
 <td>even steps</td>
 <td>odd steps (C6r as registered)</td>
-<td style="text-align: right;"><p>123</p></td>
-<td style="text-align: right;"><p>3.1</p></td>
-<td style="text-align: right;"><p>4.7</p></td>
-<td style="text-align: right;"><p>1.9</p></td>
+<td style="text-align: right;">123</td>
+<td style="text-align: right;">3.1</td>
+<td style="text-align: right;">4.7</td>
+<td style="text-align: right;">1.9</td>
 </tr>
 <tr class="even">
 <td>odd steps</td>
 <td>even steps</td>
-<td style="text-align: right;"><p>84</p></td>
-<td style="text-align: right;"><p>7.6</p></td>
-<td style="text-align: right;"><p>6.3</p></td>
-<td style="text-align: right;"><p>8.6</p></td>
+<td style="text-align: right;">84</td>
+<td style="text-align: right;">7.6</td>
+<td style="text-align: right;">6.3</td>
+<td style="text-align: right;">8.6</td>
 </tr>
 <tr class="odd">
 <td>even, no interpolated turn</td>
 <td>odd, no interpolated turn</td>
-<td style="text-align: right;"><p>18</p></td>
-<td style="text-align: right;"><p>5.6</p></td>
-<td style="text-align: right;"><p>6.4</p></td>
-<td style="text-align: right;"><p>5.0</p></td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">5.6</td>
+<td style="text-align: right;">6.4</td>
+<td style="text-align: right;">5.0</td>
 </tr>
 <tr class="even">
 <td>odd, no interpolated turn</td>
 <td>even, no interpolated turn</td>
-<td style="text-align: right;"><p>25</p></td>
-<td style="text-align: right;"><p>3.7</p></td>
-<td style="text-align: right;"><p>4.1</p></td>
-<td style="text-align: right;"><p>3.4</p></td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">3.7</td>
+<td style="text-align: right;">4.1</td>
+<td style="text-align: right;">3.4</td>
 </tr>
 </tbody>
 </table>
@@ -1541,21 +1534,21 @@ Figure&nbsp;25.3: Heading error of the odometry along the stretch with the first
 <tbody>
 <tr class="odd">
 <td>scan-matching odometry</td>
-<td style="text-align: right;"><p>3.73</p></td>
-<td style="text-align: right;"><p>9.28</p></td>
+<td style="text-align: right;">3.73</td>
+<td style="text-align: right;">9.28</td>
 <td style="text-align: right;">19.3, 0.187</td>
 <td style="text-align: right;">1.56, 0.376</td>
 </tr>
 <tr class="even">
 <td>pose graph with loop closures</td>
-<td style="text-align: right;"><p>2.19</p></td>
-<td style="text-align: right;"><p>3.83</p></td>
+<td style="text-align: right;">2.19</td>
+<td style="text-align: right;">3.83</td>
 <td style="text-align: right;">19.2, 0.184</td>
 <td style="text-align: right;">1.34, 0.255</td>
 </tr>
 <tr class="odd">
 <td>same graph, loop edges from ground truth (post hoc)</td>
-<td style="text-align: right;"><p>2.12</p></td>
+<td style="text-align: right;">2.12</td>
 <td style="text-align: right;"></td>
 <td style="text-align: right;"></td>
 <td style="text-align: right;"></td>
@@ -1653,8 +1646,559 @@ z_{1:t})\,p(x_{1:t} \mid z_{1:t}, u_{1:t-1})\)</span>: given the trajectory, the
 </div></div><p>What it assumes: that a submap built from a few seconds of scans is accurate enough to match against, which holds because the scan matcher is accurate over short periods <span class="citation" data-cites="hess2016realtime"><a href="../../references.html#ref-hess2016realtime" role="doc-biblioref">[99, p. 1]</a></span>; that the scan plane is known, which on a platform that tilts needs an IMU for gravity <span class="citation" data-cites="hess2016realtime"><a href="../../references.html#ref-hess2016realtime" role="doc-biblioref">[99, p. 2]</a></span>; and that a loop closure found by an exhaustive search in a window is right when its score passes a threshold <span class="citation" data-cites="hess2016realtime"><a href="../../references.html#ref-hess2016realtime" role="doc-biblioref">[99, p. 4]</a></span>. The last is the assumption this chapter tested, and the score threshold accepted loops that 3D ICP confirms, while the reference did not. The grazing-terrain failure of <a href="#sec-bad-match" class="quarto-xref"><span>Section 25.5</span></a> is what the second assumption protects against.</p>
 </section>
 </section>
-<section id="sec-lidar2d-disagree" class="level2" data-number="25.7">
-<h2 data-number="25.7" class="anchored" data-anchor-id="sec-lidar2d-disagree"><span class="header-section-number">25.7</span> When your numbers disagree</h2>
+<section id="sec-lidar2d-write" class="level2 page-columns page-full" data-number="25.7">
+<h2 data-number="25.7" class="anchored" data-anchor-id="sec-lidar2d-write"><span class="header-section-number">25.7</span> Write it yourself</h2>
+<p>You write a small 2D SLAM from an empty file: a scanner in a simulated building, a grid, the exact two-level search, and a pose graph with loop closures. The robot drives once round a block on corridors 3 m wide, and the truth is known.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 25 from scratch: occupancy grid, correlative scan matching and</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="co">a small 2-D LiDAR SLAM in a simulated building. Run: python scratch.py"""</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> itertools <span class="im">import</span> accumulate</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy <span class="im">import</span> ndimage</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.optimize <span class="im">import</span> least_squares</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>HIT, MISS, LOW, HIGH <span class="op">=</span> <span class="fl">0.85</span>, <span class="op">-</span><span class="fl">0.4</span>, <span class="op">-</span><span class="fl">2.0</span>, <span class="fl">3.5</span>  <span class="co"># log-odds</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>REACH, NOISE <span class="op">=</span> <span class="fl">8.0</span>, <span class="fl">0.02</span>  <span class="co"># of the scanner, m</span></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>CELL, SIGMA, FAR <span class="op">=</span> <span class="fl">0.05</span>, <span class="fl">0.1</span>, <span class="fl">0.3</span>  <span class="co"># of the score table, m</span></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>ROW <span class="op">=</span> np.full(<span class="dv">2</span>, <span class="op">-</span><span class="fl">0.5</span>), <span class="fl">1.0</span>, np.zeros(<span class="dv">3</span>)  <span class="co"># cells of 1 m, seen from cell 0</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-a-building-and-a-scanner" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-a-building-and-a-scanner">Step 1: a building and a scanner</h3>
+<p>Walls are line segments. A beam is a second line, and the nearest crossing in front of the scanner is the measurement. Beams without a wall within 8 m return nothing. The cupboards matter: a corridor without them has no features along its length.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rot(a):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([[np.cos(a), <span class="op">-</span>np.sin(a)], [np.sin(a), np.cos(a)]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> wrap(a):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (a <span class="op">+</span> np.pi) <span class="op">%</span> (<span class="dv">2</span> <span class="op">*</span> np.pi) <span class="op">-</span> np.pi</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compose(a, b):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pose b, given in the frame of pose a, in the frame of a."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.r_[a[:<span class="dv">2</span>] <span class="op">+</span> rot(a[<span class="dv">2</span>]) <span class="op">@</span> b[:<span class="dv">2</span>], wrap(a[<span class="dv">2</span>] <span class="op">+</span> b[<span class="dv">2</span>])]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> between(a, b):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pose b seen from pose a."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.r_[rot(a[<span class="dv">2</span>]).T <span class="op">@</span> (b[:<span class="dv">2</span>] <span class="op">-</span> a[:<span class="dv">2</span>]), wrap(b[<span class="dv">2</span>] <span class="op">-</span> a[<span class="dv">2</span>])]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rectangle(x0, y0, x1, y1):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], <span class="bu">float</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.stack([c, np.roll(c, <span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>)], <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> building():</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A corridor 3 m wide around a block, with cupboards along it."""</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.concatenate([rectangle(<span class="op">*</span>r) <span class="cf">for</span> r <span class="kw">in</span> (</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>        (<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">24</span>, <span class="dv">16</span>), (<span class="dv">3</span>, <span class="dv">3</span>, <span class="dv">21</span>, <span class="dv">13</span>), (<span class="dv">6</span>, <span class="dv">0</span>, <span class="dv">7</span>, <span class="fl">0.6</span>), (<span class="dv">14</span>, <span class="fl">2.6</span>, <span class="dv">15</span>, <span class="dv">3</span>),</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>        (<span class="fl">23.3</span>, <span class="dv">6</span>, <span class="dv">24</span>, <span class="dv">8</span>), (<span class="dv">20</span>, <span class="fl">15.5</span>, <span class="dv">21</span>, <span class="dv">16</span>), (<span class="dv">10</span>, <span class="dv">13</span>, <span class="dv">11</span>, <span class="fl">13.7</span>),</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>        (<span class="fl">2.5</span>, <span class="dv">9</span>, <span class="dv">3</span>, <span class="dv">10</span>), (<span class="dv">0</span>, <span class="dv">4</span>, <span class="fl">0.5</span>, <span class="dv">5</span>))])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scan(pose, walls, rng, n<span class="op">=</span><span class="dv">360</span>, noise<span class="op">=</span>NOISE):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""End points (m, 2) in the frame of the scanner, of the n beams that</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">    meet a wall within REACH."""</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.arange(n) <span class="op">*</span> <span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">/</span> n</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> np.c_[np.cos(a <span class="op">+</span> pose[<span class="dv">2</span>]), np.sin(a <span class="op">+</span> pose[<span class="dv">2</span>])]</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    p, e <span class="op">=</span> walls[:, <span class="dv">0</span>] <span class="op">-</span> np.array(pose[:<span class="dv">2</span>]), walls[:, <span class="dv">1</span>] <span class="op">-</span> walls[:, <span class="dv">0</span>]</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># r u = p + s e, solved for every beam (row) and every wall (column)</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> np.outer(u[:, <span class="dv">0</span>], e[:, <span class="dv">1</span>]) <span class="op">-</span> np.outer(u[:, <span class="dv">1</span>], e[:, <span class="dv">0</span>])</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    D[np.<span class="bu">abs</span>(D) <span class="op">&lt;</span> <span class="fl">1e-12</span>] <span class="op">=</span> np.nan</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> (p[:, <span class="dv">0</span>] <span class="op">*</span> e[:, <span class="dv">1</span>] <span class="op">-</span> p[:, <span class="dv">1</span>] <span class="op">*</span> e[:, <span class="dv">0</span>]) <span class="op">/</span> D</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> (np.outer(u[:, <span class="dv">1</span>], p[:, <span class="dv">0</span>]) <span class="op">-</span> np.outer(u[:, <span class="dv">0</span>], p[:, <span class="dv">1</span>])) <span class="op">/</span> D</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.where((r <span class="op">&gt;</span> <span class="dv">0</span>) <span class="op">&amp;</span> (s <span class="op">&gt;=</span> <span class="dv">0</span>) <span class="op">&amp;</span> (s <span class="op">&lt;=</span> <span class="dv">1</span>), r, np.inf).<span class="bu">min</span>(<span class="dv">1</span>)</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>    seen, r <span class="op">=</span> r <span class="op">&lt;</span> REACH, r <span class="op">+</span> rng.normal(<span class="dv">0</span>, noise, n)</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (r[:, <span class="va">None</span>] <span class="op">*</span> np.c_[np.cos(a), np.sin(a)])[seen]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> path():</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Once round the block and 8 m on, in steps of 1 m or 15 degrees."""</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    move, turn <span class="op">=</span> np.array([<span class="fl">1.0</span>, <span class="dv">0</span>, <span class="dv">0</span>]), np.array([<span class="dv">0</span>, <span class="dv">0</span>, np.pi <span class="op">/</span> <span class="dv">12</span>])</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    legs <span class="op">=</span> [[move] <span class="op">*</span> n <span class="op">+</span> [turn] <span class="op">*</span> <span class="dv">6</span> <span class="cf">for</span> n <span class="kw">in</span> (<span class="dv">21</span>, <span class="dv">13</span>, <span class="dv">21</span>, <span class="dv">13</span>)]</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    steps <span class="op">=</span> [np.array([<span class="fl">1.5</span>, <span class="fl">1.5</span>, <span class="dv">0</span>])] <span class="op">+</span> <span class="bu">sum</span>(legs, []) <span class="op">+</span> [move] <span class="op">*</span> <span class="dv">8</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(<span class="bu">list</span>(accumulate(steps, compose)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>between</code> and <code>compose</code> are the two operations of every pose graph. Everything below is expressed in them</li>
+<li><code>path</code> drives in steps of 1 m and turns on the spot in steps of 15°</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-the-grid" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-the-grid">Step 2: the grid</h3>
+<p>Write the cells of one beam with integers only, then the update of <a href="#eq-logodds-2d" class="quarto-xref">Equation&nbsp;<span>25.1</span></a>. A cell that is an end for one beam and is crossed by another beam of the same scan counts once, as an end. The cell of <a href="#sec-logodds-by-hand" class="quarto-xref"><span>Section 25.2.1</span></a> is the test, with three more hits to reach the clamp:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_cells_by_hand():</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># heights along the line are 0, 0.4, 0.8, 1.2, 1.6, 2, all negative</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> ray((<span class="dv">0</span>, <span class="dv">0</span>), (<span class="op">-</span><span class="dv">5</span>, <span class="op">-</span><span class="dv">2</span>))</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_array_equal(<span class="op">-</span>c[:, <span class="dv">1</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">2</span>])</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the chapter's cell: hit, passed through to 8.6 m, hit</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    L <span class="op">=</span> np.zeros((<span class="dv">11</span>, <span class="dv">1</span>))</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> end, value <span class="kw">in</span> ((<span class="fl">5.2</span>, <span class="fl">0.85</span>), (<span class="fl">8.6</span>, <span class="fl">0.45</span>), (<span class="fl">5.4</span>, <span class="fl">1.3</span>), (<span class="dv">5</span>, <span class="fl">2.15</span>),</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>                       (<span class="dv">5</span>, <span class="dv">3</span>), (<span class="dv">5</span>, HIGH)):</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>        add_scan(L, <span class="op">*</span>ROW, [[end, <span class="dv">0</span>]])</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(L[<span class="dv">5</span>, <span class="dv">0</span>], value)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ray(a, b):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Cells from cell a to cell b, both included: one per step along the</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co">    longer axis (Bresenham's line)."""</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> np.subtract(b, a)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="bu">max</span>(np.<span class="bu">abs</span>(d).<span class="bu">max</span>(), <span class="dv">1</span>)</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    k <span class="op">=</span> np.arange(n <span class="op">+</span> <span class="dv">1</span>)[:, <span class="va">None</span>]</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># integers only: (2 k d + n) // 2 n is k d / n, rounded</span></span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.asarray(a) <span class="op">+</span> (<span class="dv">2</span> <span class="op">*</span> k <span class="op">*</span> d <span class="op">+</span> n) <span class="op">//</span> (<span class="dv">2</span> <span class="op">*</span> n)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> add_scan(L, lo, cell, pose, P, clamp<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Update the log-odds grid L with one scan taken from pose."""</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    here <span class="op">=</span> np.floor((pose[:<span class="dv">2</span>] <span class="op">-</span> lo) <span class="op">/</span> cell).astype(<span class="bu">int</span>)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    ends <span class="op">=</span> np.floor((pose[:<span class="dv">2</span>] <span class="op">+</span> P <span class="op">@</span> rot(pose[<span class="dv">2</span>]).T <span class="op">-</span> lo) <span class="op">/</span> cell).astype(<span class="bu">int</span>)</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    seen <span class="op">=</span> np.zeros(L.shape, <span class="bu">int</span>)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> e <span class="kw">in</span> np.unique(ends, axis<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>        c <span class="op">=</span> ray(here, e)</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>        seen[c[:, <span class="dv">0</span>], c[:, <span class="dv">1</span>]] <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    seen[ends[:, <span class="dv">0</span>], ends[:, <span class="dv">1</span>]] <span class="op">=</span> <span class="dv">2</span>  <span class="co"># an end wins over a passing beam</span></span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    L <span class="op">+=</span> np.array([<span class="dv">0</span>, MISS, HIT])[seen]</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> clamp:</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>        np.clip(L, LOW, HIGH, out<span class="op">=</span>L)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>collect the scan first and add it to the grid once. If you add beam by beam, a cell close to the scanner is counted by dozens of beams</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-the-search" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-the-search">Step 3: the search</h3>
+<p><code>table</code> gives each cell the score of a point that lands there, and the best score within the next <code>f</code> cells, which is <span class="math inline">\(M\)</span> of <a href="#eq-bound" class="quarto-xref">Equation&nbsp;<span>25.6</span></a>. <code>match</code> opens blocks in the order of their bound and stops when no bound can beat the best score. The result has to be the same as from trying every pose, and the bound has to be the maximum over its box:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_search_finds_the_best_of_all_poses():</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> np.array([<span class="dv">4</span>, <span class="fl">1.6</span>, <span class="fl">0.3</span>]), np.array([<span class="fl">4.3</span>, <span class="fl">1.4</span>, <span class="fl">0.38</span>])</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    rng, W <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>), building()</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    A, B <span class="op">=</span> scan(a, W, rng), scan(b, W, rng)[::<span class="dv">7</span>]</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(compose(a, between(a, b)), b)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    lo, L, M <span class="op">=</span> table(A, <span class="dv">8</span>)</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    boxes <span class="op">=</span> np.lib.stride_tricks.sliding_window_view(L, (<span class="dv">8</span>, <span class="dv">8</span>))</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_array_equal(M[:<span class="op">-</span><span class="dv">7</span>, :<span class="op">-</span><span class="dv">7</span>], boxes.<span class="bu">max</span>((<span class="dv">2</span>, <span class="dv">3</span>)))</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    best, dth <span class="op">=</span> <span class="op">-</span>np.inf, CELL <span class="op">/</span> REACH</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="op">-</span><span class="dv">19</span>, <span class="dv">20</span>):</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>        P <span class="op">=</span> B <span class="op">@</span> rot(k <span class="op">*</span> dth).T</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> t <span class="kw">in</span> np.ndindex(<span class="dv">32</span>, <span class="dv">32</span>):</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>            c <span class="op">=</span> np.floor((P <span class="op">+</span> (np.array(t) <span class="op">-</span> <span class="dv">16</span>) <span class="op">*</span> CELL <span class="op">-</span> lo) <span class="op">/</span> CELL)</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>            i, j <span class="op">=</span> np.clip(c.astype(<span class="bu">int</span>), <span class="dv">0</span>, np.array(L.shape) <span class="op">-</span> <span class="dv">1</span>).T</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>            best <span class="op">=</span> <span class="bu">max</span>(best, L[i, j].<span class="bu">sum</span>())</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>    m, _, s, _ <span class="op">=</span> match(A, B, np.zeros(<span class="dv">3</span>), <span class="fl">0.8</span>)</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(s <span class="op">*</span> <span class="bu">len</span>(B), best)</span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.<span class="bu">abs</span>(m <span class="op">-</span> between(a, b)).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">0.02</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> table(ref, f, gap<span class="op">=</span><span class="fl">1.0</span>):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Score of a point in every cell around the points ref: L, and the</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="co">    best score M that it can reach if it moves up to f - 1 cells on.</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a><span class="co">    Points of neighbouring beams that are closer than gap are joined."""</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    lo <span class="op">=</span> ref.<span class="bu">min</span>(<span class="dv">0</span>) <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> FAR <span class="op">-</span> f <span class="op">*</span> CELL</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> np.floor((ref <span class="op">-</span> lo) <span class="op">/</span> CELL).astype(<span class="bu">int</span>)</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    hit <span class="op">=</span> np.zeros(c.<span class="bu">max</span>(<span class="dv">0</span>) <span class="op">+</span> <span class="dv">1</span> <span class="op">+</span> <span class="bu">int</span>(<span class="dv">2</span> <span class="op">*</span> FAR <span class="op">/</span> CELL) <span class="op">+</span> f, <span class="bu">bool</span>)</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>    hit[c[:, <span class="dv">0</span>], c[:, <span class="dv">1</span>]] <span class="op">=</span> <span class="va">True</span></span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> np.flatnonzero(np.hypot(<span class="op">*</span>np.diff(ref, axis<span class="op">=</span><span class="dv">0</span>).T) <span class="op">&lt;</span> gap):</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>        line <span class="op">=</span> ray(c[k], c[k <span class="op">+</span> <span class="dv">1</span>])</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>        hit[line[:, <span class="dv">0</span>], line[:, <span class="dv">1</span>]] <span class="op">=</span> <span class="va">True</span></span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> np.minimum(ndimage.distance_transform_edt(<span class="op">~</span>hit) <span class="op">*</span> CELL, FAR)</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    L <span class="op">=</span> <span class="op">-</span>(d<span class="op">**</span><span class="dv">2</span>) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> SIGMA<span class="op">**</span><span class="dv">2</span>)</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> lo, L, ndimage.maximum_filter(L, f, origin<span class="op">=-</span>(f <span class="op">//</span> <span class="dv">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> match(ref, new, guess, half<span class="op">=</span><span class="fl">0.4</span>, turn<span class="op">=</span><span class="fl">0.12</span>, f<span class="op">=</span><span class="dv">8</span>, gap<span class="op">=</span><span class="fl">1.0</span>):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pose of scan new seen from scan ref, the best of all poses within</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co">    half metres and turn radians of guess. Returns the pose, W (it whitens</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="co">    an error of the pose), score per point, and number of sums taken."""</span></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    lo, L, M <span class="op">=</span> table(ref, f, gap)</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    step <span class="op">=</span> np.array([CELL, CELL, CELL <span class="op">/</span> REACH])</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>    na, nb <span class="op">=</span> <span class="bu">int</span>(turn <span class="op">/</span> step[<span class="dv">2</span>]), <span class="bu">int</span>(np.ceil(half <span class="op">/</span> CELL <span class="op">/</span> f)) <span class="op">*</span> <span class="dv">2</span></span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> cells(k):  <span class="co"># of the points, at the corner of the window</span></span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>        P <span class="op">=</span> new <span class="op">@</span> rot(guess[<span class="dv">2</span>] <span class="op">+</span> (k <span class="op">-</span> na) <span class="op">*</span> step[<span class="dv">2</span>]).T <span class="op">+</span> guess[:<span class="dv">2</span>] <span class="op">-</span> lo</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.floor(P <span class="op">/</span> CELL).astype(<span class="bu">int</span>) <span class="op">-</span> nb <span class="op">//</span> <span class="dv">2</span> <span class="op">*</span> f</span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> score(T, c, shifts):</span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>        i <span class="op">=</span> np.clip(c[<span class="va">None</span>] <span class="op">+</span> shifts[:, <span class="va">None</span>], <span class="dv">0</span>, np.array(L.shape) <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> T[i[..., <span class="dv">0</span>], i[..., <span class="dv">1</span>]].<span class="bu">sum</span>(<span class="dv">1</span>)</span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> [cells(k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span> <span class="op">*</span> na <span class="op">+</span> <span class="dv">2</span>)]  <span class="co"># C[k + 1] is angle k</span></span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>    corner <span class="op">=</span> np.array(<span class="bu">list</span>(np.ndindex(nb, nb))) <span class="op">*</span> f</span>
+<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a>    inside <span class="op">=</span> np.array(<span class="bu">list</span>(np.ndindex(f, f)))</span>
+<span id="cb27-20"><a href="#cb27-20" aria-hidden="true" tabindex="-1"></a>    bound <span class="op">=</span> np.array([score(M, c, corner) <span class="cf">for</span> c <span class="kw">in</span> C[<span class="dv">1</span>:<span class="op">-</span><span class="dv">1</span>]])</span>
+<span id="cb27-21"><a href="#cb27-21" aria-hidden="true" tabindex="-1"></a>    best, tried <span class="op">=</span> (<span class="op">-</span>np.inf,), bound.size</span>
+<span id="cb27-22"><a href="#cb27-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> b <span class="kw">in</span> np.argsort(<span class="op">-</span>bound, axis<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb27-23"><a href="#cb27-23" aria-hidden="true" tabindex="-1"></a>        k, j <span class="op">=</span> np.unravel_index(b, bound.shape)</span>
+<span id="cb27-24"><a href="#cb27-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> bound[k, j] <span class="op">&lt;=</span> best[<span class="dv">0</span>]:</span>
+<span id="cb27-25"><a href="#cb27-25" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span>  <span class="co"># no block that is left can hold a better pose</span></span>
+<span id="cb27-26"><a href="#cb27-26" aria-hidden="true" tabindex="-1"></a>        s, tried <span class="op">=</span> score(L, C[k <span class="op">+</span> <span class="dv">1</span>], corner[j] <span class="op">+</span> inside), tried <span class="op">+</span> f <span class="op">*</span> f</span>
+<span id="cb27-27"><a href="#cb27-27" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> s.<span class="bu">max</span>() <span class="op">&gt;</span> best[<span class="dv">0</span>]:</span>
+<span id="cb27-28"><a href="#cb27-28" aria-hidden="true" tabindex="-1"></a>            best <span class="op">=</span> s.<span class="bu">max</span>(), k, corner[j] <span class="op">+</span> inside[s.argmax()]</span>
+<span id="cb27-29"><a href="#cb27-29" aria-hidden="true" tabindex="-1"></a>    s0, k, shift <span class="op">=</span> best</span>
+<span id="cb27-30"><a href="#cb27-30" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a parabola through the 27 poses around the best one</span></span>
+<span id="cb27-31"><a href="#cb27-31" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> np.array(<span class="bu">list</span>(np.ndindex(<span class="dv">3</span>, <span class="dv">3</span>, <span class="dv">3</span>))) <span class="op">-</span> <span class="dv">1</span></span>
+<span id="cb27-32"><a href="#cb27-32" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> [score(L, C[k <span class="op">+</span> <span class="dv">1</span> <span class="op">+</span> q], shift[<span class="va">None</span>] <span class="op">+</span> [a, b])[<span class="dv">0</span>] <span class="cf">for</span> a, b, q <span class="kw">in</span> d]</span>
+<span id="cb27-33"><a href="#cb27-33" aria-hidden="true" tabindex="-1"></a>    (i, j), H <span class="op">=</span> np.triu_indices(<span class="dv">3</span>), np.zeros((<span class="dv">3</span>, <span class="dv">3</span>))</span>
+<span id="cb27-34"><a href="#cb27-34" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.c_[np.ones(<span class="dv">27</span>), d, d[:, i] <span class="op">*</span> d[:, j]]</span>
+<span id="cb27-35"><a href="#cb27-35" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> np.linalg.lstsq(A, S, rcond<span class="op">=</span><span class="va">None</span>)[<span class="dv">0</span>]</span>
+<span id="cb27-36"><a href="#cb27-36" aria-hidden="true" tabindex="-1"></a>    H[i, j] <span class="op">=</span> <span class="op">-</span>c[<span class="dv">4</span>:]</span>
+<span id="cb27-37"><a href="#cb27-37" aria-hidden="true" tabindex="-1"></a>    w, V <span class="op">=</span> np.linalg.eigh(H <span class="op">+</span> H.T)</span>
+<span id="cb27-38"><a href="#cb27-38" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the error of a lattice, step^2 / 12, and no trust in a flat curve</span></span>
+<span id="cb27-39"><a href="#cb27-39" aria-hidden="true" tabindex="-1"></a>    fine <span class="op">=</span> V[:, w <span class="op">&gt;</span> <span class="dv">1</span>] <span class="op">@</span> (V[:, w <span class="op">&gt;</span> <span class="dv">1</span>].T <span class="op">@</span> c[<span class="dv">1</span>:<span class="dv">4</span>] <span class="op">/</span> w[w <span class="op">&gt;</span> <span class="dv">1</span>])</span>
+<span id="cb27-40"><a href="#cb27-40" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.maximum(w, <span class="dv">0</span>) <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> np.maximum(w, <span class="dv">0</span>) <span class="op">/</span> <span class="dv">12</span>)</span>
+<span id="cb27-41"><a href="#cb27-41" aria-hidden="true" tabindex="-1"></a>    moved <span class="op">=</span> np.r_[shift <span class="op">-</span> nb <span class="op">//</span> <span class="dv">2</span> <span class="op">*</span> f, k <span class="op">-</span> na] <span class="op">+</span> np.clip(fine, <span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>)</span>
+<span id="cb27-42"><a href="#cb27-42" aria-hidden="true" tabindex="-1"></a>    pose <span class="op">=</span> guess <span class="op">+</span> moved <span class="op">*</span> step</span>
+<span id="cb27-43"><a href="#cb27-43" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pose, np.sqrt(w)[:, <span class="va">None</span>] <span class="op">*</span> V.T <span class="op">/</span> step, s0 <span class="op">/</span> <span class="bu">len</span>(new), tried</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>a filter that is centred on the cell passes the comparison with brute force on these two scans, although its bound is wrong. That is why the test compares <code>M</code> too</li>
+<li>the search ends on a lattice of 5 cm. A parabola through the 27 scores around the best pose gives the rest, and its curvature gives the weight <code>W</code>, as in <a href="#eq-laplace" class="quarto-xref">Equation&nbsp;<span>25.8</span></a>. The variance of one lattice cell is added</li>
+<li>where the curve is flat, the parabola has no top. Those directions get no correction and no weight</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-the-graph" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-the-graph">Step 4: the graph</h3>
+<p>An edge says how pose <span class="math inline">\(j\)</span> looks from pose <span class="math inline">\(i\)</span>, with its weight. scipy does the minimisation, with a robust loss against wrong closures. Give the poses random headings in the test. Our first test used the path itself, and a wrong sign in the residual passed, because along straight corridors the term is zero.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_graph_returns_the_truth():</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.c_[path()[:<span class="dv">30</span>, :<span class="dv">2</span>], rng.uniform(<span class="op">-</span><span class="dv">3</span>, <span class="dv">3</span>, <span class="dv">30</span>)]</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> [(i, j, between(X[i], X[j]), np.eye(<span class="dv">3</span>))</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>         <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">29</span>) <span class="cf">for</span> j <span class="kw">in</span> (i <span class="op">+</span> <span class="dv">1</span>, <span class="dv">29</span>)]</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> np.vstack([X[:<span class="dv">1</span>], X[<span class="dv">1</span>:] <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.1</span>, (<span class="dv">29</span>, <span class="dv">3</span>))])</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(optimise(start, E), X, atol<span class="op">=</span><span class="fl">1e-6</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> optimise(X, edges):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pose graph with pose 0 held. An edge is (i, j, pose of j seen from</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co">    i, W), and W whitens its residual."""</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    I, J, Z, W <span class="op">=</span> (np.array(x) <span class="cf">for</span> x <span class="kw">in</span> <span class="bu">zip</span>(<span class="op">*</span>edges))</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> res(x):</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>        Y <span class="op">=</span> np.vstack([X[:<span class="dv">1</span>], x.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>)])</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>        d, c, s <span class="op">=</span> Y[J] <span class="op">-</span> Y[I], np.cos(Y[I, <span class="dv">2</span>]), np.sin(Y[I, <span class="dv">2</span>])</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> np.c_[c <span class="op">*</span> d[:, <span class="dv">0</span>] <span class="op">+</span> s <span class="op">*</span> d[:, <span class="dv">1</span>], c <span class="op">*</span> d[:, <span class="dv">1</span>] <span class="op">-</span> s <span class="op">*</span> d[:, <span class="dv">0</span>],</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>                  d[:, <span class="dv">2</span>]] <span class="op">-</span> Z</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>        r[:, <span class="dv">2</span>] <span class="op">=</span> wrap(r[:, <span class="dv">2</span>])</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.einsum(<span class="st">"kij,kj-&gt;ki"</span>, W, r).ravel()</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> least_squares(res, X[<span class="dv">1</span>:].ravel(), loss<span class="op">=</span><span class="st">"cauchy"</span>, f_scale<span class="op">=</span><span class="fl">3.0</span>)</span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.vstack([X[:<span class="dv">1</span>], out.x.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-put-it-together-and-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-put-it-together-and-break-it">Step 5: put it together and break it</h3>
+<p><code>odometry</code> matches each scan to the last few. A closure is searched wherever the path comes within 3 m of a pose more than 50 steps older. Predict three things first. What does the matcher report in a corridor without features when the robot moves by 0.5 m? How sure is it? And how many scans does it take to forget a parked car?</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> draw(X, S):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The occupied cells of 0.1 m in the map of the scans S at X."""</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>    L <span class="op">=</span> np.zeros((<span class="dv">420</span>, <span class="dv">340</span>))</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> x, P <span class="kw">in</span> <span class="bu">zip</span>(X, S):</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>        add_scan(L, np.full(<span class="dv">2</span>, <span class="op">-</span><span class="fl">9.0</span>), <span class="fl">0.1</span>, x, P)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> L <span class="op">&gt;</span> <span class="dv">0</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> odometry(S, Z, start, keep):</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Poses and graph edges from matching every scan to the last keep</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="co">    scans, put together at their poses. Z are the steps by the wheels."""</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    Y, edges <span class="op">=</span> [start], []</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k, z <span class="kw">in</span> <span class="bu">enumerate</span>(Z):</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>        old <span class="op">=</span> [(between(Y[k], Y[i]), S[i]) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(k <span class="op">+</span> <span class="dv">1</span>)[<span class="op">-</span>keep:]]</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>        ref <span class="op">=</span> [P <span class="op">@</span> rot(q[<span class="dv">2</span>]).T <span class="op">+</span> q[:<span class="dv">2</span>] <span class="cf">for</span> q, P <span class="kw">in</span> old]</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>        m, W <span class="op">=</span> match(np.concatenate(ref), S[k <span class="op">+</span> <span class="dv">1</span>], z)[:<span class="dv">2</span>]</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>        edges.append((k, k <span class="op">+</span> <span class="dv">1</span>, m, checked(m, W, S[k <span class="op">+</span> <span class="dv">1</span>])))</span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>        Y.append(compose(Y[k], m))</span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(Y), edges</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    W, rng, X <span class="op">=</span> building(), np.random.default_rng(<span class="dv">0</span>), path()</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> [scan(x, W, rng) <span class="cf">for</span> x <span class="kw">in</span> X]</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    n, sd <span class="op">=</span> <span class="bu">len</span>(X), np.array([<span class="fl">0.05</span>, <span class="fl">0.05</span>, <span class="fl">0.03</span>])</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    Z <span class="op">=</span> [between(X[k], X[k <span class="op">+</span> <span class="dv">1</span>]) <span class="op">+</span> rng.normal(<span class="dv">0</span>, sd) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n <span class="op">-</span> <span class="dv">1</span>)]</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    D, loops <span class="op">=</span> np.array(<span class="bu">list</span>(accumulate([X[<span class="dv">0</span>]] <span class="op">+</span> Z, compose))), []</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    one, _ <span class="op">=</span> odometry(S, Z, X[<span class="dv">0</span>], <span class="dv">1</span>)</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    Y, edges <span class="op">=</span> odometry(S, Z, X[<span class="dv">0</span>], <span class="dv">5</span>)</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>    wheels <span class="op">=</span> [(k, k <span class="op">+</span> <span class="dv">1</span>, z, np.diag(<span class="dv">1</span> <span class="op">/</span> sd)) <span class="cf">for</span> k, z <span class="kw">in</span> <span class="bu">enumerate</span>(Z)]</span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>    G <span class="op">=</span> optimise(Y, wheels <span class="op">+</span> edges)</span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">60</span>, n, <span class="dv">3</span>):</span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a>        i <span class="op">=</span> np.hypot(<span class="op">*</span>(G[: j <span class="op">-</span> <span class="dv">50</span>] <span class="op">-</span> G[j])[:, :<span class="dv">2</span>].T).argmin()</span>
+<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a>        guess <span class="op">=</span> between(G[i], G[j])</span>
+<span id="cb32-14"><a href="#cb32-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> np.hypot(<span class="op">*</span>guess[:<span class="dv">2</span>]) <span class="op">&lt;</span> <span class="dv">3</span>:</span>
+<span id="cb32-15"><a href="#cb32-15" aria-hidden="true" tabindex="-1"></a>            m, W, s, sums <span class="op">=</span> match(S[i], S[j], guess, <span class="fl">1.6</span>, <span class="fl">0.3</span>)</span>
+<span id="cb32-16"><a href="#cb32-16" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> s <span class="op">&gt;</span> <span class="op">-</span><span class="fl">0.5</span>:</span>
+<span id="cb32-17"><a href="#cb32-17" aria-hidden="true" tabindex="-1"></a>                loops.append((i, j, m, checked(m, W, S[j])))</span>
+<span id="cb32-18"><a href="#cb32-18" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(loops)<span class="sc">}</span><span class="ss"> loops, </span><span class="sc">{</span>sums<span class="sc">}</span><span class="ss"> sums for the last"</span>)</span>
+<span id="cb32-19"><a href="#cb32-19" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> optimise(G, wheels <span class="op">+</span> edges <span class="op">+</span> loops)</span>
+<span id="cb32-20"><a href="#cb32-20" aria-hidden="true" tabindex="-1"></a>    ideal <span class="op">=</span> draw(X, S)</span>
+<span id="cb32-21"><a href="#cb32-21" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"                rms error  at the end  map overlap"</span>)</span>
+<span id="cb32-22"><a href="#cb32-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, Z <span class="kw">in</span> ((<span class="st">"wheels"</span>, D), (<span class="st">"scan to scan"</span>, one), (<span class="st">"to 5 scans"</span>, Y),</span>
+<span id="cb32-23"><a href="#cb32-23" aria-hidden="true" tabindex="-1"></a>                    (<span class="st">"with wheels"</span>, G), (<span class="st">"and loops"</span>, H)):</span>
+<span id="cb32-24"><a href="#cb32-24" aria-hidden="true" tabindex="-1"></a>        e, L <span class="op">=</span> np.hypot(<span class="op">*</span>(Z <span class="op">-</span> X)[:, :<span class="dv">2</span>].T), draw(Z, S)</span>
+<span id="cb32-25"><a href="#cb32-25" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:13s}</span><span class="ss"> </span><span class="sc">{</span>np<span class="sc">.</span>sqrt((e<span class="op">**</span><span class="dv">2</span>).mean())<span class="sc">:9.2f}</span><span class="ss"> m </span><span class="sc">{</span>e[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:9.2f}</span><span class="ss"> m"</span></span>
+<span id="cb32-26"><a href="#cb32-26" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>(L <span class="op">&amp;</span> ideal)<span class="sc">.</span><span class="bu">sum</span>() <span class="op">/</span> (L <span class="op">|</span> ideal)<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:12.2f}</span><span class="ss">"</span>)</span>
+<span id="cb32-27"><a href="#cb32-27" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a corridor without an end in sight; the robot moves by 0.5 m</span></span>
+<span id="cb32-28"><a href="#cb32-28" aria-hidden="true" tabindex="-1"></a>    T, guess <span class="op">=</span> rectangle(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">60</span>, <span class="dv">3</span>), np.array([<span class="fl">0.2</span>, <span class="dv">0</span>, <span class="dv">0</span>])</span>
+<span id="cb32-29"><a href="#cb32-29" aria-hidden="true" tabindex="-1"></a>    wheel <span class="op">=</span> (<span class="dv">0</span>, <span class="dv">1</span>, np.array([<span class="fl">0.46</span>, <span class="fl">0.02</span>, <span class="fl">0.01</span>]), np.diag(<span class="dv">1</span> <span class="op">/</span> sd))</span>
+<span id="cb32-30"><a href="#cb32-30" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"corridor, 10 scan pairs   match   weight   with wheels"</span>)</span>
+<span id="cb32-31"><a href="#cb32-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, gap <span class="kw">in</span> (<span class="st">"points"</span>, <span class="dv">0</span>), (<span class="st">"joined"</span>, <span class="dv">1</span>), (<span class="st">"checked"</span>, <span class="dv">1</span>):</span>
+<span id="cb32-32"><a href="#cb32-32" aria-hidden="true" tabindex="-1"></a>        out <span class="op">=</span> []</span>
+<span id="cb32-33"><a href="#cb32-33" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">10</span>):</span>
+<span id="cb32-34"><a href="#cb32-34" aria-hidden="true" tabindex="-1"></a>            A, B <span class="op">=</span> (scan([x, <span class="fl">1.5</span>, <span class="dv">0</span>], T, rng) <span class="cf">for</span> x <span class="kw">in</span> (<span class="dv">30</span>, <span class="fl">30.5</span>))</span>
+<span id="cb32-35"><a href="#cb32-35" aria-hidden="true" tabindex="-1"></a>            m, W, _, _ <span class="op">=</span> match(A, B, guess, gap<span class="op">=</span>gap)</span>
+<span id="cb32-36"><a href="#cb32-36" aria-hidden="true" tabindex="-1"></a>            W <span class="op">=</span> checked(m, W, B) <span class="cf">if</span> name <span class="op">==</span> <span class="st">"checked"</span> <span class="cf">else</span> W</span>
+<span id="cb32-37"><a href="#cb32-37" aria-hidden="true" tabindex="-1"></a>            x <span class="op">=</span> optimise(np.zeros((<span class="dv">2</span>, <span class="dv">3</span>)), [wheel, (<span class="dv">0</span>, <span class="dv">1</span>, m, W)])[<span class="dv">1</span>, <span class="dv">0</span>]</span>
+<span id="cb32-38"><a href="#cb32-38" aria-hidden="true" tabindex="-1"></a>            out.append((m[<span class="dv">0</span>], np.linalg.norm(W[:, <span class="dv">0</span>]), x))</span>
+<span id="cb32-39"><a href="#cb32-39" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="st">"</span><span class="sc">{:22s}{:8.2f}</span><span class="st"> m </span><span class="sc">{:6.0f}</span><span class="st"> </span><span class="sc">{:10.2f}</span><span class="st"> m"</span>.<span class="bu">format</span>(</span>
+<span id="cb32-40"><a href="#cb32-40" aria-hidden="true" tabindex="-1"></a>            name, <span class="op">*</span>np.mean(out, <span class="dv">0</span>)))</span>
+<span id="cb32-41"><a href="#cb32-41" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> clamp <span class="kw">in</span> <span class="va">False</span>, <span class="va">True</span>:  <span class="co"># 40 scans hit a parked car, then it leaves</span></span>
+<span id="cb32-42"><a href="#cb32-42" aria-hidden="true" tabindex="-1"></a>        L, count <span class="op">=</span> np.zeros((<span class="dv">11</span>, <span class="dv">1</span>)), <span class="dv">0</span></span>
+<span id="cb32-43"><a href="#cb32-43" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">40</span>):</span>
+<span id="cb32-44"><a href="#cb32-44" aria-hidden="true" tabindex="-1"></a>            add_scan(L, <span class="op">*</span>ROW, [[<span class="dv">5</span>, <span class="dv">0</span>]], clamp)</span>
+<span id="cb32-45"><a href="#cb32-45" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> L[<span class="dv">5</span>, <span class="dv">0</span>] <span class="op">&gt;=</span> <span class="dv">0</span>:</span>
+<span id="cb32-46"><a href="#cb32-46" aria-hidden="true" tabindex="-1"></a>            add_scan(L, <span class="op">*</span>ROW, [[<span class="dv">9</span>, <span class="dv">0</span>]], clamp)</span>
+<span id="cb32-47"><a href="#cb32-47" aria-hidden="true" tabindex="-1"></a>            count <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb32-48"><a href="#cb32-48" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"clamp </span><span class="sc">{</span>clamp<span class="sc">}</span><span class="ss">: free again after </span><span class="sc">{</span>count<span class="sc">}</span><span class="ss"> scans"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_cells_by_hand
+ok test_search_finds_the_best_of_all_poses
+ok test_corridor_is_free_along_its_axis
+ok test_graph_returns_the_truth
+6 loops, 6656 sums for the last
+                rms error  at the end  map overlap
+wheels             1.95 m      1.83 m        0.06
+scan to scan       0.47 m      0.39 m        0.14
+to 5 scans         0.28 m      0.24 m        0.25
+with wheels        0.23 m      0.31 m        0.27
+and loops          0.20 m      0.11 m        0.31
+corridor, 10 scan pairs   match   weight   with wheels
+points                    0.00 m     52       0.01 m
+joined                    0.01 m     18       0.15 m
+checked                   0.01 m      0       0.46 m
+clamp False: free again after 86 scans
+clamp True: free again after 9 scans</code></pre>
+</div>
+<p>The corridor is the dangerous one. With the row “points” the matcher says 0.00 m in all ten pairs, with a weight of 52, which is a deviation of 2 cm. The wheels read 0.46 m, and the graph believes the matcher. The beams leave the scanner at the same angles each time, so in a corridor they hit the walls in the same pattern from every place. The two scans fit best when nothing moves.</p>
+<p>The unclamped cell stands at 34 after 40 hits. After 85 crossings it is at zero, and 86 make it free.</p>
+<p>The wheels alone are 1.95 m off, because the small errors of the heading add up. Matching each scan to the one before brings 0.47 m, and the map shares only 0.14 of its occupied cells with the right one.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>Each of these failures has a remedy in <code>main()</code>, one row below it.</p>
+<p>Scan to scan adds one error for each step. A submap of the last five scans holds more walls and an older reference, and gives 0.28 m. It was better in all six runs that we made with other noise. Drift stays, and only a closure removes it. The last row has six of them: 0.20 m, and 0.11 m at the end. The search for the last one summed 6656 scores where trying all <span class="math inline">\(64 \times 64 \times 95\)</span> poses would take 389120. This is the design of Hess et al.&nbsp;from the section above, in small.</p>
+<p>We expected the wheels to help in the open building too. They did not do so reliably: better in two of six runs, worse in three. In the worst run one match during a turn had a flat curve. It lost its weight, and the noisy turn of the wheels took its place, although the match was right. The closures repaired that run as well.</p>
+<p>In the corridor there are two causes. Beam points are samples and not walls, so <code>table</code> joins neighbouring points that are closer than 1 m. The false pattern is weaker then, 18 in place of 52, and still wins. The second remedy does not ask the score at all. It asks the walls: is there any normal along this direction, more than noise alone would give?</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_corridor_is_free_along_its_axis():</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>    rng, W <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>), rectangle(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">60</span>, <span class="dv">3</span>)</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> scan([<span class="dv">30</span>, <span class="fl">1.5</span>, <span class="fl">0.4</span>], W, rng)</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.array([[<span class="fl">1.0</span>, <span class="dv">2</span>, <span class="dv">3</span>], [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">4</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]])</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> checked(np.array([<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.4</span>]), A, P)</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out, A <span class="op">*</span> [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>], atol<span class="op">=</span><span class="fl">0.05</span>)</span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> match(P, scan([<span class="fl">30.3</span>, <span class="fl">1.5</span>, <span class="fl">0.4</span>], W, rng), np.zeros(<span class="dv">3</span>))[<span class="dv">1</span>]</span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>    along, across <span class="op">=</span> np.linalg.norm(out[:, :<span class="dv">2</span>] <span class="op">@</span> rot(<span class="op">-</span><span class="fl">0.4</span>), axis<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> along <span class="op">&lt;</span> across <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a square room, seen from its middle, stops both directions alike</span></span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> np.vstack([rectangle(<span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>, <span class="dv">5</span>, <span class="dv">5</span>), rectangle(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">4</span>, <span class="dv">4</span>)])</span>
+<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> scan([<span class="dv">2</span>, <span class="dv">2</span>, <span class="dv">0</span>], W, rng, noise<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb35-13"><a href="#cb35-13" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(np.hypot(<span class="op">*</span>P[[<span class="dv">0</span>, <span class="dv">45</span>]].T), [<span class="dv">2</span>, <span class="dv">8</span><span class="op">**</span><span class="fl">0.5</span>])</span>
+<span id="cb35-14"><a href="#cb35-14" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(facing(P)[<span class="dv">0</span>], np.eye(<span class="dv">2</span>) <span class="op">/</span> <span class="dv">2</span>, atol<span class="op">=</span><span class="fl">0.02</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb36" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> facing(P, m<span class="op">=</span><span class="dv">11</span>):</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Mean of n n^T over the walls that a scan sees, n their normals</span></span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a><span class="co">    from m beams each, and the part of it that noise alone would give."""</span></span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> np.stack([P[i : <span class="bu">len</span>(P) <span class="op">-</span> m <span class="op">+</span> <span class="dv">1</span> <span class="op">+</span> i] <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(m)], <span class="dv">1</span>)</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> Q <span class="op">-</span> Q.mean(<span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>    w, V <span class="op">=</span> np.linalg.eigh(np.einsum(<span class="st">"kmi,kmj-&gt;kij"</span>, Q, Q) <span class="op">/</span> m)</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>    flat <span class="op">=</span> w[:, <span class="dv">0</span>] <span class="op">&lt;</span> (<span class="dv">2</span> <span class="op">*</span> NOISE) <span class="op">**</span> <span class="dv">2</span>  <span class="co"># not across a corner</span></span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>    N <span class="op">=</span> V[flat, :, <span class="dv">0</span>]</span>
+<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> N.T <span class="op">@</span> N <span class="op">/</span> <span class="bu">len</span>(N), (NOISE<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> (m <span class="op">*</span> w[flat, <span class="dv">1</span>])).mean()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/25-lidar-2d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb37" data-filename="chapters/25-lidar-2d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> checked(m, W, new):</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""W without the direction in which no wall seen in new stops us."""</span></span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>    A, noise <span class="op">=</span> facing(new)</span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>    w, U <span class="op">=</span> np.linalg.eigh(A)</span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> w[<span class="dv">0</span>] <span class="op">&gt;</span> <span class="dv">3</span> <span class="op">*</span> noise:</span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> W</span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> np.r_[rot(m[<span class="dv">2</span>]) <span class="op">@</span> U[:, <span class="dv">0</span>], <span class="dv">0</span>]</span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> W <span class="op">-</span> np.outer(W <span class="op">@</span> u, u)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<p>The row “checked” has weight zero along the corridor and the wheels are believed, 0.46 m. What the wheels have wrong stays wrong, 4 cm here. The factor of 3 over the noise is a choice. In the building a few scans fall below it and lose a weight that they could have kept.</p>
+<p>The clamp of OctoMap <span class="citation" data-cites="hornung2013octomap"><a href="../../references.html#ref-hornung2013octomap" role="doc-biblioref">[103]</a>, pdf p.&nbsp;10</span> is the remedy for the parked car: nine scans in place of 86. It has a price too. A wall that nine beams have crossed by mistake is gone.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-hornung2013octomap" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[103] </div><div class="csl-right-inline">A. Hornung, K. M. Wurm, M. Bennewitz, C. Stachniss, and W. Burgard, <span>‘<span>OctoMap</span>: An efficient probabilistic <span>3D</span> mapping framework based on octrees’</span>, <em>Autonomous Robots</em>, 2013, doi: <a href="https://doi.org/10.1007/s10514-012-9321-0">10.1007/s10514-012-9321-0</a>.</div>
+</div></div></section>
+</section>
+<section id="sec-lidar2d-disagree" class="level2" data-number="25.8">
+<h2 data-number="25.8" class="anchored" data-anchor-id="sec-lidar2d-disagree"><span class="header-section-number">25.8</span> When your numbers disagree</h2>
 <p>Three of this chapter’s checks failed, and in all three the first suspect was the wrong one. The method that found each cause was to test the reference before the estimator: ask what the number scoring the estimate is made of, and measure that first.</p>
 <p>A covariance looks several times too small against ground truth (C6). Before shrinking or inflating it, measure the noise of the reference at the scale the covariance claims. Two estimators that share no code and the reference give three pairwise differences, and <a href="#eq-hat" class="quarto-xref">Equation&nbsp;<span>25.9</span></a> splits them into three variances: the ground truth’s per-step error came out at 1.38 cm in <span class="math inline">\(x\)</span>, larger than the 0.92 cm under test. A check is only as fine as its reference, and this one had not measured its reference first, which the ledger records as a penalty entry.</p>
 <p>Its replacement then passed, and the pass was no better (C6r). A mean over 100 steps was carried by two of them. When a check passes on a pooled number, cut the sample along something that should not matter, by stretch or by exchanging the halves, and look at the largest single term; if either changes the verdict, look at those steps before the statistic. Here a sensor that shares nothing with the scans settled which side was wrong (<a href="#sec-c6r-interpolation" class="quarto-xref"><span>Section 25.3.5</span></a>).</p>
@@ -1662,17 +2206,17 @@ z_{1:t})\,p(x_{1:t} \mid z_{1:t}, u_{1:t-1})\)</span>: given the trajectory, the
 <p>A pose graph misses its target (C9). Replace the measured edges with perfect ones and run the same graph. With ground-truth loop edges it reached 2.12 m against 2.19 m with the measured ones, so the target was beyond what any loop closure at these two places could give. An oracle run gives the ceiling before the estimator is blamed for not reaching it.</p>
 <p>A transient appears in the error and goes away (<a href="#fig-thinning" class="quarto-xref">Figure&nbsp;<span>25.3</span></a> near frame 346). Difference the reference with itself: frames 346 to 360 advance by one identical step, an interpolation, and the scans see the turn come later than the interpolation spreads it. Then, and only then, look for a bias of your own, with a test that removes one suspect: shuffling the points before thinning removed the heading bias of first-point thinning, so that one was the chapter’s own.</p>
 </section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="25.8">
-<h2 data-number="25.8" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">25.8</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="25.9">
+<h2 data-number="25.9" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">25.9</span> Where this stops</h2>
 <p>A 2D scanner assumes the world is vertical walls cut by one plane. On KITTI that breaks first where the band grazes rising ground (<a href="#sec-bad-match" class="quarto-xref"><span>Section 25.5</span></a>), and it breaks on any platform that pitches. <a href="../26-lidar-3d/index.html" class="quarto-xref"><span>Chapter 26</span></a> drops the assumption and registers the full 3D scan to a local map. Hess et al.&nbsp;use the precomputed sliding-box grids of <a href="#eq-bound" class="quarto-xref">Equation&nbsp;<span>25.6</span></a> for their branch-and-bound search, prove that they bound the score, and take Olson’s fixed-block table to be a looser bound <span class="citation" data-cites="hess2016realtime"><a href="../../references.html#ref-hess2016realtime" role="doc-biblioref">[99, pp. 4–5]</a></span>; this chapter shows that it is not a bound, with the wrong poses it returns against brute force, and measures the reference’s own per-step noise before testing a covariance against it.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-hess2016realtime" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[99] </div><div class="csl-right-inline">W. Hess, D. Kohler, H. Rapp, and D. Andor, <span>‘Real-time loop closure in <span>2D</span> <span>LIDAR</span> <span>SLAM</span>’</span>, in <em>Proceedings of the IEEE international conference on robotics and automation</em>, 2016, pp. 1271–1278. doi: <a href="https://doi.org/10.1109/icra.2016.7487258">10.1109/icra.2016.7487258</a>.</div>
 </div></div></section>
-<section id="lab" class="level2 page-columns page-full" data-number="25.9">
-<h2 data-number="25.9" class="anchored" data-anchor-id="lab"><span class="header-section-number">25.9</span> Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_grid.py</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/25-lidar-2d/validate.py <span class="at">--smoke</span></span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/25-lidar-2d/validate.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="lab" class="level2 page-columns page-full" data-number="25.10">
+<h2 data-number="25.10" class="anchored" data-anchor-id="lab"><span class="header-section-number">25.10</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb38"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_grid.py</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/25-lidar-2d/validate.py <span class="at">--smoke</span></span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/25-lidar-2d/validate.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The tests check the ring split on a synthetic scan, the log-odds round trip, a toy room with walls on known cells, the clamp counts, the bound table against a brute-force sliding maximum, the two-level search against brute force, the quadratic fit against a known quadratic, <a href="#eq-olson-cov" class="quarto-xref">Equation&nbsp;<span>25.7</span></a> against a finely sampled Gaussian, <a href="#eq-dtheta" class="quarto-xref">Equation&nbsp;<span>25.5</span></a>, the covariance conversion against GTSAM’s own <code>Logmap</code>, and a pose-graph chain. The full run takes about 2582 s on 8 processes.</p>
 <p><code>validate.py</code> cuts the 2D scans, tests the matcher on 48 pairs, runs the odometry, the loop closures, the pose graph and the grids, and writes the figures, <code>data/surface.json</code> and the video. Its checks, written before the first run:</p>
 <table class="caption-top table">
@@ -1801,8 +2345,8 @@ z_{1:t})\,p(x_{1:t} \mid z_{1:t}, u_{1:t-1})\)</span>: given the trajectory, the
 <p><code>exercise.py</code> holds <code>update</code>, the clamped form of <a href="#eq-logodds-2d" class="quarto-xref">Equation&nbsp;<span>25.1</span></a> for the cells of one scan, and <code>search</code>, the brute-force form of <a href="#eq-csm-score" class="quarto-xref">Equation&nbsp;<span>25.4</span></a> over a window in 2D slices. Fill them in and run it. It builds a 0.4 m grid from 20 scans around frame 1000 with ground-truth poses and matches two scan pairs in a ±2 m, ±2° window at 0.1° steps. The book’s numbers are 3683 occupied and 27039 free cells, and for the pair at frame 1000 the pose (1.00 m, 0.00 m, -0.10°) with a score of -816.8. With <code>--reference</code> it uses <code>slamkit</code> and prints “all agree”, which is how the harness itself is checked. If your cell counts differ, check that a cell hit and crossed in the same scan counts once as hit; if your pose is off by one cell, check the sign of the shift when you index the table.</p>
 </section>
 </section>
-<section id="exercises" class="level2" data-number="25.10">
-<h2 data-number="25.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">25.10</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="25.11">
+<h2 data-number="25.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">25.11</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything: with <span class="math inline">\(l_{\text{occ}} = 0.85\)</span> and <span class="math inline">\(l_{\text{free}} = -0.4\)</span>, a prior of 0.3 instead of 0.5, and Thrun’s <a href="#eq-logodds-2d" class="quarto-xref">Equation&nbsp;<span>25.1</span></a>, what is <span class="math inline">\(l\)</span> for a cell never observed? What does the Handbook’s eq. (5.6) give, and after how many crossings do the two disagree about whether a once-hit cell is free?</li>
 <li>Predict <span class="math inline">\(\delta\theta\)</span> from <a href="#eq-dtheta" class="quarto-xref">Equation&nbsp;<span>25.5</span></a> for returns cut at 30 m instead of 80 m, and the number of rotation slices in a ±6° window. Then change the range cut and time the brute-force search.</li>

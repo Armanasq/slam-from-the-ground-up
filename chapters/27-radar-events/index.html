@@ -766,10 +766,11 @@ window.Quarto = {
   <li><a href="#what-an-event-is" id="toc-what-an-event-is" class="nav-link" data-scroll-target="#what-an-event-is"><span class="header-section-number">27.5</span> What an event is</a></li>
   <li><a href="#event-based-front-ends-and-back-ends" id="toc-event-based-front-ends-and-back-ends" class="nav-link" data-scroll-target="#event-based-front-ends-and-back-ends"><span class="header-section-number">27.6</span> Event-based front ends and back ends</a></li>
   <li><a href="#questions-to-ask-of-a-radar-or-event-result" id="toc-questions-to-ask-of-a-radar-or-event-result" class="nav-link" data-scroll-target="#questions-to-ask-of-a-radar-or-event-result"><span class="header-section-number">27.7</span> Questions to ask of a radar or event result</a></li>
-  <li><a href="#sec-radar-disagree" id="toc-sec-radar-disagree" class="nav-link" data-scroll-target="#sec-radar-disagree"><span class="header-section-number">27.8</span> When your numbers disagree</a></li>
-  <li><a href="#sec-radar-lab" id="toc-sec-radar-lab" class="nav-link" data-scroll-target="#sec-radar-lab"><span class="header-section-number">27.9</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">27.10</span> Exercises</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">27.11</span> Where this stops</a></li>
+  <li><a href="#sec-radar-events-write" id="toc-sec-radar-events-write" class="nav-link" data-scroll-target="#sec-radar-events-write"><span class="header-section-number">27.8</span> Write it yourself</a></li>
+  <li><a href="#sec-radar-disagree" id="toc-sec-radar-disagree" class="nav-link" data-scroll-target="#sec-radar-disagree"><span class="header-section-number">27.9</span> When your numbers disagree</a></li>
+  <li><a href="#sec-radar-lab" id="toc-sec-radar-lab" class="nav-link" data-scroll-target="#sec-radar-lab"><span class="header-section-number">27.10</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">27.11</span> Exercises</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">27.12</span> Where this stops</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/27-radar-events/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/27-radar-events/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -811,7 +812,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Status of this chapter’s lab: open failed checks: R3, R2r; retired by the owner and replaced: R2 by R2r. The failures are in the radar part, and each was traced by a further test (<a href="#sec-radar-lab" class="quarto-xref"><span>Section 27.9</span></a>). R2’s bound was a guess the geometry cannot meet; on 20 December 2026 the owner retired it, and R2r, registered after that ruling, derives the bound from <a href="#eq-doppler-cov" class="quarto-xref">Equation&nbsp;<span>27.3</span></a> on frames and noise seeds no earlier run used. R2r failed too: the median error is 1.12 times what the covariance predicts, and a test traced the excess to the two effects R3 found, which the covariance leaves out. R3 (slow movers inside the RANSAC gate) is a limit of the method and stays open, as does R2r.</p>
+<p>Status of this chapter’s lab: open failed checks: R3, R2r; retired by the owner and replaced: R2 by R2r. The failures are in the radar part, and each was traced by a further test (<a href="#sec-radar-lab" class="quarto-xref"><span>Section 27.10</span></a>). R2’s bound was a guess the geometry cannot meet; on 20 December 2026 the owner retired it, and R2r, registered after that ruling, derives the bound from <a href="#eq-doppler-cov" class="quarto-xref">Equation&nbsp;<span>27.3</span></a> on frames and noise seeds no earlier run used. R2r failed too: the median error is 1.12 times what the covariance predicts, and a test traced the excess to the two effects R3 found, which the covariance leaves out. R3 (slow movers inside the RANSAC gate) is a limit of the method and stays open, as does R2r.</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -1162,8 +1163,470 @@ Figure&nbsp;27.2: Left: events in the two-second window against the threshold. M
 <div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[41] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
 </div></div></section>
-<section id="sec-radar-disagree" class="level2" data-number="27.8">
-<h2 data-number="27.8" class="anchored" data-anchor-id="sec-radar-disagree"><span class="header-section-number">27.8</span> When your numbers disagree</h2>
+<section id="sec-radar-events-write" class="level2" data-number="27.8">
+<h2 data-number="27.8" class="anchored" data-anchor-id="sec-radar-events-write"><span class="header-section-number">27.8</span> Write it yourself</h2>
+<p>You now write both halves of this chapter from an empty file: a velocity from one radar scan, and an image motion from nothing but events. Both simulators are part of the work, because they give you the truth that a real sensor does not.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 27 from scratch: a radar's velocity from one scan, and image</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co">motion from events. Run it: python scratch.py"""</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.ndimage <span class="im">import</span> gaussian_filter, map_coordinates</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.optimize <span class="im">import</span> minimize</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>SIZE <span class="op">=</span> <span class="dv">64</span>  <span class="co"># the event camera has 64 by 64 pixels</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>C <span class="op">=</span> <span class="fl">0.2</span>  <span class="co"># contrast threshold, in log intensity</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>NOISE <span class="op">=</span> <span class="fl">0.1</span>, np.radians(<span class="fl">0.6</span>), np.radians(<span class="fl">0.8</span>)  <span class="co"># Doppler, azimuth, elevation</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-one-scan-one-velocity" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-one-scan-one-velocity">Step 1: one scan, one velocity</h3>
+<p>Write <code>velocity(U, vr)</code> for rays <code>(n, 2)</code> or <code>(n, 3)</code>, and run it on the three returns of <a href="#sec-doppler-by-hand" class="quarto-xref"><span>Section 27.2.2</span></a>. A flipped sign of <a href="#eq-doppler" class="quarto-xref">Equation&nbsp;<span>27.2</span></a> shows up here:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_velocity_by_hand():</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    az <span class="op">=</span> np.radians([<span class="dv">0</span>, <span class="dv">30</span>, <span class="op">-</span><span class="dv">30</span>])</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> velocity(np.c_[np.cos(az), np.sin(az)], [<span class="op">-</span><span class="fl">7.95</span>, <span class="op">-</span><span class="fl">7.22</span>, <span class="op">-</span><span class="fl">6.65</span>])</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(v, [<span class="fl">7.985</span>, <span class="fl">0.570</span>], atol<span class="op">=</span><span class="fl">1e-3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then write <code>scan</code>, which makes returns with noisy angles, and <code>ransac</code>. Without noise the answer must be exact and the mask must equal the truth:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_ransac_drops_the_bus():</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> np.array([<span class="dv">10</span>, <span class="fl">0.5</span>, <span class="dv">0</span>])</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    az, el, vr, static <span class="op">=</span> scan(v, np.random.default_rng(<span class="dv">0</span>), bus<span class="op">=</span><span class="fl">0.3</span>,</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>                              noise<span class="op">=</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>))</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    out, ok <span class="op">=</span> ransac(ray(az, el)[<span class="dv">0</span>], vr, np.random.default_rng(<span class="dv">0</span>))</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out, v, atol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.array_equal(ok, static)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ray(az, el):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Unit rays (n, 3), x forward, and their derivatives by az and el."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    ca, sa, ce, se <span class="op">=</span> np.cos(az), np.sin(az), np.cos(el), np.sin(el)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (np.c_[ce <span class="op">*</span> ca, ce <span class="op">*</span> sa, se], np.c_[<span class="op">-</span>ce <span class="op">*</span> sa, ce <span class="op">*</span> ca, <span class="dv">0</span> <span class="op">*</span> az],</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>            np.c_[<span class="op">-</span>se <span class="op">*</span> ca, <span class="op">-</span>se <span class="op">*</span> sa, ce])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scan(v, rng, n<span class="op">=</span><span class="dv">300</span>, bus<span class="op">=</span><span class="fl">0.0</span>, bus_v<span class="op">=</span>(<span class="fl">6.0</span>, <span class="dv">0</span>, <span class="dv">0</span>), noise<span class="op">=</span>NOISE):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""One scan of a radar that moves with v. A share of the returns, bus,</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">    comes from an object with velocity bus_v. Returns the measured</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="co">    angles, the radial speeds and which returns are static."""</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    az <span class="op">=</span> rng.uniform(<span class="op">-</span><span class="fl">0.7</span>, <span class="fl">0.7</span>, n)</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    el <span class="op">=</span> rng.uniform(<span class="op">-</span><span class="fl">0.25</span>, <span class="fl">0.25</span>, n)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    static <span class="op">=</span> np.arange(n) <span class="op">&gt;=</span> bus <span class="op">*</span> n</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    relative <span class="op">=</span> np.where(static[:, <span class="va">None</span>], <span class="dv">0</span>, bus_v) <span class="op">-</span> v</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    vr <span class="op">=</span> (ray(az, el)[<span class="dv">0</span>] <span class="op">*</span> relative).<span class="bu">sum</span>(<span class="dv">1</span>) <span class="op">+</span> rng.normal(<span class="dv">0</span>, noise[<span class="dv">0</span>], n)</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (az <span class="op">+</span> rng.normal(<span class="dv">0</span>, noise[<span class="dv">1</span>], n),</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>            el <span class="op">+</span> rng.normal(<span class="dv">0</span>, noise[<span class="dv">2</span>], n), vr, static)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> velocity(U, vr):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The sensor's velocity from rays (n, d) to static points."""</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.lstsq(<span class="op">-</span>U, vr, rcond<span class="op">=</span><span class="va">None</span>)[<span class="dv">0</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ransac(U, vr, rng, gate<span class="op">=</span><span class="fl">0.5</span>, tries<span class="op">=</span><span class="dv">100</span>):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The velocity that most returns agree with, and those returns."""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    best <span class="op">=</span> np.zeros(<span class="bu">len</span>(U), <span class="bu">bool</span>)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(tries):</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>        i <span class="op">=</span> rng.choice(<span class="bu">len</span>(U), U.shape[<span class="dv">1</span>], replace<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> np.<span class="bu">abs</span>(vr <span class="op">+</span> U <span class="op">@</span> velocity(U[i], vr[i])) <span class="op">&lt;</span> gate</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> ok.<span class="bu">sum</span>() <span class="op">&gt;</span> best.<span class="bu">sum</span>():</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>            best <span class="op">=</span> ok</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> velocity(U[best], vr[best]), best</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>scan</code> computes the Doppler value from the true angles and then disturbs the angles. If you compute it from the disturbed ones, the angle noise has no effect, and step 2 will tell you.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-predict-the-error" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-predict-the-error">Step 2: predict the error</h3>
+<p>Write <code>covariance(az, el, v)</code> from <a href="#eq-doppler-cov" class="quarto-xref">Equation&nbsp;<span>27.3</span></a>. The referee is a simulation of 3000 scans, whose spread must agree on every axis:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_covariance_against_monte_carlo():</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    v, rng <span class="op">=</span> np.array([<span class="dv">10</span>, <span class="fl">0.5</span>, <span class="dv">0</span>]), np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    out, model <span class="op">=</span> [], []</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3000</span>):</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>        az, el, vr, _ <span class="op">=</span> scan(v, rng)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>        out.append(velocity(ray(az, el)[<span class="dv">0</span>], vr))</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>        model.append(covariance(az, el, v))</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    sd <span class="op">=</span> np.sqrt(np.diag(np.mean(model, <span class="dv">0</span>)))</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(np.std(out, axis<span class="op">=</span><span class="dv">0</span>), sd, rtol<span class="op">=</span><span class="fl">0.05</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> covariance(az, el, v, noise<span class="op">=</span>NOISE):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Covariance of velocity() for noise in the Doppler and the angles."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    U, Ua, Ue <span class="op">=</span> ray(az, el)</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    s2 <span class="op">=</span> noise[<span class="dv">0</span>] <span class="op">**</span> <span class="dv">2</span> <span class="op">+</span> (Ua <span class="op">@</span> v <span class="op">*</span> noise[<span class="dv">1</span>]) <span class="op">**</span> <span class="dv">2</span> <span class="op">+</span> (Ue <span class="op">@</span> v <span class="op">*</span> noise[<span class="dv">2</span>]) <span class="op">**</span> <span class="dv">2</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.linalg.inv(U.T <span class="op">@</span> U)</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> A <span class="op">@</span> (U.T <span class="op">*</span> s2) <span class="op">@</span> U <span class="op">@</span> A</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Leave out the angle terms and this test fails. Exact data would not notice: the angle noise changes the covariance and not the model.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-events" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-events">Step 3: events</h3>
+<p><code>fire(L, t)</code> takes log images <code>(k, h, w)</code> and their times, and returns one row <code>(x, y, t, polarity)</code> per event. Work the pixel of this test out on paper. It has two traps, a level that is reached exactly at the end of a step and a step that starts away from the stored level:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_events_by_hand():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># one pixel, one second per step; 0.6 is an exact multiple of C</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    L <span class="op">=</span> np.array([<span class="dv">0</span>, <span class="fl">0.6</span>, <span class="fl">0.1</span>, <span class="fl">0.5</span>]).reshape(<span class="dv">4</span>, <span class="dv">1</span>, <span class="dv">1</span>)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> fire(L, np.arange(<span class="dv">4</span>))</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(E[:, <span class="dv">2</span>], [<span class="dv">1</span> <span class="op">/</span> <span class="dv">3</span>, <span class="dv">2</span> <span class="op">/</span> <span class="dv">3</span>, <span class="dv">1</span>, <span class="fl">1.4</span>, <span class="fl">1.8</span>, <span class="fl">2.75</span>])</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(E[:, <span class="dv">3</span>], [<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then check a whole film. The events, added up, must rebuild the last image to within one threshold (<a href="#eq-event" class="quarto-xref">Equation&nbsp;<span>27.6</span></a>):</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_events_rebuild_the_image():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    L, t <span class="op">=</span> film([<span class="dv">30</span>, <span class="op">-</span><span class="dv">20</span>])</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    x, y, _, p <span class="op">=</span> fire(L, t).T</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    total <span class="op">=</span> np.zeros((SIZE, SIZE))</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    np.add.at(total, (y.astype(<span class="bu">int</span>), x.astype(<span class="bu">int</span>)), p <span class="op">*</span> C)</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.<span class="bu">abs</span>(L[<span class="op">-</span><span class="dv">1</span>] <span class="op">-</span> L[<span class="dv">0</span>] <span class="op">-</span> total).<span class="bu">max</span>() <span class="op">&lt;</span> C</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fire(L, t, C<span class="op">=</span>C):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Events (x, y, t, polarity) from log images L (k, h, w) at times t.</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Between two images the log intensity is a straight line."""</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    ref, out <span class="op">=</span> L[<span class="dv">0</span>].copy(), []</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="bu">len</span>(L)):</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> L[k] <span class="op">-</span> ref</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>        n <span class="op">=</span> np.floor(np.<span class="bu">abs</span>(d) <span class="op">/</span> C <span class="op">+</span> <span class="fl">1e-9</span>).astype(<span class="bu">int</span>)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> m <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, n.<span class="bu">max</span>() <span class="op">+</span> <span class="dv">1</span>):</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>            y, x <span class="op">=</span> np.nonzero(n <span class="op">&gt;=</span> m)</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>            p <span class="op">=</span> np.sign(d[y, x])</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>            level <span class="op">=</span> ref[y, x] <span class="op">+</span> m <span class="op">*</span> p <span class="op">*</span> C</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>            before <span class="op">=</span> L[k <span class="op">-</span> <span class="dv">1</span>][y, x]</span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>            a <span class="op">=</span> (level <span class="op">-</span> before) <span class="op">/</span> (L[k][y, x] <span class="op">-</span> before)</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>            out.append(np.c_[x, y, t[k <span class="op">-</span> <span class="dv">1</span>] <span class="op">+</span> a <span class="op">*</span> (t[k] <span class="op">-</span> t[k <span class="op">-</span> <span class="dv">1</span>]), p])</span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>        ref <span class="op">+=</span> np.sign(d) <span class="op">*</span> n <span class="op">*</span> C</span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> np.concatenate(out)</span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> E[np.argsort(E[:, <span class="dv">2</span>])]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> film(v, seconds<span class="op">=</span><span class="fl">0.4</span>, steps<span class="op">=</span><span class="dv">60</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A random texture that moves with v, in pixels per second."""</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    big <span class="op">=</span> gaussian_filter(rng.normal(size<span class="op">=</span>(<span class="dv">2</span> <span class="op">*</span> SIZE, <span class="dv">2</span> <span class="op">*</span> SIZE)), <span class="dv">2</span>)</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    big <span class="op">=</span> big <span class="op">/</span> big.std() <span class="op">*</span> <span class="fl">0.5</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    y, x <span class="op">=</span> np.mgrid[:SIZE, :SIZE] <span class="op">+</span> SIZE <span class="op">//</span> <span class="fl">2.0</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> np.linspace(<span class="dv">0</span>, seconds, steps)</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([map_coordinates(big, [y <span class="op">-</span> v[<span class="dv">1</span>] <span class="op">*</span> s, x <span class="op">-</span> v[<span class="dv">0</span>] <span class="op">*</span> s],</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>                                     order<span class="op">=</span><span class="dv">1</span>) <span class="cf">for</span> s <span class="kw">in</span> t]), t</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>without the <span class="math inline">\(10^{-9}\)</span> the first test loses the event at 1 s, because <code>0.6 / 0.2</code> is 2.9999999999999996 in floating point. This is the bug of <a href="#sec-radar-disagree" class="quarto-xref"><span>Section 27.9</span></a></li>
+<li>the stored level moves by whole steps of <span class="math inline">\(C\)</span>. Setting it to the new image instead is the usual mistake. It loses the remainder at every frame, and only the second test sees it</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-the-sharpest-image" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-the-sharpest-image">Step 4: the sharpest image</h3>
+<p>Contrast maximisation needs three small functions. <code>warp</code> moves each event back to time 0 along a candidate motion. <code>image</code> adds the polarities up on a grid, and <code>contrast</code> is the variance of the result after a blur. <code>flow</code> searches the motion with the largest contrast:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_image_keeps_the_events():</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> image(np.array([[<span class="fl">10.25</span>, <span class="fl">20.5</span>], [<span class="op">-</span><span class="dv">3</span>, <span class="dv">5</span>]]), np.array([<span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>]), <span class="dv">4</span>)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out[<span class="dv">24</span>, <span class="dv">14</span>:<span class="dv">16</span>], [<span class="fl">0.375</span>, <span class="fl">0.125</span>])</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out[<span class="dv">25</span>, <span class="dv">14</span>:<span class="dv">16</span>], [<span class="fl">0.375</span>, <span class="fl">0.125</span>])</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> out[<span class="dv">9</span>, <span class="dv">1</span>] <span class="op">==</span> <span class="op">-</span><span class="dv">1</span> <span class="kw">and</span> np.isclose(np.<span class="bu">abs</span>(out).<span class="bu">sum</span>(), <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_flow_of_a_known_motion():</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> v <span class="kw">in</span> ([<span class="dv">30</span>, <span class="op">-</span><span class="dv">20</span>], [<span class="op">-</span><span class="dv">25</span>, <span class="dv">5</span>]):</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 1 pixel per second for 0.4 s is less than half a pixel</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(flow(fire(<span class="op">*</span>film(v))), v, atol<span class="op">=</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> warp(E, v, zoom<span class="op">=</span><span class="fl">0.0</span>):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Move every event back to time 0 along a flow of v, and shrink the</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co">    picture about its centre at the rate zoom, per second."""</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> E[:, :<span class="dv">2</span>] <span class="op">-</span> E[:, <span class="dv">2</span>:<span class="dv">3</span>] <span class="op">*</span> np.asarray(v) <span class="op">-</span> SIZE <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> r <span class="op">*</span> np.exp(<span class="op">-</span>zoom <span class="op">*</span> E[:, <span class="dv">2</span>:<span class="dv">3</span>]) <span class="op">+</span> SIZE <span class="op">/</span> <span class="dv">2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> image(XY, p, pad<span class="op">=</span><span class="dv">16</span>):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Sum the polarities p at the places XY. Every event is shared</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="co">    between its four pixels, so that the sum is smooth in XY. The image</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="co">    is wider than the sensor by pad on each side."""</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> SIZE <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> pad</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    XY <span class="op">=</span> XY <span class="op">+</span> pad</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    ok <span class="op">=</span> ((XY <span class="op">&gt;=</span> <span class="dv">0</span>) <span class="op">&amp;</span> (XY <span class="op">&lt;</span> n <span class="op">-</span> <span class="dv">1</span>)).<span class="bu">all</span>(<span class="dv">1</span>)</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> np.floor(XY[ok]).astype(<span class="bu">int</span>)</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> (XY[ok] <span class="op">-</span> i).T</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> np.zeros(n <span class="op">*</span> n)</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> dx, dy, w <span class="kw">in</span> [(<span class="dv">0</span>, <span class="dv">0</span>, (<span class="dv">1</span> <span class="op">-</span> a) <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> b)), (<span class="dv">1</span>, <span class="dv">0</span>, a <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> b)),</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>                      (<span class="dv">0</span>, <span class="dv">1</span>, (<span class="dv">1</span> <span class="op">-</span> a) <span class="op">*</span> b), (<span class="dv">1</span>, <span class="dv">1</span>, a <span class="op">*</span> b)]:</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>        k <span class="op">=</span> (i[:, <span class="dv">1</span>] <span class="op">+</span> dy) <span class="op">*</span> n <span class="op">+</span> i[:, <span class="dv">0</span>] <span class="op">+</span> dx</span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>        out <span class="op">+=</span> np.bincount(k, w <span class="op">*</span> p[ok], n <span class="op">*</span> n)</span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> out.reshape(n, n)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> contrast(E, v, zoom<span class="op">=</span><span class="fl">0.0</span>):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The variance of the image of the warped events."""</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> gaussian_filter(image(warp(E, v, zoom), E[:, <span class="dv">3</span>]), <span class="dv">2</span>).var()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> flow(E, spread<span class="op">=</span><span class="va">True</span>, reach<span class="op">=</span><span class="dv">60</span>, step<span class="op">=</span><span class="dv">10</span>):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The motion that makes the sharpest image: a grid, then a search</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="co">    from its best point. spread puts each event at a random place in its</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a><span class="co">    pixel instead of at the centre."""</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> spread:</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>        rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>        E <span class="op">=</span> E <span class="op">+</span> np.c_[rng.uniform(<span class="op">-</span><span class="fl">0.5</span>, <span class="fl">0.5</span>, (<span class="bu">len</span>(E), <span class="dv">2</span>)), <span class="dv">0</span> <span class="op">*</span> E[:, <span class="dv">2</span>:]]</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> np.arange(<span class="op">-</span>reach, reach <span class="op">+</span> <span class="dv">1</span>, step)</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    best <span class="op">=</span> <span class="bu">max</span>(((x, y) <span class="cf">for</span> x <span class="kw">in</span> g <span class="cf">for</span> y <span class="kw">in</span> g), key<span class="op">=</span><span class="kw">lambda</span> v: contrast(E, v))</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> minimize(<span class="kw">lambda</span> v: <span class="op">-</span>contrast(E, v), best, method<span class="op">=</span><span class="st">"Nelder-Mead"</span>,</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>                    options<span class="op">=</span>{<span class="st">"xatol"</span>: <span class="fl">0.01</span>, <span class="st">"fatol"</span>: <span class="fl">1e-12</span>}).x</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Our first version failed the last test twice, with the motion nearly right:</p>
+<ul>
+<li>the image had the size of the sensor. A correct warp moves events off the edge, the contrast falls with them, and slower motions win. The margin <code>pad</code> removes this</li>
+<li>events have whole pixel coordinates. A warp that moves them by whole pixels, or not at all, keeps them on the grid, while any other is blurred by the sharing between pixels. For a true motion of <span class="math inline">\((-25, 5)\)</span> the search returned a second component of 0. Placing each event at a random point of its pixel (<code>spread</code>) removes the preference</li>
+<li><code>out[k] += w</code> counts a pixel once, however often it occurs in <code>k</code>. <code>np.bincount</code> counts all of them</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-break-it">Step 5: break it</h3>
+<p>The radar meets a bus that drives ahead at 6 m/s and fills 30 % of the returns, then 60 %. Predict the velocity in the last case before you run it, and the number of returns that agree. For the events, guess how short a slice still gives the motion.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    v, rng <span class="op">=</span> np.array([<span class="dv">10</span>, <span class="fl">0.5</span>, <span class="dv">0</span>]), np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> bus <span class="kw">in</span> (<span class="dv">0</span>, <span class="fl">0.3</span>, <span class="fl">0.6</span>):</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>        az, el, vr, _ <span class="op">=</span> scan(v, rng, bus<span class="op">=</span>bus)</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>        U <span class="op">=</span> ray(az, el)[<span class="dv">0</span>]</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>        out, ok <span class="op">=</span> ransac(U, vr, rng)</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"bus </span><span class="sc">{</span>bus<span class="sc">:3.0%}</span><span class="ss">: all returns </span><span class="sc">{</span>velocity(U, vr)[<span class="dv">0</span>]<span class="sc">:5.2f}</span><span class="ss"> m/s, "</span></span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"RANSAC </span><span class="sc">{</span>out[<span class="dv">0</span>]<span class="sc">:5.2f}</span><span class="ss"> m/s with </span><span class="sc">{</span>ok<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss"> of </span><span class="sc">{</span><span class="bu">len</span>(ok)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> guess <span class="kw">in</span> ([<span class="fl">9.7</span>, <span class="fl">0.5</span>, <span class="dv">0</span>], [<span class="fl">8.5</span>, <span class="fl">0.5</span>, <span class="dv">0</span>]):</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>        out, ok <span class="op">=</span> near(U, vr, np.array(guess))</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"bus 60%, predicted </span><span class="sc">{</span>guess[<span class="dv">0</span>]<span class="sc">:4}</span><span class="ss"> m/s: </span><span class="sc">{</span>out[<span class="dv">0</span>]<span class="sc">:5.2f}</span><span class="ss"> m/s "</span></span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"with </span><span class="sc">{</span>ok<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>    sd <span class="op">=</span> np.sqrt(np.diag(covariance(az, el, v)))</span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"predicted sd forward, left, up:"</span>, sd.<span class="bu">round</span>(<span class="dv">3</span>), <span class="st">"m/s"</span>)</span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a>    true <span class="op">=</span> np.array([<span class="dv">30</span>, <span class="op">-</span><span class="dv">20</span>])</span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> fire(<span class="op">*</span>film(true))</span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"true flow"</span>, true, <span class="st">"                  spread         centred"</span>)</span>
+<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> n <span class="kw">in</span> (<span class="bu">len</span>(E), <span class="dv">10000</span>, <span class="dv">3000</span>, <span class="dv">1000</span>):</span>
+<span id="cb27-20"><a href="#cb27-20" aria-hidden="true" tabindex="-1"></a>        a, b <span class="op">=</span> flow(E[:n]), flow(E[:n], spread<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb27-21"><a href="#cb27-21" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"first </span><span class="sc">{</span>n<span class="sc">:5}</span><span class="ss"> events, </span><span class="sc">{</span>E[n <span class="op">-</span> <span class="dv">1</span>, <span class="dv">2</span>]<span class="sc">:.3f}</span><span class="ss"> s: </span><span class="sc">{</span>a[<span class="dv">0</span>]<span class="sc">:6.1f}</span><span class="ss"> "</span></span>
+<span id="cb27-22"><a href="#cb27-22" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>a[<span class="dv">1</span>]<span class="sc">:6.1f}</span><span class="ss">   </span><span class="sc">{</span>b[<span class="dv">0</span>]<span class="sc">:6.1f}</span><span class="ss"> </span><span class="sc">{</span>b[<span class="dv">1</span>]<span class="sc">:6.1f}</span><span class="ss">"</span>)</span>
+<span id="cb27-23"><a href="#cb27-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb27-24"><a href="#cb27-24" aria-hidden="true" tabindex="-1"></a>        a, n <span class="op">=</span> patient_flow(fire(<span class="op">*</span>film(true, seed<span class="op">=</span>seed)))</span>
+<span id="cb27-25"><a href="#cb27-25" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"patient, film </span><span class="sc">{</span>seed<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>n<span class="sc">:5}</span><span class="ss"> events, "</span></span>
+<span id="cb27-26"><a href="#cb27-26" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>a[<span class="dv">0</span>]<span class="sc">:6.1f}</span><span class="ss"> </span><span class="sc">{</span>a[<span class="dv">1</span>]<span class="sc">:6.1f}</span><span class="ss">"</span>)</span>
+<span id="cb27-27"><a href="#cb27-27" aria-hidden="true" tabindex="-1"></a>    count <span class="op">=</span> E.copy()</span>
+<span id="cb27-28"><a href="#cb27-28" aria-hidden="true" tabindex="-1"></a>    count[:, <span class="dv">3</span>] <span class="op">=</span> <span class="dv">1</span>  <span class="co"># forget the polarity</span></span>
+<span id="cb27-29"><a href="#cb27-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, F <span class="kw">in</span> ((<span class="st">"polarity"</span>, E), (<span class="st">"count"</span>, count)):</span>
+<span id="cb27-30"><a href="#cb27-30" aria-hidden="true" tabindex="-1"></a>        c <span class="op">=</span> [contrast(F, true, zoom) <span class="cf">for</span> zoom <span class="kw">in</span> (<span class="dv">0</span>, <span class="dv">5</span>, <span class="dv">20</span>, <span class="dv">100</span>)]</span>
+<span id="cb27-31"><a href="#cb27-31" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"contrast, </span><span class="sc">{</span>name<span class="sc">:8}</span><span class="ss"> zoom 0, 5, 20, 100:"</span>, np.<span class="bu">round</span>(c, <span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_velocity_by_hand
+ok test_ransac_drops_the_bus
+ok test_covariance_against_monte_carlo
+ok test_events_by_hand
+ok test_events_rebuild_the_image
+ok test_image_keeps_the_events
+ok test_flow_of_a_known_motion
+bus  0%: all returns 10.01 m/s, RANSAC 10.01 m/s with 300 of 300
+bus 30%: all returns  8.26 m/s, RANSAC 10.01 m/s with 210 of 300
+bus 60%: all returns  6.40 m/s, RANSAC  3.99 m/s with 180 of 300
+bus 60%, predicted  9.7 m/s: 10.00 m/s with 120
+bus 60%, predicted  8.5 m/s:   nan m/s with 0
+predicted sd forward, left, up: [0.007 0.018 0.045] m/s
+true flow [ 30 -20]                   spread         centred
+first 28719 events, 0.400 s:   30.0  -19.6     30.3  -19.6
+first 10000 events, 0.145 s:   29.5  -17.3     29.6  -15.9
+first  3000 events, 0.052 s:   30.1  -18.5      0.0    0.0
+first  1000 events, 0.027 s:   26.4   -6.5      0.0    0.0
+patient, film 0: 16000 events,   29.8  -19.1
+patient, film 1: 16000 events,   29.7  -18.7
+patient, film 2: 16000 events,   29.7  -19.2
+contrast, polarity zoom 0, 5, 20, 100: [11.4  1.4  0.4  0.3]
+contrast, count    zoom 0, 5, 20, 100: [  13.6  108.2 1017.4 1697.3]</code></pre>
+</div>
+<p>At 60 % RANSAC returns 4 m/s: the car’s 10 minus the bus’s 6. Nothing is wrong with the code. RANSAC finds the largest set that moves as one body, and here that is the bus. The count of 180 agreeing returns and the small residuals look healthy, and the covariance of step 2 is a few centimetres per second, since it knows nothing of buses. More tries do not help.</p>
+<p>The slices of events show what “too few” means. It is a matter of time more than of count. In 0.027 s the image moves by one pixel, all events lie on their edges whatever the warp, and the estimate is far off. Without <code>spread</code> the same slices answer exactly zero, which looks like a camera at rest and is only the grid. With the same number of events spread over the whole 0.4 s, 1000 were enough on three of four random films to stay within 1 px/s.</p>
+<p>The last two lines are the collapse mentioned above. <code>zoom</code> shrinks the picture about its centre, and a large value sends every event to nearly the same place. If events are counted, that pile has more than a hundred times the contrast of the truth, and a search that may use <code>zoom</code> leaves the right answer: ours, started at the truth, ran away. With the polarity, brighter and darker events cancel in the pile and the truth stays the maximum here. That is luck of the scene and not a protection: with another random texture the pile reached two thirds of the contrast of the truth.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> near(U, vr, guess, gate<span class="op">=</span><span class="fl">1.0</span>):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The velocity from the returns that fit a prediction, and those.</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="co">    lstsq answers zero when it has no equation, so that case is nan."""</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    ok <span class="op">=</span> np.<span class="bu">abs</span>(vr <span class="op">+</span> U <span class="op">@</span> guess) <span class="op">&lt;</span> gate</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> velocity(U[ok], vr[ok]) <span class="cf">if</span> ok.<span class="bu">sum</span>() <span class="op">&gt;=</span> <span class="dv">3</span> <span class="cf">else</span> np.full(<span class="dv">3</span>, np.nan)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> v, ok</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/27-radar-events/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/27-radar-events/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> patient_flow(E, travel<span class="op">=</span><span class="dv">5</span>):</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Start with the first 1000 events and double the slice until the</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="co">    image has moved by `travel` pixels in it. Returns motion and count."""</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="dv">1000</span></span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="va">True</span>:</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>        v, last <span class="op">=</span> flow(E[:n]), E[<span class="bu">min</span>(n, <span class="bu">len</span>(E)) <span class="op">-</span> <span class="dv">1</span>, <span class="dv">2</span>]</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> np.hypot(<span class="op">*</span>v) <span class="op">*</span> last <span class="op">&gt;</span> travel <span class="kw">or</span> n <span class="op">&gt;=</span> <span class="bu">len</span>(E):</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> v, <span class="bu">min</span>(n, <span class="bu">len</span>(E))</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>        n <span class="op">*=</span> <span class="dv">2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<p>The bus wins because RANSAC asks which set is largest, and “largest” is not “static”. The remedy is a second opinion from outside the scan: wheels, an IMU, or the last velocity. <code>near</code> keeps the returns that fit a prediction to within 1 m/s and solves with those. With a prediction that is 0.3 m/s wrong it finds the 120 static returns and 10 m/s, although they are the minority. When the prediction is wrong by 1.5 m/s, no return fits. Then the count says so, and the caller must widen the gate or wait. What this does not solve is an object whose speed relative to the road is below the gate, the case of check R3.</p>
+<p>A slice that is too short is cured by waiting. <code>patient_flow</code> doubles the slice until its own estimate says that the image has moved by 5 pixels. On three films it stops at 16,000 events, with errors of at most 1.3 px/s. The cost is delay, which is what an event camera was bought to avoid, and a motion that changes within the slice is averaged.</p>
+<p>The collapse is removed by the choice of the model. A pure shift moves all events alike and cannot pile them up, so step 4 is safe. For models that can shrink the picture, keep the polarity, bound <code>zoom</code> by what the camera can do, and check the result: when the best value sits on the bound, it is a collapse and not a motion.</p>
+</section>
+</section>
+<section id="sec-radar-disagree" class="level2" data-number="27.9">
+<h2 data-number="27.9" class="anchored" data-anchor-id="sec-radar-disagree"><span class="header-section-number">27.9</span> When your numbers disagree</h2>
 <p>A Doppler estimator returns a velocity for any set of returns, and an event generator returns events for any pair of frames; neither says when it is wrong. Each case below was met while building the lab, and each was settled the same way: write the symptom as a number, list the causes that could produce it, and run the smallest test whose answer differs between them.</p>
 <section id="an-error-that-misses-a-bound-everyone-would-call-generous" class="level3">
 <h3 class="anchored" data-anchor-id="an-error-that-misses-a-bound-everyone-would-call-generous">An error that misses a bound everyone would call generous</h3>
@@ -1187,13 +1650,13 @@ Figure&nbsp;27.2: Left: events in the two-second window against the threshold. M
 <p>If your <code>doppler_ls</code> returns errors of about twice the vehicle’s speed, the sign of <a href="#eq-doppler" class="quarto-xref">Equation&nbsp;<span>27.2</span></a> is flipped: the estimate points backwards, and the difference from the truth is <span class="math inline">\(2v\)</span>. Run your function on the three returns of <a href="#sec-doppler-by-hand" class="quarto-xref"><span>Section 27.2.2</span></a> before the lab; it must return <span class="math inline">\((7.985, 0.570)\)</span>.</p>
 </section>
 </section>
-<section id="sec-radar-lab" class="level2 page-columns page-full" data-number="27.9">
-<h2 data-number="27.9" class="anchored" data-anchor-id="sec-radar-lab"><span class="header-section-number">27.9</span> Lab</h2>
+<section id="sec-radar-lab" class="level2 page-columns page-full" data-number="27.10">
+<h2 data-number="27.10" class="anchored" data-anchor-id="sec-radar-lab"><span class="header-section-number">27.10</span> Lab</h2>
 <p>Checks: open failed checks: R3, R2r; retired by the owner and replaced: R2 by R2r.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_exotic.py     <span class="co"># hand cases, rotation invisible to Doppler, covariance against Monte Carlo</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/27-radar-events/validate.py <span class="at">--smoke</span></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/27-radar-events/validate.py</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/27-radar-events/exercise.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_exotic.py     <span class="co"># hand cases, rotation invisible to Doppler, covariance against Monte Carlo</span></span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/27-radar-events/validate.py <span class="at">--smoke</span></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/27-radar-events/validate.py</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/27-radar-events/exercise.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The radar half reads every 5th frame of KITTI 00 (907 frames). For each frame it takes the Velodyne scan as the scene, places a virtual radar at the Velodyne origin looking forward, keeps points within ±40° azimuth, ±15° elevation and 1 to 42 m (the short-range field of view and maximum range of the Sensrad Hugin <span class="citation" data-cites="kubelka2023radar"><a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">[121]</a>, pdf p.&nbsp;5</span>; the 1 m lower bound is this course’s choice), and draws 400 returns. The velocity of the Velodyne origin comes from central differences of KITTI’s poses and timestamps, written in the Velodyne frame. Two clusters of returns per scan are made into moving objects at 3 to 15 m/s in random directions, 5 % of Doppler values are replaced by ghosts uniform over <span class="math inline">\(\pm v_{\max}\)</span>, and noise is added: 0.11 m/s in Doppler (<a href="#eq-doppler-bin" class="quarto-xref">Equation&nbsp;<span>27.1</span></a>), 0.62° in azimuth and 0.85° in elevation, half a resolution cell. Real radar returns are not a random subset of LiDAR points: strong reflectors dominate, and multipath ghosts sit at wrong positions as well as wrong velocities. The Doppler values are made from the ground-truth velocity, so agreement with it tests the estimator and its error budget, not radar physics. <a href="#fig-radar-scene" class="quarto-xref">Figure&nbsp;<span>27.3</span></a> shows one frame.</p>
 <div class="no-row-height column-margin column-container"></div><div id="fig-radar-scene" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -1229,84 +1692,84 @@ Figure&nbsp;27.3: KITTI 00, one frame: LiDAR points in grey, the radar’s field
 <td>largest radial speed of a static return</td>
 <td><span class="math inline">\(v_{\max} = \lambda/(4T)\)</span></td>
 <td>below <span class="math inline">\(v_{\max}\)</span></td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>R2</td>
 <td>Doppler velocity against the pose-derived velocity</td>
 <td>KITTI poses and timestamps</td>
 <td>median 3D error &lt; 0.05 m/s, plain least squares ≥ 5× worse</td>
-<td><p>FAIL</p></td>
+<td>FAIL</td>
 </tr>
 <tr class="odd">
 <td>R2r</td>
 <td>the same, frames 3 + 5n and new seeds (registered after the owner’s ruling of 2026-12-20)</td>
 <td><a href="#eq-doppler-cov" class="quarto-xref">Equation&nbsp;<span>27.3</span></a> per frame, 2000 Monte Carlo medians</td>
 <td>median at most their 99th percentile</td>
-<td><p>FAIL</p></td>
+<td>FAIL</td>
 </tr>
 <tr class="even">
 <td>R3</td>
 <td>normalised squared error, 20 draws per frame</td>
 <td>mean 3 for three components</td>
 <td>mean in [2.6, 3.4]</td>
-<td><p>FAIL</p></td>
+<td>FAIL</td>
 </tr>
 <tr class="odd">
 <td>R4</td>
 <td>fast moving-object returns rejected by RANSAC</td>
 <td>injected labels</td>
 <td>at least 99 %</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>R5</td>
 <td>radar yaw rate against ground-truth yaw rate</td>
 <td>KITTI rotations, <a href="#eq-yaw" class="quarto-xref">Equation&nbsp;<span>27.5</span></a></td>
 <td>RMS within 1.5× of prediction</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="odd">
 <td>E1</td>
 <td>generator on a three-frame pixel</td>
 <td>hand calculation</td>
 <td>polarities and times exact</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>E2</td>
 <td><span class="math inline">\(\lvert L_{\text{last}} - L_{\text{first}} - C\sum p\rvert\)</span></td>
 <td><a href="#eq-event" class="quarto-xref">Equation&nbsp;<span>27.6</span></a></td>
 <td>below <span class="math inline">\(C\)</span> at every pixel</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="odd">
 <td>E3</td>
 <td>events at 20, 10, 5 Hz input</td>
 <td>total variation cannot grow when samples are dropped</td>
 <td>strictly decreasing</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="even">
 <td>E4</td>
 <td>interactive formula against the generator</td>
 <td>none, consistency only</td>
 <td>within 1 %</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 <tr class="odd">
 <td>P3 (post hoc)</td>
 <td>R3 without injected movers and ghosts</td>
 <td>mean 3</td>
 <td>mean in [2.6, 3.4]</td>
-<td><p>pass</p></td>
+<td>pass</td>
 </tr>
 </tbody>
 </table>
 <section id="the-failures" class="level3">
 <h3 class="anchored" data-anchor-id="the-failures">The failures</h3>
 <p>Doppler least squares on all returns misses the ground truth by a median of 3.733 m/s; RANSAC and least squares on the consensus set by 0.0633 m/s, with a 95th percentile of 0.2063 m/s (<a href="#fig-radar-velocity" class="quarto-xref">Figure&nbsp;<span>27.4</span></a>). RANSAC rejected 99.98 % of the 38857 returns from moving objects whose own radial speed exceeded 1 m/s.</p>
-<p>R2 failed on its first condition, the 0.05 m/s bound, and R3 on the covariance: the mean normalised error is 6.89 over 18140 draws where 3 is expected. The owner retired R2 on 20 December 2026; its replacement R2r failed against the bound derived from <a href="#eq-doppler-cov" class="quarto-xref">Equation&nbsp;<span>27.3</span></a> (0.0607 against 0.0587 m/s), and stays open with R3. The event generator failed E2 and E4 in the smoke run and passes them in the full run after a fix in <code>slamkit.exotic</code>, with the checks unchanged. <a href="#sec-radar-disagree" class="quarto-xref"><span>Section 27.8</span></a> takes each failure apart with the test that found its cause, and <code>ledger.md</code> has the numbers.</p>
+<p>R2 failed on its first condition, the 0.05 m/s bound, and R3 on the covariance: the mean normalised error is 6.89 over 18140 draws where 3 is expected. The owner retired R2 on 20 December 2026; its replacement R2r failed against the bound derived from <a href="#eq-doppler-cov" class="quarto-xref">Equation&nbsp;<span>27.3</span></a> (0.0607 against 0.0587 m/s), and stays open with R3. The event generator failed E2 and E4 in the smoke run and passes them in the full run after a fix in <code>slamkit.exotic</code>, with the checks unchanged. <a href="#sec-radar-disagree" class="quarto-xref"><span>Section 27.9</span></a> takes each failure apart with the test that found its cause, and <code>ledger.md</code> has the numbers.</p>
 <div id="fig-radar-velocity" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-radar-velocity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1323,8 +1786,8 @@ Figure&nbsp;27.4: Top: forward velocity of the Velodyne from KITTI’s poses and
 <p><code>exercise.py</code> holds <code>doppler_ls</code> with its body removed. Write it from <a href="#eq-doppler" class="quarto-xref">Equation&nbsp;<span>27.2</span></a>, then run the script: it rebuilds the same simulated returns for every 50th frame of KITTI 00 (90 frames, the chapter’s seeds), solves with your function on all returns and on the returns RANSAC kept, and prints your two median errors beside the book’s. A correct solver agrees to six digits; a sign error gives errors of about twice the vehicle’s speed. Run it with <code>--reference</code> to see the harness agree with itself.</p>
 </section>
 </section>
-<section id="exercises" class="level2" data-number="27.10">
-<h2 data-number="27.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">27.10</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="27.11">
+<h2 data-number="27.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">27.11</span> Exercises</h2>
 <ol type="1">
 <li>Before changing anything: widen the radar’s azimuth field of view in <code>slamkit.exotic.RADAR</code> from ±40° to ±60°. Using <a href="#eq-doppler-cov" class="quarto-xref">Equation&nbsp;<span>27.3</span></a> with only the Doppler term, predict by what factor the lateral standard deviation changes (assume returns spread evenly in azimuth), then run the lab and compare with <code>sd_y_ms</code></li>
 <li>Halve the chirp spacing <span class="math inline">\(T\)</span> and keep <span class="math inline">\(N\)</span>. What happens to <span class="math inline">\(v_{\max}\)</span>, to the Doppler bin of <a href="#eq-doppler-bin" class="quarto-xref">Equation&nbsp;<span>27.1</span></a> and to the lab’s <span class="math inline">\(\sigma_v\)</span>? Which of the two does a car on a motorway need more?</li>
@@ -1334,8 +1797,8 @@ Figure&nbsp;27.4: Top: forward velocity of the Velodyne from KITTI’s poses and
 <li>Choose one radar or event odometry paper that reports a single drift number. Answer each question in the last section of this chapter from the paper alone, and mark the ones it does not answer</li>
 </ol>
 </section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="27.11">
-<h2 data-number="27.11" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">27.11</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="27.12">
+<h2 data-number="27.12" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">27.12</span> Where this stops</h2>
 <p>The assumption that breaks first is that one radar can stand alone. <a href="#eq-doppler" class="quarto-xref">Equation&nbsp;<span>27.2</span></a> leaves the rotation unobserved, and <a href="#eq-yaw" class="quarto-xref">Equation&nbsp;<span>27.5</span></a> recovers the yaw rate only through a no-skid model whose scatter, not the radar, sets the floor (<a href="#sec-yaw" class="quarto-xref"><span>Section 27.3</span></a>). Every Doppler odometry in practice takes its rotation from a gyroscope, and <a href="../19-preintegration/index.html" class="quarto-xref"><span>Chapter 19</span></a> shows how the gyroscope samples between two scans become one factor that can sit beside a Doppler velocity in a graph. The second assumption to go is the static world: R3 showed that the consensus set holds slow movers, and nothing in this course models them. The closest source read for this chapter is Kubelka et al., who compare Doppler with an IMU against scan matchers on two real imaging radars, scored against LiDAR SLAM <span class="citation" data-cites="kubelka2023radar"><a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">[121]</a>, pdf pp.&nbsp;5-6</span>, and note that their best pipeline gives no confidence estimate <span class="citation" data-cites="kubelka2023radar"><a href="../../references.html#ref-kubelka2023radar" role="doc-biblioref">[121]</a>, pdf p.&nbsp;6</span>. This chapter predicts the error of the Doppler step per axis before the run, tests the prediction against ground truth, and finds where it fails.</p>
 
 

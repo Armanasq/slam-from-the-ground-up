@@ -770,9 +770,10 @@ window.Quarto = {
   <li><a href="#sec-place-reloc" id="toc-sec-place-reloc" class="nav-link" data-scroll-target="#sec-place-reloc"><span class="header-section-number">15.9</span> Relocalisation after a tracking loss</a></li>
   <li><a href="#sec-place-sessions" id="toc-sec-place-sessions" class="nav-link" data-scroll-target="#sec-place-sessions"><span class="header-section-number">15.10</span> Multi-session maps</a></li>
   <li><a href="#sec-place-lab" id="toc-sec-place-lab" class="nav-link" data-scroll-target="#sec-place-lab"><span class="header-section-number">15.11</span> Lab</a></li>
-  <li><a href="#sec-place-disagree" id="toc-sec-place-disagree" class="nav-link" data-scroll-target="#sec-place-disagree"><span class="header-section-number">15.12</span> When your numbers disagree</a></li>
-  <li><a href="#sec-place-stops" id="toc-sec-place-stops" class="nav-link" data-scroll-target="#sec-place-stops"><span class="header-section-number">15.13</span> Where this stops</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">15.14</span> Exercises</a></li>
+  <li><a href="#sec-place-write" id="toc-sec-place-write" class="nav-link" data-scroll-target="#sec-place-write"><span class="header-section-number">15.12</span> Write it yourself</a></li>
+  <li><a href="#sec-place-disagree" id="toc-sec-place-disagree" class="nav-link" data-scroll-target="#sec-place-disagree"><span class="header-section-number">15.13</span> When your numbers disagree</a></li>
+  <li><a href="#sec-place-stops" id="toc-sec-place-stops" class="nav-link" data-scroll-target="#sec-place-stops"><span class="header-section-number">15.14</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">15.15</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/15-loop-closure/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/15-loop-closure/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -949,24 +950,24 @@ Table&nbsp;15.1: DBoW2’s default working point on KITTI 00 at 2 Hz with the Eu
 <tbody>
 <tr class="odd">
 <td>islands and temporal consistency</td>
-<td style="text-align: right;"><p>882</p></td>
-<td style="text-align: right;"><p>139</p></td>
-<td style="text-align: right;"><p>0.16</p></td>
-<td style="text-align: right;"><p>0.87</p></td>
+<td style="text-align: right;">882</td>
+<td style="text-align: right;">139</td>
+<td style="text-align: right;">0.16</td>
+<td style="text-align: right;">0.87</td>
 </tr>
 <tr class="even">
 <td>then geometric verification</td>
-<td style="text-align: right;"><p>152</p></td>
-<td style="text-align: right;"><p>139</p></td>
-<td style="text-align: right;"><p>0.91</p></td>
-<td style="text-align: right;"><p>0.87</p></td>
+<td style="text-align: right;">152</td>
+<td style="text-align: right;">139</td>
+<td style="text-align: right;">0.91</td>
+<td style="text-align: right;">0.87</td>
 </tr>
 <tr class="odd">
 <td>the same, counting distinct points in front (<a href="#sec-place-gv" class="quarto-xref"><span>Section 15.4</span></a>)</td>
-<td style="text-align: right;"><p>150</p></td>
-<td style="text-align: right;"><p>139</p></td>
-<td style="text-align: right;"><p>0.93</p></td>
-<td style="text-align: right;"><p>0.87</p></td>
+<td style="text-align: right;">150</td>
+<td style="text-align: right;">139</td>
+<td style="text-align: right;">0.93</td>
+<td style="text-align: right;">0.87</td>
 </tr>
 </tbody>
 </table>
@@ -1070,19 +1071,19 @@ Table&nbsp;15.2: Recall at 100 % precision on KITTI 00, 791 queries with a revis
 <tbody>
 <tr class="odd">
 <td>bag of words, EuRoC vocabulary</td>
-<td style="text-align: right;"><p>0.45</p></td>
+<td style="text-align: right;">0.45</td>
 </tr>
 <tr class="even">
 <td>bag of words, KITTI 00 vocabulary</td>
-<td style="text-align: right;"><p>0.42</p></td>
+<td style="text-align: right;">0.42</td>
 </tr>
 <tr class="odd">
 <td>Scan Context, 50 ring-key candidates</td>
-<td style="text-align: right;"><p>0.82</p></td>
+<td style="text-align: right;">0.82</td>
 </tr>
 <tr class="even">
 <td>normalised score <span class="math inline">\(\eta\)</span> at 2 Hz, EuRoC vocabulary</td>
-<td style="text-align: right;"><p>0.10</p></td>
+<td style="text-align: right;">0.10</td>
 </tr>
 </tbody>
 </table>
@@ -1470,8 +1471,484 @@ Table&nbsp;15.3: Checks of the chapter 15 lab, outcomes of the full run.
 <div class="csl-left-margin">[38] </div><div class="csl-right-inline">C. Campos, R. Elvira, J. J. Gómez Rodríguez, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM3</span>: An accurate open-source library for visual, visual-inertial and multi-map <span>SLAM</span>’</span>, <em>IEEE Transactions on Robotics</em>, vol. 37, no. 6, pp. 1874–1890, 2021, doi: <a href="https://doi.org/10.1109/TRO.2021.3075644">10.1109/TRO.2021.3075644</a>.</div>
 </div></div><p><code>exercise.py</code> holds three functions with their bodies removed: <code>bow</code> (<a href="#eq-bow-tfidf" class="quarto-xref">Equation&nbsp;<span>15.2</span></a>), <code>l1_score</code> (<a href="#eq-bow-l1" class="quarto-xref">Equation&nbsp;<span>15.3</span></a>) and <code>sc_distance</code> (<a href="#eq-sc-dist" class="quarto-xref">Equation&nbsp;<span>15.6</span></a>). It prints your score for the hand example (0.39233), your score for the false image loop from the word ids the lab saved (0.247), and Scan Context’s recall at 100 % precision on frames 0 to 1699 with your distance inside the two-phase search (0.899), beside the book’s. With <code>--reference</code> it prints “all agree”. If the hand score is right and the real one is not, look at the normalisation: the vector must sum to 1 before the score. If the Scan Context recall is close but lower, look at empty columns, whose cosine is 0 here, and at the direction of the roll.</p>
 </section>
-<section id="sec-place-disagree" class="level2" data-number="15.12">
-<h2 data-number="15.12" class="anchored" data-anchor-id="sec-place-disagree"><span class="header-section-number">15.12</span> When your numbers disagree</h2>
+<section id="sec-place-write" class="level2 page-columns page-full" data-number="15.12">
+<h2 data-number="15.12" class="anchored" data-anchor-id="sec-place-write"><span class="header-section-number">15.12</span> Write it yourself</h2>
+<p>Session 6 of the workshop took random descriptors as words, compared each keyframe with all earlier ones by a matrix product, and used a threshold you were given. You now write a trained vocabulary, an inverted index and the precision-recall curve. Then you choose the threshold yourself, and see how easy it is to choose it wrongly.</p>
+<p>The world is a street of 60 houses, 600 m long. A camera looks sideways at the fronts from 9 to 11 m and takes an image every 5 m. After the end of the street it drives the first 200 m again. An image is a list of pixels and a list of 256-bit descriptors, 55 on average. Of these, 20 come from cars that were not there before. In every view 8 % of the bits change and 30 % of the corners are missed.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>BITS <span class="op">=</span> <span class="dv">256</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>KINDS <span class="op">=</span> <span class="dv">1000</span>      <span class="co"># kinds of corner that exist in all towns</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>FLIP <span class="op">=</span> <span class="fl">0.08</span>       <span class="co"># share of bits that change between two views</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>WORDS <span class="op">=</span> <span class="dv">400</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>LAP <span class="op">=</span> <span class="dv">118</span>         <span class="co"># frames in the first lap</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>GAP <span class="op">=</span> <span class="dv">20</span>          <span class="co"># the last frames are never loop candidates</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>NEAR <span class="op">=</span> <span class="fl">10.0</span>       <span class="co"># m, closer than this two views overlap</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>ENOUGH <span class="op">=</span> <span class="dv">8</span>        <span class="co"># matches that must agree on one motion</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>DRIFT <span class="op">=</span> <span class="fl">12.0</span>      <span class="co"># m, odometry after the first lap, one sigma</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>F, W, H <span class="op">=</span> <span class="fl">500.0</span>, <span class="dv">640</span>, <span class="dv">480</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-words" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-words">Step 1: words</h3>
+<p>Write <code>hamming(A, B)</code> for boolean arrays <code>(n, 256)</code> and <code>(m, 256)</code>, then <code>vocabulary(D, k, rng)</code>. It is k-means with two changes for bits: the distance counts different bits, and the centre is a majority vote per bit. Test it with noisy copies of nine known descriptors. The vote must give back the nine without a single wrong bit:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_words_are_majorities():</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    A, B <span class="op">=</span> rng.random((<span class="dv">2</span>, <span class="dv">9</span>, BITS)) <span class="op">&lt;</span> <span class="fl">0.5</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_array_equal(</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>        hamming(A, B), (A[:, <span class="va">None</span>] <span class="op">!=</span> B[<span class="va">None</span>]).<span class="bu">sum</span>(<span class="dv">2</span>))</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> np.zeros((<span class="dv">3</span>, BITS), <span class="bu">bool</span>)</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    D[<span class="dv">0</span>, :<span class="dv">3</span>], D[<span class="dv">1</span>, :<span class="dv">2</span>], D[<span class="dv">2</span>, :<span class="dv">1</span>] <span class="op">=</span> <span class="va">True</span>, <span class="va">True</span>, <span class="va">True</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>    word <span class="op">=</span> vocabulary(D, <span class="dv">1</span>, rng)[<span class="dv">0</span>]</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> word[:<span class="dv">2</span>].<span class="bu">all</span>() <span class="kw">and</span> <span class="kw">not</span> word[<span class="dv">2</span>:].<span class="bu">any</span>()    <span class="co"># 3, 2, 1 of 3 votes</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    noisy <span class="op">=</span> np.repeat(A, <span class="dv">200</span>, <span class="dv">0</span>) <span class="op">^</span> (rng.random((<span class="dv">1800</span>, BITS)) <span class="op">&lt;</span> FLIP)</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>    words <span class="op">=</span> vocabulary(noisy, <span class="dv">60</span>, rng)</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> (hamming(A, words).<span class="bu">min</span>(<span class="dv">1</span>) <span class="op">==</span> <span class="dv">0</span>).<span class="bu">all</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> hamming(A, B):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Distances (n, m) between descriptors (n, BITS) and (m, BITS)."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> A.astype(np.float32), <span class="dv">1</span> <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> B.astype(np.float32)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (BITS <span class="op">-</span> a <span class="op">@</span> b.T) <span class="op">/</span> <span class="dv">2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> vocabulary(D, k, rng, rounds<span class="op">=</span><span class="dv">8</span>):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    words <span class="op">=</span> D[rng.choice(<span class="bu">len</span>(D), k, replace<span class="op">=</span><span class="va">False</span>)]</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(rounds):</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>        w <span class="op">=</span> hamming(D, words).argmin(<span class="dv">1</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> i <span class="kw">in</span> np.unique(w):</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>            words[i] <span class="op">=</span> D[w <span class="op">==</span> i].mean(<span class="dv">0</span>) <span class="op">&gt;</span> <span class="fl">0.5</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> words</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>With bits written as 1 and −1, equal bits add 1 to the dot product and different bits subtract 1, so the product is <span class="math inline">\(256 - 2d\)</span>. That turns the whole distance table into one matrix product. The vocabulary is flat. <a href="#sec-place-bow" class="quarto-xref"><span>Section 15.2</span></a> builds a tree over the words, which you need when there are a million of them and not for 400.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-vectors-and-an-inverted-index" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-vectors-and-an-inverted-index">Step 2: vectors and an inverted index</h3>
+<p>Write <code>rarity(w, k)</code> and <code>bow(w, idf)</code> from <a href="#eq-bow-tfidf" class="quarto-xref">Equation&nbsp;<span>15.2</span></a>, and a class <code>Index</code> with <code>add(v)</code> and <code>scores(v)</code>. For every word the index keeps the images that contain it, and <code>scores</code> sums <a href="#eq-bow-min" class="quarto-xref">Equation&nbsp;<span>15.4</span></a> over the words of the query. You have two answers to compare with, the example of <a href="#sec-bow-by-hand" class="quarto-xref"><span>Section 15.2.1</span></a> and the L1 distance of <a href="#eq-bow-l1" class="quarto-xref">Equation&nbsp;<span>15.3</span></a>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_two_documents_by_hand():</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    train <span class="op">=</span> np.repeat(np.arange(<span class="dv">5</span>), (<span class="dv">40</span>, <span class="dv">20</span>, <span class="dv">20</span>, <span class="dv">10</span>, <span class="dv">10</span>))</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    idf, index <span class="op">=</span> rarity(train, <span class="dv">5</span>), Index(<span class="dv">5</span>)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    index.add(bow(np.array([<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">3</span>]), idf))</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> index.scores(bow(np.array([<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">4</span>]), idf))</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(s, <span class="fl">0.3923</span>, atol<span class="op">=</span><span class="fl">1e-4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_index_equals_l1_distance():</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    idf, index <span class="op">=</span> rng.uniform(<span class="dv">1</span>, <span class="dv">5</span>, <span class="dv">50</span>), Index(<span class="dv">50</span>)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    V <span class="op">=</span> [bow(rng.integers(<span class="dv">50</span>, size<span class="op">=</span><span class="dv">30</span>), idf) <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">20</span>)]</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> v <span class="kw">in</span> V:</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>        index.add(v)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    want <span class="op">=</span> [<span class="dv">1</span> <span class="op">-</span> <span class="bu">abs</span>(v <span class="op">-</span> V[<span class="dv">3</span>]).<span class="bu">sum</span>() <span class="op">/</span> <span class="dv">2</span> <span class="cf">for</span> v <span class="kw">in</span> V]</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(index.scores(V[<span class="dv">3</span>]), want, atol<span class="op">=</span><span class="fl">1e-12</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rarity(w, k):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> np.bincount(w, minlength<span class="op">=</span>k)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.log(<span class="bu">len</span>(w) <span class="op">/</span> np.maximum(n, <span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> bow(w, idf):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> np.bincount(w, minlength<span class="op">=</span><span class="bu">len</span>(idf)) <span class="op">/</span> <span class="bu">len</span>(w) <span class="op">*</span> idf</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> v <span class="op">/</span> v.<span class="bu">sum</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Index:</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, k):</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.rows <span class="op">=</span> [[] <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(k)]</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.n <span class="op">=</span> <span class="va">self</span>.touched <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> add(<span class="va">self</span>, v):</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> i <span class="kw">in</span> np.flatnonzero(v):</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.rows[i].append((<span class="va">self</span>.n, v[i]))</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.n <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> scores(<span class="va">self</span>, v):</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> np.zeros(<span class="va">self</span>.n)</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> i <span class="kw">in</span> np.flatnonzero(v):</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> image, value <span class="kw">in</span> <span class="va">self</span>.rows[i]:</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>                s[image] <span class="op">+=</span> <span class="bu">min</span>(value, v[i])</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.touched <span class="op">+=</span> <span class="bu">len</span>(<span class="va">self</span>.rows[i])</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> s</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The index reads 2 % of the numbers that a comparison with full vectors reads, and the result is the same, because a word that only one of the two images has adds zero. We also tried all weights equal to 1. Over ten streets that was as good as the idf, since no word in this world is in every image.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-the-precision-recall-curve" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-the-precision-recall-curve">Step 3: the precision-recall curve</h3>
+<p>Write <code>precision_recall(score, right, n_pos)</code>. Sort by falling score, accept one more at a time, and count. Queries with equal scores pass a threshold together, so they give one point and not two:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_precision_recall_by_hand():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    score <span class="op">=</span> np.array([<span class="fl">0.5</span>, <span class="fl">0.8</span>, <span class="fl">0.9</span>, <span class="fl">0.8</span>])</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    right <span class="op">=</span> np.array([<span class="va">True</span>, <span class="va">False</span>, <span class="va">True</span>, <span class="va">True</span>])</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    t, p, r <span class="op">=</span> precision_recall(score, right, n_pos<span class="op">=</span><span class="dv">4</span>)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(t, [<span class="fl">0.9</span>, <span class="fl">0.8</span>, <span class="fl">0.5</span>])</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(p, [<span class="dv">1</span>, <span class="dv">2</span> <span class="op">/</span> <span class="dv">3</span>, <span class="dv">3</span> <span class="op">/</span> <span class="dv">4</span>])</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(r, [<span class="dv">1</span> <span class="op">/</span> <span class="dv">4</span>, <span class="dv">2</span> <span class="op">/</span> <span class="dv">4</span>, <span class="dv">3</span> <span class="op">/</span> <span class="dv">4</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> precision_recall(score, right, n_pos):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    order <span class="op">=</span> np.argsort(<span class="op">-</span>score)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    s, tp <span class="op">=</span> score[order], np.cumsum(right[order])</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    last <span class="op">=</span> np.append(s[<span class="dv">1</span>:] <span class="op">!=</span> s[:<span class="op">-</span><span class="dv">1</span>], <span class="va">True</span>)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> s[last], (tp <span class="op">/</span> np.arange(<span class="dv">1</span>, <span class="bu">len</span>(s) <span class="op">+</span> <span class="dv">1</span>))[last], tp[last] <span class="op">/</span> n_pos</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Divide by the number of queries that have something to find, not by the number of right answers in the list. Otherwise every detector ends at recall 1.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-do-the-matches-agree" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-do-the-matches-agree">Step 4: do the matches agree?</h3>
+<p>Write <code>match(a, b)</code>, which keeps pairs that choose each other and differ in fewer than 64 bits. Then write <code>agreeing(p, q, rng)</code>: RANSAC for the motion between the two images. A house front is flat and parallel to the image, so a shift, a turn and one scale explain the motion, and two matches fix it. For a scene with depth, put the essential matrix of <a href="../09-two-view/index.html#sec-ransac" class="quarto-xref"><span>Section 9.5</span></a> here and keep the rest.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_matches_and_motion():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> rng.random((<span class="dv">40</span>, BITS)) <span class="op">&lt;</span> <span class="fl">0.5</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    order <span class="op">=</span> rng.permutation(<span class="dv">40</span>)</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    b <span class="op">=</span> a[order] <span class="op">^</span> (rng.random(a.shape) <span class="op">&lt;</span> FLIP)</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    c, d <span class="op">=</span> rng.random((<span class="dv">2</span>, <span class="op">*</span>a.shape)) <span class="op">&lt;</span> <span class="fl">0.5</span>          <span class="co"># without a partner</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    i, j <span class="op">=</span> match(np.r_[a, a[:<span class="dv">5</span>], c], np.r_[b, d])</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(i) <span class="op">==</span> <span class="dv">40</span>                             <span class="co"># copies: only once</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_array_equal(order[j], i)</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    p, q <span class="op">=</span> rng.uniform(<span class="op">-</span><span class="dv">300</span>, <span class="dv">300</span>, (<span class="dv">2</span>, <span class="dv">40</span>, <span class="dv">2</span>))</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    c, z <span class="op">=</span> <span class="fl">1.1</span> <span class="op">*</span> np.cos(<span class="fl">0.3</span>), <span class="fl">1.1</span> <span class="op">*</span> np.sin(<span class="fl">0.3</span>)</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    q[:<span class="dv">12</span>] <span class="op">=</span> p[:<span class="dv">12</span>] <span class="op">@</span> [[c, z], [<span class="op">-</span>z, c]] <span class="op">+</span> (<span class="dv">40</span>, <span class="op">-</span><span class="dv">20</span>)</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> agreeing(p, q, rng) <span class="op">==</span> <span class="dv">12</span></span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> agreeing(p[<span class="dv">12</span>:], q[<span class="dv">12</span>:], rng) <span class="op">&lt;</span> ENOUGH</span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>    q[:<span class="dv">12</span>, <span class="dv">0</span>] <span class="op">*=</span> <span class="op">-</span><span class="dv">1</span>                                 <span class="co"># a mirror is no motion</span></span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> agreeing(p, q, rng) <span class="op">&lt;</span> ENOUGH</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> match(a, b):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> hamming(a, b)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    i, j <span class="op">=</span> np.arange(<span class="bu">len</span>(a)), d.argmin(<span class="dv">1</span>)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    ok <span class="op">=</span> (d.argmin(<span class="dv">0</span>)[j] <span class="op">==</span> i) <span class="op">&amp;</span> (d[i, j] <span class="op">&lt;</span> BITS <span class="op">/</span> <span class="dv">4</span>)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> i[ok], j[ok]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> agreeing(p, q, rng, tries<span class="op">=</span><span class="dv">300</span>, tol<span class="op">=</span><span class="fl">5.0</span>):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Most matches (n, 2) that one shift, turn and scale explains."""</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    p, q, n <span class="op">=</span> p <span class="op">@</span> [<span class="dv">1</span>, <span class="ot">1j</span>], q <span class="op">@</span> [<span class="dv">1</span>, <span class="ot">1j</span>], <span class="bu">len</span>(p)</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> n <span class="op">&lt;</span> <span class="dv">2</span>:</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> n</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> rng.integers(n, size<span class="op">=</span>(tries, <span class="dv">1</span>))</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    j <span class="op">=</span> (i <span class="op">+</span> rng.integers(<span class="dv">1</span>, n, size<span class="op">=</span>(tries, <span class="dv">1</span>))) <span class="op">%</span> n    <span class="co"># never i again</span></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> (q[i] <span class="op">-</span> q[j]) <span class="op">/</span> (p[i] <span class="op">-</span> p[j])</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">int</span>((<span class="bu">abs</span>(a <span class="op">*</span> (p <span class="op">-</span> p[i]) <span class="op">+</span> q[i] <span class="op">-</span> q) <span class="op">&lt;</span> tol).<span class="bu">sum</span>(<span class="dv">1</span>).<span class="bu">max</span>())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>a pixel as a complex number makes the motion <span class="math inline">\(q = a p + b\)</span>, where <span class="math inline">\(a\)</span> holds the turn and the scale. All 300 tries are one array</li>
+<li>we ask for 8 matches that agree. This number comes from a calculation and not from the results. A random point lies within 5 px of its predicted place with probability <span class="math inline">\(\pi 5^2 / (640 \cdot 480) = 2.6 \times 10^{-4}\)</span>. With 32 matches there are 496 pairs, and six more must fit one of them by chance. The expected number of such sets is about <span class="math inline">\(10^{-13}\)</span></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-the-whole-detector" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-the-whole-detector">Step 5: the whole detector</h3>
+<p>Now the world, a loop over the images, and a temporal check in the manner of <a href="#sec-place-temporal" class="quarto-xref"><span>Section 15.3</span></a>: three queries in a row must point to neighbouring frames.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_steady_by_hand():</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    best <span class="op">=</span> np.array([<span class="dv">4</span>, <span class="dv">5</span>, <span class="dv">6</span>, <span class="dv">90</span>, <span class="dv">7</span>, <span class="dv">8</span>, <span class="dv">6</span>])</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_array_equal(</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>        steady(best), [<span class="va">False</span>, <span class="va">False</span>, <span class="va">True</span>, <span class="va">False</span>, <span class="va">False</span>, <span class="va">False</span>, <span class="va">True</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_known_position_finds_the_right_copy():</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    s, images <span class="op">=</span> drive(rng, <span class="op">*</span>street(rng, <span class="st">"houses"</span>))</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> np.vstack([d <span class="cf">for</span> _, d <span class="kw">in</span> images])</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    words <span class="op">=</span> vocabulary(D, WORDS, rng)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    idf <span class="op">=</span> rarity(hamming(D, words).argmin(<span class="dv">1</span>), WORDS)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    _, _, right, n, there, _ <span class="op">=</span> recognise(</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>        s, images, words, idf, rng, odo<span class="op">=</span>s)</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_array_equal(n <span class="op">&gt;=</span> ENOUGH, there)</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> right[there].<span class="bu">all</span>() <span class="kw">and</span> there.<span class="bu">sum</span>() <span class="op">==</span> <span class="bu">len</span>(s) <span class="op">-</span> LAP</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> steady(best, k<span class="op">=</span><span class="dv">3</span>, near<span class="op">=</span><span class="dv">3</span>):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""True where the last k queries point to neighbouring frames."""</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    ok <span class="op">=</span> np.zeros(<span class="bu">len</span>(best), <span class="bu">bool</span>)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> q <span class="kw">in</span> <span class="bu">range</span>(k <span class="op">-</span> <span class="dv">1</span>, <span class="bu">len</span>(best)):</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>        ok[q] <span class="op">=</span> np.ptp(best[q <span class="op">-</span> k <span class="op">+</span> <span class="dv">1</span>:q <span class="op">+</span> <span class="dv">1</span>]) <span class="op">&lt;=</span> near</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ok</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> street(rng, copied<span class="op">=</span><span class="va">None</span>, n<span class="op">=</span><span class="dv">60</span>):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""n houses of 10 m: kinds (n, 40) and places (n, 40, 2) in m."""</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> (np.arange(KINDS) <span class="op">+</span> <span class="dv">20</span>)</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    kind <span class="op">=</span> np.array([rng.choice(KINDS, <span class="dv">40</span>, p<span class="op">=</span>p <span class="op">/</span> p.<span class="bu">sum</span>())</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>                     <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(n)])</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    xy <span class="op">=</span> rng.uniform((<span class="dv">0</span>, <span class="op">-</span><span class="dv">4</span>), (<span class="dv">10</span>, <span class="dv">4</span>), (n, <span class="dv">40</span>, <span class="dv">2</span>))</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> copied:</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>        kind[n <span class="op">//</span> <span class="dv">2</span>:] <span class="op">=</span> kind[:n <span class="op">//</span> <span class="dv">2</span>]</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> copied <span class="op">==</span> <span class="st">"houses"</span>:</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>        xy[n <span class="op">//</span> <span class="dv">2</span>:] <span class="op">=</span> xy[:n <span class="op">//</span> <span class="dv">2</span>]</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    xy[..., <span class="dv">0</span>] <span class="op">+=</span> <span class="dv">10</span> <span class="op">*</span> np.arange(n)[:, <span class="va">None</span>]</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> kind.ravel(), xy.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> drive(rng, kind, xy):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Down the street, then the first 200 m again. Places (m,), images."""</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.r_[np.arange(<span class="dv">5</span>, <span class="dv">595</span>, <span class="fl">5.0</span>), np.arange(<span class="dv">5</span>, <span class="dv">200</span>, <span class="fl">5.0</span>)]</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> s <span class="op">+</span> rng.uniform(<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>, <span class="bu">len</span>(s))</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    looks <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>).random((KINDS, BITS)) <span class="op">&lt;</span> <span class="fl">0.5</span></span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    images <span class="op">=</span> []</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> x <span class="kw">in</span> s:</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>        t <span class="op">=</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.03</span>)</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> (xy <span class="op">-</span> (x, <span class="dv">0</span>)) <span class="op">@</span> [<span class="dv">1</span>, <span class="ot">1j</span>] <span class="op">*</span> np.exp(<span class="ot">1j</span> <span class="op">*</span> t)</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> F <span class="op">*</span> p <span class="op">/</span> rng.uniform(<span class="dv">9</span>, <span class="dv">11</span>)</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>        see <span class="op">=</span> (<span class="bu">abs</span>(p.real) <span class="op">&lt;</span> W <span class="op">/</span> <span class="dv">2</span>) <span class="op">&amp;</span> (<span class="bu">abs</span>(p.imag) <span class="op">&lt;</span> H <span class="op">/</span> <span class="dv">2</span>)</span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>        see <span class="op">&amp;=</span> rng.random(<span class="bu">len</span>(p)) <span class="op">&lt;</span> <span class="fl">0.7</span></span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>        uv <span class="op">=</span> np.c_[p.real, p.imag][see] <span class="op">+</span> rng.normal(size<span class="op">=</span>(see.<span class="bu">sum</span>(), <span class="dv">2</span>))</span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>        cars <span class="op">=</span> rng.uniform((<span class="op">-</span>W <span class="op">/</span> <span class="dv">2</span>, <span class="op">-</span>H <span class="op">/</span> <span class="dv">2</span>), (W <span class="op">/</span> <span class="dv">2</span>, H <span class="op">/</span> <span class="dv">2</span>), (<span class="dv">20</span>, <span class="dv">2</span>))</span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>        k <span class="op">=</span> np.r_[kind[see], rng.integers(KINDS, size<span class="op">=</span><span class="dv">20</span>)]</span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a>        flip <span class="op">=</span> rng.random((<span class="bu">len</span>(k), BITS)) <span class="op">&lt;</span> FLIP</span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>        images.append((np.r_[uv, cars], looks[k] <span class="op">^</span> flip))</span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> s, images</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> recognise(s, images, words, idf, rng, top<span class="op">=</span><span class="dv">1</span>, odo<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""For each query: best score, its frame, is it right, how many</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="co">    matches agree, was there anything to find."""</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    index, out <span class="op">=</span> Index(<span class="bu">len</span>(words)), []</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> q, (uv, d) <span class="kw">in</span> <span class="bu">enumerate</span>(images):</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>        v <span class="op">=</span> bow(hamming(d, words).argmin(<span class="dv">1</span>), idf)</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> q <span class="op">&gt;</span> GAP:</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>            r <span class="op">=</span> index.scores(v)[:q <span class="op">-</span> GAP]</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> odo <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>                r[<span class="bu">abs</span>(odo[:q <span class="op">-</span> GAP] <span class="op">-</span> odo[q]) <span class="op">&gt;</span> <span class="dv">3</span> <span class="op">*</span> DRIFT] <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>            j, n <span class="op">=</span> <span class="bu">int</span>(r.argmax()), <span class="dv">0</span></span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> c <span class="kw">in</span> np.argsort(<span class="op">-</span>r)[:top]:</span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>                a, b <span class="op">=</span> match(d, images[c][<span class="dv">1</span>])</span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a>                m <span class="op">=</span> agreeing(uv[a], images[c][<span class="dv">0</span>][b], rng)</span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> r[c] <span class="op">&gt;</span> <span class="dv">0</span> <span class="kw">and</span> m <span class="op">&gt;</span> n:</span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>                    j, n <span class="op">=</span> c, m</span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a>            away <span class="op">=</span> <span class="bu">abs</span>(s[:q <span class="op">-</span> GAP] <span class="op">-</span> s[q])</span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a>            out.append((r[j], j, away[j] <span class="op">&lt;</span> NEAR, n, away.<span class="bu">min</span>() <span class="op">&lt;</span> NEAR))</span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a>        index.add(v)</span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [np.array(c) <span class="cf">for</span> c <span class="kw">in</span> <span class="bu">zip</span>(<span class="op">*</span>out)] <span class="op">+</span> [index]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>the last 20 frames are never candidates. The frame before this one is always the best match, and it is no loop</li>
+<li>“the same place” means within 10 m here, because then the two views overlap. Our first label was 5 m. It called pairs false in which 22 matches agreed, the same trouble with labels as in <a href="#sec-place-gv" class="quarto-xref"><span>Section 15.4</span></a></li>
+<li>the last test found a mistake of ours. When no candidate is left, all scores are 0, and <code>argmax</code> then returns frame 0. Three images of the copy of the first house were matched to it</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-6-choose-a-threshold-and-be-wrong" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-choose-a-threshold-and-be-wrong">Step 6: choose a threshold, and be wrong</h3>
+<p>On one street, take the lowest threshold that accepts no false loop. Its precision is 1, and its recall is near 1 too. How often does the same threshold make a false loop in the next street of the same kind? Write down your guess, then run it. In two more streets, the second half repeats the first: once with the same parts in other places on the fronts, once with the same houses.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    s, images <span class="op">=</span> drive(rng, <span class="op">*</span>street(rng))</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> np.vstack([d <span class="cf">for</span> _, d <span class="kw">in</span> images])</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    words <span class="op">=</span> vocabulary(D, WORDS, rng)</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    idf <span class="op">=</span> rarity(hamming(D, words).argmin(<span class="dv">1</span>), WORDS)</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    seen <span class="op">=</span> [recognise(<span class="op">*</span>drive(rng, <span class="op">*</span>street(rng)), words, idf, rng)</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">21</span>)]</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>    limit <span class="op">=</span> [score[<span class="op">~</span>right].<span class="bu">max</span>() <span class="cf">for</span> score, _, right, <span class="op">*</span>_ <span class="kw">in</span> seen]</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>    fooled <span class="op">=</span> <span class="bu">sum</span>((score[<span class="op">~</span>right] <span class="op">&gt;</span> t).<span class="bu">any</span>()</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>                 <span class="cf">for</span> t, (score, _, right, <span class="op">*</span>_) <span class="kw">in</span> <span class="bu">zip</span>(limit, seen[<span class="dv">1</span>:]))</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>    index <span class="op">=</span> seen[<span class="dv">0</span>][<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"the index reads </span><span class="sc">{</span><span class="dv">2</span> <span class="op">*</span> index<span class="sc">.</span>touched <span class="op">/</span> WORDS <span class="op">/</span> index<span class="sc">.</span>n<span class="op">**</span><span class="dv">2</span><span class="sc">:.1%}</span><span class="ss">"</span></span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>          <span class="st">" of all entries"</span>)</span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"best threshold of one street, </span><span class="sc">{</span><span class="bu">min</span>(limit)<span class="sc">:.2f}</span><span class="ss"> to "</span></span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span><span class="bu">max</span>(limit)<span class="sc">:.2f}</span><span class="ss">, used in the next: false loops in "</span></span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>fooled<span class="sc">}</span><span class="ss"> of 20"</span>)</span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"39 to find: right/false  best   score  in a row  geometry"</span></span>
+<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a>          <span class="st">"  5 tried  odometry"</span>)</span>
+<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, copied <span class="kw">in</span> ((<span class="st">"ordinary"</span>, <span class="va">None</span>), (<span class="st">"same parts"</span>, <span class="st">"parts"</span>),</span>
+<span id="cb29-22"><a href="#cb29-22" aria-hidden="true" tabindex="-1"></a>                         (<span class="st">"same houses"</span>, <span class="st">"houses"</span>)):</span>
+<span id="cb29-23"><a href="#cb29-23" aria-hidden="true" tabindex="-1"></a>        s, images <span class="op">=</span> drive(rng, <span class="op">*</span>street(rng, copied))</span>
+<span id="cb29-24"><a href="#cb29-24" aria-hidden="true" tabindex="-1"></a>        odo <span class="op">=</span> s <span class="op">+</span> (np.arange(<span class="bu">len</span>(s)) <span class="op">&gt;=</span> LAP) <span class="op">*</span> rng.normal(<span class="dv">0</span>, DRIFT)</span>
+<span id="cb29-25"><a href="#cb29-25" aria-hidden="true" tabindex="-1"></a>        score, best, right, n, there, _ <span class="op">=</span> recognise(</span>
+<span id="cb29-26"><a href="#cb29-26" aria-hidden="true" tabindex="-1"></a>            s, images, words, idf, rng)</span>
+<span id="cb29-27"><a href="#cb29-27" aria-hidden="true" tabindex="-1"></a>        high <span class="op">=</span> score <span class="op">&gt;</span> <span class="bu">max</span>(limit)</span>
+<span id="cb29-28"><a href="#cb29-28" aria-hidden="true" tabindex="-1"></a>        pick <span class="op">=</span> [(right, high), (right, high <span class="op">&amp;</span> steady(best)),</span>
+<span id="cb29-29"><a href="#cb29-29" aria-hidden="true" tabindex="-1"></a>                (right, n <span class="op">&gt;=</span> ENOUGH)]</span>
+<span id="cb29-30"><a href="#cb29-30" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> top, near <span class="kw">in</span> ((<span class="dv">5</span>, <span class="va">None</span>), (<span class="dv">1</span>, odo)):</span>
+<span id="cb29-31"><a href="#cb29-31" aria-hidden="true" tabindex="-1"></a>            _, _, ok, m, <span class="op">*</span>_ <span class="op">=</span> recognise(</span>
+<span id="cb29-32"><a href="#cb29-32" aria-hidden="true" tabindex="-1"></a>                s, images, words, idf, rng, top, near)</span>
+<span id="cb29-33"><a href="#cb29-33" aria-hidden="true" tabindex="-1"></a>            pick.append((ok, m <span class="op">&gt;=</span> ENOUGH))</span>
+<span id="cb29-34"><a href="#cb29-34" aria-hidden="true" tabindex="-1"></a>        _, p, r <span class="op">=</span> precision_recall(score, right, there.<span class="bu">sum</span>())</span>
+<span id="cb29-35"><a href="#cb29-35" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"  </span><span class="sc">{</span>name<span class="sc">:20}{</span>r[p <span class="op">==</span> <span class="dv">1</span>]<span class="sc">.</span><span class="bu">max</span>(initial<span class="op">=</span><span class="dv">0</span>)<span class="sc">:7.2f}</span><span class="ss">"</span>, <span class="op">*</span>(</span>
+<span id="cb29-36"><a href="#cb29-36" aria-hidden="true" tabindex="-1"></a>            <span class="ss">f"</span><span class="sc">{</span><span class="ss">f'</span><span class="sc">{</span>(ok <span class="op">&amp;</span> y)<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">/</span><span class="sc">{</span>(<span class="op">~</span>ok <span class="op">&amp;</span> y)<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">'</span><span class="sc">:&gt;8}</span><span class="ss">"</span></span>
+<span id="cb29-37"><a href="#cb29-37" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> ok, y <span class="kw">in</span> pick))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/15-loop-closure/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/15-loop-closure/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>the index reads 2.0% of all entries
+best threshold of one street, 0.29 to 0.35, used in the next: false loops in 9 of 20
+39 to find: right/false  best   score  in a row  geometry  5 tried  odometry
+  ordinary               1.00     34/0     32/0     39/0     39/0     39/0
+  same parts             0.10    27/54    15/41     28/0     39/0     38/0
+  same houses            0.00    21/70     6/56    22/76    17/81     39/0</code></pre>
+</div>
+<p>The threshold fails in 9 of 20 streets. About half is what you should expect. It lies at the highest wrong score of one street, and in a second street of the same kind the highest wrong score is higher in one case of two. So “precision 1” described the street where the threshold was chosen, and nothing else.</p>
+<p>The highest threshold of all 21 streets does better. The table uses it. In a new ordinary street it makes no false loop and loses 5 of 39. But it fails as soon as the street is of another kind. In the column “best” the threshold may even look at the answers, and still the recall without a false loop is 0.10 with the same parts and 0.00 with the same houses. No threshold separates scores that overlap.</p>
+</section>
+<section id="sec-place-write-mature" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-place-write-mature">Step 7: what a mature system does</h3>
+<p>Choose the threshold on data that you do not report, and use many places for it. DBoW2 was tuned on separate data for this reason <span class="citation" data-cites="galvezlopez2012dbow"><a href="../../references.html#ref-galvezlopez2012dbow" role="doc-biblioref">[79]</a>, pdf pp.&nbsp;2 to 7</span>. Then do not trust the score alone. Predict what each of the last four columns repairs.</p>
+<div class="no-row-height column-margin column-container"></div><ul>
+<li>three in a row removes single accidents. It does little here, because the repeated houses come in the same order. It also loses true loops when the best match jumps between a place and its copy</li>
+<li>geometry removes all false loops with the same parts. Over ten such streets no wrong best match had more than 3 agreeing matches, and no true one fewer than 9. A threshold is safe when nothing lies near it</li>
+<li>geometry alone also lost 11 true loops, because the wrong house had the best score and was then rejected. Try the best five candidates and keep the one with the most agreement. That finds all 39. It costs five times the matching</li>
+</ul>
+<p>The same houses defeat all of this, since the images are the same. What is missing is where you are. Odometry with an error of 12 m after the first lap (one sigma) is enough here: search only within three sigma, 36 m, and the copy 300 m away is never looked at. This has two limits, and we ran both. With copies every 30 m, and odometry that is 8 m off, 19 false loops came back next to 20 true ones. With odometry that is 60 m off, five times its stated error, no true loop was found in ten streets. The gate is only as good as the covariance you give it. <a href="../14-robust-backends/index.html#sec-robust-write" class="quarto-xref"><span>Section 14.10</span></a> shows what the back end can do about the false loops that still pass, and what it cannot.</p>
+</section>
+</section>
+<section id="sec-place-disagree" class="level2" data-number="15.13">
+<h2 data-number="15.13" class="anchored" data-anchor-id="sec-place-disagree"><span class="header-section-number">15.13</span> When your numbers disagree</h2>
 <p>Most failures in this lab looked like broken code and were a number used out of its context. The test that separated the causes was the same each time: list the cases the check counted against, with the quantity the label rests on (the ground-truth distance, the inlier depth, the score of unrelated pairs) next to each, and read the list before changing anything. The entries are from <code>ledger.md</code>.</p>
 <p>A detector’s precision falls far below the paper’s at the paper’s threshold. Measure the score on pairs that are certainly unrelated, say more than 50 m apart, and compare its distribution with the threshold. Here the normalised score of such pairs had median 0.68 against <span class="math inline">\(\alpha = 0.3\)</span>, so the threshold rejected nothing. A threshold is a point on a scale that the vocabulary, the feature count and the frame rate set; move it by measuring that scale on held-out data, never by copying it.</p>
 <p>Two implementations of one check disagree on a share of cases. List the disagreements and look at which way each goes. All of V1’s went one way, OpenCV accepting pairs that are not revisits. Before blaming either side, change one factor at a time on identical inputs: here the matches and the missing cheirality check explained most of what first looked like the solver.</p>
@@ -1482,14 +1959,14 @@ Table&nbsp;15.3: Checks of the chapter 15 lab, outcomes of the full run.
 <p>A hand value disagrees in the fourth decimal. Recompute it without intermediate rounding before suspecting the code; H2’s value had been rounded twice.</p>
 <p>A direction comes out with the wrong sign. Rotate real data by a known angle and see what comes back. The Scan Context shift is the column offset at which the candidate matches the query, and the yaw that maps the candidate into the query is its negative; the 36° test fixed the sign before the first run, and the merge, which queries with the newer scan, needed it negated once more.</p>
 </section>
-<section id="sec-place-stops" class="level2 page-columns page-full" data-number="15.13">
-<h2 data-number="15.13" class="anchored" data-anchor-id="sec-place-stops"><span class="header-section-number">15.13</span> Where this stops</h2>
+<section id="sec-place-stops" class="level2 page-columns page-full" data-number="15.14">
+<h2 data-number="15.14" class="anchored" data-anchor-id="sec-place-stops"><span class="header-section-number">15.14</span> Where this stops</h2>
 <p>The first assumption to break is that one similarity threshold holds everywhere: on KITTI 00 the score of unrelated images and the score of true revisits overlap at every threshold the papers give, and a single straight road fooled Scan Context with a group of mutually consistent loops. In the merge, chapter 14’s GNC removed that group after the detector; for images a geometric test did the filtering, and it needs the changes of <a href="#sec-place-gv" class="quarto-xref"><span>Section 15.4</span></a>. The wrong place M2r accepted between the sessions was not put to either. <a href="../14-robust-backends/index.html" class="quarto-xref"><span>Chapter 14</span></a> measured how far such tests go when the false loops agree with each other. The second assumption is a fixed scene: every map here was built and queried within one day’s drive, and the seasonal and lighting changes that learned descriptors are trained for are not on this data. The closest source read for this chapter is Gálvez-López and Tardós’s DBoW2 paper <span class="citation" data-cites="galvezlopez2012dbow"><a href="../../references.html#ref-galvezlopez2012dbow" role="doc-biblioref">[79]</a>, pdf pp.&nbsp;2 to 7</span>, which builds the vocabulary, the normalised score, islands and temporal consistency, and tunes them on separate data. This chapter rebuilds the same pipeline with a small vocabulary and measures on KITTI 00, against labels from ground-truth positions, that its threshold and its 12-inlier rule do not transfer, and then runs Scan Context, relocalisation and a two-session merge against the same labels.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-galvezlopez2012dbow" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[79] </div><div class="csl-right-inline">D. Gálvez-López and J. D. Tardós, <span>‘Bags of binary words for fast place recognition in image sequences’</span>, <em>IEEE Transactions on Robotics</em>, vol. 28, no. 5, pp. 1188–1197, 2012, doi: <a href="https://doi.org/10.1109/TRO.2012.2197158">10.1109/TRO.2012.2197158</a>.</div>
 </div></div></section>
-<section id="exercises" class="level2" data-number="15.14">
-<h2 data-number="15.14" class="anchored" data-anchor-id="exercises"><span class="header-section-number">15.14</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="15.15">
+<h2 data-number="15.15" class="anchored" data-anchor-id="exercises"><span class="header-section-number">15.15</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything: with <span class="math inline">\(N_s = 120\)</span> sectors instead of 60, will Scan Context’s recall at 100 % precision on frames 0 to 1699 go up or down? Work out what changes in the shift resolution and in the noise of each column, then change <code>ns</code> and measure</li>
 <li>Replace the 4 m label radius by 8 m. Predict how many of the false acceptances in <a href="#fig-place-pr" class="quarto-xref">Figure&nbsp;<span>15.1</span></a> become true and how the recall at 100 % precision of the images moves, then rerun the labels and the curves</li>

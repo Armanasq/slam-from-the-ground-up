@@ -766,10 +766,11 @@ window.Quarto = {
   <li><a href="#open-vocabulary-maps" id="toc-open-vocabulary-maps" class="nav-link" data-scroll-target="#open-vocabulary-maps"><span class="header-section-number">30.5</span> Open-vocabulary maps</a></li>
   <li><a href="#sec-semantic-questions" id="toc-sec-semantic-questions" class="nav-link" data-scroll-target="#sec-semantic-questions"><span class="header-section-number">30.6</span> Questions to ask of a reported result</a></li>
   <li><a href="#sec-semantic-lab" id="toc-sec-semantic-lab" class="nav-link" data-scroll-target="#sec-semantic-lab"><span class="header-section-number">30.7</span> A semantic voxel map of KITTI 00</a></li>
-  <li><a href="#sec-semantic-disagree" id="toc-sec-semantic-disagree" class="nav-link" data-scroll-target="#sec-semantic-disagree"><span class="header-section-number">30.8</span> When your numbers disagree</a></li>
-  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">30.9</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">30.10</span> Exercises</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">30.11</span> Where this stops</a></li>
+  <li><a href="#sec-semantic-write" id="toc-sec-semantic-write" class="nav-link" data-scroll-target="#sec-semantic-write"><span class="header-section-number">30.8</span> Write it yourself</a></li>
+  <li><a href="#sec-semantic-disagree" id="toc-sec-semantic-disagree" class="nav-link" data-scroll-target="#sec-semantic-disagree"><span class="header-section-number">30.9</span> When your numbers disagree</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">30.10</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">30.11</span> Exercises</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">30.12</span> Where this stops</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/30-semantic-maps/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/30-semantic-maps/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -956,9 +957,7 @@ h_{t+1,i} = h_{t,i} + \sum_{z \in Z_{t+1}} l_i(z).
 </div></div><p>Is the reference independent of the system? Kimera’s semantic evaluation uses a simulator’s ground-truth 2D segmentation as input, “to avoid biasing the results towards a particular 2D semantic segmentation method” <span class="citation" data-cites="rosinol2020kimera"><a href="../../references.html#ref-rosinol2020kimera" role="doc-biblioref">[171]</a>, pdf p.&nbsp;6</span>. Its accuracy above 94 % therefore measures the 3D fusion alone and says nothing about what a real network would give. Hydra scores its objects and places against a scene graph built in batch by Kimera from ground-truth poses <span class="citation" data-cites="hughes2022hydra"><a href="../../references.html#ref-hughes2022hydra" role="doc-biblioref">[108]</a>, pdf p.&nbsp;7</span>: a comparison with another system, not with human labels. Both choices are reasonable and stated in the papers; a reader who quotes the number without them quotes a different claim.</p>
 <p>How is a label error counted? Per-point accuracy is dominated by the most common class. In this chapter’s lab background is 86.77 % of the scored points, so a map that called everything background would score 86.77 % overall. Per-class accuracy, IoU and the number of independent objects behind each class are the numbers to ask for.</p>
 <p>What was tuned, and on which data? Observation models are hand-tuned or learned <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf p.&nbsp;491</span>. Hydra’s object-matching radius differs per scene and was set to roughly the mean trajectory error of each scene <span class="citation" data-cites="hughes2022hydra"><a href="../../references.html#ref-hughes2022hydra" role="doc-biblioref">[108]</a>, pdf p.&nbsp;7</span>. In this chapter the voxel size, the frame stretch and the class mapping were chosen by the course; the stretch was chosen on the SemanticKITTI labels before the network was run, and the class mapping before any score was computed.</p>
-<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[41] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
-</div><div id="ref-hughes2022hydra" class="csl-entry" role="listitem">
+<div class="no-row-height column-margin column-container"><div id="ref-hughes2022hydra" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[108] </div><div class="csl-right-inline">N. Hughes, Y. Chang, and L. Carlone, <span>‘Hydra: A real-time spatial perception system for <span>3D</span> scene graph construction and optimization’</span>, in <em>Robotics: Science and systems (RSS)</em>, 2022. Available: <a href="https://arxiv.org/abs/2201.13360">https://arxiv.org/abs/2201.13360</a></div>
 </div></div><p>Did the views differ? Fusion helps only when views give different errors. SemanticFusion’s gain on NYUv2 was about half its gain on a dataset recorded to cover a room from many directions, which the authors put down to the mostly rotational camera paths of NYUv2 <span class="citation" data-cites="mccormac2017semanticfusion"><a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">[139]</a>, pdf p.&nbsp;5</span>. The lab below measures how far this holds on a car driving down a street.</p>
 </section>
@@ -1192,57 +1191,57 @@ Table&nbsp;30.1: Per-point accuracy (the share of a class’s points given that 
 <tbody>
 <tr class="odd">
 <td>background</td>
-<td style="text-align: right;"><p>16405770</p></td>
-<td style="text-align: right;"><p>97.4</p></td>
-<td style="text-align: right;"><p>98.7</p></td>
-<td style="text-align: right;"><p>99.1</p></td>
-<td style="text-align: right;"><p>99.7</p></td>
-<td style="text-align: right;"><p>99.9</p></td>
+<td style="text-align: right;">16405770</td>
+<td style="text-align: right;">97.4</td>
+<td style="text-align: right;">98.7</td>
+<td style="text-align: right;">99.1</td>
+<td style="text-align: right;">99.7</td>
+<td style="text-align: right;">99.9</td>
 </tr>
 <tr class="even">
 <td>car</td>
-<td style="text-align: right;"><p>2432591</p></td>
-<td style="text-align: right;"><p>91.5</p></td>
-<td style="text-align: right;"><p>92.8</p></td>
-<td style="text-align: right;"><p>92.7</p></td>
-<td style="text-align: right;"><p>98.4</p></td>
-<td style="text-align: right;"><p>99.2</p></td>
+<td style="text-align: right;">2432591</td>
+<td style="text-align: right;">91.5</td>
+<td style="text-align: right;">92.8</td>
+<td style="text-align: right;">92.7</td>
+<td style="text-align: right;">98.4</td>
+<td style="text-align: right;">99.2</td>
 </tr>
 <tr class="odd">
 <td>other-vehicle</td>
-<td style="text-align: right;"><p>9273</p></td>
-<td style="text-align: right;"><p>0.0</p></td>
-<td style="text-align: right;"><p>0.0</p></td>
-<td style="text-align: right;"><p>0.0</p></td>
-<td style="text-align: right;"><p>0.0</p></td>
-<td style="text-align: right;"><p>99.5</p></td>
+<td style="text-align: right;">9273</td>
+<td style="text-align: right;">0.0</td>
+<td style="text-align: right;">0.0</td>
+<td style="text-align: right;">0.0</td>
+<td style="text-align: right;">0.0</td>
+<td style="text-align: right;">99.5</td>
 </tr>
 <tr class="even">
 <td>two-wheeler</td>
-<td style="text-align: right;"><p>47949</p></td>
-<td style="text-align: right;"><p>46.7</p></td>
-<td style="text-align: right;"><p>49.7</p></td>
-<td style="text-align: right;"><p>44.4</p></td>
-<td style="text-align: right;"><p>57.8</p></td>
-<td style="text-align: right;"><p>96.4</p></td>
+<td style="text-align: right;">47949</td>
+<td style="text-align: right;">46.7</td>
+<td style="text-align: right;">49.7</td>
+<td style="text-align: right;">44.4</td>
+<td style="text-align: right;">57.8</td>
+<td style="text-align: right;">96.4</td>
 </tr>
 <tr class="odd">
 <td>person</td>
-<td style="text-align: right;"><p>12168</p></td>
-<td style="text-align: right;"><p>52.0</p></td>
-<td style="text-align: right;"><p>51.7</p></td>
-<td style="text-align: right;"><p>49.4</p></td>
-<td style="text-align: right;"><p>49.6</p></td>
-<td style="text-align: right;"><p>97.7</p></td>
+<td style="text-align: right;">12168</td>
+<td style="text-align: right;">52.0</td>
+<td style="text-align: right;">51.7</td>
+<td style="text-align: right;">49.4</td>
+<td style="text-align: right;">49.6</td>
+<td style="text-align: right;">97.7</td>
 </tr>
 <tr class="even">
 <td>all scored points</td>
 <td style="text-align: right;"></td>
-<td style="text-align: right;"><p>96.40</p></td>
-<td style="text-align: right;"><p>97.77</p></td>
-<td style="text-align: right;"><p>98.03</p></td>
-<td style="text-align: right;"><p>99.34</p></td>
-<td style="text-align: right;"><p>99.76</p></td>
+<td style="text-align: right;">96.40</td>
+<td style="text-align: right;">97.77</td>
+<td style="text-align: right;">98.03</td>
+<td style="text-align: right;">99.34</td>
+<td style="text-align: right;">99.76</td>
 </tr>
 </tbody>
 </table>
@@ -1279,21 +1278,21 @@ Table&nbsp;30.2: The fused map scored twice (added on 22 December 2026, after th
 <tbody>
 <tr class="odd">
 <td>labels that are right (%)</td>
-<td style="text-align: right;"><p>98.03</p></td>
-<td style="text-align: right;"><p>95.5</p></td>
+<td style="text-align: right;">98.03</td>
+<td style="text-align: right;">95.5</td>
 <td style="text-align: right;"></td>
 </tr>
 <tr class="even">
 <td>voxels or points labelled car that are car (%)</td>
-<td style="text-align: right;"><p>93.8</p></td>
-<td style="text-align: right;"><p>69.1</p></td>
-<td style="text-align: right;"><p>84.8</p></td>
+<td style="text-align: right;">93.8</td>
+<td style="text-align: right;">69.1</td>
+<td style="text-align: right;">84.8</td>
 </tr>
 <tr class="odd">
 <td>car found (%)</td>
-<td style="text-align: right;"><p>92.7</p></td>
-<td style="text-align: right;"><p>86.5</p></td>
-<td style="text-align: right;"><p>89.0</p></td>
+<td style="text-align: right;">92.7</td>
+<td style="text-align: right;">86.5</td>
+<td style="text-align: right;">89.0</td>
 </tr>
 </tbody>
 </table>
@@ -1346,27 +1345,27 @@ Table&nbsp;30.3: Stated confidence against the share of right labels, per voxel.
 <tbody>
 <tr class="odd">
 <td>90 to 99 %</td>
-<td style="text-align: right;"><p>38322</p></td>
-<td style="text-align: right;"><p>73.8</p></td>
-<td style="text-align: right;"><p>59.9</p></td>
-<td style="text-align: right;"><p>128621</p></td>
-<td style="text-align: right;"><p>91.3</p></td>
+<td style="text-align: right;">38322</td>
+<td style="text-align: right;">73.8</td>
+<td style="text-align: right;">59.9</td>
+<td style="text-align: right;">128621</td>
+<td style="text-align: right;">91.3</td>
 </tr>
 <tr class="even">
 <td>99 to 99.9 %</td>
-<td style="text-align: right;"><p>49557</p></td>
-<td style="text-align: right;"><p>90.7</p></td>
-<td style="text-align: right;"><p>64.3</p></td>
-<td style="text-align: right;"><p>205710</p></td>
-<td style="text-align: right;"><p>99.4</p></td>
+<td style="text-align: right;">49557</td>
+<td style="text-align: right;">90.7</td>
+<td style="text-align: right;">64.3</td>
+<td style="text-align: right;">205710</td>
+<td style="text-align: right;">99.4</td>
 </tr>
 <tr class="odd">
 <td>over 99.9 %</td>
-<td style="text-align: right;"><p>850793</p></td>
-<td style="text-align: right;"><p>98.4</p></td>
-<td style="text-align: right;"><p>98.4</p></td>
-<td style="text-align: right;"><p>542393</p></td>
-<td style="text-align: right;"><p>100.0</p></td>
+<td style="text-align: right;">850793</td>
+<td style="text-align: right;">98.4</td>
+<td style="text-align: right;">98.4</td>
+<td style="text-align: right;">542393</td>
+<td style="text-align: right;">100.0</td>
 </tr>
 </tbody>
 </table>
@@ -1488,31 +1487,31 @@ Table&nbsp;30.4: Car accuracy by depth in camera 2 (post hoc diagnostic). “Fus
 <tbody>
 <tr class="odd">
 <td>0 to 10</td>
-<td style="text-align: right;"><p>55.1</p></td>
-<td style="text-align: right;"><p>93.1</p></td>
-<td style="text-align: right;"><p>93.9</p></td>
-<td style="text-align: right;"><p>1.4</p></td>
+<td style="text-align: right;">55.1</td>
+<td style="text-align: right;">93.1</td>
+<td style="text-align: right;">93.9</td>
+<td style="text-align: right;">1.4</td>
 </tr>
 <tr class="even">
 <td>10 to 20</td>
-<td style="text-align: right;"><p>34.0</p></td>
-<td style="text-align: right;"><p>91.3</p></td>
-<td style="text-align: right;"><p>92.5</p></td>
-<td style="text-align: right;"><p>2.9</p></td>
+<td style="text-align: right;">34.0</td>
+<td style="text-align: right;">91.3</td>
+<td style="text-align: right;">92.5</td>
+<td style="text-align: right;">2.9</td>
 </tr>
 <tr class="odd">
 <td>20 to 30</td>
-<td style="text-align: right;"><p>7.8</p></td>
-<td style="text-align: right;"><p>85.7</p></td>
-<td style="text-align: right;"><p>88.2</p></td>
-<td style="text-align: right;"><p>3.6</p></td>
+<td style="text-align: right;">7.8</td>
+<td style="text-align: right;">85.7</td>
+<td style="text-align: right;">88.2</td>
+<td style="text-align: right;">3.6</td>
 </tr>
 <tr class="even">
 <td>30 to 50</td>
-<td style="text-align: right;"><p>3.1</p></td>
-<td style="text-align: right;"><p>81.5</p></td>
-<td style="text-align: right;"><p>85.1</p></td>
-<td style="text-align: right;"><p>3.7</p></td>
+<td style="text-align: right;">3.1</td>
+<td style="text-align: right;">81.5</td>
+<td style="text-align: right;">85.1</td>
+<td style="text-align: right;">3.7</td>
 </tr>
 </tbody>
 </table>
@@ -1555,8 +1554,490 @@ Figure&nbsp;30.4: One street of the scene graph, seen from above. Blue dots are 
 <p>This is less than a scene graph in Hydra’s sense, and the differences matter. The places here are points on the path, not a sparsified Voronoi graph of free space; there is no room layer, because a street has none; the object layer holds one class; and the graph is built once from a finished map with ground-truth poses, so nothing in it has been corrected after a loop closure. A cluster-size threshold would remove most spurious objects, but the value would be tuned on this stretch with these labels, which is the practice <a href="#sec-semantic-questions" class="quarto-xref"><span>Section 30.6</span></a> warns about.</p>
 </section>
 </section>
-<section id="sec-semantic-disagree" class="level2" data-number="30.8">
-<h2 data-number="30.8" class="anchored" data-anchor-id="sec-semantic-disagree"><span class="header-section-number">30.8</span> When your numbers disagree</h2>
+<section id="sec-semantic-write" class="level2 page-columns page-full" data-number="30.8">
+<h2 data-number="30.8" class="anchored" data-anchor-id="sec-semantic-write"><span class="header-section-number">30.8</span> Write it yourself</h2>
+<p>You now write a small object map from an empty file: labels are fused by Bayes’ rule, detections are given to objects, and the result becomes a graph that answers a question. The street, the detector and its errors are simulated, so you know which object each detection came from.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 30 from scratch: fuse labels, decide which detection belongs to</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co">which object, and ask the resulting map. Run it: python scratch.py"""</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.optimize <span class="im">import</span> linear_sum_assignment</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>KINDS <span class="op">=</span> [<span class="st">"car"</span>, <span class="st">"van"</span>, <span class="st">"bicycle"</span>]</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="co"># row: what it is, column: what the network says</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>CONFUSION <span class="op">=</span> np.array([[<span class="fl">0.8</span>, <span class="fl">0.15</span>, <span class="fl">0.05</span>],</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>                      [<span class="fl">0.35</span>, <span class="fl">0.6</span>, <span class="fl">0.05</span>],</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>                      [<span class="fl">0.1</span>, <span class="fl">0.1</span>, <span class="fl">0.8</span>]])</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>LIMIT <span class="op">=</span> <span class="op">-</span><span class="dv">2</span> <span class="op">*</span> np.log(<span class="fl">0.01</span>)  <span class="co"># chi-square, 2 degrees of freedom, 1 percent</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-from-labels-to-a-belief" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-from-labels-to-a-belief">Step 1: from labels to a belief</h3>
+<p>Write <code>fuse(labels, M)</code>, <a href="#eq-bayes-voxel" class="quarto-xref">Equation&nbsp;<span>30.3</span></a> with a flat prior. <code>M[m, y]</code> is the chance that the network says <code>y</code> when the class is <code>m</code>. The result is one probability per class. The first test is the count of <a href="#sec-semantic-by-hand" class="quarto-xref"><span>Section 30.7.4</span></a>, two votes against one:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_fusion_by_hand():</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># five classes, right with 0.9: two votes against one</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    M <span class="op">=</span> np.full((<span class="dv">5</span>, <span class="dv">5</span>), <span class="fl">0.025</span>) <span class="op">+</span> <span class="fl">0.875</span> <span class="op">*</span> np.eye(<span class="dv">5</span>)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> fuse([<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>], M)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(p, np.array([<span class="dv">1296</span>, <span class="dv">36</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>]) <span class="op">/</span> <span class="dv">1335</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>That matrix is symmetric, so the test cannot see a swapped row and column. The second one uses three real classes, and asks a crowd: among all objects that got these three labels, what share is of each class? The option <code>repeat</code> belongs to step 4; leave it at zero for now.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_fusion_against_counting():</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># among many objects with the same labels, how many are of each kind?</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    kinds <span class="op">=</span> rng.integers(<span class="dv">0</span>, <span class="dv">3</span>, <span class="dv">60000</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    runs <span class="op">=</span> np.array([say(k, <span class="dv">3</span>, rng, repeat<span class="op">=</span><span class="fl">0.5</span>) <span class="cf">for</span> k <span class="kw">in</span> kinds])</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> labels <span class="kw">in</span> ([<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>], [<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">0</span>], [<span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">0</span>]):</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>        k <span class="op">=</span> kinds[(runs <span class="op">==</span> labels).<span class="bu">all</span>(<span class="dv">1</span>)]</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>        share <span class="op">=</span> np.bincount(k, minlength<span class="op">=</span><span class="dv">3</span>) <span class="op">/</span> <span class="bu">len</span>(k)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> fuse(labels, CONFUSION, repeat<span class="op">=</span><span class="fl">0.5</span>)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(p, share, atol<span class="op">=</span><span class="dv">4</span> <span class="op">*</span> <span class="fl">0.5</span> <span class="op">/</span> <span class="bu">len</span>(k) <span class="op">**</span> <span class="fl">0.5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> normalise(L):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Log-probabilities up to a constant (..., K) to probabilities."""</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> np.exp(L <span class="op">-</span> L.<span class="bu">max</span>(<span class="op">-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>))</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> p <span class="op">/</span> p.<span class="bu">sum</span>(<span class="op">-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> evidence(label, last, M, repeat<span class="op">=</span><span class="fl">0.0</span>):</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""log p(label | class, last label), a vector over the classes. With</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co">    chance repeat the network says again what it said last."""</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> last <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.log(M[:, label])</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.log(repeat <span class="op">*</span> (label <span class="op">==</span> last) <span class="op">+</span> (<span class="dv">1</span> <span class="op">-</span> repeat) <span class="op">*</span> M[:, label])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fuse(labels, M, repeat<span class="op">=</span><span class="fl">0.0</span>):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Class probabilities after a sequence of labels, flat prior."""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    before <span class="op">=</span> [<span class="va">None</span>, <span class="op">*</span>labels[:<span class="op">-</span><span class="dv">1</span>]]</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> normalise(<span class="bu">sum</span>(evidence(y, b, M, repeat)</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>                         <span class="cf">for</span> y, b <span class="kw">in</span> <span class="bu">zip</span>(labels, before)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> say(kind, n, rng, repeat<span class="op">=</span><span class="fl">0.0</span>, last<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""n labels that the network gives to an object of this kind."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> []</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(n):</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> last <span class="kw">is</span> <span class="va">None</span> <span class="kw">or</span> rng.random() <span class="op">&gt;</span> repeat:</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>            last <span class="op">=</span> rng.choice(<span class="bu">len</span>(KINDS), p<span class="op">=</span>CONFUSION[kind])</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>        out.append(<span class="bu">int</span>(last))</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> out</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Sum logarithms and subtract the largest before <code>exp</code>. A product of twenty small numbers is still harmless; a voxel seen for minutes is not.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-which-detection-is-which-object" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-which-detection-is-which-object">Step 2: which detection is which object?</h3>
+<p>The camera knows the direction of an object better than its depth, so each detection has a covariance stretched along the line of sight. The distance to an object is therefore the squared Mahalanobis distance, with the covariances of both. Collect these distances in a matrix <code>D</code>, objects by detections, and write <code>pair(D)</code>: each object gets at most one detection, the total is as small as possible, and leaving a pair out costs the gate. scipy has the Hungarian method. The test compares it with all permutations:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_pairs_against_all_permutations():</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> itertools <span class="im">import</span> permutations</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">50</span>):</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>        D <span class="op">=</span> rng.uniform(<span class="dv">0</span>, <span class="dv">15</span>, (<span class="dv">4</span>, <span class="dv">4</span>))</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>        best <span class="op">=</span> <span class="bu">min</span>(<span class="bu">sum</span>(<span class="bu">min</span>(D[i, j], LIMIT) <span class="cf">for</span> i, j <span class="kw">in</span> <span class="bu">enumerate</span>(p))</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>                   <span class="cf">for</span> p <span class="kw">in</span> permutations(<span class="bu">range</span>(<span class="dv">4</span>)))</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>        got <span class="op">=</span> pair(D)</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>        ours <span class="op">=</span> <span class="bu">sum</span>(D[i, j] <span class="cf">for</span> i, j <span class="kw">in</span> got) <span class="op">+</span> LIMIT <span class="op">*</span> (<span class="dv">4</span> <span class="op">-</span> <span class="bu">len</span>(got))</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>        np.testing.assert_allclose(ours, best)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>A detection that belongs to an object is then merged into it, and the merged position must be the least-squares one:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_noise_by_hand():</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># seen from the left, the depth is along x</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> noise(np.array([<span class="fl">5.0</span>, <span class="dv">1</span>]), np.array([<span class="fl">2.0</span>, <span class="dv">1</span>]))</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(R, [[<span class="fl">0.25</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="fl">0.01</span>]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_merge_against_least_squares():</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    Z <span class="op">=</span> rng.normal([<span class="dv">4</span>, <span class="dv">3</span>], <span class="fl">0.3</span>, (<span class="dv">5</span>, <span class="dv">2</span>))</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> np.array([noise(z, np.array([k, <span class="dv">0</span>])) <span class="cf">for</span> k, z <span class="kw">in</span> <span class="bu">enumerate</span>(Z)])</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    o <span class="op">=</span> {<span class="st">"x"</span>: Z[<span class="dv">0</span>], <span class="st">"P"</span>: R[<span class="dv">0</span>], <span class="st">"log"</span>: <span class="dv">0</span>, <span class="st">"frames"</span>: {<span class="dv">0</span>}}</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">5</span>):</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>        merge(o, Z[k], R[k], <span class="dv">0</span>, {k})</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> np.linalg.inv(R)</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> np.linalg.inv(W.<span class="bu">sum</span>(<span class="dv">0</span>))</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(o[<span class="st">"P"</span>], P)</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(o[<span class="st">"x"</span>], P <span class="op">@</span> np.einsum(<span class="st">"nij,nj-&gt;i"</span>, W, Z))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> distance(d, S):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Squared Mahalanobis distance of a difference d with covariance S."""</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> d <span class="op">@</span> np.linalg.solve(S, d)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> noise(z, eye):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Covariance (2, 2) of a position measured from eye: the depth, along</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the line of sight, is worse than the direction."""</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> (z <span class="op">-</span> eye) <span class="op">/</span> np.linalg.norm(z <span class="op">-</span> eye)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">0.5</span><span class="op">**</span><span class="dv">2</span> <span class="op">*</span> np.outer(u, u) <span class="op">+</span> <span class="fl">0.1</span><span class="op">**</span><span class="dv">2</span> <span class="op">*</span> (np.eye(<span class="dv">2</span>) <span class="op">-</span> np.outer(u, u))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pair(D, exclusive<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Which detection (column) goes to which object (row), from squared</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Mahalanobis distances. Returns (object, detection) pairs."""</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> exclusive:</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>        <span class="co"># leaving a pair out costs LIMIT, so a bad pair is never forced</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>        i, j <span class="op">=</span> linear_sum_assignment(np.minimum(D, LIMIT))</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>        i, j <span class="op">=</span> D.argmin(<span class="dv">0</span>), np.arange(D.shape[<span class="dv">1</span>])</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [(a, b) <span class="cf">for</span> a, b <span class="kw">in</span> <span class="bu">zip</span>(i, j) <span class="cf">if</span> D[a, b] <span class="op">&lt;</span> LIMIT]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> merge(o, x, P, log, frames):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Fold another estimate of the same object into o."""</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    K <span class="op">=</span> o[<span class="st">"P"</span>] <span class="op">@</span> np.linalg.inv(o[<span class="st">"P"</span>] <span class="op">+</span> P)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    o[<span class="st">"x"</span>] <span class="op">=</span> o[<span class="st">"x"</span>] <span class="op">+</span> K <span class="op">@</span> (x <span class="op">-</span> o[<span class="st">"x"</span>])</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    o[<span class="st">"P"</span>] <span class="op">=</span> o[<span class="st">"P"</span>] <span class="op">-</span> K <span class="op">@</span> o[<span class="st">"P"</span>]</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    o[<span class="st">"log"</span>] <span class="op">=</span> o[<span class="st">"log"</span>] <span class="op">+</span> log</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    o[<span class="st">"frames"</span>] <span class="op">=</span> o[<span class="st">"frames"</span>] <span class="op">|</span> frames</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> observe(objects, Z, labels, eye, frame, exclusive<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Put one frame of detections Z (n, 2) into the list of objects."""</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> [noise(z, eye) <span class="cf">for</span> z <span class="kw">in</span> Z]</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    pairs <span class="op">=</span> []</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> objects <span class="kw">and</span> <span class="bu">len</span>(Z):</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>        D <span class="op">=</span> np.array([[distance(z <span class="op">-</span> o[<span class="st">"x"</span>], o[<span class="st">"P"</span>] <span class="op">+</span> r)</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>                       <span class="cf">for</span> z, r <span class="kw">in</span> <span class="bu">zip</span>(Z, R)] <span class="cf">for</span> o <span class="kw">in</span> objects])</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>        pairs <span class="op">=</span> pair(D, exclusive)</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, j <span class="kw">in</span> pairs:</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>        merge(objects[i], Z[j], R[j], np.log(CONFUSION[:, labels[j]]),</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>              {frame})</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">set</span>(<span class="bu">range</span>(<span class="bu">len</span>(Z))) <span class="op">-</span> {j <span class="cf">for</span> _, j <span class="kw">in</span> pairs}:</span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>        objects.append({<span class="st">"x"</span>: Z[j], <span class="st">"P"</span>: R[j], <span class="st">"frames"</span>: {frame},</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>                        <span class="st">"log"</span>: np.log(CONFUSION[:, labels[j]])})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>np.minimum(D, LIMIT)</code> is the line to get right. With the plain <code>D</code>, and distances 1 and 20 for one object, 8 and 200 for the other, the smallest total takes the 20 and the 8, and the good pair with distance 1 is lost. Removing bad pairs afterwards comes too late.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-ask-the-map" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-ask-the-map">Step 3: ask the map</h3>
+<p>A scene graph is a list of node kinds and a set of links. Places on the path are linked in driving order and each object hangs on its nearest place. Write <code>find(graph, start, wanted)</code>, which walks outward one link at a time and returns the nearest nodes of a kind:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_find_by_hand():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    places <span class="op">=</span> np.array([[<span class="dv">0</span>, <span class="dv">0</span>], [<span class="dv">5</span>, <span class="dv">0</span>], [<span class="dv">10</span>, <span class="dv">0</span>]])</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    objects <span class="op">=</span> [{<span class="st">"x"</span>: np.array(x), <span class="st">"log"</span>: np.eye(<span class="dv">3</span>)[k]}</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>               <span class="cf">for</span> x, k <span class="kw">in</span> (([<span class="dv">4</span>, <span class="dv">3</span>], <span class="dv">0</span>), ([<span class="dv">9</span>, <span class="dv">3</span>], <span class="dv">2</span>), ([<span class="dv">11</span>, <span class="dv">3</span>], <span class="dv">2</span>))]</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    graph <span class="op">=</span> scene_graph(places, objects)</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> graph[<span class="dv">1</span>][<span class="dv">1</span>] <span class="op">==</span> {<span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">3</span>}</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> find(graph, <span class="dv">0</span>, <span class="st">"bicycle"</span>) <span class="op">==</span> ([<span class="dv">4</span>, <span class="dv">5</span>], <span class="dv">3</span>)</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> find(graph, <span class="dv">0</span>, <span class="st">"van"</span>) <span class="op">==</span> ([], <span class="va">None</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scene_graph(places, objects):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Nodes 0, 1, ... are the places in driving order, the rest objects.</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Each object hangs on its nearest place. Returns kinds and links."""</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    kinds <span class="op">=</span> [<span class="st">"place"</span>] <span class="op">*</span> <span class="bu">len</span>(places)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    links <span class="op">=</span> {i: {i <span class="op">-</span> <span class="dv">1</span>, i <span class="op">+</span> <span class="dv">1</span>} <span class="op">&amp;</span> <span class="bu">set</span>(<span class="bu">range</span>(<span class="bu">len</span>(places)))</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>             <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(places))}</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> o <span class="kw">in</span> objects:</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>        near <span class="op">=</span> <span class="bu">int</span>(np.linalg.norm(places <span class="op">-</span> o[<span class="st">"x"</span>], axis<span class="op">=</span><span class="dv">1</span>).argmin())</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>        links[<span class="bu">len</span>(kinds)] <span class="op">=</span> {near}</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>        links[near].add(<span class="bu">len</span>(kinds))</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>        kinds.append(KINDS[o[<span class="st">"log"</span>].argmax()])</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> kinds, links</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> find(graph, start, wanted):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The nodes of the wanted kind that are fewest links from start, and</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="co">    how many links away they are."""</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    kinds, links <span class="op">=</span> graph</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    ring, seen, far <span class="op">=</span> {start}, {start}, <span class="dv">0</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> ring:</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>        found <span class="op">=</span> <span class="bu">sorted</span>(i <span class="cf">for</span> i <span class="kw">in</span> ring <span class="cf">if</span> kinds[i] <span class="op">==</span> wanted)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> found:</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> found, far</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>        ring <span class="op">=</span> <span class="bu">set</span>().union(<span class="op">*</span>(links[i] <span class="cf">for</span> i <span class="kw">in</span> ring)) <span class="op">-</span> seen</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>        seen, far <span class="op">=</span> seen <span class="op">|</span> ring, far <span class="op">+</span> <span class="dv">1</span></span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [], <span class="va">None</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-break-it">Step 4: break it</h3>
+<p>The network of the second experiment says the same thing as in the frame before with a chance of 0.8, and otherwise makes a new decision. Guess what a map that knows nothing of this states after 20 labels, and how often it is right. Then guess how many objects a street of 12 things gets, when neighbours stand 1.2 m apart, and when they stand 0.5 m apart, the size of the depth error.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"20 labels per object    stated   right"</span>)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> repeat <span class="kw">in</span> (<span class="dv">0</span>, <span class="fl">0.8</span>):</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>        kinds <span class="op">=</span> rng.integers(<span class="dv">0</span>, <span class="dv">3</span>, <span class="dv">2000</span>)</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>        runs <span class="op">=</span> [say(k, <span class="dv">20</span>, rng, repeat) <span class="cf">for</span> k <span class="kw">in</span> kinds]</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>        <span class="co"># the first 300 objects are known and teach the rate of repeats</span></span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>        rate <span class="op">=</span> repeat_rate(kinds[:<span class="dv">300</span>], runs[:<span class="dv">300</span>])</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"true rate of repeats </span><span class="sc">{</span>repeat<span class="sc">}</span><span class="ss">, estimated </span><span class="sc">{</span>rate<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> name, q <span class="kw">in</span> ((<span class="st">"independent"</span>, <span class="dv">0</span>), (<span class="st">"with repeats"</span>, rate)):</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>            p <span class="op">=</span> np.array([fuse(r, CONFUSION, q) <span class="cf">for</span> r <span class="kw">in</span> runs[<span class="dv">300</span>:]])</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>            right <span class="op">=</span> (p.argmax(<span class="dv">1</span>) <span class="op">==</span> kinds[<span class="dv">300</span>:]).mean()</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="ss">f"  model </span><span class="sc">{</span>name<span class="sc">:12}</span><span class="ss"> </span><span class="sc">{</span>p<span class="sc">.</span><span class="bu">max</span>(<span class="dv">1</span>)<span class="sc">.</span>mean()<span class="sc">:8.3f}</span><span class="ss"> </span><span class="sc">{</span>right<span class="sc">:7.3f}</span><span class="ss">"</span>)</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"20 streets of 12 things     objects  things with their own"</span>)</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> gap <span class="kw">in</span> (<span class="fl">1.2</span>, <span class="fl">0.5</span>):</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> name, exclusive <span class="kw">in</span> ((<span class="st">"nearest"</span>, <span class="va">False</span>), (<span class="st">"one to one"</span>, <span class="va">True</span>)):</span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>            rows <span class="op">=</span> np.zeros((<span class="dv">2</span>, <span class="dv">2</span>), <span class="bu">int</span>)</span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">20</span>):</span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>                X, _, o <span class="op">=</span> drive(np.random.default_rng(seed), gap, exclusive)</span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a>                rows <span class="op">+=</span> [(<span class="bu">len</span>(m), owned(X, m)) <span class="cf">for</span> m <span class="kw">in</span> (o, tidy(o))]</span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> (a, b), more <span class="kw">in</span> <span class="bu">zip</span>(rows, (<span class="st">""</span>, <span class="st">", tidied"</span>)):</span>
+<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a>                <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>gap<span class="sc">}</span><span class="ss"> m, </span><span class="sc">{</span>name <span class="op">+</span> more<span class="sc">:20}</span><span class="ss"> </span><span class="sc">{</span>a<span class="sc">:6}</span><span class="ss"> </span><span class="sc">{</span>b<span class="sc">:9}</span><span class="ss">"</span>)</span>
+<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-25"><a href="#cb23-25" aria-hidden="true" tabindex="-1"></a>    places <span class="op">=</span> np.c_[np.arange(<span class="dv">0</span>, <span class="dv">21</span>, <span class="dv">5</span>), np.zeros(<span class="dv">5</span>)]</span>
+<span id="cb23-26"><a href="#cb23-26" aria-hidden="true" tabindex="-1"></a>    X, kinds, o <span class="op">=</span> drive(np.random.default_rng(<span class="dv">3</span>), <span class="fl">0.5</span>)</span>
+<span id="cb23-27"><a href="#cb23-27" aria-hidden="true" tabindex="-1"></a>    real <span class="op">=</span> [{<span class="st">"x"</span>: x, <span class="st">"log"</span>: np.eye(<span class="dv">3</span>)[k]} <span class="cf">for</span> x, k <span class="kw">in</span> <span class="bu">zip</span>(X, kinds)]</span>
+<span id="cb23-28"><a href="#cb23-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, m <span class="kw">in</span> ((<span class="st">"truth"</span>, real), (<span class="st">"map"</span>, o), (<span class="st">"tidied"</span>, tidy(o))):</span>
+<span id="cb23-29"><a href="#cb23-29" aria-hidden="true" tabindex="-1"></a>        graph <span class="op">=</span> scene_graph(places, m)</span>
+<span id="cb23-30"><a href="#cb23-30" aria-hidden="true" tabindex="-1"></a>        found, far <span class="op">=</span> find(graph, <span class="dv">0</span>, <span class="st">"bicycle"</span>)</span>
+<span id="cb23-31"><a href="#cb23-31" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:7}</span><span class="ss"> nearest bicycles: </span><span class="sc">{</span><span class="bu">len</span>(found)<span class="sc">}</span><span class="ss">, </span><span class="sc">{</span>far<span class="sc">}</span><span class="ss"> links away; "</span></span>
+<span id="cb23-32"><a href="#cb23-32" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"things at place 1: </span><span class="sc">{</span><span class="bu">len</span>(graph[<span class="dv">1</span>][<span class="dv">1</span>]) <span class="op">-</span> <span class="dv">2</span><span class="sc">}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_fusion_by_hand
+ok test_fusion_against_counting
+ok test_pairs_against_all_permutations
+ok test_merge_against_least_squares
+ok test_noise_by_hand
+ok test_find_by_hand
+20 labels per object    stated   right
+true rate of repeats 0, estimated 0.000
+  model independent     0.994   0.993
+  model with repeats    0.994   0.993
+true rate of repeats 0.8, estimated 0.824
+  model independent     0.983   0.840
+  model with repeats    0.835   0.869
+20 streets of 12 things     objects  things with their own
+1.2 m, nearest                 282       236
+1.2 m, nearest, tidied         254       236
+1.2 m, one to one              284       236
+1.2 m, one to one, tidied      255       236
+0.5 m, nearest                 274       196
+0.5 m, nearest, tidied         255       195
+0.5 m, one to one              279       227
+0.5 m, one to one, tidied      267       227
+truth   nearest bicycles: 2, 2 links away; things at place 1: 6
+map     nearest bicycles: 3, 2 links away; things at place 1: 8
+tidied  nearest bicycles: 3, 2 links away; things at place 1: 7</code></pre>
+</div>
+<p>With independent labels, stated and true agree. With repeats the map states 98 % and is right in 84 %. Nothing in the map shows it, because the sum counts twenty looks as twenty opinions. This is <a href="#tbl-semantic-calibration" class="quarto-xref">Table&nbsp;<span>30.3</span></a> with the cause known.</p>
+<p>The table of streets has 240 things. When each detection simply takes its nearest object, neighbours at 0.5 m are fused: 44 things have no object of their own. The opposite error is in every row, more objects than things. A detection of a known object fails a 1 % gate once in a hundred times and starts a second object. The questions inherit both. In the last street the truth has 6 things at place 1 and two nearest bicycles, and the map says 8 and three.</p>
+</section>
+<section id="step-5-what-a-mature-system-does" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="step-5-what-a-mature-system-does">Step 5: what a mature system does</h3>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> repeat_rate(kinds, runs):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The chance of a repeat, from label sequences of known objects: the</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="co">    share of equal neighbours, less what equals by accident."""</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    same <span class="op">=</span> np.mean([np.mean(np.diff(r) <span class="op">==</span> <span class="dv">0</span>) <span class="cf">for</span> r <span class="kw">in</span> runs])</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    luck <span class="op">=</span> np.mean((CONFUSION[kinds] <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>))</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">max</span>(<span class="fl">0.0</span>, (same <span class="op">-</span> luck) <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> luck))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tidy(objects, fewest<span class="op">=</span><span class="dv">3</span>):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Join objects that lie on each other and were never seen in the</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co">    same frame, then drop those seen in fewer than `fewest` frames."""</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> []</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> o <span class="kw">in</span> <span class="bu">sorted</span>(objects, key<span class="op">=</span><span class="kw">lambda</span> o: <span class="op">-</span><span class="bu">len</span>(o[<span class="st">"frames"</span>])):</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> a <span class="kw">in</span> out:</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> (distance(o[<span class="st">"x"</span>] <span class="op">-</span> a[<span class="st">"x"</span>], o[<span class="st">"P"</span>] <span class="op">+</span> a[<span class="st">"P"</span>]) <span class="op">&lt;</span> LIMIT</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>                    <span class="kw">and</span> <span class="kw">not</span> o[<span class="st">"frames"</span>] <span class="op">&amp;</span> a[<span class="st">"frames"</span>]):</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>                merge(a, o[<span class="st">"x"</span>], o[<span class="st">"P"</span>], o[<span class="st">"log"</span>], o[<span class="st">"frames"</span>])</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>                <span class="cf">break</span></span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>            out.append(<span class="bu">dict</span>(o))</span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [o <span class="cf">for</span> o <span class="kw">in</span> out <span class="cf">if</span> <span class="bu">len</span>(o[<span class="st">"frames"</span>]) <span class="op">&gt;=</span> fewest]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> street(rng, gap, n<span class="op">=</span><span class="dv">12</span>):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Parked things on both sides of the x axis, in groups of three with</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="co">    gap metres between neighbours: positions and kinds."""</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> <span class="dv">3</span> <span class="op">+</span> <span class="dv">10</span> <span class="op">*</span> (np.arange(n) <span class="op">//</span> <span class="dv">6</span>) <span class="op">+</span> gap <span class="op">*</span> (np.arange(n) <span class="op">%</span> <span class="dv">3</span>)</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> np.where(np.arange(n) <span class="op">%</span> <span class="dv">6</span> <span class="op">&lt;</span> <span class="dv">3</span>, <span class="fl">4.0</span>, <span class="op">-</span><span class="fl">4.0</span>)</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.c_[x, y], rng.integers(<span class="dv">0</span>, <span class="dv">3</span>, n)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> drive(rng, gap, exclusive<span class="op">=</span><span class="va">True</span>, steps<span class="op">=</span><span class="dv">60</span>):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Drive along the street and map it. Returns truth and objects."""</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    X, kinds <span class="op">=</span> street(rng, gap)</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    objects <span class="op">=</span> []</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(steps):</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>        eye <span class="op">=</span> np.array([<span class="fl">0.35</span> <span class="op">*</span> k <span class="op">-</span> <span class="dv">2</span>, <span class="dv">0</span>])</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>        ahead <span class="op">=</span> X[:, <span class="dv">0</span>] <span class="op">-</span> eye[<span class="dv">0</span>]</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>        ids <span class="op">=</span> np.flatnonzero((ahead <span class="op">&gt;</span> <span class="fl">0.5</span>) <span class="op">&amp;</span> (ahead <span class="op">&lt;</span> <span class="dv">9</span>)</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>                             <span class="op">&amp;</span> (rng.random(<span class="bu">len</span>(X)) <span class="op">&lt;</span> <span class="fl">0.9</span>))</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>        Z <span class="op">=</span> np.array([X[i] <span class="op">+</span> np.linalg.cholesky(noise(X[i], eye))</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>                      <span class="op">@</span> rng.normal(size<span class="op">=</span><span class="dv">2</span>) <span class="cf">for</span> i <span class="kw">in</span> ids])</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>        labels <span class="op">=</span> [say(kinds[i], <span class="dv">1</span>, rng)[<span class="dv">0</span>] <span class="cf">for</span> i <span class="kw">in</span> ids]</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>        observe(objects, Z, labels, eye, k, exclusive)</span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X, kinds, objects</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-semantic-maps/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/30-semantic-maps/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> owned(X, objects):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""How many of the true positions X have an object of their own within</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="co">    0.2 m."""</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> np.array([[np.linalg.norm(x <span class="op">-</span> o[<span class="st">"x"</span>]) <span class="cf">for</span> o <span class="kw">in</span> objects] <span class="cf">for</span> x <span class="kw">in</span> X])</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> np.minimum(D, <span class="fl">0.2</span>)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">int</span>((D[linear_sum_assignment(D)] <span class="op">&lt;</span> <span class="fl">0.2</span>).<span class="bu">sum</span>())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<p>For repeated labels the cause is a wrong likelihood, so the remedy is a better one. <code>evidence</code> uses <span class="math inline">\(p(y_t \mid m, y_{t-1})\)</span>, and the rate of repeats is measured on 300 objects of known class. Stated and true then agree to within 4 points, and the labels improve a little too, since a label that differs from the last one now counts for more. The cost is labelled data from the same network and the same kind of drive. A real network repeats itself more when the views are close, and one rate for all is then too simple. The division by the number of looks in <a href="#sec-semantic-calibration" class="quarto-xref"><span>Section 30.7.8</span></a> needs no such data. We ran it on 2000 of these objects: it stated 64 % where 83 % were right, so it errs on the safe side.</p>
+<p>For merged neighbours the remedy is the one-to-one rule: two detections in one frame are two things. It returns 31 of the 44. For the extra objects, <code>tidy</code> uses the same fact backwards. Two objects at the same place that never appeared in one frame are joined, and what was seen in fewer than three frames is dropped. At 1.2 m it removes 29 of the 44 extra objects; at 0.5 m only 12 of 39.</p>
+<p>The rest is not solved. At the far end of the street the depth error is as large as the gap, a detection goes to the wrong neighbour, and the decision is never taken back. We tried a second gate, which starts no object unless a detection is far from all others. That made it worse, with fewer objects than things. A system that must be right here keeps several assignments alive until the views decide, which is the multi-hypothesis search named above <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf p.&nbsp;486</span>, and pays for it in computing time.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[41] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
+</div></div></section>
+</section>
+<section id="sec-semantic-disagree" class="level2" data-number="30.9">
+<h2 data-number="30.9" class="anchored" data-anchor-id="sec-semantic-disagree"><span class="header-section-number">30.9</span> When your numbers disagree</h2>
 <p>Every check of this chapter passed, so the cases below come from what the work met on the way and from the errors that recur in semantic mapping. A semantic map always returns a label and a confidence; neither says whether the network, the projection, the fusion rule or the reference is to blame. The method is the same as for geometry: write the symptom as a number, list the causes that could produce it, and run the smallest test that separates them.</p>
 <section id="fusion-gains-less-than-its-assumption-promises" class="level3">
 <h3 class="anchored" data-anchor-id="fusion-gains-less-than-its-assumption-promises">Fusion gains less than its assumption promises</h3>
@@ -1583,11 +2064,11 @@ Figure&nbsp;30.4: One street of the scene graph, seen from above. Blue dots are 
 <p>SemanticKITTI stores one 32-bit value per point with the class in the lower 16 bits and the instance in the upper 16 (<code>slamkit.semantic.read_labels</code>). Read as plain integers, every point of a labelled instance, every car among them, gets a class id that does not exist. D1 checks both halves of the layout from outside the code: the file is exactly 4 bytes per Velodyne point, and every class id is one of the 34 the dataset defines. Account for bytes and ids before computing any score from a file format you have not read before.</p>
 </section>
 </section>
-<section id="lab" class="level2" data-number="30.9">
-<h2 data-number="30.9" class="anchored" data-anchor-id="lab"><span class="header-section-number">30.9</span> Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_semantic.py</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/30-semantic-maps/validate.py <span class="at">--smoke</span>  <span class="co"># 40 frames</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/30-semantic-maps/validate.py          <span class="co"># 1000 frames</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="lab" class="level2" data-number="30.10">
+<h2 data-number="30.10" class="anchored" data-anchor-id="lab"><span class="header-section-number">30.10</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_semantic.py</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/30-semantic-maps/validate.py <span class="at">--smoke</span>  <span class="co"># 40 frames</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/30-semantic-maps/validate.py          <span class="co"># 1000 frames</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The first run downloads the network weights (233 MiB) into torch’s cache and SemanticKITTI’s sequence 00 labels into <code>$SLAM_EXTRA</code>, and caches the network’s output per frame there. Checks: all checks pass. Every threshold was written in <code>validate.py</code> before the first run; the diagnostics marked post hoc in the text are values, not checks.</p>
 <table class="caption-top table">
 <colgroup>
@@ -1675,8 +2156,8 @@ Figure&nbsp;30.4: One street of the scene graph, seen from above. Blue dots are 
 <p>The unit tests compare the fusion with a hand calculation and with brute-force Bayes, the count fusion with <code>collections.Counter</code>, the confusion matrix with scikit-learn, the clustering with <code>scipy.ndimage</code>, and the projection with OpenCV’s <code>projectPoints</code>.</p>
 <p>The reader’s lab is <code>exercise.py</code>. Write <code>fuse_logprob</code> (<a href="#eq-fuse-logprob" class="quarto-xref">Equation&nbsp;<span>30.6</span></a>) and <code>fuse_counts</code> (<a href="#eq-fuse-count" class="quarto-xref">Equation&nbsp;<span>30.5</span></a>), then run <code>python chapters/30-semantic-maps/exercise.py</code>. It fuses the first 200 frames of the stretch, which <code>validate.py</code> saved to <code>$SLAM_EXTRA/ch30/exercise.npz</code>, and prints your overall and car accuracies beside the book’s: 96.230 % overall from single views, 97.780 % with counts and 98.165 % with log-probabilities. Agreement means within 0.002 percentage points. <code>--reference</code> runs slamkit’s functions through the same harness and must print “all agree”.</p>
 </section>
-<section id="exercises" class="level2" data-number="30.10">
-<h2 data-number="30.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">30.10</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="30.11">
+<h2 data-number="30.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">30.11</span> Exercises</h2>
 <ol type="1">
 <li>Before running it: fuse with count fusion but break ties toward car instead of background. Which classes move, and in which direction? Then change the tie rule in your <code>fuse_counts</code> and measure</li>
 <li>Weight each observation’s log-probabilities by <span class="math inline">\(1/\text{depth}\)</span> before summing. Predict from <a href="#tbl-range" class="quarto-xref">Table&nbsp;<span>30.4</span></a> whether car accuracy after fusion rises, and by roughly how much, then measure it</li>
@@ -1685,8 +2166,8 @@ Figure&nbsp;30.4: One street of the scene graph, seen from above. Blue dots are 
 <li>Rewrite the mapping so that SemanticKITTI’s bicyclist and motorcyclist count as person. Predict the new two-wheeler and person accuracies before you compute them, and say which mapping a paper should report</li>
 </ol>
 </section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="30.11">
-<h2 data-number="30.11" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">30.11</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="30.12">
+<h2 data-number="30.12" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">30.12</span> Where this stops</h2>
 <p>The assumption that breaks first is the one under <a href="#eq-bayes-voxel" class="quarto-xref">Equation&nbsp;<span>30.3</span></a>: that views are independent given the class. The lab measured roughly half the gain that independence promises, and the hand example of <a href="#sec-semantic-by-hand" class="quarto-xref"><span>Section 30.7.4</span></a> shows how two views a fraction of a second apart vote twice for one error. No later chapter of this course relaxes it; exercise 3 replaces the symmetric likelihood with a measured confusion matrix, which corrects the likelihood but not the correlation, and a model of the correlation would have to know which views share a range, an angle and an occluder. The other assumptions the lab leaves standing are the ground-truth poses, so nothing here is corrected after a loop closure (<a href="../28-maps-for-purpose/index.html#sec-double-wall" class="quarto-xref"><span>Section 28.5</span></a> shows what that costs a map), and a closed set of five classes. The closest source read for this chapter is SemanticFusion, whose recursive update is <a href="#eq-fuse-logprob" class="quarto-xref">Equation&nbsp;<span>30.6</span></a>. It calls the independence assumption naive and answers it with a fully connected CRF over the surfels, weighted by the map geometry <span class="citation" data-cites="mccormac2017semanticfusion"><a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">[139]</a>, pdf p.&nbsp;3</span>, which regularises in space, and reports the gain from fusion on two indoor datasets <span class="citation" data-cites="mccormac2017semanticfusion"><a href="../../references.html#ref-mccormac2017semanticfusion" role="doc-biblioref">[139]</a>, pdf pp.&nbsp;4-5</span>. This chapter measures what the assumption costs across views, against labels with simulated independent errors and the voxel oracle, and separates the errors fusion removes from those it cannot.</p>
 
 

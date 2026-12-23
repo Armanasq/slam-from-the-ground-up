@@ -767,10 +767,11 @@ window.Quarto = {
   <li><a href="#sec-dyn-mot" id="toc-sec-dyn-mot" class="nav-link" data-scroll-target="#sec-dyn-mot"><span class="header-section-number">29.6</span> Tracking the movers instead [P]</a></li>
   <li><a href="#sec-dyn-lifelong" id="toc-sec-dyn-lifelong" class="nav-link" data-scroll-target="#sec-dyn-lifelong"><span class="header-section-number">29.7</span> Lifelong maps: what changed between two visits</a></li>
   <li><a href="#sec-dyn-deformable" id="toc-sec-dyn-deformable" class="nav-link" data-scroll-target="#sec-dyn-deformable"><span class="header-section-number">29.8</span> Deformable scenes [P]</a></li>
-  <li><a href="#sec-dyn-disagree" id="toc-sec-dyn-disagree" class="nav-link" data-scroll-target="#sec-dyn-disagree"><span class="header-section-number">29.9</span> When your numbers disagree</a></li>
-  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">29.10</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">29.11</span> Exercises</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">29.12</span> Where this stops</a></li>
+  <li><a href="#sec-dyn-write" id="toc-sec-dyn-write" class="nav-link" data-scroll-target="#sec-dyn-write"><span class="header-section-number">29.9</span> Write it yourself</a></li>
+  <li><a href="#sec-dyn-disagree" id="toc-sec-dyn-disagree" class="nav-link" data-scroll-target="#sec-dyn-disagree"><span class="header-section-number">29.10</span> When your numbers disagree</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">29.11</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">29.12</span> Exercises</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">29.13</span> Where this stops</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/29-dynamic-lifelong/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/29-dynamic-lifelong/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -812,7 +813,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Status: open failed checks: F2r, A1b, R1b, M1b, P1, X2, R3; findings about a reference: E1, X1; retired by the owner and replaced: D2 by D2r, F2 by F2r. On 20 December 2026 the course owner ruled on the failed checks. D2, a depth statistic with its floor at its bound, was retired; its replacement D2r, a z-buffer depth difference on 40 new frame pairs against a bound derived for each pair, passed. F2, a median that cannot see an episode, was retired; its replacement F2r, the 90th percentile on two runs started one and two frames late, failed, because in those runs the person never won the consensus and there was no episode to see. E1 (TUM’s script and its paper define RPE differently) and X1 (the two recordings’ ground truths are offset by about a degree) are findings about the references. Still open: P1, a recall bound the label cannot reach; X2, differencing that invents change on surfaces; and A1b, R1b, M1b, which say that with three start frames per method the floor on walking_xyz is 176.0 cm against an effect of about 7 cm, so whether either rejection lowers the error cannot be answered with these data (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>). More starts would not settle it: with every person masked out this odometry still errs by 25.4 cm on walking_xyz, so its own drift is larger than what it was built to measure. R3, a score without drift, was registered on 23 December 2026 and failed: masks did not measurably lower the two-frame error where people walk past an almost still camera, and they raised it where people sit still (<a href="#sec-dyn-pairs" class="quarto-xref"><span>Section 29.5.1</span></a>). Each cause was found by a further test and is in <code>ledger.md</code>.</p>
+<p>Status: open failed checks: F2r, A1b, R1b, M1b, P1, X2, R3; findings about a reference: E1, X1; retired by the owner and replaced: D2 by D2r, F2 by F2r. On 20 December 2026 the course owner ruled on the failed checks. D2, a depth statistic with its floor at its bound, was retired; its replacement D2r, a z-buffer depth difference on 40 new frame pairs against a bound derived for each pair, passed. F2, a median that cannot see an episode, was retired; its replacement F2r, the 90th percentile on two runs started one and two frames late, failed, because in those runs the person never won the consensus and there was no episode to see. E1 (TUM’s script and its paper define RPE differently) and X1 (the two recordings’ ground truths are offset by about a degree) are findings about the references. Still open: P1, a recall bound the label cannot reach; X2, differencing that invents change on surfaces; and A1b, R1b, M1b, which say that with three start frames per method the floor on walking_xyz is 176.0 cm against an effect of about 7 cm, so whether either rejection lowers the error cannot be answered with these data (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.10.1</span></a>). More starts would not settle it: with every person masked out this odometry still errs by 25.4 cm on walking_xyz, so its own drift is larger than what it was built to measure. R3, a score without drift, was registered on 23 December 2026 and failed: masks did not measurably lower the two-frame error where people walk past an almost still camera, and they raised it where people sit still (<a href="#sec-dyn-pairs" class="quarto-xref"><span>Section 29.5.1</span></a>). Each cause was found by a further test and is in <code>ledger.md</code>.</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -845,12 +846,6 @@ Table&nbsp;29.1: The four sequences. Frames are colour images paired with a dept
 </figcaption>
 <div aria-describedby="tbl-dyn-seqs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
-<colgroup>
-<col style="width: 20%">
-<col style="width: 26%">
-<col style="width: 26%">
-<col style="width: 26%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>Sequence</th>
@@ -862,26 +857,26 @@ Table&nbsp;29.1: The four sequences. Frames are colour images paired with a dept
 <tbody>
 <tr class="odd">
 <td>sitting_static</td>
-<td style="text-align: right;"><p>680</p></td>
-<td style="text-align: right;"><p>23.7</p></td>
+<td style="text-align: right;">680</td>
+<td style="text-align: right;">23.7</td>
 <td style="text-align: right;">23 / 25</td>
 </tr>
 <tr class="even">
 <td>walking_static</td>
-<td style="text-align: right;"><p>717</p></td>
-<td style="text-align: right;"><p>24.9</p></td>
+<td style="text-align: right;">717</td>
+<td style="text-align: right;">24.9</td>
 <td style="text-align: right;">16 / 45</td>
 </tr>
 <tr class="odd">
 <td>walking_xyz</td>
-<td style="text-align: right;"><p>827</p></td>
-<td style="text-align: right;"><p>28.8</p></td>
+<td style="text-align: right;">827</td>
+<td style="text-align: right;">28.8</td>
 <td style="text-align: right;">16 / 32</td>
 </tr>
 <tr class="even">
 <td>walking_halfsphere</td>
-<td style="text-align: right;"><p>1021</p></td>
-<td style="text-align: right;"><p>35.9</p></td>
+<td style="text-align: right;">1021</td>
+<td style="text-align: right;">35.9</td>
 <td style="text-align: right;">13 / 40</td>
 </tr>
 </tbody>
@@ -1069,21 +1064,21 @@ Table&nbsp;29.2: Recall of the motion-consistency test against frame gap, with t
 <tbody>
 <tr class="odd">
 <td style="text-align: right;">1</td>
-<td style="text-align: right;"><p>0.13</p></td>
-<td style="text-align: right;"><p>3.5</p></td>
-<td style="text-align: right;"><p>3.2</p></td>
+<td style="text-align: right;">0.13</td>
+<td style="text-align: right;">3.5</td>
+<td style="text-align: right;">3.2</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">3</td>
-<td style="text-align: right;"><p>0.40</p></td>
-<td style="text-align: right;"><p>5.3</p></td>
-<td style="text-align: right;"><p>5.6</p></td>
+<td style="text-align: right;">0.40</td>
+<td style="text-align: right;">5.3</td>
+<td style="text-align: right;">5.6</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">10</td>
-<td style="text-align: right;"><p>0.63</p></td>
-<td style="text-align: right;"><p>13.6</p></td>
-<td style="text-align: right;"><p>11.6</p></td>
+<td style="text-align: right;">0.63</td>
+<td style="text-align: right;">13.6</td>
+<td style="text-align: right;">11.6</td>
 </tr>
 </tbody>
 </table>
@@ -1115,7 +1110,7 @@ Table&nbsp;29.2: Recall of the motion-consistency test against frame gap, with t
 <p>The masks remove every keypoint on a person; motion consistency removes only the ones that moved more than about four pixels since the last frame. On walking_xyz, which method should give the lower ATE, and by how much would two runs of the same method have to differ before you stopped trusting the comparison?</p>
 </div>
 </div>
-<p>Before two ATE values are compared, the comparison needs a floor: the difference that run-to-run variation alone produces. The pre-registered floor was twice the range over three RANSAC seeds, and at least 5 mm for the motion capture, whose rod length has a standard deviation of 1.96 mm <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[188]</a>, pdf p.&nbsp;5</span>. The three seeds gave identical trajectories, so that floor was 5 mm everywhere and meant nothing (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>). The floor reported here is the post hoc one: the same run started 0, 1 and 2 frames late.</p>
+<p>Before two ATE values are compared, the comparison needs a floor: the difference that run-to-run variation alone produces. The pre-registered floor was twice the range over three RANSAC seeds, and at least 5 mm for the motion capture, whose rod length has a standard deviation of 1.96 mm <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[188]</a>, pdf p.&nbsp;5</span>. The three seeds gave identical trajectories, so that floor was 5 mm everywhere and meant nothing (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.10.1</span></a>). The floor reported here is the post hoc one: the same run started 0, 1 and 2 frames late.</p>
 <div class="no-row-height column-margin column-container"></div><div id="tbl-dyn-ate" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dyn-ate-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1142,30 +1137,30 @@ Table&nbsp;29.3: ATE RMSE of the three methods (seed runs) and the range over st
 <tbody>
 <tr class="odd">
 <td>sitting_static</td>
-<td style="text-align: right;"><p>1.8</p></td>
-<td style="text-align: right;"><p>1.4</p></td>
-<td style="text-align: right;"><p>2.2</p></td>
+<td style="text-align: right;">1.8</td>
+<td style="text-align: right;">1.4</td>
+<td style="text-align: right;">2.2</td>
 <td style="text-align: right;">0.1 / 0.3 / 0.2</td>
 </tr>
 <tr class="even">
 <td>walking_static</td>
-<td style="text-align: right;"><p>6.6</p></td>
-<td style="text-align: right;"><p>2.6</p></td>
-<td style="text-align: right;"><p>2.5</p></td>
+<td style="text-align: right;">6.6</td>
+<td style="text-align: right;">2.6</td>
+<td style="text-align: right;">2.5</td>
 <td style="text-align: right;">4.5 / 0.0 / 0.2</td>
 </tr>
 <tr class="odd">
 <td>walking_xyz</td>
-<td style="text-align: right;"><p>13.9</p></td>
-<td style="text-align: right;"><p>17.8</p></td>
-<td style="text-align: right;"><p>25.4</p></td>
+<td style="text-align: right;">13.9</td>
+<td style="text-align: right;">17.8</td>
+<td style="text-align: right;">25.4</td>
 <td style="text-align: right;">17.9 / 88.0 / 13.4</td>
 </tr>
 <tr class="even">
 <td>walking_halfsphere</td>
-<td style="text-align: right;"><p>32.5</p></td>
-<td style="text-align: right;"><p>24.3</p></td>
-<td style="text-align: right;"><p>19.9</p></td>
+<td style="text-align: right;">32.5</td>
+<td style="text-align: right;">24.3</td>
+<td style="text-align: right;">19.9</td>
 <td style="text-align: right;">12.3 / 12.4 / 6.6</td>
 </tr>
 </tbody>
@@ -1316,43 +1311,43 @@ Table&nbsp;29.4: Mean translation error over frame pairs 0.17 s apart. Intervals
 <tbody>
 <tr class="odd">
 <td>sitting_static (control)</td>
-<td style="text-align: right;"><p>671</p></td>
-<td style="text-align: right;"><p>46</p></td>
-<td style="text-align: right;"><p>6.3</p></td>
-<td style="text-align: right;"><p>6.5</p></td>
-<td style="text-align: right;"><p>9.0</p></td>
+<td style="text-align: right;">671</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">6.3</td>
+<td style="text-align: right;">6.5</td>
+<td style="text-align: right;">9.0</td>
 <td style="text-align: right;">+2.55 (+1.77 to +3.29)</td>
-<td style="text-align: right;"><p>1.1</p></td>
+<td style="text-align: right;">1.1</td>
 </tr>
 <tr class="even">
 <td>walking_static (tested)</td>
-<td style="text-align: right;"><p>709</p></td>
-<td style="text-align: right;"><p>17</p></td>
-<td style="text-align: right;"><p>12.3</p></td>
-<td style="text-align: right;"><p>12.0</p></td>
-<td style="text-align: right;"><p>10.3</p></td>
+<td style="text-align: right;">709</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">12.3</td>
+<td style="text-align: right;">12.0</td>
+<td style="text-align: right;">10.3</td>
 <td style="text-align: right;">-1.67 (-4.27 to +0.65)</td>
-<td style="text-align: right;"><p>3.5</p></td>
+<td style="text-align: right;">3.5</td>
 </tr>
 <tr class="odd">
 <td>walking_xyz</td>
-<td style="text-align: right;"><p>759</p></td>
-<td style="text-align: right;"><p>14</p></td>
-<td style="text-align: right;"><p>32.9</p></td>
-<td style="text-align: right;"><p>34.0</p></td>
-<td style="text-align: right;"><p>30.0</p></td>
+<td style="text-align: right;">759</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">32.9</td>
+<td style="text-align: right;">34.0</td>
+<td style="text-align: right;">30.0</td>
 <td style="text-align: right;">-4.00 (-6.25 to -1.83)</td>
-<td style="text-align: right;"><p>3.1</p></td>
+<td style="text-align: right;">3.1</td>
 </tr>
 <tr class="even">
 <td>walking_halfsphere</td>
-<td style="text-align: right;"><p>928</p></td>
-<td style="text-align: right;"><p>21</p></td>
-<td style="text-align: right;"><p>30.9</p></td>
-<td style="text-align: right;"><p>32.3</p></td>
-<td style="text-align: right;"><p>36.4</p></td>
+<td style="text-align: right;">928</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">30.9</td>
+<td style="text-align: right;">32.3</td>
+<td style="text-align: right;">36.4</td>
 <td style="text-align: right;">+4.07 (-8.86 to +24.34)</td>
-<td style="text-align: right;"><p>24.5</p></td>
+<td style="text-align: right;">24.5</td>
 </tr>
 </tbody>
 </table>
@@ -1433,8 +1428,520 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 <div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[41] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
 </div></div></section>
-<section id="sec-dyn-disagree" class="level2 page-columns page-full" data-number="29.9">
-<h2 data-number="29.9" class="anchored" data-anchor-id="sec-dyn-disagree"><span class="header-section-number">29.9</span> When your numbers disagree</h2>
+<section id="sec-dyn-write" class="level2" data-number="29.9">
+<h2 data-number="29.9" class="anchored" data-anchor-id="sec-dyn-write"><span class="header-section-number">29.9</span> Write it yourself</h2>
+<p>The chapter uses three tests for things that move: one between two frames, one against a map, and one between two visits. You now write all three from an empty file. The robot lives in a flat room with round objects and has a scanner of 360 beams, so each test is a few lines, and the truth is known for every point.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 29 from scratch: find what moves while tracking, clean a map of</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co">it, and decide what changed between visits. Run it: python scratch.py"""</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>HALF <span class="op">=</span> np.array([<span class="fl">5.0</span>, <span class="fl">4.0</span>])  <span class="co"># half the size of the room, in metres</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>BEAM <span class="op">=</span> np.radians(np.arange(<span class="fl">360.0</span>))  <span class="co"># one beam per degree</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>SIGMA <span class="op">=</span> <span class="fl">0.01</span>  <span class="co"># noise of a range or of a coordinate, in metres</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>LIMIT <span class="op">=</span> <span class="op">-</span><span class="dv">2</span> <span class="op">*</span> np.log(<span class="fl">0.01</span>)  <span class="co"># chi-square, 2 degrees of freedom, 1 percent</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-flag-what-does-not-follow-the-motion" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-flag-what-does-not-follow-the-motion">Step 1: flag what does not follow the motion</h3>
+<p>This is <a href="#eq-dyn-d2" class="quarto-xref">Equation&nbsp;<span>29.2</span></a> for points with coordinates instead of pixels. Both measurements of a point have noise <span class="math inline">\(\sigma\)</span>, so <span class="math inline">\(\Sigma = 2\sigma^2 I\)</span>. Write <code>align(P, Q)</code>, the closed-form motion between two sets <code>(n, 2)</code>, then <code>residual</code>, then <code>track</code>: RANSAC with two points per try and a flag for every pair whose residual exceeds the 1 % limit.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_align_without_noise():</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>).normal(size<span class="op">=</span>(<span class="dv">5</span>, <span class="dv">2</span>))</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    R, t <span class="op">=</span> align(P, P <span class="op">@</span> rot(<span class="fl">2.5</span>).T <span class="op">+</span> [<span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>])</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(R, rot(<span class="fl">2.5</span>), atol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(t, [<span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>], atol<span class="op">=</span><span class="fl">1e-12</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_track_finds_the_movers():</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    P, Q, mover, _, _ <span class="op">=</span> pairs(<span class="fl">0.3</span>, <span class="fl">0.3</span>, np.random.default_rng(<span class="dv">0</span>))</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    flag <span class="op">=</span> track(P, Q, np.random.default_rng(<span class="dv">0</span>))[<span class="dv">2</span>]</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> flag[mover].<span class="bu">all</span>() <span class="kw">and</span> flag[<span class="op">~</span>mover].mean() <span class="op">&lt;</span> <span class="fl">0.05</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The next test asks more. For a point that moved by a step <span class="math inline">\(s\)</span>, the squared residual follows a noncentral chi-square distribution, and scipy knows its tail. So the share of movers you catch can be predicted, and the share of false flags as well:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_flags_against_chi_square():</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> scipy.stats <span class="im">import</span> ncx2</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    step, d2 <span class="op">=</span> <span class="fl">0.05</span>, []</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">300</span>):</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>        P, Q, mover, R, t <span class="op">=</span> pairs(step, <span class="fl">0.5</span>, np.random.default_rng(seed))</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>        d2.append(residual(P, Q, R, t) <span class="op">&gt;</span> LIMIT)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    d2 <span class="op">=</span> np.array(d2)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    power <span class="op">=</span> ncx2.sf(LIMIT, <span class="dv">2</span>, step<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> SIGMA<span class="op">**</span><span class="dv">2</span>))</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(d2[:, mover].mean(), power, atol<span class="op">=</span><span class="fl">0.01</span>)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(d2[:, <span class="op">~</span>mover].mean(), <span class="fl">0.01</span>, atol<span class="op">=</span><span class="fl">0.003</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rot(a):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([[np.cos(a), <span class="op">-</span>np.sin(a)], [np.sin(a), np.cos(a)]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> align(P, Q):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The rotation and translation that take P (n, 2) to Q."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    p, q <span class="op">=</span> P.mean(<span class="dv">0</span>), Q.mean(<span class="dv">0</span>)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> (P <span class="op">-</span> p).T <span class="op">@</span> (Q <span class="op">-</span> q)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> rot(np.arctan2(H[<span class="dv">0</span>, <span class="dv">1</span>] <span class="op">-</span> H[<span class="dv">1</span>, <span class="dv">0</span>], H[<span class="dv">0</span>, <span class="dv">0</span>] <span class="op">+</span> H[<span class="dv">1</span>, <span class="dv">1</span>]))</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R, q <span class="op">-</span> R <span class="op">@</span> p</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> residual(P, Q, R, t, sigma<span class="op">=</span>SIGMA):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Squared Mahalanobis distance of Q to where P should be. Both have</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">    noise, so the variance is twice sigma squared."""</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ((Q <span class="op">-</span> P <span class="op">@</span> R.T <span class="op">-</span> t) <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> sigma<span class="op">**</span><span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> track(P, Q, rng, tries<span class="op">=</span><span class="dv">100</span>):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The motion that most pairs agree with, and which pairs do not."""</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    best <span class="op">=</span> np.zeros(<span class="bu">len</span>(P), <span class="bu">bool</span>)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(tries):</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>        i <span class="op">=</span> rng.choice(<span class="bu">len</span>(P), <span class="dv">2</span>, replace<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> residual(P, Q, <span class="op">*</span>align(P[i], Q[i])) <span class="op">&lt;</span> LIMIT</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> ok.<span class="bu">sum</span>() <span class="op">&gt;</span> best.<span class="bu">sum</span>():</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>            best <span class="op">=</span> ok</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    R, t <span class="op">=</span> align(P[best], Q[best])</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R, t, residual(P, Q, R, t) <span class="op">&gt;</span> LIMIT</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pairs(step, share, rng, n<span class="op">=</span><span class="dv">100</span>):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Points before and after the robot moved, both with noise. The first</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="co">    share of them also moved by step, in metres. Returns the motion too."""</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> rng.uniform(<span class="op">-</span><span class="dv">4</span>, <span class="dv">4</span>, (n, <span class="dv">2</span>))</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    mover <span class="op">=</span> np.arange(n) <span class="op">&lt;</span> share <span class="op">*</span> n</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    R, t <span class="op">=</span> rot(<span class="fl">0.02</span>), np.array([<span class="fl">0.05</span>, <span class="dv">0</span>])</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> (P <span class="op">+</span> mover[:, <span class="va">None</span>] <span class="op">*</span> [step, <span class="dv">0</span>]) <span class="op">@</span> R.T <span class="op">+</span> t</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    noise <span class="op">=</span> rng.normal(<span class="dv">0</span>, SIGMA, (<span class="dv">2</span>, n, <span class="dv">2</span>))</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> P <span class="op">+</span> noise[<span class="dv">0</span>], Q <span class="op">+</span> noise[<span class="dv">1</span>], mover, R, t</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Forgetting that both points are noisy, <span class="math inline">\(\sigma^2\)</span> for <span class="math inline">\(2\sigma^2\)</span>, is the usual bug. Nothing looks wrong: the movers are found, and with them far too many static points. The third test finds it, the second did not.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-a-scanner" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-a-scanner">Step 2: a scanner</h3>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_scan_by_hand():</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    r, met <span class="op">=</span> scan((<span class="dv">1</span>, <span class="dv">0</span>, np.pi <span class="op">/</span> <span class="dv">2</span>), [(<span class="dv">1</span>, <span class="dv">3</span>, <span class="fl">0.5</span>)], rng, sigma<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ahead the object, left and right the walls at x = -5 and x = 5</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(r[[<span class="dv">0</span>, <span class="dv">90</span>, <span class="dv">180</span>, <span class="dv">270</span>]], [<span class="fl">2.5</span>, <span class="dv">6</span>, <span class="dv">4</span>, <span class="dv">4</span>])</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> met[<span class="dv">0</span>] <span class="op">==</span> <span class="dv">0</span> <span class="kw">and</span> met[<span class="dv">90</span>] <span class="op">==</span> <span class="op">-</span><span class="dv">1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scan(pose, discs, rng, sigma<span class="op">=</span>SIGMA):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Ranges (360,) from pose (x, y, heading) in the room with round</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="co">    objects (m, 3) = (x, y, radius), and what each beam met: the number</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="co">    of the object, or -1 for the walls."""</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    o, a <span class="op">=</span> np.array(pose[:<span class="dv">2</span>]), pose[<span class="dv">2</span>] <span class="op">+</span> BEAM</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> np.c_[np.cos(a), np.sin(a)]</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    safe <span class="op">=</span> np.where(np.<span class="bu">abs</span>(D) <span class="op">&lt;</span> <span class="fl">1e-12</span>, <span class="fl">1e-12</span>, D)</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> [((np.sign(safe) <span class="op">*</span> HALF <span class="op">-</span> o) <span class="op">/</span> safe).<span class="bu">min</span>(<span class="dv">1</span>)]</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> x, y, radius <span class="kw">in</span> discs:</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>        c <span class="op">=</span> np.array([x, y]) <span class="op">-</span> o</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>        along <span class="op">=</span> D <span class="op">@</span> c</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>        half <span class="op">=</span> radius<span class="op">**</span><span class="dv">2</span> <span class="op">-</span> (c <span class="op">@</span> c <span class="op">-</span> along<span class="op">**</span><span class="dv">2</span>)</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>        hit <span class="op">=</span> (half <span class="op">&gt;</span> <span class="dv">0</span>) <span class="op">&amp;</span> (along <span class="op">&gt;</span> <span class="dv">0</span>)</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>        r.append(np.where(hit, along <span class="op">-</span> np.sqrt(np.maximum(half, <span class="dv">0</span>)), <span class="dv">99</span>))</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.array(r)</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> r.<span class="bu">min</span>(<span class="dv">0</span>) <span class="op">+</span> rng.normal(<span class="dv">0</span>, sigma, <span class="dv">360</span>), r.argmin(<span class="dv">0</span>) <span class="op">-</span> <span class="dv">1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> points(pose, r):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The end points (360, 2) of a scan, in the world."""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> pose[<span class="dv">2</span>] <span class="op">+</span> BEAM</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(pose[:<span class="dv">2</span>]) <span class="op">+</span> r[:, <span class="va">None</span>] <span class="op">*</span> np.c_[np.cos(a), np.sin(a)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Inside a convex room the nearest wall is the smallest of the distances along the two axes, so no loop over walls is needed. The second output, what each beam met, is the truth for the steps below. The tests of a real system never have it.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-what-does-a-scan-say-about-a-place" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-what-does-a-scan-say-about-a-place">Step 3: what does a scan say about a place?</h3>
+<p>Write <code>look(P, pose, r)</code>. For each map point find the beam that points at it and compare the range with the distance of the point. There are three answers, the rows of the table in <a href="#sec-dyn-lifelong" class="quarto-xref"><span>Section 29.7</span></a>: 1 the beam ended there, -1 it went through, 0 it ended before. Draw the test on paper; its robot looks along <span class="math inline">\(+y\)</span>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_look_by_hand():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the robot looks along +y and meets something 2 m away everywhere</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> np.array([[<span class="dv">0</span>, <span class="dv">2</span>], [<span class="dv">0</span>, <span class="dv">1</span>], [<span class="dv">0</span>, <span class="dv">3</span>], [<span class="fl">1.4</span>, <span class="op">-</span><span class="fl">1.4</span>], [<span class="fl">2.05</span>, <span class="dv">0</span>]])</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    seen <span class="op">=</span> look(P, (<span class="dv">0</span>, <span class="dv">0</span>, np.pi <span class="op">/</span> <span class="dv">2</span>), np.full(<span class="dv">360</span>, <span class="fl">2.0</span>))</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">list</span>(seen) <span class="op">==</span> [<span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>]</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.full(<span class="dv">360</span>, <span class="fl">2.0</span>)</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    r[<span class="dv">271</span>] <span class="op">=</span> <span class="dv">5</span>  <span class="co"># an edge beside the beam that points along +x</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">list</span>(look(P[<span class="dv">4</span>:], (<span class="dv">0</span>, <span class="dv">0</span>, np.pi <span class="op">/</span> <span class="dv">2</span>), r)) <span class="op">==</span> [<span class="dv">1</span>]</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>    r[<span class="dv">269</span>:<span class="dv">272</span>] <span class="op">=</span> <span class="dv">5</span>  <span class="co"># now all three beams pass</span></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">list</span>(look(P[<span class="dv">4</span>:], (<span class="dv">0</span>, <span class="dv">0</span>, np.pi <span class="op">/</span> <span class="dv">2</span>), r)) <span class="op">==</span> [<span class="op">-</span><span class="dv">1</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then <code>moved(k, ...)</code> lets all other scans vote about the points of scan <code>k</code>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_map_loses_the_walker():</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    poses, ranges, met <span class="op">=</span> walk(<span class="fl">1.0</span>, np.random.default_rng(<span class="dv">0</span>))</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    gone <span class="op">=</span> np.array([moved(k, poses, ranges) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">40</span>)])</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> gone[met <span class="op">==</span> <span class="dv">3</span>].mean() <span class="op">&gt;</span> <span class="fl">0.99</span> <span class="kw">and</span> <span class="kw">not</span> gone[met <span class="op">!=</span> <span class="dv">3</span>].<span class="bu">any</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> look(P, pose, r, margin<span class="op">=</span><span class="fl">0.1</span>, around<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""What the scan r from pose says about the map points P (n, 2):</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">    1 it met something there, -1 it saw through the place, 0 it saw</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="co">    something nearer or cannot tell. Uses `around` beams to each side."""</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> P <span class="op">-</span> np.array(pose[:<span class="dv">2</span>])</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    dist <span class="op">=</span> np.linalg.norm(d, axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.degrees(np.arctan2(d[:, <span class="dv">1</span>], d[:, <span class="dv">0</span>]) <span class="op">-</span> pose[<span class="dv">2</span>])</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> np.<span class="bu">round</span>(a).astype(<span class="bu">int</span>)[:, <span class="va">None</span>] <span class="op">+</span> np.arange(<span class="op">-</span>around, around <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    near, far <span class="op">=</span> r[i <span class="op">%</span> <span class="dv">360</span>].<span class="bu">min</span>(<span class="dv">1</span>), r[i <span class="op">%</span> <span class="dv">360</span>].<span class="bu">max</span>(<span class="dv">1</span>)</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    met <span class="op">=</span> (near <span class="op">-</span> margin <span class="op">&lt;</span> dist) <span class="op">&amp;</span> (dist <span class="op">&lt;</span> far <span class="op">+</span> margin)</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.where(met, <span class="dv">1</span>, np.where(near <span class="op">&gt;</span> dist, <span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> moved(k, poses, ranges, around<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Which points of scan k do most of the other scans see through?"""</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> points(poses[k], ranges[k])</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    votes <span class="op">=</span> [look(P, poses[j], ranges[j], around<span class="op">=</span>around)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>             <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(poses)) <span class="cf">if</span> j <span class="op">!=</span> k]</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.<span class="bu">sum</span>(votes, <span class="dv">0</span>) <span class="op">&lt;</span> <span class="dv">0</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> walk(speed, rng, n<span class="op">=</span><span class="dv">40</span>):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A robot rolls through the room at 1 m/s and 10 scans per second</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="co">    while a person walks across, or without a person if speed is None.</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns poses, ranges and what was met; the person has number 3."""</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    poses <span class="op">=</span> [(<span class="op">-</span><span class="dv">2</span> <span class="op">+</span> <span class="fl">0.1</span> <span class="op">*</span> k, <span class="op">-</span><span class="dv">1</span> <span class="op">+</span> <span class="fl">0.02</span> <span class="op">*</span> k, <span class="fl">0.01</span> <span class="op">*</span> k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n)]</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    still <span class="op">=</span> [(<span class="dv">3</span>, <span class="dv">2</span>, <span class="fl">0.3</span>), (<span class="op">-</span><span class="dv">3</span>, <span class="op">-</span><span class="dv">2</span>, <span class="fl">0.3</span>), (<span class="op">-</span><span class="fl">2.5</span>, <span class="fl">2.5</span>, <span class="fl">0.4</span>)]</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> []</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k, p <span class="kw">in</span> <span class="bu">enumerate</span>(poses):</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>        who <span class="op">=</span> [] <span class="cf">if</span> speed <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> [(<span class="dv">0</span>, <span class="op">-</span><span class="dv">2</span> <span class="op">+</span> speed <span class="op">*</span> <span class="fl">0.1</span> <span class="op">*</span> k, <span class="fl">0.25</span>)]</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>        out.append(scan(p, still <span class="op">+</span> who, rng))</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> poses, [r <span class="cf">for</span> r, _ <span class="kw">in</span> out], np.array([m <span class="cf">for</span> _, m <span class="kw">in</span> out])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>look</code> reads three beams, not one. A map point next to the edge of an object lies almost between two beams, and one beam to the side can pass the edge. “Seen through” therefore asks that all three pass. The option <code>around=0</code> is the version with one beam, and step 5 counts what it costs</li>
+<li>the two easy bugs are a heading that is not subtracted and a bearing that is not wrapped. Both fail the first test, which is why its robot does not look along <span class="math inline">\(+x\)</span></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-remember-between-visits" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-remember-between-visits">Step 4: remember between visits</h3>
+<p>A map that is used for months needs a belief per object and not a yes or no. Before each visit the object may have been taken away, so the probability is multiplied by <code>stay</code>. Then Bayes’ rule, with the chance <code>miss</code> of overlooking an object that is there and the chance <code>false</code> of seeing one that is not:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_belief_by_hand():</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># odds 9 to 1, times 0.8 / 0.05 for a hit, or 0.2 / 0.95 for a miss</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(believe(<span class="fl">0.9</span>, <span class="dv">1</span>, stay<span class="op">=</span><span class="dv">1</span>), <span class="dv">144</span> <span class="op">/</span> <span class="dv">145</span>)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(believe(<span class="fl">0.9</span>, <span class="op">-</span><span class="dv">1</span>, stay<span class="op">=</span><span class="dv">1</span>), <span class="dv">36</span> <span class="op">/</span> <span class="dv">55</span>)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(believe(<span class="fl">0.9</span>, <span class="dv">0</span>), <span class="fl">0.882</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> believe(p, seen, stay<span class="op">=</span><span class="fl">0.98</span>, miss<span class="op">=</span><span class="fl">0.2</span>, false<span class="op">=</span><span class="fl">0.05</span>):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Update the probability that an object is still there. seen is what</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="co">    look() says: 1, -1, or 0 for no evidence. Between two visits the</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="co">    object stays with probability `stay`."""</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> p <span class="op">*</span> stay</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> seen <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> p</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    yes, no <span class="op">=</span> (<span class="dv">1</span> <span class="op">-</span> miss, false) <span class="cf">if</span> seen <span class="op">==</span> <span class="dv">1</span> <span class="cf">else</span> (miss, <span class="dv">1</span> <span class="op">-</span> false)</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> p <span class="op">*</span> yes <span class="op">/</span> (p <span class="op">*</span> yes <span class="op">+</span> (<span class="dv">1</span> <span class="op">-</span> p) <span class="op">*</span> no)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>“No evidence” returns early, and it returns the decayed value. An object that nobody has looked at slowly becomes uncertain and never jumps. The factor <code>stay</code> also does the work of the clamp in <a href="../28-maps-for-purpose/index.html" class="quarto-xref"><span>Chapter 28</span></a>: certainty cannot grow so large that the map stops learning.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-break-it">Step 5: break it</h3>
+<p>Predict three things. How fast must a person walk for the test between two frames, 1/30 s apart, to catch half of their points? What happens to the flags when 60 % of the points move? And how slowly can a person walk through a recording of 4 s before the map keeps them?</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> scipy.stats <span class="im">import</span> ncx2</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"tracking: movers flagged, static flagged, predicted"</span>)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> speed, share, gap <span class="kw">in</span> ((<span class="fl">0.3</span>, <span class="fl">0.2</span>, <span class="dv">1</span>), (<span class="dv">1</span>, <span class="fl">0.2</span>, <span class="dv">1</span>), (<span class="dv">1</span>, <span class="fl">0.6</span>, <span class="dv">1</span>),</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>                              (<span class="fl">0.3</span>, <span class="fl">0.2</span>, <span class="dv">10</span>), (<span class="fl">0.3</span>, <span class="fl">0.6</span>, <span class="dv">10</span>)):</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>        step, flags <span class="op">=</span> speed <span class="op">*</span> gap <span class="op">/</span> <span class="dv">30</span>, []</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">50</span>):</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>            P, Q, mover, _, _ <span class="op">=</span> pairs(step, share, rng)</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>            f <span class="op">=</span> track(P, Q, rng)[<span class="dv">2</span>]</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>            flags.append((f[mover].mean(), f[<span class="op">~</span>mover].mean()))</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>        a, b <span class="op">=</span> np.mean(flags, <span class="dv">0</span>)</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>        c <span class="op">=</span> ncx2.sf(LIMIT, <span class="dv">2</span>, step<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> SIGMA<span class="op">**</span><span class="dv">2</span>))</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>speed<span class="sc">}</span><span class="ss"> m/s, </span><span class="sc">{</span>share<span class="sc">:.0%}</span><span class="ss"> move, </span><span class="sc">{</span>gap<span class="sc">:2}</span><span class="ss"> frames apart: "</span></span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>a<span class="sc">:4.0%}</span><span class="ss"> </span><span class="sc">{</span>b<span class="sc">:4.0%}</span><span class="ss"> </span><span class="sc">{</span>c<span class="sc">:4.0%}</span><span class="ss">"</span>)</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"the same with 60%, from a predicted motion"</span>)</span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> speed, gap <span class="kw">in</span> ((<span class="fl">0.3</span>, <span class="dv">10</span>), (<span class="fl">0.45</span>, <span class="dv">10</span>), (<span class="fl">0.6</span>, <span class="dv">10</span>)):</span>
+<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a>        flags <span class="op">=</span> []</span>
+<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">50</span>):</span>
+<span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a>            P, Q, mover, R, t <span class="op">=</span> pairs(speed <span class="op">*</span> gap <span class="op">/</span> <span class="dv">30</span>, <span class="fl">0.6</span>, rng)</span>
+<span id="cb25-23"><a href="#cb25-23" aria-hidden="true" tabindex="-1"></a>            <span class="co"># the prediction is off by 0.2 degrees and 1 cm</span></span>
+<span id="cb25-24"><a href="#cb25-24" aria-hidden="true" tabindex="-1"></a>            R <span class="op">=</span> rot(np.radians(<span class="fl">0.2</span>) <span class="op">*</span> rng.normal()) <span class="op">@</span> R</span>
+<span id="cb25-25"><a href="#cb25-25" aria-hidden="true" tabindex="-1"></a>            f <span class="op">=</span> track_near(P, Q, R, t <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.01</span>, <span class="dv">2</span>))[<span class="dv">2</span>]</span>
+<span id="cb25-26"><a href="#cb25-26" aria-hidden="true" tabindex="-1"></a>            flags.append((f[mover].mean(), f[<span class="op">~</span>mover].mean()))</span>
+<span id="cb25-27"><a href="#cb25-27" aria-hidden="true" tabindex="-1"></a>        a, b <span class="op">=</span> np.mean(flags, <span class="dv">0</span>)</span>
+<span id="cb25-28"><a href="#cb25-28" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>speed<span class="sc">:4}</span><span class="ss"> m/s, </span><span class="sc">{</span>gap<span class="sc">}</span><span class="ss"> frames apart: </span><span class="sc">{</span>a<span class="sc">:4.0%}</span><span class="ss"> </span><span class="sc">{</span>b<span class="sc">:4.0%}</span><span class="ss">"</span>)</span>
+<span id="cb25-29"><a href="#cb25-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-30"><a href="#cb25-30" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"map: points on the person removed, other points removed"</span>)</span>
+<span id="cb25-31"><a href="#cb25-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> speed <span class="kw">in</span> (<span class="dv">1</span>, <span class="fl">0.2</span>, <span class="fl">0.05</span>, <span class="dv">0</span>):</span>
+<span id="cb25-32"><a href="#cb25-32" aria-hidden="true" tabindex="-1"></a>        poses, ranges, met <span class="op">=</span> walk(speed, rng)</span>
+<span id="cb25-33"><a href="#cb25-33" aria-hidden="true" tabindex="-1"></a>        gone <span class="op">=</span> np.array([moved(k, poses, ranges) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">40</span>)])</span>
+<span id="cb25-34"><a href="#cb25-34" aria-hidden="true" tabindex="-1"></a>        one <span class="op">=</span> np.array([moved(k, poses, ranges, <span class="dv">0</span>) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">40</span>)])</span>
+<span id="cb25-35"><a href="#cb25-35" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>speed<span class="sc">:4}</span><span class="ss"> m/s: </span><span class="sc">{</span>gone[met <span class="op">==</span> <span class="dv">3</span>]<span class="sc">.</span>mean()<span class="sc">:4.0%}</span><span class="ss"> "</span></span>
+<span id="cb25-36"><a href="#cb25-36" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>(gone <span class="op">&amp;</span> (met <span class="op">!=</span> <span class="dv">3</span>))<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:3}</span><span class="ss">   with one beam: "</span></span>
+<span id="cb25-37"><a href="#cb25-37" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>one[met <span class="op">==</span> <span class="dv">3</span>]<span class="sc">.</span>mean()<span class="sc">:4.0%}</span><span class="ss"> </span><span class="sc">{</span>(one <span class="op">&amp;</span> (met <span class="op">!=</span> <span class="dv">3</span>))<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:3}</span><span class="ss">"</span>)</span>
+<span id="cb25-38"><a href="#cb25-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-39"><a href="#cb25-39" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the person who stood has left when the robot comes again</span></span>
+<span id="cb25-40"><a href="#cb25-40" aria-hidden="true" tabindex="-1"></a>    poses, again, _ <span class="op">=</span> walk(<span class="va">None</span>, rng)</span>
+<span id="cb25-41"><a href="#cb25-41" aria-hidden="true" tabindex="-1"></a>    votes <span class="op">=</span> [[look(points(p, r), q, a) <span class="cf">for</span> q, a <span class="kw">in</span> <span class="bu">zip</span>(poses, again)]</span>
+<span id="cb25-42"><a href="#cb25-42" aria-hidden="true" tabindex="-1"></a>             <span class="cf">for</span> p, r <span class="kw">in</span> <span class="bu">zip</span>(poses, ranges)]</span>
+<span id="cb25-43"><a href="#cb25-43" aria-hidden="true" tabindex="-1"></a>    gone <span class="op">=</span> np.<span class="bu">sum</span>(votes, <span class="dv">1</span>) <span class="op">&lt;</span> <span class="dv">0</span></span>
+<span id="cb25-44"><a href="#cb25-44" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"standing person, scans of the next visit: "</span></span>
+<span id="cb25-45"><a href="#cb25-45" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>gone[met <span class="op">==</span> <span class="dv">3</span>]<span class="sc">.</span>mean()<span class="sc">:.0%}</span><span class="ss"> </span><span class="sc">{</span>(gone <span class="op">&amp;</span> (met <span class="op">!=</span> <span class="dv">3</span>))<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb25-46"><a href="#cb25-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-47"><a href="#cb25-47" aria-hidden="true" tabindex="-1"></a>    <span class="co"># second visit: object 0 was taken away, a cupboard hides object 1</span></span>
+<span id="cb25-48"><a href="#cb25-48" aria-hidden="true" tabindex="-1"></a>    first <span class="op">=</span> [(<span class="dv">3</span>, <span class="dv">0</span>, <span class="fl">0.3</span>), (<span class="dv">0</span>, <span class="dv">3</span>, <span class="fl">0.3</span>), (<span class="op">-</span><span class="dv">3</span>, <span class="dv">0</span>, <span class="fl">0.3</span>)]</span>
+<span id="cb25-49"><a href="#cb25-49" aria-hidden="true" tabindex="-1"></a>    second <span class="op">=</span> [(<span class="dv">0</span>, <span class="fl">1.6</span>, <span class="fl">0.5</span>), (<span class="op">-</span><span class="dv">3</span>, <span class="dv">0</span>, <span class="fl">0.3</span>)]</span>
+<span id="cb25-50"><a href="#cb25-50" aria-hidden="true" tabindex="-1"></a>    r, met <span class="op">=</span> scan((<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>), first, rng)</span>
+<span id="cb25-51"><a href="#cb25-51" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> points((<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>), r)</span>
+<span id="cb25-52"><a href="#cb25-52" aria-hidden="true" tabindex="-1"></a>    r, _ <span class="op">=</span> scan((<span class="fl">0.2</span>, <span class="op">-</span><span class="fl">0.1</span>, <span class="dv">0</span>), second, rng)</span>
+<span id="cb25-53"><a href="#cb25-53" aria-hidden="true" tabindex="-1"></a>    seen <span class="op">=</span> look(P, (<span class="fl">0.2</span>, <span class="op">-</span><span class="fl">0.1</span>, <span class="dv">0</span>), r)</span>
+<span id="cb25-54"><a href="#cb25-54" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"second visit: points met, seen through, hidden"</span>)</span>
+<span id="cb25-55"><a href="#cb25-55" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> m, name <span class="kw">in</span> <span class="bu">enumerate</span>((<span class="st">"taken away"</span>, <span class="st">"hidden"</span>, <span class="st">"still there"</span>)):</span>
+<span id="cb25-56"><a href="#cb25-56" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> seen[met <span class="op">==</span> m]</span>
+<span id="cb25-57"><a href="#cb25-57" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:12}</span><span class="ss"> </span><span class="sc">{</span>(s <span class="op">==</span> <span class="dv">1</span>)<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:3}</span><span class="ss"> </span><span class="sc">{</span>(s <span class="op">==</span> <span class="op">-</span><span class="dv">1</span>)<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:3}</span><span class="ss"> "</span></span>
+<span id="cb25-58"><a href="#cb25-58" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>(s <span class="op">==</span> <span class="dv">0</span>)<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:3}</span><span class="ss">"</span>)</span>
+<span id="cb25-59"><a href="#cb25-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-60"><a href="#cb25-60" aria-hidden="true" tabindex="-1"></a>    <span class="co"># twelve visits: there for 4, hidden for 4, taken away for 4</span></span>
+<span id="cb25-61"><a href="#cb25-61" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> q <span class="op">=</span> <span class="fl">0.9</span></span>
+<span id="cb25-62"><a href="#cb25-62" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"belief, with hidden as no evidence, or as a miss"</span>)</span>
+<span id="cb25-63"><a href="#cb25-63" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> visit, seen <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="dv">4</span> <span class="op">*</span> [<span class="dv">1</span>] <span class="op">+</span> <span class="dv">4</span> <span class="op">*</span> [<span class="dv">0</span>] <span class="op">+</span> <span class="dv">4</span> <span class="op">*</span> [<span class="op">-</span><span class="dv">1</span>], <span class="dv">1</span>):</span>
+<span id="cb25-64"><a href="#cb25-64" aria-hidden="true" tabindex="-1"></a>        p, q <span class="op">=</span> believe(p, seen), believe(q, seen <span class="kw">or</span> <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb25-65"><a href="#cb25-65" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> visit <span class="op">%</span> <span class="dv">2</span> <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb25-66"><a href="#cb25-66" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="ss">f"visit </span><span class="sc">{</span>visit<span class="sc">:2}</span><span class="ss">, look() says </span><span class="sc">{</span>seen<span class="sc">:2}</span><span class="ss">: </span><span class="sc">{</span>p<span class="sc">:.3f}</span><span class="ss"> </span><span class="sc">{</span>q<span class="sc">:.3f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_scan_by_hand
+ok test_look_by_hand
+ok test_align_without_noise
+ok test_flags_against_chi_square
+ok test_track_finds_the_movers
+ok test_prediction_against_a_lost_vote
+ok test_map_loses_the_walker
+ok test_belief_by_hand
+tracking: movers flagged, static flagged, predicted
+0.3 m/s, 20% move,  1 frames apart:   1%   1%   2%
+1 m/s, 20% move,  1 frames apart:  19%   1%  31%
+1 m/s, 60% move,  1 frames apart:   3%   9%  31%
+0.3 m/s, 20% move, 10 frames apart: 100%   1% 100%
+0.3 m/s, 60% move, 10 frames apart:   1% 100% 100%
+the same with 60%, from a predicted motion
+ 0.3 m/s, 10 frames apart:  92%  11%
+0.45 m/s, 10 frames apart: 100%   1%
+ 0.6 m/s, 10 frames apart: 100%   1%
+map: points on the person removed, other points removed
+   1 m/s: 100%   0   with one beam: 100%  22
+ 0.2 m/s:  69%   0   with one beam:  79%  30
+0.05 m/s:   3%   0   with one beam:  13%  24
+   0 m/s:   0%   0   with one beam:   0%  29
+standing person, scans of the next visit: 100% 0
+second visit: points met, seen through, hidden
+taken away     0  11   0
+hidden         0   0  11
+still there   11   0   0
+belief, with hidden as no evidence, or as a miss
+visit  2, look() says  1: 0.998 0.998
+visit  4, look() says  1: 0.999 0.999
+visit  6, look() says  0: 0.959 0.625
+visit  8, look() says  0: 0.921 0.064
+visit 10, look() says -1: 0.279 0.003
+visit 12, look() says -1: 0.016 0.000</code></pre>
+</div>
+<p>At 0.3 m/s a point moves 1 cm between frames, less than the noise of the difference, and the test sees nothing. Ten frames apart it catches all of them. This is <a href="#tbl-dyn-gap" class="quarto-xref">Table&nbsp;<span>29.2</span></a> without a camera. At 1 m/s the count is 19 % where the formula promises 31 %. The formula assumes that the motion is known. In <code>track</code> the movers that pass the test take part in the fit and pull it towards themselves. When we fitted the static points alone, 31 % came back. By the formula half of the points are caught at 1.2 m/s.</p>
+<p>With 60 % movers the vote goes to them. Ten frames apart, every static point is flagged and almost no mover is: the test cleans up after a vote, and this vote was lost (<a href="#sec-dyn-mc" class="quarto-xref"><span>Section 29.3</span></a>).</p>
+<p>The map has the longer memory and still a limit. A place is cleared when most of the scans see through it, so the person must have left it for more than half of the recording. A person 0.5 m wide leaves a place after <span class="math inline">\(0.5/v\)</span> seconds, and <span class="math inline">\(0.5/v &lt; 2\)</span> s gives <span class="math inline">\(v &gt; 0.25\)</span> m/s. At 0.2 m/s about a third of the points stay, and a person who stands is furniture. The column after “with one beam” is the price of reading one beam: a few false removals in every run, always beside an edge.</p>
+<p>The second visit shows why <code>look</code> has three answers. The object that was taken away and the one behind the cupboard are both missing from the new scan. A rule that says “not met, so gone” removes both. The table of beliefs follows such an object over twelve visits, met four times, hidden four times, and then gone. Counted as no evidence, the hidden visits lower the belief to 0.921, and it falls only when beams pass through the place. Counted as misses, they delete an object that was still there.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>The lost vote has a clear cause: RANSAC answers “which motion do most pairs share”, and most pairs were on people. The remedy is to stop asking. The wheels, an IMU or the frames before predict the motion of the robot, and only pairs near this prediction may take part in the fit. The prediction is not exact, so its error is added to the noise in the first test:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_prediction_against_a_lost_vote():</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    P, Q, mover, R, t <span class="op">=</span> pairs(<span class="fl">0.3</span>, <span class="fl">0.6</span>, rng)</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    flag <span class="op">=</span> track(P, Q, rng)[<span class="dv">2</span>]</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> flag[<span class="op">~</span>mover].<span class="bu">all</span>() <span class="kw">and</span> <span class="kw">not</span> flag[mover].<span class="bu">all</span>()</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    <span class="co"># predicted 8 cm wrong, and corrected by the static points</span></span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    _, u, flag <span class="op">=</span> track_near(P, Q, R, t <span class="op">+</span> [<span class="fl">0.08</span>, <span class="dv">0</span>], slack<span class="op">=</span><span class="fl">0.03</span>)</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> flag[mover].<span class="bu">all</span>() <span class="kw">and</span> flag[<span class="op">~</span>mover].mean() <span class="op">&lt;</span> <span class="fl">0.05</span></span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(u, t, atol<span class="op">=</span><span class="fl">0.01</span>)</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> track_near(P, Q, R, t <span class="op">+</span> [<span class="dv">2</span>, <span class="dv">0</span>])[<span class="dv">2</span>].<span class="bu">all</span>()  <span class="co"># useless, and says so</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/29-dynamic-lifelong/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/29-dynamic-lifelong/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> track_near(P, Q, R, t, slack<span class="op">=</span><span class="fl">0.02</span>, rounds<span class="op">=</span><span class="dv">5</span>):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The motion of the pairs that fit a predicted motion (R, t), whose</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co">    error moves a point by about slack metres. No vote is taken. If</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="co">    hardly any pair fits, all are flagged: do not use that motion."""</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    ok <span class="op">=</span> residual(P, Q, R, t, np.hypot(SIGMA, slack)) <span class="op">&lt;</span> LIMIT</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(rounds):</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> ok.<span class="bu">sum</span>() <span class="op">&lt;</span> <span class="dv">3</span>:</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> R, t, np.ones(<span class="bu">len</span>(P), <span class="bu">bool</span>)</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>        R, t <span class="op">=</span> align(P[ok], Q[ok])</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> residual(P, Q, R, t) <span class="op">&lt;</span> LIMIT</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> R, t, <span class="op">~</span>ok</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<p>With 60 % movers and a prediction that is off by 1 cm and 0.2 degrees, steps of 15 and 20 cm are flagged completely, and only 1 % of the static points with them. At 0.3 m/s the step is 10 cm and the result is worse than we expected: 92 % and 11 %. The first test lets a pair pass up to <span class="math inline">\(\sqrt{9.21 \cdot 2\,(1^2 + 2^2)}\)</span> cm, which is 9.6 cm. A step of 10 cm lies at this limit, so many movers enter the fit and pull it. The better the prediction, the slower the crowd it can stand. It costs a second sensor, and an honest <code>slack</code>. Stated too small, it shuts out the static points, and the test above fails with <code>slack=0</code>. Stated too large, it lets the crowd in: when we stated 5 cm for a prediction good to 1 cm, the movers with steps of 10 and 15 cm won again.</p>
+<p>The person who stands has no cure within the recording, for the geometry is the same as that of a pillar. The remedy is time. When the robot comes again and the person has left, the same <code>look</code> asks the scans of the new visit about the old points. All points of the person go and no other point does. Until then the map is wrong, and the two visits must be aligned to better than <code>margin</code>. A system that cannot wait uses a network that knows what people look like (<a href="#sec-dyn-masks" class="quarto-xref"><span>Section 29.4</span></a>), and it inherits the mistakes of the network.</p>
+<p>The third failure, the hidden object, was repaired by the three answers of <code>look</code> and by <code>believe</code>. What remains is slow motion between two frames. No test on one pair of frames sees 1 cm under this noise, and the only remedy is to compare over a longer gap, as in the fourth row.</p>
+</section>
+</section>
+<section id="sec-dyn-disagree" class="level2 page-columns page-full" data-number="29.10">
+<h2 data-number="29.10" class="anchored" data-anchor-id="sec-dyn-disagree"><span class="header-section-number">29.10</span> When your numbers disagree</h2>
 <p>Each case below came up while building this chapter. Each started as a number that disagreed with an expectation, and each was settled by a test that changed one thing.</p>
 <section id="sec-dyn-seeds" class="level3">
 <h3 class="anchored" data-anchor-id="sec-dyn-seeds">Three seeds, one run</h3>
@@ -1457,13 +1964,13 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 <p>D2 placed background depth from frames one second apart with the ground-truth poses and found a worst median of 233.0 mm on walking_static. A z-buffer comparison, only where both frames saw background, brought the worst to 40 mm (D2b), and shifting the ground truth by the 20 ms depth delay lowered the worst pairs during fast rotation (<code>ledger.md</code>). The data were consistent; the statistic compared content that only one frame saw. D2r, registered after the owner retired D2, scored 40 pairs no diagnostic had touched, each against its own bound: the depth noise of two readings, plus how far each camera moves during the 20 ms delay at each point’s range, plus 5 mm for the motion capture. The medians reached 50 mm against bounds of 22 to 112 mm, worst ratio 0.87; the same pose pushed three bounds along the optical axis failed every pair, as it must. In the smoke run two pairs in the first 200 frames, during fast rotation, exceeded their bounds by up to 20 %, which a -20 ms shift of the ground truth removed: a time offset is part of the reference’s error, so put it in the bound. Between sessions (X1), the reference itself is offset by a degree. When a reference fails a check, compare it with itself on two halves of one recording before blaming either recording.</p>
 </section>
 </section>
-<section id="lab" class="level2 page-columns page-full" data-number="29.10">
-<h2 data-number="29.10" class="anchored" data-anchor-id="lab"><span class="header-section-number">29.10</span> Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_dynamic.py</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/run_orbslam3.py <span class="at">--smoke</span>    <span class="co"># ORB-SLAM3, 300 frames, then the full 3 x 4 runs</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/run_orbslam3.py</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/validate.py <span class="at">--smoke</span></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/validate.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="lab" class="level2 page-columns page-full" data-number="29.11">
+<h2 data-number="29.11" class="anchored" data-anchor-id="lab"><span class="header-section-number">29.11</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_dynamic.py</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/run_orbslam3.py <span class="at">--smoke</span>    <span class="co"># ORB-SLAM3, 300 frames, then the full 3 x 4 runs</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/run_orbslam3.py</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/validate.py <span class="at">--smoke</span></span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/29-dynamic-lifelong/validate.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The tests check the chi-square threshold against its closed form, the residual against OpenCV’s <code>projectPoints</code>, the depth Jacobian by finite differences, the false-flag rate of the test on synthetic static points (it equals α), the epipolar test’s blind direction, the reader’s pairs against TUM’s <code>associate.py</code>, and the differencing by hand. The full lab takes about 877 s on 14 processes; the odometry runs at about 67 ms a frame. TUM’s <code>associate.py</code>, <code>evaluate_ate.py</code> and <code>evaluate_rpe.py</code>, ported to Python 3 by changing only print statements and <code>.keys()</code> calls, are the independent scorer.</p>
 <p>Checks, written before the first run unless marked post hoc; D2r and F2r were registered after the owner’s ruling of 20 December 2026 and R3 on 23 December, all before their first run:</p>
 <table class="caption-top table">
@@ -1552,7 +2059,7 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 <td>floor on walking_xyz</td>
 <td>1.96 mm motion-capture std <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[188]</a>, pdf p.&nbsp;5</span></td>
 <td>&lt; half the static ATE</td>
-<td>pass, void (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>)</td>
+<td>pass, void (<a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.10.1</span></a>)</td>
 </tr>
 <tr class="odd">
 <td>R1, M1</td>
@@ -1628,14 +2135,14 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 </table>
 <div class="no-row-height column-margin column-container"><div id="ref-sturm2012benchmark" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[188] </div><div class="csl-right-inline">J. Sturm, N. Engelhard, F. Endres, W. Burgard, and D. Cremers, <span>‘A benchmark for the evaluation of <span>RGB-D</span> <span>SLAM</span> systems’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2012, pp. 573–580. doi: <a href="https://doi.org/10.1109/IROS.2012.6385773">10.1109/IROS.2012.6385773</a>.</div>
-</div></div><p>The failure shown is the static method pulled by a person (<a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a>). The one nobody planted is the zero spread of <a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.9.1</span></a>, which made the pre-registered comparisons look settled.</p>
+</div></div><p>The failure shown is the static method pulled by a person (<a href="#fig-dyn-pull" class="quarto-xref">Figure&nbsp;<span>29.1</span></a>). The one nobody planted is the zero spread of <a href="#sec-dyn-seeds" class="quarto-xref"><span>Section 29.10.1</span></a>, which made the pre-registered comparisons look settled.</p>
 <section id="the-readers-lab" class="level3">
 <h3 class="anchored" data-anchor-id="the-readers-lab">The reader’s lab</h3>
 <p><code>exercise.py</code> holds <code>threshold(alpha)</code>, <a href="#eq-dyn-chi2" class="quarto-xref">Equation&nbsp;<span>29.3</span></a>, and <code>mc_d2</code>, <a href="#eq-dyn-pred" class="quarto-xref">Equation&nbsp;<span>29.1</span></a> and <a href="#eq-dyn-d2" class="quarto-xref">Equation&nbsp;<span>29.2</span></a> for an array of keypoints. Fill them in and run it. It runs the motion-consistency odometry on the first 240 frames of walking_xyz with your test in place of the library’s and prints your numbers beside the book’s: a threshold of 9.21 at α = 0.01, 48170 tested keypoints, a rejection rate of 5.92 % and an ATE of 11.08 cm. With <code>--reference</code> it uses <code>slamkit</code> and prints “all agree”. If your rate is far higher, check the sign of <span class="math inline">\(\mathbf{t}\)</span>: <span class="math inline">\(T_{10}\)</span> maps frame-0 coordinates into frame 1. If it is slightly off, check that the depth term uses <span class="math inline">\(z_0^2\)</span> and the Jacobian at the predicted point.</p>
 </section>
 </section>
-<section id="exercises" class="level2" data-number="29.11">
-<h2 data-number="29.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">29.11</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="29.12">
+<h2 data-number="29.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">29.12</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything: at α = 0.05 instead of 0.01, by what factor should C1’s false-flag rate grow if the noise model holds? Change <code>ALPHA</code> and compare</li>
 <li>Redo the hand example with the keypoint at depth 4 m and the same 6.38 px residual. Predict <span class="math inline">\(d^2\)</span> first. Does the depth term matter now?</li>
@@ -1645,8 +2152,8 @@ Figure&nbsp;29.5: Two sessions of the same office differenced after ICP registra
 <li>Repeat X2 with every 30th frame instead of every 10th. Should the number of invented changes go up or down, and why?</li>
 </ol>
 </section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="29.12">
-<h2 data-number="29.12" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">29.12</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="29.13">
+<h2 data-number="29.13" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">29.13</span> Where this stops</h2>
 <p>The assumption that breaks first is that the people move fast enough between two frames to be seen moving. A person who stands, or walks slowly, passes every one-frame test and still pulls the odometry when they win the RANSAC vote; the episode on walking_static happened while a person was close to the camera. Masks remove them regardless, at the price of trusting a closed class list. Combining the two, a semantic prior with a multi-frame geometric check, is what DynaSLAM does and what this chapter did not build. The second limit is the evaluation: an odometry whose own drift is tens of centimetres cannot rank methods whose differences are a few, whatever the number of runs, and a start one frame later moves its ATE by as much. <a href="../../chapters/30-semantic-maps/index.html">The semantic-maps chapter</a> adds semantics to the map itself. The closest source read for this chapter is DynaSLAM <span class="citation" data-cites="bescos2018dynaslam"><a href="../../references.html#ref-bescos2018dynaslam" role="doc-biblioref">[23]</a>, pdf p.&nbsp;6</span>, which reports 1.5 cm on walking_xyz from ten runs of its full system; this chapter derives and calibrates the geometric test on its own, measures what it can and cannot detect against a label, and finds that most of the walking sequences’ person keypoints are not detectably moving between consecutive frames.</p>
 
 

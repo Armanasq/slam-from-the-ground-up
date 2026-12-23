@@ -836,7 +836,7 @@ window.Quarto = {
 <figcaption>Ground truth of KITTI sequence 00 and a trajectory rebuilt from noisy relative poses (chapter 0). The gap between them is the problem this course is about.</figcaption>
 </figure>
 </div>
-<p>This course teaches simultaneous localization and mapping (SLAM) by building it. Most chapters add a module to a small Python library, <code>slamkit</code>, run it on recorded data, and check the result against an answer that does not come from <code>slamkit</code>: a second library, a hand calculation, a number printed in a paper, or a second sensor. Chapter 06 works in a simulator, because its questions need a truth that is exact. The <a href="./workshop/index.html">workshop</a> then takes the library away: in seven sessions you write a stereo SLAM system from an empty folder, test it, and debug it. When a check fails, the chapter names it and says what is known about the cause.</p>
+<p>This course teaches simultaneous localization and mapping (SLAM) by building it. Most chapters add a module to a small Python library, <code>slamkit</code>, run it on recorded data, and check the result against an answer that does not come from <code>slamkit</code>: a second library, a hand calculation, a number printed in a paper, or a second sensor. The section “Write it yourself” in each chapter puts the library aside: you write the method in one file, see where it fails, and repair it. Chapter 06 works in a simulator, because its questions need a truth that is exact. The <a href="./workshop/index.html">workshop</a> then takes the library away: in seven sessions you write a stereo SLAM system from an empty folder, test it, and debug it. When a check fails, the chapter names it and says what is known about the cause.</p>
 <p>The reader I have in mind programs in Python and knows linear algebra and basic probability. No robotics is assumed. Rotations, Lie groups, filtering and least squares are taught where they are first needed.</p>
 <section id="how-a-chapter-is-organised" class="level2">
 <h2 class="anchored" data-anchor-id="how-a-chapter-is-organised">How a chapter is organised</h2>
@@ -845,6 +845,7 @@ window.Quarto = {
 <ul>
 <li>what you can do after the chapter, stated as tasks</li>
 <li>the text, with the equations you will implement and the sources they come from, cited beside the paragraph</li>
+<li>“Write it yourself”: the method in one empty file, with tests, a failure and its repair</li>
 <li>a lab: a script, <code>validate.py</code>, that runs the chapter’s code and writes <code>results.json</code></li>
 <li>the checks that script makes, with their thresholds and their outcome</li>
 <li>exercises; most ask you to predict a number before you run the code that measures it</li>

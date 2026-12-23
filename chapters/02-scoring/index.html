@@ -767,10 +767,11 @@ window.Quarto = {
   <li><a href="#sec-euroc-clock" id="toc-sec-euroc-clock" class="nav-link" data-scroll-target="#sec-euroc-clock"><span class="header-section-number">2.6</span> A real frame and clock mistake</a></li>
   <li><a href="#scoring-an-estimate-start-to-finish" id="toc-scoring-an-estimate-start-to-finish" class="nav-link" data-scroll-target="#scoring-an-estimate-start-to-finish"><span class="header-section-number">2.7</span> Scoring an estimate, start to finish</a></li>
   <li><a href="#sec-scoring-report" id="toc-sec-scoring-report" class="nav-link" data-scroll-target="#sec-scoring-report"><span class="header-section-number">2.8</span> What to report with every score</a></li>
-  <li><a href="#sec-scoring-disagree" id="toc-sec-scoring-disagree" class="nav-link" data-scroll-target="#sec-scoring-disagree"><span class="header-section-number">2.9</span> When your numbers disagree</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">2.10</span> Where this stops</a></li>
-  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">2.11</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">2.12</span> Exercises</a></li>
+  <li><a href="#sec-scoring-write" id="toc-sec-scoring-write" class="nav-link" data-scroll-target="#sec-scoring-write"><span class="header-section-number">2.9</span> Write it yourself</a></li>
+  <li><a href="#sec-scoring-disagree" id="toc-sec-scoring-disagree" class="nav-link" data-scroll-target="#sec-scoring-disagree"><span class="header-section-number">2.10</span> When your numbers disagree</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">2.11</span> Where this stops</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">2.12</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">2.13</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/02-scoring/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/02-scoring/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -1198,7 +1199,7 @@ Figure&nbsp;2.3: One pose displaced by 5 m. ATE shows it once; the one-frame RPE
 </div><div id="ref-kittidevkit" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[85] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘<span>KITTI</span> visual odometry / <span>SLAM</span> benchmark development kit’</span>. readme.txt and cpp/evaluate_odometry.cpp in devkit_odometry.zip, cvlibs.net. Available: <a href="https://www.cvlibs.net/datasets/kitti/eval_odometry.php">https://www.cvlibs.net/datasets/kitti/eval_odometry.php</a></div>
 </div></div><p>To check it, the lab compiles a driver that calls the devkit’s own <code>calcSequenceErrors</code> and runs both on the drifting trajectory. They produce the same 3283 segments, and the means agree to the precision of the devkit’s single-precision arithmetic. For the 0.01° per frame drift the metric gives 2.88% translation error and 1.24° per 100 m. The devkit also computes a speed per segment assuming 0.1 s per frame, which the timestamps above contradict by about 3.6%.</p>
-<p>The bound S3 uses, <span class="math inline">\(10^{-4}\)</span> relative, is finer than the devkit can always deliver, for two reasons that chapters 10 and 26 met as failures with the same bound. The devkit keeps each segment’s error as a <code>float</code> and its output file, which S3 reads, writes it with six decimals, so a rotation error of order <span class="math inline">\(10^{-4}\)</span> rad/m keeps two or three significant digits: chapter 10’s V3 read that file for its visual odometry and failed at 1.1e-04, and the file alone is 6.8e-05 from the means the devkit computes in memory (<a href="../10-visual-odometry/index.html#sec-vo-disagree" class="quarto-xref"><span>Section 10.6</span></a>). The devkit also sums the ground-truth path length in single precision, so where a segment’s length is passed by less than that rounding, it ends the segment one frame from where double-precision code does; on KITTI 00 that happens on a handful of segments after frame 1199, and in chapter 26’s K1 one of them carried most of a 1.6e-04 difference in the rotational mean (<a href="../26-lidar-3d/index.html#sec-k1" class="quarto-xref"><span>Section 26.9.2</span></a>). Both effects are present in S3 too, which passes at 2.8e-06 in translation and 2.9e-05 in rotation: its drift is constant per frame, so moving a segment’s end by one frame changes its error per metre very little, and its rotation error of 1.24° per 100 m is about twice chapter 10’s 0.58, so the file’s rounding weighs half as much. A third limit shows only on very good estimates. The devkit takes the segment’s angle from the arccos of a single-precision trace, the formula this chapter removed from <code>slamkit</code>. Near a trace of 3 a <code>float</code> steps by <span class="math inline">\(2.4 \times 10^{-7}\)</span>, so the smallest angle it can report above zero is <span class="math inline">\(\arccos(1 - 1.2 \times 10^{-7}) = 4.9 \times 10^{-4}\)</span> rad, 0.028°, and a segment whose true error is below about 0.02° scores zero. When the two disagree in the fourth digit, compare with the devkit’s in-memory means, then segment by segment, before suspecting either formula.</p>
+<p>The bound S3 uses, <span class="math inline">\(10^{-4}\)</span> relative, is finer than the devkit can always deliver, for two reasons that chapters 10 and 26 met as failures with the same bound. The devkit keeps each segment’s error as a <code>float</code> and its output file, which S3 reads, writes it with six decimals, so a rotation error of order <span class="math inline">\(10^{-4}\)</span> rad/m keeps two or three significant digits: chapter 10’s V3 read that file for its visual odometry and failed at 1.1e-04, and the file alone is 6.8e-05 from the means the devkit computes in memory (<a href="../10-visual-odometry/index.html#sec-vo-disagree" class="quarto-xref"><span>Section 10.7</span></a>). The devkit also sums the ground-truth path length in single precision, so where a segment’s length is passed by less than that rounding, it ends the segment one frame from where double-precision code does; on KITTI 00 that happens on a handful of segments after frame 1199, and in chapter 26’s K1 one of them carried most of a 1.6e-04 difference in the rotational mean (<a href="../26-lidar-3d/index.html#sec-k1" class="quarto-xref"><span>Section 26.10.2</span></a>). Both effects are present in S3 too, which passes at 2.8e-06 in translation and 2.9e-05 in rotation: its drift is constant per frame, so moving a segment’s end by one frame changes its error per metre very little, and its rotation error of 1.24° per 100 m is about twice chapter 10’s 0.58, so the file’s rounding weighs half as much. A third limit shows only on very good estimates. The devkit takes the segment’s angle from the arccos of a single-precision trace, the formula this chapter removed from <code>slamkit</code>. Near a trace of 3 a <code>float</code> steps by <span class="math inline">\(2.4 \times 10^{-7}\)</span>, so the smallest angle it can report above zero is <span class="math inline">\(\arccos(1 - 1.2 \times 10^{-7}) = 4.9 \times 10^{-4}\)</span> rad, 0.028°, and a segment whose true error is below about 0.02° scores zero. When the two disagree in the fourth digit, compare with the devkit’s in-memory means, then segment by segment, before suspecting either formula.</p>
 </section>
 <section id="sec-euroc-clock" class="level2 page-columns page-full" data-number="2.6">
 <h2 data-number="2.6" class="anchored" data-anchor-id="sec-euroc-clock"><span class="header-section-number">2.6</span> A real frame and clock mistake</h2>
@@ -1257,8 +1258,472 @@ RPE gap 100: translation RMSE 2.8012 m, rotation mean 4.999 deg</code></pre>
 <li>the scorer, and the check that it agrees with an independent one</li>
 </ul>
 </section>
-<section id="sec-scoring-disagree" class="level2" data-number="2.9">
-<h2 data-number="2.9" class="anchored" data-anchor-id="sec-scoring-disagree"><span class="header-section-number">2.9</span> When your numbers disagree</h2>
+<section id="sec-scoring-write" class="level2" data-number="2.9">
+<h2 data-number="2.9" class="anchored" data-anchor-id="sec-scoring-write"><span class="header-section-number">2.9</span> Write it yourself</h2>
+<p>You now write a scorer from an empty file and then find two errors that it hides. <a href="../../workshop/2-data.html">Session 2</a> of the workshop writes the smallest useful one, a rigid alignment and the ATE. This one adds what that leaves out: pairing by time, the scale, and the relative error over a distance.</p>
+<p>Copy each test, see it fail, write the function, and open ours when yours passes:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 02 from scratch: a scorer for trajectories. Poses are stacks</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="co">(n, 4, 4) of body-to-world matrices, times are in seconds.</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="co">Run it: python scratch.py"""</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-pair-by-time" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-pair-by-time">Step 1: pair by time</h3>
+<p>Write <code>associate(t_ref, t_est, max_dt)</code>. It takes two sorted arrays of times and returns two index arrays of equal length. Give each estimate its nearest reference time, then accept the pairs from the closest to the farthest, and use no reference twice. The TUM tools described above do nearly the same, but look at every pair and not only at the nearest. Do the test on paper before you run it:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_pairs_by_hand():</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 0.96 and 1.01 both want 1.0, and 1.01 is closer; 3.2 is too far</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    ref, est <span class="op">=</span> np.array([<span class="fl">0.0</span>, <span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>]), np.array([<span class="fl">0.96</span>, <span class="fl">1.01</span>, <span class="fl">2.02</span>, <span class="fl">3.2</span>])</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    i, j <span class="op">=</span> associate(ref, est, <span class="fl">0.05</span>)</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">list</span>(i) <span class="op">==</span> [<span class="dv">1</span>, <span class="dv">2</span>] <span class="kw">and</span> <span class="bu">list</span>(j) <span class="op">==</span> [<span class="dv">1</span>, <span class="dv">2</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> associate(t_ref, t_est, max_dt):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pairs of rows (i_ref, i_est) whose times differ by max_dt at most.</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co">    The closest pairs are taken first, and no row is used twice."""</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    j <span class="op">=</span> np.searchsorted(t_ref, t_est).clip(<span class="dv">1</span>, <span class="bu">len</span>(t_ref) <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    j <span class="op">-=</span> t_est <span class="op">-</span> t_ref[j <span class="op">-</span> <span class="dv">1</span>] <span class="op">&lt;=</span> t_ref[j] <span class="op">-</span> t_est</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    gap <span class="op">=</span> np.<span class="bu">abs</span>(t_ref[j] <span class="op">-</span> t_est)</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    taken, pairs <span class="op">=</span> <span class="bu">set</span>(), []</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> np.argsort(gap, kind<span class="op">=</span><span class="st">"stable"</span>):</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> gap[k] <span class="op">&lt;=</span> max_dt <span class="kw">and</span> j[k] <span class="kw">not</span> <span class="kw">in</span> taken:</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>            taken.add(j[k])</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>            pairs.append((j[k], k))</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(<span class="bu">sorted</span>(pairs), <span class="bu">int</span>).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>).T</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li><code>np.searchsorted</code> returns the first reference time that is not before the estimate. The nearest one is that or its left neighbour, and forgetting the left one is the usual bug here</li>
+<li><code>clip(1, len - 1)</code> keeps both neighbours inside the array at the two ends</li>
+<li>return the pairs and print how many there are. A score from half the frames is a different score</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-the-alignment-with-and-without-scale" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-the-alignment-with-and-without-scale">Step 2: the alignment, with and without scale</h3>
+<p>Write <code>umeyama(X, Y, with_scale)</code> from <a href="#eq-umeyama" class="quarto-xref">Equation&nbsp;<span>2.1</span></a>, where <code>X</code> is the estimate and <code>Y</code> the reference, both <code>(n, dim)</code>. The first test is <a href="#sec-umeyama-by-hand" class="quarto-xref"><span>Section 2.3.1</span></a>, and it also scores the four points with <code>ate</code>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_square_by_hand():</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the chapter's four points: half size, turned -90 degrees, moved</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    Y <span class="op">=</span> np.array([[<span class="fl">1.0</span>, <span class="dv">0</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>], [<span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>]])</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.array([[<span class="dv">3</span>, <span class="fl">0.5</span>, <span class="dv">0</span>], [<span class="fl">3.5</span>, <span class="dv">1</span>, <span class="dv">0</span>], [<span class="dv">3</span>, <span class="fl">1.5</span>, <span class="dv">0</span>], [<span class="fl">2.5</span>, <span class="dv">1</span>, <span class="dv">0</span>]])</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    c, R, t <span class="op">=</span> umeyama(X, Y, <span class="va">True</span>)</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(c, <span class="dv">2</span>)</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    left <span class="op">=</span> [[<span class="dv">0</span>, <span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>], [<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]]</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(R, left, atol<span class="op">=</span><span class="fl">1e-15</span>)</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(t, [<span class="dv">2</span>, <span class="op">-</span><span class="dv">6</span>, <span class="dv">0</span>], atol<span class="op">=</span><span class="fl">1e-14</span>)</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    T_ref, T_est <span class="op">=</span> np.tile(np.eye(<span class="dv">4</span>), (<span class="dv">2</span>, <span class="dv">4</span>, <span class="dv">1</span>, <span class="dv">1</span>))</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    T_ref[:, :<span class="dv">3</span>, <span class="dv">3</span>], T_est[:, :<span class="dv">3</span>, <span class="dv">3</span>] <span class="op">=</span> Y, X</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(ate(T_ref, T_est), (<span class="fl">0.5</span>, <span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The second is the paper’s own example, in which the best orthogonal matrix is a mirror image:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_umeyama_printed_example():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Y is the mirror image of X; the paper prints three decimals</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.array([[<span class="fl">0.0</span>, <span class="dv">0</span>], [<span class="dv">1</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="dv">2</span>]])</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    Y <span class="op">=</span> np.array([[<span class="fl">0.0</span>, <span class="dv">0</span>], [<span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="dv">2</span>]])</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    c, R, t <span class="op">=</span> umeyama(X, Y, <span class="va">True</span>)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> c <span class="op">*</span> X <span class="op">@</span> R.T <span class="op">+</span> t <span class="op">-</span> Y</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> [R[<span class="dv">0</span>, <span class="dv">0</span>], c, (e<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>).mean()]</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out, [<span class="fl">0.832</span>, <span class="fl">0.721</span>, <span class="fl">0.533</span>], atol<span class="op">=</span><span class="fl">5e-4</span>)</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(np.linalg.det(R), <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> umeyama(X, Y, with_scale):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""c, R, t that minimise the mean of |c R x + t - y|^2 over the rows</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co">    x of X and y of Y, both (n, dim)."""</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    mx, my <span class="op">=</span> X.mean(<span class="dv">0</span>), Y.mean(<span class="dv">0</span>)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    U, D, Vt <span class="op">=</span> np.linalg.svd((Y <span class="op">-</span> my).T <span class="op">@</span> (X <span class="op">-</span> mx) <span class="op">/</span> <span class="bu">len</span>(X))</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> np.ones(<span class="bu">len</span>(D))</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the best orthogonal matrix is a mirror: turn the weakest axis back</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> np.linalg.det(U <span class="op">@</span> Vt) <span class="op">&lt;</span> <span class="dv">0</span>:</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>        S[<span class="op">-</span><span class="dv">1</span>] <span class="op">=</span> <span class="op">-</span><span class="dv">1</span></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> U <span class="op">*</span> S <span class="op">@</span> Vt</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> D <span class="op">@</span> S <span class="op">/</span> ((X <span class="op">-</span> mx) <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>).mean() <span class="cf">if</span> with_scale <span class="cf">else</span> <span class="fl">1.0</span></span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> c, R, my <span class="op">-</span> c <span class="op">*</span> R <span class="op">@</span> mx</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ate(T_ref, T_est, with_scale<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""RMS position error after alignment, and the scale that was used."""</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    X, Y <span class="op">=</span> T_est[:, :<span class="dv">3</span>, <span class="dv">3</span>], T_ref[:, :<span class="dv">3</span>, <span class="dv">3</span>]</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    c, R, t <span class="op">=</span> umeyama(X, Y, with_scale)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> c <span class="op">*</span> X <span class="op">@</span> R.T <span class="op">+</span> t <span class="op">-</span> Y</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.sqrt((e<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>).mean()), c</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>the sign <code>S</code> belongs in the scale too. With <code>S</code> in <code>R</code> only, the square passes and the paper’s example fails</li>
+<li>you may think that a mirror is a rare case. A robot on flat ground drives in a plane, and then the mirror through that plane fits as well as the rotation does. We left <code>S</code> out on the drive of step 4, with 5 cm of noise on both sets of points: 99 of 200 noise draws gave a mirror</li>
+<li>the ATE cannot show that bug, because the mirrored fit is just as close. Check <span class="math inline">\(\det R = 1\)</span> instead</li>
+<li><code>X</code> and <code>Y</code> cannot be exchanged. The scale divides by the spread of the estimate</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-errors-over-a-distance" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-errors-over-a-distance">Step 3: errors over a distance</h3>
+<p>The RPE of <a href="#eq-rpe" class="quarto-xref">Equation&nbsp;<span>2.2</span></a> uses a gap in frames. Frames are a poor unit when the speed changes, so measure the gap in metres driven, as KITTI does. Write <code>rpe(T_ref, T_est, length)</code>: for every start, find the first pose at least <code>length</code> metres further along the reference, compare the two relative motions, and return the translation error per metre and the angle. You need <code>inv</code>, <code>angle</code> and a way to make trajectories, <code>chain</code>.</p>
+<p><a href="#sec-ate-rpe-by-hand" class="quarto-xref"><span>Section 2.4.1</span></a> has the numbers for the test:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_heading_drift_by_hand():</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1 m steps, 0.1 rad too much after each: over two steps the error</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># is the chord 2 sin(0.05) of the second one, over 2 m</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> chain(np.ones(<span class="dv">9</span>), np.zeros(<span class="dv">9</span>))</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> chain(np.ones(<span class="dv">9</span>), np.full(<span class="dv">9</span>, <span class="fl">0.1</span>))</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    shift, turn <span class="op">=</span> rpe(T, E, <span class="dv">2</span>)</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(shift, np.sin(<span class="fl">0.05</span>))</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(turn, <span class="fl">0.2</span>)</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    shift, turn <span class="op">=</span> rpe(T, E, <span class="dv">1</span>)</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(shift, <span class="dv">0</span>, atol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(turn, <span class="fl">0.1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>That test cannot see a relative motion multiplied in the wrong order, <span class="math inline">\(T_jT_i^{-1}\)</span> instead of <span class="math inline">\(T_i^{-1}T_j\)</span>. We put this bug in, and it passed. The next test finds it, because only the right order is independent of the world frame:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_another_world_is_not_an_error():</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the same drive, written in a world that is turned and moved</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> chain(np.ones(<span class="dv">40</span>), np.tile([<span class="fl">0.0</span>, <span class="dv">0</span>, <span class="fl">0.3</span>, <span class="op">-</span><span class="fl">0.1</span>], <span class="dv">10</span>))</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    shift, turn <span class="op">=</span> rpe(T, chain([<span class="dv">7</span>], [<span class="fl">2.0</span>])[<span class="dv">1</span>] <span class="op">@</span> T, <span class="dv">5</span>)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(shift, <span class="dv">0</span>, atol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(turn, <span class="dv">0</span>, atol<span class="op">=</span><span class="fl">1e-12</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> inv(T):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    Rt <span class="op">=</span> np.swapaxes(T[..., :<span class="dv">3</span>, :<span class="dv">3</span>], <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> np.zeros_like(T)</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    out[..., :<span class="dv">3</span>, :<span class="dv">3</span>], out[..., <span class="dv">3</span>, <span class="dv">3</span>] <span class="op">=</span> Rt, <span class="dv">1</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    out[..., :<span class="dv">3</span>, <span class="dv">3</span>] <span class="op">=</span> <span class="op">-</span>(Rt <span class="op">@</span> T[..., :<span class="dv">3</span>, <span class="dv">3</span>, <span class="va">None</span>])[..., <span class="dv">0</span>]</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> out</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> angle(R):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The angle in radians of each rotation in a stack (n, 3, 3)."""</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.linalg.norm(R <span class="op">-</span> np.swapaxes(R, <span class="dv">1</span>, <span class="dv">2</span>), axis<span class="op">=</span>(<span class="dv">1</span>, <span class="dv">2</span>)) <span class="op">/</span> <span class="dv">8</span><span class="op">**</span><span class="fl">0.5</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.arctan2(s, (np.trace(R, axis1<span class="op">=</span><span class="dv">1</span>, axis2<span class="op">=</span><span class="dv">2</span>) <span class="op">-</span> <span class="dv">1</span>) <span class="op">/</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rpe(T_ref, T_est, length):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Errors of the relative motion over stretches of a given length in</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="co">    metres. Returns, for every stretch, the translation error per metre</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="co">    driven and the rotation error in radians."""</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> driven(T_ref)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    j <span class="op">=</span> np.searchsorted(d, d <span class="op">+</span> length <span class="op">-</span> <span class="fl">1e-6</span>)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> np.nonzero(j <span class="op">&lt;</span> <span class="bu">len</span>(d))[<span class="dv">0</span>]</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    j <span class="op">=</span> j[i]</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    Q, P <span class="op">=</span> inv(T_ref[i]) <span class="op">@</span> T_ref[j], inv(T_est[i]) <span class="op">@</span> T_est[j]</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> inv(Q) <span class="op">@</span> P</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    shift <span class="op">=</span> np.linalg.norm(E[:, :<span class="dv">3</span>, <span class="dv">3</span>], axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> shift <span class="op">/</span> (d[j] <span class="op">-</span> d[i]), angle(E[:, :<span class="dv">3</span>, :<span class="dv">3</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> chain(steps, turns):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Poses that move steps[k] metres ahead, then turn by turns[k]."""</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> [np.eye(<span class="dv">4</span>)]</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> s, a <span class="kw">in</span> <span class="bu">zip</span>(steps, turns):</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>        M <span class="op">=</span> np.eye(<span class="dv">4</span>)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>        M[:<span class="dv">2</span>, :<span class="dv">2</span>] <span class="op">=</span> [[np.cos(a), <span class="op">-</span>np.sin(a)], [np.sin(a), np.cos(a)]]</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>        M[<span class="dv">0</span>, <span class="dv">3</span>] <span class="op">=</span> s</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>        T.append(T[<span class="op">-</span><span class="dv">1</span>] <span class="op">@</span> M)</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(T)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>measure the distance along the reference. The estimate’s own length contains the error you are looking for</li>
+<li><code>searchsorted</code> works for all starts at once, because the distance driven never decreases. The <code>1e-6</code> is there for rounding: a sum of 100 steps of 1 m can come out just below 100</li>
+<li>we divide by the distance really driven, and the KITTI devkit divides by the nominal length. With 1 m steps and 100 m the two differ by 1 % at most</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-score-six-trajectories" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-score-six-trajectories">Step 4: score six trajectories</h3>
+<p>The drive goes round one block to the left and round one to the right, 800 m in all. The odometer has white noise and loses every tenth frame. The other rows change one thing each. Before you run it, write down one number: the ATE of a perfect estimate whose clock is one frame late, at 1 m per frame.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 400 m around a block to the left, then 400 m around one to the</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    <span class="co"># right: 1 m per frame, 10 frames per second</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    side <span class="op">=</span> np.r_[np.zeros(<span class="dv">80</span>), np.full(<span class="dv">20</span>, np.pi <span class="op">/</span> <span class="dv">40</span>)]</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    turns <span class="op">=</span> np.r_[np.tile(side, <span class="dv">4</span>), np.tile(<span class="op">-</span>side, <span class="dv">4</span>)]</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    T, t <span class="op">=</span> chain(np.ones(<span class="dv">800</span>), turns), np.arange(<span class="dv">801</span>) <span class="op">/</span> <span class="dv">10</span></span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># an odometer with white noise that also loses every tenth frame</span></span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> chain(rng.normal(<span class="dv">1</span>, <span class="fl">0.02</span>, <span class="dv">800</span>), turns <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">1e-3</span>, <span class="dv">800</span>))</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    keep <span class="op">=</span> np.arange(<span class="dv">801</span>) <span class="op">%</span> <span class="dv">10</span> <span class="op">!=</span> <span class="dv">5</span></span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    E, t_est <span class="op">=</span> E[keep], t[keep] <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="fl">0.002</span>, keep.<span class="bu">sum</span>())</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> score(name, T_ref, T_est, i, j):</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>        A, B <span class="op">=</span> T_ref[i], T_est[j]</span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>        rigid, (sim, c) <span class="op">=</span> ate(A, B)[<span class="dv">0</span>], ate(A, B, <span class="va">True</span>)</span>
+<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>        shift, turn <span class="op">=</span> rpe(A, B, <span class="dv">100</span>)</span>
+<span id="cb26-17"><a href="#cb26-17" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:18}{</span><span class="bu">len</span>(i)<span class="sc">:5d}</span><span class="ss"> </span><span class="sc">{</span>rigid<span class="sc">:7.2f}</span><span class="ss"> m </span><span class="sc">{</span>sim<span class="sc">:6.2f}</span><span class="ss"> m"</span>, end<span class="op">=</span><span class="st">""</span>)</span>
+<span id="cb26-18"><a href="#cb26-18" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f" </span><span class="sc">{</span>c<span class="sc">:6.3f}</span><span class="ss"> </span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> shift<span class="sc">.</span>mean()<span class="sc">:6.2f}</span><span class="ss"> %"</span>, end<span class="op">=</span><span class="st">""</span>)</span>
+<span id="cb26-19"><a href="#cb26-19" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f" </span><span class="sc">{</span>np<span class="sc">.</span>degrees(turn.mean())<span class="sc">:5.2f}</span><span class="ss"> deg"</span>)</span>
+<span id="cb26-20"><a href="#cb26-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-21"><a href="#cb26-21" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="st">''</span><span class="sc">:18}</span><span class="ss">pairs     SE(3)   Sim(3)  scale   RPE over 100 m"</span>)</span>
+<span id="cb26-22"><a href="#cb26-22" aria-hidden="true" tabindex="-1"></a>    i, j <span class="op">=</span> associate(t, t_est, <span class="fl">0.02</span>)</span>
+<span id="cb26-23"><a href="#cb26-23" aria-hidden="true" tabindex="-1"></a>    score(<span class="st">"odometer"</span>, T, E, i, j)</span>
+<span id="cb26-24"><a href="#cb26-24" aria-hidden="true" tabindex="-1"></a>    big <span class="op">=</span> E.copy()</span>
+<span id="cb26-25"><a href="#cb26-25" aria-hidden="true" tabindex="-1"></a>    big[:, :<span class="dv">3</span>, <span class="dv">3</span>] <span class="op">*=</span> <span class="fl">1.05</span></span>
+<span id="cb26-26"><a href="#cb26-26" aria-hidden="true" tabindex="-1"></a>    score(<span class="st">"5 % too long"</span>, T, big, i, j)</span>
+<span id="cb26-27"><a href="#cb26-27" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> np.arange(<span class="bu">len</span>(E))</span>
+<span id="cb26-28"><a href="#cb26-28" aria-hidden="true" tabindex="-1"></a>    score(<span class="st">"paired by row"</span>, T, E, n, n)</span>
+<span id="cb26-29"><a href="#cb26-29" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a perfect estimate whose clock is one frame late</span></span>
+<span id="cb26-30"><a href="#cb26-30" aria-hidden="true" tabindex="-1"></a>    i, j <span class="op">=</span> associate(t, t <span class="op">+</span> <span class="fl">0.1</span>, <span class="fl">0.02</span>)</span>
+<span id="cb26-31"><a href="#cb26-31" aria-hidden="true" tabindex="-1"></a>    score(<span class="st">"perfect"</span>, T, T, np.arange(<span class="dv">801</span>), np.arange(<span class="dv">801</span>))</span>
+<span id="cb26-32"><a href="#cb26-32" aria-hidden="true" tabindex="-1"></a>    score(<span class="st">"one frame late"</span>, T, T, i, j)</span>
+<span id="cb26-33"><a href="#cb26-33" aria-hidden="true" tabindex="-1"></a>    first <span class="op">=</span> i <span class="op">&lt;=</span> <span class="dv">400</span></span>
+<span id="cb26-34"><a href="#cb26-34" aria-hidden="true" tabindex="-1"></a>    score(<span class="st">"first loop of it"</span>, T, T, i[first], j[first])</span>
+<span id="cb26-35"><a href="#cb26-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-36"><a href="#cb26-36" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"repaired"</span>)</span>
+<span id="cb26-37"><a href="#cb26-37" aria-hidden="true" tabindex="-1"></a>    late <span class="op">=</span> clock_offset(T, t, T, t <span class="op">+</span> <span class="fl">0.1</span>)</span>
+<span id="cb26-38"><a href="#cb26-38" aria-hidden="true" tabindex="-1"></a>    i, j <span class="op">=</span> associate(t, t <span class="op">+</span> <span class="fl">0.1</span> <span class="op">+</span> late, <span class="fl">0.02</span>)</span>
+<span id="cb26-39"><a href="#cb26-39" aria-hidden="true" tabindex="-1"></a>    score(<span class="st">"one frame late"</span>, T, T, i, j)</span>
+<span id="cb26-40"><a href="#cb26-40" aria-hidden="true" tabindex="-1"></a>    late <span class="op">=</span> clock_offset(T, t, E, t_est <span class="op">+</span> <span class="fl">0.137</span>)</span>
+<span id="cb26-41"><a href="#cb26-41" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"odometer, clock 0.137 s late: offset </span><span class="sc">{</span>late<span class="sc">:.3f}</span><span class="ss"> s"</span>)</span>
+<span id="cb26-42"><a href="#cb26-42" aria-hidden="true" tabindex="-1"></a>    i, j <span class="op">=</span> associate(t, t_est, <span class="fl">0.02</span>)</span>
+<span id="cb26-43"><a href="#cb26-43" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, X <span class="kw">in</span> ((<span class="st">"odometer"</span>, E), (<span class="st">"5 % too long"</span>, big)):</span>
+<span id="cb26-44"><a href="#cb26-44" aria-hidden="true" tabindex="-1"></a>        c, sd <span class="op">=</span> segment_scale(T[i], X[j], <span class="dv">50</span>)</span>
+<span id="cb26-45"><a href="#cb26-45" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: scale </span><span class="sc">{</span>c<span class="sc">:.4f}</span><span class="ss">, standard error </span><span class="sc">{</span>sd<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_pairs_by_hand
+ok test_square_by_hand
+ok test_umeyama_printed_example
+ok test_heading_drift_by_hand
+ok test_another_world_is_not_an_error
+ok test_clock_offset_of_a_known_turn
+ok test_segment_scale_by_hand
+                  pairs     SE(3)   Sim(3)  scale   RPE over 100 m
+odometer            721    0.95 m   0.90 m  0.996   0.60 %  0.64 deg
+5 % too long        721    4.41 m   0.90 m  0.949   4.28 %  0.64 deg
+paired by row       721   40.26 m  39.18 m  0.884  52.32 % 21.39 deg
+perfect             801    0.00 m   0.00 m  1.000   0.00 %  0.00 deg
+one frame late      800    1.00 m   1.00 m  1.000   2.42 %  0.26 deg
+first loop of it    400    0.40 m   0.40 m  1.000   2.39 %  0.00 deg
+repaired
+one frame late      801    0.00 m   0.00 m  1.000   0.00 %  0.00 deg
+odometer, clock 0.137 s late: offset -0.136 s
+odometer: scale 0.9996, standard error 0.0006
+5 % too long: scale 1.0496, standard error 0.0007</code></pre>
+</div>
+<ul>
+<li>the second row is an odometer that makes everything 5 % too long. SE(3) alignment reports the damage. Sim(3) alignment reports 0.90 m, exactly the number of the good odometer, and only the scale column says where the error went. If your sensor measures scale, use SE(3). If you must use Sim(3), print the scale next to the error</li>
+<li>on the first row, Sim(3) is a little better as well, though nothing is wrong with the scale. One more free parameter can only lower the ATE</li>
+<li>pairing by row number instead of time costs 40 m here, because every lost frame shifts the rest by one more row. The estimate is the one of the first row. When an ATE is that large, check the pairs before you blame the estimator</li>
+<li>a clock that is one frame late costs 1.00 m, one step, as you would expect. Now look at the first loop alone: 0.40 m, for the same late clock. On a loop that always turns the same way, moving every pose forward along the path is nearly the same as turning the whole path about its centre, and the alignment removes a turn. On a perfect circle the ATE is zero, and on a straight road it is zero as well, because there the alignment removes the shift. We ran both</li>
+</ul>
+<p>The alignment removes everything that looks like a rigid motion, whether or not it is one. Test a clock on a route with turns to both sides, and look at the RPE too: it needs no alignment, and here it is 2.4 % for an estimate without any error in its poses.</p>
+</section>
+<section id="step-5-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-what-a-mature-system-does">Step 5: what a mature system does</h3>
+<p>The two hidden errors have one cause. The alignment has free parameters, and it uses them on whatever makes the number smaller. So measure the scale and the clock on their own, with quantities that the alignment cannot touch.</p>
+<p>For the clock, use the turn rate. It is the same in every world frame and at every scale, and drift does not spoil it. Write <code>clock_offset</code>, which shifts one turn rate against the other until they agree. The test uses a heading given by a formula, read by two clocks at different rates:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_clock_offset_of_a_known_turn():</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># heading 0.8 sin(0.7 t), read at 20 Hz and at 9 Hz by two clocks</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> poses(t):</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>        T, a <span class="op">=</span> np.tile(np.eye(<span class="dv">4</span>), (<span class="bu">len</span>(t), <span class="dv">1</span>, <span class="dv">1</span>)), <span class="fl">0.8</span> <span class="op">*</span> np.sin(<span class="fl">0.7</span> <span class="op">*</span> t)</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>        T[:, <span class="dv">0</span>, <span class="dv">0</span>] <span class="op">=</span> T[:, <span class="dv">1</span>, <span class="dv">1</span>] <span class="op">=</span> np.cos(a)</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>        T[:, <span class="dv">1</span>, <span class="dv">0</span>], T[:, <span class="dv">0</span>, <span class="dv">1</span>] <span class="op">=</span> np.sin(a), <span class="op">-</span>np.sin(a)</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> T</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> np.arange(<span class="dv">0</span>, <span class="dv">60</span>, <span class="fl">0.05</span>), np.arange(<span class="dv">0</span>, <span class="dv">60</span>, <span class="fl">0.11</span>)</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>    found <span class="op">=</span> clock_offset(poses(a), a, poses(b), b <span class="op">-</span> <span class="fl">0.137</span>)</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(found, <span class="fl">0.137</span>, atol<span class="op">=</span><span class="fl">1.1e-3</span>)</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># someone who never turns gives no answer</span></span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>    still <span class="op">=</span> np.tile(np.eye(<span class="dv">4</span>), (<span class="bu">len</span>(a), <span class="dv">1</span>, <span class="dv">1</span>))</span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>        clock_offset(still, a, still, a)</span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ValueError</span>:</span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">"an offset out of nothing"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>For the scale, compare the lengths of separate stretches, and use their scatter to say how sure you are:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_segment_scale_by_hand():</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the first stretch has the right length, the second is twice as long</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> chain(np.ones(<span class="dv">20</span>), np.zeros(<span class="dv">20</span>))</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> chain(np.repeat([<span class="fl">1.0</span>, <span class="dv">2</span>], <span class="dv">10</span>), np.zeros(<span class="dv">20</span>))</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(segment_scale(T, E, <span class="dv">10</span>), (<span class="fl">1.5</span>, <span class="fl">0.5</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> turn_rate(T, t):</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Times half way between the poses, and rad per second there."""</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>    turn <span class="op">=</span> angle((inv(T[:<span class="op">-</span><span class="dv">1</span>]) <span class="op">@</span> T[<span class="dv">1</span>:])[:, :<span class="dv">3</span>, :<span class="dv">3</span>])</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (t[<span class="dv">1</span>:] <span class="op">+</span> t[:<span class="op">-</span><span class="dv">1</span>]) <span class="op">/</span> <span class="dv">2</span>, turn <span class="op">/</span> np.diff(t)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> clock_offset(T_ref, t_ref, T_est, t_est, span<span class="op">=</span><span class="fl">1.0</span>, step<span class="op">=</span><span class="fl">0.001</span>):</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Seconds to add to t_est so that both turn at the same times. The</span></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a><span class="co">    turn rate needs no alignment, no scale and no common world."""</span></span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    a, ref <span class="op">=</span> turn_rate(T_ref, t_ref)</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    b, est <span class="op">=</span> turn_rate(T_est, t_est)</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    ok <span class="op">=</span> (b <span class="op">&gt;</span> a[<span class="dv">0</span>] <span class="op">+</span> span) <span class="op">&amp;</span> (b <span class="op">&lt;</span> a[<span class="op">-</span><span class="dv">1</span>] <span class="op">-</span> span)</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    b, est <span class="op">=</span> b[ok], est[ok]</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    shifts <span class="op">=</span> np.arange(<span class="op">-</span>span, span, step)</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>    miss <span class="op">=</span> [np.mean((np.interp(b <span class="op">+</span> s, a, ref) <span class="op">-</span> est) <span class="op">**</span> <span class="dv">2</span>) <span class="cf">for</span> s <span class="kw">in</span> shifts]</span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># no shift is clearly better than the others (or all are perfect)</span></span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">min</span>(miss) <span class="op">+</span> <span class="fl">1e-12</span> <span class="op">&gt;</span> <span class="fl">0.5</span> <span class="op">*</span> np.median(miss):</span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">"the turns do not tell the time"</span>)</span>
+<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> shifts[np.argmin(miss)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> driven(T):</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Metres driven up to each pose."""</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    step <span class="op">=</span> np.linalg.norm(np.diff(T[:, :<span class="dv">3</span>, <span class="dv">3</span>], axis<span class="op">=</span><span class="dv">0</span>), axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.r_[<span class="dv">0</span>, np.cumsum(step)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/02-scoring/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34" data-filename="chapters/02-scoring/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> segment_scale(T_ref, T_est, length):</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""How long the estimate makes stretches of `length` metres, against</span></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the reference: the mean ratio and its standard error."""</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> driven(T_ref)</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>    k <span class="op">=</span> np.searchsorted(d, np.arange(<span class="dv">0</span>, d[<span class="op">-</span><span class="dv">1</span>] <span class="op">+</span> <span class="fl">1e-6</span>, length) <span class="op">-</span> <span class="fl">1e-6</span>)</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>    est, ref <span class="op">=</span> (</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>        np.linalg.norm(np.diff(T[k, :<span class="dv">3</span>, <span class="dv">3</span>], axis<span class="op">=</span><span class="dv">0</span>), axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> T <span class="kw">in</span> (T_est, T_ref)</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>    ratio <span class="op">=</span> est <span class="op">/</span> ref</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ratio.mean(), ratio.std(ddof<span class="op">=</span><span class="dv">1</span>) <span class="op">/</span> <span class="bu">len</span>(ratio) <span class="op">**</span> <span class="fl">0.5</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>the rate belongs to the middle of the interval between two poses. Assigned to its start, it moves the answer by half an interval</li>
+<li>if no shift is clearly better than the others, the function raises. The first version of ours was given 4×4 matrices where <code>angle</code> expects 3×3, and this line is what found it</li>
+<li>finding the offset from positions looks simpler. We tried it on ten noisy drives with an offset of 0.137 s: the error was 64 ms from positions and 1 ms from turn rates, because drift moves positions and hardly moves a turn</li>
+</ul>
+</div>
+</div>
+</div>
+<p>The last lines of the output are the result. The late clock is found and the ATE is zero again. With the noisy odometer the answer is 0.136 s instead of 0.137 s. The scale of the good odometer is 1 within its standard error, although Sim(3) had offered 0.996, and the bad one is 5 % too long by about 70 standard errors.</p>
+<p>What this does not solve: on a straight road, or on a circle at constant speed, nothing marks the time, and <code>clock_offset</code> refuses both. Then the offset has to come from hardware or from another drive. <a href="../22-continuous-time/index.html" class="quarto-xref"><span>Chapter 22</span></a> estimates it for real sensors.</p>
+</section>
+</section>
+<section id="sec-scoring-disagree" class="level2" data-number="2.10">
+<h2 data-number="2.10" class="anchored" data-anchor-id="sec-scoring-disagree"><span class="header-section-number">2.10</span> When your numbers disagree</h2>
 <p>A score that disagrees with what you expected has three suspects: the expectation, the scorer, and the data. Test them in order of cost. Derive the expected number exactly; compute the same quantity by an independent route; then scan the data for the parameter you assumed. Each of this chapter’s four failures was traced this way, and none was answered by changing a bound.</p>
 <section id="a-bound-missed-by-a-margin" class="level3">
 <h3 class="anchored" data-anchor-id="a-bound-missed-by-a-margin">A bound missed by a margin</h3>
@@ -1277,8 +1742,8 @@ RPE gap 100: translation RMSE 2.8012 m, rotation mean 4.999 deg</code></pre>
 <p>S6b expected the lever-arm correction to bring the Vicon record within 10 mm of the ground truth, and it removed only a fifth of the error. Three tests in <a href="#sec-euroc-clock" class="quarto-xref"><span>Section 2.6</span></a> separated the candidates: applying the transform both ways (no difference, so not its direction), checking whether the implied marker-to-body transform is constant (it is not, so not the extrinsic alone), and scanning the clock (a sharp minimum at +0.215 s). The remaining 3.35° of rotation matches the error <a href="../22-continuous-time/index.html" class="quarto-xref"><span>Chapter 22</span></a> finds in the rotation of <code>vicon0/sensor.yaml</code>. S6b is recorded as a finding about the reference: the expectation was wrong about the data, and the data, once scanned, says how.</p>
 </section>
 </section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="2.10">
-<h2 data-number="2.10" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">2.10</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="2.11">
+<h2 data-number="2.11" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">2.11</span> Where this stops</h2>
 <p>ATE and RPE treat the ground truth as exact and its clock as the estimate’s. On KITTI the first breaks first. The reference is a GPS/IMU solution that contains a constant-velocity stretch the car did not drive (<a href="../24-registration/index.html" class="quarto-xref"><span>Chapter 24</span></a>) and disagrees with itself by up to about a metre at one revisit (<a href="../28-maps-for-purpose/index.html#sec-gt-revisit" class="quarto-xref"><span>Section 28.4.3</span></a>). An estimator better than the reference is scored partly against the reference’s own error. Survey-grade references have the same limit at a smaller scale: on three sequences of Oxford Spires, whose ground truth registers each LiDAR scan to a laser-scanned map, an audit by the course’s author found the released poses a median of 1.4 to 1.7 cm from the registration optimum that defines them <span class="citation" data-cites="asgharpoor2026gtaudit"><a href="../../references.html#ref-asgharpoor2026gtaudit" role="doc-biblioref">[10]</a>, README, “Results on Oxford Spires”</span>. The clock assumption is relaxed in <a href="../22-continuous-time/index.html" class="quarto-xref"><span>Chapter 22</span></a>, which estimates an offset between two sensors from the data. Sturm et al.&nbsp;define ATE and RPE, the choice of <span class="math inline">\(\Delta\)</span> and the summary statistics <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[188]</a>, pdf pp.&nbsp;6–7</span>, and Zhang and Scaramuzza derive which alignment each sensor allows, assuming the two trajectories are already matched in time <span class="citation" data-cites="zhang2018tutorial"><a href="../../references.html#ref-zhang2018tutorial" role="doc-biblioref">[214]</a>, pdf p.&nbsp;1</span>; this chapter checks its scorer against the KITTI devkit’s own C++ and Umeyama’s printed example, and uses it to find a clock offset inside a dataset’s own files.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-asgharpoor2026gtaudit" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[10] </div><div class="csl-right-inline">A. Asgharpoor, <span>‘Auditing map-registered <span>LiDAR</span> ground truth without a better reference’</span>. <a href="https://github.com/Armanasq/lidar-ground-truth-audit" class="uri">https://github.com/Armanasq/lidar-ground-truth-audit</a>, 2026.</div>
@@ -1287,17 +1752,17 @@ RPE gap 100: translation RMSE 2.8012 m, rotation mean 4.999 deg</code></pre>
 </div><div id="ref-zhang2018tutorial" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[214] </div><div class="csl-right-inline">Z. Zhang and D. Scaramuzza, <span>‘A tutorial on quantitative trajectory evaluation for visual(-inertial) odometry’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2018, pp. 7244–7251. doi: <a href="https://doi.org/10.1109/IROS.2018.8593941">10.1109/IROS.2018.8593941</a>.</div>
 </div></div></section>
-<section id="lab" class="level2" data-number="2.11">
-<h2 data-number="2.11" class="anchored" data-anchor-id="lab"><span class="header-section-number">2.11</span> Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_eval.py      <span class="co"># Umeyama's printed example, brute-force yaw, and evo</span></span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/02-scoring/validate.py <span class="at">--smoke</span></span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/02-scoring/validate.py</span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/02-scoring/exercise.py   <span class="co"># your functions, a few seconds</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="lab" class="level2" data-number="2.12">
+<h2 data-number="2.12" class="anchored" data-anchor-id="lab"><span class="header-section-number">2.12</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_eval.py      <span class="co"># Umeyama's printed example, brute-force yaw, and evo</span></span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/02-scoring/validate.py <span class="at">--smoke</span></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/02-scoring/validate.py</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/02-scoring/exercise.py   <span class="co"># your functions, a few seconds</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The KITTI comparison needs the devkit source (<code>KITTI_DEVKIT</code> in <code>.env.local</code>); the script compiles the driver in <code>tools/kitti_devkit/</code> on first use. It also writes <code>data/rpe-ate-explorer.json</code> for the figure in <a href="#sec-scoring-explorer" class="quarto-xref"><span>Section 2.4.3</span></a>, which no check reads. Status: no open failed checks; findings about a reference: S6b; retired by the owner and replaced: S1 by S1r, S4 by S4r. The checks marked “post hoc” in <code>results.json</code> were written after the failures above and are records of what the tests found, not pre-registered checks.</p>
-<p><code>exercise.py</code> holds two functions with their bodies removed: the alignment of <a href="#eq-umeyama" class="quarto-xref">Equation&nbsp;<span>2.1</span></a> and the relative pose error of <a href="#eq-rpe" class="quarto-xref">Equation&nbsp;<span>2.2</span></a>. It scores the lab’s damaged copies of KITTI 00 with them: the half-scale copy under SE(3) alignment (97 m in the book), the heading-drift copy (46.9 m, and a one-frame RPE rotation equal to the injected 0.01° to within <span class="math inline">\(10^{-9}\)</span> rad, the bound of S2), and the copy with one pose 5 m off (ATE RMSE 0.074 m, median 0.0011 m, and exactly two one-frame RPE translation errors above 1 m). On EuRoC it scores the Vicon marker poses before and after the lever-arm correction (91.4 mm and 72.0 mm). Each number is printed beside the book’s; with <code>--reference</code> the script uses <code>slamkit.eval</code> and prints “all agree”. A rotation deviation near <span class="math inline">\(10^{-9}\)</span> rad means the angle was taken with the arccos of the trace (<a href="#sec-scoring-disagree" class="quarto-xref"><span>Section 2.9</span></a>); ATE values far above the book’s (207 m instead of 97 m for the half-scale copy) mean a transposed <span class="math inline">\(R\)</span>.</p>
+<p><code>exercise.py</code> holds two functions with their bodies removed: the alignment of <a href="#eq-umeyama" class="quarto-xref">Equation&nbsp;<span>2.1</span></a> and the relative pose error of <a href="#eq-rpe" class="quarto-xref">Equation&nbsp;<span>2.2</span></a>. It scores the lab’s damaged copies of KITTI 00 with them: the half-scale copy under SE(3) alignment (97 m in the book), the heading-drift copy (46.9 m, and a one-frame RPE rotation equal to the injected 0.01° to within <span class="math inline">\(10^{-9}\)</span> rad, the bound of S2), and the copy with one pose 5 m off (ATE RMSE 0.074 m, median 0.0011 m, and exactly two one-frame RPE translation errors above 1 m). On EuRoC it scores the Vicon marker poses before and after the lever-arm correction (91.4 mm and 72.0 mm). Each number is printed beside the book’s; with <code>--reference</code> the script uses <code>slamkit.eval</code> and prints “all agree”. A rotation deviation near <span class="math inline">\(10^{-9}\)</span> rad means the angle was taken with the arccos of the trace (<a href="#sec-scoring-disagree" class="quarto-xref"><span>Section 2.10</span></a>); ATE values far above the book’s (207 m instead of 97 m for the half-scale copy) mean a transposed <span class="math inline">\(R\)</span>.</p>
 </section>
-<section id="exercises" class="level2" data-number="2.12">
-<h2 data-number="2.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">2.12</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="2.13">
+<h2 data-number="2.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">2.13</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything: KITTI 00 shifted by 0.15 s with <code>max_dt = 0.03</code> s. How many frames will pair with no offset correction, and with which frames?</li>
 <li>Derive why the SE(3) residual of a half-scale copy is half the RMS radius of the centred positions, for any set of points, following <a href="#sec-umeyama-by-hand" class="quarto-xref"><span>Section 2.3.1</span></a></li>

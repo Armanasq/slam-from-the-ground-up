@@ -778,9 +778,10 @@ window.Quarto = {
   <li><a href="#sec-sys-ablations" id="toc-sec-sys-ablations" class="nav-link" data-scroll-target="#sec-sys-ablations"><span class="header-section-number">16.11</span> Ablations</a></li>
   <li><a href="#sec-sys-loss" id="toc-sec-sys-loss" class="nav-link" data-scroll-target="#sec-sys-loss"><span class="header-section-number">16.12</span> A tracking loss on a fast turn</a></li>
   <li><a href="#sec-sys-lab" id="toc-sec-sys-lab" class="nav-link" data-scroll-target="#sec-sys-lab"><span class="header-section-number">16.13</span> Lab</a></li>
-  <li><a href="#sec-sys-disagree" id="toc-sec-sys-disagree" class="nav-link" data-scroll-target="#sec-sys-disagree"><span class="header-section-number">16.14</span> When your numbers disagree</a></li>
-  <li><a href="#sec-sys-stops" id="toc-sec-sys-stops" class="nav-link" data-scroll-target="#sec-sys-stops"><span class="header-section-number">16.15</span> Where this stops</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">16.16</span> Exercises</a></li>
+  <li><a href="#sec-sys-write" id="toc-sec-sys-write" class="nav-link" data-scroll-target="#sec-sys-write"><span class="header-section-number">16.14</span> Write it yourself</a></li>
+  <li><a href="#sec-sys-disagree" id="toc-sec-sys-disagree" class="nav-link" data-scroll-target="#sec-sys-disagree"><span class="header-section-number">16.15</span> When your numbers disagree</a></li>
+  <li><a href="#sec-sys-stops" id="toc-sec-sys-stops" class="nav-link" data-scroll-target="#sec-sys-stops"><span class="header-section-number">16.16</span> Where this stops</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">16.17</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/16-keyframe-slam/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/16-keyframe-slam/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -1188,9 +1189,9 @@ Table&nbsp;16.2: Milestone M2. ATE after an SE(3) alignment, segment error as in
 <tbody>
 <tr class="odd">
 <td>ORB-SLAM3, loops on, three runs</td>
-<td><p>1.19, 1.23, 1.16</p></td>
-<td><p>0.68, 0.69, 0.66</p></td>
-<td><p>0.026, 0.102, 0.078</p></td>
+<td>1.19, 1.23, 1.16</td>
+<td>0.68, 0.69, 0.66</td>
+<td>0.026, 0.102, 0.078</td>
 </tr>
 <tr class="even">
 <td>ORB-SLAM2 as published <span class="citation" data-cites="murartal2017orbslam2"><a href="../../references.html#ref-murartal2017orbslam2" role="doc-biblioref">[147]</a>, pdf p.&nbsp;6</span></td>
@@ -1200,15 +1201,15 @@ Table&nbsp;16.2: Milestone M2. ATE after an SE(3) alignment, segment error as in
 </tr>
 <tr class="odd">
 <td>this system</td>
-<td><p>1.74</p></td>
-<td><p>0.93</p></td>
-<td><p>0.030</p></td>
+<td>1.74</td>
+<td>0.93</td>
+<td>0.030</td>
 </tr>
 <tr class="even">
 <td>ratio to ORB-SLAM3’s median</td>
-<td><p>1.5</p></td>
-<td><p>1.4</p></td>
-<td><p>0.4</p></td>
+<td>1.5</td>
+<td>1.4</td>
+<td>0.4</td>
 </tr>
 <tr class="odd">
 <td>M2 bound</td>
@@ -1218,9 +1219,9 @@ Table&nbsp;16.2: Milestone M2. ATE after an SE(3) alignment, segment error as in
 </tr>
 <tr class="even">
 <td>this system without loops, culling or relocalisation</td>
-<td><p>7.04</p></td>
-<td><p>1.14</p></td>
-<td><p>0.064</p></td>
+<td>7.04</td>
+<td>1.14</td>
+<td>0.064</td>
 </tr>
 </tbody>
 </table>
@@ -1310,47 +1311,47 @@ Table&nbsp;16.3: Ablations on KITTI 00, one run each. “Resolved” means the c
 <tr class="odd">
 <td>nothing (full system)</td>
 <td></td>
-<td><p>1.74</p></td>
+<td>1.74</td>
 <td></td>
-<td><p>0.93</p></td>
+<td>0.93</td>
 <td></td>
-<td><p>1452</p></td>
+<td>1452</td>
 </tr>
 <tr class="even">
 <td>full system from frame 1 (jitter)</td>
 <td>no change</td>
-<td><p>2.04</p></td>
+<td>2.04</td>
 <td></td>
-<td><p>1.01</p></td>
+<td>1.01</td>
 <td></td>
-<td><p>1451</p></td>
+<td>1451</td>
 </tr>
 <tr class="odd">
 <td>local BA (A1)</td>
 <td>segment error +0.2 or more</td>
-<td><p>2.33</p></td>
+<td>2.33</td>
 <td>+0.60, unresolved</td>
-<td><p>1.19</p></td>
+<td>1.19</td>
 <td>+0.26, resolved</td>
-<td><p>1460</p></td>
+<td>1460</td>
 </tr>
 <tr class="even">
 <td>loop closing (A2)</td>
 <td>ATE +3 m or more</td>
-<td><p>8.08</p></td>
+<td>8.08</td>
 <td>+6.35, resolved</td>
-<td><p>1.13</p></td>
+<td>1.13</td>
 <td>+0.19, unresolved</td>
-<td><p>1447</p></td>
+<td>1447</td>
 </tr>
 <tr class="odd">
 <td>culling (A3)</td>
 <td>10 % more keyframes, accuracy unresolved</td>
-<td><p>1.92</p></td>
+<td>1.92</td>
 <td>+0.18, unresolved</td>
-<td><p>0.97</p></td>
+<td>0.97</td>
 <td>+0.04, unresolved</td>
-<td><p>1424</p></td>
+<td>1424</td>
 </tr>
 </tbody>
 </table>
@@ -1367,12 +1368,6 @@ Table&nbsp;16.4: The essential graph at the loop closure of KITTI 00 with the la
 </figcaption>
 <div aria-describedby="tbl-sys-theta-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
-<colgroup>
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>graph</th>
@@ -1384,33 +1379,33 @@ Table&nbsp;16.4: The essential graph at the loop closure of KITTI 00 with the la
 <tbody>
 <tr class="odd">
 <td>spanning tree and loops only</td>
-<td><p>1422</p></td>
-<td><p>1.81</p></td>
-<td><p>536</p></td>
+<td>1422</td>
+<td>1.81</td>
+<td>536</td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(\theta_{\min} = 200\)</span></td>
-<td><p>1481</p></td>
-<td><p>1.80</p></td>
-<td><p>570</p></td>
+<td>1481</td>
+<td>1.80</td>
+<td>570</td>
 </tr>
 <tr class="odd">
 <td><span class="math inline">\(\theta_{\min} = 100\)</span> (used)</td>
-<td><p>2371</p></td>
-<td><p>1.76</p></td>
-<td><p>829</p></td>
+<td>2371</td>
+<td>1.76</td>
+<td>829</td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(\theta_{\min} = 50\)</span></td>
-<td><p>4310</p></td>
-<td><p>1.75</p></td>
-<td><p>1362</p></td>
+<td>4310</td>
+<td>1.75</td>
+<td>1362</td>
 </tr>
 <tr class="odd">
 <td><span class="math inline">\(\theta_{\min} = 15\)</span> (whole covisibility graph)</td>
-<td><p>9377</p></td>
-<td><p>1.78</p></td>
-<td><p>2651</p></td>
+<td>9377</td>
+<td>1.78</td>
+<td>2651</td>
 </tr>
 </tbody>
 </table>
@@ -1677,8 +1672,544 @@ Table&nbsp;16.5: Checks of the chapter 16 lab, outcomes of the full run.
 <p><code>exercise.py</code> holds two functions with their bodies removed: <code>redundant_keyframe</code> (<a href="#eq-sys-cull" class="quarto-xref">Equation&nbsp;<span>16.2</span></a>) and <code>propagate</code> (<a href="#eq-sys-propagate" class="quarto-xref">Equation&nbsp;<span>16.4</span></a>). It runs your culling rule on the four cases of <a href="#sec-sys-culling" class="quarto-xref"><span>Section 16.3</span></a> (the book’s answer: two redundant), then corrects the four-keyframe loop of <a href="#sec-sys-correct-hand" class="quarto-xref"><span>Section 16.5.1</span></a> and the last loop of the KITTI 00 run, from <code>data/ex_loop.json</code>, using your propagation as the start of the essential-graph solve. It prints your keyframes at 9.5000 and 28.5000 m, your point at 29.5000 m and your keyframe ATE after the real loop, 1.776 m in the book, beside the book’s. With <code>--reference</code> it prints “all agree”.</p>
 <p>The trajectory after the solve cannot tell you whether <code>propagate</code> is right. It only sets the start, and on this loop the solver reaches the same ATE from a correction applied on the right, from its inverse, or from none. So the script first tests the propagated poses by themselves. A keyframe at (10, 0, 0) turns 90° to the left and moves to (10, 1, 0), and its neighbour, which was 2 m ahead of it, must still be 2 m ahead, now at (10, 3, 0). Applied on the right, the same correction puts the neighbour at (12, 1, 0). The invariant behind the test works on any data: <span class="math inline">\(T_k^{-1} T_i\)</span> is the same before and after the propagation for every neighbour <span class="math inline">\(i\)</span>.</p>
 </section>
-<section id="sec-sys-disagree" class="level2" data-number="16.14">
-<h2 data-number="16.14" class="anchored" data-anchor-id="sec-sys-disagree"><span class="header-section-number">16.14</span> When your numbers disagree</h2>
+<section id="sec-sys-write" class="level2" data-number="16.14">
+<h2 data-number="16.14" class="anchored" data-anchor-id="sec-sys-write"><span class="header-section-number">16.14</span> Write it yourself</h2>
+<p><a href="../../workshop/7-system.html">Session 7</a> joins finished parts into a system. Here you write what lies between the parts, the map as a data structure: what a keyframe stores, which points the tracker searches, what is forgotten, and how a lost robot finds itself again.</p>
+<p>The world is flat to keep the geometry down to one closed-form fit. A robot drives down a winding alley and reverses out of it. In every frame it sees landmarks within 8 m on all sides, each as a 2-D position in its own frame and a descriptor of 64 bits, plus ten false detections. There is no bundle adjustment and no loop closing. Work in the file <code>scratch.py</code>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 16 from scratch: the map of a keyframe SLAM system in the plane,</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co">what it keeps, what it forgets, and how a lost robot finds itself in it.</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co">Run it: python scratch.py"""</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="co"># range of the sensor (m), bits of a descriptor, fewest inliers to believe</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>RANGE, BITS, FEWEST <span class="op">=</span> <span class="fl">8.0</span>, <span class="dv">64</span>, <span class="dv">10</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-a-pose-from-matched-points" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-a-pose-from-matched-points">Step 1: a pose from matched points</h3>
+<p>Write <code>pose(x, y, a)</code>, which returns the 3×3 matrix <span class="math inline">\(T^{WC}\)</span>, <code>act(T, z)</code> for points <code>(n, 2)</code>, and <code>fit(z, X)</code>, the pose that maps <code>z</code> best onto <code>X</code>. In the plane it needs no SVD: after subtracting the means, the angle is the <code>arctan2</code> of the summed cross products and the summed dot products.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_pose_by_hand():</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># from (1, 0) looking along +y: 2 m ahead and 1 m left is (0, 2)</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    z, X <span class="op">=</span> np.array([[[<span class="fl">2.0</span>, <span class="dv">1</span>], [<span class="dv">0</span>, <span class="dv">0</span>], [<span class="dv">1</span>, <span class="dv">0</span>]], [[<span class="dv">0</span>, <span class="dv">2</span>], [<span class="dv">1</span>, <span class="dv">0</span>], [<span class="dv">1</span>, <span class="dv">1</span>]]])</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> pose(<span class="dv">1</span>, <span class="dv">0</span>, np.pi <span class="op">/</span> <span class="dv">2</span>)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(act(T, z), X, atol<span class="op">=</span><span class="fl">1e-12</span>)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(fit(z, X), T, atol<span class="op">=</span><span class="fl">1e-12</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then write <code>match(da, db, allowed)</code>, which returns the pairs that are each other’s nearest descriptor. <code>allowed</code> is an <code>(n, m)</code> mask, so the tracker can restrict the search to the surroundings of the predicted position.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pose(x, y, a):</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""T_WC of a robot at (x, y) that looks along the angle a."""</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(a), np.sin(a)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([[c, <span class="op">-</span>s, x], [s, c, y], [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> act(T, z):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> z <span class="op">@</span> T[:<span class="dv">2</span>, :<span class="dv">2</span>].T <span class="op">+</span> T[:<span class="dv">2</span>, <span class="dv">2</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fit(z, X):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The pose that best maps the points z (n, 2) onto X (n, 2)."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> z <span class="op">-</span> z.mean(<span class="dv">0</span>), X <span class="op">-</span> X.mean(<span class="dv">0</span>)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    cross <span class="op">=</span> a[:, <span class="dv">0</span>] <span class="op">@</span> b[:, <span class="dv">1</span>] <span class="op">-</span> a[:, <span class="dv">1</span>] <span class="op">@</span> b[:, <span class="dv">0</span>]</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> pose(<span class="dv">0</span>, <span class="dv">0</span>, np.arctan2(cross, (a <span class="op">*</span> b).<span class="bu">sum</span>()))</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    T[:<span class="dv">2</span>, <span class="dv">2</span>] <span class="op">=</span> X.mean(<span class="dv">0</span>) <span class="op">-</span> act(T, z.mean(<span class="dv">0</span>))</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> T</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> match(da, db, allowed<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pairs of rows that are each other's nearest descriptor."""</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">len</span>(da) <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.zeros((<span class="dv">2</span>, <span class="dv">0</span>), <span class="bu">int</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> <span class="fl">2.0</span> <span class="op">*</span> da <span class="op">-</span> <span class="dv">1</span>, <span class="fl">2.0</span> <span class="op">*</span> db <span class="op">-</span> <span class="dv">1</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> np.where(allowed, (BITS <span class="op">-</span> a <span class="op">@</span> b.T) <span class="op">/</span> <span class="dv">2</span>, np.inf)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    j <span class="op">=</span> D.argmin(<span class="dv">1</span>)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    good <span class="op">=</span> (D.argmin(<span class="dv">0</span>)[j] <span class="op">==</span> np.arange(<span class="bu">len</span>(da))) <span class="op">&amp;</span> (D.<span class="bu">min</span>(<span class="dv">1</span>) <span class="op">&lt;=</span> BITS <span class="op">/</span> <span class="dv">4</span>)</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.flatnonzero(good), j[good]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> distance(T, z, X):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.norm(act(T, z) <span class="op">-</span> X, axis<span class="op">=</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>With bits written as ±1, one matrix product gives all Hamming distances.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-who-sees-what" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-who-sees-what">Step 2: who sees what</h3>
+<p>Start the class <code>Map</code> with two lists, <code>T[k]</code> and <code>obs[k]</code>, where <code>obs[k]</code> maps a point’s number to its measured position in keyframe <code>k</code>. Everything about covisibility follows from <code>obs</code>. Write <code>incidence()</code>, the matrix <span class="math inline">\(A\)</span> of <a href="#eq-sys-covis" class="quarto-xref">Equation&nbsp;<span>16.1</span></a>, and <code>local_points(tracked, size)</code>: take the keyframe that shares most points with the current frame, then its best neighbours in <span class="math inline">\(W\)</span>, and return all their points. <code>hand_map</code> builds a map from rows of point numbers, and the first three rows are the example of <a href="#sec-sys-covis-hand" class="quarto-xref"><span>Section 16.2.1</span></a>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> hand_map(rows, poses<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A map with given keyframe rows, without positions."""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> Map()</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    m.obs <span class="op">=</span> [<span class="bu">dict</span>.fromkeys(r, <span class="dv">0</span>) <span class="cf">for</span> r <span class="kw">in</span> rows]</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    m.T <span class="op">=</span> poses <span class="kw">or</span> [np.eye(<span class="dv">3</span>)] <span class="op">*</span> <span class="bu">len</span>(rows)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="dv">1</span> <span class="op">+</span> <span class="bu">max</span>(<span class="bu">max</span>(r) <span class="cf">for</span> r <span class="kw">in</span> rows)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    m.X, m.life <span class="op">=</span> np.zeros((n, <span class="dv">2</span>)), np.tile([<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>], (n, <span class="dv">1</span>))</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> m</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_covisibility_by_hand():</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> hand_map([<span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">7</span>), <span class="bu">range</span>(<span class="dv">4</span>, <span class="dv">10</span>), <span class="bu">range</span>(<span class="dv">6</span>, <span class="dv">11</span>), [<span class="dv">30</span>]])</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> m.incidence() <span class="op">@</span> m.incidence().T</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> (W[<span class="dv">0</span>, <span class="dv">1</span>], W[<span class="dv">0</span>, <span class="dv">2</span>], W[<span class="dv">1</span>, <span class="dv">2</span>]) <span class="op">==</span> (<span class="dv">3</span>, <span class="dv">1</span>, <span class="dv">4</span>)</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># keyframe 2 owns point 10, and its best neighbour is keyframe 1</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">list</span>(m.local_points([<span class="dv">10</span>], size<span class="op">=</span><span class="dv">2</span>)) <span class="op">==</span> <span class="bu">list</span>(<span class="bu">range</span>(<span class="dv">4</span>, <span class="dv">11</span>))</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># keyframe 3 shares nothing, so it is nobody's neighbour</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">list</span>(m.local_points([<span class="dv">10</span>], size<span class="op">=</span><span class="dv">9</span>)) <span class="op">==</span> <span class="bu">list</span>(<span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">11</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The last assertion is about neighbours of weight zero, which sorting by weight returns too.</p>
+</section>
+<section id="step-3-forgetting" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-forgetting">Step 3: forgetting</h3>
+<p><code>cull_points</code> removes points on trial, in the version for a sensor that measures positions: found in less than a quarter of the frames that should have seen them, or still seen by one keyframe only when two more have passed. <code>cull_keyframes</code> is <a href="#eq-sys-cull" class="quarto-xref">Equation&nbsp;<span>16.2</span></a> without the levels. Three of the four cases of <a href="#sec-sys-culling" class="quarto-xref"><span>Section 16.3</span></a> are left:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_which_points_go():</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> hand_map([[<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>], [<span class="dv">1</span>, <span class="dv">2</span>], [<span class="dv">2</span>]])</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    m.life[<span class="dv">1</span>, <span class="dv">1</span>:] <span class="op">=</span> <span class="dv">9</span>, <span class="dv">2</span>  <span class="co"># found in 2 of 9 frames</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    m.cull_points()</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> [<span class="bu">list</span>(r) <span class="cf">for</span> r <span class="kw">in</span> m.obs] <span class="op">==</span> [[<span class="dv">2</span>], [<span class="dv">2</span>], [<span class="dv">2</span>]]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_which_keyframes_go():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    own <span class="op">=</span> [<span class="bu">range</span>(<span class="dv">20</span> <span class="op">+</span> <span class="dv">9</span> <span class="op">*</span> k, <span class="dv">29</span> <span class="op">+</span> <span class="dv">9</span> <span class="op">*</span> k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)]</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> goes(n_points, n_others):</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>        rows <span class="op">=</span> [[<span class="op">*</span><span class="bu">range</span>(n_points), <span class="op">*</span>own[k]] <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n_others)]</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>        m <span class="op">=</span> hand_map([rows[<span class="dv">0</span>], <span class="bu">range</span>(<span class="dv">10</span>), <span class="op">*</span>rows[<span class="dv">1</span>:], own[<span class="dv">4</span>]])</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>        m.cull_keyframes()</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="bu">list</span>(m.parent) <span class="op">==</span> [<span class="dv">1</span>]</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> goes(<span class="dv">10</span>, <span class="dv">4</span>) <span class="kw">and</span> <span class="kw">not</span> goes(<span class="dv">9</span>, <span class="dv">4</span>) <span class="kw">and</span> <span class="kw">not</span> goes(<span class="dv">10</span>, <span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Now the case that the four do not cover. Six keyframes see the same ten points. Each has five others, more than three, so each is redundant. How many may go?</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_culled_keyframes_one_by_one():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># six that see the same: when two are gone, the rest have only three</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> [pose(<span class="dv">0</span>, <span class="dv">2</span> <span class="op">*</span> k, np.pi <span class="op">/</span> <span class="dv">2</span>) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">6</span>)]</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> hand_map([<span class="bu">range</span>(<span class="dv">10</span>)] <span class="op">*</span> <span class="dv">6</span>, T)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    m.cull_keyframes()</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">list</span>(m.parent) <span class="op">==</span> [<span class="dv">1</span>, <span class="dv">2</span>]</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># keyframe 0 turns left and moves: number 1 is still 2 m ahead of it</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    m.T[<span class="dv">0</span>] <span class="op">=</span> pose(<span class="dv">1</span>, <span class="dv">0</span>, np.pi)</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(m.pose(<span class="dv">1</span>), pose(<span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>, np.pi), atol<span class="op">=</span><span class="fl">1e-12</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Two. After that every remaining keyframe has only three others. If you compute all counts first and then delete, keyframes vouch for each other and disappear together. The second half of the test is <a href="#eq-sys-cull-pose" class="quarto-xref">Equation&nbsp;<span>16.3</span></a>: a culled keyframe must follow its parent when the parent moves.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Map:</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Keyframe k: its pose T[k] and obs[k] = {point: where it was seen}.</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Point p: position X[p], descriptor d[p], and life[p] = the keyframe</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="co">    that made it, how many frames should have seen it, how many did."""</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.T, <span class="va">self</span>.obs, <span class="va">self</span>.parent <span class="op">=</span> [], [], {}</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.X, <span class="va">self</span>.d <span class="op">=</span> np.zeros((<span class="dv">0</span>, <span class="dv">2</span>)), np.zeros((<span class="dv">0</span>, BITS), <span class="bu">bool</span>)</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.life <span class="op">=</span> np.zeros((<span class="dv">0</span>, <span class="dv">3</span>), <span class="bu">int</span>)</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> incidence(<span class="va">self</span>):</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""A[k, p] = 1 when keyframe k observes point p."""</span></span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> np.zeros((<span class="bu">len</span>(<span class="va">self</span>.obs), <span class="bu">len</span>(<span class="va">self</span>.X)))</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k, seen <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="va">self</span>.obs):</span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>            A[k, <span class="bu">list</span>(seen)] <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> A</span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> add_keyframe(<span class="va">self</span>, T, z, d, ids):</span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""ids[i] is the point of detection i, or -1 for a new point."""</span></span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a>        k, new, n <span class="op">=</span> <span class="bu">len</span>(<span class="va">self</span>.T), ids <span class="op">&lt;</span> <span class="dv">0</span>, <span class="bu">len</span>(<span class="va">self</span>.X)</span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a>        ids <span class="op">=</span> np.where(new, n <span class="op">+</span> np.cumsum(new) <span class="op">-</span> <span class="dv">1</span>, ids)</span>
+<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.X <span class="op">=</span> np.r_[<span class="va">self</span>.X, np.zeros((new.<span class="bu">sum</span>(), <span class="dv">2</span>))]</span>
+<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.d <span class="op">=</span> np.r_[<span class="va">self</span>.d, d[new]]</span>
+<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.life <span class="op">=</span> np.r_[<span class="va">self</span>.life, np.tile([k, <span class="dv">1</span>, <span class="dv">1</span>], (new.<span class="bu">sum</span>(), <span class="dv">1</span>))]</span>
+<span id="cb19-25"><a href="#cb19-25" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.T.append(T)</span>
+<span id="cb19-26"><a href="#cb19-26" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.obs.append(<span class="bu">dict</span>(<span class="bu">zip</span>(ids.tolist(), z)))</span>
+<span id="cb19-27"><a href="#cb19-27" aria-hidden="true" tabindex="-1"></a>        <span class="co"># a running mean over the keyframes that see the point</span></span>
+<span id="cb19-28"><a href="#cb19-28" aria-hidden="true" tabindex="-1"></a>        count <span class="op">=</span> <span class="va">self</span>.incidence()[:, ids].<span class="bu">sum</span>(<span class="dv">0</span>)[:, <span class="va">None</span>]</span>
+<span id="cb19-29"><a href="#cb19-29" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.X[ids] <span class="op">+=</span> (act(T, z) <span class="op">-</span> <span class="va">self</span>.X[ids]) <span class="op">/</span> count</span>
+<span id="cb19-30"><a href="#cb19-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-31"><a href="#cb19-31" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> local_points(<span class="va">self</span>, tracked, size<span class="op">=</span><span class="dv">10</span>):</span>
+<span id="cb19-32"><a href="#cb19-32" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""Points of the best keyframe and of its covisible neighbours."""</span></span>
+<span id="cb19-33"><a href="#cb19-33" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> <span class="va">self</span>.incidence()</span>
+<span id="cb19-34"><a href="#cb19-34" aria-hidden="true" tabindex="-1"></a>        w <span class="op">=</span> A <span class="op">@</span> A[A[:, tracked].<span class="bu">sum</span>(<span class="dv">1</span>).argmax()]</span>
+<span id="cb19-35"><a href="#cb19-35" aria-hidden="true" tabindex="-1"></a>        near <span class="op">=</span> np.argsort(<span class="op">-</span>w, kind<span class="op">=</span><span class="st">"stable"</span>)[:size]</span>
+<span id="cb19-36"><a href="#cb19-36" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.flatnonzero(A[near[w[near] <span class="op">&gt;</span> <span class="dv">0</span>]].<span class="bu">any</span>(<span class="dv">0</span>))</span>
+<span id="cb19-37"><a href="#cb19-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-38"><a href="#cb19-38" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> cull_points(<span class="va">self</span>):</span>
+<span id="cb19-39"><a href="#cb19-39" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""Forget points on trial that are rarely found or seen once."""</span></span>
+<span id="cb19-40"><a href="#cb19-40" aria-hidden="true" tabindex="-1"></a>        born, visible, found <span class="op">=</span> <span class="va">self</span>.life.T</span>
+<span id="cb19-41"><a href="#cb19-41" aria-hidden="true" tabindex="-1"></a>        age <span class="op">=</span> <span class="bu">len</span>(<span class="va">self</span>.T) <span class="op">-</span> <span class="dv">1</span> <span class="op">-</span> born</span>
+<span id="cb19-42"><a href="#cb19-42" aria-hidden="true" tabindex="-1"></a>        alone <span class="op">=</span> (age <span class="op">&gt;=</span> <span class="dv">2</span>) <span class="op">&amp;</span> (<span class="va">self</span>.incidence().<span class="bu">sum</span>(<span class="dv">0</span>) <span class="op">&lt;</span> <span class="dv">2</span>)</span>
+<span id="cb19-43"><a href="#cb19-43" aria-hidden="true" tabindex="-1"></a>        bad <span class="op">=</span> (age <span class="op">&lt;=</span> <span class="dv">3</span>) <span class="op">&amp;</span> (alone <span class="op">|</span> (found <span class="op">&lt;</span> <span class="fl">0.25</span> <span class="op">*</span> visible))</span>
+<span id="cb19-44"><a href="#cb19-44" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k, seen <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="va">self</span>.obs):</span>
+<span id="cb19-45"><a href="#cb19-45" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.obs[k] <span class="op">=</span> {p: z <span class="cf">for</span> p, z <span class="kw">in</span> seen.items() <span class="cf">if</span> <span class="kw">not</span> bad[p]}</span>
+<span id="cb19-46"><a href="#cb19-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-47"><a href="#cb19-47" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> cull_keyframes(<span class="va">self</span>):</span>
+<span id="cb19-48"><a href="#cb19-48" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""Drop keyframes that see little which others do not see."""</span></span>
+<span id="cb19-49"><a href="#cb19-49" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> <span class="va">self</span>.incidence()</span>
+<span id="cb19-50"><a href="#cb19-50" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="bu">len</span>(<span class="va">self</span>.T) <span class="op">-</span> <span class="dv">1</span>):</span>
+<span id="cb19-51"><a href="#cb19-51" aria-hidden="true" tabindex="-1"></a>            others <span class="op">=</span> A[:, A[k] <span class="op">&gt;</span> <span class="dv">0</span>].<span class="bu">sum</span>(<span class="dv">0</span>) <span class="op">-</span> <span class="dv">1</span></span>
+<span id="cb19-52"><a href="#cb19-52" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="bu">len</span>(others) <span class="op">==</span> <span class="dv">0</span> <span class="kw">or</span> (others <span class="op">&gt;</span> <span class="dv">3</span>).mean() <span class="op">&lt;=</span> <span class="fl">0.9</span>:</span>
+<span id="cb19-53"><a href="#cb19-53" aria-hidden="true" tabindex="-1"></a>                <span class="cf">continue</span></span>
+<span id="cb19-54"><a href="#cb19-54" aria-hidden="true" tabindex="-1"></a>            w <span class="op">=</span> A <span class="op">@</span> A[k]</span>
+<span id="cb19-55"><a href="#cb19-55" aria-hidden="true" tabindex="-1"></a>            w[k] <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb19-56"><a href="#cb19-56" aria-hidden="true" tabindex="-1"></a>            p <span class="op">=</span> <span class="bu">int</span>(w.argmax())</span>
+<span id="cb19-57"><a href="#cb19-57" aria-hidden="true" tabindex="-1"></a>            rel <span class="op">=</span> np.linalg.inv(<span class="va">self</span>.pose(p)) <span class="op">@</span> <span class="va">self</span>.T[k]</span>
+<span id="cb19-58"><a href="#cb19-58" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.parent[k], <span class="va">self</span>.obs[k] <span class="op">=</span> (p, rel), {}</span>
+<span id="cb19-59"><a href="#cb19-59" aria-hidden="true" tabindex="-1"></a>            A[k] <span class="op">=</span> <span class="dv">0</span>  <span class="co"># it no longer vouches for the next one</span></span>
+<span id="cb19-60"><a href="#cb19-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-61"><a href="#cb19-61" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> pose(<span class="va">self</span>, k):</span>
+<span id="cb19-62"><a href="#cb19-62" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""T_WC of any keyframe, also of a culled one."""</span></span>
+<span id="cb19-63"><a href="#cb19-63" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> k <span class="kw">not</span> <span class="kw">in</span> <span class="va">self</span>.parent:</span>
+<span id="cb19-64"><a href="#cb19-64" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">self</span>.T[k]</span>
+<span id="cb19-65"><a href="#cb19-65" aria-hidden="true" tabindex="-1"></a>        p, rel <span class="op">=</span> <span class="va">self</span>.parent[k]</span>
+<span id="cb19-66"><a href="#cb19-66" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">self</span>.pose(p) <span class="op">@</span> rel</span>
+<span id="cb19-67"><a href="#cb19-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-68"><a href="#cb19-68" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> relocalise(<span class="va">self</span>, z, d, rng, need<span class="op">=</span><span class="dv">15</span>):</span>
+<span id="cb19-69"><a href="#cb19-69" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""The pose of a frame from its descriptors alone, or None."""</span></span>
+<span id="cb19-70"><a href="#cb19-70" aria-hidden="true" tabindex="-1"></a>        A <span class="op">=</span> <span class="va">self</span>.incidence()</span>
+<span id="cb19-71"><a href="#cb19-71" aria-hidden="true" tabindex="-1"></a>        i, p <span class="op">=</span> match(d, <span class="va">self</span>.d, A.<span class="bu">any</span>(<span class="dv">0</span>))</span>
+<span id="cb19-72"><a href="#cb19-72" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k <span class="kw">in</span> np.argsort(<span class="op">-</span>A[:, p].<span class="bu">sum</span>(<span class="dv">1</span>))[:<span class="dv">3</span>]:</span>
+<span id="cb19-73"><a href="#cb19-73" aria-hidden="true" tabindex="-1"></a>            a, b <span class="op">=</span> z[i[A[k, p] <span class="op">&gt;</span> <span class="dv">0</span>]], <span class="va">self</span>.X[p[A[k, p] <span class="op">&gt;</span> <span class="dv">0</span>]]</span>
+<span id="cb19-74"><a href="#cb19-74" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">50</span> <span class="cf">if</span> <span class="bu">len</span>(a) <span class="op">&gt;=</span> need <span class="cf">else</span> <span class="dv">0</span>):</span>
+<span id="cb19-75"><a href="#cb19-75" aria-hidden="true" tabindex="-1"></a>                two <span class="op">=</span> rng.choice(<span class="bu">len</span>(a), <span class="dv">2</span>, replace<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb19-76"><a href="#cb19-76" aria-hidden="true" tabindex="-1"></a>                ok <span class="op">=</span> distance(fit(a[two], b[two]), a, b) <span class="op">&lt;</span> <span class="fl">0.3</span></span>
+<span id="cb19-77"><a href="#cb19-77" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> ok.<span class="bu">sum</span>() <span class="op">&gt;=</span> need:</span>
+<span id="cb19-78"><a href="#cb19-78" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">return</span> fit(a[ok], b[ok])</span>
+<span id="cb19-79"><a href="#cb19-79" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">None</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>point numbers are never reused, and a point is alive while some keyframe observes it. Removing a point is therefore removing it from <code>obs</code>, and no index anywhere becomes wrong</li>
+<li><code>incidence</code> is rebuilt at every call, which is slow for a large map but cannot be out of date</li>
+<li><code>A[k] = 0</code> in <code>cull_keyframes</code> is the line that makes the six keyframes come out right</li>
+<li>a parent may be culled later, so <code>pose</code> walks up until it meets a living keyframe. It ends, because a parent is alive when it is chosen and the first keyframe is never culled</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-the-trackers-side-and-getting-found" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-the-trackers-side-and-getting-found">Step 4: the tracker’s side, and getting found</h3>
+<p>The class <code>Slam</code> predicts the pose with the last motion, matches the local points near the prediction, fits, and counts. If fewer than ten matches remain it calls <code>relocalise</code>, which ignores the prediction. It matches against the whole map, lets the matches vote for keyframes, and tries to fit a pose with each of the best three. In a large map the inverted index of <a href="../15-loop-closure/index.html#sec-place-bow" class="quarto-xref"><span>Section 15.2</span></a> replaces that first matching. Leave out <code>join</code>, <code>second</code> and <code>floor</code> for now. They are the subject of step 6.</p>
+<p>Write the data generator first. With perfect detections the whole run must return the truth, and the false detections stay in:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> alley(n<span class="op">=</span><span class="dv">400</span>, length<span class="op">=</span><span class="fl">80.0</span>, noise<span class="op">=</span><span class="fl">0.05</span>, flips<span class="op">=</span><span class="fl">0.05</span>, seed<span class="op">=</span><span class="dv">0</span>,</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>          dark<span class="op">=</span>()):</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A robot drives down a winding alley and reverses out of it. A frame</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="co">    sees 8 of 10 landmarks in range and 10 false ones, unless it is dark."""</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> length <span class="op">/</span> <span class="dv">2</span> <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> np.cos(<span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">*</span> np.arange(n) <span class="op">/</span> n))</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    truth <span class="op">=</span> [pose(s, <span class="dv">5</span> <span class="op">*</span> np.sin(s <span class="op">/</span> <span class="dv">8</span>), np.cos(s <span class="op">/</span> <span class="dv">8</span>) <span class="op">/</span> <span class="dv">2</span>) <span class="cf">for</span> s <span class="kw">in</span> x]</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    L <span class="op">=</span> rng.uniform([<span class="op">-</span><span class="dv">8</span>, <span class="op">-</span><span class="dv">10</span>], [length <span class="op">+</span> <span class="dv">8</span>, <span class="dv">10</span>], (<span class="dv">500</span>, <span class="dv">2</span>))</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> rng.random((<span class="dv">500</span>, BITS)) <span class="op">&lt;</span> <span class="fl">0.5</span></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    frames <span class="op">=</span> []</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> T <span class="kw">in</span> truth:</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>        z <span class="op">=</span> act(np.linalg.inv(T), L)</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>        see <span class="op">=</span> np.linalg.norm(z, axis<span class="op">=</span><span class="dv">1</span>) <span class="op">&lt;</span> RANGE</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>        see <span class="op">&amp;=</span> rng.random(<span class="dv">500</span>) <span class="op">&lt;</span> <span class="fl">0.8</span></span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>        z <span class="op">=</span> z[see] <span class="op">+</span> rng.normal(<span class="dv">0</span>, noise, (see.<span class="bu">sum</span>(), <span class="dv">2</span>))</span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> D[see] <span class="op">^</span> (rng.random((<span class="bu">len</span>(z), BITS)) <span class="op">&lt;</span> flips)</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>        z <span class="op">=</span> np.r_[z, rng.uniform(<span class="op">-</span><span class="dv">6</span>, <span class="dv">6</span>, (<span class="dv">10</span>, <span class="dv">2</span>))]</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> np.r_[d, rng.random((<span class="dv">10</span>, BITS)) <span class="op">&lt;</span> <span class="fl">0.5</span>]</span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>        k <span class="op">=</span> <span class="dv">0</span> <span class="cf">if</span> <span class="bu">len</span>(frames) <span class="kw">in</span> dark <span class="cf">else</span> <span class="bu">len</span>(z)</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>        frames.append((z[:k], d[:k]))</span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> truth, frames</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_perfect_detections_give_the_truth():</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    truth, frames <span class="op">=</span> alley(noise<span class="op">=</span><span class="dv">0</span>, flips<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    s, e <span class="op">=</span> drive(truth, frames)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> e.<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-9</span> <span class="kw">and</span> s.lost <span class="op">==</span> <span class="dv">0</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a landmark is detected 8 times in 10, and the map has noticed</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    _, visible, found <span class="op">=</span> s.m.life[s.m.incidence().<span class="bu">sum</span>(<span class="dv">0</span>) <span class="op">&gt;</span> <span class="dv">2</span>].T</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(found.<span class="bu">sum</span>() <span class="op">/</span> visible.<span class="bu">sum</span>() <span class="op">-</span> <span class="fl">0.8</span>) <span class="op">&lt;</span> <span class="fl">0.05</span></span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> s.m.relocalise(<span class="op">*</span>frames[<span class="dv">150</span>], s.rng)</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(T, truth[<span class="dv">150</span>], atol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(truth[<span class="op">-</span><span class="dv">2</span>] <span class="op">@</span> s.V, truth[<span class="op">-</span><span class="dv">1</span>], atol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the right descriptors in the wrong places are no place at all</span></span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>    z, d <span class="op">=</span> frames[<span class="dv">150</span>]</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> s.m.relocalise(s.rng.permutation(z), d, s.rng) <span class="kw">is</span> <span class="va">None</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Slam:</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, T, ratio<span class="op">=</span><span class="fl">0.7</span>, floor<span class="op">=</span><span class="dv">0</span>, second<span class="op">=</span><span class="va">False</span>, off<span class="op">=</span>()):</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.m, <span class="va">self</span>.T, <span class="va">self</span>.V, <span class="va">self</span>.off <span class="op">=</span> Map(), T, np.eye(<span class="dv">3</span>), off</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.ratio, <span class="va">self</span>.floor, <span class="va">self</span>.second <span class="op">=</span> ratio, floor, second</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.n_ref, <span class="va">self</span>.lost, <span class="va">self</span>.old <span class="op">=</span> <span class="dv">0</span>, <span class="dv">0</span>, <span class="va">None</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.ids, <span class="va">self</span>.log, <span class="va">self</span>.searched <span class="op">=</span> [], [], []</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.rng <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> track(<span class="va">self</span>, T, z, d):</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""The pose near T, and the point of each detection, or -1."""</span></span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>        m, out <span class="op">=</span> <span class="va">self</span>.m, np.full(<span class="bu">len</span>(z), <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>        ids <span class="op">=</span> m.local_points(<span class="va">self</span>.ids)</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="st">"covisibility"</span> <span class="kw">in</span> <span class="va">self</span>.off:  <span class="co"># those of the last ten keyframes</span></span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>            ids <span class="op">=</span> np.flatnonzero(m.incidence()[<span class="op">-</span><span class="dv">10</span>:].<span class="bu">any</span>(<span class="dv">0</span>))</span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.searched.append(<span class="bu">len</span>(ids))</span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>        P <span class="op">=</span> m.X[ids]</span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a>        near <span class="op">=</span> np.linalg.norm(act(T, z)[:, <span class="va">None</span>] <span class="op">-</span> P, axis<span class="op">=</span><span class="dv">2</span>) <span class="op">&lt;</span> <span class="dv">1</span></span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a>        i, j <span class="op">=</span> match(d, m.d[ids], near)</span>
+<span id="cb22-19"><a href="#cb22-19" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> np.ones(<span class="bu">len</span>(i), <span class="bu">bool</span>)</span>
+<span id="cb22-20"><a href="#cb22-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb22-21"><a href="#cb22-21" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> ok.<span class="bu">sum</span>() <span class="op">&lt;</span> FEWEST:</span>
+<span id="cb22-22"><a href="#cb22-22" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span> T, out</span>
+<span id="cb22-23"><a href="#cb22-23" aria-hidden="true" tabindex="-1"></a>            T <span class="op">=</span> fit(z[i[ok]], P[j[ok]])</span>
+<span id="cb22-24"><a href="#cb22-24" aria-hidden="true" tabindex="-1"></a>            ok <span class="op">=</span> distance(T, z[i], P[j]) <span class="op">&lt;</span> <span class="fl">0.3</span></span>
+<span id="cb22-25"><a href="#cb22-25" aria-hidden="true" tabindex="-1"></a>        out[i[ok]] <span class="op">=</span> ids[j[ok]]</span>
+<span id="cb22-26"><a href="#cb22-26" aria-hidden="true" tabindex="-1"></a>        inside <span class="op">=</span> np.linalg.norm(P <span class="op">-</span> T[:<span class="dv">2</span>, <span class="dv">2</span>], axis<span class="op">=</span><span class="dv">1</span>) <span class="op">&lt;</span> <span class="fl">0.9</span> <span class="op">*</span> RANGE</span>
+<span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a>        m.life[ids[inside], <span class="dv">1</span>] <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb22-28"><a href="#cb22-28" aria-hidden="true" tabindex="-1"></a>        m.life[ids[inside <span class="op">&amp;</span> np.isin(ids, out)], <span class="dv">2</span>] <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb22-29"><a href="#cb22-29" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> T, out</span>
+<span id="cb22-30"><a href="#cb22-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-31"><a href="#cb22-31" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> join(<span class="va">self</span>, z, d):</span>
+<span id="cb22-32"><a href="#cb22-32" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""When the old map knows this frame, it takes over the new one."""</span></span>
+<span id="cb22-33"><a href="#cb22-33" aria-hidden="true" tabindex="-1"></a>        (old, since), new <span class="op">=</span> <span class="va">self</span>.old, <span class="va">self</span>.m</span>
+<span id="cb22-34"><a href="#cb22-34" aria-hidden="true" tabindex="-1"></a>        T <span class="op">=</span> old.relocalise(z, d, <span class="va">self</span>.rng)</span>
+<span id="cb22-35"><a href="#cb22-35" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> T <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb22-36"><a href="#cb22-36" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span></span>
+<span id="cb22-37"><a href="#cb22-37" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.ids <span class="op">=</span> match(d, old.d, old.incidence().<span class="bu">any</span>(<span class="dv">0</span>))[<span class="dv">1</span>]  <span class="co"># go on there</span></span>
+<span id="cb22-38"><a href="#cb22-38" aria-hidden="true" tabindex="-1"></a>        D, n, k <span class="op">=</span> T <span class="op">@</span> np.linalg.inv(<span class="va">self</span>.T), <span class="bu">len</span>(old.X), <span class="bu">len</span>(old.T)</span>
+<span id="cb22-39"><a href="#cb22-39" aria-hidden="true" tabindex="-1"></a>        old.T <span class="op">+=</span> [D <span class="op">@</span> T_new <span class="cf">for</span> T_new <span class="kw">in</span> new.T]</span>
+<span id="cb22-40"><a href="#cb22-40" aria-hidden="true" tabindex="-1"></a>        old.obs <span class="op">+=</span> [{p <span class="op">+</span> n: z <span class="cf">for</span> p, z <span class="kw">in</span> o.items()} <span class="cf">for</span> o <span class="kw">in</span> new.obs]</span>
+<span id="cb22-41"><a href="#cb22-41" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> i, (p, rel) <span class="kw">in</span> new.parent.items():</span>
+<span id="cb22-42"><a href="#cb22-42" aria-hidden="true" tabindex="-1"></a>            old.parent[i <span class="op">+</span> k] <span class="op">=</span> p <span class="op">+</span> k, rel</span>
+<span id="cb22-43"><a href="#cb22-43" aria-hidden="true" tabindex="-1"></a>        old.X <span class="op">=</span> np.r_[old.X, act(D, new.X)]</span>
+<span id="cb22-44"><a href="#cb22-44" aria-hidden="true" tabindex="-1"></a>        old.d <span class="op">=</span> np.r_[old.d, new.d]</span>
+<span id="cb22-45"><a href="#cb22-45" aria-hidden="true" tabindex="-1"></a>        old.life <span class="op">=</span> np.r_[old.life, new.life <span class="op">+</span> [k, <span class="dv">0</span>, <span class="dv">0</span>]]</span>
+<span id="cb22-46"><a href="#cb22-46" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.log[since:] <span class="op">=</span> [(i <span class="op">+</span> k, r) <span class="cf">for</span> i, r <span class="kw">in</span> <span class="va">self</span>.log[since:]]</span>
+<span id="cb22-47"><a href="#cb22-47" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.m, <span class="va">self</span>.T, <span class="va">self</span>.old <span class="op">=</span> old, T, <span class="va">None</span></span>
+<span id="cb22-48"><a href="#cb22-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-49"><a href="#cb22-49" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> step(<span class="va">self</span>, z, d):</span>
+<span id="cb22-50"><a href="#cb22-50" aria-hidden="true" tabindex="-1"></a>        m, T, out <span class="op">=</span> <span class="va">self</span>.m, <span class="va">self</span>.T <span class="op">@</span> <span class="va">self</span>.V, np.full(<span class="bu">len</span>(z), <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb22-51"><a href="#cb22-51" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> m.T:</span>
+<span id="cb22-52"><a href="#cb22-52" aria-hidden="true" tabindex="-1"></a>            T, out <span class="op">=</span> <span class="va">self</span>.track(T, z, d)</span>
+<span id="cb22-53"><a href="#cb22-53" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="bu">sum</span>(out <span class="op">&gt;=</span> <span class="dv">0</span>) <span class="op">&lt;</span> FEWEST <span class="kw">and</span> <span class="st">"relocalisation"</span> <span class="kw">not</span> <span class="kw">in</span> <span class="va">self</span>.off:</span>
+<span id="cb22-54"><a href="#cb22-54" aria-hidden="true" tabindex="-1"></a>                T_map <span class="op">=</span> m.relocalise(z, d, <span class="va">self</span>.rng)</span>
+<span id="cb22-55"><a href="#cb22-55" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> T_map <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb22-56"><a href="#cb22-56" aria-hidden="true" tabindex="-1"></a>                    <span class="va">self</span>.ids <span class="op">=</span> match(d, m.d, m.incidence().<span class="bu">any</span>(<span class="dv">0</span>))[<span class="dv">1</span>]</span>
+<span id="cb22-57"><a href="#cb22-57" aria-hidden="true" tabindex="-1"></a>                    T, out <span class="op">=</span> <span class="va">self</span>.track(T_map, z, d)</span>
+<span id="cb22-58"><a href="#cb22-58" aria-hidden="true" tabindex="-1"></a>        n <span class="op">=</span> <span class="bu">sum</span>(out <span class="op">&gt;=</span> <span class="dv">0</span>)</span>
+<span id="cb22-59"><a href="#cb22-59" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>.second <span class="kw">and</span> <span class="kw">not</span> <span class="va">self</span>.old <span class="kw">and</span> m.T <span class="kw">and</span> n <span class="op">&lt;</span> FEWEST <span class="op">&lt;=</span> <span class="bu">len</span>(z):</span>
+<span id="cb22-60"><a href="#cb22-60" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.old, <span class="va">self</span>.m <span class="op">=</span> (m, <span class="bu">len</span>(<span class="va">self</span>.log)), Map()</span>
+<span id="cb22-61"><a href="#cb22-61" aria-hidden="true" tabindex="-1"></a>            m <span class="op">=</span> <span class="va">self</span>.m</span>
+<span id="cb22-62"><a href="#cb22-62" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> m.T <span class="kw">and</span> n <span class="op">&lt;</span> FEWEST:</span>
+<span id="cb22-63"><a href="#cb22-63" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.lost <span class="op">+=</span> <span class="dv">1</span>  <span class="co"># coast, and write nothing into the map</span></span>
+<span id="cb22-64"><a href="#cb22-64" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb22-65"><a href="#cb22-65" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.ids, <span class="va">self</span>.n_ref <span class="op">=</span> out[out <span class="op">&gt;=</span> <span class="dv">0</span>], <span class="va">self</span>.n_ref <span class="kw">or</span> n</span>
+<span id="cb22-66"><a href="#cb22-66" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="kw">not</span> m.T <span class="kw">or</span> n <span class="op">&lt;</span> <span class="bu">max</span>(<span class="va">self</span>.ratio <span class="op">*</span> <span class="va">self</span>.n_ref, <span class="va">self</span>.floor):</span>
+<span id="cb22-67"><a href="#cb22-67" aria-hidden="true" tabindex="-1"></a>                m.add_keyframe(T, z, d, out)</span>
+<span id="cb22-68"><a href="#cb22-68" aria-hidden="true" tabindex="-1"></a>                <span class="va">self</span>.ids, <span class="va">self</span>.n_ref <span class="op">=</span> <span class="bu">list</span>(m.obs[<span class="op">-</span><span class="dv">1</span>]), <span class="dv">0</span></span>
+<span id="cb22-69"><a href="#cb22-69" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> <span class="st">"point culling"</span> <span class="kw">not</span> <span class="kw">in</span> <span class="va">self</span>.off:</span>
+<span id="cb22-70"><a href="#cb22-70" aria-hidden="true" tabindex="-1"></a>                    m.cull_points()</span>
+<span id="cb22-71"><a href="#cb22-71" aria-hidden="true" tabindex="-1"></a>                m.cull_keyframes()</span>
+<span id="cb22-72"><a href="#cb22-72" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.V, <span class="va">self</span>.T <span class="op">=</span> np.linalg.inv(<span class="va">self</span>.T) <span class="op">@</span> T, T</span>
+<span id="cb22-73"><a href="#cb22-73" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.log.append((<span class="bu">len</span>(m.T) <span class="op">-</span> <span class="dv">1</span>, np.linalg.inv(m.T[<span class="op">-</span><span class="dv">1</span>]) <span class="op">@</span> T))</span>
+<span id="cb22-74"><a href="#cb22-74" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>.old <span class="kw">and</span> <span class="bu">len</span>(z):</span>
+<span id="cb22-75"><a href="#cb22-75" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.join(z, d)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> drive(truth, frames, <span class="op">**</span>options):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> Slam(truth[<span class="dv">0</span>], <span class="op">**</span>options)</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> z, d <span class="kw">in</span> frames:</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>        s.step(z, d)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> np.array([s.m.pose(k) <span class="op">@</span> rel <span class="cf">for</span> k, rel <span class="kw">in</span> s.log])</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> s, np.linalg.norm((T <span class="op">-</span> truth)[:, :<span class="dv">2</span>, <span class="dv">2</span>], axis<span class="op">=</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The assertion on <code>found / visible</code> caught a bug of ours. A landmark is detected 8 times in 10, so the ratio must be near 0.8, and we got 0.91. We counted a point as visible within 0.9 of the range, and as found at any distance. The poses were exact all the same.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-take-pieces-away" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-take-pieces-away">Step 5: take pieces away</h3>
+<p>Each row of the table changes one thing. Guess first which change makes the robot lose track, and which only makes the map larger:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    truth, frames <span class="op">=</span> alley()</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    home, out <span class="op">=</span> (alley(dark<span class="op">=</span><span class="bu">range</span>(a, a <span class="op">+</span> <span class="dv">30</span>))[<span class="dv">1</span>] <span class="cf">for</span> a <span class="kw">in</span> (<span class="dv">280</span>, <span class="dv">90</span>))</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="st">''</span><span class="sc">:25}</span><span class="ss"> keyframes points searched lost  off   end"</span>)</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, data, options <span class="kw">in</span> (</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"full system"</span>, frames, {}),</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"window, not covisibility"</span>, frames, {<span class="st">"off"</span>: [<span class="st">"covisibility"</span>]}),</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"no point culling"</span>, frames, {<span class="st">"off"</span>: [<span class="st">"point culling"</span>]}),</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"ratio 0.9"</span>, frames, {<span class="st">"ratio"</span>: <span class="fl">0.9</span>}),</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"ratio 0.4"</span>, frames, {<span class="st">"ratio"</span>: <span class="fl">0.4</span>}),</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"  at least 20 points"</span>, frames, {<span class="st">"ratio"</span>: <span class="fl">0.4</span>, <span class="st">"floor"</span>: <span class="dv">20</span>}),</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"dark on the way back"</span>, home, {}),</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"  no relocalisation"</span>, home, {<span class="st">"off"</span>: [<span class="st">"relocalisation"</span>]}),</span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"dark on the way out"</span>, out, {}),</span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"  a second map"</span>, out, {<span class="st">"second"</span>: <span class="va">True</span>}),</span>
+<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>    ):</span>
+<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a>        s, e <span class="op">=</span> drive(truth, data, <span class="op">**</span>options)</span>
+<span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a>        made, gone <span class="op">=</span> <span class="bu">len</span>(s.m.T), <span class="bu">len</span>(s.m.parent)</span>
+<span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a>        points <span class="op">=</span> s.m.incidence().<span class="bu">any</span>(<span class="dv">0</span>).<span class="bu">sum</span>()</span>
+<span id="cb24-20"><a href="#cb24-20" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:25}</span><span class="ss"> </span><span class="sc">{</span>made <span class="op">-</span> gone<span class="sc">:3}</span><span class="ss"> of </span><span class="sc">{</span>made<span class="sc">:2}</span><span class="ss"> </span><span class="sc">{</span>points<span class="sc">:6}</span><span class="ss"> "</span></span>
+<span id="cb24-21"><a href="#cb24-21" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>np<span class="sc">.</span>mean(s.searched)<span class="sc">:8.0f}</span><span class="ss"> </span><span class="sc">{</span>s<span class="sc">.</span>lost<span class="sc">:4}</span><span class="ss"> </span><span class="sc">{</span>(e <span class="op">&gt;</span> <span class="dv">1</span>)<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:4}</span><span class="ss"> "</span></span>
+<span id="cb24-22"><a href="#cb24-22" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>e[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:5.2f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_pose_by_hand
+ok test_covisibility_by_hand
+ok test_which_keyframes_go
+ok test_culled_keyframes_one_by_one
+ok test_which_points_go
+ok test_perfect_detections_give_the_truth
+ok test_joined_map_gives_the_truth
+                          keyframes points searched lost  off   end
+full system                23 of 23    277       97    0    0  0.01
+window, not covisibility   31 of 31    389      158    0    0  0.18
+no point culling           21 of 21    566      147    0    0  0.00
+ratio 0.9                  49 of 58    392      108    0    0  0.02
+ratio 0.4                   1 of  1     42       42  322  308  0.01
+  at least 20 points       17 of 17    265       87    0    0  0.02
+dark on the way back       22 of 22    279       96   30   17  0.01
+  no relocalisation        20 of 20    297      101  120  107 83.76
+dark on the way out        10 of 10    134       73  219  207  0.01
+  a second map             24 of 24    317       94   30   21  0.02</code></pre>
+</div>
+<p><code>searched</code> is the number of map points the tracker looks at per frame, <code>off</code> counts frames more than 1 m from the truth, and <code>end</code> is the error of the last frame in metres.</p>
+<ul>
+<li>the second row replaces covisibility by the last ten keyframes. On the way back the robot no longer recognises the alley, because the points it made there belong to old keyframes. It maps them again: in this run 98 landmarks are in the map twice. With covisibility there is none, and the error at the end, back at the start, is 1 cm instead of 18 cm</li>
+<li>without point culling 210 of the 566 points are false detections, against 11 of 277 with it</li>
+<li>at a ratio of 0.7 keyframe culling has nothing to remove, as in <a href="#sec-sys-ablations" class="quarto-xref"><span>Section 16.11</span></a>. At 0.9 there are more keyframes, and nine of them go</li>
+<li>the ratio of 0.4 fails completely. The first frame after the first keyframe matches 26 points, so the rule asks for a new keyframe below 10.4, and the tracker gives up below 10. The request comes when it can hardly be served any more. The end error is small because the robot comes home to its only keyframe and relocalises there</li>
+<li>30 dark frames on the way back cost 30 frames, and 17 of them are more than 1 m off. Without relocalisation the prediction runs on with the last motion, and the robot ends 84 m from where it is</li>
+<li>30 dark frames on the way out cost 219. When the light returns the robot is in a part of the alley that is not in the map, and it is lost until it comes back</li>
+</ul>
+<p>One decision is hidden in <code>step</code>: while the robot is lost, it writes nothing into the map. We also ran it without that rule. Without relocalisation the tracker then builds a new map at the wrong place and follows it, so it reports 0 lost frames and is still 84 m off.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>Three of the failures already have their remedy in the first row: covisibility, point culling and relocalisation. The other two need something new.</p>
+<p>At the ratio of 0.4 the rule asks for the new keyframe too late. A ratio says how much of the view has changed, not how close the tracker is to its end. So give the rule a second condition, in points: a new keyframe also when fewer than <code>floor</code> are tracked, twice what the tracker needs. The row “at least 20 points” loses no frame. It costs keyframes, 17 instead of one.</p>
+<p>In the dark on the way out, “write nothing” is safe and useless, because relocalisation can only find places that are in the map. The remedy is a second map, in its own frame, while the old one is kept. Each new frame is also looked up in the old map. When it is found there, two poses of the same frame give the transform between the maps, and <code>join</code> moves the new one over. Without noise every frame after the dark must then be exact, and so must every point:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/16-keyframe-slam/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/16-keyframe-slam/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_joined_map_gives_the_truth():</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    truth, frames <span class="op">=</span> alley(noise<span class="op">=</span><span class="dv">0</span>, flips<span class="op">=</span><span class="dv">0</span>, dark<span class="op">=</span><span class="bu">range</span>(<span class="dv">90</span>, <span class="dv">120</span>))</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    s, e <span class="op">=</span> drive(truth, frames, ratio<span class="op">=</span><span class="fl">0.9</span>, second<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> s.old <span class="kw">is</span> <span class="va">None</span> <span class="kw">and</span> s.lost <span class="op">==</span> <span class="dv">30</span> <span class="kw">and</span> e[<span class="dv">110</span>] <span class="op">&gt;</span> <span class="dv">1</span></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> e[:<span class="dv">90</span>].<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-9</span> <span class="kw">and</span> e[<span class="dv">120</span>:].<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-9</span></span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> T, seen <span class="kw">in</span> <span class="bu">zip</span>(s.m.T, s.m.obs):  <span class="co"># every point where it was seen</span></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> p, z <span class="kw">in</span> seen.items():</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>            np.testing.assert_allclose(act(T, z), s.m.X[p], atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Only the 30 dark frames are lost now. Our first version went on tracking in the points of the new map after joining. It mapped the start of the alley a second time, with 31 keyframes instead of 24, and ended 8 cm off instead of 2 cm. The line that sets <code>self.ids</code> repairs that.</p>
+<p>What remains: until the maps meet, nobody knows where the second one lies, and if the robot never returns they never meet. The join rests on one frame, so with a false match it would ruin both maps, and no optimisation spreads its error afterwards. <code>slamkit.system.KeyframeSLAM</code> also starts a new piece of map when it is lost, and joins the pieces through a verified loop and a pose graph (<a href="#sec-sys-reloc-fail" class="quarto-xref"><span>Section 16.12.1</span></a>).</p>
+</section>
+</section>
+<section id="sec-sys-disagree" class="level2" data-number="16.15">
+<h2 data-number="16.15" class="anchored" data-anchor-id="sec-sys-disagree"><span class="header-section-number">16.15</span> When your numbers disagree</h2>
 <p>The failures of this chapter were not in the system’s arithmetic. Each time, the test that found the cause printed the quantity the check rests on, next to an independent value of it, before anything was changed.</p>
 <p>A loop that should be real comes out 100 m wrong while the trajectory is good. Print the ground-truth distance between the two frames the loop names, using the run’s frame index and the dataset’s: they are not the same when a run skips frames. L1 read the ground truth at the run’s row index; on the jump run, rows 8 and 258 of its first loop are 134 m apart and KITTI frames 8 and 4458 are 0.9 m apart. A check that is only ever run where rows and frames coincide cannot find this.</p>
 <p>A rule that should fire never does. Count, on the real map, the quantity the rule thresholds, and look at its distribution. Keyframe culling wants close points seen by more than three other keyframes; here the median was one, and no keyframe came within half of the 90 % share. The rule is ORB-SLAM’s, but the observation counts it was written for come from a local mapping that fuses points across neighbours, which this system does not have. When a rule from one system is moved into another, measure the input it assumes first.</p>
@@ -1686,14 +2217,14 @@ Table&nbsp;16.5: Checks of the chapter 16 lab, outcomes of the full run.
 <p>Two graphs that should agree differ by tens of metres. Rerun the solve with ten times the iterations. The tree-only graph, sparse and with no shortcuts, needs many more iterations to carry a large correction along a chain; at the merge of two maps in an earlier smoke run (before the merge case) it stopped at twenty far from the answer and reached the dense graphs’ answer at two hundred. Before blaming a graph, check that its solver finished.</p>
 <p>A configuration seems to beat another by a little. Compare the difference with the jitter run, which changes nothing but the first frame. Here that spread was 0.30 m, smaller than the ground truth’s own inconsistency at revisits, so the floor of 1 m came from the reference, not from the system.</p>
 </section>
-<section id="sec-sys-stops" class="level2 page-columns page-full" data-number="16.15">
-<h2 data-number="16.15" class="anchored" data-anchor-id="sec-sys-stops"><span class="header-section-number">16.15</span> Where this stops</h2>
+<section id="sec-sys-stops" class="level2 page-columns page-full" data-number="16.16">
+<h2 data-number="16.16" class="anchored" data-anchor-id="sec-sys-stops"><span class="header-section-number">16.16</span> Where this stops</h2>
 <p>The first assumption to break is time. This system takes 210 ms per KITTI frame, and the camera delivers one every 100 ms; it gives each frame all the time it needs because nothing runs beside it. Chapter 17 runs the same loops at camera rate, where the keyframe decision starts to depend on whether local mapping is busy and the results on the machine. The second is the map’s density: without point fusion and a full bundle adjustment after each loop, points stay thinly observed, culling does not fire, and the map carries duplicates of every revisited place. The closest source read for this chapter is ORB-SLAM <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[146]</a>, pdf pp.&nbsp;4 to 9 and 17</span>, which builds the covisibility graph, culling, loop detection and the essential graph and evaluates them as one threaded system. This chapter runs the same pieces one after the other, removes them one at a time against a resolution floor measured before the runs, and finds that ORB-SLAM’s keyframe culling rule depends on point observations that its own local mapping, not the rule, provides.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-murartal2015orbslam" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[146] </div><div class="csl-right-inline">R. Mur-Artal, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM</span>: A versatile and accurate monocular <span>SLAM</span> system’</span>, <em>IEEE Transactions on Robotics</em>, vol. 31, no. 5, 2015, Available: <a href="https://arxiv.org/abs/1502.00956">https://arxiv.org/abs/1502.00956</a></div>
 </div></div></section>
-<section id="exercises" class="level2" data-number="16.16">
-<h2 data-number="16.16" class="anchored" data-anchor-id="exercises"><span class="header-section-number">16.16</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="16.17">
+<h2 data-number="16.17" class="anchored" data-anchor-id="exercises"><span class="header-section-number">16.17</span> Exercises</h2>
 <ol type="1">
 <li>Before running: with <code>th_depth = 60</code> (ORB-SLAM3’s EuRoC setting) instead of 35 on KITTI 00, will keyframe culling fire? Count first how many more points become “close”, then measure the median number of other keyframes that see a close point</li>
 <li>Set <code>cull_obs = 0</code>, so that one other keyframe suffices. Predict how many keyframes are culled and whether the ATE moves by more than the resolution floor of 1.00 m, then run it</li>

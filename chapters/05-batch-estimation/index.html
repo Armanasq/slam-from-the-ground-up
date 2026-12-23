@@ -769,10 +769,11 @@ window.Quarto = {
   <li><a href="#sec-covariance" id="toc-sec-covariance" class="nav-link" data-scroll-target="#sec-covariance"><span class="header-section-number">5.6</span> Covariance from the inverse Hessian</a></li>
   <li><a href="#sec-gtsam" id="toc-sec-gtsam" class="nav-link" data-scroll-target="#sec-gtsam"><span class="header-section-number">5.7</span> GTSAM as a second opinion</a></li>
   <li><a href="#sec-robust" id="toc-sec-robust" class="nav-link" data-scroll-target="#sec-robust"><span class="header-section-number">5.8</span> Robust kernels</a></li>
-  <li><a href="#sec-batch-disagree" id="toc-sec-batch-disagree" class="nav-link" data-scroll-target="#sec-batch-disagree"><span class="header-section-number">5.9</span> When your numbers disagree</a></li>
-  <li><a href="#sec-lab-checks" id="toc-sec-lab-checks" class="nav-link" data-scroll-target="#sec-lab-checks"><span class="header-section-number">5.10</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">5.11</span> Exercises</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">5.12</span> Where this stops</a></li>
+  <li><a href="#sec-batch-write" id="toc-sec-batch-write" class="nav-link" data-scroll-target="#sec-batch-write"><span class="header-section-number">5.9</span> Write it yourself</a></li>
+  <li><a href="#sec-batch-disagree" id="toc-sec-batch-disagree" class="nav-link" data-scroll-target="#sec-batch-disagree"><span class="header-section-number">5.10</span> When your numbers disagree</a></li>
+  <li><a href="#sec-lab-checks" id="toc-sec-lab-checks" class="nav-link" data-scroll-target="#sec-lab-checks"><span class="header-section-number">5.11</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">5.12</span> Exercises</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">5.13</span> Where this stops</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/05-batch-estimation/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/05-batch-estimation/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -1293,7 +1294,7 @@ Figure&nbsp;5.5: Left: the 20 smallest eigenvalues of <span class="math inline">
 \hat P = \left(J^\top J\right)^{-1}\Big|_{\hat x}.
 \tag{5.8}\]</span></span></p>
 <p>For a nonlinear problem it is the Laplace approximation, a Gaussian at the estimate with the curvature of the cost there <span class="citation" data-cites="barfoot2026state"><a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">[20]</a>, pdf p.&nbsp;167</span>; with <span class="math inline">\(J^\top J\)</span> for the curvature it is good when the residuals are close to linear over the spread of the estimate. <code>opt.marginal_cov</code> solves <span class="math inline">\(H X = E\)</span> only for the columns of the blocks asked for, which is how a back end gets a marginal without forming <span class="math inline">\(H^{-1}\)</span>.</p>
-<div class="no-row-height column-margin column-container"></div><p>The lab draws all measurement noise 1000 times, solves each graph by Gauss-Newton from the truth, and compares the spread of the estimates with <a href="#eq-cov-hinv" class="quarto-xref">Equation&nbsp;<span>5.8</span></a> at two keyframes. The six variance ratios lie between 1.009 and 1.078 at keyframe 287 and between 0.940 and 1.000 at keyframe 454, inside the band; each draw’s own covariance covers the truth 0.935 and 0.950 of the time against 0.95, and the mean NEES is 6.13 and 5.95 against 6 (V1, V2). On this graph the noise is small enough that the linearisation holds, and this is all a 1000-draw test can say: deviations below the band of <a href="#sec-lab-checks" class="quarto-xref"><span>Section 5.10</span></a> would pass unseen.</p>
+<div class="no-row-height column-margin column-container"></div><p>The lab draws all measurement noise 1000 times, solves each graph by Gauss-Newton from the truth, and compares the spread of the estimates with <a href="#eq-cov-hinv" class="quarto-xref">Equation&nbsp;<span>5.8</span></a> at two keyframes. The six variance ratios lie between 1.009 and 1.078 at keyframe 287 and between 0.940 and 1.000 at keyframe 454, inside the band; each draw’s own covariance covers the truth 0.935 and 0.950 of the time against 0.95, and the mean NEES is 6.13 and 5.95 against 6 (V1, V2). On this graph the noise is small enough that the linearisation holds, and this is all a 1000-draw test can say: deviations below the band of <a href="#sec-lab-checks" class="quarto-xref"><span>Section 5.11</span></a> would pass unseen.</p>
 <p>The same draws settle a question the main run raises. At its minimum twice the cost is 57. For a linear Gaussian problem that number is a <span class="math inline">\(\chi^2\)</span> draw with as many degrees of freedom as residuals minus free parameters: 6 per factor minus 6 per keyframe other than the held one, which leaves 6 per loop closure, 36 in all, since the odometry chain alone fits exactly. A <span class="math inline">\(\chi^2\)</span> with 36 degrees of freedom exceeds 57 with probability 0.014, rare enough to suspect the noise model or the count. Over the 1000 draws twice the converged cost has mean 35.8 (the band is 36 ± 0.8) and variance 79, against twice the degrees of freedom for a <span class="math inline">\(\chi^2\)</span> (a variance from 1000 draws has a standard error of about <span class="math inline">\(72\sqrt{2/999} = 3.2\)</span>), and a fraction 0.019 of them reach the main run’s value. The mean rules out a wrong noise model or a miscounted gauge, which would shift it by whole degrees of freedom; the main run’s seed is a draw from the tail, and V1 and V2 pass because they score 1000 draws, not that one.</p>
 <p>To see where it does not hold, take a point seen in bearing only from two observers 2 m apart at a range of 20 m. The range is then poorly determined: <span class="math inline">\(\sigma_R / R \approx \sqrt 2 R\,\sigma_\theta / b\)</span>, 1.4 % at 1 mrad and 28 % at 20 mrad. At 1 mrad the inverse Hessian holds: coverage 0.956, range variance ratio 1.03 (V3). At 20 mrad the spread of the estimate along the range is 3.59 times what the inverse Hessian predicts and the coverage falls to 0.902 (V4). Over a 28 % spread in range the bearing residuals are far from linear in the range, and a covariance taken from the curvature at the minimum cannot describe the spread.</p>
 <div id="fig-covariance" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -1343,45 +1344,45 @@ Table&nbsp;5.2: The pose graph when a fraction <span class="math inline">\(f\)</
 <tbody>
 <tr class="odd">
 <td>coverage of the reported 95 % region, keyframe 287</td>
-<td style="text-align: right;"><p>0.95</p></td>
-<td style="text-align: right;"><p>0.66</p></td>
-<td style="text-align: right;"><p>0.11</p></td>
+<td style="text-align: right;">0.95</td>
+<td style="text-align: right;">0.66</td>
+<td style="text-align: right;">0.11</td>
 </tr>
 <tr class="even">
 <td>the same from <a href="#eq-cov-sandwich" class="quarto-xref">Equation&nbsp;<span>5.10</span></a></td>
-<td style="text-align: right;"><p>0.95</p></td>
-<td style="text-align: right;"><p>0.64</p></td>
-<td style="text-align: right;"><p>0.10</p></td>
+<td style="text-align: right;">0.95</td>
+<td style="text-align: right;">0.64</td>
+<td style="text-align: right;">0.10</td>
 </tr>
 <tr class="odd">
 <td>mean NEES (6 if consistent), keyframe 287</td>
-<td style="text-align: right;"><p>6.0</p></td>
-<td style="text-align: right;"><p>11.8</p></td>
-<td style="text-align: right;"><p>65.1</p></td>
+<td style="text-align: right;">6.0</td>
+<td style="text-align: right;">11.8</td>
+<td style="text-align: right;">65.1</td>
 </tr>
 <tr class="even">
 <td>coverage, keyframe 454</td>
-<td style="text-align: right;"><p>0.95</p></td>
-<td style="text-align: right;"><p>0.86</p></td>
-<td style="text-align: right;"><p>0.20</p></td>
+<td style="text-align: right;">0.95</td>
+<td style="text-align: right;">0.86</td>
+<td style="text-align: right;">0.20</td>
 </tr>
 <tr class="odd">
 <td>twice the minimum cost, mean (36 expected)</td>
-<td style="text-align: right;"><p>36</p></td>
-<td style="text-align: right;"><p>70</p></td>
-<td style="text-align: right;"><p>368</p></td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">70</td>
+<td style="text-align: right;">368</td>
 </tr>
 <tr class="even">
 <td>runs flagged by the cost at the 5 % level (%)</td>
-<td style="text-align: right;"><p>6</p></td>
-<td style="text-align: right;"><p>62</p></td>
-<td style="text-align: right;"><p>92</p></td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">62</td>
+<td style="text-align: right;">92</td>
 </tr>
 <tr class="odd">
 <td>runs flagged by the sum of the residuals (%)</td>
-<td style="text-align: right;"><p>5</p></td>
-<td style="text-align: right;"><p>79</p></td>
-<td style="text-align: right;"><p>98</p></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">79</td>
+<td style="text-align: right;">98</td>
 </tr>
 </tbody>
 </table>
@@ -1450,10 +1451,6 @@ Table&nbsp;5.3: RMS position error with one false loop closure, solved from dead
 </figcaption>
 <div aria-describedby="tbl-robust-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
-<colgroup>
-<col style="width: 50%">
-<col style="width: 50%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>kernel</th>
@@ -1463,23 +1460,23 @@ Table&nbsp;5.3: RMS position error with one false loop closure, solved from dead
 <tbody>
 <tr class="odd">
 <td>no outlier, least squares</td>
-<td><p>2.865</p></td>
+<td>2.865</td>
 </tr>
 <tr class="even">
 <td>least squares</td>
-<td><p>40.55</p></td>
+<td>40.55</td>
 </tr>
 <tr class="odd">
 <td>Huber</td>
-<td><p>3.64</p></td>
+<td>3.64</td>
 </tr>
 <tr class="even">
 <td>Cauchy</td>
-<td><p>2.82</p></td>
+<td>2.82</td>
 </tr>
 <tr class="odd">
 <td>Geman-McClure</td>
-<td><p>11.09</p></td>
+<td>11.09</td>
 </tr>
 </tbody>
 </table>
@@ -1506,8 +1503,532 @@ Figure&nbsp;5.7: Left: the IRLS weight of each kernel. Middle: the trajectory wi
 </figure>
 </div>
 </section>
-<section id="sec-batch-disagree" class="level2 page-columns page-full" data-number="5.9">
-<h2 data-number="5.9" class="anchored" data-anchor-id="sec-batch-disagree"><span class="header-section-number">5.9</span> When your numbers disagree</h2>
+<section id="sec-batch-write" class="level2" data-number="5.9">
+<h2 data-number="5.9" class="anchored" data-anchor-id="sec-batch-write"><span class="header-section-number">5.9</span> Write it yourself</h2>
+<p>You now write this chapter’s solver from an empty file, <code>scratch.py</code>, with numpy and scipy and without <code>slamkit</code>. It ends as a robust pose graph for a robot in the plane. Two dimensions keep the matrices small enough to print, and nothing in the solver depends on that choice.</p>
+<p>Each step names a function, the shapes that go in and out, and a test. Put the test in your file, watch it fail, write the function, and open ours only when yours passes or you have been stuck for twenty minutes. Start with the imports:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 05 from scratch: a nonlinear least-squares solver, then a</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">robust 2-D pose graph on top of it. Run it: python scratch.py"""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> scipy.sparse <span class="im">as</span> sp</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.sparse.linalg <span class="im">import</span> spsolve</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-a-derivative-you-can-trust" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-a-derivative-you-can-trust">Step 1: a derivative you can trust</h3>
+<p>Write <code>numeric_jacobian(f, x, plus, n)</code>. <code>f</code> maps an estimate to <code>(m,)</code> residuals, <code>plus(x, d)</code> applies a step of <code>n</code> numbers, and the result is <code>(m, n)</code>. Do this before any analytic derivative: it is the referee for all of them. Passing <code>plus</code> in, instead of writing <code>x + d</code>, lets the same function check poses later.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> numeric_jacobian(f, x, plus, n, h<span class="op">=</span><span class="fl">1e-6</span>):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Central differences of f(plus(x, d)) in the n numbers of d."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> []</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n):</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> np.zeros(n)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>        d[k] <span class="op">=</span> h</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>        J.append((f(plus(x, d)) <span class="op">-</span> f(plus(x, <span class="op">-</span>d))) <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> h))</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.column_stack(J)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The step <code>h</code> balances two errors. The formula is wrong by about <span class="math inline">\(h^2\)</span>, and rounding adds about <span class="math inline">\(10^{-16}/h\)</span>. On the graph of step 4, whose numbers reach 20, the largest difference from the exact Jacobian is <span class="math inline">\(10^{-9}\)</span> with <span class="math inline">\(h = 10^{-6}\)</span>. With <span class="math inline">\(h = 10^{-12}\)</span> it is <span class="math inline">\(2 \times 10^{-3}\)</span>, and a correct Jacobian fails its test.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-one-step-then-a-loop-that-cannot-go-uphill" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-one-step-then-a-loop-that-cannot-go-uphill">Step 2: one step, then a loop that cannot go uphill</h3>
+<p>Write <code>gn_step(r, J)</code>, <a href="#eq-gn-step" class="quarto-xref">Equation&nbsp;<span>5.4</span></a>, and test it on the example you did by hand in <a href="#sec-batch-hand-gn" class="quarto-xref"><span>Section 5.2.1</span></a>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> curve(p, x<span class="op">=</span>np.array([<span class="fl">0.0</span>, <span class="dv">1</span>, <span class="dv">2</span>]), y<span class="op">=</span>np.array([<span class="fl">1.0</span>, <span class="fl">2.7</span>, <span class="fl">7.4</span>])):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Residuals and Jacobian of y = exp(a x + b)."""</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> np.exp(p[<span class="dv">0</span>] <span class="op">*</span> x <span class="op">+</span> p[<span class="dv">1</span>])</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> e <span class="op">-</span> y, sp.csr_matrix(e[:, <span class="va">None</span>] <span class="op">*</span> np.c_[x, np.ones(<span class="dv">3</span>)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_step_by_hand():</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    r, J <span class="op">=</span> curve(np.zeros(<span class="dv">2</span>))</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(gn_step(r, J), [<span class="fl">3.2</span>, <span class="op">-</span><span class="fl">0.5</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then write <code>levenberg(fun, x, plus)</code>. <code>fun(x)</code> returns the residuals and a sparse Jacobian together, because both need the same intermediate values. Try a damped step. If the cost fell, keep it and divide the damping by 10. If not, throw the step away and multiply by 10. The test starts where plain Gauss-Newton jumps to a cost of 64,000:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_curve_against_scipy():</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> scipy.optimize <span class="im">import</span> least_squares</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    ours, costs <span class="op">=</span> levenberg(curve, np.zeros(<span class="dv">2</span>), np.add)</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> least_squares(<span class="kw">lambda</span> p: curve(p)[<span class="dv">0</span>], [<span class="dv">1</span>, <span class="dv">0</span>], xtol<span class="op">=</span><span class="fl">1e-15</span>)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(ours, ref.x, atol<span class="op">=</span><span class="fl">1e-7</span>)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.<span class="bu">all</span>(np.diff(costs) <span class="op">&lt;</span> <span class="dv">0</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gn_step(r, J):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The step that minimises |r + J d|^2."""</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    H, g <span class="op">=</span> J.T <span class="op">@</span> J, J.T <span class="op">@</span> r</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> sp.issparse(H):</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> spsolve(H.tocsc(), <span class="op">-</span>g)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.solve(H, <span class="op">-</span>g)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> levenberg(fun, x, plus, mu<span class="op">=</span><span class="fl">1e-3</span>, iters<span class="op">=</span><span class="dv">100</span>, tol<span class="op">=</span><span class="fl">1e-10</span>):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Minimise |r|^2 / 2. fun(x) returns r and a sparse J, plus(x, d)</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="co">    applies a step. Returns x and the cost after every accepted step."""</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    r, J <span class="op">=</span> fun(x)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    costs <span class="op">=</span> [<span class="fl">0.5</span> <span class="op">*</span> r <span class="op">@</span> r]</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>        H, g <span class="op">=</span> (J.T <span class="op">@</span> J).tocsc(), J.T <span class="op">@</span> r</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> spsolve(H <span class="op">+</span> mu <span class="op">*</span> sp.diags(H.diagonal()), <span class="op">-</span>g)</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>        x_new <span class="op">=</span> plus(x, d)</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>        r_new, J_new <span class="op">=</span> fun(x_new)</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>        cost <span class="op">=</span> <span class="fl">0.5</span> <span class="op">*</span> r_new <span class="op">@</span> r_new</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>        <span class="co"># "not better" is also true when the cost is nan</span></span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> cost <span class="op">&lt;</span> costs[<span class="op">-</span><span class="dv">1</span>]:</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>            mu <span class="op">*=</span> <span class="dv">10</span></span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> np.<span class="bu">abs</span>(d).<span class="bu">max</span>() <span class="op">&lt;</span> tol <span class="kw">or</span> mu <span class="op">&gt;</span> <span class="fl">1e12</span>:</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>                <span class="cf">break</span></span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>            <span class="cf">continue</span></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>        x, r, J, mu <span class="op">=</span> x_new, r_new, J_new, mu <span class="op">/</span> <span class="dv">10</span></span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>        costs.append(cost)</span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> np.<span class="bu">abs</span>(d).<span class="bu">max</span>() <span class="op">&lt;</span> tol:</span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> x, costs</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>the test is <code>not cost &lt; costs[-1]</code> and not <code>cost &gt;= costs[-1]</code>. After an overflow the cost is <code>nan</code>, every comparison with <code>nan</code> is false, and the second form would accept the step</li>
+<li>a rejected step leaves <code>x</code>, <code>r</code> and <code>J</code> alone. Overwriting <code>x</code> before the test is the most common bug here, and the solver still converges on easy problems</li>
+<li>damping is scaled by the diagonal of <code>H</code>, because metres and radians have different sizes</li>
+<li>there are two ways to stop, a small step and a huge <code>mu</code>. The second is for steps that are rejected however short they are, which is what a wrong Jacobian or a <code>nan</code> does</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-the-residual-of-an-edge" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-the-residual-of-an-edge">Step 3: the residual of an edge</h3>
+<p>A pose is <code>(x, y, heading)</code> and arrays hold one pose per row. Write <code>wrap</code>, <code>rot</code> and <code>between(Xi, Xj)</code>, the pose of j seen from i. Work the test out on paper first: which way does the robot face, and what is on its left?</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_edge_by_hand():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># i stands at (1, 0) and looks along +y; j is 2 m ahead, 1 m left</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.array([[<span class="dv">1</span>, <span class="dv">0</span>, np.pi <span class="op">/</span> <span class="dv">2</span>], [<span class="dv">0</span>, <span class="dv">2</span>, np.pi]])</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(between(X[:<span class="dv">1</span>], X[<span class="dv">1</span>:])[<span class="dv">0</span>], [<span class="dv">2</span>, <span class="dv">1</span>, np.pi <span class="op">/</span> <span class="dv">2</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> wrap(a):</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""An angle, or many, to [-pi, pi)."""</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (a <span class="op">+</span> np.pi) <span class="op">%</span> (<span class="dv">2</span> <span class="op">*</span> np.pi) <span class="op">-</span> np.pi</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rot(a):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n,) angles to (n, 2, 2) rotations."""</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(a), np.sin(a)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.stack([np.stack([c, <span class="op">-</span>s], <span class="op">-</span><span class="dv">1</span>), np.stack([s, c], <span class="op">-</span><span class="dv">1</span>)], <span class="op">-</span><span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> between(Xi, Xj):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pose j seen from pose i, for (n, 3) arrays of (x, y, heading)."""</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> (rot(<span class="op">-</span>Xi[:, <span class="dv">2</span>]) <span class="op">@</span> (Xj <span class="op">-</span> Xi)[:, :<span class="dv">2</span>, <span class="va">None</span>])[..., <span class="dv">0</span>]</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.column_stack([t, wrap(Xj[:, <span class="dv">2</span>] <span class="op">-</span> Xi[:, <span class="dv">2</span>])])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>[:, :2, None]</code> turns <code>(n, 2)</code> into <code>(n, 2, 1)</code>, a stack of column vectors, so one <code>@</code> multiplies <code>n</code> matrices by <code>n</code> vectors. Without it numpy reads the array as one matrix, and the result is wrong or raises, depending on <code>n</code>.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-derivatives-and-where-they-go-in-the-big-matrix" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-derivatives-and-where-they-go-in-the-big-matrix">Step 4: derivatives, and where they go in the big matrix</h3>
+<p>Write <code>blocks(X, I, J, Z)</code>, which returns the residuals <code>(m, 3)</code> and two stacks of <code>(m, 3, 3)</code> derivatives, and <code>assemble</code>, which puts them into one sparse <code>(3m, 3n)</code> matrix. Derive the derivatives on paper. The only entry that needs thought is the one for the heading of pose i: when the robot turns left, what it sees moves to the right.</p>
+<p>The test compares every entry with step 1. Its last two lines check something else, the three directions in which the whole map can move without changing any edge (<a href="#sec-gauge" class="quarto-xref"><span>Section 5.5.2</span></a>):</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_jacobian_of_edges():</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    X, I, J, Z, _ <span class="op">=</span> loop()</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    _, A, B <span class="op">=</span> blocks(X, I, J, Z)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    exact <span class="op">=</span> assemble(A, B, I, J, <span class="bu">len</span>(X)).toarray()</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> f(d):</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> blocks(X <span class="op">+</span> d.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>), I, J, Z)[<span class="dv">0</span>].ravel()</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>    zero <span class="op">=</span> np.zeros(X.size)</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>    N <span class="op">=</span> numeric_jacobian(f, zero, np.add, X.size)</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(exact, N, atol<span class="op">=</span><span class="fl">1e-7</span>)</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># nothing in the edges says where the map lies: 3 free directions</span></span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.linalg.svd(exact, compute_uv<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> s[<span class="op">-</span><span class="dv">3</span>] <span class="op">&lt;</span> <span class="fl">1e-10</span> <span class="op">&lt;</span> <span class="fl">1e-3</span> <span class="op">&lt;</span> s[<span class="op">-</span><span class="dv">4</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> blocks(X, I, J, Z):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Residuals (m, 3) of the edges I -&gt; J with measurements Z, and</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="co">    their derivatives (m, 3, 3) in pose i and in pose j."""</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> between(X[I], X[J])</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> p <span class="op">-</span> Z</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    r[:, <span class="dv">2</span>] <span class="op">=</span> wrap(r[:, <span class="dv">2</span>])</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.zeros((<span class="bu">len</span>(I), <span class="dv">3</span>, <span class="dv">3</span>))</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    B <span class="op">=</span> np.zeros_like(A)</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    A[:, :<span class="dv">2</span>, :<span class="dv">2</span>] <span class="op">=</span> <span class="op">-</span>rot(<span class="op">-</span>X[I, <span class="dv">2</span>])</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># turning pose i to the left moves everything it sees to the right</span></span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    A[:, <span class="dv">0</span>, <span class="dv">2</span>], A[:, <span class="dv">1</span>, <span class="dv">2</span>] <span class="op">=</span> p[:, <span class="dv">1</span>], <span class="op">-</span>p[:, <span class="dv">0</span>]</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>    A[:, <span class="dv">2</span>, <span class="dv">2</span>] <span class="op">=</span> <span class="op">-</span><span class="dv">1</span></span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>    B[:, :<span class="dv">2</span>, :<span class="dv">2</span>] <span class="op">=</span> rot(<span class="op">-</span>X[I, <span class="dv">2</span>])</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>    B[:, <span class="dv">2</span>, <span class="dv">2</span>] <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> r, A, B</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> assemble(A, B, I, J, n):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Sparse (3 m, 3 n) Jacobian from the blocks of m edges."""</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> <span class="bu">len</span>(I)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    row <span class="op">=</span> np.arange(<span class="dv">3</span> <span class="op">*</span> m).reshape(m, <span class="dv">3</span>, <span class="dv">1</span>).repeat(<span class="dv">3</span>, <span class="dv">2</span>)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    col <span class="op">=</span> np.arange(<span class="dv">3</span>)[<span class="va">None</span>, <span class="va">None</span>].repeat(m, <span class="dv">0</span>).repeat(<span class="dv">3</span>, <span class="dv">1</span>)</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    ci, cj <span class="op">=</span> (col <span class="op">+</span> <span class="dv">3</span> <span class="op">*</span> k[:, <span class="va">None</span>, <span class="va">None</span>] <span class="cf">for</span> k <span class="kw">in</span> (I, J))</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> np.r_[A.ravel(), B.ravel()]</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    where <span class="op">=</span> np.r_[row.ravel(), row.ravel()], np.r_[ci.ravel(), cj.ravel()]</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> sp.csr_matrix((data, where), shape<span class="op">=</span>(<span class="dv">3</span> <span class="op">*</span> m, <span class="dv">3</span> <span class="op">*</span> n))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Sparse matrices are built from three lists: values, rows and columns. Make <code>row</code> and <code>col</code> with the same shape as the values, <code>(m, 3, 3)</code>, and flatten all three in the same order. If your Jacobian test fails in a regular pattern, print <code>exact != 0</code> for a graph of three poses: swapped rows and columns are visible at once.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-the-graph" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-the-graph">Step 5: the graph</h3>
+<p>Now join the parts in <code>solve_graph(X, I, J, Z, sigma)</code>. Three decisions are left: how to hold the gauge, where to divide by the noise, and when to refresh the robust weights. A graph with perfect measurements must return the truth:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_perfect_edges_give_the_truth():</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    X, I, J, _, sigma <span class="op">=</span> loop()</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> X <span class="op">+</span> np.random.default_rng(<span class="dv">1</span>).normal(<span class="dv">0</span>, <span class="fl">0.2</span>, X.shape)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    start[<span class="dv">0</span>] <span class="op">=</span> X[<span class="dv">0</span>]</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    out, _ <span class="op">=</span> solve_graph(start, I, J, between(X[I], X[J]), sigma)</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out[:, :<span class="dv">2</span>], X[:, :<span class="dv">2</span>], atol<span class="op">=</span><span class="fl">1e-8</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>You need data for that. Ours is a circle driven twice, with a loop closure at every fifth pose:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> loop(n<span class="op">=</span><span class="dv">60</span>, seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A robot drives a circle twice. Returns the true poses and noisy</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co">    edges: odometry, and one loop closure for every fifth pose."""</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.arange(<span class="dv">2</span> <span class="op">*</span> n) <span class="op">*</span> <span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">/</span> n</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.c_[<span class="dv">10</span> <span class="op">*</span> np.sin(a), <span class="dv">10</span> <span class="op">-</span> <span class="dv">10</span> <span class="op">*</span> np.cos(a), wrap(a)]</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    I <span class="op">=</span> np.r_[np.arange(<span class="dv">2</span> <span class="op">*</span> n <span class="op">-</span> <span class="dv">1</span>), np.arange(<span class="dv">0</span>, n, <span class="dv">5</span>)]</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.r_[np.arange(<span class="dv">1</span>, <span class="dv">2</span> <span class="op">*</span> n), np.arange(<span class="dv">0</span>, n, <span class="dv">5</span>) <span class="op">+</span> n]</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    sigma <span class="op">=</span> np.array([<span class="fl">0.05</span>, <span class="fl">0.05</span>, <span class="fl">0.01</span>])</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    noise <span class="op">=</span> np.random.default_rng(seed).normal(size<span class="op">=</span>(<span class="bu">len</span>(I), <span class="dv">3</span>)) <span class="op">*</span> sigma</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X, I, J, between(X[I], X[J]) <span class="op">+</span> noise, sigma</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> solve_graph(X, I, J, Z, sigma, weight<span class="op">=</span><span class="va">None</span>, rounds<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pose graph with pose 0 held still. weight(u) maps the size of each</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="co">    edge's whitened residual to a weight in (0, 1], refreshed per round."""</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> X.copy()</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.ones(<span class="bu">len</span>(I))</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> fun(X):</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>        r, A, B <span class="op">=</span> blocks(X, I, J, Z)</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> np.sqrt(w)[:, <span class="va">None</span>] <span class="op">/</span> sigma</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>        A, B <span class="op">=</span> A <span class="op">*</span> s[..., <span class="va">None</span>], B <span class="op">*</span> s[..., <span class="va">None</span>]</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> (r <span class="op">*</span> s).ravel(), assemble(A, B, I, J, <span class="bu">len</span>(X))[:, <span class="dv">3</span>:]</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> plus(X, d):</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>        X <span class="op">=</span> X.copy()</span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>        X[<span class="dv">1</span>:] <span class="op">+=</span> d.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>)</span>
+<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>        X[:, <span class="dv">2</span>] <span class="op">=</span> wrap(X[:, <span class="dv">2</span>])</span>
+<span id="cb26-17"><a href="#cb26-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> X</span>
+<span id="cb26-18"><a href="#cb26-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-19"><a href="#cb26-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(rounds):</span>
+<span id="cb26-20"><a href="#cb26-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> weight <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb26-21"><a href="#cb26-21" aria-hidden="true" tabindex="-1"></a>            r <span class="op">=</span> blocks(X, I, J, Z)[<span class="dv">0</span>] <span class="op">/</span> sigma</span>
+<span id="cb26-22"><a href="#cb26-22" aria-hidden="true" tabindex="-1"></a>            w[:] <span class="op">=</span> weight(np.linalg.norm(r, axis<span class="op">=</span><span class="dv">1</span>))</span>
+<span id="cb26-23"><a href="#cb26-23" aria-hidden="true" tabindex="-1"></a>        X, _ <span class="op">=</span> levenberg(fun, X, plus)</span>
+<span id="cb26-24"><a href="#cb26-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X, w</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cauchy(u, c<span class="op">=</span><span class="fl">2.8</span>):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> (u <span class="op">/</span> c) <span class="op">**</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>holding pose 0 is one slice, <code>[:, 3:]</code>: its columns are dropped, so no step can move it</li>
+<li>residual and Jacobian are divided by the noise in the same place. If only the Jacobian is scaled, this graph has not converged after 100 iterations</li>
+<li>the weights change between solves, never inside one. <code>levenberg</code> compares costs, and a cost whose weights have changed cannot be compared</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-6-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-break-it">Step 6: break it</h3>
+<p>Start from dead reckoning, then add one false loop closure that puts two poses 20 m apart in the same place. Before you run it, guess the error of the whole map with and without the robust weight:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> chain(Z):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Dead reckoning: put odometry measurements one after another."""</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.zeros((<span class="bu">len</span>(Z) <span class="op">+</span> <span class="dv">1</span>, <span class="dv">3</span>))</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k, z <span class="kw">in</span> <span class="bu">enumerate</span>(Z):</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>        X[k <span class="op">+</span> <span class="dv">1</span>, :<span class="dv">2</span>] <span class="op">=</span> X[k, :<span class="dv">2</span>] <span class="op">+</span> rot(X[k, <span class="dv">2</span>]) <span class="op">@</span> z[:<span class="dv">2</span>]</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>        X[k <span class="op">+</span> <span class="dv">1</span>, <span class="dv">2</span>] <span class="op">=</span> wrap(X[k, <span class="dv">2</span>] <span class="op">+</span> z[<span class="dv">2</span>])</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    X, I, J, Z, sigma <span class="op">=</span> loop()</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> error(Y):</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.sqrt(((Y <span class="op">-</span> X)[:, :<span class="dv">2</span>] <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>).mean())</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> chain(Z[: <span class="bu">len</span>(X) <span class="op">-</span> <span class="dv">1</span>])</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"dead reckoning          </span><span class="sc">{</span>error(start)<span class="sc">:.2f}</span><span class="ss"> m"</span>)</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    out, _ <span class="op">=</span> solve_graph(start, I, J, Z, sigma)</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"with loop closures      </span><span class="sc">{</span>error(out)<span class="sc">:.2f}</span><span class="ss"> m"</span>)</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># one lie: pose 30 is said to be where pose 0 was, 20 m away</span></span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>    If, Jf, Zf <span class="op">=</span> np.r_[I, <span class="dv">0</span>], np.r_[J, <span class="dv">30</span>], np.r_[Z, np.zeros((<span class="dv">1</span>, <span class="dv">3</span>))]</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>    out, _ <span class="op">=</span> solve_graph(start, If, Jf, Zf, sigma)</span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"one false closure       </span><span class="sc">{</span>error(out)<span class="sc">:.2f}</span><span class="ss"> m"</span>)</span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>    out, w <span class="op">=</span> solve_graph(start, If, Jf, Zf, sigma, cauchy, <span class="dv">20</span>)</span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"the same, Cauchy        </span><span class="sc">{</span>error(out)<span class="sc">:.2f}</span><span class="ss"> m"</span>)</span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"weight of the false one </span><span class="sc">{</span>w[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:.5f}</span><span class="ss">, median </span><span class="sc">{</span>np<span class="sc">.</span>median(w)<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>    <span class="co"># no lie, but odometry that turns 2 degrees too far at every step</span></span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a>    Z <span class="op">=</span> Z.copy()</span>
+<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a>    Z[: <span class="bu">len</span>(X) <span class="op">-</span> <span class="dv">1</span>, <span class="dv">2</span>] <span class="op">+=</span> np.radians(<span class="dv">2</span>)</span>
+<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> chain(Z[: <span class="bu">len</span>(X) <span class="op">-</span> <span class="dv">1</span>])</span>
+<span id="cb29-22"><a href="#cb29-22" aria-hidden="true" tabindex="-1"></a>    out, _ <span class="op">=</span> solve_graph(start, I, J, Z, sigma)</span>
+<span id="cb29-23"><a href="#cb29-23" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"biased odometry         </span><span class="sc">{</span>error(out)<span class="sc">:.2f}</span><span class="ss"> m"</span>)</span>
+<span id="cb29-24"><a href="#cb29-24" aria-hidden="true" tabindex="-1"></a>    out, w <span class="op">=</span> solve_graph(start, I, J, Z, sigma, cauchy, <span class="dv">20</span>)</span>
+<span id="cb29-25"><a href="#cb29-25" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"the same, Cauchy        </span><span class="sc">{</span>error(out)<span class="sc">:.2f}</span><span class="ss"> m"</span>)</span>
+<span id="cb29-26"><a href="#cb29-26" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"weight of true closures </span><span class="sc">{</span>np<span class="sc">.</span>median(w[<span class="bu">len</span>(X) <span class="op">-</span> <span class="dv">1</span> :])<span class="sc">:.5f}</span><span class="ss">"</span>)</span>
+<span id="cb29-27"><a href="#cb29-27" aria-hidden="true" tabindex="-1"></a>    <span class="co"># step 7: a wider noise for the heading, then the bias as an unknown</span></span>
+<span id="cb29-28"><a href="#cb29-28" aria-hidden="true" tabindex="-1"></a>    wide <span class="op">=</span> np.tile(sigma, (<span class="bu">len</span>(I), <span class="dv">1</span>))</span>
+<span id="cb29-29"><a href="#cb29-29" aria-hidden="true" tabindex="-1"></a>    wide[J <span class="op">==</span> I <span class="op">+</span> <span class="dv">1</span>, <span class="dv">2</span>] <span class="op">=</span> np.hypot(sigma[<span class="dv">2</span>], np.radians(<span class="dv">2</span>))</span>
+<span id="cb29-30"><a href="#cb29-30" aria-hidden="true" tabindex="-1"></a>    out, _ <span class="op">=</span> solve_graph(start, I, J, Z, wide, cauchy, <span class="dv">20</span>)</span>
+<span id="cb29-31"><a href="#cb29-31" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"wider odometry noise    </span><span class="sc">{</span>error(out)<span class="sc">:.2f}</span><span class="ss"> m"</span>)</span>
+<span id="cb29-32"><a href="#cb29-32" aria-hidden="true" tabindex="-1"></a>    out, b, _ <span class="op">=</span> solve_biased(start, I, J, Z, sigma, cauchy, <span class="dv">20</span>)</span>
+<span id="cb29-33"><a href="#cb29-33" aria-hidden="true" tabindex="-1"></a>    b <span class="op">=</span> np.degrees(b)</span>
+<span id="cb29-34"><a href="#cb29-34" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"bias estimated          </span><span class="sc">{</span>error(out)<span class="sc">:.2f}</span><span class="ss"> m, </span><span class="sc">{</span>b<span class="sc">:.2f}</span><span class="ss"> deg"</span>)</span>
+<span id="cb29-35"><a href="#cb29-35" aria-hidden="true" tabindex="-1"></a>    Zf <span class="op">=</span> np.r_[Z, np.zeros((<span class="dv">1</span>, <span class="dv">3</span>))]</span>
+<span id="cb29-36"><a href="#cb29-36" aria-hidden="true" tabindex="-1"></a>    out, b, _ <span class="op">=</span> solve_biased(start, If, Jf, Zf, sigma, cauchy, <span class="dv">20</span>)</span>
+<span id="cb29-37"><a href="#cb29-37" aria-hidden="true" tabindex="-1"></a>    b <span class="op">=</span> np.degrees(b)</span>
+<span id="cb29-38"><a href="#cb29-38" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"  and one false closure </span><span class="sc">{</span>error(out)<span class="sc">:.2f}</span><span class="ss"> m, </span><span class="sc">{</span>b<span class="sc">:.2f}</span><span class="ss"> deg"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_step_by_hand
+ok test_curve_against_scipy
+ok test_edge_by_hand
+ok test_jacobian_of_edges
+ok test_perfect_edges_give_the_truth
+ok test_bias_is_found
+dead reckoning          1.52 m
+with loop closures      0.19 m
+one false closure       16.16 m
+the same, Cauchy        0.20 m
+weight of the false one 0.00003, median 0.98
+biased odometry         1.35 m
+the same, Cauchy        14.22 m
+weight of true closures 0.00009
+wider odometry noise    1.34 m
+bias estimated          0.19 m, 2.00 deg
+  and one false closure 0.20 m, 2.00 deg</code></pre>
+</div>
+<p>One wrong edge among 132 does more harm than all the noise of dead reckoning. With Cauchy weights it ends with a weight near zero, and the map is as good as before the lie.</p>
+<p>The last three lines show the opposite failure. Every loop closure is true, but the odometry turns 2° too far at each step, about 3.5 of its standard deviations, always in the same direction. Dead reckoning is then so far off that the true closures look like the outliers, the kernel switches them off, and the map is worse than with no kernel at all. A robust kernel does not know what is false. It believes the start and distrusts what disagrees. Print the weights, and look at which edges they removed, before you trust a robust result.</p>
+</section>
+<section id="step-7-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-7-what-a-mature-system-does">Step 7: what a mature system does</h3>
+<p>For the false closure the kernel is the repair, as long as the start is good. The biased odometry needs something else. The kernel failed there because the model says that the odometry errors are independent and average out, and these all have the same sign.</p>
+<p>There are two ways to tell the solver. One is a wider noise: give the heading of the odometry a standard deviation of 2° instead of 0.6°. The other is to say what is really wrong, one unknown angle <span class="math inline">\(b\)</span> that is added to every measured turn. Predict what each does to the weights of the closures and to the map. Then write the second one. The Jacobian gets one more column, with a 1 in the heading row of each odometry edge. With perfect measurements the solver must return the bias that you put in:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_bias_is_found():</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    X, I, J, _, sigma <span class="op">=</span> loop()</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>    Z <span class="op">=</span> between(X[I], X[J])</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    Z[J <span class="op">==</span> I <span class="op">+</span> <span class="dv">1</span>, <span class="dv">2</span>] <span class="op">+=</span> <span class="fl">0.03</span></span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> chain(Z[: <span class="bu">len</span>(X) <span class="op">-</span> <span class="dv">1</span>])</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    out, b, _ <span class="op">=</span> solve_biased(start, I, J, Z, sigma)</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(b, <span class="fl">0.03</span>, atol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out[:, :<span class="dv">2</span>], X[:, :<span class="dv">2</span>], atol<span class="op">=</span><span class="fl">1e-7</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-11-contents" aria-controls="callout-11" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-11" class="callout-11-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/05-batch-estimation/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/05-batch-estimation/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> solve_biased(X, I, J, Z, sigma, weight<span class="op">=</span><span class="va">None</span>, rounds<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""solve_graph with one more unknown: the angle b that every odometry</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="co">    edge (J = I + 1) turns too far. Returns poses, b and weights."""</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    odo <span class="op">=</span> (J <span class="op">==</span> I <span class="op">+</span> <span class="dv">1</span>) <span class="op">*</span> <span class="fl">1.0</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.ones(<span class="bu">len</span>(I))</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> fun(x):</span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>        <span class="co"># the measured turn is the true one plus b</span></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>        r, A, B <span class="op">=</span> blocks(x[<span class="dv">0</span>], I, J, Z)</span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>        r[:, <span class="dv">2</span>] <span class="op">=</span> wrap(r[:, <span class="dv">2</span>] <span class="op">+</span> x[<span class="dv">1</span>] <span class="op">*</span> odo)</span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>        s <span class="op">=</span> np.sqrt(w)[:, <span class="va">None</span>] <span class="op">/</span> sigma</span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a>        poses <span class="op">=</span> assemble(A <span class="op">*</span> s[..., <span class="va">None</span>], B <span class="op">*</span> s[..., <span class="va">None</span>], I, J, <span class="bu">len</span>(X))</span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>        column <span class="op">=</span> np.zeros_like(r)</span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a>        column[:, <span class="dv">2</span>] <span class="op">=</span> odo <span class="op">*</span> s[:, <span class="dv">2</span>]</span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>        column <span class="op">=</span> sp.csr_matrix(column.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>))</span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> (r <span class="op">*</span> s).ravel(), sp.hstack([poses[:, <span class="dv">3</span>:], column]).tocsr()</span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> plus(x, d):</span>
+<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a>        Y <span class="op">=</span> x[<span class="dv">0</span>].copy()</span>
+<span id="cb33-20"><a href="#cb33-20" aria-hidden="true" tabindex="-1"></a>        Y[<span class="dv">1</span>:] <span class="op">+=</span> d[:<span class="op">-</span><span class="dv">1</span>].reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>)</span>
+<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a>        Y[:, <span class="dv">2</span>] <span class="op">=</span> wrap(Y[:, <span class="dv">2</span>])</span>
+<span id="cb33-22"><a href="#cb33-22" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Y, x[<span class="dv">1</span>] <span class="op">+</span> d[<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb33-23"><a href="#cb33-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-24"><a href="#cb33-24" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> X, <span class="fl">0.0</span></span>
+<span id="cb33-25"><a href="#cb33-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(rounds):</span>
+<span id="cb33-26"><a href="#cb33-26" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> weight <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb33-27"><a href="#cb33-27" aria-hidden="true" tabindex="-1"></a>            w[:] <span class="op">=</span> <span class="dv">1</span>  <span class="co"># look at the residuals without the old weights</span></span>
+<span id="cb33-28"><a href="#cb33-28" aria-hidden="true" tabindex="-1"></a>            w[:] <span class="op">=</span> weight(np.linalg.norm(fun(x)[<span class="dv">0</span>].reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>), axis<span class="op">=</span><span class="dv">1</span>))</span>
+<span id="cb33-29"><a href="#cb33-29" aria-hidden="true" tabindex="-1"></a>        x, _ <span class="op">=</span> levenberg(fun, x, plus)</span>
+<span id="cb33-30"><a href="#cb33-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">*</span>x, w</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>levenberg</code> never looks inside <code>x</code>, so the state may be a pair, and <code>plus</code> is the only place that knows it.</p>
+</div>
+</div>
+</div>
+<p>The wider noise saves the closures, their weights go back to nearly 1, and the map stays wrong: 1.34 m. Permission to be wrong is not the same as knowing in which direction. With the bias as an unknown the error is 0.19 m, the same as without a bias, and one false closure on top changes little. We ran six seeds, and it was so in each.</p>
+<p>Three things remain. Without a true closure nothing separates the bias from a real turn. One constant <span class="math inline">\(b\)</span> does not describe a wheel that slips now and then. And if many false closures agree with each other, they can teach the solver a wrong bias. <a href="../14-robust-backends/index.html" class="quarto-xref"><span>Chapter 14</span></a> goes on from there. The general lesson is to look at the sign of the residuals before you reach for a kernel: errors that share a sign are a missing unknown and not outliers.</p>
+<p>To solve for poses in three dimensions, replace <code>between</code>, <code>blocks</code> and <code>plus</code> with the SE(3) versions of this chapter. <code>levenberg</code> stays as it is.</p>
+</section>
+</section>
+<section id="sec-batch-disagree" class="level2 page-columns page-full" data-number="5.10">
+<h2 data-number="5.10" class="anchored" data-anchor-id="sec-batch-disagree"><span class="header-section-number">5.10</span> When your numbers disagree</h2>
 <p>Every failure in this chapter’s ledger had two or more plausible causes, and in each case one small test told them apart before anything was changed.</p>
 <p>Your solver and a reference library stop at different points (G1, G2). Three causes fit: your solver stopped early, the library did, or the two minimise different costs. Evaluate the exact gradient at each answer: at GTSAM’s it is 2e-02, thousands of times larger than at slamkit’s, so GTSAM stopped somewhere that is not a minimum of the exact cost. Then linearise one of the library’s factors at a residual of a few tenths of a radian and compare its Jacobian block by block with yours. GTSAM’s came out as <span class="math inline">\((-\operatorname{Ad}, I)\)</span>, <a href="#eq-between" class="quarto-xref">Equation&nbsp;<span>5.5</span></a> without <span class="math inline">\(J_r^{-1}\)</span>. The confirmation is to reproduce the library from your own code with its approximation switched on: with <code>exact=False</code> the marginals agree to 1e-11 (G2b). Nothing in either library was fixed; what changed is knowing which cost each one minimises, and the owner recorded G1, G2 and R2 as findings about GTSAM.</p>
 <p>A post hoc check fails by a hair: G1b confirmed the gradient at GTSAM’s answer but found slamkit’s two end points a little more than <span class="math inline">\(10^{-6}\)</span> m apart. Before doubting the explanation, ask what the stopping rule can resolve. The step Levenberg-Marquardt refused at the end predicted a cost decrease a few units of rounding on a cost of 28.5, so the gain ratio could not tell it from zero; three plain Gauss-Newton steps from both end points brought them together. A tolerance in position is meaningful only if the cost change it implies is above the cost’s rounding. G1b was retired for that reason; G1br bounds the gradient and the cost, which the stopping rule can resolve.</p>
@@ -1516,13 +2037,13 @@ Figure&nbsp;5.7: Left: the IRLS weight of each kernel. Middle: the trajectory wi
 <p>Two robust solvers disagree, and the factor test explains only part of it (R2). Replace <span class="math inline">\(J_r^{-1}\)</span> by <span class="math inline">\(I\)</span> in your solver: Cauchy and Geman-McClure then match GTSAM, Huber does not. For the remainder, start your exact solver from the library’s answer. It went on to its own answer, at cost 2234.29 against GTSAM’s 2251.90 (R2b), so the library stalled rather than found another minimum.</p>
 <p>A warning in a run is a finding. The second smoke run printed one <code>RuntimeWarning</code> in a multiplication inside the damping update. Rerunning that solve with warnings raised as errors and <span class="math inline">\(\mu\)</span> printed showed <span class="math inline">\(\mu\)</span> divided by 3 on every accepted step until it was exactly 0; the next rejection multiplied 0 by an overflowing <span class="math inline">\(\nu\)</span> and produced NaN. The fix was a floor on <span class="math inline">\(\mu\)</span>, the <code>mu_min</code> line in the code of <a href="#sec-damping" class="quarto-xref"><span>Section 5.3</span></a>.</p>
 </section>
-<section id="sec-lab-checks" class="level2" data-number="5.10">
-<h2 data-number="5.10" class="anchored" data-anchor-id="sec-lab-checks"><span class="header-section-number">5.10</span> Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="bu">set</span> <span class="at">-a</span><span class="kw">;</span> <span class="bu">source</span> .env.local<span class="kw">;</span> <span class="bu">set</span> +a</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_opt.py</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/05-batch-estimation/validate.py <span class="at">--smoke</span></span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/05-batch-estimation/validate.py</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/05-batch-estimation/exercise.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="sec-lab-checks" class="level2" data-number="5.11">
+<h2 data-number="5.11" class="anchored" data-anchor-id="sec-lab-checks"><span class="header-section-number">5.11</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="bu">set</span> <span class="at">-a</span><span class="kw">;</span> <span class="bu">source</span> .env.local<span class="kw">;</span> <span class="bu">set</span> +a</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_opt.py</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/05-batch-estimation/validate.py <span class="at">--smoke</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/05-batch-estimation/validate.py</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/05-batch-estimation/exercise.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The full run uses the whole of KITTI 00 (4541 poses, 455 keyframes); the smoke run cuts it to the first 2500 poses and keeps every Monte Carlo at 1000 draws. Checks: open failed checks: R1; findings about a reference: G1, G2, R2; retired by the owner and replaced: D1 by D1r, G1b by G1br. The thresholds were written in <code>validate.py</code> before the first run. With 1000 draws a variance ratio can be told apart from 1 only outside [0.866, 1.134] and a coverage only outside 0.95 ± 0.021 (three standard errors); the bearing case was built so that the failure at 20 mrad is far outside that band.</p>
 <div id="tbl-batch-checks" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -1723,8 +2244,8 @@ Table&nbsp;5.4: Checks of the chapter 5 lab. The outcome column is that of the f
 </div>
 <p><code>exercise.py</code> holds two functions with their bodies removed: one Gauss-Newton step on the manifold (<a href="#eq-gn-step" class="quarto-xref">Equation&nbsp;<span>5.4</span></a> with <a href="#eq-between" class="quarto-xref">Equation&nbsp;<span>5.5</span></a> and the retraction, block weights optional) and the Huber weight of <a href="#eq-kernels" class="quarto-xref">Equation&nbsp;<span>5.12</span></a>. It runs ten of your steps on the full KITTI 00 graph from dead reckoning, then ten IRLS steps with your Huber weight on the graph with the false loop closure, and prints your final cost and both position errors beside the book’s (28.511032, 2.864579 m and 3.643810 m). With <code>--reference</code> it uses <code>slamkit</code> and prints “all agree”. If the cost agrees and the Huber error does not, the weight is wrong; if neither agrees, check the sign of the step and the order of the tangent <span class="math inline">\((\rho, \theta)\)</span>.</p>
 </section>
-<section id="exercises" class="level2" data-number="5.11">
-<h2 data-number="5.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">5.11</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="5.12">
+<h2 data-number="5.12" class="anchored" data-anchor-id="exercises"><span class="header-section-number">5.12</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything: Levenberg-Marquardt with <span class="math inline">\(D = I\)</span> and <span class="math inline">\(\mu_0 = 10^{-3}\max_i H_{ii}\)</span> on Gao’s curve. Will it need more or fewer iterations than the chapter’s <span class="math inline">\(D = \operatorname{diag}(H)\)</span>, <span class="math inline">\(\mu_0 = 10^{-3}\)</span>? Predict, then change <code>scaling</code> in the call and measure</li>
 <li>Count the non-zero blocks of <span class="math inline">\(H\)</span> for a graph with <span class="math inline">\(N\)</span> poses where every pose also sees the pose two steps back, then predict how the sparse solve time grows with <span class="math inline">\(N\)</span> and check it with the timing code</li>
@@ -1735,8 +2256,8 @@ Table&nbsp;5.4: Checks of the chapter 5 lab. The outcome column is that of the f
 <li>Add one six-dimensional bias state that every odometry factor of <a href="#tbl-common-bias" class="quarto-xref">Table&nbsp;<span>5.2</span></a> shares, with prior variance <span class="math inline">\(f\sigma^2\)</span>, and lower the odometry variance to <span class="math inline">\((1-f)\sigma^2\)</span>. Predict the coverage before you run it. Then give the bias a prior ten times too small and ten times too large: which mistake costs more?</li>
 </ol>
 </section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="5.12">
-<h2 data-number="5.12" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">5.12</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="5.13">
+<h2 data-number="5.13" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">5.13</span> Where this stops</h2>
 <p>The assumption that breaks first is that every factor is a correct measurement with Gaussian noise: one false loop closure moved the least-squares answer from 2.865 m to 40.55 m RMS. Of the kernels in <a href="#sec-robust" class="quarto-xref"><span>Section 5.8</span></a>, Huber only bounded its pull and Geman-McClure needed a start inside its basin. <a href="../14-robust-backends/index.html" class="quarto-xref"><span>Chapter 14</span></a> replaces the fixed kernel with graduated non-convexity and consistency tests, and <a href="../13-factor-graphs/index.html" class="quarto-xref"><span>Chapter 13</span></a> stops re-solving the whole graph on every new measurement. The closest source is Madsen et al., who derive the gain ratio and state that Nielsen’s damping update in general outperforms Marquardt’s <span class="citation" data-cites="madsen2004methods"><a href="../../references.html#ref-madsen2004methods" role="doc-biblioref">[134]</a>, pdf p.&nbsp;8</span>; this chapter runs that solver on SE(3) with the exact Jacobian, measures the case where the coarser <span class="math inline">\(\times 10\)</span> rule converges in fewer iterations, and shows a widely used library stopping short because its between factor, as built by default, drops <span class="math inline">\(J_r^{-1}\)</span>.</p>
 
 

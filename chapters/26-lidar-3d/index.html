@@ -771,10 +771,11 @@ window.Quarto = {
   <li><a href="#sec-wrong-direction" id="toc-sec-wrong-direction" class="nav-link" data-scroll-target="#sec-wrong-direction"><span class="header-section-number">26.4</span> The failure: de-skewing in the wrong time direction</a></li>
   <li><a href="#sec-loam" id="toc-sec-loam" class="nav-link" data-scroll-target="#sec-loam"><span class="header-section-number">26.5</span> LOAM’s features, and what they buy here</a></li>
   <li><a href="#sec-lio" id="toc-sec-lio" class="nav-link" data-scroll-target="#sec-lio"><span class="header-section-number">26.6</span> LiDAR-inertial odometry, on a synthetic IMU</a></li>
-  <li><a href="#sec-lidar3d-disagree" id="toc-sec-lidar3d-disagree" class="nav-link" data-scroll-target="#sec-lidar3d-disagree"><span class="header-section-number">26.7</span> When your numbers disagree</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">26.8</span> Where this stops</a></li>
-  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">26.9</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">26.10</span> Exercises</a></li>
+  <li><a href="#sec-lidar3d-write" id="toc-sec-lidar3d-write" class="nav-link" data-scroll-target="#sec-lidar3d-write"><span class="header-section-number">26.7</span> Write it yourself</a></li>
+  <li><a href="#sec-lidar3d-disagree" id="toc-sec-lidar3d-disagree" class="nav-link" data-scroll-target="#sec-lidar3d-disagree"><span class="header-section-number">26.8</span> When your numbers disagree</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">26.9</span> Where this stops</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">26.10</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">26.11</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/26-lidar-3d/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/26-lidar-3d/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -816,7 +817,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Status: no open failed checks; findings about a reference: K1. K1 compares the course’s KITTI metric with the devkit’s C++. The rotational means differ by more than the bound written before the run, because the devkit sums path length in single precision and ends four segments one frame later (<a href="#sec-k1" class="quarto-xref"><span>Section 26.9.2</span></a>). On 20 December 2026 the owner ruled K1 a finding about the devkit: the check stays failed in <code>results.json</code>, and the text reports it as a property of the reference tool.</p>
+<p>Status: no open failed checks; findings about a reference: K1. K1 compares the course’s KITTI metric with the devkit’s C++. The rotational means differ by more than the bound written before the run, because the devkit sums path length in single precision and ends four segments one frame later (<a href="#sec-k1" class="quarto-xref"><span>Section 26.10.2</span></a>). On 20 December 2026 the owner ruled K1 a finding about the devkit: the check stays failed in <code>results.json</code>, and the text reports it as a property of the reference tool.</p>
 <p>L1 carries a penalty entry in <code>ledger.md</code>. Its answerability check compared the LiDAR-only tilt error with a threshold and left out the reference’s own error: the KITTI ground truth’s vertical disagrees with the raw scans and with two independent odometries by about 1° within the first 1.5 s (<a href="#sec-lio-result" class="quarto-xref"><span>Section 26.6.3</span></a>), more than the effect L1 was asked to see. L1 failed in the smoke run and passed in the full run, neither outcome is evidence, and the LIO line stopped there.</p>
 </div>
 </div>
@@ -884,7 +885,7 @@ p_i^{\mathrm{ref}} = \operatorname{Exp}\!\big(\alpha\,(s_i - s_{\mathrm{ref}})\o
 (10 \times 0.999968 - 5 \times 0.0080,\; 10 \times 0.0080 + 5 \times 0.999968,\; 0) = (9.95968, 5.07984, 0)\)</span></li>
 <li>Adding the translation, <span class="math inline">\(p^{\mathrm{ref}} = (10.27968, 5.07984, 0)\)</span>: the point moves 0.32 m forward and 8 cm sideways, and the sideways part comes from the turn alone</li>
 </ol>
-<p>The screw term that <a href="#eq-deskew-cv" class="quarto-xref">Equation&nbsp;<span>26.1</span></a> drops is at most <span class="math inline">\(\tfrac12 |\phi \times \rho|\)</span> times the square of the fraction, with <span class="math inline">\(\phi \times \rho = (0, 0.016, 0)\)</span>: <span class="math inline">\(\tfrac12 \times 0.016 \times 0.4^2 = 1.3\)</span> mm, small against the 33 cm the point moved.</p>
+<p><a href="#eq-deskew-cv" class="quarto-xref">Equation&nbsp;<span>26.1</span></a> treats the motion as a straight line at a steady turn, and the true path is an arc. With <span class="math inline">\(f = 0.4\)</span> the fraction of the frame, that costs <span class="math inline">\(\tfrac12 |\phi \times \rho|\,|f^2 - f|\)</span> to leading order (derived below). Here <span class="math inline">\(\phi \times \rho = (0, 0.016, 0)\)</span>, so it is <span class="math inline">\(\tfrac12 \times 0.016 \times 0.24 = 1.9\)</span> mm, small against the 33 cm the point moved.</p>
 <div class="callout callout-style-simple callout-tip callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -921,7 +922,7 @@ p_i^{\mathrm{ref}} = \operatorname{Exp}\!\big(\alpha\,(s_i - s_{\mathrm{ref}})\o
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> rg.deskew(P, s, T_delta[:<span class="dv">3</span>, <span class="dv">3</span>], log_so3(T_delta[:<span class="dv">3</span>, :<span class="dv">3</span>]), alpha, s_ref, period<span class="op">=</span><span class="fl">1.0</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Two approximations hide in <a href="#eq-deskew-cv" class="quarto-xref">Equation&nbsp;<span>26.1</span></a>, and each can be sized before any run.</p>
-<p>The first is the translation. A body with constant twist <span class="math inline">\((\omega, v)\)</span> moves along a screw, and after time <span class="math inline">\(\tau\)</span> its translation is <span class="math inline">\(J_l(\omega\tau)\, v\tau = v\tau + \tfrac12 (\omega \times v)\tau^2 + O(\tau^3)\)</span>, with <span class="math inline">\(J_l\)</span> the left Jacobian of SO(3). <a href="#eq-deskew-cv" class="quarto-xref">Equation&nbsp;<span>26.1</span></a> keeps only <span class="math inline">\(v\tau\)</span>, so it misplaces a point by at most <span class="math inline">\(\tfrac12 |\omega \times v|\,\tau^2\)</span>. For a car turning at 8 m/s and 0.4 rad/s, with <span class="math inline">\(|\tau| \le 0.05\)</span> s from mid-sweep, that is 4 mm. <code>tests/test_lio.py</code> checks this bound on a synthetic sweep.</p>
+<p>The first is the translation. A body with constant twist <span class="math inline">\((\omega, v)\)</span> moves along a screw, and after time <span class="math inline">\(\tau\)</span> its translation is <span class="math inline">\(J_l(\omega\tau)\, v\tau = v\tau + \tfrac12 (\omega \times v)\tau^2 + O(\tau^3)\)</span>, with <span class="math inline">\(J_l\)</span> the left Jacobian of SO(3). Keeping only <span class="math inline">\(v\tau\)</span>, with the true velocity at the reference time, misplaces a point by at most <span class="math inline">\(\tfrac12 |\omega \times v|\,\tau^2\)</span>. <a href="#eq-deskew-cv" class="quarto-xref">Equation&nbsp;<span>26.1</span></a> does not have that velocity. It uses <span class="math inline">\(t_\Delta/\Delta t\)</span>, the mean over a whole frame, which by the same series is <span class="math inline">\(v + \tfrac12(\omega \times v)\Delta t\)</span>. The error becomes <span class="math inline">\(\tfrac12|\omega \times v|\,|\tau^2 - \tau\Delta t|\)</span>, largest at the start of the sweep, <span class="math inline">\(\tau = -\Delta t/2\)</span>, where it is three times the first bound. For a car turning at 8 m/s and 0.4 rad/s that is 12 mm instead of 4 mm. <code>tests/test_lio.py</code> checks both on a synthetic sweep.</p>
 <p>The second is the velocity itself: the twist of the last frame, not of this one. The error is the change of velocity over one frame. A car braking at 3 m/s² changes its speed by 0.3 m/s in 0.1 s, which misplaces the points at the ends of the sweep by <span class="math inline">\(0.3 \times 0.05 = 1.5\)</span> cm. Turning into a corner, the yaw rate can change by 0.2 rad/s within a frame; at 30 m range and 0.05 s that is <span class="math inline">\(30 \times 0.2 \times 0.05 = 30\)</span> cm. The rotation part dominates: a constant-velocity de-skew is good on straight roads and worst at the start of turns, which is where the Handbook places its weakness (“high-frequency motions”, <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf p.&nbsp;248</span>).</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="which-time-the-corrected-scan-refers-to" class="level3 page-columns page-full">
@@ -1073,38 +1074,38 @@ Table&nbsp;26.1: KITTI segment errors on 00, averaged over all 3283 segments of 
 <tbody>
 <tr class="odd">
 <td>course, scan-to-map</td>
-<td style="text-align: right;"><p>0.52</p></td>
-<td style="text-align: right;"><p>0.178</p></td>
-<td style="text-align: right;"><p>3.14</p></td>
-<td style="text-align: right;"><p>208</p></td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">0.178</td>
+<td style="text-align: right;">3.14</td>
+<td style="text-align: right;">208</td>
 </tr>
 <tr class="even">
 <td>KISS-ICP 1.3.0, default configuration</td>
-<td style="text-align: right;"><p>0.53</p></td>
-<td style="text-align: right;"><p>0.189</p></td>
-<td style="text-align: right;"><p>3.50</p></td>
-<td style="text-align: right;"><p>26</p></td>
+<td style="text-align: right;">0.53</td>
+<td style="text-align: right;">0.189</td>
+<td style="text-align: right;">3.50</td>
+<td style="text-align: right;">26</td>
 </tr>
 <tr class="odd">
 <td>course, scan-to-scan</td>
-<td style="text-align: right;"><p>2.71</p></td>
-<td style="text-align: right;"><p>1.508</p></td>
-<td style="text-align: right;"><p>23.31</p></td>
-<td style="text-align: right;"><p>83</p></td>
+<td style="text-align: right;">2.71</td>
+<td style="text-align: right;">1.508</td>
+<td style="text-align: right;">23.31</td>
+<td style="text-align: right;">83</td>
 </tr>
 <tr class="even">
 <td>course, LOAM planar points</td>
-<td style="text-align: right;"><p>0.56</p></td>
-<td style="text-align: right;"><p>0.240</p></td>
-<td style="text-align: right;"><p>6.24</p></td>
-<td style="text-align: right;"><p>259</p></td>
+<td style="text-align: right;">0.56</td>
+<td style="text-align: right;">0.240</td>
+<td style="text-align: right;">6.24</td>
+<td style="text-align: right;">259</td>
 </tr>
 <tr class="odd">
 <td>course LIO, synthetic IMU (<a href="#sec-lio" class="quarto-xref"><span>Section 26.6</span></a>)</td>
-<td style="text-align: right;"><p>0.65</p></td>
-<td style="text-align: right;"><p>0.167</p></td>
-<td style="text-align: right;"><p>5.16</p></td>
-<td style="text-align: right;"><p>197</p></td>
+<td style="text-align: right;">0.65</td>
+<td style="text-align: right;">0.167</td>
+<td style="text-align: right;">5.16</td>
+<td style="text-align: right;">197</td>
 </tr>
 <tr class="even">
 <td>KISS-ICP, paper (Table VI)</td>
@@ -1123,17 +1124,17 @@ Table&nbsp;26.1: KITTI segment errors on 00, averaged over all 3283 segments of 
 <p>Two weaknesses of the course code show in the run and are not fixed. First, speed: 208 ms per frame against 26 ms for KISS-ICP; the course rebuilds its k-d tree every frame and fits a plane per point per iteration, and no profile of the full run says which costs more. Second, convergence: the median registration takes 10 iterations, but 34.3 % of frames stop at the cap of 50. A development trace of one such frame (<code>ledger.md</code>, D3) showed the step alternating between two values of a fraction of a millimetre, the signature of a point whose five neighbours change from one iteration to the next; the cap ends it and the pose is accurate to that fraction. That was one frame. <a href="#sec-m4-cap" class="quarto-xref"><span>Section 26.3.3</span></a> tests all of them.</p>
 <p>Choose the methods to compare. The upper plot is the KITTI error for each segment length, the lower one the trajectory seen from above; ground truth is always drawn in black.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="407" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 406;"><span id="cb6-407"><a href="#cb6-407" aria-hidden="true" tabindex="-1"></a>seg <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/segments.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
-<span id="cb6-408"><a href="#cb6-408" aria-hidden="true" tabindex="-1"></a>traj <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/trajectories.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
-<span id="cb6-409"><a href="#cb6-409" aria-hidden="true" tabindex="-1"></a>methods <span class="op">=</span> <span class="bu">Array</span><span class="op">.</span><span class="fu">from</span>(<span class="kw">new</span> <span class="bu">Set</span>(seg<span class="op">.</span><span class="fu">map</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">m</span>)))</span>
-<span id="cb6-410"><a href="#cb6-410" aria-hidden="true" tabindex="-1"></a>viewof chosen <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">checkbox</span>(methods<span class="op">,</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"methods"</span><span class="op">,</span> <span class="dt">value</span><span class="op">:</span> [<span class="st">"course, scan-to-map"</span><span class="op">,</span> <span class="st">"KISS-ICP"</span><span class="op">,</span> <span class="st">"course, scan-to-scan"</span>]})</span>
-<span id="cb6-411"><a href="#cb6-411" aria-hidden="true" tabindex="-1"></a>viewof metric <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">radio</span>(<span class="kw">new</span> <span class="bu">Map</span>([[<span class="st">"translation (%)"</span><span class="op">,</span> <span class="st">"t"</span>]<span class="op">,</span> [<span class="st">"rotation (deg / 100 m)"</span><span class="op">,</span> <span class="st">"r"</span>]])<span class="op">,</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"error"</span><span class="op">,</span> <span class="dt">value</span><span class="op">:</span> <span class="st">"t"</span>})</span>
-<span id="cb6-412"><a href="#cb6-412" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
-<span id="cb6-413"><a href="#cb6-413" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">300</span><span class="op">,</span> <span class="dt">marginRight</span><span class="op">:</span> <span class="dv">190</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"segment length (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> metric <span class="op">===</span> <span class="st">"t"</span> <span class="op">?</span> <span class="st">"translation error (%)"</span> <span class="op">:</span> <span class="st">"rotation error (deg / 100 m)"</span><span class="op">,</span> <span class="dt">zero</span><span class="op">:</span> <span class="kw">true</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
-<span id="cb6-414"><a href="#cb6-414" aria-hidden="true" tabindex="-1"></a>  <span class="dt">color</span><span class="op">:</span> {<span class="dt">legend</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span> <span class="dt">symbol</span><span class="op">:</span> {<span class="dt">legend</span><span class="op">:</span> <span class="kw">false</span>}<span class="op">,</span></span>
-<span id="cb6-415"><a href="#cb6-415" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [Plot<span class="op">.</span><span class="fu">line</span>(seg<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> chosen<span class="op">.</span><span class="fu">includes</span>(d<span class="op">.</span><span class="at">m</span>))<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> metric<span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"m"</span><span class="op">,</span> <span class="dt">marker</span><span class="op">:</span> <span class="kw">true</span>})<span class="op">,</span></span>
-<span id="cb6-416"><a href="#cb6-416" aria-hidden="true" tabindex="-1"></a>          Plot<span class="op">.</span><span class="fu">text</span>(seg<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> chosen<span class="op">.</span><span class="fu">includes</span>(d<span class="op">.</span><span class="at">m</span>) <span class="op">&amp;&amp;</span> d<span class="op">.</span><span class="at">L</span> <span class="op">===</span> <span class="dv">800</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> metric<span class="op">,</span> <span class="dt">text</span><span class="op">:</span> <span class="st">"m"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"m"</span><span class="op">,</span> <span class="dt">dx</span><span class="op">:</span> <span class="dv">6</span><span class="op">,</span> <span class="dt">textAnchor</span><span class="op">:</span> <span class="st">"start"</span><span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="dv">10</span>})]</span>
-<span id="cb6-417"><a href="#cb6-417" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="409" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 408;"><span id="cb6-409"><a href="#cb6-409" aria-hidden="true" tabindex="-1"></a>seg <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/segments.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb6-410"><a href="#cb6-410" aria-hidden="true" tabindex="-1"></a>traj <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/trajectories.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb6-411"><a href="#cb6-411" aria-hidden="true" tabindex="-1"></a>methods <span class="op">=</span> <span class="bu">Array</span><span class="op">.</span><span class="fu">from</span>(<span class="kw">new</span> <span class="bu">Set</span>(seg<span class="op">.</span><span class="fu">map</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">m</span>)))</span>
+<span id="cb6-412"><a href="#cb6-412" aria-hidden="true" tabindex="-1"></a>viewof chosen <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">checkbox</span>(methods<span class="op">,</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"methods"</span><span class="op">,</span> <span class="dt">value</span><span class="op">:</span> [<span class="st">"course, scan-to-map"</span><span class="op">,</span> <span class="st">"KISS-ICP"</span><span class="op">,</span> <span class="st">"course, scan-to-scan"</span>]})</span>
+<span id="cb6-413"><a href="#cb6-413" aria-hidden="true" tabindex="-1"></a>viewof metric <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">radio</span>(<span class="kw">new</span> <span class="bu">Map</span>([[<span class="st">"translation (%)"</span><span class="op">,</span> <span class="st">"t"</span>]<span class="op">,</span> [<span class="st">"rotation (deg / 100 m)"</span><span class="op">,</span> <span class="st">"r"</span>]])<span class="op">,</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"error"</span><span class="op">,</span> <span class="dt">value</span><span class="op">:</span> <span class="st">"t"</span>})</span>
+<span id="cb6-414"><a href="#cb6-414" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb6-415"><a href="#cb6-415" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">300</span><span class="op">,</span> <span class="dt">marginRight</span><span class="op">:</span> <span class="dv">190</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"segment length (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> metric <span class="op">===</span> <span class="st">"t"</span> <span class="op">?</span> <span class="st">"translation error (%)"</span> <span class="op">:</span> <span class="st">"rotation error (deg / 100 m)"</span><span class="op">,</span> <span class="dt">zero</span><span class="op">:</span> <span class="kw">true</span><span class="op">,</span> <span class="dt">grid</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb6-416"><a href="#cb6-416" aria-hidden="true" tabindex="-1"></a>  <span class="dt">color</span><span class="op">:</span> {<span class="dt">legend</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span> <span class="dt">symbol</span><span class="op">:</span> {<span class="dt">legend</span><span class="op">:</span> <span class="kw">false</span>}<span class="op">,</span></span>
+<span id="cb6-417"><a href="#cb6-417" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [Plot<span class="op">.</span><span class="fu">line</span>(seg<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> chosen<span class="op">.</span><span class="fu">includes</span>(d<span class="op">.</span><span class="at">m</span>))<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> metric<span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"m"</span><span class="op">,</span> <span class="dt">marker</span><span class="op">:</span> <span class="kw">true</span>})<span class="op">,</span></span>
+<span id="cb6-418"><a href="#cb6-418" aria-hidden="true" tabindex="-1"></a>          Plot<span class="op">.</span><span class="fu">text</span>(seg<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> chosen<span class="op">.</span><span class="fu">includes</span>(d<span class="op">.</span><span class="at">m</span>) <span class="op">&amp;&amp;</span> d<span class="op">.</span><span class="at">L</span> <span class="op">===</span> <span class="dv">800</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"L"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> metric<span class="op">,</span> <span class="dt">text</span><span class="op">:</span> <span class="st">"m"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"m"</span><span class="op">,</span> <span class="dt">dx</span><span class="op">:</span> <span class="dv">6</span><span class="op">,</span> <span class="dt">textAnchor</span><span class="op">:</span> <span class="st">"start"</span><span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="dv">10</span>})]</span>
+<span id="cb6-419"><a href="#cb6-419" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <div id="ojs-cell-1-1" data-nodetype="declaration">
@@ -1176,11 +1177,11 @@ Table&nbsp;26.1: KITTI segment errors on 00, averaged over all 3283 segments of 
 </div>
 </div>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb7" data-startfrom="418" data-source-offset="-935"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 417;"><span id="cb7-418"><a href="#cb7-418" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
-<span id="cb7-419"><a href="#cb7-419" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">560</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"z (m)"</span>}<span class="op">,</span> <span class="dt">aspectRatio</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">color</span><span class="op">:</span> {<span class="dt">legend</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
-<span id="cb7-420"><a href="#cb7-420" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [Plot<span class="op">.</span><span class="fu">line</span>(traj<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">m</span> <span class="op">===</span> <span class="st">"ground truth"</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">2.2</span>})<span class="op">,</span></span>
-<span id="cb7-421"><a href="#cb7-421" aria-hidden="true" tabindex="-1"></a>          Plot<span class="op">.</span><span class="fu">line</span>(traj<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> chosen<span class="op">.</span><span class="fu">includes</span>(d<span class="op">.</span><span class="at">m</span>))<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"m"</span><span class="op">,</span> <span class="dt">z</span><span class="op">:</span> <span class="st">"m"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.2</span>})]</span>
-<span id="cb7-422"><a href="#cb7-422" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb7" data-startfrom="420" data-source-offset="-935"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 419;"><span id="cb7-420"><a href="#cb7-420" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb7-421"><a href="#cb7-421" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">560</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"z (m)"</span>}<span class="op">,</span> <span class="dt">aspectRatio</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">color</span><span class="op">:</span> {<span class="dt">legend</span><span class="op">:</span> <span class="kw">true</span>}<span class="op">,</span></span>
+<span id="cb7-422"><a href="#cb7-422" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [Plot<span class="op">.</span><span class="fu">line</span>(traj<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">m</span> <span class="op">===</span> <span class="st">"ground truth"</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">2.2</span>})<span class="op">,</span></span>
+<span id="cb7-423"><a href="#cb7-423" aria-hidden="true" tabindex="-1"></a>          Plot<span class="op">.</span><span class="fu">line</span>(traj<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> chosen<span class="op">.</span><span class="fu">includes</span>(d<span class="op">.</span><span class="at">m</span>))<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"m"</span><span class="op">,</span> <span class="dt">z</span><span class="op">:</span> <span class="st">"m"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.2</span>})]</span>
+<span id="cb7-424"><a href="#cb7-424" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <div id="ojs-cell-1-7" data-nodetype="expression">
@@ -1221,24 +1222,24 @@ Table&nbsp;26.2: The same odometry on all of 00 with three caps (post hoc).
 <tbody>
 <tr class="odd">
 <td>10</td>
-<td style="text-align: right;"><p>58</p></td>
-<td style="text-align: right;"><p>0.510</p></td>
-<td style="text-align: right;"><p>0.1825</p></td>
-<td style="text-align: right;"><p>3.20</p></td>
+<td style="text-align: right;">58</td>
+<td style="text-align: right;">0.510</td>
+<td style="text-align: right;">0.1825</td>
+<td style="text-align: right;">3.20</td>
 </tr>
 <tr class="even">
 <td>50, the lab’s</td>
-<td style="text-align: right;"><p>34</p></td>
-<td style="text-align: right;"><p>0.516</p></td>
-<td style="text-align: right;"><p>0.1776</p></td>
-<td style="text-align: right;"><p>3.14</p></td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">0.516</td>
+<td style="text-align: right;">0.1776</td>
+<td style="text-align: right;">3.14</td>
 </tr>
 <tr class="odd">
 <td>200</td>
-<td style="text-align: right;"><p>33</p></td>
-<td style="text-align: right;"><p>0.516</p></td>
-<td style="text-align: right;"><p>0.1855</p></td>
-<td style="text-align: right;"><p>3.27</p></td>
+<td style="text-align: right;">33</td>
+<td style="text-align: right;">0.516</td>
+<td style="text-align: right;">0.1855</td>
+<td style="text-align: right;">3.27</td>
 </tr>
 </tbody>
 </table>
@@ -1250,7 +1251,7 @@ Table&nbsp;26.2: The same odometry on all of 00 with three caps (post hoc).
 </section>
 <section id="sec-m4-unseen" class="level3">
 <h3 class="anchored" data-anchor-id="sec-m4-unseen">Frames the settings had not seen</h3>
-<p>M4 has a second weakness: it is measured on the sequence the course code was developed on. Rotations that left SO(3) (<a href="#sec-lidar3d-disagree" class="quarto-xref"><span>Section 26.7</span></a>) were found on frames 0 to 699, and the smoke run looked at frames 0 to 1199. Scored on frames 1200 to 4540 alone, which came after both, the course odometry errs 0.50 % and 0.184° per 100 m and KISS-ICP 0.50 % and 0.194°, ratios of 1.00 and 0.95. So the pass is not an effect of the frames used in development. Single stretches vary more: over the 11 stretches of 320 m in the sequence the translational ratio goes from 0.75 to 1.53, so a short extra drive could have come out on either side of the bound. These are still the same car, the same town and the same day, so they say nothing about a motorway or about another sensor.</p>
+<p>M4 has a second weakness: it is measured on the sequence the course code was developed on. Rotations that left SO(3) (<a href="#sec-lidar3d-disagree" class="quarto-xref"><span>Section 26.8</span></a>) were found on frames 0 to 699, and the smoke run looked at frames 0 to 1199. Scored on frames 1200 to 4540 alone, which came after both, the course odometry errs 0.50 % and 0.184° per 100 m and KISS-ICP 0.50 % and 0.194°, ratios of 1.00 and 0.95. So the pass is not an effect of the frames used in development. Single stretches vary more: over the 11 stretches of 320 m in the sequence the translational ratio goes from 0.75 to 1.53, so a short extra drive could have come out on either side of the bound. These are still the same car, the same town and the same day, so they say nothing about a motorway or about another sensor.</p>
 </section>
 </section>
 <section id="sec-wrong-direction" class="level2 page-columns page-full" data-number="26.4">
@@ -1386,23 +1387,587 @@ Figure&nbsp;26.3: Tilt error against the KITTI ground truth on 00: the angle bet
 <p>What the run does say is qualitative: early on, the filter follows the LiDAR, not its IMU. In the first seconds its tilt traces the LiDAR-only curves in <a href="#fig-tilt" class="quarto-xref">Figure&nbsp;<span>26.3</span></a> although its IMU was generated from the reference. About a thousand point residuals per scan, each given 5 cm and treated as independent, outweigh a gyroscope over a tenth of a second (exercise 5). A real LIO lives or dies by that balance, and this lab cannot set it: the residuals are not independent, and nothing here says by how much.</p>
 </section>
 </section>
-<section id="sec-lidar3d-disagree" class="level2" data-number="26.7">
-<h2 data-number="26.7" class="anchored" data-anchor-id="sec-lidar3d-disagree"><span class="header-section-number">26.7</span> When your numbers disagree</h2>
+<section id="sec-lidar3d-write" class="level2" data-number="26.7">
+<h2 data-number="26.7" class="anchored" data-anchor-id="sec-lidar3d-write"><span class="header-section-number">26.7</span> Write it yourself</h2>
+<p>You now write a LiDAR odometry from an empty file, with numpy and scipy and without <code>slamkit</code>. It follows KISS-ICP more closely than the course code does: points are matched to points, with planes only as a repair at the end, the map is a hash of cubes, and the association threshold adapts. The sweeps are synthetic, so every pose is known. Put each test in your file first, and open our version when yours passes.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 26 from scratch: LiDAR odometry in the style of KISS-ICP, on</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co">sweeps of a synthetic street. Run it: python scratch.py"""</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.spatial <span class="im">import</span> cKDTree</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.spatial.transform <span class="im">import</span> Rotation</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>DT <span class="op">=</span> <span class="fl">0.1</span>  <span class="co"># one sweep, and one frame, in seconds</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>RANGE <span class="op">=</span> <span class="fl">30.0</span>  <span class="co"># the sensor sees no farther, in metres</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-a-world-and-a-sensor-that-moves-while-it-measures" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-a-world-and-a-sensor-that-moves-while-it-measures">Step 1: a world and a sensor that moves while it measures</h3>
+<p>Write <code>cast(O, D, boxes)</code>: origins and directions <code>(n, 3)</code> in, distances <code>(n,)</code> out. A box is hit when the ray has entered all three pairs of faces before it leaves any. Then write <code>sweep</code>, in which each beam starts from the pose at its own time. Without that there is no skew to remove.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> exp(phi):</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Rotation vectors, (3,) or (n, 3), to rotation matrices."""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> Rotation.from_rotvec(phi).as_matrix()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> <span class="bu">apply</span>(T, P):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The points P (n, 3) moved by the pose T (4, 4)."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> P <span class="op">@</span> T[:<span class="dv">3</span>, :<span class="dv">3</span>].T <span class="op">+</span> T[:<span class="dv">3</span>, <span class="dv">3</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> drive(turn, seconds<span class="op">=</span><span class="dv">5</span>, speed<span class="op">=</span><span class="kw">lambda</span> t: <span class="dv">8</span> <span class="op">*</span> np.clip(t <span class="op">/</span> <span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">1</span>)):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A car that turns with turn(t) rad/s, at first from rest to 8 m/s</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">    in 2 s. Returns a function from times (n,) to the sensor's poses."""</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> np.arange(<span class="op">-</span>DT, seconds, <span class="fl">1e-3</span>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    yaw <span class="op">=</span> np.cumsum(turn(t)) <span class="op">*</span> <span class="fl">1e-3</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    step <span class="op">=</span> speed(t) <span class="op">*</span> <span class="fl">1e-3</span> <span class="op">*</span> np.array([np.cos(yaw), np.sin(yaw)])</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    x, y <span class="op">=</span> np.cumsum(step, axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> pose(at):</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>        a <span class="op">=</span> np.interp(at, t, yaw)</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> np.c_[np.interp(at, t, x), np.interp(at, t, y), <span class="dv">0</span> <span class="op">*</span> a <span class="op">+</span> <span class="fl">1.8</span>]</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> exp(np.c_[<span class="dv">0</span> <span class="op">*</span> a, <span class="dv">0</span> <span class="op">*</span> a, a]), p</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pose</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cast(O, D, boxes):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Distance along the rays O + d D, both (n, 3), to the first of the</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="co">    boxes (m, 2, 3), given by lowest and highest corner; inf if none."""</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> np.where(D <span class="op">==</span> <span class="dv">0</span>, <span class="fl">1e-12</span>, D)[:, <span class="va">None</span>]</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> ((boxes[:, i] <span class="op">-</span> O[:, <span class="va">None</span>]) <span class="op">/</span> D <span class="cf">for</span> i <span class="kw">in</span> (<span class="dv">0</span>, <span class="dv">1</span>))</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    enter, leave <span class="op">=</span> np.minimum(a, b).<span class="bu">max</span>(<span class="dv">2</span>), np.maximum(a, b).<span class="bu">min</span>(<span class="dv">2</span>)</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    hit <span class="op">=</span> (enter <span class="op">&lt;</span> leave) <span class="op">&amp;</span> (enter <span class="op">&gt;</span> <span class="dv">0</span>)</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.where(hit, enter, np.inf).<span class="bu">min</span>(<span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> sweep(pose, k, boxes, rng, noise<span class="op">=</span><span class="fl">0.0</span>, rings<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Sweep k, centred on time k DT. Every point is in the frame of the</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="co">    sensor at its own time. Returns points and sweep fractions. The beams</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="co">    look up or down at random, or always at the same 16 angles."""</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">240</span>, endpoint<span class="op">=</span><span class="va">False</span>).repeat(<span class="dv">16</span>)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    up <span class="op">=</span> np.radians(rng.uniform(<span class="op">-</span><span class="dv">15</span>, <span class="dv">15</span>, <span class="bu">len</span>(s)))</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> rings:</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>        up <span class="op">=</span> np.tile(np.radians(np.linspace(<span class="op">-</span><span class="dv">15</span>, <span class="dv">15</span>, <span class="dv">16</span>)), <span class="dv">240</span>)</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    az <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">*</span> s</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> np.c_[np.cos(up) <span class="op">*</span> np.cos(az), np.cos(up) <span class="op">*</span> np.sin(az), np.sin(up)]</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>    R, p <span class="op">=</span> pose((k <span class="op">+</span> s <span class="op">-</span> <span class="fl">0.5</span>) <span class="op">*</span> DT)</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> cast(p, np.einsum(<span class="st">"nij,nj-&gt;ni"</span>, R, D), boxes)</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>    ok <span class="op">=</span> d <span class="op">&lt;</span> RANGE</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> d[ok] <span class="op">+</span> rng.normal(<span class="dv">0</span>, noise, ok.<span class="bu">sum</span>())</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> D[ok] <span class="op">*</span> d[:, <span class="va">None</span>], s[ok]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> street():</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The ground and 40 buildings on both sides of the x axis."""</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> np.c_[np.arange(<span class="dv">40</span>) <span class="op">//</span> <span class="dv">2</span> <span class="op">*</span> <span class="fl">12.0</span> <span class="op">-</span> <span class="dv">20</span>, np.tile([<span class="dv">16</span>, <span class="op">-</span><span class="dv">16</span>], <span class="dv">20</span>)]</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> np.c_[c <span class="op">+</span> rng.uniform(<span class="op">-</span><span class="dv">3</span>, <span class="dv">3</span>, (<span class="dv">40</span>, <span class="dv">2</span>)), np.zeros(<span class="dv">40</span>)]</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    h <span class="op">=</span> rng.uniform([<span class="dv">2</span>, <span class="dv">2</span>, <span class="dv">3</span>], [<span class="dv">5</span>, <span class="dv">5</span>, <span class="dv">12</span>], (<span class="dv">40</span>, <span class="dv">3</span>))</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    ground <span class="op">=</span> [[[<span class="op">-</span><span class="dv">500</span>, <span class="op">-</span><span class="dv">500</span>, <span class="op">-</span><span class="dv">1</span>], [<span class="dv">500</span>, <span class="dv">500</span>, <span class="dv">0</span>]]]</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.concatenate([ground, np.stack([c <span class="op">-</span> h, c <span class="op">+</span> h], <span class="dv">1</span>)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tunnel():</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Ground, two walls and a roof, 1 km long and with no feature."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    lo <span class="op">=</span> [[<span class="op">-</span><span class="dv">500</span>, <span class="op">-</span><span class="dv">9</span>, <span class="op">-</span><span class="dv">1</span>], [<span class="op">-</span><span class="dv">500</span>, <span class="op">-</span><span class="dv">9</span>, <span class="dv">0</span>], [<span class="op">-</span><span class="dv">500</span>, <span class="dv">5</span>, <span class="dv">0</span>], [<span class="op">-</span><span class="dv">500</span>, <span class="op">-</span><span class="dv">9</span>, <span class="dv">6</span>]]</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    hi <span class="op">=</span> [[<span class="dv">500</span>, <span class="dv">9</span>, <span class="dv">0</span>], [<span class="dv">500</span>, <span class="op">-</span><span class="dv">5</span>, <span class="dv">9</span>], [<span class="dv">500</span>, <span class="dv">9</span>, <span class="dv">9</span>], [<span class="dv">500</span>, <span class="dv">9</span>, <span class="dv">9</span>]]</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.stack([lo, hi], <span class="dv">1</span>).astype(<span class="bu">float</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>pose</code> is a function of time and not an array of poses, because a sweep needs 3840 different ones. The beams point up or down at random. The option <code>rings</code> gives them the 16 fixed angles of a spinning sensor, and step 5 shows why we did not start with that.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-de-skew" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-de-skew">Step 2: de-skew</h3>
+<p>Write <code>deskew(P, s, motion)</code>, <a href="#eq-deskew-cv" class="quarto-xref">Equation&nbsp;<span>26.1</span></a>. The first test is the point of <a href="#sec-deskew-by-hand" class="quarto-xref"><span>Section 26.1.1</span></a>; its last lines belong to step 5. The second is a whole sweep in a steady turn, where the exact place of each point is known:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_deskew_by_hand():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    motion <span class="op">=</span> np.eye(<span class="dv">4</span>)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    motion[:<span class="dv">3</span>, :<span class="dv">3</span>], motion[<span class="dv">0</span>, <span class="dv">3</span>] <span class="op">=</span> exp([<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.02</span>]), <span class="fl">0.8</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> deskew(np.array([[<span class="fl">10.0</span>, <span class="dv">5</span>, <span class="dv">0</span>]]), np.array([<span class="fl">0.9</span>]), motion)</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(P, [[<span class="fl">10.27968</span>, <span class="fl">5.07984</span>, <span class="dv">0</span>]], atol<span class="op">=</span><span class="fl">1e-5</span>)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    <span class="co"># as a surprise: 0.8 m, and 30 m times 0.02 rad</span></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(surprise(motion), <span class="fl">1.4</span>, atol<span class="op">=</span><span class="fl">1e-4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_deskew_of_a_steady_turn():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    pose <span class="op">=</span> drive(<span class="kw">lambda</span> t: <span class="dv">0</span> <span class="op">*</span> t <span class="op">+</span> <span class="dv">1</span>, <span class="dv">1</span>, <span class="kw">lambda</span> t: <span class="dv">0</span> <span class="op">*</span> t <span class="op">+</span> <span class="dv">8</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    P, s <span class="op">=</span> sweep(pose, <span class="dv">5</span>, street(), np.random.default_rng(<span class="dv">0</span>))</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    R, p <span class="op">=</span> pose((<span class="dv">5</span> <span class="op">+</span> s <span class="op">-</span> <span class="fl">0.5</span>) <span class="op">*</span> DT)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    exact <span class="op">=</span> np.einsum(<span class="st">"nij,nj-&gt;ni"</span>, R, P) <span class="op">+</span> p</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> truth(pose, <span class="dv">6</span>)</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    motion <span class="op">=</span> np.linalg.inv(T[<span class="dv">4</span>]) <span class="op">@</span> T[<span class="dv">5</span>]</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    R, p <span class="op">=</span> pose(np.array([<span class="dv">5</span> <span class="op">*</span> DT]))</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>    off <span class="op">=</span> [np.linalg.norm(X <span class="op">@</span> R[<span class="dv">0</span>].T <span class="op">+</span> p <span class="op">-</span> exact, axis<span class="op">=</span><span class="dv">1</span>).<span class="bu">max</span>()</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>           <span class="cf">for</span> X <span class="kw">in</span> (deskew(P, s, motion), P)]</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1.5 |omega x v| tau^2, with 1 rad/s, 8 m/s and 0.05 s</span></span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> off[<span class="dv">0</span>] <span class="op">&lt;</span> <span class="fl">0.031</span> <span class="kw">and</span> off[<span class="dv">1</span>] <span class="op">&gt;</span> <span class="dv">1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> deskew(P, s, motion, s_ref<span class="op">=</span><span class="fl">0.5</span>):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Points at sweep fractions s, moved to the sensor frame at s_ref, if</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the sensor repeats the last frame's motion (4, 4)."""</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> (s <span class="op">-</span> s_ref)[:, <span class="va">None</span>]</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    phi <span class="op">=</span> Rotation.from_matrix(motion[:<span class="dv">3</span>, :<span class="dv">3</span>]).as_rotvec()</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.einsum(<span class="st">"nij,nj-&gt;ni"</span>, exp(a <span class="op">*</span> phi), P) <span class="op">+</span> a <span class="op">*</span> motion[:<span class="dv">3</span>, <span class="dv">3</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> truth(pose, n):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The first n poses, seen from the first one."""</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    T <span class="op">=</span> np.tile(np.eye(<span class="dv">4</span>), (n, <span class="dv">1</span>, <span class="dv">1</span>))</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    T[:, :<span class="dv">3</span>, :<span class="dv">3</span>], T[:, :<span class="dv">3</span>, <span class="dv">3</span>] <span class="op">=</span> pose(np.arange(n) <span class="op">*</span> DT)</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.inv(T[<span class="dv">0</span>]) <span class="op">@</span> T</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Our first bound for the second test was <span class="math inline">\(\tfrac12|\omega \times v|\tau^2\)</span>, 1 cm here, and a correct function failed it. That bound is for a velocity known at the reference time. <span class="math inline">\(t_\Delta/\Delta t\)</span> is a mean over a frame in which the car turned, so it points <span class="math inline">\(\tfrac12\omega\Delta t\)</span> to the side, and the error becomes <span class="math inline">\(\tfrac12|\omega \times v|\,|\tau^2 - \tau\Delta t|\)</span>. With <span class="math inline">\(\tau = -\Delta t/2\)</span> that is three times as large, 3 cm. Without any correction some points are more than 1 m off.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-the-map" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-the-map">Step 3: the map</h3>
+<p>Write a class with <code>add(P)</code> and <code>nearest(X)</code>. A point belongs to the cube <code>floor(P)</code>, a dictionary finds the cube, and the nearest neighbour is searched in that cube and the 26 around it. The k-d tree of scipy is the referee, for all neighbours closer than one cube:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_map_against_kdtree():</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    M, X <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>).uniform(<span class="op">-</span><span class="dv">5</span>, <span class="dv">5</span>, (<span class="dv">2</span>, <span class="dv">3000</span>, <span class="dv">3</span>))</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    world <span class="op">=</span> VoxelMap(most<span class="op">=</span><span class="dv">50</span>)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    world.add(M)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    d, Q <span class="op">=</span> (a[:, <span class="dv">0</span>] <span class="cf">for</span> a <span class="kw">in</span> world.nearest(X))</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    ref, j <span class="op">=</span> cKDTree(M).query(X)</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    near <span class="op">=</span> ref <span class="op">&lt;</span> <span class="dv">1</span>  <span class="co"># one cube: farther neighbours may be missed</span></span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> near.<span class="bu">sum</span>() <span class="op">&gt;</span> <span class="dv">2500</span></span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(d[near], ref[near])</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(Q[near], M[j[near]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> thin(P, size):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The first point in every cube of the given size."""</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    key <span class="op">=</span> np.floor(P <span class="op">/</span> size).astype(<span class="bu">int</span>)</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> P[np.sort(np.unique(key, axis<span class="op">=</span><span class="dv">0</span>, return_index<span class="op">=</span><span class="va">True</span>)[<span class="dv">1</span>])]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> VoxelMap:</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""At most `most` points per 1 m cube. A dict takes a cube to its row</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co">    in one big array. Row 0 stays empty: it answers for unknown cubes."""</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, most<span class="op">=</span><span class="dv">8</span>, rows<span class="op">=</span><span class="dv">30000</span>):</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.most, <span class="va">self</span>.row <span class="op">=</span> most, {}</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.P <span class="op">=</span> np.full((rows, most, <span class="dv">3</span>), np.inf)</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.count <span class="op">=</span> np.zeros(rows, <span class="bu">int</span>)</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> key(<span class="va">self</span>, P):</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""One integer per cube, 21 bits for each axis."""</span></span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>        x, y, z <span class="op">=</span> np.moveaxis(np.floor(P).astype(np.int64) <span class="op">+</span> <span class="dv">2</span><span class="op">**</span><span class="dv">20</span>, <span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>)</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> (x <span class="op">&lt;&lt;</span> <span class="dv">42</span>) <span class="op">|</span> (y <span class="op">&lt;&lt;</span> <span class="dv">21</span>) <span class="op">|</span> z</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> add(<span class="va">self</span>, P):</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k, p <span class="kw">in</span> <span class="bu">zip</span>(<span class="va">self</span>.key(P).tolist(), P):</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>            r <span class="op">=</span> <span class="va">self</span>.row.setdefault(k, <span class="bu">len</span>(<span class="va">self</span>.row) <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="va">self</span>.count[r] <span class="op">&lt;</span> <span class="va">self</span>.most:</span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>                <span class="va">self</span>.P[r, <span class="va">self</span>.count[r]] <span class="op">=</span> p</span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>                <span class="va">self</span>.count[r] <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> nearest(<span class="va">self</span>, X, k<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""Distances (n, k) and places (n, k, 3) of the k map points nearest</span></span>
+<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a><span class="co">        to each x, searched in the 27 cubes around it."""</span></span>
+<span id="cb23-25"><a href="#cb23-25" aria-hidden="true" tabindex="-1"></a>        g <span class="op">=</span> np.stack(np.meshgrid(<span class="op">*</span>[[<span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>]] <span class="op">*</span> <span class="dv">3</span>), <span class="op">-</span><span class="dv">1</span>).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>)</span>
+<span id="cb23-26"><a href="#cb23-26" aria-hidden="true" tabindex="-1"></a>        cube <span class="op">=</span> <span class="va">self</span>.key(X[:, <span class="va">None</span>] <span class="op">+</span> g)</span>
+<span id="cb23-27"><a href="#cb23-27" aria-hidden="true" tabindex="-1"></a>        rows <span class="op">=</span> [<span class="va">self</span>.row.get(i, <span class="dv">0</span>) <span class="cf">for</span> i <span class="kw">in</span> cube.ravel().tolist()]</span>
+<span id="cb23-28"><a href="#cb23-28" aria-hidden="true" tabindex="-1"></a>        C <span class="op">=</span> <span class="va">self</span>.P[np.reshape(rows, cube.shape)].reshape(<span class="bu">len</span>(X), <span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>)</span>
+<span id="cb23-29"><a href="#cb23-29" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> ((C <span class="op">-</span> X[:, <span class="va">None</span>]) <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">2</span>)</span>
+<span id="cb23-30"><a href="#cb23-30" aria-hidden="true" tabindex="-1"></a>        j, n <span class="op">=</span> np.argpartition(d, k)[:, :k], np.arange(<span class="bu">len</span>(X))[:, <span class="va">None</span>]</span>
+<span id="cb23-31"><a href="#cb23-31" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.sqrt(d[n, j]), C[n, j]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>searching only the point’s own cube is the usual shortcut. It fails this test, because a neighbour 1 cm away can be in the next cube</li>
+<li>the dictionary returns a row number and not the points, so one numpy index collects all candidates. Row 0 holds only infinities, and a point in unknown space gets the distance <code>inf</code> without a special case</li>
+<li>a full cube refuses new points, which keeps the oldest ones, as in <a href="#sec-scan-to-map" class="quarto-xref"><span>Section 26.2</span></a></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-one-step-then-the-registration" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-one-step-then-the-registration">Step 4: one step, then the registration</h3>
+<p>A pair has the residual <span class="math inline">\(r = x - q\)</span>, three numbers. Its derivative is the identity for <span class="math inline">\(\rho\)</span> and <span class="math inline">\(-[x - o]_\times\)</span> for <span class="math inline">\(\phi\)</span>. The weight is <a href="#eq-gm" class="quarto-xref">Equation&nbsp;<span>26.3</span></a> with <span class="math inline">\(\kappa = \sigma\)</span> and the update is <a href="#eq-update-about" class="quarto-xref">Equation&nbsp;<span>26.5</span></a>. Write <code>step</code>, then <code>register</code>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_step_finds_a_tiny_motion():</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 500 m from where the drive began, as in a real map</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>).normal(<span class="dv">0</span>, <span class="dv">10</span>, (<span class="dv">50</span>, <span class="dv">3</span>)) <span class="op">+</span> [<span class="dv">500</span>, <span class="dv">0</span>, <span class="dv">0</span>]</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    o, phi, rho <span class="op">=</span> P[<span class="dv">0</span>], np.array([<span class="fl">1e-4</span>, <span class="fl">2e-4</span>, <span class="fl">3e-4</span>]), np.array([<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>])</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> (P <span class="op">-</span> o) <span class="op">@</span> exp(phi).T <span class="op">+</span> o <span class="op">+</span> rho</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    xi, H <span class="op">=</span> step(P, Q, np.ones(<span class="dv">50</span>), o)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(xi, np.r_[rho, phi], atol<span class="op">=</span><span class="fl">1e-5</span>)</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    N <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>).normal(size<span class="op">=</span>(<span class="dv">50</span>, <span class="dv">3</span>))</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    N <span class="op">/=</span> np.linalg.norm(N, axis<span class="op">=</span><span class="dv">1</span>)[:, <span class="va">None</span>]</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(step(P, Q, np.ones(<span class="dv">50</span>), o, N)[<span class="dv">0</span>],</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>                               np.r_[rho, phi], atol<span class="op">=</span><span class="fl">1e-5</span>)</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># to points, the translation part of H is the same in every place</span></span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(H[:<span class="dv">3</span>, :<span class="dv">3</span>], <span class="dv">50</span> <span class="op">*</span> np.eye(<span class="dv">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The argument <code>N</code>, the normals, belongs to step 6.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_register_past_outliers():</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> np.arange(<span class="op">-</span><span class="dv">10</span>, <span class="dv">11</span>, <span class="fl">2.0</span>)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    M <span class="op">=</span> np.stack(np.meshgrid(g, g, g), <span class="op">-</span><span class="dv">1</span>).reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">3</span>)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    W, guess, T <span class="op">=</span> VoxelMap(), np.eye(<span class="dv">4</span>), np.eye(<span class="dv">4</span>)</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    W.add(M)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    guess[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> exp([<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">2.0</span>])</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    T[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> exp([<span class="fl">0.02</span>, <span class="dv">0</span>, <span class="dv">0</span>]) <span class="op">@</span> guess[:<span class="dv">3</span>, :<span class="dv">3</span>]</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    T[:<span class="dv">3</span>, <span class="dv">3</span>] <span class="op">=</span> [<span class="fl">0.1</span>, <span class="op">-</span><span class="fl">0.2</span>, <span class="fl">0.1</span>]</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    P <span class="op">=</span> M.copy()</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    P[::<span class="dv">10</span>] <span class="op">+=</span> [<span class="fl">0.6</span>, <span class="dv">0</span>, <span class="dv">0</span>]  <span class="co"># 0.6 m off: weight 0.04 for sigma 0.3</span></span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>    P[<span class="dv">5</span>::<span class="dv">10</span>] <span class="op">+=</span> [<span class="dv">0</span>, <span class="dv">40</span>, <span class="dv">0</span>]  <span class="co"># nothing there: no pair</span></span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> register(<span class="bu">apply</span>(np.linalg.inv(T), P), W, guess, <span class="fl">0.3</span>, iters<span class="op">=</span><span class="dv">30</span>)[<span class="dv">0</span>]</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(out, T, atol<span class="op">=</span><span class="fl">0.005</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> step(X, Q, w, o, N<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Gauss-Newton step (rho, phi) that takes the points X to Q with the</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="co">    weights w, turning about o. Returns it with H (6, 6). With normals N</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a><span class="co">    (n, 3) only the distance along the normal counts."""</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.zeros((<span class="bu">len</span>(X), <span class="dv">3</span>, <span class="dv">6</span>))</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    J[:, :, :<span class="dv">3</span>] <span class="op">=</span> np.eye(<span class="dv">3</span>)</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a column is e_k x (x - o): where a small turn about axis k moves x</span></span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>    J[:, :, <span class="dv">3</span>:] <span class="op">=</span> np.cross(np.eye(<span class="dv">3</span>), (X <span class="op">-</span> o)[:, <span class="va">None</span>]).swapaxes(<span class="dv">1</span>, <span class="dv">2</span>)</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> X <span class="op">-</span> Q</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> N <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>        J, r <span class="op">=</span> np.einsum(<span class="st">"nk,nkj-&gt;nj"</span>, N, J), (N <span class="op">*</span> r).<span class="bu">sum</span>(<span class="dv">1</span>)</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>    J, r <span class="op">=</span> J.reshape(<span class="op">-</span><span class="dv">1</span>, <span class="dv">6</span>), r.ravel()</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    W <span class="op">=</span> w.repeat(<span class="bu">len</span>(r) <span class="op">//</span> <span class="bu">len</span>(w))[:, <span class="va">None</span>]</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> J.T <span class="op">@</span> (W <span class="op">*</span> J)</span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.solve(H, <span class="op">-</span>J.T <span class="op">@</span> (W[:, <span class="dv">0</span>] <span class="op">*</span> r)), H</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> register(P, world, T, sigma, flat<span class="op">=</span><span class="va">False</span>, iters<span class="op">=</span><span class="dv">10</span>):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Scan P to the map from the guess T, to points or, with flat, to</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co">    planes. Pairs farther apart than 3 sigma are dropped, the rest get</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="co">    Geman-McClure weights. Returns the pose and H."""</span></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>        X, N <span class="op">=</span> <span class="bu">apply</span>(T, P), <span class="va">None</span></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> flat:</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>            ok, Q, N <span class="op">=</span> planes(world, X, sigma)</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>            d <span class="op">=</span> ((X[ok] <span class="op">-</span> Q) <span class="op">*</span> N).<span class="bu">sum</span>(<span class="dv">1</span>)</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>            d, Q <span class="op">=</span> (a[:, <span class="dv">0</span>] <span class="cf">for</span> a <span class="kw">in</span> world.nearest(X))</span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>            ok <span class="op">=</span> d <span class="op">&lt;</span> <span class="dv">3</span> <span class="op">*</span> sigma</span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>            d, Q <span class="op">=</span> d[ok], Q[ok]</span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>        w <span class="op">=</span> (sigma<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> (sigma<span class="op">**</span><span class="dv">2</span> <span class="op">+</span> d<span class="op">**</span><span class="dv">2</span>)) <span class="op">**</span> <span class="dv">2</span></span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>        xi, H <span class="op">=</span> step(X[ok], Q, w, T[:<span class="dv">3</span>, <span class="dv">3</span>], N)</span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a>        T <span class="op">=</span> T.copy()</span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>        <span class="co"># from_matrix gives back a true rotation, so T stays on SO(3)</span></span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> Rotation.from_matrix(exp(xi[<span class="dv">3</span>:]) <span class="op">@</span> T[:<span class="dv">3</span>, :<span class="dv">3</span>])</span>
+<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a>        T[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> R.as_matrix()</span>
+<span id="cb27-20"><a href="#cb27-20" aria-hidden="true" tabindex="-1"></a>        T[:<span class="dv">3</span>, <span class="dv">3</span>] <span class="op">+=</span> xi[:<span class="dv">3</span>]</span>
+<span id="cb27-21"><a href="#cb27-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> np.<span class="bu">abs</span>(xi).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-4</span>:</span>
+<span id="cb27-22"><a href="#cb27-22" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb27-23"><a href="#cb27-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> T, H</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>we planted a lever arm measured from the world’s origin, <code>X</code> for <code>X - o</code>. The first test fails at once, because its points are 500 m from the origin. The drive of step 5 stays near the origin and gives almost the same result as before, so only the test would have told us</li>
+<li>the second test starts from a heading of 2 rad. With a start at the identity, <code>R @ exp(phi)</code> in place of <code>exp(phi) @ R</code> also passes</li>
+<li>the outliers with no map around them test the mask. Without it, <code>inf</code> enters the sums and becomes <code>nan</code></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-the-odometry-and-three-ways-to-stand-still" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-the-odometry-and-three-ways-to-stand-still">Step 5: the odometry, and three ways to stand still</h3>
+<p>The threshold follows the errors of the prediction. When the registration moves the guess by a pose error <span class="math inline">\(E\)</span>, a point at range <span class="math inline">\(r\)</span> was predicted wrong by up to <span class="math inline">\(|t_E| + 2r\sin(\theta_E/2)\)</span>. <span class="math inline">\(\sigma\)</span> is the root mean square of these errors, starting from a first guess of 2 m, and pairs beyond <span class="math inline">\(3\sigma\)</span> are dropped.</p>
+<p>The end of the first test of step 2 checks this by hand.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> surprise(E):</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""How far a wrong prediction E (4, 4) can move a point at RANGE."""</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> Rotation.from_matrix(E[:<span class="dv">3</span>, :<span class="dv">3</span>]).magnitude()</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.norm(E[:<span class="dv">3</span>, <span class="dv">3</span>]) <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> RANGE <span class="op">*</span> np.sin(a <span class="op">/</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> odometry(scans, correct<span class="op">=</span><span class="va">True</span>, first<span class="op">=</span><span class="fl">2.0</span>, flat<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Poses (n, 4, 4) of the sweeps, in the frame of the first. sigma</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co">    starts at first and follows the errors of the prediction. Returns</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="co">    also how much of H, at worst, speaks for a direction of motion."""</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    world, motion, seen <span class="op">=</span> VoxelMap(), np.eye(<span class="dv">4</span>), [first]</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    poses, weak <span class="op">=</span> [np.eye(<span class="dv">4</span>)], []</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k, (P, s) <span class="kw">in</span> <span class="bu">enumerate</span>(scans):</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>        P <span class="op">=</span> thin(deskew(P, s, motion) <span class="cf">if</span> correct <span class="cf">else</span> P, <span class="fl">0.5</span>)</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> k:</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>            guess <span class="op">=</span> poses[<span class="op">-</span><span class="dv">1</span>] <span class="op">@</span> motion</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>            sigma <span class="op">=</span> np.sqrt(np.mean(np.square(seen)))</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>            T, H <span class="op">=</span> register(thin(P, <span class="fl">3.0</span>), world, guess, sigma, flat)</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>            e <span class="op">=</span> surprise(np.linalg.inv(guess) <span class="op">@</span> T)</span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> e <span class="op">&gt;</span> <span class="fl">0.1</span>:  <span class="co"># a good guess teaches nothing about bad ones</span></span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>                seen.append(e)</span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>            motion <span class="op">=</span> np.linalg.inv(poses[<span class="op">-</span><span class="dv">1</span>]) <span class="op">@</span> T</span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>            poses.append(T)</span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>            lam <span class="op">=</span> np.linalg.eigvalsh(H[:<span class="dv">3</span>, :<span class="dv">3</span>])</span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a>            weak.append(lam[<span class="dv">0</span>] <span class="op">/</span> lam.<span class="bu">sum</span>())</span>
+<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a>        world.add(<span class="bu">apply</span>(poses[<span class="op">-</span><span class="dv">1</span>], P))</span>
+<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(poses), np.mean(weak)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Set <code>motion</code> from the registered poses, never from the guess: with the guess, the car would keep its first speed whatever the scans say.</p>
+</div>
+</div>
+</div>
+<p>The car starts from rest, reaches 8 m/s after 2 s, and bends left and right with up to 1 rad/s. Before you run it, guess which row is worst: bends without de-skewing, a road that is straight, or a tunnel with smooth walls.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> report(name, world, turn, rings<span class="op">=</span><span class="va">False</span>, n<span class="op">=</span><span class="dv">30</span>, <span class="op">**</span>options):</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>        pose, rng <span class="op">=</span> drive(turn), np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>        scans <span class="op">=</span> [sweep(pose, k, world, rng, <span class="fl">0.02</span>, rings) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n)]</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>        G <span class="op">=</span> truth(pose, n)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>        line <span class="op">=</span> <span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:20}</span><span class="ss"> </span><span class="sc">{</span>G[<span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">3</span>]<span class="sc">:5.1f}</span><span class="ss">"</span></span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> flat <span class="kw">in</span> (<span class="va">False</span>, <span class="va">True</span>):</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>            E, weak <span class="op">=</span> odometry(scans, flat<span class="op">=</span>flat, <span class="op">**</span>options)</span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>            d <span class="op">=</span> np.linalg.norm((E <span class="op">-</span> G)[:, :<span class="dv">3</span>, <span class="dv">3</span>], axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>            line <span class="op">+=</span> <span class="ss">f" | </span><span class="sc">{</span>E[<span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">3</span>]<span class="sc">:5.1f}</span><span class="ss"> </span><span class="sc">{</span>np<span class="sc">.</span>sqrt((d<span class="op">**</span><span class="dv">2</span>).mean())<span class="sc">:6.2f}</span><span class="ss">"</span></span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>line<span class="sc">}</span><span class="ss"> </span><span class="sc">{</span>weak<span class="sc">:8.3f}</span><span class="ss">"</span>)</span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> bends(t):</span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a>        <span class="co"># left and right, up to 1 rad/s, and not turning while at rest</span></span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.clip(t <span class="op">/</span> <span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">1</span>) <span class="op">*</span> np.cos(<span class="dv">2</span> <span class="op">*</span> t)</span>
+<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"metres forward, rms:  true |  to points   |  to planes  weakest"</span>)</span>
+<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a>    report(<span class="st">"bends"</span>, street(), bends)</span>
+<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a>    report(<span class="st">"bends, no de-skew"</span>, street(), bends, correct<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb30-20"><a href="#cb30-20" aria-hidden="true" tabindex="-1"></a>    report(<span class="st">"straight, sigma 2"</span>, street(), np.zeros_like)</span>
+<span id="cb30-21"><a href="#cb30-21" aria-hidden="true" tabindex="-1"></a>    report(<span class="st">"straight, sigma 0.5"</span>, street(), np.zeros_like, first<span class="op">=</span><span class="fl">0.5</span>)</span>
+<span id="cb30-22"><a href="#cb30-22" aria-hidden="true" tabindex="-1"></a>    report(<span class="st">"straight, 16 rings"</span>, street(), np.zeros_like, rings<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb30-23"><a href="#cb30-23" aria-hidden="true" tabindex="-1"></a>    report(<span class="st">"tunnel"</span>, tunnel(), np.zeros_like)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_deskew_by_hand
+ok test_deskew_of_a_steady_turn
+ok test_map_against_kdtree
+ok test_step_finds_a_tiny_motion
+ok test_planes_of_a_slope
+ok test_register_past_outliers
+metres forward, rms:  true |  to points   |  to planes  weakest
+bends                 13.5 |  13.6   0.13 |  13.5   0.06    0.176
+bends, no de-skew     13.5 |  14.0   0.27 |  13.7   0.18    0.166
+straight, sigma 2     15.2 |  15.0   0.20 |  15.2   0.03    0.179
+straight, sigma 0.5   15.2 |   0.0   7.34 |  15.2   0.02    0.182
+straight, 16 rings    15.2 |   0.1   7.15 |  15.2   0.24    0.199
+tunnel                15.2 |  -0.0   7.35 |  -0.0   7.40    0.075</code></pre>
+</div>
+<p>Read the columns “to points” first; the others belong to step 6. Without de-skewing the bends cost twice the error. A turn of 1 rad/s displaces a point 20 m away by up to 1 m, and the yaw rate changes from sweep to sweep, so the map cannot absorb it (<a href="#sec-wrong-direction" class="quarto-xref"><span>Section 26.4</span></a>).</p>
+<p>The last three rows are one failure. The car drives 15 m, and the odometry says it never left. In the tunnel nothing along the axis is visible. We moved a scan 0.8 m along the tunnel and asked for the nearest map points again: the median distance did not grow. The straight street has buildings, and there the failure is ours. With a first <span class="math inline">\(\sigma\)</span> of 0.5 m the motion of the first frames is lost among the distances to the nearest neighbours, and “no motion” becomes the next prediction. With 2 m the car got through on all four random seeds we tried, with 0.5 m on none. The fixed rings fail with 2 m too. Rings on a flat road have the same shape wherever the car is, so they match best where the car was.</p>
+<p>A small residual did not warn us, because the scans did fit. Print the distance travelled beside it.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>The cause on the street is the pair of points. The nearest map point is a sample of a surface and not the same point as before, and pulling towards samples is pulling towards standing still. The remedy is <a href="#eq-p2pl-w" class="quarto-xref">Equation&nbsp;<span>26.4</span></a>, which the course code uses: fit a plane to the five nearest points and count only the distance to it, so sliding along the road costs nothing.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_planes_of_a_slope():</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    M <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>).uniform(<span class="dv">0</span>, <span class="dv">5</span>, (<span class="dv">4000</span>, <span class="dv">3</span>))</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    M[:, <span class="dv">2</span>] <span class="op">=</span> <span class="fl">0.5</span> <span class="op">*</span> M[:, <span class="dv">0</span>]</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    world <span class="op">=</span> VoxelMap(most<span class="op">=</span><span class="dv">50</span>)</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    world.add(M)</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    ok, C, N <span class="op">=</span> planes(world, M[::<span class="dv">50</span>] <span class="op">+</span> [<span class="dv">0</span>, <span class="dv">0</span>, <span class="fl">0.1</span>], <span class="fl">0.2</span>)</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> ok.mean() <span class="op">&gt;</span> <span class="fl">0.8</span> <span class="kw">and</span> np.<span class="bu">abs</span>(C[:, <span class="dv">2</span>] <span class="op">-</span> <span class="fl">0.5</span> <span class="op">*</span> C[:, <span class="dv">0</span>]).<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">1e-9</span></span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> np.array([<span class="op">-</span><span class="fl">0.5</span>, <span class="dv">0</span>, <span class="dv">1</span>]) <span class="op">/</span> <span class="fl">1.25</span><span class="op">**</span><span class="fl">0.5</span></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(np.<span class="bu">abs</span>(N <span class="op">@</span> n), <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/26-lidar-3d/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34" data-filename="chapters/26-lidar-3d/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> planes(world, X, sigma):</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The plane through the five map points nearest to each x: which x</span></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="co">    have one, its centre and its normal."""</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>    d, C <span class="op">=</span> world.nearest(X, <span class="dv">5</span>)</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>    ok <span class="op">=</span> d.<span class="bu">max</span>(<span class="dv">1</span>) <span class="op">&lt;</span> <span class="dv">3</span> <span class="op">*</span> sigma</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> C[ok].mean(<span class="dv">1</span>)</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> C[ok] <span class="op">-</span> m[:, <span class="va">None</span>]</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>    lam, V <span class="op">=</span> np.linalg.eigh(np.einsum(<span class="st">"nki,nkj-&gt;nij"</span>, C, C))</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>    flat <span class="op">=</span> (lam[:, <span class="dv">0</span>] <span class="op">&lt;</span> <span class="fl">0.1</span> <span class="op">*</span> lam[:, <span class="dv">1</span>]) <span class="op">&amp;</span> (lam[:, <span class="dv">1</span>] <span class="op">&gt;</span> <span class="fl">0.05</span> <span class="op">*</span> lam[:, <span class="dv">2</span>])</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>    ok[ok] <span class="op">=</span> flat</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ok, m[flat], V[flat, :, <span class="dv">0</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<p>Both street failures are repaired, and the ordinary rows improve as well. The rings are the hardest case. With three other seeds their rms was 0.7 to 1.8 m, because the five nearest points often lie on one ring and give no plane. The cost is an eigenvalue problem for every point, and a scene without surfaces has no planes to offer.</p>
+<p>The tunnel is not repaired and cannot be, since the scans do not contain the answer. What planes add is a warning. The last column is the smallest eigenvalue of the translation part of <span class="math inline">\(J^\top W J\)</span>, as a share of all three. For points that block is <span class="math inline">\(\sum w_i\)</span> times the identity in every scene, as the test of step 4 asserts, so the share is always one third and says nothing. For planes it is <span class="math inline">\(\sum w_i n_i n_i^\top\)</span>, and it falls from about 0.18 on the street to 0.075 in the tunnel, and to 0.012 with another seed. A mature system looks at this number before it uses a pose. In a weak direction it takes the motion from another sensor, an IMU (<a href="#sec-lio" class="quarto-xref"><span>Section 26.6</span></a>) or the wheels, and otherwise it reports that it does not know.</p>
+</section>
+</section>
+<section id="sec-lidar3d-disagree" class="level2" data-number="26.8">
+<h2 data-number="26.8" class="anchored" data-anchor-id="sec-lidar3d-disagree"><span class="header-section-number">26.8</span> When your numbers disagree</h2>
 <p>Every failure of this chapter was found the same way: before changing the estimator, test what it is compared with, then swap one part at a time with an independent implementation and see which half carries the fault.</p>
-<p>Your metric and the reference tool differ in the fourth digit (K1). Compare per segment, not the means. One segment of 3283 carried most of the difference, and its two end frames were one apart because the devkit sums path length in single precision. Chapter 10’s V3 (<a href="../10-visual-odometry/index.html#sec-vo-disagree" class="quarto-xref"><span>Section 10.6</span></a>) failed against the same devkit for a second reason, its six-decimal output file, and chapter 02’s S3 uses the same <span class="math inline">\(10^{-4}\)</span> bound and can fail like K1 on another trajectory; <a href="../02-scoring/index.html" class="quarto-xref"><span>Chapter 2</span></a> sets the three side by side. A disagreement in a mean has as many causes as there are places where two programs round.</p>
+<p>Your metric and the reference tool differ in the fourth digit (K1). Compare per segment, not the means. One segment of 3283 carried most of the difference, and its two end frames were one apart because the devkit sums path length in single precision. Chapter 10’s V3 (<a href="../10-visual-odometry/index.html#sec-vo-disagree" class="quarto-xref"><span>Section 10.7</span></a>) failed against the same devkit for a second reason, its six-decimal output file, and chapter 02’s S3 uses the same <span class="math inline">\(10^{-4}\)</span> bound and can fail like K1 on another trajectory; <a href="../02-scoring/index.html" class="quarto-xref"><span>Chapter 2</span></a> sets the three side by side. A disagreement in a mean has as many causes as there are places where two programs round.</p>
 <p>An improvement you expected is within the noise of the reference (L1). Test the reference before the estimator. The road normal in the raw scans moved by 0.35° between frames 0 and 15 while the ground truth said 0.94°, and two odometries with no code in common agreed with the scans. That test takes a minute and needs no filter; it belongs before the answerability rule is written, not after the check fails. The ledger records the omission as a penalty entry.</p>
 <p>Odometry slips sideways a few dozen frames after any start, and no parameter changes it (D1 to D3). Swap halves with a reference implementation: KISS-ICP’s registration on the course map, then the course registration on KISS-ICP’s map. The second aborted inside Sophus on a rotation that was not orthonormal. Then check the invariant directly, <span class="math inline">\(\max|RR^\top - I|\)</span>, along the run: it grew by 2.4 per step. The lesson reaches beyond LiDAR: any loop that feeds its own output back through products and transposes of poses must project its rotations back onto SO(3), because an inverse taken as <span class="math inline">\(R^\top\)</span> multiplies the error it is given, and the test that guards it is one assertion. A note that blames “tiny numeric differences” for a divergence is a hypothesis to test, not an explanation: here the differences were tiny once and more than doubled every frame.</p>
 </section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="26.8">
-<h2 data-number="26.8" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">26.8</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="26.9">
+<h2 data-number="26.9" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">26.9</span> Where this stops</h2>
 <p>Constant velocity across a sweep breaks first at the start of a turn, where the yaw rate changes within one frame and the de-skew error reaches decimetres at 30 m (<a href="#sec-deskew-cv" class="quarto-xref"><span>Section 26.1</span></a>). An IMU removes the assumption, and <a href="../22-continuous-time/index.html" class="quarto-xref"><span>Chapter 22</span></a> replaces it with a trajectory that is smooth in time rather than constant; neither could be tested here on real data, because the KITTI odometry benchmark has no IMU. Vizzo et al.&nbsp;report 0.51 % on sequence 00 for KISS-ICP <span class="citation" data-cites="vizzo2023kiss"><a href="../../references.html#ref-vizzo2023kiss" role="doc-biblioref">[201]</a>, pdf p.&nbsp;7, Table VI</span>; this chapter rebuilds a system of the same size from its parts, reproduces their number with their own package (K3), and measures two failures on the same scans, a reversed de-skew and rotations that leave SO(3).</p>
 <div class="no-row-height column-margin column-container"></div></section>
-<section id="lab" class="level2 page-columns page-full" data-number="26.9">
-<h2 data-number="26.9" class="anchored" data-anchor-id="lab"><span class="header-section-number">26.9</span> Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_lio.py</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/26-lidar-3d/validate.py <span class="at">--smoke</span></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/26-lidar-3d/validate.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The tests check the closed-form eigenvector against LAPACK, the compiled registration against the numpy one, the voxel filter against brute force, the de-skew and its inverse, the de-skew bound <span class="math inline">\(\tfrac12|\omega\times v|\tau^2\)</span> on a screw motion, the IMU propagation against chapter 18’s strapdown step and finite differences, the iterated update against a linear Kalman filter and against point-to-plane Gauss-Newton, the measurement Jacobian by finite differences, LOAM’s smoothness on a circle against a hand calculation, and that rotations stay orthonormal under <a href="#eq-cv-predict" class="quarto-xref">Equation&nbsp;<span>26.6</span></a>.</p>
+<section id="lab" class="level2 page-columns page-full" data-number="26.10">
+<h2 data-number="26.10" class="anchored" data-anchor-id="lab"><span class="header-section-number">26.10</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_lio.py</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/26-lidar-3d/validate.py <span class="at">--smoke</span></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/26-lidar-3d/validate.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The tests check the closed-form eigenvector against LAPACK, the compiled registration against the numpy one, the voxel filter against brute force, the de-skew and its inverse, the two de-skew errors of <a href="#sec-deskew-cv" class="quarto-xref"><span>Section 26.1</span></a> on a screw motion, the IMU propagation against chapter 18’s strapdown step and finite differences, the iterated update against a linear Kalman filter and against point-to-plane Gauss-Newton, the measurement Jacobian by finite differences, LOAM’s smoothness on a circle against a hand calculation, and that rotations stay orthonormal under <a href="#eq-cv-predict" class="quarto-xref">Equation&nbsp;<span>26.6</span></a>.</p>
 <p><code>validate.py</code> runs ten odometries in parallel on all of 00: the course odometry, its scan-to-scan variant, the course odometry with <a href="#eq-deskew-cv" class="quarto-xref">Equation&nbsp;<span>26.1</span></a> on the scans as given, the three runs with injected skew, the LOAM-point variant, the LIO on the synthetic IMU, and KISS-ICP with and without its de-skew switch. The full run took 24.2 min on one machine. Checks: no open failed checks; findings about a reference: K1. Written before the first run:</p>
 <table class="caption-top table">
 <colgroup>
@@ -1427,7 +1992,7 @@ Figure&nbsp;26.3: Tilt error against the KITTI ground truth on 00: the angle bet
 <td>KITTI segment metric of the course trajectory</td>
 <td>the devkit’s C++ <span class="citation" data-cites="kittidevkit"><a href="../../references.html#ref-kittidevkit" role="doc-biblioref">[85]</a></span></td>
 <td>same segments; means within 1e-4 relative</td>
-<td>fail; a finding about the devkit (<a href="#sec-k1" class="quarto-xref"><span>Section 26.9.2</span></a>)</td>
+<td>fail; a finding about the devkit (<a href="#sec-k1" class="quarto-xref"><span>Section 26.10.2</span></a>)</td>
 </tr>
 <tr class="even">
 <td>K2</td>
@@ -1495,22 +2060,22 @@ Figure&nbsp;26.3: Tilt error against the KITTI ground truth on 00: the angle bet
 <section id="using-the-odometry" class="level3">
 <h3 class="anchored" data-anchor-id="using-the-odometry">Using the odometry</h3>
 <p><code>Odometry</code> runs the whole loop of the diagram, one scan per call to <code>step</code>. On frames 100 to 159 of 00, the stretch <code>exercise.py</code> uses, scored per frame against the ground truth:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> datasets</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> registration <span class="im">as</span> rg</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>TC, Tr <span class="op">=</span> datasets.kitti_poses(<span class="st">"00"</span>), datasets.kitti_calib(<span class="st">"00"</span>)[<span class="st">"T_cam0_velo"</span>]</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scan(i):</span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> datasets.kitti_velodyne(i)[:, :<span class="dv">3</span>].astype(<span class="bu">float</span>)</span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.linalg.norm(X, axis<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> lio.kitti_vertical_correction(X[(r <span class="op">&gt;</span> <span class="fl">2.5</span>) <span class="op">&amp;</span> (r <span class="op">&lt;</span> <span class="dv">100</span>)])</span>
-<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>odo <span class="op">=</span> lio.Odometry()                                              <span class="co"># 1.5 m registration voxels, 0.5 m map voxels</span></span>
-<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">100</span>, <span class="dv">160</span>):</span>
-<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>    odo.step(scan(i))</span>
-<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>errs <span class="op">=</span> [rg.pose_error(np.linalg.inv(odo.poses[k <span class="op">-</span> <span class="dv">1</span>]) <span class="op">@</span> odo.poses[k], rg.kitti_velo_relative(TC, Tr, <span class="dv">99</span> <span class="op">+</span> k, <span class="dv">100</span> <span class="op">+</span> k))</span>
-<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">60</span>)]</span>
-<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>e <span class="op">=</span> np.array(errs)</span>
-<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(odo.poses)<span class="sc">}</span><span class="ss"> poses, median </span><span class="sc">{</span>np<span class="sc">.</span>median(odo.iters)<span class="sc">:.0f}</span><span class="ss"> iterations; median one-frame error "</span></span>
-<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"</span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> np<span class="sc">.</span>median(e[:, <span class="dv">0</span>])<span class="sc">:.2f}</span><span class="ss"> cm, </span><span class="sc">{</span>np<span class="sc">.</span>degrees(np.median(e[:, <span class="dv">1</span>]))<span class="sc">:.3f}</span><span class="ss"> deg"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb36"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> datasets</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> registration <span class="im">as</span> rg</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>TC, Tr <span class="op">=</span> datasets.kitti_poses(<span class="st">"00"</span>), datasets.kitti_calib(<span class="st">"00"</span>)[<span class="st">"T_cam0_velo"</span>]</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scan(i):</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> datasets.kitti_velodyne(i)[:, :<span class="dv">3</span>].astype(<span class="bu">float</span>)</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> np.linalg.norm(X, axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> lio.kitti_vertical_correction(X[(r <span class="op">&gt;</span> <span class="fl">2.5</span>) <span class="op">&amp;</span> (r <span class="op">&lt;</span> <span class="dv">100</span>)])</span>
+<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a>odo <span class="op">=</span> lio.Odometry()                                              <span class="co"># 1.5 m registration voxels, 0.5 m map voxels</span></span>
+<span id="cb36-10"><a href="#cb36-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">100</span>, <span class="dv">160</span>):</span>
+<span id="cb36-11"><a href="#cb36-11" aria-hidden="true" tabindex="-1"></a>    odo.step(scan(i))</span>
+<span id="cb36-12"><a href="#cb36-12" aria-hidden="true" tabindex="-1"></a>errs <span class="op">=</span> [rg.pose_error(np.linalg.inv(odo.poses[k <span class="op">-</span> <span class="dv">1</span>]) <span class="op">@</span> odo.poses[k], rg.kitti_velo_relative(TC, Tr, <span class="dv">99</span> <span class="op">+</span> k, <span class="dv">100</span> <span class="op">+</span> k))</span>
+<span id="cb36-13"><a href="#cb36-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">60</span>)]</span>
+<span id="cb36-14"><a href="#cb36-14" aria-hidden="true" tabindex="-1"></a>e <span class="op">=</span> np.array(errs)</span>
+<span id="cb36-15"><a href="#cb36-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(odo.poses)<span class="sc">}</span><span class="ss"> poses, median </span><span class="sc">{</span>np<span class="sc">.</span>median(odo.iters)<span class="sc">:.0f}</span><span class="ss"> iterations; median one-frame error "</span></span>
+<span id="cb36-16"><a href="#cb36-16" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"</span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> np<span class="sc">.</span>median(e[:, <span class="dv">0</span>])<span class="sc">:.2f}</span><span class="ss"> cm, </span><span class="sc">{</span>np<span class="sc">.</span>degrees(np.median(e[:, <span class="dv">1</span>]))<span class="sc">:.3f}</span><span class="ss"> deg"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <pre class="text"><code>60 poses, median 9 iterations; median one-frame error 2.33 cm, 0.064 deg</code></pre>
 <p>The poses are in the frame of the first scan. On the first 20 of these frames alone the median is about twice as large, and chapter 24’s pairwise ICP, started at the ground truth and sharing no map, shows the same against the same reference there; a short window scores the reference as much as the odometry.</p>
 </section>
@@ -1526,10 +2091,10 @@ Figure&nbsp;26.3: Tilt error against the KITTI ground truth on 00: the angle bet
 <div class="csl-left-margin">[9] </div><div class="csl-right-inline">A. Asgharpoor, <span>‘<span>3D</span> map reconstruction from real sensor data’</span>. <a href="https://armanasq.github.io/map-reconstruction/" class="uri">https://armanasq.github.io/map-reconstruction/</a>, 2026.</div>
 </div></div></section>
 </section>
-<section id="exercises" class="level2 page-columns page-full" data-number="26.10">
-<h2 data-number="26.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">26.10</span> Exercises</h2>
+<section id="exercises" class="level2 page-columns page-full" data-number="26.11">
+<h2 data-number="26.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">26.11</span> Exercises</h2>
 <ol type="1">
-<li>Before running: with <span class="math inline">\(s_{\mathrm{ref}} = 0\)</span> instead of 0.5, by what factor does the bound <span class="math inline">\(\tfrac12|\omega\times v|\tau^2\)</span> grow, and what does it become for the turn used above? Then change <code>s_ref</code> in the injected-skew run and see whether the translational error moves by more than the run-to-run spread you expect</li>
+<li>Before running: with <span class="math inline">\(s_{\mathrm{ref}} = 0\)</span> instead of 0.5, by what factor does the largest value of <span class="math inline">\(\tfrac12|\omega\times v|\,|\tau^2 - \tau\Delta t|\)</span> change, and what does it become for the turn used above? Then change <code>s_ref</code> in the injected-skew run and see whether the translational error moves by more than the run-to-run spread you expect</li>
 <li>Predict the translational error of scan-to-scan odometry if the map kept the last five scans instead of one, using the two arguments of <a href="#sec-scan-to-map" class="quarto-xref"><span>Section 26.2</span></a> (density and anchoring) separately. The code supports <code>window=1</code> only, so write the five-scan version, then measure it</li>
 <li>Keep the newest point per voxel instead of the oldest (<code>LocalMap(newest=True)</code>) and predict the sign of the change in drift from the anchoring argument. Does the run agree?</li>
 <li>Remove the SO(3) projection from <code>apply_about</code>, use <code>pose.inv_T</code> in the prediction, and predict from <span class="math inline">\(e_k \approx 2e_{k-1} + e_{k-2}\)</span> the frame at which <span class="math inline">\(\max|RR^\top - I|\)</span> passes <span class="math inline">\(10^{-6}\)</span>. How far off is the measured frame? Then use <code>np.linalg.inv</code> instead and predict the growth before you run it</li>

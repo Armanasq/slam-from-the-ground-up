@@ -766,10 +766,11 @@ window.Quarto = {
   <li><a href="#sec-klt" id="toc-sec-klt" class="nav-link" data-scroll-target="#sec-klt"><span class="header-section-number">8.5</span> Lucas-Kanade tracking</a></li>
   <li><a href="#sec-labels" id="toc-sec-labels" class="nav-link" data-scroll-target="#sec-labels"><span class="header-section-number">8.6</span> Labels from ground-truth geometry</a></li>
   <li><a href="#sec-results" id="toc-sec-results" class="nav-link" data-scroll-target="#sec-results"><span class="header-section-number">8.7</span> Results on the course data</a></li>
-  <li><a href="#sec-features-disagree" id="toc-sec-features-disagree" class="nav-link" data-scroll-target="#sec-features-disagree"><span class="header-section-number">8.8</span> When your numbers disagree</a></li>
-  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">8.9</span> Lab</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">8.10</span> Exercises</a></li>
-  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">8.11</span> Where this stops</a></li>
+  <li><a href="#sec-features-write" id="toc-sec-features-write" class="nav-link" data-scroll-target="#sec-features-write"><span class="header-section-number">8.8</span> Write it yourself</a></li>
+  <li><a href="#sec-features-disagree" id="toc-sec-features-disagree" class="nav-link" data-scroll-target="#sec-features-disagree"><span class="header-section-number">8.9</span> When your numbers disagree</a></li>
+  <li><a href="#lab" id="toc-lab" class="nav-link" data-scroll-target="#lab"><span class="header-section-number">8.10</span> Lab</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">8.11</span> Exercises</a></li>
+  <li><a href="#where-this-stops" id="toc-where-this-stops" class="nav-link" data-scroll-target="#where-this-stops"><span class="header-section-number">8.12</span> Where this stops</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/08-features/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/08-features/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -985,8 +986,6 @@ m_{01} &amp;= -2(228) - 827 + 1112 + 2(525) = 879, \\
 <p>BRIEF itself is a string of binary tests <span class="math inline">\(I(x_i) &lt; I(y_i)\)</span> on a smoothed patch, introduced by Calonder et al.&nbsp;with random test locations and compared by Hamming distance <span class="citation" data-cites="calonder2010brief"><a href="../../references.html#ref-calonder2010brief" role="doc-biblioref">[36]</a>, pdf pp.&nbsp;1, 3</span>. ORB steers the test pattern by <span class="math inline">\(\theta\)</span>, and then has to repair what steering does: steered tests become correlated and lose variance, so Rublee et al.&nbsp;search, over about 300,000 training keypoints, for 256 tests between 5 × 5 sub-windows of a 31 × 31 patch that have means near 0.5 and low correlation <span class="citation" data-cites="rublee2011orb"><a href="../../references.html#ref-rublee2011orb" role="doc-biblioref">[173]</a>, pdf pp.&nbsp;3–4</span>. That learned pattern is rBRIEF. The distance between two such descriptors is the number of differing bits,</p>
 <div class="no-row-height column-margin column-container"><div id="ref-calonder2010brief" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[36] </div><div class="csl-right-inline">M. Calonder, V. Lepetit, C. Strecha, and P. Fua, <span>‘<span>BRIEF</span>: Binary robust independent elementary features’</span>, in <em>European conference on computer vision (ECCV)</em>, 2010. Available: <a href="https://www.cs.ubc.ca/~lowe/525/papers/calonder_eccv10.pdf">https://www.cs.ubc.ca/~lowe/525/papers/calonder_eccv10.pdf</a></div>
-</div><div id="ref-rublee2011orb" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[173] </div><div class="csl-right-inline">E. Rublee, V. Rabaud, K. Konolige, and G. Bradski, <span>‘<span>ORB</span>: An efficient alternative to <span>SIFT</span> or <span>SURF</span>’</span>, in <em>IEEE international conference on computer vision (ICCV)</em>, 2011. doi: <a href="https://doi.org/10.1109/iccv.2011.6126544">10.1109/iccv.2011.6126544</a>.</div>
 </div></div><p><span id="eq-hamming"><span class="math display">\[
 d_H(a, b) = \operatorname{popcount}(a \oplus b)
 \tag{8.7}\]</span></span></p>
@@ -1081,7 +1080,7 @@ Figure&nbsp;8.3: ORB keypoints on KITTI 00 frame 1000: the 2000 strongest (top),
 </div>
 <section id="sec-klt-checks" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="sec-klt-checks">Checks of the tracker</h3>
-<p>On Shi-Tomasi corners of a KITTI and a EuRoC frame pair, slamkit’s tracker and OpenCV’s <code>calcOpticalFlowPyrLK</code> with the same window, pyramid and stopping rule agree to a median of 0.000 px and a 95th percentile of 0.00 px (check K1). Agreement with OpenCV shows the same algorithm, not the right answer, so check K2 moves a KITTI image by a known subpixel shift of (2.3, −1.6) px with a Fourier shift (exact for a band-limited image) and asks for the shift back to 0.02 px. The tracker returns it to a median of 0.028 px and fails the check; OpenCV’s tracker shows the same error on this shift (0.027 px). The cause, the bilinear image model (Bouguet’s note prescribes it <span class="citation" data-cites="bouguet2001pyramidal"><a href="../../references.html#ref-bouguet2001pyramidal" role="doc-biblioref">[28]</a>, pdf p.&nbsp;7</span>), and the tests that separate it from the alternatives are in <a href="#sec-features-disagree" class="quarto-xref"><span>Section 8.8</span></a>. For SLAM the size matters more than the cause: the bias is as large as the spread that 2 grey levels of noise alone give a track in check K3 (0.005 to 0.04 px).</p>
+<p>On Shi-Tomasi corners of a KITTI and a EuRoC frame pair, slamkit’s tracker and OpenCV’s <code>calcOpticalFlowPyrLK</code> with the same window, pyramid and stopping rule agree to a median of 0.000 px and a 95th percentile of 0.00 px (check K1). Agreement with OpenCV shows the same algorithm, not the right answer, so check K2 moves a KITTI image by a known subpixel shift of (2.3, −1.6) px with a Fourier shift (exact for a band-limited image) and asks for the shift back to 0.02 px. The tracker returns it to a median of 0.028 px and fails the check; OpenCV’s tracker shows the same error on this shift (0.027 px). The cause, the bilinear image model (Bouguet’s note prescribes it <span class="citation" data-cites="bouguet2001pyramidal"><a href="../../references.html#ref-bouguet2001pyramidal" role="doc-biblioref">[28]</a>, pdf p.&nbsp;7</span>), and the tests that separate it from the alternatives are in <a href="#sec-features-disagree" class="quarto-xref"><span>Section 8.9</span></a>. For SLAM the size matters more than the cause: the bias is as large as the spread that 2 grey levels of noise alone give a track in check K3 (0.005 to 0.04 px).</p>
 <div class="no-row-height column-margin column-container"><div id="ref-bouguet2001pyramidal" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[28] </div><div class="csl-right-inline">J.-Y. Bouguet, <span>‘Pyramidal implementation of the <span>Lucas</span> <span>Kanade</span> feature tracker: Description of the algorithm’</span>, Intel Corporation, Microprocessor Research Labs. Available: <a href="http://robots.stanford.edu/cs223b04/algo_tracking.pdf">http://robots.stanford.edu/cs223b04/algo_tracking.pdf</a></div>
 </div></div></section>
@@ -1182,72 +1181,72 @@ Table&nbsp;8.1: Medians over trusted pairs of the inlier rate of accepted matche
 <tr class="odd">
 <td>trusted pairs</td>
 <td></td>
-<td style="text-align: right;"><p>17</p></td>
-<td style="text-align: right;"><p>15</p></td>
-<td style="text-align: right;"><p>11</p></td>
-<td style="text-align: right;"><p>20</p></td>
-<td style="text-align: right;"><p>16</p></td>
-<td style="text-align: right;"><p>6</p></td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">6</td>
 </tr>
 <tr class="even">
 <td>ORB</td>
 <td>inlier rate (%)</td>
-<td style="text-align: right;"><p>97</p></td>
-<td style="text-align: right;"><p>97</p></td>
-<td style="text-align: right;"><p>96</p></td>
-<td style="text-align: right;"><p>99</p></td>
-<td style="text-align: right;"><p>97</p></td>
-<td style="text-align: right;"><p>96</p></td>
+<td style="text-align: right;">97</td>
+<td style="text-align: right;">97</td>
+<td style="text-align: right;">96</td>
+<td style="text-align: right;">99</td>
+<td style="text-align: right;">97</td>
+<td style="text-align: right;">96</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td>correct matches</td>
-<td style="text-align: right;"><p>658</p></td>
-<td style="text-align: right;"><p>881</p></td>
-<td style="text-align: right;"><p>641</p></td>
-<td style="text-align: right;"><p>1330</p></td>
-<td style="text-align: right;"><p>1061</p></td>
-<td style="text-align: right;"><p>754</p></td>
+<td style="text-align: right;">658</td>
+<td style="text-align: right;">881</td>
+<td style="text-align: right;">641</td>
+<td style="text-align: right;">1330</td>
+<td style="text-align: right;">1061</td>
+<td style="text-align: right;">754</td>
 </tr>
 <tr class="even">
 <td>SIFT</td>
 <td>inlier rate (%)</td>
-<td style="text-align: right;"><p>94</p></td>
-<td style="text-align: right;"><p>95</p></td>
-<td style="text-align: right;"><p>93</p></td>
-<td style="text-align: right;"><p>94</p></td>
-<td style="text-align: right;"><p>92</p></td>
-<td style="text-align: right;"><p>90</p></td>
+<td style="text-align: right;">94</td>
+<td style="text-align: right;">95</td>
+<td style="text-align: right;">93</td>
+<td style="text-align: right;">94</td>
+<td style="text-align: right;">92</td>
+<td style="text-align: right;">90</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td>correct matches</td>
-<td style="text-align: right;"><p>701</p></td>
-<td style="text-align: right;"><p>747</p></td>
-<td style="text-align: right;"><p>519</p></td>
-<td style="text-align: right;"><p>636</p></td>
-<td style="text-align: right;"><p>577</p></td>
-<td style="text-align: right;"><p>294</p></td>
+<td style="text-align: right;">701</td>
+<td style="text-align: right;">747</td>
+<td style="text-align: right;">519</td>
+<td style="text-align: right;">636</td>
+<td style="text-align: right;">577</td>
+<td style="text-align: right;">294</td>
 </tr>
 <tr class="even">
 <td>KLT</td>
 <td>inlier rate (%)</td>
-<td style="text-align: right;"><p>98</p></td>
-<td style="text-align: right;"><p>98</p></td>
-<td style="text-align: right;"><p>98</p></td>
-<td style="text-align: right;"><p>100</p></td>
-<td style="text-align: right;"><p>97</p></td>
-<td style="text-align: right;"><p>96</p></td>
+<td style="text-align: right;">98</td>
+<td style="text-align: right;">98</td>
+<td style="text-align: right;">98</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">97</td>
+<td style="text-align: right;">96</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td>correct matches</td>
-<td style="text-align: right;"><p>958</p></td>
-<td style="text-align: right;"><p>961</p></td>
-<td style="text-align: right;"><p>791</p></td>
-<td style="text-align: right;"><p>572</p></td>
-<td style="text-align: right;"><p>598</p></td>
-<td style="text-align: right;"><p>290</p></td>
+<td style="text-align: right;">958</td>
+<td style="text-align: right;">961</td>
+<td style="text-align: right;">791</td>
+<td style="text-align: right;">572</td>
+<td style="text-align: right;">598</td>
+<td style="text-align: right;">290</td>
 </tr>
 </tbody>
 </table>
@@ -1426,8 +1425,497 @@ Figure&nbsp;8.9: Repeatability of the three detectors under the same degradation
 </div>
 </section>
 </section>
-<section id="sec-features-disagree" class="level2 page-columns page-full" data-number="8.8">
-<h2 data-number="8.8" class="anchored" data-anchor-id="sec-features-disagree"><span class="header-section-number">8.8</span> When your numbers disagree</h2>
+<section id="sec-features-write" class="level2 page-columns page-full" data-number="8.8">
+<h2 data-number="8.8" class="anchored" data-anchor-id="sec-features-write"><span class="header-section-number">8.8</span> Write it yourself</h2>
+<p>You now write a detector, an oriented binary descriptor and a matcher from an empty file, <code>scratch.py</code>. In the workshop (<a href="../../workshop/3-frontend.html">session 3</a>) OpenCV finds the corners and describes them; here you do it, and <code>cv2</code> only checks the matcher. The images are drawn: boxes that cover each other, sampled from their equations at any turn and shift. So the true partner of every corner is known to a fraction of a pixel, and nothing is lost by turning an image with interpolation. Put each test in your file, watch it fail, write the function, and open ours only when yours passes or you are stuck.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 08 from scratch: Harris corners, an angle, a binary descriptor</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">and a matcher, on drawn images. Run it: python scratch.py"""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> cv2  <span class="co"># only to check our answers</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.ndimage <span class="im">import</span> gaussian_filter, maximum_filter</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>H, W <span class="op">=</span> <span class="dv">240</span>, <span class="dv">320</span>  <span class="co"># image size</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>MARGIN <span class="op">=</span> <span class="dv">22</span>  <span class="co"># no keypoint this near the edge: patches must fit</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="co"># 256 pairs of points (256, 2, 2), drawn once, from the 31 x 31 patch</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>PATTERN <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>).normal(<span class="dv">0</span>, <span class="dv">6</span>, (<span class="dv">256</span>, <span class="dv">2</span>, <span class="dv">2</span>)).clip(<span class="op">-</span><span class="dv">13</span>, <span class="dv">13</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-something-to-look-at" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-something-to-look-at">Step 1: something to look at</h3>
+<p>Write <code>draw(world, deg, shift)</code>. For every pixel, go back to the world and ask which box is on top. <code>warp</code> carries a point the other way, from the world to the pixel, and will tell you later which matches are right:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> boxes(seed, n<span class="op">=</span><span class="dv">150</span>, size<span class="op">=</span>(<span class="op">-</span><span class="dv">60</span>, <span class="dv">380</span>)):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""n boxes (x0, y0, x1, y1, grey) that cover each other."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    p, s <span class="op">=</span> rng.uniform(<span class="op">*</span>size, (n, <span class="dv">2</span>)), rng.uniform(<span class="dv">6</span>, <span class="dv">40</span>, (n, <span class="dv">2</span>))</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.c_[p, p <span class="op">+</span> s, rng.uniform(<span class="dv">20</span>, <span class="dv">235</span>, n)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> warp(p, deg, shift):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""World points (n, 2) to pixels: a turn about the centre, a shift."""</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(np.radians(deg)), np.sin(np.radians(deg))</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    mid <span class="op">=</span> np.array([W <span class="op">/</span> <span class="dv">2</span>, H <span class="op">/</span> <span class="dv">2</span>])</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (p <span class="op">-</span> mid) <span class="op">@</span> np.array([[c, s], [<span class="op">-</span>s, c]]) <span class="op">+</span> mid <span class="op">+</span> shift</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> draw(world, deg<span class="op">=</span><span class="dv">0</span>, shift<span class="op">=</span>(<span class="dv">0</span>, <span class="dv">0</span>), seed<span class="op">=</span><span class="dv">0</span>):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The image of the boxes, 4 samples per pixel, noise of 3 levels."""</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    I <span class="op">=</span> np.zeros((H, W))</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    v, u <span class="op">=</span> np.mgrid[:H, :W].reshape(<span class="dv">2</span>, <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> du, dv <span class="kw">in</span> ((<span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>), (<span class="op">-</span><span class="dv">1</span>, <span class="dv">1</span>), (<span class="dv">1</span>, <span class="op">-</span><span class="dv">1</span>), (<span class="dv">1</span>, <span class="dv">1</span>)):</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> np.c_[u <span class="op">+</span> du <span class="op">/</span> <span class="dv">4</span>, v <span class="op">+</span> dv <span class="op">/</span> <span class="dv">4</span>] <span class="op">-</span> shift</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>        x, y <span class="op">=</span> warp(p, <span class="op">-</span>deg, <span class="dv">0</span>).T</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>        g <span class="op">=</span> np.full(H <span class="op">*</span> W, <span class="fl">128.0</span>)</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> x0, y0, x1, y1, grey <span class="kw">in</span> world:</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>            g[(x0 <span class="op">&lt;=</span> x) <span class="op">&amp;</span> (x <span class="op">&lt;</span> x1) <span class="op">&amp;</span> (y0 <span class="op">&lt;=</span> y) <span class="op">&amp;</span> (y <span class="op">&lt;</span> y1)] <span class="op">=</span> grey</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>        I <span class="op">+=</span> g.reshape(H, W) <span class="op">/</span> <span class="dv">4</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> I <span class="op">+</span> np.random.default_rng(seed).normal(<span class="dv">0</span>, <span class="dv">3</span>, I.shape)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Four samples per pixel soften the edges a little, as a lens does. The sample positions go through the inverse of <code>warp</code>, so the picture and the truth cannot disagree about which way a turn goes.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-corners" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-corners">Step 2: corners</h3>
+<p>Write <code>harris(I)</code>, <a href="#eq-harris" class="quarto-xref">Equation&nbsp;<span>8.2</span></a>, for the whole image at once, then <code>corners(I)</code>, which keeps one maximum per neighbourhood. An image is indexed <code>I[v, u]</code> and a keypoint is <code>(u, v)</code>. Decide now where you will swap them, and do it in one place. The test draws two boxes:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_corners_of_a_square():</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a bright and a faint box on a grey ground; edges are not corners</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    I <span class="op">=</span> draw([[<span class="dv">100</span>, <span class="dv">80</span>, <span class="dv">220</span>, <span class="dv">160</span>, <span class="dv">230</span>], [<span class="dv">40</span>, <span class="dv">180</span>, <span class="dv">80</span>, <span class="dv">200</span>, <span class="dv">160</span>]])</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    want <span class="op">=</span> [[<span class="dv">100</span>, <span class="dv">80</span>], [<span class="dv">100</span>, <span class="dv">160</span>], [<span class="dv">220</span>, <span class="dv">80</span>], [<span class="dv">220</span>, <span class="dv">160</span>]]</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    kp <span class="op">=</span> <span class="bu">sorted</span>(corners(I, <span class="dv">4</span>).tolist())</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(kp, want, atol<span class="op">=</span><span class="fl">1.5</span>)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(corners(I)) <span class="op">==</span> <span class="dv">8</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> harris(I)</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> R[<span class="dv">120</span>, <span class="dv">100</span>] <span class="op">&lt;</span> <span class="dv">0</span> <span class="op">&lt;</span> R[<span class="dv">80</span>, <span class="dv">100</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> harris(I, s<span class="op">=</span><span class="fl">1.5</span>, k<span class="op">=</span><span class="fl">0.04</span>):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""R = det M - k trace(M)^2 at every pixel, M smoothed over s px."""</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    Iv, Iu <span class="op">=</span> np.gradient(gaussian_filter(I, <span class="fl">1.0</span>))</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    A, B, C <span class="op">=</span> (gaussian_filter(p, s) <span class="cf">for</span> p <span class="kw">in</span> (Iu <span class="op">*</span> Iu, Iu <span class="op">*</span> Iv, Iv <span class="op">*</span> Iv))</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> A <span class="op">*</span> C <span class="op">-</span> B <span class="op">*</span> B <span class="op">-</span> k <span class="op">*</span> (A <span class="op">+</span> C) <span class="op">**</span> <span class="dv">2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> corners(I, n<span class="op">=</span><span class="dv">300</span>, radius<span class="op">=</span><span class="dv">8</span>):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The n strongest corners as (u, v), one per neighbourhood."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    R <span class="op">=</span> harris(I)</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    top <span class="op">=</span> (R <span class="op">==</span> maximum_filter(R, <span class="dv">2</span> <span class="op">*</span> radius <span class="op">+</span> <span class="dv">1</span>)) <span class="op">&amp;</span> (R <span class="op">&gt;</span> <span class="fl">1e-4</span> <span class="op">*</span> R.<span class="bu">max</span>())</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    top[:MARGIN] <span class="op">=</span> top[<span class="op">-</span>MARGIN:] <span class="op">=</span> <span class="va">False</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    top[:, :MARGIN] <span class="op">=</span> top[:, <span class="op">-</span>MARGIN:] <span class="op">=</span> <span class="va">False</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    v, u <span class="op">=</span> np.nonzero(top)</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    best <span class="op">=</span> np.argsort(<span class="op">-</span>R[v, u])[:n]</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.c_[u, v][best]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>the products are smoothed, not the gradients. Without that second smoothing <span class="math inline">\(AC = B^2\)</span> at every pixel, <span class="math inline">\(R\)</span> is never positive, and no corner is found at all</li>
+<li><code>R == maximum_filter(R)</code> is true where a pixel is the largest of its neighbourhood. Without it the count in the test is wrong</li>
+<li>if you exchange <code>Iu</code> and <code>Iv</code> nothing changes, because <a href="#eq-harris" class="quarto-xref">Equation&nbsp;<span>8.2</span></a> treats them alike. No test on corners can find that mistake. It would wait for the first person who uses your gradients for tracking</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-an-angle-and-256-questions" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-an-angle-and-256-questions">Step 3: an angle and 256 questions</h3>
+<p>Write <code>angles(I, kp)</code>, <a href="#eq-ic-angle" class="quarto-xref">Equation&nbsp;<span>8.6</span></a>, and test it on the patch that the text works out by hand:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_angle_by_hand():</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the patch of KITTI 00 worked out in the text, without its corners</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    I <span class="op">=</span> np.array([[<span class="dv">0</span>, <span class="dv">73</span>, <span class="dv">72</span>, <span class="dv">83</span>, <span class="dv">0</span>], [<span class="dv">185</span>, <span class="dv">93</span>, <span class="dv">165</span>, <span class="dv">238</span>, <span class="dv">146</span>],</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>                  [<span class="dv">199</span>, <span class="dv">182</span>, <span class="dv">255</span>, <span class="dv">255</span>, <span class="dv">158</span>], [<span class="dv">223</span>, <span class="dv">252</span>, <span class="dv">255</span>, <span class="dv">255</span>, <span class="dv">127</span>],</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>                  [<span class="dv">0</span>, <span class="dv">238</span>, <span class="dv">185</span>, <span class="dv">102</span>, <span class="dv">0</span>]])</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    mid <span class="op">=</span> np.array([[<span class="dv">2</span>, <span class="dv">2</span>]])</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> [angles(J, mid, <span class="dv">2</span>)[<span class="dv">0</span>] <span class="cf">for</span> J <span class="kw">in</span> (I, np.rot90(I))]</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(np.degrees(a), [<span class="fl">106.30</span>, <span class="fl">16.30</span>], atol<span class="op">=</span><span class="fl">0.01</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Then <code>describe(I, kp, theta, pattern)</code>: turn the 256 pairs of points by the angle, look up the smoothed image, and compare. <code>np.rot90</code> moves whole pixels, so a turned image must give the same descriptors:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_descriptor_turns_with_the_image():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># np.rot90 moves whole pixels, so nothing is interpolated</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    I <span class="op">=</span> draw(boxes(<span class="dv">1</span>))</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    kp <span class="op">=</span> corners(I)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    turned <span class="op">=</span> np.c_[kp[:, <span class="dv">1</span>], W <span class="op">-</span> <span class="dv">1</span> <span class="op">-</span> kp[:, <span class="dv">0</span>]]</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> describe(I, kp, angles(I, kp))</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.rot90(I)</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    b <span class="op">=</span> describe(J, turned, angles(J, turned))</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> (hamming(a, b).diagonal() <span class="op">&lt;=</span> <span class="dv">2</span>).mean() <span class="op">&gt;</span> <span class="fl">0.95</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> angles(I, kp, r<span class="op">=</span><span class="dv">15</span>):</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Direction from each keypoint to the centroid of brightness."""</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    v, u <span class="op">=</span> np.mgrid[<span class="op">-</span>r : r <span class="op">+</span> <span class="dv">1</span>, <span class="op">-</span>r : r <span class="op">+</span> <span class="dv">1</span>].reshape(<span class="dv">2</span>, <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    disc <span class="op">=</span> u <span class="op">*</span> u <span class="op">+</span> v <span class="op">*</span> v <span class="op">&lt;=</span> (r <span class="op">+</span> <span class="fl">0.5</span>) <span class="op">**</span> <span class="dv">2</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    u, v <span class="op">=</span> u[disc], v[disc]</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    patch <span class="op">=</span> I[kp[:, <span class="dv">1</span>:] <span class="op">+</span> v, kp[:, :<span class="dv">1</span>] <span class="op">+</span> u]  <span class="co"># (n, pixels in the disc)</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.arctan2(patch <span class="op">@</span> v, patch <span class="op">@</span> u)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> describe(I, kp, theta, pattern<span class="op">=</span>PATTERN):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n, 32) bytes: 256 comparisons of the smoothed image, at the</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">    pattern turned by each keypoint's theta."""</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> gaussian_filter(I, <span class="fl">2.0</span>)</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(theta)[:, <span class="va">None</span>, <span class="va">None</span>], np.sin(theta)[:, <span class="va">None</span>, <span class="va">None</span>]</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> c <span class="op">*</span> pattern[..., <span class="dv">0</span>] <span class="op">-</span> s <span class="op">*</span> pattern[..., <span class="dv">1</span>]</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> s <span class="op">*</span> pattern[..., <span class="dv">0</span>] <span class="op">+</span> c <span class="op">*</span> pattern[..., <span class="dv">1</span>]</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> np.rint(u).astype(<span class="bu">int</span>) <span class="op">+</span> kp[:, :<span class="dv">1</span>, <span class="va">None</span>]</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> np.rint(v).astype(<span class="bu">int</span>) <span class="op">+</span> kp[:, <span class="dv">1</span>:, <span class="va">None</span>]</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    g <span class="op">=</span> S[v, u]  <span class="co"># (n, 256, 2)</span></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.packbits(g[..., <span class="dv">0</span>] <span class="op">&lt;</span> g[..., <span class="dv">1</span>], axis<span class="op">=</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The usual bug is to turn the pattern the wrong way, which is one sign. It passes the test of the angle, and fails the second. We allow two different bits because a rounded position can fall on the other side of a half.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-match" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-match">Step 4: match</h3>
+<p>Write <code>hamming(a, b)</code> for all pairs, <code>clear</code>, <a href="#eq-ratio" class="quarto-xref">Equation&nbsp;<span>8.8</span></a>, and <code>match</code>, which returns pairs of indices. Leave a switch for each rule, because step 5 compares them:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_matcher_against_opencv():</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">2</span>)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> rng.integers(<span class="dv">0</span>, <span class="dv">256</span>, (<span class="dv">200</span>, <span class="dv">32</span>), np.uint8)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    x, y, z <span class="op">=</span> rng.integers(<span class="dv">0</span>, <span class="dv">256</span>, (<span class="dv">3</span>, <span class="dv">200</span>, <span class="dv">32</span>), np.uint8)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># some rows of a twice, some never, one bit in eight changed</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    b <span class="op">=</span> a[rng.integers(<span class="dv">0</span>, <span class="dv">200</span>, <span class="dv">200</span>)] <span class="op">^</span> (x <span class="op">&amp;</span> y <span class="op">&amp;</span> z)</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> hamming(a, b)</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    pairs <span class="op">=</span> cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(a, b, k<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>    ref <span class="op">=</span> np.array([[m.trainIdx, m.distance, n.distance] <span class="cf">for</span> m, n <span class="kw">in</span> pairs])</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_array_equal(np.sort(D)[:, :<span class="dv">2</span>], ref[:, <span class="dv">1</span>:])</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>    j, ok <span class="op">=</span> clear(D, <span class="fl">0.8</span>)</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_array_equal(j, ref[:, <span class="dv">0</span>])</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_array_equal(ok, ref[:, <span class="dv">1</span>] <span class="op">&lt;</span> <span class="fl">0.8</span> <span class="op">*</span> ref[:, <span class="dv">2</span>])</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>    cross <span class="op">=</span> cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck<span class="op">=</span><span class="va">True</span>).match(a, b)</span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>    want <span class="op">=</span> [[m.queryIdx, m.trainIdx] <span class="cf">for</span> m <span class="kw">in</span> cross]</span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_array_equal(match(D, <span class="fl">2.0</span>), want)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> hamming(a, b):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""All distances (n, m) between descriptors of n and m keypoints."""</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> (np.unpackbits(x, axis<span class="op">=</span><span class="dv">1</span>).astype(np.float32) <span class="cf">for</span> x <span class="kw">in</span> (a, b))</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.rint(a <span class="op">@</span> (<span class="dv">1</span> <span class="op">-</span> b).T <span class="op">+</span> (<span class="dv">1</span> <span class="op">-</span> a) <span class="op">@</span> b.T).astype(<span class="bu">int</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> clear(D, ratio):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""For every row its nearest column, and whether it beats the second</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co">    nearest by the ratio."""</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    first, second <span class="op">=</span> np.partition(D, <span class="dv">1</span>, axis<span class="op">=</span><span class="dv">1</span>)[:, :<span class="dv">2</span>].T</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> D.argmin(<span class="dv">1</span>), first <span class="op">&lt;</span> ratio <span class="op">*</span> second</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> match(D, ratio<span class="op">=</span><span class="fl">0.8</span>, mutual<span class="op">=</span><span class="va">True</span>, both_ways<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pairs (m, 2) of rows and columns."""</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    j, ok <span class="op">=</span> clear(D, ratio)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    back, ok_back <span class="op">=</span> clear(D.T, ratio)</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> np.arange(<span class="bu">len</span>(D))</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> mutual <span class="kw">or</span> both_ways:</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> ok <span class="op">&amp;</span> (back[j] <span class="op">==</span> i)</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> both_ways:</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>        ok <span class="op">=</span> ok <span class="op">&amp;</span> ok_back[j]</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.c_[i, j][ok]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The bits become floats, so the count is a matrix product: ones in <code>a</code> where <code>b</code> has zeros, plus the reverse. The test data repeat some rows and leave others out. Our first version only shuffled them, and then the test passed with the cross-check removed.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-5-break-it-twice" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-break-it-twice">Step 5: break it twice</h3>
+<p>First turn the camera, with and without the angle. Then let the scene contain the same window twice, and let the camera see both or only one of them. Guess which of the first three rules survives which row. The last column of both tables belongs to step 6:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> twins(seed):</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Boxes in which one window, 100 px wide, appears twice, 150 px</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co">    apart."""</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> boxes(seed <span class="op">+</span> <span class="dv">1</span>, <span class="dv">40</span>, (<span class="dv">0</span>, <span class="dv">100</span>))</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.r_[[[<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">100</span>, <span class="dv">100</span>, <span class="dv">128</span>]], w]</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    w[:, :<span class="dv">4</span>] <span class="op">=</span> w[:, :<span class="dv">4</span>].clip(<span class="dv">0</span>, <span class="dv">100</span>) <span class="op">+</span> [<span class="dv">20</span>, <span class="dv">70</span>, <span class="dv">20</span>, <span class="dv">70</span>]</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.r_[boxes(seed, <span class="dv">300</span>, (<span class="op">-</span><span class="dv">250</span>, <span class="dv">550</span>)), w, w <span class="op">+</span> [<span class="dv">150</span>, <span class="dv">0</span>, <span class="dv">150</span>, <span class="dv">0</span>, <span class="dv">0</span>]]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> features(I, steer<span class="op">=</span><span class="va">True</span>, pattern<span class="op">=</span>PATTERN):</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    kp <span class="op">=</span> corners(I)</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> kp, describe(I, kp, angles(I, kp) <span class="op">*</span> steer, pattern)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> score(kp1, kp2, pairs, deg, shift):</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""How many pairs are right: within 2 px of where the point went."""</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    off <span class="op">=</span> warp(kp1[pairs[:, <span class="dv">0</span>]], deg, shift) <span class="op">-</span> kp2[pairs[:, <span class="dv">1</span>]]</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">int</span>((np.linalg.norm(off, axis<span class="op">=</span><span class="dv">1</span>) <span class="op">&lt;</span> <span class="dv">2</span>).<span class="bu">sum</span>())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    world, shift <span class="op">=</span> boxes(<span class="dv">0</span>), (<span class="dv">5</span>, <span class="op">-</span><span class="dv">3</span>)</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    I <span class="op">=</span> draw(world)</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    kp <span class="op">=</span> corners(I)</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(kp)<span class="sc">}</span><span class="ss"> corners, right / wrong matches after a turn"</span>)</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    learned <span class="op">=</span> learn([draw(boxes(k), seed<span class="op">=</span>k) <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">100</span>, <span class="dv">110</span>)])</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    ways <span class="op">=</span> {<span class="st">"with angle"</span>: {}, <span class="st">"without"</span>: {<span class="st">"steer"</span>: <span class="va">False</span>},</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>            <span class="st">"learned pairs"</span>: {<span class="st">"pattern"</span>: learned}}</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"degrees "</span> <span class="op">+</span> <span class="st">""</span>.join(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:&gt;14}</span><span class="ss">"</span> <span class="cf">for</span> name <span class="kw">in</span> ways))</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> deg <span class="kw">in</span> (<span class="dv">0</span>, <span class="dv">10</span>, <span class="dv">20</span>, <span class="dv">30</span>, <span class="dv">45</span>, <span class="dv">90</span>, <span class="dv">180</span>):</span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>        J, cells <span class="op">=</span> draw(world, deg, shift, seed<span class="op">=</span><span class="dv">1</span>), <span class="st">""</span></span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> way <span class="kw">in</span> ways.values():</span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>            (p, a), (q, b) <span class="op">=</span> features(I, <span class="op">**</span>way), features(J, <span class="op">**</span>way)</span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a>            pairs <span class="op">=</span> match(hamming(a, b))</span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a>            good <span class="op">=</span> score(p, q, pairs, deg, shift)</span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>            cells <span class="op">+=</span> <span class="ss">f"</span><span class="sc">{</span>good<span class="sc">:9}</span><span class="ss"> / </span><span class="sc">{</span><span class="bu">len</span>(pairs) <span class="op">-</span> good<span class="sc">:2}</span><span class="ss">"</span></span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>deg<span class="sc">:7}</span><span class="ss"> </span><span class="sc">{</span>cells<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, way <span class="kw">in</span> ways.items():</span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> features(I, <span class="op">**</span>way)[<span class="dv">1</span>]</span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a>        bits <span class="op">=</span> np.median(hamming(d, d)[np.triu_indices(<span class="bu">len</span>(d), <span class="dv">1</span>)])</span>
+<span id="cb28-21"><a href="#cb28-21" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: two different corners are </span><span class="sc">{</span>bits<span class="sc">:.0f}</span><span class="ss"> bits apart"</span>)</span>
+<span id="cb28-22"><a href="#cb28-22" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a window exists twice, 150 px apart; the camera moves sideways</span></span>
+<span id="cb28-23"><a href="#cb28-23" aria-hidden="true" tabindex="-1"></a>    world, seen <span class="op">=</span> twins(<span class="dv">0</span>), {}</span>
+<span id="cb28-24"><a href="#cb28-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, x <span class="kw">in</span> <span class="bu">enumerate</span>((<span class="dv">0</span>, <span class="dv">5</span>, <span class="op">-</span><span class="dv">150</span>, <span class="dv">150</span>)):</span>
+<span id="cb28-25"><a href="#cb28-25" aria-hidden="true" tabindex="-1"></a>        seen[x] <span class="op">=</span> features(draw(world, <span class="dv">0</span>, (x, <span class="dv">0</span>), seed<span class="op">=</span>i))</span>
+<span id="cb28-26"><a href="#cb28-26" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"window seen in image 1 / 2 "</span></span>
+<span id="cb28-27"><a href="#cb28-27" aria-hidden="true" tabindex="-1"></a>          <span class="st">"   ratio  + mutual  both ways  predicted"</span>)</span>
+<span id="cb28-28"><a href="#cb28-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, x, y <span class="kw">in</span> ((<span class="st">"both  /  both "</span>, <span class="dv">0</span>, <span class="dv">5</span>),</span>
+<span id="cb28-29"><a href="#cb28-29" aria-hidden="true" tabindex="-1"></a>                       (<span class="st">"both  /  right"</span>, <span class="dv">0</span>, <span class="op">-</span><span class="dv">150</span>),</span>
+<span id="cb28-30"><a href="#cb28-30" aria-hidden="true" tabindex="-1"></a>                       (<span class="st">"left  /  right"</span>, <span class="dv">150</span>, <span class="op">-</span><span class="dv">150</span>)):</span>
+<span id="cb28-31"><a href="#cb28-31" aria-hidden="true" tabindex="-1"></a>        (p, a), (q, b), cells <span class="op">=</span> seen[x], seen[y], []</span>
+<span id="cb28-32"><a href="#cb28-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> rule <span class="kw">in</span> ({<span class="st">"mutual"</span>: <span class="va">False</span>}, {}, {<span class="st">"both_ways"</span>: <span class="va">True</span>},</span>
+<span id="cb28-33"><a href="#cb28-33" aria-hidden="true" tabindex="-1"></a>                     {<span class="st">"predict"</span>: <span class="va">True</span>}):</span>
+<span id="cb28-34"><a href="#cb28-34" aria-hidden="true" tabindex="-1"></a>            D <span class="op">=</span> hamming(a, b)</span>
+<span id="cb28-35"><a href="#cb28-35" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> rule.pop(<span class="st">"predict"</span>, <span class="va">False</span>):  <span class="co"># 5 px wrong</span></span>
+<span id="cb28-36"><a href="#cb28-36" aria-hidden="true" tabindex="-1"></a>                D <span class="op">=</span> D <span class="op">+</span> <span class="dv">256</span> <span class="op">*</span> far(p, q, (y <span class="op">-</span> x <span class="op">+</span> <span class="dv">4</span>, <span class="dv">3</span>))</span>
+<span id="cb28-37"><a href="#cb28-37" aria-hidden="true" tabindex="-1"></a>            pairs <span class="op">=</span> match(D, <span class="op">**</span>rule)</span>
+<span id="cb28-38"><a href="#cb28-38" aria-hidden="true" tabindex="-1"></a>            good <span class="op">=</span> score(p, q, pairs, <span class="dv">0</span>, (y <span class="op">-</span> x, <span class="dv">0</span>))</span>
+<span id="cb28-39"><a href="#cb28-39" aria-hidden="true" tabindex="-1"></a>            cells.append(<span class="ss">f"</span><span class="sc">{</span>good<span class="sc">:3}</span><span class="ss"> / </span><span class="sc">{</span><span class="bu">len</span>(pairs) <span class="op">-</span> good<span class="sc">:2}</span><span class="ss">"</span>)</span>
+<span id="cb28-40"><a href="#cb28-40" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:&lt;24}</span><span class="ss">"</span> <span class="op">+</span> <span class="st">""</span>.join(<span class="ss">f"</span><span class="sc">{</span>c<span class="sc">:&gt;11}</span><span class="ss">"</span> <span class="cf">for</span> c <span class="kw">in</span> cells))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_corners_of_a_square
+ok test_angle_by_hand
+ok test_descriptor_turns_with_the_image
+ok test_choose
+ok test_matcher_against_opencv
+78 corners, right / wrong matches after a turn
+degrees     with angle       without learned pairs
+      0        35 /  4       43 /  3       43 /  1
+     10        26 /  4       29 /  2       28 /  1
+     20        22 /  1       10 /  1       27 /  0
+     30        20 /  7        1 /  2       23 /  1
+     45        17 /  0        0 /  2       20 /  1
+     90        29 /  5        0 / 12       37 /  3
+    180        45 /  6        0 / 15       48 /  2
+with angle: two different corners are 66 bits apart
+without: two different corners are 128 bits apart
+learned pairs: two different corners are 65 bits apart
+window seen in image 1 / 2    ratio  + mutual  both ways  predicted
+both  /  both               50 / 11    46 /  6    44 /  5    79 /  2
+both  /  right              41 / 21    32 / 12    31 /  8    45 /  1
+left  /  right               0 / 28     0 / 24     0 / 21     0 /  0</code></pre>
+</div>
+<p>Without the angle the matcher works at 10°, is at a third of its matches at 20°, and is finished at 30°. With the angle it works at every turn, but look at the first row: with no turn at all the angle costs eight right matches. The two lines below the table suggest a reason. The centroid points to the bright side of a corner, so after steering every corner is bright on the same side, and many of the 256 answers are the same for all of them. Two different corners are then 66 bits apart, where unsteered ones are 128 apart, half of the bits, as chance gives.</p>
+<p>In the second table nothing is turned. When both windows are visible in both images, the ratio test should reject the corners on them, since the two candidates are equally good. It lets 11 wrong matches through. Print the distances and you see why: they are often below 10 bits, and the ratio of two such small numbers is mostly noise.</p>
+<p>The last row is the case that <a href="#sec-repeated" class="quarto-xref"><span>Section 8.7.4</span></a> suspects behind its wrong matches. Each image shows a different copy of the window. The true partner is out of view, its twin is the only good candidate. The cross-check agrees, asking for the ratio in both directions agrees too, and 21 of the 28 wrong matches pass every rule. No rule that looks at descriptors can do better, because the descriptors are right: the two windows do look the same. Nor does it help that they agree with each other: when we printed the offsets, 17 of those 21 were 149 or 150 px to the left, as one real motion would give.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>ORB does not draw its 256 pairs, it chooses them. Among many candidates it looks for those whose answer is 0 as often as 1 on real corners, and which do not repeat one another <span class="citation" data-cites="rublee2011orb"><a href="../../references.html#ref-rublee2011orb" role="doc-biblioref">[173]</a>, pdf pp.&nbsp;3–4</span>. Write <code>choose</code> for a table of bits, and <code>learn</code>, which fills the table from the steered corners of ten other images:</p>
+<div class="no-row-height column-margin column-container"><div id="ref-rublee2011orb" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[173] </div><div class="csl-right-inline">E. Rublee, V. Rabaud, K. Konolige, and G. Bradski, <span>‘<span>ORB</span>: An efficient alternative to <span>SIFT</span> or <span>SURF</span>’</span>, in <em>IEEE international conference on computer vision (ICCV)</em>, 2011. doi: <a href="https://doi.org/10.1109/iccv.2011.6126544">10.1109/iccv.2011.6126544</a>.</div>
+</div></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_choose():</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># column 1 repeats 0, column 2 is its opposite, column 3 is always 1</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>).integers(<span class="dv">0</span>, <span class="dv">2</span>, (<span class="dv">500</span>, <span class="dv">6</span>))</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    X[:, <span class="dv">1</span>], X[:, <span class="dv">2</span>], X[:, <span class="dv">3</span>] <span class="op">=</span> X[:, <span class="dv">0</span>], <span class="dv">1</span> <span class="op">-</span> X[:, <span class="dv">0</span>], <span class="dv">1</span></span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    kept <span class="op">=</span> choose(X, <span class="dv">3</span>)</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(<span class="bu">set</span>(kept) <span class="op">&amp;</span> {<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>}) <span class="op">==</span> <span class="dv">1</span> <span class="kw">and</span> {<span class="dv">4</span>, <span class="dv">5</span>} <span class="op">&lt;=</span> <span class="bu">set</span>(kept)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> choose(X, n<span class="op">=</span><span class="dv">256</span>):</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""n columns of the bits X (samples, candidates): those with a mean</span></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a><span class="co">    near 1/2 first, skipping what correlates with a column we have."""</span></span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    Z <span class="op">=</span> X <span class="op">-</span> X.mean(<span class="dv">0</span>)</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    Z <span class="op">/=</span> np.linalg.norm(Z, axis<span class="op">=</span><span class="dv">0</span>) <span class="op">+</span> <span class="fl">1e-9</span></span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> np.<span class="bu">abs</span>(Z.T <span class="op">@</span> Z)</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    order <span class="op">=</span> np.argsort(np.<span class="bu">abs</span>(X.mean(<span class="dv">0</span>) <span class="op">-</span> <span class="fl">0.5</span>))</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> limit <span class="kw">in</span> np.arange(<span class="fl">0.1</span>, <span class="fl">1.05</span>, <span class="fl">0.05</span>):  <span class="co"># raised until n are found</span></span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>        kept <span class="op">=</span> []</span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> j <span class="kw">in</span> order:</span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> C[j, kept].<span class="bu">max</span>(initial<span class="op">=</span><span class="dv">0</span>) <span class="op">&lt;</span> limit:</span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a>                kept.append(j)</span>
+<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> <span class="bu">len</span>(kept) <span class="op">==</span> n:</span>
+<span id="cb32-14"><a href="#cb32-14" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">return</span> kept</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> learn(images, candidates<span class="op">=</span><span class="dv">2048</span>):</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A pattern for steered descriptors, chosen on other images."""</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>)</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    all_ <span class="op">=</span> rng.normal(<span class="dv">0</span>, <span class="dv">6</span>, (candidates, <span class="dv">2</span>, <span class="dv">2</span>)).clip(<span class="op">-</span><span class="dv">13</span>, <span class="dv">13</span>)</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> [describe(I, k, angles(I, k), all_) <span class="cf">for</span> I <span class="kw">in</span> images</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>         <span class="cf">for</span> k <span class="kw">in</span> [corners(I)]]</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> all_[choose(np.unpackbits(np.concatenate(d), axis<span class="op">=</span><span class="dv">1</span>))]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The limit on the correlation starts at 0.1 and rises until 256 pairs are found.</p>
+</div>
+</div>
+</div>
+<p>With the chosen pairs the row without a turn has 43 right matches again. Over eight scenes, none used for learning, and the seven turns, the wrong matches fell from 171 to 72, and the right ones rose from 1943 to 2027. We had expected the 66 bits to grow, and they did not. What grew is the room near the right answer. Before, the true partner was 15 bits away and the nearest false one 22 (medians). With the chosen pairs it is 25 and 37. The price is a pattern that depends on its training images: ours has only seen boxes.</p>
+<p>For the twins no descriptor helps, so the remedy is knowledge from elsewhere. A tracker predicts where each point should be, and compares only with corners near that place:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/08-features/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34" data-filename="chapters/08-features/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> far(kp1, kp2, shift, radius<span class="op">=</span><span class="dv">15</span>):</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""(n, m): is the pair further than radius from where a prediction of</span></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the motion puts it? Add 256 bits to those distances."""</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>    off <span class="op">=</span> kp1[:, <span class="va">None</span>] <span class="op">+</span> shift <span class="op">-</span> kp2[<span class="va">None</span>]</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.linalg.norm(off, axis<span class="op">=</span><span class="dv">2</span>) <span class="op">&gt;</span> radius</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Our prediction is wrong by 5 px and the radius is 15 px. The right copy is found more often than before, because its twin no longer competes, and the last row gives no match at all, which is the right answer. In five other scenes that row had at most one. The cost is that the prediction must be good. With one that was 30 px off, all the right matches were gone in six scenes, and the wrong ones that came instead were up to 40. When nothing is known about the motion, as at a loop closure, let the geometry vote (<a href="../09-two-view/index.html" class="quarto-xref"><span>Chapter 9</span></a>) and remember that twins vote together.</p>
+</section>
+</section>
+<section id="sec-features-disagree" class="level2 page-columns page-full" data-number="8.9">
+<h2 data-number="8.9" class="anchored" data-anchor-id="sec-features-disagree"><span class="header-section-number">8.9</span> When your numbers disagree</h2>
 <p>Feature code fails quietly: it returns keypoints, angles and matches whether or not they are right, and a picture of the matches looks plausible either way. Each failure below was met while building this chapter. The method is the same each time: state the symptom as a number, list the causes that could produce it, and run the smallest test whose answer differs between them.</p>
 <section id="the-tracker-agrees-with-opencv-but-misses-a-known-shift" class="level3">
 <h3 class="anchored" data-anchor-id="the-tracker-agrees-with-opencv-but-misses-a-known-shift">The tracker agrees with OpenCV but misses a known shift</h3>
@@ -1452,11 +1940,11 @@ Figure&nbsp;8.9: Repeatability of the three detectors under the same degradation
 <p>The first smoke run of <code>validate.py</code> forked its worker pool after OpenCV had started its own threads in the parent, and the children never ran. A process listing that shows idle workers and an idle parent separates this from slow work. Starting the pool with the “spawn” method fixed it.</p>
 </section>
 </section>
-<section id="lab" class="level2 page-columns page-full" data-number="8.9">
-<h2 data-number="8.9" class="anchored" data-anchor-id="lab"><span class="header-section-number">8.9</span> Lab</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_features.py        <span class="co"># unit tests</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/08-features/validate.py <span class="at">--smoke</span>  <span class="co"># 3 frames per dataset</span></span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/08-features/validate.py          <span class="co"># 20 per dataset</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="lab" class="level2 page-columns page-full" data-number="8.10">
+<h2 data-number="8.10" class="anchored" data-anchor-id="lab"><span class="header-section-number">8.10</span> Lab</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-q</span> tests/test_features.py        <span class="co"># unit tests</span></span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/08-features/validate.py <span class="at">--smoke</span>  <span class="co"># 3 frames per dataset</span></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/08-features/validate.py          <span class="co"># 20 per dataset</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Status: open failed checks: K2. Each check was written in <code>validate.py</code> before its first run, except K2b, which is labelled post hoc. The label rules (threshold, trust test, the five-pair minimum) were also fixed before the first run.</p>
 <table class="caption-top table">
 <colgroup>
@@ -1563,14 +2051,14 @@ Figure&nbsp;8.9: Repeatability of the three detectors under the same degradation
 </tbody>
 </table>
 <p>The reader’s lab is <code>exercise.py</code>. It holds <code>harris_response</code> and <code>ratio_test</code> with their bodies replaced by <code>NotImplementedError</code> and a hint naming the equation. Fill them in and run</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/08-features/exercise.py              <span class="co"># yours</span></span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/08-features/exercise.py <span class="at">--reference</span>  <span class="co"># slamkit's</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb36"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/08-features/exercise.py              <span class="co"># yours</span></span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/08-features/exercise.py <span class="at">--reference</span>  <span class="co"># slamkit's</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>It counts Harris corners on KITTI 00 frame 1000 (the book finds 1336), then labels the 1909 ORB candidate matches between EuRoC frames 700 and 701 by ground truth (1688 correct) and scores your ratio test: at 0.8 the book keeps 1391 with precision 0.980590 and recall 0.808057. Agreement means every row prints “yes”: the Harris maximum to <span class="math inline">\(10^{-6}\)</span> relative, the counts exactly, precision and recall to <span class="math inline">\(10^{-6}\)</span>. A ratio test written with <code>&lt;=</code> instead of <code>&lt;</code> will differ on Hamming distances, because integer distances hit the ratio exactly. Lowe’s wording is the <code>&lt;=</code> form: he rejects matches “in which the distance ratio is greater than 0.8” <span class="citation" data-cites="lowe2004sift"><a href="../../references.html#ref-lowe2004sift" role="doc-biblioref">[132]</a>, pdf p.&nbsp;20</span>. The book’s <a href="#eq-ratio" class="quarto-xref">Equation&nbsp;<span>8.8</span></a> is strict and also rejects an exact tie, so the exercise follows the book.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-lowe2004sift" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[132] </div><div class="csl-right-inline">D. G. Lowe, <span>‘Distinctive image features from scale-invariant keypoints’</span>, <em>International Journal of Computer Vision</em>, vol. 60, no. 2, 2004, doi: <a href="https://doi.org/10.1023/b:visi.0000029664.99615.94">10.1023/b:visi.0000029664.99615.94</a>.</div>
 </div></div></section>
-<section id="exercises" class="level2" data-number="8.10">
-<h2 data-number="8.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">8.10</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="8.11">
+<h2 data-number="8.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">8.11</span> Exercises</h2>
 <ol type="1">
 <li>Before running anything: a corner with <span class="math inline">\(\lambda_{\min} = 2 \times 10^4\)</span> grey levels² per pixel² in a 21 × 21 window and image noise of 3 grey levels. What spread of its track does <a href="#eq-klt-cov" class="quarto-xref">Equation&nbsp;<span>8.4</span></a> predict? Check it with the K3 code</li>
 <li>Show that Harris’ <span class="math inline">\(R\)</span> can rank an edge-like window above a well-conditioned corner, and find such a pair of windows in <a href="#fig-klt-precision" class="quarto-xref">Figure&nbsp;<span>8.2</span></a></li>
@@ -1580,8 +2068,8 @@ Figure&nbsp;8.9: Repeatability of the three detectors under the same degradation
 <li>Add the cross-check to the KITTI stereo pairs and explain, from the geometry of the label, why it cannot remove a wrong match on a horizontally repeating facade</li>
 </ol>
 </section>
-<section id="where-this-stops" class="level2 page-columns page-full" data-number="8.11">
-<h2 data-number="8.11" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">8.11</span> Where this stops</h2>
+<section id="where-this-stops" class="level2 page-columns page-full" data-number="8.12">
+<h2 data-number="8.12" class="anchored" data-anchor-id="where-this-stops"><span class="header-section-number">8.12</span> Where this stops</h2>
 <p>The first assumption to fail in a running system is that a match the ratio test accepts is correct. On repeated texture (<a href="#sec-repeated" class="quarto-xref"><span>Section 8.7.4</span></a>) wrong matches pass with a clear margin, and outside this lab there is no ground truth to label them. <a href="../09-two-view/index.html#sec-ransac" class="quarto-xref"><span>Section 9.5</span></a> replaces the ground-truth epipolar geometry with one fitted to the matches themselves by RANSAC, which rejects a wrong match only when it disagrees with the geometry most matches support. The closest source read for this chapter is Gao and Zhang’s first lecture on visual odometry, which builds the same ORB, brute-force matcher and twice-the-minimum rule and shows its result as timings and a picture <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[82]</a>, pdf pp.&nbsp;147–157</span>; this chapter labels every candidate by ground truth, so each rule gets a precision and a recall, and it found the swapped moments in the printed listing by a rotation whose answer was known.</p>
 
 

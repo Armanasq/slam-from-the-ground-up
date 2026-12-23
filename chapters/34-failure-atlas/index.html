@@ -769,9 +769,10 @@ window.Quarto = {
   <li><a href="#sec-atlas-blind" id="toc-sec-atlas-blind" class="nav-link" data-scroll-target="#sec-atlas-blind"><span class="header-section-number">34.8</span> A blind diagnosis, scored</a></li>
   <li><a href="#sec-atlas-cases" id="toc-sec-atlas-cases" class="nav-link" data-scroll-target="#sec-atlas-cases"><span class="header-section-number">34.9</span> Two cases from the owner’s projects</a></li>
   <li><a href="#sec-atlas-lab" id="toc-sec-atlas-lab" class="nav-link" data-scroll-target="#sec-atlas-lab"><span class="header-section-number">34.10</span> Lab</a></li>
-  <li><a href="#sec-atlas-disagree" id="toc-sec-atlas-disagree" class="nav-link" data-scroll-target="#sec-atlas-disagree"><span class="header-section-number">34.11</span> When your numbers disagree</a></li>
-  <li><a href="#sec-atlas-stops" id="toc-sec-atlas-stops" class="nav-link" data-scroll-target="#sec-atlas-stops"><span class="header-section-number">34.12</span> Where this stops</a></li>
-  <li><a href="#sec-atlas-exercises" id="toc-sec-atlas-exercises" class="nav-link" data-scroll-target="#sec-atlas-exercises"><span class="header-section-number">34.13</span> Exercises</a></li>
+  <li><a href="#sec-atlas-write" id="toc-sec-atlas-write" class="nav-link" data-scroll-target="#sec-atlas-write"><span class="header-section-number">34.11</span> Write it yourself</a></li>
+  <li><a href="#sec-atlas-disagree" id="toc-sec-atlas-disagree" class="nav-link" data-scroll-target="#sec-atlas-disagree"><span class="header-section-number">34.12</span> When your numbers disagree</a></li>
+  <li><a href="#sec-atlas-stops" id="toc-sec-atlas-stops" class="nav-link" data-scroll-target="#sec-atlas-stops"><span class="header-section-number">34.13</span> Where this stops</a></li>
+  <li><a href="#sec-atlas-exercises" id="toc-sec-atlas-exercises" class="nav-link" data-scroll-target="#sec-atlas-exercises"><span class="header-section-number">34.14</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/blob/main/chapters/34-failure-atlas/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/Armanasq/slam-from-the-ground-up/edit/main/chapters/34-failure-atlas/index.qmd" class="toc-action"><i class="bi empty"></i>Edit this page</a></li></ul></div></nav>
 </nav>
@@ -931,9 +932,7 @@ J(x, y) = \begin{pmatrix} xy &amp; -(1+x^2) &amp; y \\ 1+y^2 &amp; -xy &amp; -x 
 \tag{34.2}\]</span></span></p>
 <p>where <span class="math inline">\(\tilde\omega_k\)</span> is the camera-frame rate with its centred 9-keyframe mean removed. With the one feature above, <span class="math inline">\(a = f J^\top r = (0, 458 \times 2.29, 0)\)</span> and <span class="math inline">\(B = f^2 J^\top J\)</span> has <span class="math inline">\(458^2\)</span> in its middle entry, so <span class="math inline">\(\hat d = 0.5 \times 1048.8 / (0.25 \times 209\,764) = 0.0100\)</span> s. Check H1 runs <code>faults.offset_estimate</code> on this example and gets 10 ms to 1e-9 s; the residual it builds is 2.29 px, the hand value.</p>
 <p>Why remove the mean rate? The window can absorb a slow lag. If every pose is late by <span class="math inline">\(\omega\,d\)</span> and <span class="math inline">\(\omega\)</span> changes slowly, the vision residuals vanish and only the IMU factors between keyframes see a mismatch, of size <span class="math inline">\((\omega_{k+1} - \omega_k)\,d\)</span>, which is why chapter 21 found the damage where the rate changes (<a href="../21-calibration-time/index.html#sec-calib-failure" class="quarto-xref"><span>Section 21.7</span></a>). The gyro factor is much stiffer than the vision term (about <span class="math inline">\(5 \times 10^{-5}\)</span> rad per 0.1 s against roughly <span class="math inline">\(2 \times 10^{-4}\)</span> rad from a hundred 1 px features), so the estimate follows the gyro over a few keyframes and lets vision carry what changes faster. The high-pass picks that part. The price is attenuation: the estimate should see only a fraction of <span class="math inline">\(d\)</span>, so the prediction (P1) was written as 0.3 to 1.2 of the injected offset. Qin and Shen model the same lag on the whole feature velocity, <span class="math inline">\(z(t_d) = z + t_d V\)</span> <span class="citation" data-cites="qin2018td"><a href="../../references.html#ref-qin2018td" role="doc-biblioref">[165]</a>, pdf p.&nbsp;3, eq. 4</span>, and estimate <span class="math inline">\(t_d\)</span> inside the optimiser; <a href="#eq-atlas-offset" class="quarto-xref">Equation&nbsp;<span>34.2</span></a> only reads a finished run’s residuals.</p>
-<div class="no-row-height column-margin column-container"><div id="ref-qin2018td" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[165] </div><div class="csl-right-inline">T. Qin and S. Shen, <span>‘Online temporal calibration for monocular visual-inertial systems’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2018. Available: <a href="https://arxiv.org/abs/1808.00692">https://arxiv.org/abs/1808.00692</a></div>
-</div></div><p>The second signature is simpler. Compose a loop measurement with the odometry between its ends. If both are right, the disagreement <span class="math inline">\(e\)</span>, whitened by its own covariance, has a chi² distribution with 6 degrees of freedom <span class="citation" data-cites="mangelson2018pcm"><a href="../../references.html#ref-mangelson2018pcm" role="doc-biblioref">[136]</a>, pdf p.&nbsp;3</span>, and above the 99 % point, 16.81, the two disagree. A 0.3 m error in <span class="math inline">\(x\)</span> with 0.05 m of standard deviation per axis gives <span class="math inline">\((0.3/0.05)^2 = 36 &gt; 16.81\)</span> (check H2):</p>
+<div class="no-row-height column-margin column-container"></div><p>The second signature is simpler. Compose a loop measurement with the odometry between its ends. If both are right, the disagreement <span class="math inline">\(e\)</span>, whitened by its own covariance, has a chi² distribution with 6 degrees of freedom <span class="citation" data-cites="mangelson2018pcm"><a href="../../references.html#ref-mangelson2018pcm" role="doc-biblioref">[136]</a>, pdf p.&nbsp;3</span>, and above the 99 % point, 16.81, the two disagree. A 0.3 m error in <span class="math inline">\(x\)</span> with 0.05 m of standard deviation per axis gives <span class="math inline">\((0.3/0.05)^2 = 36 &gt; 16.81\)</span> (check H2):</p>
 <p><span id="eq-atlas-loopgate"><span class="math display">\[
 \chi^2 = r^\top \Sigma^{-1} r \;&gt;\; \chi^2_{6,\,0.99} = 16.81 .
 \tag{34.3}\]</span></span></p>
@@ -1213,7 +1212,7 @@ Table&nbsp;34.1: Each fault, where it shows, and the test. “Visible at” coun
 <td style="text-align: left;">time offset</td>
 <td style="text-align: left;">rotational residual that follows the high-passed rate</td>
 <td style="text-align: left;"><a href="#eq-atlas-offset" class="quarto-xref">Equation&nbsp;<span>34.2</span></a> against clean runs</td>
-<td style="text-align: left;"><p>6/6/6</p></td>
+<td style="text-align: left;">6/6/6</td>
 <td style="text-align: left;">21 (C3, F1)</td>
 </tr>
 <tr class="even">
@@ -1234,35 +1233,35 @@ Table&nbsp;34.1: Each fault, where it shows, and the test. “Visible at” coun
 <td style="text-align: left;">bias step</td>
 <td style="text-align: left;">ATE; in outputs, a bias change no larger than clean settling</td>
 <td style="text-align: left;">none in this set-up</td>
-<td style="text-align: left;"><p>0/0/0</p></td>
+<td style="text-align: left;">0/0/0</td>
 <td style="text-align: left;">18 (B1), 32 (E2, with truth)</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">moving object</td>
 <td style="text-align: left;">share of large residuals, a plateau while it is in view</td>
 <td style="text-align: left;">outlier share against clean</td>
-<td style="text-align: left;"><p>1/4/6</p></td>
+<td style="text-align: left;">1/4/6</td>
 <td style="text-align: left;">29 (motion consistency)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">texture loss</td>
 <td style="text-align: left;">track count</td>
 <td style="text-align: left;">track count against clean</td>
-<td style="text-align: left;"><p>6/6/6</p></td>
+<td style="text-align: left;">6/6/6</td>
 <td style="text-align: left;">10, 17</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">dropped stream</td>
 <td style="text-align: left;">keyframe interval</td>
 <td style="text-align: left;">timestamp gaps</td>
-<td style="text-align: left;"><p>6/6/6</p></td>
+<td style="text-align: left;">6/6/6</td>
 <td style="text-align: left;">17 (D1, D3)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">false loop</td>
 <td style="text-align: left;">the loop’s chi² against the odometry</td>
 <td style="text-align: left;"><a href="#eq-atlas-loopgate" class="quarto-xref">Equation&nbsp;<span>34.3</span></a></td>
-<td style="text-align: left;"><p>5/6/6</p></td>
+<td style="text-align: left;">5/6/6</td>
 <td style="text-align: left;">14, 15</td>
 </tr>
 <tr class="odd">
@@ -1516,22 +1515,550 @@ Table&nbsp;34.2: The checks of <code>validate.py</code>, in its order. “Retire
 </div>
 <p>The reader’s lab is <code>exercise.py</code>: write <code>offset_estimate</code> (<a href="#eq-atlas-offset" class="quarto-xref">Equation&nbsp;<span>34.2</span></a>) and <code>loop_test</code> (<a href="#eq-atlas-loopgate" class="quarto-xref">Equation&nbsp;<span>34.3</span></a>), and the script runs them on six fixed V2_01 segments (three with a 10 ms offset, three clean) and on the loop factors of four runs (two with a 0.3 m false loop), and prints your offsets and verdicts beside the book’s. Agreement is every offset within 0.002 ms and every verdict equal; <code>--reference</code> must print “all agree”.</p>
 </section>
-<section id="sec-atlas-disagree" class="level2" data-number="34.11">
-<h2 data-number="34.11" class="anchored" data-anchor-id="sec-atlas-disagree"><span class="header-section-number">34.11</span> When your numbers disagree</h2>
+<section id="sec-atlas-write" class="level2 page-columns page-full" data-number="34.11">
+<h2 data-number="34.11" class="anchored" data-anchor-id="sec-atlas-write"><span class="header-section-number">34.11</span> Write it yourself</h2>
+<p><a href="../../workshop/7-system.html">Session 7</a> plants bugs in the code. Here the code stays correct and the data are wrong. You write a small 2-D SLAM that keeps a record of every innovation, six faults, and five monitors that may read only what the robot logs. At the end you fill in a table of your own, like <a href="#tbl-atlas-summary" class="quarto-xref">Table&nbsp;<span>34.1</span></a>, and it has a row without an alarm.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Chapter 34 from scratch: a small 2-D SLAM, six faults put into its data,</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">five monitors that never see the truth, and the table of who sees what.</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co">Run it: python scratch.py"""</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co"># small matrices: many threads cost more than they save</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>os.environ.setdefault(<span class="st">"OPENBLAS_NUM_THREADS"</span>, <span class="st">"1"</span>)</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>DT <span class="op">=</span> <span class="fl">0.1</span>  <span class="co"># seconds between frames</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>ODOMETRY <span class="op">=</span> np.array([<span class="fl">0.05</span>, <span class="fl">0.02</span>])  <span class="co"># noise of speed (m/s), rate (rad/s)</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>SENSOR <span class="op">=</span> np.array([<span class="fl">0.05</span>, <span class="fl">0.01</span>])  <span class="co"># noise of range (m), bearing (rad)</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>GATE <span class="op">=</span> <span class="fl">13.8</span>  <span class="co"># chi-square with 2 degrees of freedom, 99.9 %</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>FAULTS <span class="op">=</span> [<span class="st">"none"</span>, <span class="st">"50 ms late"</span>, <span class="st">"ranges 5 </span><span class="sc">% lo</span><span class="st">ng"</span>, <span class="st">"10 frames lost"</span>,</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>          <span class="st">"two labels swapped"</span>, <span class="st">"5 % wild ranges"</span>, <span class="st">"all lengths 5 </span><span class="sc">% lo</span><span class="st">ng"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="step-1-a-world-that-writes-a-log" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-a-world-that-writes-a-log">Step 1: a world that writes a log</h3>
+<p>Write <code>record(seed, late)</code>. The truth is a finely sampled path. What the robot gets is a list with one entry per frame: stamp, odometry, landmark numbers and <code>[range, bearing]</code>. Everything after this function works from the log, so a fault is a change of the log. Only the time offset has to be made here, because a late image needs the truth of another moment.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> wrap(a):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (a <span class="op">+</span> np.pi) <span class="op">%</span> (<span class="dv">2</span> <span class="op">*</span> np.pi) <span class="op">-</span> np.pi</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> look(x, l):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Range and bearing of landmark l from pose x."""</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> l <span class="op">-</span> x[:<span class="dv">2</span>]</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([np.hypot(<span class="op">*</span>d), wrap(np.arctan2(d[<span class="dv">1</span>], d[<span class="dv">0</span>]) <span class="op">-</span> x[<span class="dv">2</span>])])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> record(seed, late<span class="op">=</span><span class="dv">0</span>, sensor<span class="op">=</span>SENSOR, odometry<span class="op">=</span>ODOMETRY, frames<span class="op">=</span><span class="dv">400</span>):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Two laps of a wavy circle inside 8 landmarks. Returns the true</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="co">    poses and the log of the robot, one entry per frame: stamp, speed and</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="co">    turn rate since the last frame, landmark numbers, [range, bearing].</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="co">    late: the landmarks are seen this many 10 ms steps after the stamp."""</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(seed)</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> np.arange(<span class="dv">10</span> <span class="op">*</span> frames <span class="op">+</span> late) <span class="op">/</span> <span class="dv">100</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">/</span> <span class="dv">20</span> <span class="op">+</span> <span class="fl">0.6</span> <span class="op">*</span> np.sin(<span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">*</span> t <span class="op">/</span> <span class="dv">7</span>)</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    h <span class="op">=</span> np.r_[<span class="dv">0</span>, np.cumsum(w)[:<span class="op">-</span><span class="dv">1</span>]] <span class="op">/</span> <span class="dv">100</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>    mid <span class="op">=</span> h <span class="op">+</span> w <span class="op">/</span> <span class="dv">200</span>  <span class="co"># the heading halfway through each step</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>    step <span class="op">=</span> np.c_[np.cos(mid), np.sin(mid)] <span class="op">/</span> <span class="dv">100</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>    path <span class="op">=</span> np.c_[np.r_[[[<span class="dv">0</span>, <span class="dv">0</span>]], np.cumsum(step, <span class="dv">0</span>)[:<span class="op">-</span><span class="dv">1</span>]], h]</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.arange(<span class="dv">8</span>) <span class="op">*</span> np.pi <span class="op">/</span> <span class="dv">4</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> <span class="dv">5</span> <span class="op">+</span> rng.uniform(<span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">8</span>)</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>    L <span class="op">=</span> path[:<span class="dv">2000</span>, :<span class="dv">2</span>].mean(<span class="dv">0</span>) <span class="op">+</span> np.c_[r <span class="op">*</span> np.cos(a), r <span class="op">*</span> np.sin(a)]</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>    log <span class="op">=</span> []</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">0</span>, <span class="dv">10</span> <span class="op">*</span> frames, <span class="dv">10</span>):</span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>        u <span class="op">=</span> np.array([<span class="dv">1</span>, w[<span class="bu">max</span>(k <span class="op">-</span> <span class="dv">10</span>, <span class="dv">0</span>) : k <span class="op">+</span> (k <span class="op">==</span> <span class="dv">0</span>)].mean()])</span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>        z <span class="op">=</span> np.array([look(path[k <span class="op">+</span> late], l) <span class="cf">for</span> l <span class="kw">in</span> L])</span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>        ids <span class="op">=</span> np.flatnonzero(z[:, <span class="dv">0</span>] <span class="op">&lt;</span> <span class="dv">5</span>)</span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>        z <span class="op">=</span> z[ids] <span class="op">+</span> sensor <span class="op">*</span> rng.normal(size<span class="op">=</span>(<span class="bu">len</span>(ids), <span class="dv">2</span>))</span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a>        u <span class="op">=</span> u <span class="op">+</span> odometry <span class="op">*</span> rng.normal(size<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb13-23"><a href="#cb13-23" aria-hidden="true" tabindex="-1"></a>        log.append([t[k], u, ids, z])</span>
+<span id="cb13-24"><a href="#cb13-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> path[: <span class="dv">10</span> <span class="op">*</span> frames : <span class="dv">10</span>], log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>We first moved each 10 ms step along the heading at its beginning. The first test of step 2 then failed by 6 mm. Taking the heading halfway through the step brought it to 2 mm, and the comment in the test accounts for those.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-2-a-slam-that-writes-a-diary" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-a-slam-that-writes-a-diary">Step 2: a SLAM that writes a diary</h3>
+<p>The filter is that of <a href="../06-slam-2d/index.html#sec-ekfslam" class="quarto-xref"><span>Section 6.2</span></a>. New is what it returns: for every repeated look at a landmark the innovation <span class="math inline">\(\nu\)</span>, the whitened <span class="math inline">\(L^{-1}\nu\)</span> with <span class="math inline">\(S = L L^\top\)</span>, and the NIS. Record it before the gate decides, otherwise the rejected ones are missing. Three tests, without noise, by hand and against the chi² distribution:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_without_noise_the_truth_comes_out():</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    path, log <span class="op">=</span> record(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span> <span class="op">*</span> SENSOR, <span class="dv">0</span> <span class="op">*</span> ODOMETRY)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    poses, rows <span class="op">=</span> slam(log)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the rate changes inside a frame, which slam() ignores: 0.07 mm per</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># frame, in the same direction for half a wave, 35 frames</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(poses, path, atol<span class="op">=</span><span class="fl">3e-3</span>)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> rows[:, <span class="dv">6</span>].<span class="bu">max</span>() <span class="op">&lt;</span> <span class="fl">0.01</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_second_look_by_hand():</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># one metre with bad odometry, then two looks from the same place: they</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># differ by the noise of two looks, however lost the robot is</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    go, none <span class="op">=</span> np.array([<span class="fl">1.0</span>, <span class="dv">0</span>]), np.zeros((<span class="dv">0</span>, <span class="dv">2</span>))</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    log <span class="op">=</span> [[<span class="dv">0</span>, go, [], none], [<span class="dv">1</span>, go, [<span class="dv">7</span>], np.array([[<span class="fl">4.0</span>, <span class="dv">0</span>]])],</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>           [<span class="dv">1</span>, go, [<span class="dv">7</span>], np.array([[<span class="fl">4.1</span>, <span class="fl">0.02</span>]])]]</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    nis <span class="op">=</span> slam(log, odometry<span class="op">=</span>np.array([<span class="fl">0.3</span>, <span class="fl">0.1</span>]))[<span class="dv">1</span>][<span class="dv">0</span>, <span class="dv">6</span>]</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.isclose(nis, <span class="fl">0.1</span><span class="op">**</span><span class="dv">2</span> <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> <span class="fl">0.05</span><span class="op">**</span><span class="dv">2</span>) <span class="op">+</span> <span class="fl">0.02</span><span class="op">**</span><span class="dv">2</span> <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> <span class="fl">0.01</span><span class="op">**</span><span class="dv">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_nis_of_clean_runs():</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> scipy.stats <span class="im">import</span> chi2</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    nis <span class="op">=</span> np.concatenate([slam(record(s)[<span class="dv">1</span>])[<span class="dv">1</span>][:, <span class="dv">6</span>] <span class="cf">for</span> s <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>)])</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="bu">len</span>(nis)</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    lo, hi <span class="op">=</span> chi2.ppf([<span class="fl">0.0005</span>, <span class="fl">0.9995</span>], <span class="dv">2</span> <span class="op">*</span> n) <span class="op">/</span> n</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> lo <span class="op">&lt;</span> nis.mean() <span class="op">&lt;</span> hi</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The second one is there for a bug the other two missed. Forget the correlation between a new landmark and the robot, and on these short laps the mean NIS stays at 2.0. Two looks from one place expose it: the position of the robot cancels, but only if the filter knows that both share it.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> slam(log, sensor<span class="op">=</span>SENSOR, odometry<span class="op">=</span>ODOMETRY, delay<span class="op">=</span><span class="dv">0</span>, relocate<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""EKF-SLAM from the log alone. Returns the pose after every frame and</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="co">    one row per repeated look at a landmark: frame, landmark, innovation</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="co">    (2), whitened innovation (2), NIS. delay: seconds from the stamp to the</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="co">    look. relocate: after a gap, find the pose in the map again."""</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    mu, P <span class="op">=</span> np.zeros(<span class="dv">3</span>), np.zeros((<span class="dv">3</span>, <span class="dv">3</span>))</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    slot, before, poses, rows, lost <span class="op">=</span> {}, log[<span class="dv">0</span>][<span class="dv">0</span>], [], [], <span class="va">False</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k, (stamp, u, ids, z) <span class="kw">in</span> <span class="bu">enumerate</span>(log):</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>        dt, before <span class="op">=</span> stamp <span class="op">-</span> before, stamp</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>        mid <span class="op">=</span> mu[<span class="dv">2</span>] <span class="op">+</span> u[<span class="dv">1</span>] <span class="op">*</span> dt <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>        c, s <span class="op">=</span> np.cos(mid), np.sin(mid)</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> u[<span class="dv">0</span>] <span class="op">*</span> dt</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>        mu[:<span class="dv">3</span>] <span class="op">+=</span> [d <span class="op">*</span> c, d <span class="op">*</span> s, u[<span class="dv">1</span>] <span class="op">*</span> dt]</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>        F <span class="op">=</span> np.eye(<span class="bu">len</span>(mu))</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>        F[<span class="dv">0</span>, <span class="dv">2</span>], F[<span class="dv">1</span>, <span class="dv">2</span>] <span class="op">=</span> <span class="op">-</span>d <span class="op">*</span> s, d <span class="op">*</span> c</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>        G <span class="op">=</span> np.array([[c, <span class="dv">0</span>], [s, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="dv">1</span>]]) <span class="op">*</span> odometry <span class="op">*</span> dt</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>        P <span class="op">=</span> F <span class="op">@</span> P <span class="op">@</span> F.T</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>        P[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">+=</span> G <span class="op">@</span> G.T</span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>        lost <span class="op">=</span> lost <span class="kw">or</span> (relocate <span class="kw">and</span> dt <span class="op">&gt;</span> <span class="fl">1.5</span> <span class="op">*</span> DT)</span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> lost:</span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>            old <span class="op">=</span> [n <span class="cf">for</span> n, j <span class="kw">in</span> <span class="bu">enumerate</span>(ids) <span class="cf">if</span> j <span class="kw">in</span> slot]</span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="bu">len</span>(old) <span class="op">&lt;</span> <span class="dv">2</span>:  <span class="co"># do not touch the map before the pose is back</span></span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>                poses.append(mu[:<span class="dv">3</span>].copy())</span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>                <span class="cf">continue</span></span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>            at <span class="op">=</span> np.array([mu[slot[j] : slot[j] <span class="op">+</span> <span class="dv">2</span>] <span class="cf">for</span> j <span class="kw">in</span> ids[old]])</span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a>            mu[:<span class="dv">3</span>], lost <span class="op">=</span> align(z[old], at), <span class="va">False</span></span>
+<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a>            P[:<span class="dv">3</span>], P[:, :<span class="dv">3</span>] <span class="op">=</span> <span class="dv">0</span>, <span class="dv">0</span></span>
+<span id="cb17-28"><a href="#cb17-28" aria-hidden="true" tabindex="-1"></a>            P[:<span class="dv">3</span>, :<span class="dv">3</span>] <span class="op">=</span> np.diag([<span class="fl">0.3</span>, <span class="fl">0.3</span>, <span class="fl">0.1</span>]) <span class="op">**</span> <span class="dv">2</span>  <span class="co"># wide: z comes again</span></span>
+<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> j, (r, b) <span class="kw">in</span> <span class="bu">zip</span>(ids, z):</span>
+<span id="cb17-30"><a href="#cb17-30" aria-hidden="true" tabindex="-1"></a>            v <span class="op">=</span> np.array([u[<span class="dv">0</span>] <span class="op">*</span> np.cos(mu[<span class="dv">2</span>]), u[<span class="dv">0</span>] <span class="op">*</span> np.sin(mu[<span class="dv">2</span>]), u[<span class="dv">1</span>]])</span>
+<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a>            x <span class="op">=</span> mu[:<span class="dv">3</span>] <span class="op">+</span> delay <span class="op">*</span> v</span>
+<span id="cb17-32"><a href="#cb17-32" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> j <span class="kw">not</span> <span class="kw">in</span> slot:</span>
+<span id="cb17-33"><a href="#cb17-33" aria-hidden="true" tabindex="-1"></a>                c, s <span class="op">=</span> np.cos(x[<span class="dv">2</span>] <span class="op">+</span> b), np.sin(x[<span class="dv">2</span>] <span class="op">+</span> b)</span>
+<span id="cb17-34"><a href="#cb17-34" aria-hidden="true" tabindex="-1"></a>                Gx <span class="op">=</span> np.array([[<span class="dv">1</span>, <span class="dv">0</span>, <span class="op">-</span>r <span class="op">*</span> s], [<span class="dv">0</span>, <span class="dv">1</span>, r <span class="op">*</span> c]])</span>
+<span id="cb17-35"><a href="#cb17-35" aria-hidden="true" tabindex="-1"></a>                Gz <span class="op">=</span> np.array([[c, <span class="op">-</span>r <span class="op">*</span> s], [s, r <span class="op">*</span> c]]) <span class="op">*</span> sensor</span>
+<span id="cb17-36"><a href="#cb17-36" aria-hidden="true" tabindex="-1"></a>                row <span class="op">=</span> Gx <span class="op">@</span> P[:<span class="dv">3</span>]</span>
+<span id="cb17-37"><a href="#cb17-37" aria-hidden="true" tabindex="-1"></a>                corner <span class="op">=</span> row[:, :<span class="dv">3</span>] <span class="op">@</span> Gx.T <span class="op">+</span> Gz <span class="op">@</span> Gz.T</span>
+<span id="cb17-38"><a href="#cb17-38" aria-hidden="true" tabindex="-1"></a>                P <span class="op">=</span> np.block([[P, row.T], [row, corner]])</span>
+<span id="cb17-39"><a href="#cb17-39" aria-hidden="true" tabindex="-1"></a>                slot[j] <span class="op">=</span> <span class="bu">len</span>(mu)</span>
+<span id="cb17-40"><a href="#cb17-40" aria-hidden="true" tabindex="-1"></a>                mu <span class="op">=</span> np.r_[mu, x[<span class="dv">0</span>] <span class="op">+</span> r <span class="op">*</span> c, x[<span class="dv">1</span>] <span class="op">+</span> r <span class="op">*</span> s]</span>
+<span id="cb17-41"><a href="#cb17-41" aria-hidden="true" tabindex="-1"></a>                <span class="cf">continue</span></span>
+<span id="cb17-42"><a href="#cb17-42" aria-hidden="true" tabindex="-1"></a>            i <span class="op">=</span> slot[j]</span>
+<span id="cb17-43"><a href="#cb17-43" aria-hidden="true" tabindex="-1"></a>            zhat <span class="op">=</span> look(x, mu[i : i <span class="op">+</span> <span class="dv">2</span>])</span>
+<span id="cb17-44"><a href="#cb17-44" aria-hidden="true" tabindex="-1"></a>            dx, dy <span class="op">=</span> (mu[i : i <span class="op">+</span> <span class="dv">2</span>] <span class="op">-</span> x[:<span class="dv">2</span>]) <span class="op">/</span> zhat[<span class="dv">0</span>]</span>
+<span id="cb17-45"><a href="#cb17-45" aria-hidden="true" tabindex="-1"></a>            H <span class="op">=</span> np.zeros((<span class="dv">2</span>, <span class="bu">len</span>(mu)))</span>
+<span id="cb17-46"><a href="#cb17-46" aria-hidden="true" tabindex="-1"></a>            H[:, :<span class="dv">3</span>] <span class="op">=</span> [[<span class="op">-</span>dx, <span class="op">-</span>dy, <span class="dv">0</span>], [dy <span class="op">/</span> zhat[<span class="dv">0</span>], <span class="op">-</span>dx <span class="op">/</span> zhat[<span class="dv">0</span>], <span class="op">-</span><span class="dv">1</span>]]</span>
+<span id="cb17-47"><a href="#cb17-47" aria-hidden="true" tabindex="-1"></a>            H[:, i : i <span class="op">+</span> <span class="dv">2</span>] <span class="op">=</span> <span class="op">-</span>H[:, :<span class="dv">2</span>]</span>
+<span id="cb17-48"><a href="#cb17-48" aria-hidden="true" tabindex="-1"></a>            S <span class="op">=</span> H <span class="op">@</span> P <span class="op">@</span> H.T <span class="op">+</span> np.diag(sensor<span class="op">**</span><span class="dv">2</span>)</span>
+<span id="cb17-49"><a href="#cb17-49" aria-hidden="true" tabindex="-1"></a>            nu <span class="op">=</span> np.array([r, b]) <span class="op">-</span> zhat</span>
+<span id="cb17-50"><a href="#cb17-50" aria-hidden="true" tabindex="-1"></a>            nu[<span class="dv">1</span>] <span class="op">=</span> wrap(nu[<span class="dv">1</span>])</span>
+<span id="cb17-51"><a href="#cb17-51" aria-hidden="true" tabindex="-1"></a>            white <span class="op">=</span> np.linalg.solve(np.linalg.cholesky(S), nu)</span>
+<span id="cb17-52"><a href="#cb17-52" aria-hidden="true" tabindex="-1"></a>            rows.append([k, j, <span class="op">*</span>nu, <span class="op">*</span>white, white <span class="op">@</span> white])</span>
+<span id="cb17-53"><a href="#cb17-53" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> white <span class="op">@</span> white <span class="op">&lt;</span> GATE:</span>
+<span id="cb17-54"><a href="#cb17-54" aria-hidden="true" tabindex="-1"></a>                K <span class="op">=</span> np.linalg.solve(S, H <span class="op">@</span> P).T</span>
+<span id="cb17-55"><a href="#cb17-55" aria-hidden="true" tabindex="-1"></a>                mu <span class="op">=</span> mu <span class="op">+</span> K <span class="op">@</span> nu</span>
+<span id="cb17-56"><a href="#cb17-56" aria-hidden="true" tabindex="-1"></a>                P <span class="op">=</span> P <span class="op">-</span> K <span class="op">@</span> H <span class="op">@</span> P</span>
+<span id="cb17-57"><a href="#cb17-57" aria-hidden="true" tabindex="-1"></a>                P <span class="op">=</span> (P <span class="op">+</span> P.T) <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb17-58"><a href="#cb17-58" aria-hidden="true" tabindex="-1"></a>        poses.append(mu[:<span class="dv">3</span>].copy())</span>
+<span id="cb17-59"><a href="#cb17-59" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(poses), np.array(rows)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The time step comes from the stamps, never from a constant. With a constant, a lost frame would also shorten the path, and the gap would be invisible to the filter.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-the-monitors" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-the-monitors">Step 3: the monitors</h3>
+<p>The five go from cheap to clever, in the order of <a href="#sec-atlas-mystery" class="quarto-xref"><span>Section 34.7</span></a>. The longest gap between stamps needs no model. The share of rejected looks and the mean NIS need the covariance. The last two look for patterns that a correct filter does not leave: the innovations of one landmark must not resemble their predecessors, and bearing errors must not follow the turn rate (<a href="#eq-atlas-offset" class="quarto-xref">Equation&nbsp;<span>34.2</span></a> with one axis).</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_delay_by_hand():</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 10 ms late, turning 0.5 rad/s faster than the mean: 5 mrad low</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    rows <span class="op">=</span> np.zeros((<span class="dv">2</span>, <span class="dv">7</span>))</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    rows[:, <span class="dv">0</span>], rows[:, <span class="dv">3</span>] <span class="op">=</span> [<span class="dv">0</span>, <span class="dv">1</span>], [<span class="op">-</span><span class="fl">0.005</span>, <span class="fl">0.005</span>]</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> np.isclose(offset(rows, np.array([<span class="fl">1.5</span>, <span class="fl">0.5</span>])), <span class="fl">0.01</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_correlation_of_a_known_series():</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> rng.normal(size<span class="op">=</span>(<span class="dv">20000</span>, <span class="dv">2</span>))</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="bu">len</span>(e)):</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>        e[k] <span class="op">=</span> <span class="fl">0.5</span> <span class="op">*</span> e[k <span class="op">-</span> <span class="dv">1</span>] <span class="op">+</span> np.sqrt(<span class="fl">0.75</span>) <span class="op">*</span> e[k]</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    rows <span class="op">=</span> np.zeros((<span class="dv">20000</span>, <span class="dv">7</span>))</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    rows[:, <span class="dv">0</span>], rows[:, <span class="dv">4</span>:<span class="dv">6</span>] <span class="op">=</span> np.arange(<span class="dv">20000</span>), e</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(lag_correlation(rows) <span class="op">-</span> <span class="fl">0.5</span>) <span class="op">&lt;</span> <span class="fl">0.02</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># two landmarks taking turns: now the same one comes back after two</span></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>    rows[:, <span class="dv">0</span>], rows[:, <span class="dv">1</span>] <span class="op">=</span> np.arange(<span class="dv">20000</span>) <span class="op">//</span> <span class="dv">2</span>, np.arange(<span class="dv">20000</span>) <span class="op">%</span> <span class="dv">2</span></span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">abs</span>(lag_correlation(rows) <span class="op">-</span> <span class="fl">0.25</span>) <span class="op">&lt;</span> <span class="fl">0.02</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lag_correlation(rows):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Correlation of the whitened innovations of a landmark with those of</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the same landmark one frame later: zero if the filter is right."""</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> rows[np.lexsort((rows[:, <span class="dv">0</span>], rows[:, <span class="dv">1</span>]))]</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> r[r[:, <span class="dv">6</span>] <span class="op">&lt;</span> GATE]</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    next_ <span class="op">=</span> (np.diff(r[:, <span class="dv">1</span>]) <span class="op">==</span> <span class="dv">0</span>) <span class="op">&amp;</span> (np.diff(r[:, <span class="dv">0</span>]) <span class="op">==</span> <span class="dv">1</span>)</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> r[:<span class="op">-</span><span class="dv">1</span>][next_, <span class="dv">4</span>:<span class="dv">6</span>], r[<span class="dv">1</span>:][next_, <span class="dv">4</span>:<span class="dv">6</span>]</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (a <span class="op">*</span> b).<span class="bu">sum</span>() <span class="op">/</span> np.sqrt((a<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>() <span class="op">*</span> (b<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> offset(rows, rates):</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Seconds by which the landmarks were seen after their stamp: turning</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="co">    on for d seconds lowers every bearing by rate * d."""</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    ok <span class="op">=</span> rows[:, <span class="dv">6</span>] <span class="op">&lt;</span> GATE</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> rates[rows[ok, <span class="dv">0</span>].astype(<span class="bu">int</span>)]</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> w <span class="op">-</span> w.mean()</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">-</span>(w <span class="op">@</span> rows[ok, <span class="dv">3</span>]) <span class="op">/</span> (w <span class="op">@</span> w)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> monitors(rows, log):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Five numbers that need no truth: longest gap between stamps in</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="co">    frames, share of rejected looks in %, mean NIS of the others, their</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="co">    correlation from frame to frame, apparent delay in ms."""</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    kept <span class="op">=</span> rows[:, <span class="dv">6</span>] <span class="op">&lt;</span> GATE</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    gap <span class="op">=</span> np.diff([frame[<span class="dv">0</span>] <span class="cf">for</span> frame <span class="kw">in</span> log]).<span class="bu">max</span>() <span class="op">/</span> DT</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    delay <span class="op">=</span> offset(rows, np.array([frame[<span class="dv">1</span>][<span class="dv">1</span>] <span class="cf">for</span> frame <span class="kw">in</span> log]))</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([gap, <span class="dv">100</span> <span class="op">*</span> np.mean(<span class="op">~</span>kept), rows[kept, <span class="dv">6</span>].mean(),</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>                     lag_correlation(rows), <span class="dv">1000</span> <span class="op">*</span> delay])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>pair innovations of the same landmark in consecutive frames. Pairs of different landmarks in one frame measure something else</li>
+<li>take out the mean rate. A constant error of all bearings, multiplied by a constant rate, looks like a delay</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section id="step-4-the-faults" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-the-faults">Step 4: the faults</h3>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> faulty(fault, seed):</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The truth, and a log with one fault in it."""</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    path, log <span class="op">=</span> record(seed, late<span class="op">=</span><span class="dv">5</span> <span class="cf">if</span> fault <span class="op">==</span> <span class="st">"50 ms late"</span> <span class="cf">else</span> <span class="dv">0</span>)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    rng <span class="op">=</span> np.random.default_rng(<span class="dv">1000</span> <span class="op">+</span> seed)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> fault <span class="op">==</span> <span class="st">"10 frames lost"</span>:</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>        k <span class="op">=</span> rng.integers(<span class="dv">100</span>, <span class="dv">290</span>)</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>        <span class="kw">del</span> log[k : k <span class="op">+</span> <span class="dv">10</span>]</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> fault <span class="op">==</span> <span class="st">"two labels swapped"</span>:</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>        k <span class="op">=</span> rng.integers(<span class="dv">100</span>, <span class="dv">290</span>)</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>        a <span class="op">=</span> log[k][<span class="dv">2</span>][<span class="dv">0</span>]</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>        b <span class="op">=</span> (a <span class="op">+</span> <span class="dv">1</span>) <span class="op">%</span> <span class="dv">8</span></span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> frame <span class="kw">in</span> log[k : k <span class="op">+</span> <span class="dv">10</span>]:</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>            ids <span class="op">=</span> frame[<span class="dv">2</span>]</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>            frame[<span class="dv">2</span>] <span class="op">=</span> np.where(ids <span class="op">==</span> a, b, np.where(ids <span class="op">==</span> b, a, ids))</span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> frame <span class="kw">in</span> log:</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> fault <span class="kw">in</span> (<span class="st">"ranges 5 </span><span class="sc">% lo</span><span class="st">ng"</span>, <span class="st">"all lengths 5 </span><span class="sc">% lo</span><span class="st">ng"</span>):</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>            frame[<span class="dv">3</span>][:, <span class="dv">0</span>] <span class="op">*=</span> <span class="fl">1.05</span></span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> fault <span class="op">==</span> <span class="st">"all lengths 5 </span><span class="sc">% lo</span><span class="st">ng"</span>:</span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>            frame[<span class="dv">1</span>][<span class="dv">0</span>] <span class="op">*=</span> <span class="fl">1.05</span></span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> fault <span class="op">==</span> <span class="st">"5 % wild ranges"</span>:</span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a>            wild <span class="op">=</span> rng.random(<span class="bu">len</span>(frame[<span class="dv">2</span>])) <span class="op">&lt;</span> <span class="fl">0.05</span></span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>            frame[<span class="dv">3</span>][wild, <span class="dv">0</span>] <span class="op">=</span> rng.uniform(<span class="fl">0.5</span>, <span class="dv">5</span>, wild.<span class="bu">sum</span>())</span>
+<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> path, log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<p>One of them can be judged before any run. If the odometry and the range sensor were calibrated with the same wrong ruler, all lengths are 5 % too long, and they agree with each other. The test says that with noise in the same units no innovation changes in any digit that matters:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_a_wrong_ruler_is_invisible():</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    log <span class="op">=</span> record(<span class="dv">1</span>)[<span class="dv">1</span>]</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    poses, rows <span class="op">=</span> slam(log)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    big <span class="op">=</span> [[t, u <span class="op">*</span> [<span class="fl">1.05</span>, <span class="dv">1</span>], i, z <span class="op">*</span> [<span class="fl">1.05</span>, <span class="dv">1</span>]] <span class="cf">for</span> t, u, i, z <span class="kw">in</span> log]</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    ruler <span class="op">=</span> np.array([<span class="fl">1.05</span>, <span class="dv">1</span>])</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    poses2, rows2 <span class="op">=</span> slam(big, SENSOR <span class="op">*</span> ruler, ODOMETRY <span class="op">*</span> ruler)</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(rows2[:, <span class="dv">4</span>:], rows[:, <span class="dv">4</span>:], atol<span class="op">=</span><span class="fl">1e-8</span>)</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(poses2, poses <span class="op">*</span> [<span class="fl">1.05</span>, <span class="fl">1.05</span>, <span class="dv">1</span>], atol<span class="op">=</span><span class="fl">1e-9</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-5-break-it" class="level3">
+<h3 class="anchored" data-anchor-id="step-5-break-it">Step 5: break it</h3>
+<p>The limits come from twelve clean runs, mean and four standard deviations, before any fault is looked at. Write down your own table first: for each fault, which monitor moves, and how large the error of the pose is.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    clean <span class="op">=</span> []</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">100</span>, <span class="dv">112</span>):</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>        log <span class="op">=</span> record(seed)[<span class="dv">1</span>]</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>        clean.append(monitors(slam(log)[<span class="dv">1</span>], log))</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    mean, sd <span class="op">=</span> np.mean(clean, <span class="dv">0</span>), np.std(clean, <span class="dv">0</span>, ddof<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    sd[<span class="dv">0</span>] <span class="op">=</span> <span class="fl">0.1</span>  <span class="co"># clean stamps never vary, but a clock may jitter</span></span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"median of 4 runs; (n) = the monitor gave an alarm in n of them"</span>)</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    names <span class="op">=</span> [<span class="st">"gap"</span>, <span class="st">"rejected %"</span>, <span class="st">"NIS"</span>, <span class="st">"corr."</span>, <span class="st">"delay ms"</span>, <span class="st">"true error"</span>]</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="st">''</span><span class="sc">:20s}</span><span class="ss">"</span>, <span class="op">*</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:&gt;10s}</span><span class="ss">"</span> <span class="cf">for</span> name <span class="kw">in</span> names))</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> fault <span class="kw">in</span> FAULTS:</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>        values, errors <span class="op">=</span> [], []</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">4</span>):</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>            path, log <span class="op">=</span> faulty(fault, seed)</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>            poses, rows <span class="op">=</span> slam(log)</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>            values.append(monitors(rows, log))</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>            errors.append(error(poses, path, log))</span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>        alarms <span class="op">=</span> np.<span class="bu">sum</span>(np.<span class="bu">abs</span>(values <span class="op">-</span> mean) <span class="op">&gt;</span> <span class="dv">4</span> <span class="op">*</span> sd, <span class="dv">0</span>)</span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a>        cells <span class="op">=</span> [<span class="ss">f"</span><span class="sc">{</span>v<span class="sc">:6.2f}</span><span class="ss"> (</span><span class="sc">{</span>n<span class="sc">}</span><span class="ss">)"</span> <span class="cf">if</span> n <span class="cf">else</span> <span class="ss">f"</span><span class="sc">{</span>v<span class="sc">:6.2f}</span><span class="ss">    "</span></span>
+<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a>                 <span class="cf">for</span> v, n <span class="kw">in</span> <span class="bu">zip</span>(np.median(values, <span class="dv">0</span>), alarms)]</span>
+<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>fault<span class="sc">:20s}</span><span class="ss">"</span>, <span class="op">*</span>cells, <span class="ss">f"</span><span class="sc">{</span>np<span class="sc">.</span>median(errors)<span class="sc">:7.1f}</span><span class="ss"> cm"</span>)</span>
+<span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"repairs, median error of the same 4 runs: before, after"</span>)</span>
+<span id="cb25-23"><a href="#cb25-23" aria-hidden="true" tabindex="-1"></a>    pairs <span class="op">=</span> {<span class="st">"10 frames lost, relocated"</span>: [], <span class="st">"50 ms late, delay found"</span>: [],</span>
+<span id="cb25-24"><a href="#cb25-24" aria-hidden="true" tabindex="-1"></a>             <span class="st">"all lengths 5 </span><span class="sc">% lo</span><span class="st">ng, one known"</span>: []}</span>
+<span id="cb25-25"><a href="#cb25-25" aria-hidden="true" tabindex="-1"></a>    delays <span class="op">=</span> []</span>
+<span id="cb25-26"><a href="#cb25-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> seed <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">4</span>):</span>
+<span id="cb25-27"><a href="#cb25-27" aria-hidden="true" tabindex="-1"></a>        path, log <span class="op">=</span> faulty(<span class="st">"10 frames lost"</span>, seed)</span>
+<span id="cb25-28"><a href="#cb25-28" aria-hidden="true" tabindex="-1"></a>        pairs[<span class="st">"10 frames lost, relocated"</span>].append(</span>
+<span id="cb25-29"><a href="#cb25-29" aria-hidden="true" tabindex="-1"></a>            [error(slam(log, relocate<span class="op">=</span>r)[<span class="dv">0</span>], path, log) <span class="cf">for</span> r <span class="kw">in</span> (<span class="dv">0</span>, <span class="dv">1</span>)])</span>
+<span id="cb25-30"><a href="#cb25-30" aria-hidden="true" tabindex="-1"></a>        path, log <span class="op">=</span> faulty(<span class="st">"50 ms late"</span>, seed)</span>
+<span id="cb25-31"><a href="#cb25-31" aria-hidden="true" tabindex="-1"></a>        delays.append(find_delay(log))</span>
+<span id="cb25-32"><a href="#cb25-32" aria-hidden="true" tabindex="-1"></a>        both <span class="op">=</span> [slam(log, delay<span class="op">=</span>d)[<span class="dv">0</span>] <span class="cf">for</span> d <span class="kw">in</span> (<span class="dv">0</span>, delays[<span class="op">-</span><span class="dv">1</span>])]</span>
+<span id="cb25-33"><a href="#cb25-33" aria-hidden="true" tabindex="-1"></a>        pairs[<span class="st">"50 ms late, delay found"</span>].append(</span>
+<span id="cb25-34"><a href="#cb25-34" aria-hidden="true" tabindex="-1"></a>            [error(p, path, log) <span class="cf">for</span> p <span class="kw">in</span> both])</span>
+<span id="cb25-35"><a href="#cb25-35" aria-hidden="true" tabindex="-1"></a>        path, log <span class="op">=</span> faulty(<span class="st">"all lengths 5 </span><span class="sc">% lo</span><span class="st">ng"</span>, seed)</span>
+<span id="cb25-36"><a href="#cb25-36" aria-hidden="true" tabindex="-1"></a>        poses <span class="op">=</span> slam(log)[<span class="dv">0</span>]</span>
+<span id="cb25-37"><a href="#cb25-37" aria-hidden="true" tabindex="-1"></a>        <span class="co"># the distance from the start to frame 70, from a tape measure</span></span>
+<span id="cb25-38"><a href="#cb25-38" aria-hidden="true" tabindex="-1"></a>        true, ours <span class="op">=</span> (np.hypot(<span class="op">*</span>p[<span class="dv">70</span>, :<span class="dv">2</span>]) <span class="cf">for</span> p <span class="kw">in</span> (path, poses))</span>
+<span id="cb25-39"><a href="#cb25-39" aria-hidden="true" tabindex="-1"></a>        pairs[<span class="st">"all lengths 5 </span><span class="sc">% lo</span><span class="st">ng, one known"</span>].append(</span>
+<span id="cb25-40"><a href="#cb25-40" aria-hidden="true" tabindex="-1"></a>            [error(p, path, log) <span class="cf">for</span> p <span class="kw">in</span> (poses, poses <span class="op">*</span> true <span class="op">/</span> ours)])</span>
+<span id="cb25-41"><a href="#cb25-41" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, e <span class="kw">in</span> pairs.items():</span>
+<span id="cb25-42"><a href="#cb25-42" aria-hidden="true" tabindex="-1"></a>        before, after <span class="op">=</span> np.median(e, <span class="dv">0</span>)</span>
+<span id="cb25-43"><a href="#cb25-43" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">:32s}</span><span class="ss"> </span><span class="sc">{</span>before<span class="sc">:5.1f}</span><span class="ss"> </span><span class="sc">{</span>after<span class="sc">:5.1f}</span><span class="ss"> cm"</span>)</span>
+<span id="cb25-44"><a href="#cb25-44" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"delays found, ms:"</span>, <span class="op">*</span>(<span class="ss">f"</span><span class="sc">{</span><span class="dv">1000</span> <span class="op">*</span> d<span class="sc">:.0f}</span><span class="ss">"</span> <span class="cf">for</span> d <span class="kw">in</span> delays))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, test <span class="kw">in</span> <span class="bu">list</span>(<span class="bu">globals</span>().items()):</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> name.startswith(<span class="st">"test_"</span>):</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>            test()</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">"ok"</span>, name)</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>python scratch.py</strong></pre>
+</div>
+<pre class="text" data-filename="python scratch.py"><code>ok test_without_noise_the_truth_comes_out
+ok test_second_look_by_hand
+ok test_nis_of_clean_runs
+ok test_delay_by_hand
+ok test_correlation_of_a_known_series
+ok test_a_wrong_ruler_is_invisible
+ok test_align_by_hand
+median of 4 runs; (n) = the monitor gave an alarm in n of them
+                            gap rejected %        NIS      corr.   delay ms true error
+none                   1.00       0.16       2.00      -0.00      -0.45         3.0 cm
+50 ms late             1.00       0.11 (1)   2.28       0.14 (4)   3.22 (1)     7.3 cm
+ranges 5 % long        1.00       0.65 (2)   2.45 (4)   0.13 (4)  -0.04        17.1 cm
+10 frames lost        11.00 (4)  21.14 (4)   2.07       0.00       0.27        32.2 cm
+two labels swapped     1.00       1.54 (4)   2.01      -0.01      -0.40         3.0 cm
+5 % wild ranges        1.00       5.54 (4)   2.03       0.00      -0.51         3.1 cm
+all lengths 5 % long   1.00       0.19       2.10      -0.00      -0.45        21.7 cm
+repairs, median error of the same 4 runs: before, after
+10 frames lost, relocated         32.2   2.8 cm
+50 ms late, delay found            7.3   2.9 cm
+all lengths 5 % long, one known   21.7   2.9 cm
+delays found, ms: 52 37 46 41</code></pre>
+</div>
+<p>Read the last column against the others. Swapped labels and wild ranges give an alarm in every run and do no harm: the gate removes them, and the error stays at 3 cm. The wrong ruler gives 21.7 cm and no alarm. Its NIS of 2.10 is the noise that grew with the ruler, <span class="math inline">\(2 \cdot (1.05^2 + 1)/2\)</span>, and it is within the spread of clean runs. No threshold repairs this. It needs a measurement that does not depend on the ruler, such as one known distance.</p>
+<p>The lost second is the worst. The filter continued with the last turn rate, and in the six runs we looked at its heading was 4° to 16° off when the landmarks came back. In five of them every first look was beyond the gate, and in two the filter rejected everything from there to the end. A rejected look corrects nothing, so the next one is rejected too. The gate that protects against wild ranges here keeps out the truth. A SLAM needs a way back, which is relocalisation (<a href="../16-keyframe-slam/index.html#sec-sys-reloc-fail" class="quarto-xref"><span>Section 16.12.1</span></a>).</p>
+<p>The delay monitor reads 3 ms where 50 ms were injected, and gives one alarm in four. The heading of the filter follows the late bearings, and what is left in the innovations is small. With a gyro ten times better the same delay reads 19 ms. The correlation sees the delay in every run. It also sees the long ranges in every run, so it says that something in the model is wrong, and the NIS beside it has to say what.</p>
+</section>
+<section id="step-6-what-a-mature-system-does" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="step-6-what-a-mature-system-does">Step 6: what a mature system does</h3>
+<p>Four faults did harm. Three of them are repaired here, each in a different way, and the last lines of the output show the same data again.</p>
+<p>The lost second needs a second way to find the pose. A gap in the stamps means that the motion model is no longer valid, so <code>slam(relocate=True)</code> stops believing it. It waits until it sees two known landmarks, puts the robot where they fit, and starts again with a wide covariance. Until then it adds nothing to the map:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_align_by_hand():</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># from (1, 2), facing +y: 3 m ahead is (1, 5), 2 m to the left (-1, 2)</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    seen <span class="op">=</span> np.array([[<span class="dv">3</span>, <span class="dv">0</span>], [<span class="dv">2</span>, np.pi <span class="op">/</span> <span class="dv">2</span>]])</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    pose <span class="op">=</span> align(seen, np.array([[<span class="fl">1.0</span>, <span class="dv">5</span>], [<span class="op">-</span><span class="dv">1</span>, <span class="dv">2</span>]]))</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    np.testing.assert_allclose(pose, [<span class="dv">1</span>, <span class="dv">2</span>, np.pi <span class="op">/</span> <span class="dv">2</span>], atol<span class="op">=</span><span class="fl">1e-12</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The late stamps need one more unknown. Qin and Shen estimate the offset inside the optimiser <span class="citation" data-cites="qin2018td"><a href="../../references.html#ref-qin2018td" role="doc-biblioref">[165]</a>, pdf p.&nbsp;3</span>. We do it from outside: the filter gets a <code>delay</code>, the NIS is measured at 0, 40 and 80 ms, and a parabola through the three gives the minimum.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-qin2018td" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[165] </div><div class="csl-right-inline">T. Qin and S. Shen, <span>‘Online temporal calibration for monocular visual-inertial systems’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2018. Available: <a href="https://arxiv.org/abs/1808.00692">https://arxiv.org/abs/1808.00692</a></div>
+</div></div><p>The ruler needs one number from outside, here the distance between two places on the path. All positions are divided by the same factor.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Our version
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> align(seen, known):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The pose from which points seen at [range, bearing] lie at known:</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co">    the best turn and shift, with positions as complex numbers."""</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> known[:, <span class="dv">0</span>] <span class="op">+</span> <span class="ot">1j</span> <span class="op">*</span> known[:, <span class="dv">1</span>]</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> seen[:, <span class="dv">0</span>] <span class="op">*</span> np.exp(<span class="ot">1j</span> <span class="op">*</span> seen[:, <span class="dv">1</span>])</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    turn <span class="op">=</span> ((p <span class="op">-</span> p.mean()) <span class="op">*</span> (q <span class="op">-</span> q.mean()).conj()).<span class="bu">sum</span>()</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> p.mean() <span class="op">-</span> turn <span class="op">/</span> <span class="bu">abs</span>(turn) <span class="op">*</span> q.mean()</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([t.real, t.imag, np.angle(turn)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> find_delay(log):</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The delay with the smallest NIS: a parabola through three runs."""</span></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>    tried <span class="op">=</span> np.array([<span class="dv">0</span>, <span class="fl">0.04</span>, <span class="fl">0.08</span>])</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    nis <span class="op">=</span> [np.median(slam(log, delay<span class="op">=</span>d)[<span class="dv">1</span>][:, <span class="dv">6</span>]) <span class="cf">for</span> d <span class="kw">in</span> tried]</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    a, b, _ <span class="op">=</span> np.polyfit(tried, nis, <span class="dv">2</span>)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">-</span>b <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> a)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/34-failure-atlas/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31" data-filename="chapters/34-failure-atlas/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> error(poses, path, log):</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""RMS position error in cm."""</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>    k <span class="op">=</span> np.<span class="bu">round</span>([frame[<span class="dv">0</span>] <span class="op">/</span> DT <span class="cf">for</span> frame <span class="kw">in</span> log]).astype(<span class="bu">int</span>)</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> (poses <span class="op">-</span> path[k])[:, :<span class="dv">2</span>]</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="dv">100</span> <span class="op">*</span> np.sqrt((e<span class="op">**</span><span class="dv">2</span>).<span class="bu">sum</span>(<span class="dv">1</span>).mean())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<p>All three bring the error back to about 3 cm, the level of a clean run. What is left:</p>
+<ul>
+<li>relocalisation trusts the labels. Two swapped landmarks fit perfectly from a wrong pose, so we start it only after a gap, never after rejected looks alone. On sixteen more runs the error was 6 cm or less, where it had been up to 95 cm</li>
+<li>the delays found are 37 to 52 ms, for a true 50. Over twenty runs the mean is 46. The cause is that the filter uses the turn rate from before the stamp. With the rate after the stamp the mean is 50, but a filter that runs live does not have it yet</li>
+<li>the known distance repairs a common scale only. We tried it on the runs where only the ranges are too long, and 5 to 10 cm of error remained. That fault needs a range scale as an unknown, found like the delay. We did not build it</li>
+</ul>
+<p>In the order of cost: check the stamps first, estimate what can be estimated, and keep one measurement that shares nothing with the others.</p>
+</section>
+</section>
+<section id="sec-atlas-disagree" class="level2" data-number="34.12">
+<h2 data-number="34.12" class="anchored" data-anchor-id="sec-atlas-disagree"><span class="header-section-number">34.12</span> When your numbers disagree</h2>
 <p>The failures of this chapter were all predictions that met an estimator doing something the prediction left out. The method that found each cause can be reused.</p>
 <p>A signature is smaller than the physics says (P9, P1’s attenuation). The estimator has absorbed part of it into other states. The separating test is a regression of the residual on the injected quantity, per observation: a slope near 1 means the residual carries the fault, a slope near 0 means another state took it. For <span class="math inline">\(k_1\)</span> about a tenth reached the residual; regressing on the injected quantity minus its mean along each track then showed where the rest went (the landmarks).</p>
 <p>A test fires on clean data (P5, the clean V2_02 runs called intrinsics). The test’s distribution is not the one assumed. Compare the quantity the test sums (the drift between loop ends) with what its covariance predicts, on clean runs with ground truth; a ratio far from 1 names the broken assumption (here, independent one-step errors). If the clean level differs between sequences, the threshold must come from the same sequence or be normalised.</p>
 <p>A fault is invisible (A1, the bias step). Before concluding that the feature is wrong, measure what the clean runs do with that state over the same window. If the clean state moves as much as the fault would move it, no threshold on one run will work. Subtract the clean run of the same input, as A1r does: if the fault then shows, the estimator saw it and only the feature hid it; if it does not, the fault needs a different window or a different sensor.</p>
 <p>A diagnosis is confidently wrong (B1). Check whether the competing faults move the winning feature too. A rule that fires for several causes is a symptom, not a diagnosis, and its place in the order decides which cause it is blamed on.</p>
 </section>
-<section id="sec-atlas-stops" class="level2 page-columns page-full" data-number="34.12">
-<h2 data-number="34.12" class="anchored" data-anchor-id="sec-atlas-stops"><span class="header-section-number">34.12</span> Where this stops</h2>
+<section id="sec-atlas-stops" class="level2 page-columns page-full" data-number="34.13">
+<h2 data-number="34.13" class="anchored" data-anchor-id="sec-atlas-stops"><span class="header-section-number">34.13</span> Where this stops</h2>
 <p>The assumption that breaks first is that one run has one fault. Real failures stack: a time offset in a system that also drifts makes every loop look false, which is the B1 result in another form. The atlas also reads only outputs a deployed estimator logs; the bias step and the <span class="math inline">\(k_1\)</span> error raise the ATE and are the ones the outputs hide best, and finding them takes ground truth (chapter 32’s NEES) or a calibration target (chapter 07). Chapter 35 turns the same discipline on other people’s numbers, and chapter 36’s task 4 asks the reader to name the fault in three runs made with this module. The closest source read for this chapter, the Handbook’s chapter on outliers <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf pp.&nbsp;91 to 94</span>, explains why a wrong measurement bends a least-squares estimate and how to make the back end resist it; this chapter measures, on one estimator, which faults can be told apart from its outputs at all, and finds that one of the costly ones cannot.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[41] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
 </div></div></section>
-<section id="sec-atlas-exercises" class="level2" data-number="34.13">
-<h2 data-number="34.13" class="anchored" data-anchor-id="sec-atlas-exercises"><span class="header-section-number">34.13</span> Exercises</h2>
+<section id="sec-atlas-exercises" class="level2" data-number="34.14">
+<h2 data-number="34.14" class="anchored" data-anchor-id="sec-atlas-exercises"><span class="header-section-number">34.14</span> Exercises</h2>
 <ol type="1">
 <li>Predict <span class="math inline">\(\hat d\)</span> for a 40 ms offset on the training segments from the ratio P1 measured, then run <code>faults.inject(..., "time_offset", 0.040, seed)</code> on two of them. Does the attenuation stay constant?</li>
 <li>Replace the loop stage’s odometry noise by one fitted to the drift over 75 keyframes instead of one. Predict how many of the 20 true loops stay above the bound, then rerun the loop stage on the cached runs (it does not rerun the window).</li>
