@@ -199,14 +199,13 @@ draw, and nobody had asked how often its script is right on this flight. T4 aske
 
 : Practice runs named correctly on V1_02_medium, seeds the exam does not use. {#tbl-exam-t4}
 
-The script calls every missed time offset a moving object. An offset pushes many observations past 3 px, the share of such outliers
-is the moving object's rule, and that rule is asked first. The offset's own feature is weak here: it shows about a quarter of the injected offset
-on this flight, against about half on the flight chapter 34 trained on. The exam therefore leaves the time offset out. A task that its own reference
-solver fails four times in five measures luck.
+The time offset is missing from the exam for a reason that did not survive. When the task was drawn, the script had named the offset in only a fifth of its practice
+runs and called the rest a moving object. Those runs were made with a bug: the window lost one IMU sample period in every interval whose ends fall
+between samples (@sec-calib-between), and the drawn offsets did. With the bug fixed the script names the offset at the rate in @tbl-exam-t4. The
+other four faults do not move the stamps, and their rows are the same before and after. The exam was already drawn, so it keeps its four faults; the next one can
+include the offset.
 
-With the other four faults, one run each and three to name, the script passes {{< var ch36.t4_pilot_pct >}} % of exams and the best blind guess {{< var ch36.t4_guess_pct >}} %. A
-reader who can separate a time offset from a moving object on these outputs has gone further than the script; the answer lies in *when* the outliers
-appear, for three seconds or for the whole run.
+With the other four faults, one run each and three to name, the script passes {{< var ch36.t4_pilot_pct >}} % of exams and the best blind guess {{< var ch36.t4_guess_pct >}} %.
 
 Task 5's pilot is not blind (the grader wrote the key), and task 2's and 3's answers were computed before the
 tolerance file was written; the rules that set their tolerances had no free parameter left, but that is a statement

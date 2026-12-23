@@ -125,9 +125,8 @@ commit, so that the grader can run it again.
 
 `exam-data/task4/` holds the logged outputs of seven runs of chapter 34's instrumented window on 30 s segments of
 V1_02_medium: `clean_1` to `clean_3` have no fault, and `run_a` to `run_d` have one each. The four faults are a moving object, texture
-loss, a dropped stream and a false loop, each used once, in a secret order. Chapter 34's other three are left out: a rule written
-before the draw named the time offset in only {{< var ch36.t4_acc_time_offset >}} % of practice runs on this flight, and the outputs hide the focal-length
-error and the bias step (@tbl-atlas-summary). `slamkit.exam.load_run(path)` returns the dict
+loss, a dropped stream and a false loop, each used once, in a secret order. Chapter 34's other three are left out: its outputs
+hide the focal-length error and the bias step (@tbl-atlas-summary), and the time offset is kept for the next exam. `slamkit.exam.load_run(path)` returns the dict
 `slamkit.faults.signature` reads; ground truth and the configuration are not in the files. Hand in `task4.json`,
 `{"run_a": label, "run_b": label, "run_c": label, "run_d": label}` with labels as in `slamkit.faults.FAULTS`, and in `task4.md` the
 output that decided each one.

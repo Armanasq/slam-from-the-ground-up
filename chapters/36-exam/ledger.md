@@ -369,7 +369,7 @@ T4 result. Smoke PASS (gap 0.500 s for 0.458 s drawn; stamps earlier by 8.8987 m
   every row, task 4 with 3 of 4. Full `validate.py`: the three recorded failures (A1, A1r, A1r2) and no other; no key value appears in `results.json`.
 - Task 3: 0.93 of the bound was one run of older code (67.0 mm). Present code, ten starts from 0 to 2.7 s (`t3_spread.py`): 61.1 to 62.6 mm, all within
   72 mm. The window is deterministic, so this is the spread of the start only, not of front-end seeds or of another reader's module.
-- Open, not tested: the examiner page's suggestion that the duration of the outliers separates a time offset from a moving object.
+- Tested the same day and then removed: the examiner page's suggestion that the duration of the outliers separates a time offset from a moving object (below).
 
 ## 2026-12-23 A library bug behind T4's time offsets; the study is repeated (registered before the repeat)
 
@@ -382,3 +382,8 @@ T4 result. Smoke PASS (gap 0.500 s for 0.458 s drawn; stamps earlier by 8.8987 m
   to the draw (they do not shift stamps). Decided now: the exam as drawn keeps its four faults and T4 is judged on them. If the time offset is now named in at least half of
   its draws, the pages give design and not detectability as the reason it is left out.
 - The hint for a reader (outliers away from their peak, or the IMU chi^2, separate the two faults) was perfect on the first runs; it is measured again on the repeat.
+
+Repeat, result. As expected the other four faults are the same to the draw in both stages. The time offset is named in 24 of 24 draws in each stage (0.17 and 0.21 with the
+bug). T4 PASS unchanged: the pilot passes 92.8 % of exams, the best guess 5.1 %. The earlier statement that this flight hides a time offset from the pilot's
+script was wrong and is withdrawn; both pages are corrected and the draw stands. The sentence on separating offset and moving object by the
+duration of their outliers was removed with it, since the script needs no such help.
