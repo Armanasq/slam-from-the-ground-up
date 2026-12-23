@@ -119,6 +119,38 @@ def solve_graph(X, I, J, Z, sigma, weight=None, rounds=1):
     return X, w
 
 
+def solve_biased(X, I, J, Z, sigma, weight=None, rounds=1):
+    """solve_graph with one more unknown: the angle b that every odometry
+    edge (J = I + 1) turns too far. Returns poses, b and weights."""
+    odo = (J == I + 1) * 1.0
+    w = np.ones(len(I))
+
+    def fun(x):
+        # the measured turn is the true one plus b
+        r, A, B = blocks(x[0], I, J, Z)
+        r[:, 2] = wrap(r[:, 2] + x[1] * odo)
+        s = np.sqrt(w)[:, None] / sigma
+        poses = assemble(A * s[..., None], B * s[..., None], I, J, len(X))
+        column = np.zeros_like(r)
+        column[:, 2] = odo * s[:, 2]
+        column = sp.csr_matrix(column.reshape(-1, 1))
+        return (r * s).ravel(), sp.hstack([poses[:, 3:], column]).tocsr()
+
+    def plus(x, d):
+        Y = x[0].copy()
+        Y[1:] += d[:-1].reshape(-1, 3)
+        Y[:, 2] = wrap(Y[:, 2])
+        return Y, x[1] + d[-1]
+
+    x = X, 0.0
+    for _ in range(rounds):
+        if weight is not None:
+            w[:] = 1  # look at the residuals without the old weights
+            w[:] = weight(np.linalg.norm(fun(x)[0].reshape(-1, 3), axis=1))
+        x, _ = levenberg(fun, x, plus)
+    return *x, w
+
+
 def cauchy(u, c=2.8):
     return 1 / (1 + (u / c) ** 2)
 
@@ -194,6 +226,16 @@ def test_perfect_edges_give_the_truth():
     np.testing.assert_allclose(out[:, :2], X[:, :2], atol=1e-8)
 
 
+def test_bias_is_found():
+    X, I, J, _, sigma = loop()
+    Z = between(X[I], X[J])
+    Z[J == I + 1, 2] += 0.03
+    start = chain(Z[: len(X) - 1])
+    out, b, _ = solve_biased(start, I, J, Z, sigma)
+    np.testing.assert_allclose(b, 0.03, atol=1e-9)
+    np.testing.assert_allclose(out[:, :2], X[:, :2], atol=1e-7)
+
+
 def main():
     X, I, J, Z, sigma = loop()
 
@@ -220,6 +262,18 @@ def main():
     out, w = solve_graph(start, I, J, Z, sigma, cauchy, 20)
     print(f"the same, Cauchy        {error(out):.2f} m")
     print(f"weight of true closures {np.median(w[len(X) - 1 :]):.5f}")
+    # step 7: a wider noise for the heading, then the bias as an unknown
+    wide = np.tile(sigma, (len(I), 1))
+    wide[J == I + 1, 2] = np.hypot(sigma[2], np.radians(2))
+    out, _ = solve_graph(start, I, J, Z, wide, cauchy, 20)
+    print(f"wider odometry noise    {error(out):.2f} m")
+    out, b, _ = solve_biased(start, I, J, Z, sigma, cauchy, 20)
+    b = np.degrees(b)
+    print(f"bias estimated          {error(out):.2f} m, {b:.2f} deg")
+    Zf = np.r_[Z, np.zeros((1, 3))]
+    out, b, _ = solve_biased(start, If, Jf, Zf, sigma, cauchy, 20)
+    b = np.degrees(b)
+    print(f"  and one false closure {error(out):.2f} m, {b:.2f} deg")
 
 
 if __name__ == "__main__":

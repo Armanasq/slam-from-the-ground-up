@@ -1086,6 +1086,18 @@ def main():
     out, w = solve_graph(start, I, J, Z, sigma, cauchy, 20)
     print(f"the same, Cauchy        {error(out):.2f} m")
     print(f"weight of true closures {np.median(w[len(X) - 1 :]):.5f}")
+    # step 7: a wider noise for the heading, then the bias as an unknown
+    wide = np.tile(sigma, (len(I), 1))
+    wide[J == I + 1, 2] = np.hypot(sigma[2], np.radians(2))
+    out, _ = solve_graph(start, I, J, Z, wide, cauchy, 20)
+    print(f"wider odometry noise    {error(out):.2f} m")
+    out, b, _ = solve_biased(start, I, J, Z, sigma, cauchy, 20)
+    b = np.degrees(b)
+    print(f"bias estimated          {error(out):.2f} m, {b:.2f} deg")
+    Zf = np.r_[Z, np.zeros((1, 3))]
+    out, b, _ = solve_biased(start, If, Jf, Zf, sigma, cauchy, 20)
+    b = np.degrees(b)
+    print(f"  and one false closure {error(out):.2f} m, {b:.2f} deg")
 ```
 
 ```{.python filename="chapters/05-batch-estimation/scratch.py"}
@@ -1103,6 +1115,7 @@ ok test_curve_against_scipy
 ok test_edge_by_hand
 ok test_jacobian_of_edges
 ok test_perfect_edges_give_the_truth
+ok test_bias_is_found
 dead reckoning          1.52 m
 with loop closures      0.19 m
 one false closure       16.16 m
@@ -1111,6 +1124,9 @@ weight of the false one 0.00003, median 0.98
 biased odometry         1.35 m
 the same, Cauchy        14.22 m
 weight of true closures 0.00009
+wider odometry noise    1.34 m
+bias estimated          0.19 m, 2.00 deg
+  and one false closure 0.20 m, 2.00 deg
 ```
 
 One wrong edge among 132 does more harm than all the noise of dead reckoning. With Cauchy weights it ends with a weight near zero, and the map is
@@ -1120,7 +1136,72 @@ The last three lines show the opposite failure. Every loop closure is true, but 
 standard deviations, always in the same direction. Dead reckoning is then so far off that the true closures look like the outliers, the kernel switches them off, and
 the map is worse than with no kernel at all. A robust kernel does not know what is false. It believes the start and distrusts
 what disagrees. Print the weights, and look at which edges they removed, before you trust a robust result.
-@sec-robust-backends deals with both failures.
+
+### Step 7: what a mature system does
+
+For the false closure the kernel is the repair, as long as the start is good. The biased odometry needs something else. The kernel failed there because the model says that
+the odometry errors are independent and average out, and these all have the same sign.
+
+There are two ways to tell the solver. One is a wider noise: give the heading of the odometry a standard deviation of 2° instead of 0.6°. The other is to say what is really
+wrong, one unknown angle $b$ that is added to every measured turn. Predict what each does to the weights of the closures and to the map. Then write the second one. The Jacobian gets one
+more column, with a 1 in the heading row of each odometry edge. With perfect measurements the solver must return the bias that you put in:
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def test_bias_is_found():
+    X, I, J, _, sigma = loop()
+    Z = between(X[I], X[J])
+    Z[J == I + 1, 2] += 0.03
+    start = chain(Z[: len(X) - 1])
+    out, b, _ = solve_biased(start, I, J, Z, sigma)
+    np.testing.assert_allclose(b, 0.03, atol=1e-9)
+    np.testing.assert_allclose(out[:, :2], X[:, :2], atol=1e-7)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def solve_biased(X, I, J, Z, sigma, weight=None, rounds=1):
+    """solve_graph with one more unknown: the angle b that every odometry
+    edge (J = I + 1) turns too far. Returns poses, b and weights."""
+    odo = (J == I + 1) * 1.0
+    w = np.ones(len(I))
+
+    def fun(x):
+        # the measured turn is the true one plus b
+        r, A, B = blocks(x[0], I, J, Z)
+        r[:, 2] = wrap(r[:, 2] + x[1] * odo)
+        s = np.sqrt(w)[:, None] / sigma
+        poses = assemble(A * s[..., None], B * s[..., None], I, J, len(X))
+        column = np.zeros_like(r)
+        column[:, 2] = odo * s[:, 2]
+        column = sp.csr_matrix(column.reshape(-1, 1))
+        return (r * s).ravel(), sp.hstack([poses[:, 3:], column]).tocsr()
+
+    def plus(x, d):
+        Y = x[0].copy()
+        Y[1:] += d[:-1].reshape(-1, 3)
+        Y[:, 2] = wrap(Y[:, 2])
+        return Y, x[1] + d[-1]
+
+    x = X, 0.0
+    for _ in range(rounds):
+        if weight is not None:
+            w[:] = 1  # look at the residuals without the old weights
+            w[:] = weight(np.linalg.norm(fun(x)[0].reshape(-1, 3), axis=1))
+        x, _ = levenberg(fun, x, plus)
+    return *x, w
+```
+
+`levenberg` never looks inside `x`, so the state may be a pair, and `plus` is the only place that knows it.
+:::
+
+The wider noise saves the closures, their weights go back to nearly 1, and the map stays wrong: 1.34 m. Permission to be wrong is not the same as knowing in which direction. With the bias as an unknown the error is
+0.19 m, the same as without a bias, and one false closure on top changes little. We ran six seeds, and it was so in each.
+
+Three things remain. Without a true closure nothing separates the bias from a real turn. One constant $b$ does not describe a wheel that slips now and then. And if many false closures agree with each other, they can teach
+the solver a wrong bias. @sec-robust-backends goes on from there. The general lesson is to look at the sign of the residuals before you
+reach for a kernel: errors that share a sign are a missing unknown and not outliers.
 
 To solve for poses in three dimensions, replace `between`, `blocks` and `plus` with the SE(3) versions of this chapter. `levenberg` stays as it is.
 
