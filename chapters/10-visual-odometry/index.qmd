@@ -480,6 +480,409 @@ the start of each segment, for the course with a 1° gate (solid) and a 0.25° g
 monocular run (no loops). Each restart is a new segment with a new scale. Shaded: straight road (heading change under
 3° over 50 m).](figures/mono-scale.png){#fig-vo-mono-scale}
 
+## Write it yourself {#sec-vo-write}
+
+You now write an odometry from an empty file, `scratch.py`, for two cameras and for one. [Session 4](../../workshop/4-tracking.qmd) of the workshop writes the tracker with its
+matching. Here the matches are given, as landmark ids on a synthetic road, and the question is the one the workshop leaves open: where do the points of the map come from, and what does
+that do to the drift? Put each test in your file, watch it fail, write the function, and open ours only when yours passes or you are stuck.
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+"""Chapter 10 from scratch: visual odometry on a synthetic road, with two
+cameras and with one. Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+F, B = 718.856, 0.537  # KITTI 00: focal length (px), baseline (m)
+C = np.array([607.193, 185.216])  # principal point, half the image (px)
+NOISE = 0.5  # px, on every coordinate
+```
+
+### Step 1: one pose
+
+Write `project`, `hat`, and `linear(T, X, u)`, which returns residuals `(n, 2)` and derivatives `(n, 2, 6)`, @eq-pnp-jac. The numbers of @sec-vo-pnp-by-hand are the test. Then write
+`refine(T, X, u)`, @eq-vo-robust:
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def test_one_point_by_hand():
+    X, u = np.array([[4.703, -0.748, 10.505]]), np.array([[959.0, 131]])
+    r, J = linear(np.eye(4), X, u)
+    np.testing.assert_allclose(r, [[-30, 3]], atol=0.05)
+    want = [[68.43, 0, -30.64, 22.93, 862.92, 51.22],
+            [0, 68.43, 4.88, -722.51, -22.93, 321.81]]
+    # X is rounded to 1 mm, which moves an entry by up to 0.04
+    np.testing.assert_allclose(J[0], want, atol=0.04)
+```
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def turned():
+    """A pose away from the origin and turned, and 60 points it sees."""
+    T, rng = np.eye(4), np.random.default_rng(0)
+    T[:3, :3] = Rotation.from_rotvec([0.3, 2.0, -0.4]).as_matrix()
+    T[:3, 3] = [40, -3, 75]
+    p = rng.uniform([-6, -2, 5], [6, 2, 20], (60, 3))
+    return T, (p - T[:3, 3]) @ T[:3, :3]
+```
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def test_pose_from_a_poor_start():
+    T, X = turned()
+    u = project(T, X)[0]
+    start = T.copy()
+    start[:3, :3] = Rotation.from_rotvec([0, 0.05, 0.05]).as_matrix()
+    start[:3, :3] = T[:3, :3] @ start[:3, :3]
+    start[:3, 3] += [0.5, 0.2, -1]
+    np.testing.assert_allclose(refine(start, X, u)[0], T, atol=1e-8)
+    u[:6] += 80  # one match in ten is wrong
+    out = refine(start, X, u)[0]
+    assert np.linalg.norm(centres([out]) - centres([T])) < 0.05
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def project(T, X):
+    """Pixels (n, 2) and camera points (n, 3) of world points X, for the
+    world-to-camera pose T (4, 4)."""
+    p = X @ T[:3, :3].T + T[:3, 3]
+    return F * p[:, :2] / p[:, 2:] + C, p
+```
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def hat(v):
+    """(n, 3) vectors to (n, 3, 3) matrices with hat(v) w = v x w."""
+    x, y, z = v.T
+    o = np.zeros_like(x)
+    return np.stack([o, -z, y, z, o, -x, -y, x, o], -1).reshape(-1, 3, 3)
+```
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def linear(T, X, u):
+    """Residuals (n, 2) and their derivative (n, 2, 6) in the step d of
+    T Exp(d), d = (translation, rotation)."""
+    v, p = project(T, X)
+    J = np.zeros((len(X), 2, 3))
+    J[:, 0, 0] = J[:, 1, 1] = F / p[:, 2]
+    J[:, :, 2] = -(v - C) / p[:, 2:]
+    R = np.tile(T[:3, :3], (len(X), 1, 1))
+    return v - u, J @ np.concatenate([R, -R @ hat(X)], 2)
+```
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def refine(T, X, u, S=None, iters=20, k=2.0):
+    """Robust Gauss-Newton: a point more than k sigma off counts less.
+    S (n, 3): one sigma of each map point, along the ray that measured it.
+    Returns the pose and the covariance (6, 6) of d."""
+    for _ in range(iters):
+        r, J = linear(T, X, u)
+        A = np.concatenate([J, r[:, :, None]], 2) / NOISE  # J and r
+        if S is not None:  # moving the point or the camera: the same J
+            g = np.einsum("nki,ni->nk", A[:, :, :3], S)
+            q = np.sqrt(1 + (g**2).sum(1))
+            # A becomes (I + g g')^(-1/2) A, whitening both noises
+            along = np.einsum("nk,nkj->nj", g, A) / (q * (q + 1))[:, None]
+            A = A - g[:, :, None] * along[:, None]
+        w = 1 / np.maximum(1, np.linalg.norm(A[:, :, 6], axis=1) / k)
+        A = (A * np.sqrt(w)[:, None, None]).reshape(-1, 7)
+        H = A.T @ A
+        H, d = H[:6, :6], np.linalg.solve(H[:6, :6], -H[:6, 6])
+        step = np.eye(4)
+        step[:3, :3] = Rotation.from_rotvec(d[3:]).as_matrix()
+        step[:3, 3] = d[:3]  # equals Exp to first order, and d goes to 0
+        T = T @ step
+        if np.abs(d).max() < 1e-5:
+            break
+    return T, np.linalg.inv(H)
+```
+
+- `J` and the residual travel in one array of seven columns. Whatever scales one then scales the other, and $J^\top J$ and $J^\top r$ come out of one product
+- the step goes on the right, `T @ step`, because the derivative was taken there. On the left, this test diverges. Near the identity the
+  two sides are almost the same, so the test uses a pose far from it
+- leave `S` out for now. Step 5 needs it
+:::
+
+### Step 2: two ways to make a point
+
+`from_stereo` turns a left pixel and a right column into a world point, @eq-vo-stereo-depth. `from_two_views` intersects two rays, @eq-tri-linear, and also returns the
+angle between them:
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def test_two_rays_by_hand():
+    # cameras 2 m apart, a point 1 m ahead of their middle: 90 degrees
+    Ta, Tb = np.eye(4), np.eye(4)
+    Tb[0, 3] = -2
+    X = np.array([[1.0, 0, 1]])
+    ua, ub = project(Ta, X)[0], project(Tb, X)[0]
+    got, turn = from_two_views(Ta[None, :3], ua, Tb, ub)
+    np.testing.assert_allclose(got, X, atol=1e-12)
+    np.testing.assert_allclose(turn, 90)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def from_stereo(T, u, right):
+    """World points and depths from left pixels and right columns (n,)."""
+    z = F * B / (u[:, 0] - right)
+    p = np.c_[(u - C) / F * z[:, None], z]
+    return (p - T[:3, 3]) @ T[:3, :3], z
+```
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def from_two_views(Ta, ua, T, u):
+    """World points seen at ua from the poses Ta (n, 3, 4), one for each
+    point, and at u from the one pose T; and the angle between the rays."""
+    Tb = np.tile(T[:3], (len(u), 1, 1))
+    A = np.stack([(q[:, i, None] - C[i]) / F * P[:, 2] - P[:, i]
+                  for P, q in ((Ta, ua), (Tb, u)) for i in (0, 1)], 1)
+    X = np.linalg.svd(A)[2][:, -1]
+    X = X[:, :3] / X[:, 3:]
+    a, b = (X + np.einsum("nji,nj->ni", P[:, :, :3], P[:, :, 3])
+            for P in (Ta, Tb))
+    side = np.linalg.norm(np.cross(a, b), axis=1)
+    return X, np.degrees(np.arctan2(side, (a * b).sum(1)))
+```
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def centres(poses):
+    """Camera positions (k, 3) in the world."""
+    return np.array([-T[:3, :3].T @ T[:3, 3] for T in poses])
+```
+
+`(p - t) @ R` is $R^\top(p - t)$ for points stored as rows. Every point may have its own first pose, so `Ta` is a stack.
+:::
+
+### Step 3: the loop
+
+Each frame is placed against the map and then changes the map. The first version of the map is the simplest: throw it away and keep what this frame's stereo measured.
+The second is the one most people write next: a point that is in the map stays as it is. The third averages all measurements of a point,
+with the weights $1/\sigma_z^2 \propto 1/z^4$. For one camera there is no right image, so a point comes from its first view and the present one:
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def road(seed, length=100, far=40, near=3, noise=NOISE):
+    """A camera moves 1 m per frame along z. Returns the landmarks, and
+    per frame the ids, left pixels and right columns of what it sees."""
+    rng = np.random.default_rng(seed)
+    n = 4 * (length + far)
+    X = np.c_[rng.uniform(4, 15, n) * rng.choice([-1, 1], n),
+              rng.uniform(-6, 2, n), rng.uniform(0, length + far, n)]
+    frames = []
+    for k in range(length + 1):
+        T = np.eye(4)
+        T[2, 3] = -k
+        u, p = project(T, X)
+        ok = (p[:, 2] > near) & (p[:, 2] < far) & (np.abs(u - C) < C).all(1)
+        u, z = u[ok], p[ok, 2]
+        right = u[:, 0] - F * B / z + rng.normal(0, noise, len(z))
+        u = u + rng.normal(0, noise, u.shape)
+        frames.append((np.flatnonzero(ok), u, right))
+    return X, frames
+```
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def test_no_noise_no_drift():
+    X, frames = road(0, 60, noise=0)
+    for depth in ("fresh", "first", "mean", "filter", "mono"):
+        c = centres(odometry(frames, len(X), depth)[0])
+        want = np.arange(61)[:, None] * [0, 0, 1]
+        np.testing.assert_allclose(c, want, atol=1e-6)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def odometry(frames, n, depth="fresh", gate=0.0, weigh=False):
+    """Poses (frames, 4, 4) and the map M (n, 3). Every frame is placed
+    against M and then changes it. fresh: only what this frame measures.
+    first: each point keeps its first depth. mean: the weighted mean of
+    all its depths. filter: the same, corrected in pixels of disparity.
+    mono: no right image, each point from its first view and this one, if
+    the rays are more than `gate` degrees apart. weigh, for mono: tell the
+    pose solver how uncertain every point is."""
+    M, W, seen = np.full((n, 3), np.nan), np.zeros(n), np.zeros(n, bool)
+    Ta, ua = np.zeros((n, 3, 4)), np.zeros((n, 2))
+    S, T, poses = np.zeros((n, 3)), np.eye(4), []
+    for k, (ids, u, right) in enumerate(frames):
+        old = ~np.isnan(M[ids, 0])
+        if k == 1 and depth == "mono":
+            T = T.copy()
+            T[2, 3] = -1  # the first step is 1 m because we say so
+        elif k:
+            guess = T @ np.linalg.inv(poses[-2]) @ T if k > 1 else T
+            i = ids[old]
+            T, _ = refine(guess, M[i], u[old], S[i] if weigh else None)
+        poses.append(T)
+        here = -T[:3, :3].T @ T[:3, 3]
+        if depth == "mono":
+            i, v = ids[seen[ids]], u[seen[ids]]
+            if k:
+                X, turn = from_two_views(Ta[i], ua[i], T, v)
+                ok = (turn > gate) & (X @ T[2, :3] + T[2, 3] > 0)
+                M[i[ok]] = X[ok]
+                # depth over angle, times the noise of the angle
+                far = 2**0.5 * NOISE / F / np.radians(turn[ok])
+                S[i[ok]] = (X[ok] - here) * far[:, None]
+            i, v = ids[~seen[ids]], u[~seen[ids]]
+            Ta[i], ua[i], seen[i] = T[:3], v, True
+        else:
+            X, z = from_stereo(T, u, right)
+            if depth == "fresh":
+                M[:] = np.nan
+            elif depth == "first":
+                X[old] = M[ids[old]]
+            elif depth == "mean":  # sigma of a depth grows with z^2
+                w = 1 / z**4
+                X = np.nan_to_num(M[ids]) * W[ids, None] + X * w[:, None]
+                W[ids] += w
+                X = X / W[ids, None]
+            else:  # "filter": correct each depth in pixels of disparity
+                i, X0, z0 = ids[old], M[ids[old]], z.copy()
+                z0[old] = X0 @ T[2, :3] + T[2, 3]
+                w = 1 / z0**4
+                W[ids] += w
+                gain = (w / W[ids])[old]
+                miss = u[old, 0] - right[old] - F * B / z0[old]
+                step = -gain * miss * z0[old] ** 2 / F / B
+                X[old] = X0 + (X0 - here) / z0[old, None] * step[:, None]
+            M[ids] = X
+    return np.array(poses), M
+```
+
+`M` holds one row per landmark, `nan` where nothing is known, so "is it in the map" is one test on an array. The case `filter` belongs to step 5.
+:::
+
+### Step 4: watch it drift
+
+Before you trust any spread, check that the covariance from `refine` is the spread of many runs:
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def test_covariance_against_many_runs():
+    T, X = turned()
+    u, rng = project(T, X)[0], np.random.default_rng(1)
+    rays = 0.02 * (X - centres([T]) + [3, 1, 2])
+    # exact points, then 2 % of error in the depth from another camera
+    for S in (None, rays):
+        d = []
+        for _ in range(200):
+            Y = X if S is None else X + S * rng.normal(size=(60, 1))
+            v = u + rng.normal(0, NOISE, u.shape)
+            E, P = refine(T, Y, v, S, k=9)
+            E = np.linalg.inv(T) @ E
+            turn = Rotation.from_matrix(E[:3, :3]).as_rotvec()
+            d.append(np.r_[E[:3, 3], turn])
+        ratio = np.std(d, 0) / np.sqrt(np.diag(P))
+        np.testing.assert_allclose(ratio, 1, atol=0.15)
+```
+
+Then guess the order of the first three rows below.
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def main():
+    runs = [road(seed) for seed in range(10)]
+    print("position error (m) after        12     25     50    100 m")
+    for name, kw in (("fresh map every frame", {}),
+                     ("first depth kept", {"depth": "first"}),
+                     ("mean of all depths", {"depth": "mean"}),
+                     ("filtered in disparity", {"depth": "filter"})):
+        e = [centres(odometry(f, len(X), **kw)[0]) for X, f in runs]
+        e = np.array(e) - np.arange(101)[:, None] * [0, 0, 1]
+        e = np.sqrt((e**2).sum(2).mean(0))
+        print(f"{name:<25}", *(f"{e[k]:6.2f}" for k in (12, 25, 50, 100)))
+    rng = np.random.default_rng(0)
+    for near, far in ((5, 15), (60, 180)):
+        u, z = rng.uniform(0, 2 * C, (100, 2)), rng.uniform(near, far, 100)
+        X = np.c_[(u - C) / F * z[:, None], z]
+        s = np.sqrt(np.diag(refine(np.eye(4), X, u)[1]))
+        print(f"100 points at {near:2} to {far:3} m: sigma of the position "
+              f"{100 * s[:3].max():4.1f} cm, of the angles "
+              f"{np.degrees(s[3:].max()):.3f} deg")
+    print("one camera: estimated length of the 10 m after 30, 50 and 70 m,"
+          "\nmedian (least to most) of 10 runs")
+    for name, kw in (("every point", {}), ("rays over 1 deg", {"gate": 1}),
+                     ("points weighted", {"weigh": True})):
+        c = [centres(odometry(f[:81], len(X), "mono", **kw)[0])
+             for X, f in runs]
+        m = np.linalg.norm(np.diff(np.array(c)[:, ::10], axis=1), axis=2)
+        cells = (f"{np.median(m[:, i]):5.2f} ({m[:, i].min():.1f} to "
+                 f"{m[:, i].max():.1f})" for i in (3, 5, 7))
+        print(f"{name:<15}", *cells)
+```
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_one_point_by_hand
+ok test_pose_from_a_poor_start
+ok test_covariance_against_many_runs
+ok test_filter_equals_the_mean_disparity
+ok test_two_rays_by_hand
+ok test_no_noise_no_drift
+position error (m) after        12     25     50    100 m
+fresh map every frame       0.05   0.07   0.09   0.35
+first depth kept            0.21   0.55   0.98   2.12
+mean of all depths          0.07   0.16   0.35   0.73
+filtered in disparity       0.06   0.08   0.12   0.28
+100 points at  5 to  15 m: sigma of the position  0.2 cm, of the angles 0.012 deg
+100 points at 60 to 180 m: sigma of the position  2.5 cm, of the angles 0.013 deg
+one camera: estimated length of the 10 m after 30, 50 and 70 m,
+median (least to most) of 10 runs
+every point      9.96 (9.8 to 10.1)  9.61 (6.9 to 10.1)  4.74 (0.1 to 10.0)
+rays over 1 deg  9.95 (8.7 to 10.1)  8.45 (5.7 to 10.4)  2.71 (0.4 to 12.7)
+points weighted  9.96 (9.8 to 10.1)  9.71 (8.2 to 10.1)  7.08 (2.0 to 10.4)
+```
+
+The simplest map wins. Keeping the first depth is about six times worse after 100 m. A point enters the map at 40 m, where 0.7 px of disparity noise is
+2.9 m of depth. It stays wrong by that much when the camera is 10 m away from it, and there the error is worth many pixels.
+
+The average should have repaired this, and it is still twice as bad as no memory at all. We looked for the reason in the forward motion alone: over 40 roads the mean of all depths makes 100 m into
+99.3 m, and the fresh map into 99.9 m. So it is a bias. The weight $1/z^4$ uses the measured depth, and a depth that came out too short gets a larger weight.
+
+The two lines about far points show what they are good for. They fix the angles as well as near points do, and the position about ten times worse.
+
+With one camera the first step is 1 m by decree. The points seen in the first two frames carry that length for some 30 m. When they are out of view, the scale lives only in points made
+from estimated poses, and it goes: after 70 m the median run takes 10 m for less than 5. Requiring 1° between the rays makes it worse, as @eq-vo-gate-bias predicts.
+
+### Step 5: what a mature system does
+
+The stereo bias comes from averaging in the wrong unit. The noise is constant in pixels of disparity, not in metres. The mature form is a filter for each point: predict its disparity from the map, take the difference in pixels, and correct
+the depth, with the weight taken from the prediction. The test compares it with the depth of the mean disparity:
+
+```{.python filename="chapters/10-visual-odometry/scratch.py"}
+def test_filter_equals_the_mean_disparity():
+    # a camera that stands still sees 30 points 40 m away 100 times
+    rng = np.random.default_rng(2)
+    u = rng.uniform(0, 2 * C, (30, 2))
+    d = F * B / 40 + rng.normal(0, 2**0.5 * NOISE, (100, 30))
+    frames = [(np.arange(30), u, u[:, 0] - e) for e in d]
+    z = {k: odometry(frames, 30, k)[1][:, 2] for k in ("mean", "filter")}
+    want = F * B / d.mean(0)
+    np.testing.assert_allclose(z["filter"], want, rtol=0.01)
+    assert np.median(z["mean"] / want) < 0.99
+```
+
+The row "filtered in disparity" is the result. It is level with the fresh map up to 50 m and better at 100 m, 0.28 against 0.35 m. Ten runs do not settle such a
+difference, so we ran 80 other roads: 0.24 against 0.36 m.
+
+For one camera, the pose solver should know which points are poor. `S` holds one standard deviation of each point along its ray, and `refine` adds what that means in pixels to the noise of the
+residual. We expected slower drift, and got it: 7.1 m instead of 4.7 m in the median. It is no cure. The shortest of the ten runs is at 2 m, because nothing measures the scale.
+
+Both remedies still fix the past poses as they were first estimated. A mature system estimates the last poses and points together, which is the bundle adjustment of @sec-bundle-adjustment. The scale of a single camera
+comes back only with a loop closure (@sec-place) or an inertial sensor (@sec-visual-inertial).
+
 ## When your numbers disagree {#sec-vo-disagree}
 
 An odometry has more places to go wrong than any chapter before it, and most of them still produce a trajectory. The

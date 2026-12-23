@@ -709,7 +709,7 @@ neighbour leaves. Its landmarks stay inside their ellipses about as often as wit
 nearest neighbour puts more of them outside than the gated control in {{< var ch06.x2r2_up >}} runs, fewer in {{< var ch06.x2r2_dn >}}, and the two are equal in {{< var ch06.x2r2_eq >}}.
 The median and the mean of nearest neighbour are far apart, so this is not a small loss in every run: about half the runs come out as good
 as the control, and some lose a large part of the map. So the two faults ask for different repairs: a separate, looser threshold before a
-measurement may open a new landmark, and a better association for the wrong pairings. I have not tested the first. All of this is one world and one twin spacing.
+measurement may open a new landmark, and a better association for the wrong pairings. The lab does not test the first; @sec-slam2d-write tries it in eight runs of a smaller world. All of this is one world and one twin spacing.
 
 The batch estimator was given X1's corrupted data too. With one wrong measurement among about 1400 its map RMS error is
 {{< var ch06.x_bl2_rms >}} m, against {{< var ch06.x_bclean_rms >}} m clean and {{< var ch06.x_bcauchy_rms >}} m with
@@ -761,6 +761,469 @@ apart were never seen from one pose. A filter that stores the inverse and drops 
 
 ![Left: non-zero pattern of the batch normal matrix, poses first and landmarks last. Middle: the EKF's final
 covariance, normalised to correlations, on a log scale. Right: its inverse, normalised the same way.](figures/slam2d-graph.png){#fig-slam2d-graph}
+
+## Write it yourself {#sec-slam2d-write}
+
+You now write EKF-SLAM from an empty file, `scratch.py`, with numpy and without `slamkit`: the models, the filter, and the
+association that decides which landmark was seen. Put each test in your file, watch it fail, write the
+function, and open ours only when yours passes or you are stuck.
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+"""Chapter 06 from scratch: EKF-SLAM with its full covariance, and
+nearest neighbour association. Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+from scipy.stats import chi2
+
+R = np.diag([0.1, np.radians(1)]) ** 2  # range (m) and bearing (rad)
+GATE = chi2.ppf(0.99, 2)  # 9.21
+```
+
+### Step 1: three models with their derivatives
+
+Write `move(x, u)`, @eq-slam2d-motion, `observe(x, l)`, @eq-slam2d-obs, and `place(x, z)`, its inverse. A pose is `(3,)`, a landmark or a
+measurement `(2,)`. Return the value and the derivatives together. `observe` returns one `(2, 5)` matrix: the
+columns of the robot, then those of the landmark. The angle column needs the most care:
+when the robot turns left, the bearing of everything falls, so that entry is $-1$.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def wrap(a):
+    """An angle, or many, to [-pi, pi)."""
+    return (a + np.pi) % (2 * np.pi) - np.pi
+```
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def move(x, u):
+    """Pose x followed by odometry u, and its derivatives in x and u."""
+    c, s = np.cos(x[2]), np.sin(x[2])
+    dx, dy = c * u[0] - s * u[1], s * u[0] + c * u[1]
+    F = np.array([[1, 0, -dy], [0, 1, dx], [0, 0, 1]])
+    G = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    return np.array([x[0] + dx, x[1] + dy, wrap(x[2] + u[2])]), F, G
+```
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def observe(x, l):
+    """Range and bearing of landmark l from pose x, and the derivatives
+    in the five numbers (x, l)."""
+    dx, dy = l - x[:2]
+    q = dx**2 + dy**2
+    r = np.sqrt(q)
+    H = np.array([[-dx / r, -dy / r, 0, dx / r, dy / r],
+                  [dy / q, -dx / q, -1, -dy / q, dx / q]])
+    return np.array([r, wrap(np.arctan2(dy, dx) - x[2])]), H
+```
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def place(x, z):
+    """The landmark seen at z from x, and its derivatives in x and z."""
+    c, s = np.cos(x[2] + z[1]), np.sin(x[2] + z[1])
+    dx, dy = z[0] * c, z[0] * s
+    Gx = np.array([[1, 0, -dy], [0, 1, dx]])
+    return x[:2] + [dx, dy], Gx, np.array([[c, -dy], [s, dx]])
+```
+
+`-dy` and `dx` appear in the heading column of both `move` and `place`. Turning by a small
+angle moves a point at $(d_x, d_y)$ by that angle times $(-d_y, d_x)$.
+:::
+
+### Step 2: grow the state
+
+Write `predict(mu, P, u, Q)`, @eq-ekfslam-predict, and `add(mu, P, z)`, @eq-ekfslam-augment. The state has $3 + 2n$ numbers and
+grows with every new landmark. The first test is the example of @sec-ekfslam-hand. It needs `distance` from the next step, so for now
+stop it before the line with `z`:
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def test_landmark_by_hand():
+    mu, P = add(np.zeros(3), np.diag([0.01, 0.01, 0.0025]), np.r_[4.0, 0])
+    np.testing.assert_allclose(mu, [0, 0, 0, 4, 0])
+    np.testing.assert_allclose(np.diag(P)[3:], [0.02, 0.05487], atol=1e-5)
+    np.testing.assert_allclose(P[4, :3], [0, 0.01, 0.01])
+    z = np.array([4.1, 0.08])
+    assert abs(distance(mu, P, z, 0) - 11.005) < 1e-3
+    P[3:, :3] = P[:3, 3:] = 0  # forget what robot and landmark share
+    assert abs(distance(mu, P, z, 0) - 1.183) < 1e-3
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def predict(mu, P, u, Q):
+    """Only the robot moves: three rows and three columns of P change."""
+    mu, P = mu.copy(), P.copy()
+    mu[:3], F, G = move(mu[:3], u)
+    P[:3] = F @ P[:3]
+    P[:, :3] = P[:, :3] @ F.T
+    P[:3, :3] += G @ Q @ G.T
+    return mu, P
+```
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def add(mu, P, z):
+    """Append the landmark seen at z to the state."""
+    l, Gx, Gz = place(mu[:3], z)
+    row = Gx @ P[:3]
+    corner = row[:, :3] @ Gx.T + Gz @ R @ Gz.T
+    return np.r_[mu, l], np.block([[P, row.T], [row, corner]])
+```
+
+- `predict` multiplies three whole rows, then three whole columns. If you change only the $3 \times 3$ corner, the robot's
+  own covariance is still right after the first step, and the links to the map are wrong. In our world the matrix then stops
+  being a covariance: before the loop closes, a variance in it is negative
+- `row` in `add` is as wide as the state, not three wide, because a new landmark is correlated with every old one. With zeros
+  there, the worst of the eight runs of step 5 ends 16 m from the truth, even with known ids
+:::
+
+### Step 3: measure a known landmark again
+
+Write `innovation(mu, P, z, j)` for slot `j`: the difference from the predicted measurement, its covariance $S$, and $P H^\top$. Then `update`,
+@eq-ekfslam-update, and `distance`, @eq-assoc-gate. All three need the same numbers, so compute them once. Now the hand
+example passes in full, and so should this one:
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def test_landmark_behind():
+    # expected 0.005 rad short of +180 degrees, measured 0.005 past it
+    mu, P = np.r_[0, 0, 0, -4, 4 * np.tan(0.005)], np.eye(5) * 0.01
+    nu = innovation(mu, P, np.array([4, 0.005 - np.pi]), 0)[0]
+    np.testing.assert_allclose(nu, [0, 0.01], atol=1e-4)
+```
+
+When we removed that `wrap`, every number that `main()` prints stayed the same, because no landmark in
+this world is ever measured across ±180°. The bug would have waited for another route.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def innovation(mu, P, z, j, at=None):
+    """z minus what slot j predicts, its covariance S, and P H'.
+    at: take the derivatives at these (x, l), not at the estimate."""
+    c = np.r_[0:3, 3 + 2 * j, 4 + 2 * j]
+    zhat, H = observe(mu[:3], mu[c[3:]])
+    if at is not None:
+        H = observe(at[:3], at[3:])[1]
+    PH = P[:, c] @ H.T
+    nu = z - zhat
+    nu[1] = wrap(nu[1])
+    return nu, H @ PH[c] + R, PH
+```
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def update(mu, P, z, j, at=None):
+    """Measure slot j again. Every number in the state may move."""
+    nu, S, PH = innovation(mu, P, z, j, at)
+    K = np.linalg.solve(S, PH.T).T
+    mu = mu + K @ nu
+    mu[2] = wrap(mu[2])
+    P = P - K @ PH.T
+    return mu, (P + P.T) / 2
+```
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def distance(mu, P, z, j):
+    """Squared Mahalanobis distance of z from what slot j predicts."""
+    nu, S, _ = innovation(mu, P, z, j)
+    return nu @ np.linalg.solve(S, nu)
+```
+
+The argument `at` is for steps 5 and 6. `P[:, c]` picks the five columns that $H$ touches, so the product costs $O(n)$
+(@sec-ekfslam-cost).
+:::
+
+### Step 4: the loop, and one test for the whole covariance
+
+You need a world with a known truth, and a loop that decides for each measurement whether to update or to add:
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def world(seed, deg=0.4, noise=1.0, steps=75, n=20):
+    """A circle among n landmarks, 60 poses to the lap: true poses and
+    landmarks, odometry, its covariance, and per pose [(id, z), ...]."""
+    rng = np.random.default_rng(seed)
+    a = np.arange(n) * 2 * np.pi / n
+    far = 10 + rng.uniform(1.5, 4, n) * rng.choice([-1, 1], n)
+    L = np.c_[far * np.sin(a), 10 - far * np.cos(a)]
+    sigma = np.array([0.04, 0.02, np.radians(deg)])
+    step, X = np.array([1, 0, 2 * np.pi / 60]), [np.zeros(3)]
+    for _ in range(steps):
+        X.append(move(X[-1], step)[0])
+    U = step + noise * sigma * rng.normal(size=(steps, 3))
+    Z = []
+    for x in X:
+        z = np.array([observe(x, l)[0] for l in L])
+        near = np.flatnonzero(z[:, 0] < 5)
+        z += noise * rng.normal(size=z.shape) @ np.sqrt(R)
+        Z.append([(j, z[j]) for j in near])
+    return np.array(X), L, U, np.diag(sigma**2), Z
+```
+
+To test the whole of `P`, use the batch problem of @sec-slam2d-graph. Without noise the filter's estimate is always
+the truth, so its derivatives are taken at the truth. A linear filter and least squares then agree exactly: `P` must equal the block of
+$(J^\top J)^{-1}$ that belongs to the last pose and the landmarks. The test writes every residual of the run in one function
+and differentiates it numerically, so it uses none of your derivatives:
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def test_covariance_against_batch():
+    X, L, U, Q, Z = world(1, noise=0, steps=12)
+    history, slots = slam(U, Q, Z)
+    mu, P = history[-1]
+    ids = [s[0] for s in slots]
+    np.testing.assert_allclose(mu, np.r_[X[-1], L[ids].ravel()], atol=1e-9)
+
+    def residuals(v):
+        x, l = v[: X.size].reshape(-1, 3), v[X.size :].reshape(-1, 2)
+        out = [x[0] / 1e-3]
+        for k, u in enumerate(U):
+            back = np.r_[0, 0, -x[k, 2]]
+            d = move(back, x[k + 1] - x[k])[0] - back - u
+            out.append(np.r_[d[:2], wrap(d[2])] / np.sqrt(np.diag(Q)))
+        for k, seen in enumerate(Z):
+            for i, z in seen:
+                d = observe(x[k], l[ids.index(i)])[0] - z
+                out.append(np.r_[d[0], wrap(d[1])] / np.sqrt(np.diag(R)))
+        return np.concatenate(out)
+
+    v = np.r_[X.ravel(), L[ids].ravel()]
+    J = [(residuals(v + d) - residuals(v - d)) / 2e-5
+         for d in np.eye(len(v)) * 1e-5]
+    C = np.linalg.inv(np.array(J) @ np.array(J).T)
+    keep = np.r_[X.size - 3 : len(v)]  # last pose and all landmarks
+    np.testing.assert_allclose(P, C[np.ix_(keep, keep)], atol=1e-7)
+```
+
+Of seven bugs that we planted in the filter, it caught six: a missing cross block in `predict` or in `add`, odometry
+noise left in the robot's frame, a wrong sign, a landmark without sensor noise, and `place` without the range in its derivative. The seventh was the
+missing `wrap`.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def slam(U, Q, Z, pairing="known", new=GATE):
+    """known: trust the landmark ids. nearest: the nearest slot, if inside
+    the gate. joint: all measurements of a pose together. A new slot is
+    opened only beyond `new`. Returns the state after every pose, and the
+    ids that went into every slot."""
+    mu, P, slots, history = np.zeros(3), np.eye(3) * 1e-6, [], []
+    for k, seen in enumerate(Z):
+        if k:
+            mu, P = predict(mu, P, U[k - 1], Q)
+        pairs = (joint(mu, P, [z for _, z in seen])
+                 if pairing == "joint" else {})
+        for m, (i, z) in enumerate(seen):
+            if pairing == "known":
+                j = next((j for j, s in enumerate(slots) if i in s), -1)
+                d2 = np.inf if j < 0 else 0
+            else:
+                ds = [distance(mu, P, z, j) for j in range(len(slots))]
+                j, d2 = np.argmin(ds + [1e9]), min(ds + [1e9])
+                if m in pairs:
+                    j, d2 = pairs[m], 0
+                elif pairing == "joint":  # refused: new, or ignored
+                    d2 = max(d2, GATE)
+            if d2 < GATE:
+                mu, P = update(mu, P, z, j)
+                slots[j].append(i)
+            elif d2 > new:
+                mu, P = add(mu, P, z)
+                slots.append([i])
+        history.append((mu, P))
+    return history, slots
+```
+
+`slots` keeps the true ids that went into each slot. The filter reads it only for `known`. It is there to
+count mistakes afterwards.
+:::
+
+### Step 5: break it twice
+
+The first failure needs only one landmark and a robot that does not move, as in @sec-ekfslam-julier. `parked` runs the filter with the
+derivatives at the estimate or, through `at`, at another point. Before you run it, decide what 300 looks at one landmark can teach the robot about its heading:
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def parked(seed, where, n=300):
+    """A robot that never moves measures one landmark n times. where: take
+    the derivatives at the estimate, at the truth, or at the first
+    estimate for ever. Returns heading variance over prior, and NEES."""
+    rng = np.random.default_rng(seed)
+    P0 = np.diag([0.5, 0.5, np.radians(5)]) ** 2
+    x, l = rng.normal(size=3) @ np.sqrt(P0), np.array([30.0, 20.0])
+    zs = observe(x, l)[0] + rng.normal(size=(n, 2)) @ np.sqrt(R)
+    mu, P = add(np.zeros(3), P0, zs[0])
+    at = {"estimate": None, "truth": np.r_[x, l], "first": mu}[where]
+    if where == "truth":
+        Gx, Gz = place(x, observe(x, l)[0])[1:]
+        P[3:, :3], P[:3, 3:] = Gx @ P0, P0 @ Gx.T
+        P[3:, 3:] = Gx @ P0 @ Gx.T + Gz @ R @ Gz.T
+    for z in zs[1:]:
+        mu, P = update(mu, P, z, 0, at)
+    return P[2, 2] / P0[2, 2], wrap(mu[2] - x[2]) ** 2 / P[2, 2]
+```
+
+The second failure is association. `main()` runs a world with 40 landmarks and 2° of heading noise per step, with the true
+ids and with nearest neighbour behind one gate. The other rows of both tables belong to step 6:
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def main():
+    X, L, U, Q, Z = world(0)
+    history, slots = slam(U, Q, Z)
+    ids = [s[0] for s in slots]
+    c = 3 + 2 * ids.index(10)  # landmark 10, across the circle
+    d = 3 + 2 * ids.index(11)  # and its neighbour
+    k = next(k for k in range(30, 75) if dict(Z[k]).keys() & dict(Z[0]))
+    print(f"a landmark of pose 0 is seen again at pose {k}")
+    for i, when in ((k - 1, "before"), (k, "after ")):
+        mu, P = history[i]
+        off = np.linalg.norm(mu[c : c + 2] - L[10])
+        sigma = np.sqrt(P[c, c] + P[c + 1, c + 1])
+        both = P[c, d] / np.sqrt(P[c, c] * P[d, d])
+        print(f"{when}: landmark 10 is {off:.2f} m off, sigma "
+              f"{sigma:.2f} m, correlation with 11 {both:.2f}")
+    print("parked robot, 300 looks, 50 runs   sigma left   NEES (is 1)")
+    for where in ("estimate", "truth", "first"):
+        out = np.array([parked(s, where) for s in range(50)])
+        left, nees = np.sqrt(np.median(out[:, 0])), out[:, 1].mean()
+        print(f"derivatives at the {where:<8} {left:17.2f} {nees:12.1f}")
+    print("40 landmarks, 8 runs    duplicates  wrong pairs  worst error")
+    for name, known, new in (("known ids", "known", GATE),
+                             ("one gate", "nearest", GATE),
+                             ("new only beyond 20", "nearest", 20),
+                             ("the same, joint", "joint", 20)):
+        extra, wrong, off = 0, 0, []
+        for s in range(8):
+            X, L, U, Q, Z = world(s, deg=2, n=40)
+            history, slots = slam(U, Q, Z, known, new)
+            extra += len(slots) - len({i for seen in Z for i, _ in seen})
+            wrong += sum(i != s[0] for s in slots for i in s)
+            off.append(np.linalg.norm(history[-1][0][:2] - X[-1, :2]))
+        print(f"{name:<24} {extra:9} {wrong:12} {max(off):10.2f} m")
+```
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_landmark_by_hand
+ok test_landmark_behind
+ok test_joint_where_nearest_fails
+ok test_covariance_against_batch
+a landmark of pose 0 is seen again at pose 54
+before: landmark 10 is 0.92 m off, sigma 0.54 m, correlation with 11 0.96
+after : landmark 10 is 0.28 m off, sigma 0.36 m, correlation with 11 0.97
+parked robot, 300 looks, 50 runs   sigma left   NEES (is 1)
+derivatives at the estimate              0.38         19.2
+derivatives at the truth                 1.00          1.0
+derivatives at the first                 1.00          1.0
+40 landmarks, 8 runs    duplicates  wrong pairs  worst error
+known ids                        0            0       0.30 m
+one gate                        41           16       1.04 m
+new only beyond 20              11           16       1.07 m
+the same, joint                 11           16       0.91 m
+```
+
+The first lines show what the full covariance is for. Landmark 10 stands across the circle and is not in view when the loop closes, yet
+one pose moves it from 0.92 m off to 0.28 m. The correlation did that.
+
+The parked robot should learn nothing about its heading, and with derivatives at the truth it does not. With derivatives at the
+estimate the filter believes that its heading σ fell to 0.38 of the prior, and the mean NEES of 19.2, where 1 is right, says that the
+belief is false. The point of linearisation moves between looks, and each move adds a little
+information that nobody measured.
+
+In the last table, one gate makes 41 duplicates and 16 wrong pairs. All 16 wrong pairs are
+in one of the eight runs, and it is the run that ends 1 m off. Six of the other seven have duplicates but no wrong pair, and end within 0.26 m.
+
+### Step 6: what a mature system does
+
+For the false information, the cure is not a better estimate but a fixed one. Keep the derivatives at the first estimate for ever, `at = mu` right after `add`,
+and the point of linearisation cannot move. We expected the row `first` to equal the row `truth`, and it does. The first estimate is wrong, but
+it is wrong in the same way at every look. A robot that moves needs one stored first estimate per landmark and per pose. @sec-consistency-write does it for a robot that moves.
+
+The duplicates come from one limit that answers two questions. Give "is this landmark $j$?" and "is this a new landmark?" separate limits, and
+ignore what falls between, as @sec-assoc-failure asks. The row `new only beyond 20` has 11 duplicates instead of 41, at the price of some unused measurements. It
+does not remove one wrong pair.
+
+For wrong pairs the textbook remedy is to test all measurements of a pose together (@eq-assoc-jc). We test three small scenes. Nearest neighbour gets the first one wrong:
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def test_joint_where_nearest_fails():
+    # posts on an arc of 5 m; the heading is known to 0.2 rad
+    P = np.diag(np.r_[1e-6, 1e-6, 0.04, np.full(6, 1e-6)])
+    posts = lambda b: 5 * np.c_[np.cos(b), np.sin(b)].ravel()
+    # three posts 0.2 rad apart, and a robot that is turned by 0.2 rad:
+    # each post appears where the next one should be
+    mu = np.r_[0, 0, 0, posts(np.array([0.2, 0, -0.2]))]
+    zs = np.array([[5, 0], [5, 0.2], [5, 0.4]])
+    near = [np.argmin([distance(mu, P, z, j) for j in range(3)])
+            for z in zs]
+    assert near == [1, 0, 0]
+    assert joint(mu, P, zs) == {0: 2, 1: 1, 2: 0}
+    # no turn of the robot moves one post left and another one right
+    mu = np.r_[0, 0, 0, posts(np.array([1.5, 0, -1.5]))]
+    assert len(joint(mu, P, np.array([[5, 1.8], [5, -1.8]]))) == 1
+    # one post cannot be measured twice in one scan
+    assert len(joint(mu, P, np.array([[5, 0], [5, 0.01]]))) == 1
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/06-slam-2d/scratch.py"}
+def joint(mu, P, zs):
+    """For all measurements of one pose: the largest set of pairs that is
+    likely as a whole. Returns {measurement: slot}."""
+    slots, best = range(len(mu) // 2 - 1), [{}, 0.0]
+    fits = [[(j, *innovation(mu, P, z, j)) for j in slots
+             if distance(mu, P, z, j) < GATE] for z in zs]
+
+    def search(i, pairs, nu, PH):
+        if len(pairs) + len(zs) - i < len(best[0]):
+            return  # cannot become the largest any more
+        if i == len(zs):
+            d2 = nu @ np.linalg.solve(spread(pairs, PH), nu) if pairs else 0
+            if len(pairs) > len(best[0]) or d2 < best[1]:
+                best[:] = pairs, d2
+            return
+        for j, n, _, ph in fits[i]:
+            if j not in pairs.values():
+                p, a, b = {**pairs, i: j}, np.r_[nu, n], np.c_[PH, ph]
+                d2 = a @ np.linalg.solve(spread(p, b), a)
+                if d2 < chi2.ppf(0.99, len(a)):
+                    search(i + 1, p, a, b)
+        search(i + 1, pairs, nu, PH)
+
+    def spread(pairs, PH):
+        """H P H' + R of all pairs together."""
+        rows = []
+        for j in pairs.values():
+            c = np.r_[0:3, 3 + 2 * j, 4 + 2 * j]
+            rows.append(observe(mu[:3], mu[c[3:]])[1] @ PH[c])
+        return np.concatenate(rows) + np.kron(np.eye(len(pairs)), R)
+
+    search(0, {}, np.zeros(0), np.zeros((len(mu), 0)))
+    return best[0]
+```
+
+`P[:, c]` of every pair is kept, so the joint covariance has the correlations between the predicted measurements. Without them the second scene keeps both pairs, and the test fails.
+:::
+
+It passes the test and does not repair the run: the last row still has 16 wrong pairs. In 48 worlds with the wider limit, nearest neighbour made
+225 wrong pairs in 12 of them, and joint compatibility 217 in 13. We blamed the filter's own $P$, and that was wrong. At the first
+wrong pair of all 13 runs the true pairs pass the joint test easily. In 12 of them the search found one pair more than the truth has: a landmark
+that is not in the map yet was given to an old one near the closing loop, and the largest set wins. The remedy that is left is to be able to take a pair back later: a graph that
+keeps the measurements, with the robust costs of @sec-robust-backends.
 
 ## When your numbers disagree {#sec-slam2d-disagree}
 

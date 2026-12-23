@@ -802,6 +802,490 @@ leaves the pose error about where it was; differences this small are below what 
 (chapter 08's trust test). The direction of the PnP translation is off by {{< var ch09.pnp_etd_1 >}}° against
 {{< var ch09.et_c_kitti_1 >}}° for the essential matrix on the same frame gap, and it has a scale.
 
+## Write it yourself {#sec-twoview-write}
+
+You now recover the motion between two cameras from an empty file, `scratch.py`: 300 matches go in, 90 of them wrong, and a rotation and a direction come out. The
+convention is the chapter's, $X_1 = R X_2 + t$. `cv2` only checks the eight-point solver. Put each test in your file, watch it fail, write the function, and open
+ours only when yours passes or you are stuck.
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+"""Chapter 09 from scratch: the relative pose of two cameras from
+matches, some of them wrong. Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import cv2  # only to check our answers
+import numpy as np
+from scipy.optimize import least_squares
+from scipy.spatial.transform import Rotation
+
+K = np.array([[500.0, 0, 320], [0, 500, 240], [0, 0, 1]])
+Ki = np.linalg.inv(K)
+T0 = np.array([0.6, 0.1, 0.3])  # camera 2 in the frame of camera 1
+```
+
+### Step 1: a residual in pixels
+
+Start with the judge, not with the solver. Write `hom`, `cross` and `distance(F, u1, u2)`: `(3, 3)` and two `(n, 2)` arrays in, `(n,)` pixels out. Two motions can be
+checked on paper. For a move to the side the epipolar lines are the image rows. For a move straight ahead they all run through the image centre:
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def test_lines_by_hand():
+    def F(t):
+        return Ki.T @ cross(t) @ Ki
+
+    # a move to the side, no turn: lines are image rows
+    u1, u2 = np.array([[100.0, 50]]), np.array([[80.0, 53]])
+    np.testing.assert_allclose(distance(F([1.0, 0, 0]), u1, u2), 3)
+    # a move ahead: lines run through the centre. u1 is 100 px from it,
+    # u2 200 px in a direction with sine 0.8 to that: 80 and 160 px
+    u1, u2 = K[:2, 2] + [[100.0, 0]], K[:2, 2] + [[120.0, 160]]
+    np.testing.assert_allclose(distance(F([0, 0, 1.0]), u1, u2), 160)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def hom(u):
+    """(n, 2) points to (n, 3) homogeneous ones."""
+    return np.c_[u, np.ones(len(u))]
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def cross(t):
+    """The matrix with cross(t) v = t x v."""
+    return np.array([[0, -t[2], t[1]], [t[2], 0, -t[0]], [-t[1], t[0], 0]])
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def distance(F, u1, u2):
+    """Pixels from point to epipolar line, the larger of both images."""
+    l1, l2 = hom(u2) @ F.T, hom(u1) @ F
+    e = np.abs((hom(u1) * l1).sum(1))
+    return e / np.minimum(np.linalg.norm(l1[:, :2], axis=1),
+                          np.linalg.norm(l2[:, :2], axis=1))
+```
+
+For points stored as rows, $F\tilde u_2$ is `hom(u2) @ F.T` and $F^\top \tilde u_1$ is `hom(u1) @ F`. The second case of the test has different distances
+in the two images, 80 and 160 px. With only the first case, taking the smaller one passes.
+:::
+
+### Step 2: eight points
+
+Write `spread`, @eq-hartley-T, `rows`, @eq-eight-row, and `eight_point`, @eq-eight-point. The world for the tests is `scene`. It can be a room or a flat wall, with or
+without noise and wrong matches:
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def scene(t=T0, n=300, wrong=0.3, noise=0.5, flat=False, seed=0):
+    """u1, u2, the true R, and which of the matches are right."""
+    rng = np.random.default_rng(seed)
+    R = Rotation.from_rotvec(np.radians([2, 8, -3])).as_matrix()
+    u1 = rng.uniform([40, 40], [600, 440], (n, 2))
+    z = rng.uniform(4, 12, n)
+    if flat:  # on a plane 1 / z is linear in the pixel
+        z = 8 / (1 + 0.001 * (u1[:, 0] - 320))
+    X1 = hom(u1) @ Ki.T * z[:, None]
+    p = (X1 - t) @ R @ K.T
+    u2 = p[:, :2] / p[:, 2:] + rng.normal(0, noise, (n, 2))
+    right = np.arange(n) >= wrong * n
+    u2[~right] = rng.uniform([0, 0], [640, 480], (n, 2))[~right]
+    return u1 + rng.normal(0, noise, (n, 2)), u2, R, right
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def test_eight_point_against_opencv():
+    # findFundamentalMat reads its points in single precision
+    u1, u2 = (u.astype(np.float32) for u in scene(wrong=0)[:2])
+    F = eight_point(u1.astype(float), u2.astype(float))
+    ref = cv2.findFundamentalMat(u2, u1, cv2.FM_8POINT)[0]
+    ref *= np.sign((F * ref).sum()) / np.linalg.norm(ref)
+    np.testing.assert_allclose(F, ref, atol=1e-9)
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def test_plane_leaves_three_directions():
+    for flat, rank in ((False, 8), (True, 6)):
+        u1, u2, _, _ = scene(wrong=0, noise=0, flat=flat)
+        a, b = ((hom(u) @ spread(u).T)[:, :2] for u in (u1, u2))
+        s = np.linalg.svd(rows(a, b), compute_uv=False)
+        assert (s > 1e-9 * s[0]).sum() == rank
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def spread(u):
+    """The matrix that moves the centre to 0, mean distance to sqrt 2."""
+    c = u.mean(0)
+    s = np.sqrt(2) / np.linalg.norm(u - c, axis=1).mean()
+    return np.array([[s, 0, -s * c[0]], [0, s, -s * c[1]], [0, 0, 1]])
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def rows(u1, u2):
+    """The (n, 9) matrix A with A f = 0 for hom(u1) F hom(u2) = 0."""
+    return (hom(u1)[:, :, None] * hom(u2)[:, None, :]).reshape(-1, 9)
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def eight_point(u1, u2, normalise=True):
+    """F (3, 3) of rank 2 from n >= 8 matches (n, 2)."""
+    T1, T2 = (spread(u1), spread(u2)) if normalise else (np.eye(3),) * 2
+    A = rows((hom(u1) @ T1.T)[:, :2], (hom(u2) @ T2.T)[:, :2])
+    U, s, Vt = np.linalg.svd(np.linalg.svd(A)[2][-1].reshape(3, 3))
+    F = T1.T @ (U * [s[0], s[1], 0]) @ Vt @ T2
+    return F / np.linalg.norm(F)
+```
+
+- the usual bug is $\tilde u_2$ on the left where the text has $\tilde u_1$. That gives $F^\top$, and nothing looks wrong until the pose comes out inverted
+- the test on the plane found a mistake in our data, not in our solver. Our first wall had a depth that grew linearly with the pixel. That is not a plane, because on a plane $1/z$ is
+  linear in the pixel, and the rank came out as 8. A test with a closed form checks the simulator too
+:::
+
+### Step 3: from $F$ to a pose
+
+Write `triangulate`, @eq-tri-linear, and `motion`, which forms $E$, takes it apart by @eq-e-decomp, and counts for each of the four candidates the points in front of both
+cameras. Without noise exactly one candidate gets all the points:
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def test_exact_matches_give_the_motion():
+    u1, u2, R0, _ = scene(wrong=0, noise=0)
+    for sign in (1, -1):  # F has no sign
+        R, t, front = motion(sign * eight_point(u1, u2), u1, u2)
+        assert max(errors(R, t, R0)) < 1e-9
+        assert sorted(front) == [0, 0, 0, 300]
+    x1, x2 = ((u - K[:2, 2]) / 500 for u in (u1, u2))
+    X = triangulate(R, t, x1, x2)
+    for x, v in ((x1, X), (x2, (X - t) @ R)):
+        np.testing.assert_allclose(v[:, :2] / v[:, 2:], x, atol=1e-9)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def triangulate(R, t, x1, x2):
+    """Points (n, 3) in camera 1 from rays (n, 2) in both cameras."""
+    P1, P2 = np.eye(3, 4), np.c_[R.T, -R.T @ t]
+    A = np.stack([x[:, i, None] * P[2] - P[i]
+                  for x, P in ((x1, P1), (x2, P2)) for i in (0, 1)], 1)
+    X = np.linalg.svd(A)[2][:, -1]
+    return X[:, :3] / X[:, 3:]
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def motion(F, u1, u2):
+    """R and t of X1 = R X2 + t with |t| = 1, and for each of the four
+    candidates how many points it puts in front of both cameras."""
+    U, _, Vt = np.linalg.svd(K.T @ F @ K)
+    U, Vt = U * np.linalg.det(U), Vt * np.linalg.det(Vt)
+    turn = np.array([[0.0, -1, 0], [1, 0, 0], [0, 0, 1]])
+    x1, x2 = ((u - K[:2, 2]) / K[0, 0] for u in (u1, u2))
+    four, front = [], []
+    for R in (U @ turn @ Vt, U @ turn.T @ Vt):
+        for t in (U[:, 2], -U[:, 2]):
+            X = triangulate(R, t, x1, x2)
+            four.append((R, t))
+            ahead = (X[:, 2] > 0) & (((X - t) @ R)[:, 2] > 0)
+            front.append(int(ahead.sum()))
+    return *four[np.argmax(front)], front
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def angle(a, b):
+    """Degrees between unit vectors. arccos(a b) is blind below 1e-6."""
+    return np.degrees(2 * np.arcsin(np.linalg.norm(a - b, axis=-1) / 2))
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def errors(R, t, R0):
+    """Degrees from the true rotation and from the true direction."""
+    turn = np.linalg.norm(Rotation.from_matrix(R.T @ R0).as_rotvec())
+    return np.degrees(turn), angle(t, T0 / np.linalg.norm(T0))
+```
+
+- `F` and `-F` are the same answer, so the test tries both. Without the two determinants, one of the signs gives a reflection instead of a rotation
+- depth must be positive in both cameras. With only the first one checked, two candidates tie
+- `angle` avoids the arccosine. Near zero that function turns a rounding error of $10^{-16}$ into $10^{-6}$ degrees, and our exact test first failed for that reason
+:::
+
+### Step 4: wrong matches
+
+Write `draws`, @eq-ransac-k, `ransac`, and `refine`, which minimises the Sampson distance @eq-sampson over the five numbers that a motion really has:
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def test_draws_as_printed():
+    assert abs(draws(0.5, 4, 0.9) - 35.7) < 0.05  # Fischler and Bolles
+    assert draws(1 / 132, 8, 0.999) > 1e16
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def test_wrong_matches_and_a_poor_start():
+    u1, u2, R0, right = scene(noise=0)
+    F, ok, k = ransac(u1, u2, np.random.default_rng(0), thr=1e-3)
+    np.testing.assert_array_equal(ok, right)
+    assert k >= np.log(0.001) / np.log(1 - 0.7**8)
+    assert max(errors(*motion(F, u1[ok], u2[ok])[:2], R0)) < 1e-9
+    R, start = R0 @ R0, np.array([0.8, 0, 0.6])  # 8.8 degrees too far
+    out = refine(R, start, u1[ok], u2[ok])
+    assert max(errors(*out, R0)) < 1e-6 < max(errors(R, start, R0))
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def draws(w, s, p):
+    """Samples of s matches until one is clean with probability p, when a
+    share w of the matches is right."""
+    if w >= 1:
+        return 1.0
+    return np.log(1 - p) / np.log1p(-(w**s)) if w > 0 else np.inf
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def ransac(u1, u2, rng, thr=2.0, p=0.999, most=20000, fit=eight_point,
+           off=distance, size=8):
+    """F, or another model, its inliers (n,), and the number of samples."""
+    best, k, need = np.zeros(len(u1), bool), 0, most
+    while k < min(need, most):
+        k += 1
+        some = rng.choice(len(u1), size, replace=False)
+        ok = off(fit(u1[some], u2[some]), u1, u2) < thr
+        if ok.sum() > best.sum():
+            best, need = ok, draws(ok.mean(), size, p)
+    for _ in range(10):  # fit to all inliers until they stay the same
+        F, old = fit(u1[best], u2[best]), best
+        best = off(F, u1, u2) < thr
+        if (best == old).all():
+            break
+    return F, best, k
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def refine(R, t, u1, u2):
+    """Minimise the distances to the lines over the 5 numbers of (R, t)."""
+    side = np.linalg.svd(t[None])[2][1:]  # both perpendicular to t
+
+    def pose(d):
+        s = t + d[3:] @ side
+        turn = Rotation.from_rotvec(d[:3]).as_matrix()
+        return R @ turn, s / np.linalg.norm(s)
+
+    def r(d):
+        Rd, td = pose(d)
+        F = Ki.T @ cross(td) @ Rd @ Ki
+        l1, l2 = hom(u2) @ F.T, hom(u1) @ F
+        size = np.sqrt((l1[:, :2] ** 2).sum(1) + (l2[:, :2] ** 2).sum(1))
+        return (hom(u1) * l1).sum(1) / size
+
+    return pose(least_squares(r, np.zeros(5)).x)
+```
+
+- the number of draws is computed again whenever a better sample is found. It starts at the cap, because before the first
+  good sample nothing is known about the share of right matches
+- the formula counts samples without a wrong match, but noise makes some of those poor too. The loop at the end repairs that: it fits to all
+  inliers until they stay the same. With one fit only, the room of step 5 had a direction error of 2.3° instead of 1.0°
+- `fit`, `off` and `size` are for step 6
+- a direction has two degrees of freedom. `refine` adds a step in the plane across `t` and scales back to length one. With
+  three free numbers for `t`, the length would drift without changing any residual
+:::
+
+### Step 5: a wall, and a camera that only turns
+
+`main()` repeats the whole chain on four kinds of scene, ten times each. The last column is the median motion that is left when the
+rotation is undone. The lines with `decided` belong to step 6:
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def parallax(R, u1, u2):
+    """Median motion in pixels that is left when the turn is undone."""
+    return np.median(moved(K @ R @ Ki, u1, u2))
+```
+
+Which columns will look healthy for the wall? Which for the turn?
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def main():
+    u1, u2 = scene(wrong=0)[:2]
+    ab = [(hom(u) @ spread(u).T)[:, :2] for u in (u1, u2)]
+    s = [np.linalg.svd(rows(*u))[1] for u in ((u1, u2), ab)]
+    print("condition number in pixels {:.0e}, scaled {:.0e}".format(
+        *((x[0] / x[7]) ** 2 for x in s)))
+    print("10 scenes   inliers  in front   turn  direction  refined"
+          "  unscaled  parallax")
+    for name, kw in (("room", {}), ("flat wall", {"flat": True}),
+                     ("wall, clean", {"flat": True, "wrong": 0}),
+                     ("turn only", {"t": np.zeros(3)})):
+        out, told = [], []
+        for seed in range(10):
+            u1, u2, R0, _ = scene(seed=seed, **kw)
+            F, ok, _ = ransac(u1, u2, np.random.default_rng(seed))
+            a, b = u1[ok], u2[ok]
+            R, t, front = motion(F, a, b)
+            raw = motion(eight_point(a, b, normalise=False), a, b)
+            out.append((ok.sum(), max(front), *errors(R, t, R0),
+                        errors(*refine(R, t, a, b), R0)[1],
+                        errors(*raw[:2], R0)[1], parallax(R, a, b)))
+            word, *best = decide(u1, u2, np.random.default_rng(seed))
+            told.append(word if best[1] is None else
+                        f"{word} {errors(*best, R0)[1]:.1f}")
+        m = np.median(out, 0)
+        m[3:6] *= np.nan if name == "turn only" else 1  # no direction
+        print(f"{name:<11} {m[0]:7.0f} {m[1]:9.0f} {m[2]:6.2f} {m[3]:10.1f}"
+              f" {m[4]:8.1f} {m[5]:9.1f} {m[6]:6.1f} px")
+        print("    decided:", ", ".join(told[:5]))
+    t = []
+    for F, ok, _ in (ransac(u1, u2, np.random.default_rng(k))
+                     for k in range(20)):
+        t.append(motion(F, u1[ok], u2[ok])[1])
+    apart = np.median(angle(np.array(t[:10]), np.array(t[10:])))
+    print(f"turn only, same matches, 10 pairs of RANSAC seeds: directions "
+          f"{apart:.0f} degrees apart")
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_lines_by_hand
+ok test_eight_point_against_opencv
+ok test_exact_matches_give_the_motion
+ok test_wrong_matches_and_a_poor_start
+ok test_draws_as_printed
+ok test_plane_leaves_three_directions
+ok test_wall_by_hand
+condition number in pixels 1e+11, scaled 1e+03
+10 scenes   inliers  in front   turn  direction  refined  unscaled  parallax
+room            210       209   0.11        1.0      0.4       4.5   41.2 px
+    decided: room 0.2, room 0.5, room 1.9, room 0.4, room 0.4
+flat wall       210       208   1.71       48.0     42.1      61.4   30.3 px
+    decided: wall 1.3, wall 2.7, wall 1.9, wall 0.5, wall 0.6
+wall, clean     299       299   1.52       46.4      1.5      67.3   31.6 px
+    decided: wall 1.0, wall 1.6, wall 1.9, wall 1.4, wall 0.0
+turn only       212       128   0.05        nan      nan       nan    0.9 px
+    decided: turn, turn, turn, turn, turn
+turn only, same matches, 10 pairs of RANSAC seeds: directions 77 degrees apart
+```
+
+In the room everything works. Refinement brings the direction from 1.0° to 0.4°, since it minimises pixels, and only over real motions. Without the
+scaling the same inliers give 4.5°.
+
+The wall is the dangerous row. There are 210 right matches and RANSAC returns 210 inliers, nearly all in front of both cameras, and the direction is wrong by almost
+50°. This is the family of solutions derived in @sec-five-point. The third row separates two questions. With only right matches the
+eight-point answer is as bad, yet refinement from that bad start ends at 1.5°, because five numbers cannot use the freedom that nine had. With wrong matches
+it stays at 42°. One to four of them pass RANSAC. In the room the right ones outvote them. On the wall the right ones do not care, so the
+wrong ones choose.
+
+For the camera that only turns, the rotation is the best of the table and the direction means nothing. On the same matches, two seeds of RANSAC disagree by 77° in the
+median. No inlier count shows it. The parallax does: 0.9 px, where the other rows have 30 px or more, and 0.9 px is about what 0.5 px of noise per axis in both images leaves by itself.
+
+### Step 6: what a mature system does
+
+It fits both models and lets the matches choose, then asks whether there is a translation to report. Write `homography`, the wall's
+model, and `from_plane`, @eq-h-pose. The wall of `scene` has a known normal and distance, so the test needs no other library:
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def test_wall_by_hand():
+    # scene's wall is n X = 8 in camera 1 with n = (0.5, 0, 1)
+    u1, u2, R0, _ = scene(wrong=0, noise=0, flat=True)
+    H = homography(u1, u2)
+    assert moved(H, u1, u2).max() < 1e-9
+    (R, t, n), = from_plane(-H, u1, u2)  # H has no sign either
+    n1 = np.array([0.5, 0, 1]) / np.sqrt(1.25)
+    d = 8 / np.sqrt(1.25) - n1 @ T0  # from camera 2 to the wall
+    np.testing.assert_allclose(np.c_[R, t, n], np.c_[R0, T0 / d, n1 @ R0],
+                               atol=1e-10)
+```
+
+Then `decide`. The homography wins when it has at least 45 % of the two inlier counts together, the share that ORB-SLAM asks of its scores [@murartal2015orbslam, pdf p. 7]. The limit of 2 px
+is the one of @sec-pure-rotation:
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def homography(u1, u2):
+    """H (3, 3) with hom(u1) ~ H hom(u2), from n >= 4 matches."""
+    T1, T2 = spread(u1), spread(u2)
+    a, b = hom(u1) @ T1.T, hom(u2) @ T2.T
+    o = np.zeros_like(b)
+    A = np.r_[np.c_[b, o, -a[:, :1] * b], np.c_[o, b, -a[:, 1:2] * b]]
+    H = np.linalg.svd(A)[2][-1].reshape(3, 3)
+    return np.linalg.inv(T1) @ H @ T2
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def moved(H, u1, u2):
+    """Pixels in image 1 from u1 to where H puts u2."""
+    v = hom(u2) @ H.T
+    return np.linalg.norm(u1 - v[:, :2] / v[:, 2:], axis=1)
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def from_plane(H, u1, u2):
+    """All (R, t / d, n) of H = R + t n' / d with a plane, normal n, that
+    every match sees in front of camera 2."""
+    x1, x2, G = hom(u1) @ Ki.T, hom(u2) @ Ki.T, Ki @ H @ K
+    G = G * np.sign((x1 * (x2 @ G.T)).sum())  # depths are positive
+    s, V = np.linalg.eigh(G.T @ G)  # smallest first
+    G, s = G / np.sqrt(s[1]), s / s[1]
+    found = []
+    for sign in (1, -1):
+        # v2 and w span a plane in which G keeps every length
+        w = np.sqrt(1 - s[0]) * V[:, 2] + sign * np.sqrt(s[2] - 1) * V[:, 0]
+        A = np.c_[V[:, 1], w / np.linalg.norm(w)]
+        A = np.c_[A, np.cross(*A.T)]
+        B = G @ A
+        R = np.c_[B[:, :2], np.cross(B[:, 0], B[:, 1])] @ A.T
+        for n in (A[:, 2], -A[:, 2]):
+            if (x2 @ n > 0).all():
+                found.append((R, (G - R) @ n, n))
+    return found
+```
+
+```{.python filename="chapters/09-two-view/scratch.py"}
+def decide(u1, u2, rng):
+    """The model that the matches support, and its R and t, or None."""
+    F, ok, _ = ransac(u1, u2, rng)
+    share = 0.45 / 0.55 * ok.mean()  # what a wall must explain at least
+    H, on, _ = ransac(u1, u2, rng, most=draws(share, 4, 0.999),
+                      fit=homography, off=moved, size=4)
+    wall = on.mean() >= share
+    a, b = (u[on if wall else ok] for u in (u1, u2))
+    G = Ki @ H @ K / np.cbrt(np.linalg.det(H))  # its nearest rotation
+    R = Rotation.from_matrix(G).as_matrix() if wall else motion(F, a, b)[0]
+    if parallax(R, a, b) < 2:
+        return "turn", None, None
+    poses = from_plane(H, a, b) if wall else [motion(F, a, b)]
+    if len(poses) != 1:
+        return "unclear", None, None
+    R, t, _ = poses[0]
+    R, t = refine(R, t / np.linalg.norm(t), a, b)
+    return "wall" if wall else "room", R, t
+```
+
+The homography needs few samples, because it only has to be found if it explains nearly as much as $F$ does.
+:::
+
+We expected the homography to repair the wall, since on a wall a wrong match must hit a point and not only a line, and it does. The direction error falls from 42° to about 1.3°, less than with right
+matches only and $F$. In 40 scenes of each kind the four answers were right every time, and the worst direction was 4.2° off.
+
+Our first version took the rotation for the parallax check from $E$ in every case. Two of 40 turning cameras then passed as a wall, because that rotation was itself poor. The rotation nearest to $H$
+repaired it.
+
+Two limits remain. When only one half of the wall is in view, both planes of @sec-h-by-hand explain all matches, and `decide` answers `unclear`, in 40 of 40 scenes. Only a third view
+can tell. And for a turn, the right answer is no translation: use the rotation, and wait for a frame that has moved.
+
 ## When your numbers disagree {#sec-two-view-disagree}
 
 Two-view code returns a pose for almost any input, and a wrong pose looks like a right one: a rotation, a unit
