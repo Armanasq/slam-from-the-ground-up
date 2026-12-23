@@ -1,6 +1,12 @@
 # What slamkit is for
 
-Status: pause and step 1 agreed by the owner, 2026-12-23; the rest is a proposal. It changes the aim of `2026-12-21-slamkit2-design.md` and keeps its phases 0 to 2.
+Status: pause and step 1 agreed by the owner, 2026-12-23; the rest is a proposal. `plan.md` proposes a different aim.
+
+Correction, 2026-12-23: the table "What exists" below missed [Calibrex](https://github.com/rsasaki0109/Calibrex). By its own
+description it already gives a verdict per axis on a declared calibration, with an "inconclusive" state and the error the
+data could have detected. The one-sentence difference claimed here does not hold for calibration.
+
+It changes the aim of `2026-12-21-slamkit2-design.md` and keeps its phases 0 to 2.
 
 ## The aim in one sentence
 
