@@ -105,9 +105,9 @@ at sweep fraction $s = 0.9$, and the reference is mid-sweep, $s_{\mathrm{ref}} =
 3. Adding the translation, $p^{\mathrm{ref}} = (10.27968, 5.07984, 0)$: the point moves 0.32 m forward and 8 cm
    sideways, and the sideways part comes from the turn alone
 
-The screw term that @eq-deskew-cv drops is at most $\tfrac12 |\phi \times \rho|$ times the square of the fraction,
-with $\phi \times \rho = (0, 0.016, 0)$: $\tfrac12 \times 0.016 \times 0.4^2 = 1.3$ mm, small against the 33 cm
-the point moved.
+@eq-deskew-cv treats the motion as a straight line at a steady turn, and the true path is an arc. With $f = 0.4$ the fraction
+of the frame, that costs $\tfrac12 |\phi \times \rho|\,|f^2 - f|$ to leading order (derived below). Here $\phi \times \rho = (0, 0.016, 0)$, so
+it is $\tfrac12 \times 0.016 \times 0.24 = 1.9$ mm, small against the 33 cm the point moved.
 
 ::: {.callout-tip appearance="simple"}
 ## Predict before you run
@@ -147,9 +147,11 @@ Two approximations hide in @eq-deskew-cv, and each can be sized before any run.
 
 The first is the translation. A body with constant twist $(\omega, v)$ moves along a screw, and after time $\tau$ its
 translation is $J_l(\omega\tau)\, v\tau = v\tau + \tfrac12 (\omega \times v)\tau^2 + O(\tau^3)$, with $J_l$ the left
-Jacobian of SO(3). @eq-deskew-cv keeps only $v\tau$, so it misplaces a point by at most
-$\tfrac12 |\omega \times v|\,\tau^2$. For a car turning at 8 m/s and 0.4 rad/s, with $|\tau| \le 0.05$ s
-from mid-sweep, that is 4 mm. `tests/test_lio.py` checks this bound on a synthetic sweep.
+Jacobian of SO(3). Keeping only $v\tau$, with the true velocity at the reference time, misplaces a point by at most
+$\tfrac12 |\omega \times v|\,\tau^2$. @eq-deskew-cv does not have that velocity. It uses $t_\Delta/\Delta t$, the mean over a whole frame, which by
+the same series is $v + \tfrac12(\omega \times v)\Delta t$. The error becomes $\tfrac12|\omega \times v|\,|\tau^2 - \tau\Delta t|$, largest at the start of
+the sweep, $\tau = -\Delta t/2$, where it is three times the first bound. For a car turning at 8 m/s and 0.4 rad/s that is
+12 mm instead of 4 mm. `tests/test_lio.py` checks both on a synthetic sweep.
 
 The second is the velocity itself: the twist of the last frame, not of this one. The error is the change of velocity
 over one frame. A car braking at 3 m/s² changes its speed by 0.3 m/s in 0.1 s, which misplaces the points at the ends
@@ -713,6 +715,490 @@ point residuals per scan, each given 5 cm and treated as independent, outweigh a
 (exercise 5). A real LIO lives or dies by that balance, and this lab cannot set it: the residuals are not
 independent, and nothing here says by how much.
 
+## Write it yourself {#sec-lidar3d-write}
+
+You now write a LiDAR odometry from an empty file, with numpy and scipy and without `slamkit`. It follows KISS-ICP more closely than
+the course code does: points are matched to points, with planes only as a repair at the end, the map is a hash of cubes, and the association threshold adapts.
+The sweeps are synthetic, so every pose is known. Put each test in your file first, and open our version when yours passes.
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+"""Chapter 26 from scratch: LiDAR odometry in the style of KISS-ICP, on
+sweeps of a synthetic street. Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+from scipy.spatial import cKDTree
+from scipy.spatial.transform import Rotation
+
+DT = 0.1  # one sweep, and one frame, in seconds
+RANGE = 30.0  # the sensor sees no farther, in metres
+```
+
+### Step 1: a world and a sensor that moves while it measures
+
+Write `cast(O, D, boxes)`: origins and directions `(n, 3)` in, distances `(n,)` out. A box is hit when the ray has entered all three pairs
+of faces before it leaves any.
+Then write `sweep`, in which each beam starts from the pose at its own time. Without that there
+is no skew to remove.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def exp(phi):
+    """Rotation vectors, (3,) or (n, 3), to rotation matrices."""
+    return Rotation.from_rotvec(phi).as_matrix()
+```
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def apply(T, P):
+    """The points P (n, 3) moved by the pose T (4, 4)."""
+    return P @ T[:3, :3].T + T[:3, 3]
+```
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def drive(turn, seconds=5, speed=lambda t: 8 * np.clip(t / 2, 0, 1)):
+    """A car that turns with turn(t) rad/s, at first from rest to 8 m/s
+    in 2 s. Returns a function from times (n,) to the sensor's poses."""
+    t = np.arange(-DT, seconds, 1e-3)
+    yaw = np.cumsum(turn(t)) * 1e-3
+    step = speed(t) * 1e-3 * np.array([np.cos(yaw), np.sin(yaw)])
+    x, y = np.cumsum(step, axis=1)
+
+    def pose(at):
+        a = np.interp(at, t, yaw)
+        p = np.c_[np.interp(at, t, x), np.interp(at, t, y), 0 * a + 1.8]
+        return exp(np.c_[0 * a, 0 * a, a]), p
+
+    return pose
+```
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def cast(O, D, boxes):
+    """Distance along the rays O + d D, both (n, 3), to the first of the
+    boxes (m, 2, 3), given by lowest and highest corner; inf if none."""
+    D = np.where(D == 0, 1e-12, D)[:, None]
+    a, b = ((boxes[:, i] - O[:, None]) / D for i in (0, 1))
+    enter, leave = np.minimum(a, b).max(2), np.maximum(a, b).min(2)
+    hit = (enter < leave) & (enter > 0)
+    return np.where(hit, enter, np.inf).min(1)
+```
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def sweep(pose, k, boxes, rng, noise=0.0, rings=False):
+    """Sweep k, centred on time k DT. Every point is in the frame of the
+    sensor at its own time. Returns points and sweep fractions. The beams
+    look up or down at random, or always at the same 16 angles."""
+    s = np.linspace(0, 1, 240, endpoint=False).repeat(16)
+    up = np.radians(rng.uniform(-15, 15, len(s)))
+    if rings:
+        up = np.tile(np.radians(np.linspace(-15, 15, 16)), 240)
+    az = 2 * np.pi * s
+    D = np.c_[np.cos(up) * np.cos(az), np.cos(up) * np.sin(az), np.sin(up)]
+    R, p = pose((k + s - 0.5) * DT)
+    d = cast(p, np.einsum("nij,nj->ni", R, D), boxes)
+    ok = d < RANGE
+    d = d[ok] + rng.normal(0, noise, ok.sum())
+    return D[ok] * d[:, None], s[ok]
+```
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def street():
+    """The ground and 40 buildings on both sides of the x axis."""
+    rng = np.random.default_rng(0)
+    c = np.c_[np.arange(40) // 2 * 12.0 - 20, np.tile([16, -16], 20)]
+    c = np.c_[c + rng.uniform(-3, 3, (40, 2)), np.zeros(40)]
+    h = rng.uniform([2, 2, 3], [5, 5, 12], (40, 3))
+    ground = [[[-500, -500, -1], [500, 500, 0]]]
+    return np.concatenate([ground, np.stack([c - h, c + h], 1)])
+```
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def tunnel():
+    """Ground, two walls and a roof, 1 km long and with no feature."""
+    lo = [[-500, -9, -1], [-500, -9, 0], [-500, 5, 0], [-500, -9, 6]]
+    hi = [[500, 9, 0], [500, -5, 9], [500, 9, 9], [500, 9, 9]]
+    return np.stack([lo, hi], 1).astype(float)
+```
+
+`pose` is a function of time and not an array of poses, because a sweep needs 3840 different ones. The beams point up or down at random. The option `rings`
+gives them the 16 fixed angles of a spinning sensor, and step 5 shows why we did not start with that.
+:::
+
+### Step 2: de-skew
+
+Write `deskew(P, s, motion)`, @eq-deskew-cv. The first test is the point of @sec-deskew-by-hand; its last lines belong to step 5. The second is a whole sweep in a steady
+turn, where the exact place of each point is known:
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def test_deskew_by_hand():
+    motion = np.eye(4)
+    motion[:3, :3], motion[0, 3] = exp([0, 0, 0.02]), 0.8
+    P = deskew(np.array([[10.0, 5, 0]]), np.array([0.9]), motion)
+    np.testing.assert_allclose(P, [[10.27968, 5.07984, 0]], atol=1e-5)
+    # as a surprise: 0.8 m, and 30 m times 0.02 rad
+    np.testing.assert_allclose(surprise(motion), 1.4, atol=1e-4)
+```
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def test_deskew_of_a_steady_turn():
+    pose = drive(lambda t: 0 * t + 1, 1, lambda t: 0 * t + 8)
+    P, s = sweep(pose, 5, street(), np.random.default_rng(0))
+    R, p = pose((5 + s - 0.5) * DT)
+    exact = np.einsum("nij,nj->ni", R, P) + p
+    T = truth(pose, 6)
+    motion = np.linalg.inv(T[4]) @ T[5]
+    R, p = pose(np.array([5 * DT]))
+    off = [np.linalg.norm(X @ R[0].T + p - exact, axis=1).max()
+           for X in (deskew(P, s, motion), P)]
+    # 1.5 |omega x v| tau^2, with 1 rad/s, 8 m/s and 0.05 s
+    assert off[0] < 0.031 and off[1] > 1
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def deskew(P, s, motion, s_ref=0.5):
+    """Points at sweep fractions s, moved to the sensor frame at s_ref, if
+    the sensor repeats the last frame's motion (4, 4)."""
+    a = (s - s_ref)[:, None]
+    phi = Rotation.from_matrix(motion[:3, :3]).as_rotvec()
+    return np.einsum("nij,nj->ni", exp(a * phi), P) + a * motion[:3, 3]
+```
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def truth(pose, n):
+    """The first n poses, seen from the first one."""
+    T = np.tile(np.eye(4), (n, 1, 1))
+    T[:, :3, :3], T[:, :3, 3] = pose(np.arange(n) * DT)
+    return np.linalg.inv(T[0]) @ T
+```
+
+Our first bound for the second test was $\tfrac12|\omega \times v|\tau^2$, 1 cm here, and a correct function failed it. That bound is for a
+velocity known at the reference time. $t_\Delta/\Delta t$ is a mean over a frame in which the car turned, so it points
+$\tfrac12\omega\Delta t$ to the side, and the error becomes $\tfrac12|\omega \times v|\,|\tau^2 - \tau\Delta t|$. With $\tau = -\Delta t/2$ that is three times as
+large, 3 cm. Without any correction some points are more than 1 m off.
+:::
+
+### Step 3: the map
+
+Write a class with `add(P)` and `nearest(X)`. A point belongs to the cube `floor(P)`, a dictionary finds the cube, and the
+nearest neighbour is searched in that cube and the 26 around it. The k-d tree of scipy is the referee, for all neighbours closer than one cube:
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def test_map_against_kdtree():
+    M, X = np.random.default_rng(0).uniform(-5, 5, (2, 3000, 3))
+    world = VoxelMap(most=50)
+    world.add(M)
+    d, Q = (a[:, 0] for a in world.nearest(X))
+    ref, j = cKDTree(M).query(X)
+    near = ref < 1  # one cube: farther neighbours may be missed
+    assert near.sum() > 2500
+    np.testing.assert_allclose(d[near], ref[near])
+    np.testing.assert_allclose(Q[near], M[j[near]])
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def thin(P, size):
+    """The first point in every cube of the given size."""
+    key = np.floor(P / size).astype(int)
+    return P[np.sort(np.unique(key, axis=0, return_index=True)[1])]
+```
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+class VoxelMap:
+    """At most `most` points per 1 m cube. A dict takes a cube to its row
+    in one big array. Row 0 stays empty: it answers for unknown cubes."""
+
+    def __init__(self, most=8, rows=30000):
+        self.most, self.row = most, {}
+        self.P = np.full((rows, most, 3), np.inf)
+        self.count = np.zeros(rows, int)
+
+    def key(self, P):
+        """One integer per cube, 21 bits for each axis."""
+        x, y, z = np.moveaxis(np.floor(P).astype(np.int64) + 2**20, -1, 0)
+        return (x << 42) | (y << 21) | z
+
+    def add(self, P):
+        for k, p in zip(self.key(P).tolist(), P):
+            r = self.row.setdefault(k, len(self.row) + 1)
+            if self.count[r] < self.most:
+                self.P[r, self.count[r]] = p
+                self.count[r] += 1
+
+    def nearest(self, X, k=1):
+        """Distances (n, k) and places (n, k, 3) of the k map points nearest
+        to each x, searched in the 27 cubes around it."""
+        g = np.stack(np.meshgrid(*[[-1, 0, 1]] * 3), -1).reshape(-1, 3)
+        cube = self.key(X[:, None] + g)
+        rows = [self.row.get(i, 0) for i in cube.ravel().tolist()]
+        C = self.P[np.reshape(rows, cube.shape)].reshape(len(X), -1, 3)
+        d = ((C - X[:, None]) ** 2).sum(2)
+        j, n = np.argpartition(d, k)[:, :k], np.arange(len(X))[:, None]
+        return np.sqrt(d[n, j]), C[n, j]
+```
+
+- searching only the point's own cube is the usual shortcut. It fails this test, because a neighbour 1 cm away can be in the next cube
+- the dictionary returns a row number and not the points, so one numpy index collects all candidates. Row 0 holds only
+  infinities, and a point in unknown space gets the distance `inf` without a special case
+- a full cube refuses new points, which keeps the oldest ones, as in @sec-scan-to-map
+:::
+
+### Step 4: one step, then the registration
+
+A pair has the residual $r = x - q$, three numbers. Its derivative is the identity for $\rho$ and $-[x - o]_\times$ for $\phi$. The weight is @eq-gm with
+$\kappa = \sigma$ and the update is @eq-update-about. Write `step`, then `register`:
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def test_step_finds_a_tiny_motion():
+    # 500 m from where the drive began, as in a real map
+    P = np.random.default_rng(0).normal(0, 10, (50, 3)) + [500, 0, 0]
+    o, phi, rho = P[0], np.array([1e-4, 2e-4, 3e-4]), np.array([1, 2, 3])
+    Q = (P - o) @ exp(phi).T + o + rho
+    xi, H = step(P, Q, np.ones(50), o)
+    np.testing.assert_allclose(xi, np.r_[rho, phi], atol=1e-5)
+    N = np.random.default_rng(1).normal(size=(50, 3))
+    N /= np.linalg.norm(N, axis=1)[:, None]
+    np.testing.assert_allclose(step(P, Q, np.ones(50), o, N)[0],
+                               np.r_[rho, phi], atol=1e-5)
+    # to points, the translation part of H is the same in every place
+    np.testing.assert_allclose(H[:3, :3], 50 * np.eye(3))
+```
+
+The argument `N`, the normals, belongs to step 6.
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def test_register_past_outliers():
+    g = np.arange(-10, 11, 2.0)
+    M = np.stack(np.meshgrid(g, g, g), -1).reshape(-1, 3)
+    W, guess, T = VoxelMap(), np.eye(4), np.eye(4)
+    W.add(M)
+    guess[:3, :3] = exp([0, 0, 2.0])
+    T[:3, :3] = exp([0.02, 0, 0]) @ guess[:3, :3]
+    T[:3, 3] = [0.1, -0.2, 0.1]
+    P = M.copy()
+    P[::10] += [0.6, 0, 0]  # 0.6 m off: weight 0.04 for sigma 0.3
+    P[5::10] += [0, 40, 0]  # nothing there: no pair
+    out = register(apply(np.linalg.inv(T), P), W, guess, 0.3, iters=30)[0]
+    np.testing.assert_allclose(out, T, atol=0.005)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def step(X, Q, w, o, N=None):
+    """Gauss-Newton step (rho, phi) that takes the points X to Q with the
+    weights w, turning about o. Returns it with H (6, 6). With normals N
+    (n, 3) only the distance along the normal counts."""
+    J = np.zeros((len(X), 3, 6))
+    J[:, :, :3] = np.eye(3)
+    # a column is e_k x (x - o): where a small turn about axis k moves x
+    J[:, :, 3:] = np.cross(np.eye(3), (X - o)[:, None]).swapaxes(1, 2)
+    r = X - Q
+    if N is not None:
+        J, r = np.einsum("nk,nkj->nj", N, J), (N * r).sum(1)
+    J, r = J.reshape(-1, 6), r.ravel()
+    W = w.repeat(len(r) // len(w))[:, None]
+    H = J.T @ (W * J)
+    return np.linalg.solve(H, -J.T @ (W[:, 0] * r)), H
+```
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def register(P, world, T, sigma, flat=False, iters=10):
+    """Scan P to the map from the guess T, to points or, with flat, to
+    planes. Pairs farther apart than 3 sigma are dropped, the rest get
+    Geman-McClure weights. Returns the pose and H."""
+    for _ in range(iters):
+        X, N = apply(T, P), None
+        if flat:
+            ok, Q, N = planes(world, X, sigma)
+            d = ((X[ok] - Q) * N).sum(1)
+        else:
+            d, Q = (a[:, 0] for a in world.nearest(X))
+            ok = d < 3 * sigma
+            d, Q = d[ok], Q[ok]
+        w = (sigma**2 / (sigma**2 + d**2)) ** 2
+        xi, H = step(X[ok], Q, w, T[:3, 3], N)
+        T = T.copy()
+        # from_matrix gives back a true rotation, so T stays on SO(3)
+        R = Rotation.from_matrix(exp(xi[3:]) @ T[:3, :3])
+        T[:3, :3] = R.as_matrix()
+        T[:3, 3] += xi[:3]
+        if np.abs(xi).max() < 1e-4:
+            break
+    return T, H
+```
+
+- we planted a lever arm measured from the world's origin, `X` for `X - o`. The first test fails at once, because its points are 500 m from the
+  origin. The drive of step 5 stays near the origin and gives almost the same result as before, so only the test would have told us
+- the second test starts from a heading of 2 rad. With a start at the identity, `R @ exp(phi)` in place of `exp(phi) @ R` also passes
+- the outliers with no map around them test the mask. Without it, `inf` enters the sums and becomes `nan`
+:::
+
+### Step 5: the odometry, and three ways to stand still
+
+The threshold follows the errors of the prediction. When the registration moves the guess by a pose error $E$, a point at range $r$ was predicted wrong by up to
+$|t_E| + 2r\sin(\theta_E/2)$. $\sigma$ is the root mean square of these errors, starting from a first guess of 2 m, and pairs
+beyond $3\sigma$ are dropped.
+
+The end of the first test of step 2 checks this by hand.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def surprise(E):
+    """How far a wrong prediction E (4, 4) can move a point at RANGE."""
+    a = Rotation.from_matrix(E[:3, :3]).magnitude()
+    return np.linalg.norm(E[:3, 3]) + 2 * RANGE * np.sin(a / 2)
+```
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def odometry(scans, correct=True, first=2.0, flat=False):
+    """Poses (n, 4, 4) of the sweeps, in the frame of the first. sigma
+    starts at first and follows the errors of the prediction. Returns
+    also how much of H, at worst, speaks for a direction of motion."""
+    world, motion, seen = VoxelMap(), np.eye(4), [first]
+    poses, weak = [np.eye(4)], []
+    for k, (P, s) in enumerate(scans):
+        P = thin(deskew(P, s, motion) if correct else P, 0.5)
+        if k:
+            guess = poses[-1] @ motion
+            sigma = np.sqrt(np.mean(np.square(seen)))
+            T, H = register(thin(P, 3.0), world, guess, sigma, flat)
+            e = surprise(np.linalg.inv(guess) @ T)
+            if e > 0.1:  # a good guess teaches nothing about bad ones
+                seen.append(e)
+            motion = np.linalg.inv(poses[-1]) @ T
+            poses.append(T)
+            lam = np.linalg.eigvalsh(H[:3, :3])
+            weak.append(lam[0] / lam.sum())
+        world.add(apply(poses[-1], P))
+    return np.array(poses), np.mean(weak)
+```
+
+Set `motion` from the registered poses, never from the guess: with the guess, the car would keep its first speed whatever the scans say.
+:::
+
+The car starts from rest, reaches 8 m/s after 2 s, and bends left and right with up to 1 rad/s. Before you run it, guess which row is worst: bends without de-skewing, a road
+that is straight, or a tunnel with smooth walls.
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def main():
+    def report(name, world, turn, rings=False, n=30, **options):
+        pose, rng = drive(turn), np.random.default_rng(0)
+        scans = [sweep(pose, k, world, rng, 0.02, rings) for k in range(n)]
+        G = truth(pose, n)
+        line = f"{name:20} {G[-1, 0, 3]:5.1f}"
+        for flat in (False, True):
+            E, weak = odometry(scans, flat=flat, **options)
+            d = np.linalg.norm((E - G)[:, :3, 3], axis=1)
+            line += f" | {E[-1, 0, 3]:5.1f} {np.sqrt((d**2).mean()):6.2f}"
+        print(f"{line} {weak:8.3f}")
+
+    def bends(t):
+        # left and right, up to 1 rad/s, and not turning while at rest
+        return np.clip(t / 2, 0, 1) * np.cos(2 * t)
+
+    print("metres forward, rms:  true |  to points   |  to planes  weakest")
+    report("bends", street(), bends)
+    report("bends, no de-skew", street(), bends, correct=False)
+    report("straight, sigma 2", street(), np.zeros_like)
+    report("straight, sigma 0.5", street(), np.zeros_like, first=0.5)
+    report("straight, 16 rings", street(), np.zeros_like, rings=True)
+    report("tunnel", tunnel(), np.zeros_like)
+```
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_deskew_by_hand
+ok test_deskew_of_a_steady_turn
+ok test_map_against_kdtree
+ok test_step_finds_a_tiny_motion
+ok test_planes_of_a_slope
+ok test_register_past_outliers
+metres forward, rms:  true |  to points   |  to planes  weakest
+bends                 13.5 |  13.6   0.13 |  13.5   0.06    0.176
+bends, no de-skew     13.5 |  14.0   0.27 |  13.7   0.18    0.166
+straight, sigma 2     15.2 |  15.0   0.20 |  15.2   0.03    0.179
+straight, sigma 0.5   15.2 |   0.0   7.34 |  15.2   0.02    0.182
+straight, 16 rings    15.2 |   0.1   7.15 |  15.2   0.24    0.199
+tunnel                15.2 |  -0.0   7.35 |  -0.0   7.40    0.075
+```
+
+Read the columns "to points" first; the others belong to step 6. Without de-skewing the bends cost twice the error. A turn of 1 rad/s displaces a point
+20 m away by up to 1 m, and the yaw rate changes from sweep to sweep, so the map cannot absorb it (@sec-wrong-direction).
+
+The last three rows are one failure. The car drives 15 m, and the odometry says it never left. In the tunnel nothing along the axis
+is visible. We moved a scan 0.8 m along the tunnel and asked for the nearest map points again: the median distance did not
+grow. The straight street has buildings, and there the failure is ours. With a first $\sigma$ of 0.5 m the motion of the first frames is lost
+among the distances to the nearest neighbours, and "no motion" becomes the next prediction. With 2 m the car got through on all four
+random seeds we tried, with 0.5 m on none. The fixed rings fail with 2 m too. Rings on a flat road have the same shape wherever the car
+is, so they match best where the car was.
+
+A small residual did not warn us, because the scans did fit. Print the distance travelled beside it.
+
+### Step 6: what a mature system does
+
+The cause on the street is the pair of points. The nearest map point is a sample of a surface and not the same point as before, and pulling towards samples is
+pulling towards standing still. The remedy is @eq-p2pl-w, which the course code uses: fit a plane to the five nearest points and count only the distance to it, so sliding along the road
+costs nothing.
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def test_planes_of_a_slope():
+    M = np.random.default_rng(0).uniform(0, 5, (4000, 3))
+    M[:, 2] = 0.5 * M[:, 0]
+    world = VoxelMap(most=50)
+    world.add(M)
+    ok, C, N = planes(world, M[::50] + [0, 0, 0.1], 0.2)
+    assert ok.mean() > 0.8 and np.abs(C[:, 2] - 0.5 * C[:, 0]).max() < 1e-9
+    n = np.array([-0.5, 0, 1]) / 1.25**0.5
+    np.testing.assert_allclose(np.abs(N @ n), 1)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/26-lidar-3d/scratch.py"}
+def planes(world, X, sigma):
+    """The plane through the five map points nearest to each x: which x
+    have one, its centre and its normal."""
+    d, C = world.nearest(X, 5)
+    ok = d.max(1) < 3 * sigma
+    m = C[ok].mean(1)
+    C = C[ok] - m[:, None]
+    lam, V = np.linalg.eigh(np.einsum("nki,nkj->nij", C, C))
+    flat = (lam[:, 0] < 0.1 * lam[:, 1]) & (lam[:, 1] > 0.05 * lam[:, 2])
+    ok[ok] = flat
+    return ok, m[flat], V[flat, :, 0]
+```
+:::
+
+Both street failures are repaired, and the ordinary rows improve as well. The rings are the hardest case. With three other seeds their rms was
+0.7 to 1.8 m, because the five nearest points often lie on one ring and give no plane. The cost is an eigenvalue problem for every point, and a scene without surfaces has no planes to offer.
+
+The tunnel is not repaired and cannot be, since the scans do not contain the answer. What planes add is a warning. The last column is the smallest eigenvalue of the translation part of
+$J^\top W J$, as a share of all three. For points that block is $\sum w_i$ times the identity in every scene, as the test of step 4 asserts, so the share is always one third and says
+nothing. For planes it is $\sum w_i n_i n_i^\top$, and it falls from about 0.18 on the street to 0.075 in the tunnel, and to 0.012 with another seed. A mature system looks at this number before it uses a pose. In a weak
+direction it takes the motion from another sensor, an IMU (@sec-lio) or the wheels, and otherwise it reports that it does not know.
+
 ## When your numbers disagree {#sec-lidar3d-disagree}
 
 Every failure of this chapter was found the same way: before changing the estimator, test what it is compared with,
@@ -758,7 +1244,7 @@ python chapters/26-lidar-3d/validate.py
 ```
 
 The tests check the closed-form eigenvector against LAPACK, the compiled registration against the numpy one, the
-voxel filter against brute force, the de-skew and its inverse, the de-skew bound $\tfrac12|\omega\times v|\tau^2$ on
+voxel filter against brute force, the de-skew and its inverse, the two de-skew errors of @sec-deskew-cv on
 a screw motion, the IMU propagation against chapter 18's strapdown step and finite differences, the iterated update
 against a linear Kalman filter and against point-to-plane Gauss-Newton, the measurement Jacobian by finite
 differences, LOAM's smoothness on a circle against a hand calculation, and that rotations stay orthonormal under
@@ -854,8 +1340,8 @@ the chapters on motion distortion and on accumulating a point cloud map in the m
 
 ## Exercises
 
-1. Before running: with $s_{\mathrm{ref}} = 0$ instead of 0.5, by what factor does the bound
-   $\tfrac12|\omega\times v|\tau^2$ grow, and what does it become for the turn used above? Then change `s_ref` in
+1. Before running: with $s_{\mathrm{ref}} = 0$ instead of 0.5, by what factor does the largest value of
+   $\tfrac12|\omega\times v|\,|\tau^2 - \tau\Delta t|$ change, and what does it become for the turn used above? Then change `s_ref` in
    the injected-skew run and see whether the translational error moves by more than the run-to-run spread you expect
 2. Predict the translational error of scan-to-scan odometry if the map kept the last five scans instead of one, using
    the two arguments of @sec-scan-to-map (density and anchoring) separately. The code supports `window=1` only, so

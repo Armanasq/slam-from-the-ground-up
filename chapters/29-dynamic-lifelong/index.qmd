@@ -553,6 +553,457 @@ embedded deformation graph with an as-rigid-as-possible regulariser; with a mono
 local template and rebuilds templates at keyframe rate with isometric NRSfM [@carlone2026handbook, pdf pp. 465–466].
 Neither fits on TUM; the course does not build them.
 
+## Write it yourself {#sec-dyn-write}
+
+The chapter uses three tests for things that move: one between two frames, one against a map, and one between two visits. You now write all three from an empty
+file. The robot lives in a flat room with round objects and has a scanner of 360 beams, so each test is a few lines, and the truth
+is known for every point.
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+"""Chapter 29 from scratch: find what moves while tracking, clean a map of
+it, and decide what changed between visits. Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+
+HALF = np.array([5.0, 4.0])  # half the size of the room, in metres
+BEAM = np.radians(np.arange(360.0))  # one beam per degree
+SIGMA = 0.01  # noise of a range or of a coordinate, in metres
+LIMIT = -2 * np.log(0.01)  # chi-square, 2 degrees of freedom, 1 percent
+```
+
+### Step 1: flag what does not follow the motion
+
+This is @eq-dyn-d2 for points with coordinates instead of pixels. Both measurements of a point have noise $\sigma$, so $\Sigma = 2\sigma^2 I$. Write
+`align(P, Q)`, the closed-form motion between two sets `(n, 2)`, then `residual`, then `track`: RANSAC with two points per try and a flag for every
+pair whose residual exceeds the 1 % limit.
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def test_align_without_noise():
+    P = np.random.default_rng(0).normal(size=(5, 2))
+    R, t = align(P, P @ rot(2.5).T + [1, -2])
+    np.testing.assert_allclose(R, rot(2.5), atol=1e-12)
+    np.testing.assert_allclose(t, [1, -2], atol=1e-12)
+```
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def test_track_finds_the_movers():
+    P, Q, mover, _, _ = pairs(0.3, 0.3, np.random.default_rng(0))
+    flag = track(P, Q, np.random.default_rng(0))[2]
+    assert flag[mover].all() and flag[~mover].mean() < 0.05
+```
+
+The next test asks more. For a point that moved by a step $s$, the squared residual follows a noncentral chi-square distribution, and scipy knows its tail. So the
+share of movers you catch can be predicted, and the share of false flags as well:
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def test_flags_against_chi_square():
+    from scipy.stats import ncx2
+
+    step, d2 = 0.05, []
+    for seed in range(300):
+        P, Q, mover, R, t = pairs(step, 0.5, np.random.default_rng(seed))
+        d2.append(residual(P, Q, R, t) > LIMIT)
+    d2 = np.array(d2)
+    power = ncx2.sf(LIMIT, 2, step**2 / (2 * SIGMA**2))
+    np.testing.assert_allclose(d2[:, mover].mean(), power, atol=0.01)
+    np.testing.assert_allclose(d2[:, ~mover].mean(), 0.01, atol=0.003)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def rot(a):
+    return np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+```
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def align(P, Q):
+    """The rotation and translation that take P (n, 2) to Q."""
+    p, q = P.mean(0), Q.mean(0)
+    H = (P - p).T @ (Q - q)
+    R = rot(np.arctan2(H[0, 1] - H[1, 0], H[0, 0] + H[1, 1]))
+    return R, q - R @ p
+```
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def residual(P, Q, R, t, sigma=SIGMA):
+    """Squared Mahalanobis distance of Q to where P should be. Both have
+    noise, so the variance is twice sigma squared."""
+    return ((Q - P @ R.T - t) ** 2).sum(1) / (2 * sigma**2)
+```
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def track(P, Q, rng, tries=100):
+    """The motion that most pairs agree with, and which pairs do not."""
+    best = np.zeros(len(P), bool)
+    for _ in range(tries):
+        i = rng.choice(len(P), 2, replace=False)
+        ok = residual(P, Q, *align(P[i], Q[i])) < LIMIT
+        if ok.sum() > best.sum():
+            best = ok
+    R, t = align(P[best], Q[best])
+    return R, t, residual(P, Q, R, t) > LIMIT
+```
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def pairs(step, share, rng, n=100):
+    """Points before and after the robot moved, both with noise. The first
+    share of them also moved by step, in metres. Returns the motion too."""
+    P = rng.uniform(-4, 4, (n, 2))
+    mover = np.arange(n) < share * n
+    R, t = rot(0.02), np.array([0.05, 0])
+    Q = (P + mover[:, None] * [step, 0]) @ R.T + t
+    noise = rng.normal(0, SIGMA, (2, n, 2))
+    return P + noise[0], Q + noise[1], mover, R, t
+```
+
+Forgetting that both points are noisy, $\sigma^2$ for $2\sigma^2$, is the usual bug. Nothing looks wrong: the movers are found, and with them far
+too many static points. The third test finds it, the second did not.
+:::
+
+### Step 2: a scanner
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def test_scan_by_hand():
+    rng = np.random.default_rng(0)
+    r, met = scan((1, 0, np.pi / 2), [(1, 3, 0.5)], rng, sigma=0)
+    # ahead the object, left and right the walls at x = -5 and x = 5
+    np.testing.assert_allclose(r[[0, 90, 180, 270]], [2.5, 6, 4, 4])
+    assert met[0] == 0 and met[90] == -1
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def scan(pose, discs, rng, sigma=SIGMA):
+    """Ranges (360,) from pose (x, y, heading) in the room with round
+    objects (m, 3) = (x, y, radius), and what each beam met: the number
+    of the object, or -1 for the walls."""
+    o, a = np.array(pose[:2]), pose[2] + BEAM
+    D = np.c_[np.cos(a), np.sin(a)]
+    safe = np.where(np.abs(D) < 1e-12, 1e-12, D)
+    r = [((np.sign(safe) * HALF - o) / safe).min(1)]
+    for x, y, radius in discs:
+        c = np.array([x, y]) - o
+        along = D @ c
+        half = radius**2 - (c @ c - along**2)
+        hit = (half > 0) & (along > 0)
+        r.append(np.where(hit, along - np.sqrt(np.maximum(half, 0)), 99))
+    r = np.array(r)
+    return r.min(0) + rng.normal(0, sigma, 360), r.argmin(0) - 1
+```
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def points(pose, r):
+    """The end points (360, 2) of a scan, in the world."""
+    a = pose[2] + BEAM
+    return np.array(pose[:2]) + r[:, None] * np.c_[np.cos(a), np.sin(a)]
+```
+
+Inside a convex room the nearest wall is the smallest of the distances along the two axes, so no loop over walls is needed. The second output,
+what each beam met, is the truth for the steps below. The tests of a real system never have it.
+:::
+
+### Step 3: what does a scan say about a place?
+
+Write `look(P, pose, r)`. For each map point find the beam that points at it and compare the range with the distance of the point. There are three
+answers, the rows of the table in @sec-dyn-lifelong: 1 the beam ended there, -1 it went through, 0 it ended before. Draw the test on
+paper; its robot looks along $+y$:
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def test_look_by_hand():
+    # the robot looks along +y and meets something 2 m away everywhere
+    P = np.array([[0, 2], [0, 1], [0, 3], [1.4, -1.4], [2.05, 0]])
+    seen = look(P, (0, 0, np.pi / 2), np.full(360, 2.0))
+    assert list(seen) == [1, -1, 0, 1, 1]
+    r = np.full(360, 2.0)
+    r[271] = 5  # an edge beside the beam that points along +x
+    assert list(look(P[4:], (0, 0, np.pi / 2), r)) == [1]
+    r[269:272] = 5  # now all three beams pass
+    assert list(look(P[4:], (0, 0, np.pi / 2), r)) == [-1]
+```
+
+Then `moved(k, ...)` lets all other scans vote about the points of scan `k`:
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def test_map_loses_the_walker():
+    poses, ranges, met = walk(1.0, np.random.default_rng(0))
+    gone = np.array([moved(k, poses, ranges) for k in range(40)])
+    assert gone[met == 3].mean() > 0.99 and not gone[met != 3].any()
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def look(P, pose, r, margin=0.1, around=1):
+    """What the scan r from pose says about the map points P (n, 2):
+    1 it met something there, -1 it saw through the place, 0 it saw
+    something nearer or cannot tell. Uses `around` beams to each side."""
+    d = P - np.array(pose[:2])
+    dist = np.linalg.norm(d, axis=1)
+    a = np.degrees(np.arctan2(d[:, 1], d[:, 0]) - pose[2])
+    i = np.round(a).astype(int)[:, None] + np.arange(-around, around + 1)
+    near, far = r[i % 360].min(1), r[i % 360].max(1)
+    met = (near - margin < dist) & (dist < far + margin)
+    return np.where(met, 1, np.where(near > dist, -1, 0))
+```
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def moved(k, poses, ranges, around=1):
+    """Which points of scan k do most of the other scans see through?"""
+    P = points(poses[k], ranges[k])
+    votes = [look(P, poses[j], ranges[j], around=around)
+             for j in range(len(poses)) if j != k]
+    return np.sum(votes, 0) < 0
+```
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def walk(speed, rng, n=40):
+    """A robot rolls through the room at 1 m/s and 10 scans per second
+    while a person walks across, or without a person if speed is None.
+    Returns poses, ranges and what was met; the person has number 3."""
+    poses = [(-2 + 0.1 * k, -1 + 0.02 * k, 0.01 * k) for k in range(n)]
+    still = [(3, 2, 0.3), (-3, -2, 0.3), (-2.5, 2.5, 0.4)]
+    out = []
+    for k, p in enumerate(poses):
+        who = [] if speed is None else [(0, -2 + speed * 0.1 * k, 0.25)]
+        out.append(scan(p, still + who, rng))
+    return poses, [r for r, _ in out], np.array([m for _, m in out])
+```
+
+- `look` reads three beams, not one. A map point next to the edge of an object lies almost between two beams, and one beam to the side can pass the
+  edge. "Seen through" therefore asks that all three pass. The option `around=0` is the version with one beam, and step 5 counts what it costs
+- the two easy bugs are a heading that is not subtracted and a bearing that is not wrapped. Both fail the first test, which
+  is why its robot does not look along $+x$
+:::
+
+### Step 4: remember between visits
+
+A map that is used for months needs a belief per object and not a yes or no. Before each visit the object may have been taken away, so the
+probability is multiplied by `stay`. Then Bayes' rule, with the chance `miss` of overlooking an object that is there and the chance `false` of seeing one that
+is not:
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def test_belief_by_hand():
+    # odds 9 to 1, times 0.8 / 0.05 for a hit, or 0.2 / 0.95 for a miss
+    np.testing.assert_allclose(believe(0.9, 1, stay=1), 144 / 145)
+    np.testing.assert_allclose(believe(0.9, -1, stay=1), 36 / 55)
+    np.testing.assert_allclose(believe(0.9, 0), 0.882)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def believe(p, seen, stay=0.98, miss=0.2, false=0.05):
+    """Update the probability that an object is still there. seen is what
+    look() says: 1, -1, or 0 for no evidence. Between two visits the
+    object stays with probability `stay`."""
+    p = p * stay
+    if seen == 0:
+        return p
+    yes, no = (1 - miss, false) if seen == 1 else (miss, 1 - false)
+    return p * yes / (p * yes + (1 - p) * no)
+```
+
+"No evidence" returns early, and it returns the decayed value. An object that nobody has looked at slowly becomes uncertain and never jumps. The factor `stay` also
+does the work of the clamp in @sec-maps-for-purpose: certainty cannot grow so large that the map stops learning.
+:::
+
+### Step 5: break it
+
+Predict three things. How fast must a person walk for the test between two frames, 1/30 s apart, to catch half of their points? What happens to the flags when 60 % of
+the points move? And how slowly can a person walk through a recording of 4 s before the map keeps them?
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def main():
+    from scipy.stats import ncx2
+
+    rng = np.random.default_rng(0)
+    print("tracking: movers flagged, static flagged, predicted")
+    for speed, share, gap in ((0.3, 0.2, 1), (1, 0.2, 1), (1, 0.6, 1),
+                              (0.3, 0.2, 10), (0.3, 0.6, 10)):
+        step, flags = speed * gap / 30, []
+        for _ in range(50):
+            P, Q, mover, _, _ = pairs(step, share, rng)
+            f = track(P, Q, rng)[2]
+            flags.append((f[mover].mean(), f[~mover].mean()))
+        a, b = np.mean(flags, 0)
+        c = ncx2.sf(LIMIT, 2, step**2 / (2 * SIGMA**2))
+        print(f"{speed} m/s, {share:.0%} move, {gap:2} frames apart: "
+              f"{a:4.0%} {b:4.0%} {c:4.0%}")
+
+    print("the same with 60%, from a predicted motion")
+    for speed, gap in ((0.3, 10), (0.45, 10), (0.6, 10)):
+        flags = []
+        for _ in range(50):
+            P, Q, mover, R, t = pairs(speed * gap / 30, 0.6, rng)
+            # the prediction is off by 0.2 degrees and 1 cm
+            R = rot(np.radians(0.2) * rng.normal()) @ R
+            f = track_near(P, Q, R, t + rng.normal(0, 0.01, 2))[2]
+            flags.append((f[mover].mean(), f[~mover].mean()))
+        a, b = np.mean(flags, 0)
+        print(f"{speed:4} m/s, {gap} frames apart: {a:4.0%} {b:4.0%}")
+
+    print("map: points on the person removed, other points removed")
+    for speed in (1, 0.2, 0.05, 0):
+        poses, ranges, met = walk(speed, rng)
+        gone = np.array([moved(k, poses, ranges) for k in range(40)])
+        one = np.array([moved(k, poses, ranges, 0) for k in range(40)])
+        print(f"{speed:4} m/s: {gone[met == 3].mean():4.0%} "
+              f"{(gone & (met != 3)).sum():3}   with one beam: "
+              f"{one[met == 3].mean():4.0%} {(one & (met != 3)).sum():3}")
+
+    # the person who stood has left when the robot comes again
+    poses, again, _ = walk(None, rng)
+    votes = [[look(points(p, r), q, a) for q, a in zip(poses, again)]
+             for p, r in zip(poses, ranges)]
+    gone = np.sum(votes, 1) < 0
+    print(f"standing person, scans of the next visit: "
+          f"{gone[met == 3].mean():.0%} {(gone & (met != 3)).sum()}")
+
+    # second visit: object 0 was taken away, a cupboard hides object 1
+    first = [(3, 0, 0.3), (0, 3, 0.3), (-3, 0, 0.3)]
+    second = [(0, 1.6, 0.5), (-3, 0, 0.3)]
+    r, met = scan((0, 0, 0), first, rng)
+    P = points((0, 0, 0), r)
+    r, _ = scan((0.2, -0.1, 0), second, rng)
+    seen = look(P, (0.2, -0.1, 0), r)
+    print("second visit: points met, seen through, hidden")
+    for m, name in enumerate(("taken away", "hidden", "still there")):
+        s = seen[met == m]
+        print(f"{name:12} {(s == 1).sum():3} {(s == -1).sum():3} "
+              f"{(s == 0).sum():3}")
+
+    # twelve visits: there for 4, hidden for 4, taken away for 4
+    p = q = 0.9
+    print("belief, with hidden as no evidence, or as a miss")
+    for visit, seen in enumerate(4 * [1] + 4 * [0] + 4 * [-1], 1):
+        p, q = believe(p, seen), believe(q, seen or -1)
+        if visit % 2 == 0:
+            print(f"visit {visit:2}, look() says {seen:2}: {p:.3f} {q:.3f}")
+```
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_scan_by_hand
+ok test_look_by_hand
+ok test_align_without_noise
+ok test_flags_against_chi_square
+ok test_track_finds_the_movers
+ok test_prediction_against_a_lost_vote
+ok test_map_loses_the_walker
+ok test_belief_by_hand
+tracking: movers flagged, static flagged, predicted
+0.3 m/s, 20% move,  1 frames apart:   1%   1%   2%
+1 m/s, 20% move,  1 frames apart:  19%   1%  31%
+1 m/s, 60% move,  1 frames apart:   3%   9%  31%
+0.3 m/s, 20% move, 10 frames apart: 100%   1% 100%
+0.3 m/s, 60% move, 10 frames apart:   1% 100% 100%
+the same with 60%, from a predicted motion
+ 0.3 m/s, 10 frames apart:  92%  11%
+0.45 m/s, 10 frames apart: 100%   1%
+ 0.6 m/s, 10 frames apart: 100%   1%
+map: points on the person removed, other points removed
+   1 m/s: 100%   0   with one beam: 100%  22
+ 0.2 m/s:  69%   0   with one beam:  79%  30
+0.05 m/s:   3%   0   with one beam:  13%  24
+   0 m/s:   0%   0   with one beam:   0%  29
+standing person, scans of the next visit: 100% 0
+second visit: points met, seen through, hidden
+taken away     0  11   0
+hidden         0   0  11
+still there   11   0   0
+belief, with hidden as no evidence, or as a miss
+visit  2, look() says  1: 0.998 0.998
+visit  4, look() says  1: 0.999 0.999
+visit  6, look() says  0: 0.959 0.625
+visit  8, look() says  0: 0.921 0.064
+visit 10, look() says -1: 0.279 0.003
+visit 12, look() says -1: 0.016 0.000
+```
+
+At 0.3 m/s a point moves 1 cm between frames, less than the noise of the difference, and the test sees nothing. Ten frames apart it catches all of
+them. This is @tbl-dyn-gap without a camera. At 1 m/s the count is 19 % where the formula promises 31 %. The formula assumes that the motion is known. In `track`
+the movers that pass the test take part in the fit and pull it towards themselves. When we fitted the static points alone, 31 % came back. By the formula half of the points are caught at 1.2 m/s.
+
+With 60 % movers the vote goes to them. Ten frames apart, every static point is flagged and almost no mover is: the
+test cleans up after a vote, and this vote was lost (@sec-dyn-mc).
+
+The map has the longer memory and still a limit. A place is cleared when most of the scans see through it, so the person must have left it for more than half of the
+recording. A person 0.5 m wide leaves a place after $0.5/v$ seconds, and $0.5/v < 2$ s gives $v > 0.25$ m/s. At 0.2 m/s
+about a third of the points stay, and a person who stands is furniture. The column after "with one beam" is the price of reading one beam: a few false removals in every run, always beside
+an edge.
+
+The second visit shows why `look` has three answers. The object that was taken away and the one behind the cupboard are both missing from the new scan. A rule that says "not
+met, so gone" removes both. The table of beliefs follows such an object over twelve visits, met four times, hidden four times, and
+then gone. Counted as no evidence, the hidden visits lower the belief to 0.921, and it falls only when beams pass through the place. Counted as misses, they delete an object that was still there.
+
+### Step 6: what a mature system does
+
+The lost vote has a clear cause: RANSAC answers "which motion do most pairs share", and most pairs were on people. The remedy is to stop asking. The wheels, an IMU
+or the frames before predict the motion of the robot, and only pairs near this prediction may take part in the fit. The prediction is not exact, so its error is added to the noise in the first test:
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def test_prediction_against_a_lost_vote():
+    rng = np.random.default_rng(0)
+    P, Q, mover, R, t = pairs(0.3, 0.6, rng)
+    flag = track(P, Q, rng)[2]
+    assert flag[~mover].all() and not flag[mover].all()
+    # predicted 8 cm wrong, and corrected by the static points
+    _, u, flag = track_near(P, Q, R, t + [0.08, 0], slack=0.03)
+    assert flag[mover].all() and flag[~mover].mean() < 0.05
+    np.testing.assert_allclose(u, t, atol=0.01)
+    assert track_near(P, Q, R, t + [2, 0])[2].all()  # useless, and says so
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/29-dynamic-lifelong/scratch.py"}
+def track_near(P, Q, R, t, slack=0.02, rounds=5):
+    """The motion of the pairs that fit a predicted motion (R, t), whose
+    error moves a point by about slack metres. No vote is taken. If
+    hardly any pair fits, all are flagged: do not use that motion."""
+    ok = residual(P, Q, R, t, np.hypot(SIGMA, slack)) < LIMIT
+    for _ in range(rounds):
+        if ok.sum() < 3:
+            return R, t, np.ones(len(P), bool)
+        R, t = align(P[ok], Q[ok])
+        ok = residual(P, Q, R, t) < LIMIT
+    return R, t, ~ok
+```
+:::
+
+With 60 % movers and a prediction that is off by 1 cm and 0.2 degrees, steps of 15 and 20 cm are flagged completely, and only 1 % of the static points with them. At 0.3 m/s the step is 10 cm
+and the result is worse than we expected: 92 % and 11 %. The first test lets a pair pass up to $\sqrt{9.21 \cdot 2\,(1^2 + 2^2)}$ cm, which is 9.6 cm. A step of 10 cm lies
+at this limit, so many movers enter the fit and pull it. The better the prediction, the slower the crowd it can stand. It costs a second sensor, and
+an honest `slack`. Stated too small, it shuts out the static points, and the test above fails with `slack=0`. Stated too large, it lets the crowd in: when we stated 5 cm for a prediction good to 1 cm,
+the movers with steps of 10 and 15 cm won again.
+
+The person who stands has no cure within the recording, for the geometry is the same as that of a pillar. The remedy is time. When the robot comes again and the person has left, the same `look` asks
+the scans of the new visit about the old points. All points of the person go and no other point does. Until then the map is wrong, and
+the two visits must be aligned to better than `margin`. A system that cannot wait uses a network that knows what people look like (@sec-dyn-masks), and it
+inherits the mistakes of the network.
+
+The third failure, the hidden object, was repaired by the three answers of `look` and by `believe`. What remains is slow motion between two frames. No test on one pair of frames sees 1 cm under
+this noise, and the only remedy is to compare over a longer gap, as in the fourth row.
+
 ## When your numbers disagree {#sec-dyn-disagree}
 
 Each case below came up while building this chapter. Each started as a number that disagreed with an expectation, and

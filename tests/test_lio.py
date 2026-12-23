@@ -65,6 +65,19 @@ def test_deskew_of_a_constant_twist_error_is_second_order():
     assert np.all(err <= 1.01 * bound + 1e-12) and err.max() > 0.9 * bound.max()
 
 
+def test_deskew_cv_error_from_the_mean_velocity_of_a_frame():
+    # t_delta / dt is v + (w x v) dt / 2, so the error is |w x v| |tau^2 - tau dt| / 2: three times the bound above at
+    # the start of the sweep (by hand: 0.5 * 5 * 0.0075 = 18.75 mm)
+    v, w, dt = np.array([10.0, 0.0, 0.0]), np.array([0.0, 0.0, 0.5]), 0.1
+    s = np.array([0.0, 0.25, 0.5, 0.75, 1.0])
+    P = rng.uniform(-20, 20, (5, 3))
+    tau = (s - 0.5) * dt
+    meas = np.array([pose.transform(pose.inv_T(lie.exp_se3(np.r_[v, w] * t)), p[None])[0] for p, t in zip(P, tau)])
+    err = np.linalg.norm(lio.deskew_cv(meas, s, lie.exp_se3(np.r_[v, w] * dt)) - P, axis=1)
+    assert np.allclose(err, 2.5 * np.abs(tau**2 - tau * dt), rtol=0.03, atol=1e-9)
+    assert abs(err[0] - 0.01875) < 2e-4
+
+
 def test_deskew_cv_uses_the_frame_motion():
     D = pose.make_T(pose.rotvec_to_R([0, 0, 0.05]), [0.9, 0.02, 0.0])
     P = rng.uniform(-30, 30, (100, 3))

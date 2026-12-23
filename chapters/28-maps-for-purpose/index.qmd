@@ -619,6 +619,334 @@ from estimated poses would have to earn the number again.
 The ground-truth map at 0.4 m, integrated scan by scan. Unknown space stays white until a beam crosses it.
 :::
 
+## Write it yourself {#sec-maps-write}
+
+This chapter's lab builds occupancy, and @sec-logodds-by-hand updates one cell by hand. Here you write the two maps that this chapter names and does not
+build: a TSDF, which holds a surface finer than its voxels, and a distance map for a planner. The world is flat and its shapes have an exact
+signed distance, so every answer can be checked with a formula.
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+"""Chapter 28 from scratch: a surface map (TSDF) from depth images, and a
+distance map for a planner, in the plane. Run it: python scratch.py"""
+
+import os
+
+# small matrices: many threads cost more than they save
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+
+VOXEL = 0.05  # metres
+STEP = 0.005  # between the pixels of the camera, as y / x
+SLOPE = STEP * np.arange(-120, 121)
+```
+
+### Step 1: a depth camera
+
+A camera in the plane has one row of pixels. Write `depth_image(shape, cam)`, which returns for each pixel the depth along the optical axis, not the length of
+the ray. The shape is a function that returns signed distances, positive outside, and a ray may safely advance by that distance until it arrives:
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def test_depth_by_hand():
+    cam = camera(3, 0, np.pi)
+    z = depth_image(disc, cam)
+    np.testing.assert_allclose(z[120], 2)
+    # rays steeper than 1 / sqrt(8) pass the disc
+    hit = np.abs(SLOPE) < 8**-0.5
+    assert np.array_equal(np.isfinite(z), hit)
+    np.testing.assert_allclose(depth_image(wall, cam), 2.95)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def disc(P):
+    """Signed distance of points (..., 2) to a disc of radius 1 m."""
+    return np.linalg.norm(P, axis=-1) - 1
+```
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def wall(P, width=0.1):
+    """Signed distance to a wall along y, centred on x = 0."""
+    return np.abs(P[..., 0]) - width / 2
+```
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def camera(x, y, heading):
+    """The camera's position and its axes: forward, left."""
+    c, s = np.cos(heading), np.sin(heading)
+    return np.array([x, y]), np.array([[c, s], [-s, c]])
+```
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def depth_image(shape, cam, far=6.0):
+    """Depth along the optical axis for every pixel, nan where nothing is
+    hit. Each ray advances by its distance to the shape."""
+    o, A = cam
+    D = np.c_[np.ones_like(SLOPE), SLOPE] @ A
+    z = np.zeros(len(SLOPE))
+    for _ in range(300):
+        z += shape(o + z[:, None] * D) / np.linalg.norm(D, axis=1)
+    return np.where(z < far, z, np.nan)
+```
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def ring(n=24, r=3.0):
+    """Cameras around the origin that look at it."""
+    a = np.arange(n) * 2 * np.pi / n
+    return [camera(r * np.cos(t), r * np.sin(t), t + np.pi) for t in a]
+```
+
+The wall in the test is flat to the camera, so all pixels must return the same depth. If yours grow towards the edges, you have returned the length of the ray.
+:::
+
+### Step 2: fuse one image
+
+A voxel at depth $x$ in the camera, whose pixel measured $z$, gets the signed distance $s = z - x$. Three rules make this a TSDF
+[@curless1996volumetric, pdf p. 3; @newcombe2011kinectfusion, pdf p. 5]:
+
+- $s$ is cut at $+\tau$, the truncation, because far in front of the surface only "free" matters
+- a voxel with $s \le -\tau$ is not touched, because the camera cannot see behind the surface
+- the rest is averaged, with the number of measurements as weight
+
+Write `fuse(F, W, P, cam, z, trunc)`, which changes the grid `F` and the weights `W` in place. Work out the seven voxels of this test first:
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def test_fuse_by_hand():
+    # the camera looks along +y, so its left is -x
+    forward = np.array([1, 1.9, 2.1, 2.6, -1, 1, 2.1])
+    left = np.array([0, 0, 0, 0, 0, 9, 2.1 * 0.0985])
+    F, W = np.zeros(7), np.zeros(7)
+    for z in (2.0, 2.2, np.nan):
+        # everything from pixel slope 0.1 to the left is 1 m farther
+        image = z + (SLOPE > 0.0975)
+        fuse(F, W, np.c_[-left, forward], camera(0, 0, np.pi / 2), image,
+             0.3)
+    np.testing.assert_allclose(F, [0.3, 0.2, 0, 0, 0, 0, 0.3], atol=1e-12)
+    np.testing.assert_allclose(W, [2, 2, 2, 0, 0, 0, 2])
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def fuse(F, W, P, cam, z, trunc, fade=False):
+    """Update the TSDF F and its weights W, both (n, n), in place, with
+    one depth image z. With fade a measurement counts less and less
+    behind the surface, and nothing at the depth trunc."""
+    o, A = cam
+    x, y = np.moveaxis((P - o) @ A.T, -1, 0)
+    front = np.where(x > 0, x, np.nan)
+    pixel = np.nan_to_num(y / front / STEP, nan=1e6).round().astype(int)
+    pixel += len(SLOPE) // 2
+    inside = (pixel >= 0) & (pixel < len(SLOPE))
+    s = np.where(inside, z[pixel * inside], np.nan) - x
+    # nan compares as false: a voxel without a depth keeps its value
+    ok = s > -trunc
+    w = np.minimum(1, 1 + s[ok] / trunc) if fade else 1
+    F[ok] = (W[ok] * F[ok] + w * np.minimum(s[ok], trunc)) / (W[ok] + w)
+    W[ok] += w
+```
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def grid(half=1.6):
+    """Voxel centres (n, n, 2), first index x."""
+    x = np.arange(-half + VOXEL / 2, half, VOXEL)
+    return np.stack(np.meshgrid(x, x, indexing="ij"), -1)
+```
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def build(shape, cams, trunc, sigma=0.0, fade=False):
+    """Fuse one depth image, with noise sigma, from each camera."""
+    rng = np.random.default_rng(0)
+    P = grid()
+    F, W = np.zeros(P.shape[:2]), np.zeros(P.shape[:2])
+    for cam in cams:
+        z = depth_image(shape, cam)
+        fuse(F, W, P, cam, z + rng.normal(0, sigma, len(z)), trunc, fade)
+    return F, W, P
+```
+
+- drop the second rule, and voxels far behind the wall become "inside". A disc seen from all sides then has no surface at all:
+  each camera marks the space behind the disc, where the others have seen free space
+- a pixel without a depth holds `nan`, and `nan > -trunc` is false. No special case is needed
+- one test voxel is off the axis and between two pixels. It is there because a swapped left and right, and a pixel index cut down instead of
+  rounded, both passed the test before we added it
+:::
+
+### Step 3: the surface
+
+The surface is where `F` changes sign. Between two neighbours with values $a$ and $b$ the crossing is at the fraction $a/(a-b)$. In three
+dimensions marching cubes joins these points to triangles; here the points are enough. The disc must come back to half a voxel, without a hole:
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def test_surface_of_the_disc():
+    S = surface(*build(disc, ring(), 0.2))
+    assert np.abs(disc(S)).max() < VOXEL / 2
+    a = np.sort(np.arctan2(S[:, 1], S[:, 0]))
+    assert np.diff(a).max() < 1.5 * VOXEL  # and it has no hole
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def surface(F, W, P):
+    """Points where F changes sign between two seen neighbours, placed by
+    linear interpolation."""
+    out = []
+    for a, b in [(np.s_[:-1], np.s_[1:]), (np.s_[:, :-1], np.s_[:, 1:])]:
+        cut = (F[a] * F[b] < 0) & (W[a] > 0) & (W[b] > 0)
+        t = (F[a][cut] / (F[a][cut] - F[b][cut]))[:, None]
+        out.append(P[a][cut] * (1 - t) + P[b][cut] * t)
+    return np.concatenate(out)
+```
+:::
+
+### Step 4: how far is the nearest obstacle
+
+A TSDF knows distances only up to $\tau$. A planner needs them everywhere. Write `distance(blocked)`: a grid of booleans in, metres out. The square of
+the distance is a sum over the axes, so the smallest one can be searched along $x$ first and along $y$ after it:
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def test_distance_against_scipy():
+    from scipy.ndimage import distance_transform_edt
+
+    blocked = np.random.default_rng(0).random((60, 60)) < 0.01
+    ref = VOXEL * distance_transform_edt(~blocked)
+    np.testing.assert_allclose(distance(blocked), ref)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def distance(blocked):
+    """Distance in metres from every cell of (n, n) to the nearest blocked
+    one. Squares are used, so x and y can be searched in turn."""
+    n = np.arange(len(blocked))
+    gap = (n[:, None] - n) ** 2.0
+    d = np.where(blocked, 0, 1e9)
+    for _ in range(2):  # the second round works on the other axis
+        d = (gap[:, :, None] + d).min(1).T
+    return VOXEL * np.sqrt(d)
+```
+
+This costs $n^3$ operations for $n \times n$ cells. Faster methods exist, with the same two rounds. Use squares: with plain
+distances the two rounds add up to the length of a path along the axes.
+:::
+
+### Step 5: break it
+
+The truncation $\tau$ has to be chosen, and two things pull at it. The noise of the depth asks for a large one, thin objects for a small one. Predict both. With 5 cm of
+noise, at which $\tau$ does the disc begin to shrink? And with a wall of 10 cm seen from both sides and $\tau = 30$ cm, where are its faces?
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+def main():
+    sigma = 0.05
+    print("disc, noise 0.05 m")
+    print("trunc  points  radius error   predicted   with fade")
+    e = np.linspace(-0.3, 0.3, 2001)  # the noise and its density
+    p = np.exp(-0.5 * (e / sigma) ** 2)
+    for trunc in (0.2, 0.1, 0.05, 0.025):
+        S = surface(*build(disc, ring(), trunc, sigma))
+        # what a voxel at distance d from the surface holds in the mean
+        d = np.linspace(-trunc, trunc, 401)
+        s = d[:, None] + e
+        m = (np.minimum(s, trunc) * p * (s > -trunc)).sum(1)
+        guess = f"{d[np.argmax(m > 0)]:8.3f}" if m[0] < 0 else "    none"
+        faded = disc(surface(*build(disc, ring(), trunc, sigma, True)))
+        print(f"{trunc:5} {len(S):6} {disc(S).mean():10.3f}     {guess}"
+              f" {faded.mean():11.3f}")
+
+    left = [camera(-2, y, 0) for y in (-0.5, 0, 0.5)]
+    right = [camera(2, y, np.pi) for y in (-0.5, 0, 0.5)]
+    print("wall of 0.10 m, distance of its faces from the middle")
+    print("trunc  from one side   from both   with fade")
+    for trunc in (0.3, 0.15, 0.08):
+        x = [np.abs(surface(*build(wall, cams, trunc, 0, fade))[:, 0])
+             for cams, fade in ((left, False), (left + right, False),
+                                (left + right, True))]
+        print(f"{trunc:5} {x[0].mean():12.3f} {x[1].mean():11.3f} "
+              f"{x[2].mean():11.3f}")
+
+    F, W, P = build(disc, ring(), 0.2)
+    solid = distance((F < 0) | (W == 0))
+    print("clearance at        truth   TSDF   distance map")
+    for i, j in ((32, 60), (60, 60)):
+        print(f"({P[i, j, 0]:.3f}, {P[i, j, 1]:.3f}) {disc(P[i, j]):10.3f} "
+              f"{F[i, j]:6.3f} {solid[i, j]:8.3f}")
+    F, W, P = build(disc, [camera(3, 0, np.pi)], 0.2)
+    print("one camera, behind the disc at x =", P[5, 32, 0].round(3))
+    print(f"truth {disc(P[5, 32]):.3f}, unknown taken as free "
+          f"{distance(F < 0)[5, 32]:.3f}, as blocked "
+          f"{distance((F < 0) | (W == 0))[5, 32]:.3f}")
+```
+
+```{.python filename="chapters/28-maps-for-purpose/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_depth_by_hand
+ok test_fuse_by_hand
+ok test_surface_of_the_disc
+ok test_distance_against_scipy
+disc, noise 0.05 m
+trunc  points  radius error   predicted   with fade
+  0.2    162      0.003        0.000      -0.003
+  0.1    173     -0.008       -0.003      -0.024
+ 0.05    210     -0.024       -0.021      -0.039
+0.025    133     -0.032         none      -0.041
+wall of 0.10 m, distance of its faces from the middle
+trunc  from one side   from both   with fade
+  0.3        0.050       0.237       0.132
+ 0.15        0.050       0.096       0.073
+ 0.08        0.050       0.058       0.052
+clearance at        truth   TSDF   distance map
+(0.025, 1.425)      0.425  0.200    0.450
+(1.425, 1.425)      1.015  0.200    1.026
+one camera, behind the disc at x = -1.325
+truth 0.325, unknown taken as free 1.879, as blocked 0.000
+```
+
+The first table is the noise. A measurement that is too long by more than $\tau$ is cut to $+\tau$, but one that is too short by more
+than $\tau$ is thrown away by the second rule. What is left leans towards "free", and the surface moves into the object. The column "predicted" is
+that average, computed from the Gaussian density for a camera that looks straight at the surface. At $\tau = \sigma$ the disc has
+lost more than 2 cm. At half of $\sigma$ the mean is positive everywhere, so no surface should be left, and what
+the grid still shows are accidents of the noise. A $\tau$ of three or four $\sigma$ avoids all this. The 3 mm left at the top come
+from slanted views: without noise they are still there, and with only the pixels near the axis they vanish.
+
+The second table is the wall. Seen from the left alone its face is exact. Seen from both sides, a voxel at a distance $a$ in front of the right face gets $+a$ from the right
+camera and $-(a + w)$ from the left one, where $w$ is the width of the wall. Their mean is $-w/2$, "inside", as long as the left camera
+still counts, which is up to $a = \tau - w$. So the faces move out to $\tau - w/2$ from the middle: 0.25 m for $\tau = 0.3$, and 0.10 m for
+$\tau = 0.15$. The table agrees to within half a voxel. A wall is safe only when it is thicker than $\tau$, and $\tau$ should be
+at least three times the noise.
+
+The last lines are for the planner. At the two free points the TSDF returns its cap, 0.2 m, and the distance map is right to within a voxel. With one
+camera, the space behind the disc was never seen. Taken as free, it promises a clearance of 1.879 m where there are 0.325 m. This is the planner of
+@sec-maps-for-purpose that treats unknown space as free. Look at the weight before you believe a distance.
+
+### Step 6: what a mature system does
+
+It measures the noise first, and takes $\tau$ from it. The first table is the reason: below three $\sigma$ no later step brings the surface back.
+
+For the thin wall the cause is that a camera has a vote behind the surface it sees. The common repair lets that vote fade: weight 1 in front of the surface, falling to 0 at the
+depth $\tau$. We predicted the new faces before the run. In front of the right face the two votes cancel where $a = (a + w)\,(1 - (a + w)/\tau)$, which gives $a = \sqrt{w\tau} - w$. For
+$\tau = 0.3$ m that is 0.123 m from the middle, against 0.25 m without fading, and the last column agrees. So fading halves the damage and does not remove it. The first table shows its price: the
+measurements behind the surface were the ones that held the noise in balance, and with $\tau = 0.1$ m the disc shrinks by 2.4 cm in place of 0.8 cm.
+
+What removes the cause is a second field: one TSDF for the surfaces seen from the left, one for those seen from the right. The column "from one side" is such a field, and its face is
+exact at every $\tau$. It costs twice the memory, or more in three dimensions, and a rule for which field a query should ask.
+
+For the planner the repair is in the last line already. Unknown space is blocked, so the clearance behind the disc is 0 and not 1.879 m. That is safe, and it stops a robot at the edge of what it has seen.
+To go on, it has to look first.
+
 ## When your numbers disagree {#sec-maps-disagree}
 
 A map compared with a reference returns an IoU and a Chamfer distance whatever went wrong, and the number does not say
