@@ -112,6 +112,17 @@ Measure first. Wrap each stage with `time.perf_counter()`, or run `python -m cPr
 
 Bundle adjustment is the part people optimise first. Making it free would save 7 %. Detection in the left and right image does not share data, so two threads could run it, and OpenCV releases Python's lock while it works.
 
+More threads can also make a program slower. numpy hands each matrix product to one thread per core. For small matrices the threads wait for each other longer than they calculate, above all
+when other programs run. On our busy machine with 32 threads, one solve of a 300 × 300 system took 549 ms with all of them and 3.3 ms with one. The number is fixed when numpy is loaded, so set it
+in the shell and measure again:
+
+```bash
+OPENBLAS_NUM_THREADS=1 python -m myslam.slam ... --frames 200
+OPENBLAS_NUM_THREADS=4 python -m myslam.slam ... --frames 200
+```
+
+For the whole system, 4 was the best of the three settings we tried: 266 ms per frame, against 402 ms with 1 and 387 ms with the default.
+
 ## Now make it yours
 
 Each of these is a small project. Decide what result would count as success before you start.
