@@ -38,6 +38,8 @@ Prerequisites: the right retraction $T\operatorname{Exp}(\delta)$ and the tangen
 Jacobian is shaky, redo the central-difference check of chapter 03's lab before reading @eq-between; if NEES is, reread
 chapter 04's section on it, because @sec-covariance scores a covariance the same way.
 
+To write this from nothing, without `slamkit`, go on to [session 4](../../workshop/4-tracking.qmd) of the workshop after the chapter: a robust Gauss-Newton solver for a camera pose.
+
 The filter of @sec-probability keeps only the newest state and pays for it: every linearisation it made is frozen into
 its covariance. A batch estimator keeps all the states and all the measurements and relinearises every one of them on
 each iteration, so an early linearisation error is corrected at the next one instead of carried forward. This chapter

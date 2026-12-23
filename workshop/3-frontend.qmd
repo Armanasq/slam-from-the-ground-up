@@ -1,0 +1,271 @@
+---
+description: "Keypoints, stereo matches and sub-pixel depth in arrays"
+---
+
+# Session 3: the front end {.unnumbered}
+
+Input: two images. Output: up to 2000 keypoints, each with a descriptor, a noise level and, where the right image agrees, a depth.
+
+Background: [chapter 07](../chapters/07-cameras/index.qmd) for projection and [chapter 08](../chapters/08-features/index.qmd) for ORB.
+
+## Choose the data structure first
+
+A `Keypoint` class with a list of two thousand objects is the natural first idea. It makes every later step a Python loop. Store
+arrays that share an index instead: keypoint `i` is row `i` of each.
+
+```{.python filename="workshop/myslam/frontend.py"}
+"""From a stereo pair to a Frame: keypoints, descriptors and the matching
+column in the right image."""
+
+from dataclasses import dataclass
+import cv2
+import numpy as np
+
+SCALE = 1.2  # ORB pyramid step
+POPCOUNT = np.array([bin(i).count("1") for i in range(256)], np.uint8)
+```
+
+```{.python filename="workshop/myslam/frontend.py"}
+@dataclass
+class Frame:
+    uv: np.ndarray  # (n, 2) pixel in the left image
+    ur: np.ndarray  # (n,) column in the right image, nan without a match
+    desc: np.ndarray  # (n, 32) uint8
+    # (n,) pixel standard deviation, from the pyramid level
+    sigma: np.ndarray
+
+    def z(self, i):
+        """Stereo measurements (u, v, ur) of keypoints i."""
+        return np.column_stack([self.uv[i], self.ur[i]])
+```
+
+A missing right match is `nan`, not `-1` or `0`. Arithmetic with `nan` gives `nan`, so a forgotten check shows up at once. A forgotten
+check on `-1` gives a depth that looks plausible.
+
+## Hamming distance without a loop
+
+```{.python filename="workshop/myslam/frontend.py"}
+def hamming(a, b):
+    """Number of differing bits along the last axis."""
+    return POPCOUNT[a ^ b].sum(-1, dtype=np.int32)
+```
+
+`POPCOUNT` lists the number of set bits of every byte. XOR marks the bits that differ, indexing the table counts them, and the
+sum adds 32 bytes. Because the arithmetic is along the last axis, `hamming(desc[:, None], other[None])` compares all pairs.
+
+## Detection that covers the image
+
+ORB returns the strongest corners, and on a street they sit together on one hedge. A pose estimated from one corner of the image is badly
+determined. So detect too many, and take the strongest of each 40-pixel cell first.
+
+```{.python filename="workshop/myslam/frontend.py"}
+def spread(kp, shape, n, cell=40):
+    """Indices of at most n keypoints, the strongest of each cell first,
+    so one textured corner cannot take them all."""
+    uv = np.array([k.pt for k in kp])
+    response = np.array([k.response for k in kp])
+    col, row = (uv // cell).astype(int).T
+    cells = row * (shape[1] // cell + 1) + col
+    order = np.lexsort((-response, cells))
+    c = cells[order]
+    # where each cell starts in the sorted list
+    first = np.r_[0, np.flatnonzero(np.diff(c)) + 1]
+    count = np.diff(np.r_[first, len(c)])
+    rank = np.arange(len(c)) - np.repeat(first, count)
+    return order[np.argsort(rank, kind="stable")[:n]]
+```
+
+Read it with a small example. Suppose the sorted cells are `c = [3, 3, 3, 7, 7]`. `np.diff(c)` is nonzero where a new cell begins, so `first = [0, 3]`.
+Subtracting each cell's start from the running index gives `rank = [0, 1, 2, 0, 1]`, the position inside the cell. Sorting by rank takes
+every cell's best corner, then every cell's second. "Sort, find the boundaries, subtract the start" is a pattern worth memorising: it
+replaces most loops over groups.
+
+```{.python filename="workshop/myslam/frontend.py"}
+def detect(img, n):
+    orb = cv2.ORB_create(4 * n, SCALE, 8, fastThreshold=7)
+    kp = orb.detect(img, None)
+    if len(kp) == 0:
+        return np.zeros((0, 2)), np.zeros((0, 32), np.uint8), np.zeros(0)
+    kp = [kp[i] for i in spread(kp, img.shape, n)]
+    kp, desc = orb.compute(img, kp)
+    octave = np.array([k.octave for k in kp], float)
+    return np.array([k.pt for k in kp]), desc, SCALE**octave
+```
+
+A corner found on a coarser pyramid level is located less precisely, by the factor of that level. `sigma` records it, and the optimisers will use it.
+
+## Project and back-project
+
+A stereo camera measures three numbers for a point: $u$, $v$ and the column $u_r$ in the right image. Treating them as one measurement
+$(u, v, u_r)$ gives depth without a special case.
+
+```{.python filename="workshop/myslam/frontend.py"}
+def project(p, K, b):
+    """Stereo measurement (u, v, ur) of points in the camera frame, and
+    its 3x3 derivative in the point."""
+    f, x, y, zi = K[0, 0], p[:, 0], p[:, 1], 1 / p[:, 2]
+    fy = K[1, 1]
+    u, v = f * x * zi + K[0, 2], fy * y * zi + K[1, 2]
+    J = np.zeros((len(p), 3, 3))
+    J[:, 0, 0] = J[:, 2, 0] = f * zi
+    J[:, 1, 1] = fy * zi
+    J[:, 0, 2] = -f * x * zi**2
+    J[:, 1, 2] = -fy * y * zi**2
+    J[:, 2, 2] = -f * (x - b) * zi**2
+    return np.column_stack([u, v, u - f * b * zi]), J
+```
+
+```{.python filename="workshop/myslam/frontend.py"}
+def backproject(z, K, b):
+    """Points in the camera frame from stereo measurements (u, v, ur)."""
+    depth = K[0, 0] * b / (z[:, 0] - z[:, 2])
+    x = (z[:, 0] - K[0, 2]) / K[0, 0] * depth
+    y = (z[:, 1] - K[1, 2]) / K[1, 1] * depth
+    return np.column_stack([x, y, depth])
+```
+
+Never trust a derivative you have not compared with differences. The test takes three lines and catches sign errors, a missing factor and
+swapped rows:
+
+```{.python filename="workshop/tests/test_myslam.py"}
+def scene(seed=0, n=200):
+    r = np.random.default_rng(seed)
+    return r, np.column_stack(
+        [r.uniform(-8, 8, n), r.uniform(-2, 2, n), r.uniform(5, 30, n)]
+    )
+```
+
+```{.python filename="workshop/tests/test_myslam.py"}
+def test_projection_and_its_derivative():
+    _, p = scene()
+    z, J = project(p, K, B)
+    assert np.allclose(backproject(z, K, B), p)
+    for k, h in enumerate(1e-6 * np.eye(3)):
+        assert np.allclose(
+            (project(p + h, K, B)[0] - project(p - h, K, B)[0]) / 2e-6,
+            J[:, :, k],
+            atol=1e-5,
+        )
+```
+
+## Stereo matching
+
+In rectified images a point lies on the same row in both, further left in the right image. A mask says which pairs are allowed, and OpenCV
+finds the best allowed one.
+
+```{.python filename="workshop/myslam/frontend.py"}
+def make_frame(L, R, n=2000, max_disparity=200, max_hamming=64):
+    """Detect in both images and match along rows. Rectified images put a
+    point on the same row in both."""
+    uv, desc, sigma = detect(L, n)
+    uv_r, desc_r, sigma_r = detect(R, n)
+    ur = np.full(len(uv), np.nan)
+    if len(uv) and len(uv_r):
+        dv = np.abs(uv[:, None, 1] - uv_r[None, :, 1])
+        disp = uv[:, None, 0] - uv_r[None, :, 0]
+        steps = np.log(sigma[:, None] / sigma_r[None]) / np.log(SCALE)
+        mask = (dv < 2 * sigma[:, None]) & (np.abs(steps) < 1.5)
+        mask &= (disp > 0) & (disp < max_disparity)
+        matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
+        for m in matcher.match(desc, desc_r, mask.astype(np.uint8)):
+            if m.distance < max_hamming:
+                ur[m.queryIdx] = uv_r[m.trainIdx, 0]
+        has = np.flatnonzero(~np.isnan(ur))
+        ur[has] = refine_disparity(L, R, uv[has], ur[has])
+        # no point is behind the camera or beyond 2 f b
+        ur[~(uv[:, 0] - ur > 0.5)] = np.nan
+    return Frame(uv, ur, desc, sigma)
+```
+
+`uv[:, None, 1] - uv_r[None, :, 1]` is a table of all row differences: 2000 × 1 minus 1 × 2000 gives 2000 × 2000. Four million
+entries cost a few milliseconds. The same trick on 30,000 map points would need gigabytes, so tracking will use a tree.
+
+## Depth needs a fraction of a pixel
+
+Depth is $fb/d$, so a disparity error $\delta$ changes it by $z^2\delta/(fb)$. At 30 m one pixel is 2.3 m. ORB gives columns on the grid of
+its pyramid level, so slide a patch and fit a parabola to the cost.
+
+```{.python filename="workshop/myslam/frontend.py"}
+def refine_disparity(L, R, uv, ur, half=5, search=3):
+    """Sub-pixel right column: slide an 11x11 patch by up to 3 pixels,
+    then fit a parabola to the three best costs."""
+    h, w = L.shape
+    x, y, xr = (np.rint(a).astype(int) for a in (uv[:, 0], uv[:, 1], ur))
+    m = half + search
+    ok = (x >= half) & (x < w - half) & (y >= half) & (y < h - half)
+    ok &= (xr >= m) & (xr < w - m)
+    out = np.full(len(uv), np.nan)
+    x, y, xr = x[ok], y[ok], xr[ok]
+    d = np.arange(-half, half + 1)
+    P = L[y[:, None, None] + d[:, None], x[:, None, None] + d].astype(float)
+    s = np.arange(-search, search + 1)
+    cols = (xr[:, None] + s)[:, :, None, None] + d
+    Q = R[y[:, None, None, None] + d[:, None], cols].astype(float)
+    # the two cameras differ in brightness
+    P -= P.mean((1, 2), keepdims=True)
+    Q -= Q.mean((2, 3), keepdims=True)
+    # (n, 2 search + 1); squares, because a parabola is fitted
+    cost = ((P[:, None] - Q) ** 2).sum((2, 3))
+    k = cost.argmin(1)
+    # a minimum on the border is not a minimum
+    inner = (k > 0) & (k < 2 * search)
+    r = np.flatnonzero(inner)
+    c0, c1, c2 = cost[r, k[r] - 1], cost[r, k[r]], cost[r, k[r] + 1]
+    delta = 0.5 * (c0 - c2) / np.maximum(c0 - 2 * c1 + c2, 1e-9)
+    col = np.full(len(x), np.nan)
+    # the patch was centred on the rounded pixel
+    col[r] = xr[r] + s[k[r]] + delta + (uv[ok][r, 0] - x[r])
+    out[ok] = col
+    return out
+```
+
+Three traps are in this function:
+
+- `.astype(float)` comes before any subtraction. Images are `uint8`, and `10 - 20` in `uint8` is 246. NumPy says nothing
+- the cost is squared. We first used absolute differences, whose minimum is V-shaped, and the parabola was then off by up to 0.17 px. With squares the
+  worst case in the test below is 0.11 px
+- the patch sits on a rounded pixel, and the last term gives that rounding back. Leave it out and every disparity is wrong by up to half a pixel
+
+```{.python filename="workshop/tests/test_myslam.py"}
+def test_refined_disparity_on_a_shifted_image():
+    x, y = np.meshgrid(np.arange(300.0), np.arange(60.0))
+    image = lambda x: (
+        (120 + 50 * np.sin(x / 3) + 40 * np.sin(y / 4 + x / 7))
+        .round()
+        .astype(np.uint8)
+    )
+    uv = np.column_stack([np.linspace(60, 240, 40), np.full(40, 30.0)])
+    # the right image is d pixels to the left
+    for d in np.arange(12, 13, 0.1):
+        ur = refine_disparity(image(x), image(x + d), uv, uv[:, 0] - 12)
+        assert (
+            np.nanmax(np.abs(uv[:, 0] - ur - d)) < 0.15
+            and np.isnan(ur).mean() < 0.2
+        )
+```
+
+The test makes both images from one formula, so the true shift is known exactly, and it tries ten sub-pixel shifts. One shift would have passed
+with absolute differences too, if we had picked 12.0.
+
+## Look at what you made
+
+```python
+import numpy as np
+from myslam.data import Kitti
+from myslam.frontend import make_frame, backproject
+
+d = Kitti("/path/to/kitti/odometry/sequences/00")
+f = make_frame(*d[120])
+has = np.flatnonzero(~np.isnan(f.ur))
+p = backproject(f.z(has), d.K, d.b)
+print(len(f.uv), len(has))                             # 2000 786
+print(np.percentile(p[:, 2], [5, 50, 95]).round(1))    # [ 5.8 11.1 74.6]
+```
+
+A median depth of 11 m on a street is reasonable. If yours is 1.1 or 110, look at the baseline.
+
+## Exercises
+
+1. Draw the keypoints with and without `spread`, coloured by depth
+2. Project a lidar scan into the image and compare disparities. What is the median error, and is it the same near and far?
+3. Reject matches whose best and second-best distances are close. How many wrong matches go, and how many good ones?

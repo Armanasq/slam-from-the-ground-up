@@ -34,6 +34,8 @@ covariance propagation along a chain (@sec-banana). If $H = J^\top J$ for a spar
 sketch by eye, redo the KITTI 00 solve of @sec-batch-estimation first: everything below is about the pattern of that
 matrix.
 
+To write this from nothing, without `slamkit`, go on to [session 6](../../workshop/6-loops.qmd) of the workshop after the chapter: a sparse pose graph.
+
 @sec-batch-estimation solved a pose graph in one batch: build $J$, form $H = J^\top J$, factor it, step, repeat. It
 left the factorisation to SuperLU and its column ordering. Here the factorisation is done on the graph. The order in
 which unknowns are eliminated decides how much memory and time the factor needs, marginalising unknowns is the same

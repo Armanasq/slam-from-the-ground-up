@@ -30,6 +30,8 @@ for name, a, b in PARTS:
     if chs:
         lines += [f'    - part: "{name}"', "      chapters:"] + [
             f"        - chapters/{d.name}/{f}" for d in chs for f in ("index.qmd", "examiner.qmd") if (d / f).exists()]
+lines += ['    - part: "Workshop"', "      chapters:"] + [f"        - workshop/{f}.qmd" for f in
+          ["index"] + sorted(p.stem for p in (ROOT / "workshop").glob("[0-9]-*.qmd"))]
 lines.append("    - references.qmd")
 q = (ROOT / "_quarto.yml").read_text()
 q = re.sub(r"  chapters:\n(?:    .*\n|      .*\n|        .*\n)+", "\n".join(lines) + "\n", q, count=1)

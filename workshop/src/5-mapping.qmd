@@ -1,0 +1,86 @@
+---
+description: "A map in flat arrays and bundle adjustment with the Schur complement"
+---
+
+# Session 5: map and bundle adjustment {.unnumbered}
+
+Tracking alone drifts, because each new point inherits the error of the pose that created it. Bundle adjustment moves poses and points together until
+they agree with all measurements.
+
+Background: [chapter 12](../chapters/12-bundle-adjustment/index.qmd).
+
+## The map as a table
+
+Three kinds of thing are stored: keyframes, points and observations. An observation says "keyframe `kf[k]` saw point `pt[k]` at `z[k]`". Kept as parallel arrays, it is
+a database table, and questions become masks:
+
+```python
+m.pt[m.kf == 7]                        # points seen by keyframe 7
+np.bincount(m.pt)                      # number of views of each point
+np.unique(m.kf[np.isin(m.pt, ids)])    # keyframes that see these points
+```
+
+With objects that point to each other, removing one observation means updating two lists, and forgetting one of them is a classic bug. Here it is one mask.
+
+<<mapping.py:header>>
+
+<<mapping.py:Map>>
+
+New points are created only from unmatched keypoints with depth, and only to 40 m. `act(inv(T_cw), p)` takes them to the world; leaving out that transform is one of the bugs
+you will plant in session 7.
+
+<<test:test_new_points_reproject_where_they_were_measured>>
+
+`np.r_` and `np.vstack` copy the whole array each time. That is wasteful and simple, and it is not where the time goes in a run of this length. Measure before you replace it.
+
+## The structure that makes it possible
+
+Ten keyframes and 5000 points have 15,060 unknowns. A dense solve would need a matrix of 1.8 GB. But a point does not constrain another point directly, so in
+
+$$
+\begin{bmatrix} U & W \\ W^\top & V \end{bmatrix}
+\begin{bmatrix} \delta_c \\ \delta_p \end{bmatrix} = -\begin{bmatrix} g_c \\ g_p \end{bmatrix}
+$$
+
+the block $V$ is made of separate 3 × 3 matrices. Eliminate the points first:
+
+$$
+(U - W V^{-1} W^\top)\,\delta_c = -g_c + W V^{-1} g_p, \qquad \delta_p = V^{-1}(-g_p - W^\top \delta_c).
+$$
+
+The system left to solve is 60 × 60. Now translate each symbol to an array: `U` is `(C, 6, 6)`, `V` is `(P, 3, 3)`, and `W` is sparse, with one 6 × 3 block per observation.
+
+<<mapping.py:block_diag>>
+
+<<mapping.py:bundle_adjust>>
+
+What to look at:
+
+- `np.add.at(U, ci, blocks)` adds each block to its camera. `U[ci] += blocks` looks the same and is wrong: when a camera appears twice in `ci`, NumPy keeps only the last. No error is raised,
+  and the optimiser converges slowly to a poor answer
+- the sparse matrix is built from block indices. `order` sorts observations by camera, and the cumulative count says where each camera's row begins. That is the CSR format, for blocks
+- a step is accepted only if the true cost falls. Otherwise the damping rises tenfold and the solve is repeated, with the same Jacobians
+- a point behind a camera costs $10^6$, so no step that puts one there is accepted
+- the Jacobian by the point is the projection's derivative times $R$, because $p = RX + t$
+
+## The gauge
+
+Move all cameras and points together and no measurement changes, so the normal matrix is singular unless something is held fixed. `local_ba` holds the older keyframes that see the
+same points. They also tie the window to the rest of the map.
+
+<<mapping.py:local_ba>>
+
+After the solve, observations that still disagree are deleted. They were wrong matches, and the next window would have to resist them again.
+
+## Test it on a scene you made
+
+<<test:test_bundle_adjustment_returns_to_the_truth>>
+
+With perfect measurements the answer must come back to nine digits. "Close" is not good enough: a Jacobian that is wrong by a few percent also gets close. Only when this passes is it worth
+adding noise.
+
+## Exercises
+
+1. Replace `np.add.at` with `U[ci] += ...` and look at the cost per iteration
+2. Solve the same small problem with one dense matrix of cameras and points, and compare the steps. They should agree to rounding
+3. Set `fixed` to all false. The damping hides the singular matrix. How far does the whole scene move, and does the cost care?

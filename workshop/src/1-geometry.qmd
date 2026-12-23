@@ -1,0 +1,116 @@
+---
+description: "Batched rotations and rigid transforms, tested before they are used"
+---
+
+# Session 1: geometry {.unnumbered}
+
+Everything later calls this file, so an error here appears as a bad trajectory six files away. It is also the easiest
+file to test completely.
+
+Background: [chapter 01](../chapters/01-frames/index.qmd) for the frames and [chapter 03](../chapters/03-lie-groups/index.qmd) for `exp`, `log` and the adjoint.
+
+## Start with the test
+
+The header of the test file also places a camera 85 m from the origin, looking backwards. Remember `FAR`; session 4 explains why it is there.
+
+Write the test before the function. The useful question is where an answer comes from that your code did not
+produce. For `exp_se3` there is a good one: SciPy's `expm` computes the exponential of any matrix, slowly and by another method.
+
+<<test:header>>
+
+<<test:test_exp_is_the_matrix_exponential>>
+
+The line `xi[0] *= 1e-9` matters as much as the comparison. The closed form divides by the angle, so an ordinary random
+test never visits the case that fails at run time, when the camera stands still.
+
+Run it with `python -m pytest -W error tests`. The flag `-W error` turns every NumPy warning into a failure. A division by
+zero that produces `nan` is otherwise one grey line in the terminal, and the `nan` reaches the map.
+
+## `hat`: write for a batch from the start
+
+The function takes a vector and returns the matrix that performs its cross product. Write it for `(..., 3)`, any number of
+leading dimensions, because bundle adjustment will call it for ten thousand points at once.
+
+<<geometry.py:header>>
+
+<<geometry.py:hat>>
+
+`w[..., 2]` means "the last axis, element 2, whatever comes before". It works for one vector and for a million. This is the
+habit that makes Python fast enough for SLAM. Transforming 100,000 points took 196 ms on our machine with a Python loop and 5 ms with
+one batched expression.
+
+## `exp_se3` and the small-angle branch
+
+The closed form needs three coefficients of the angle $t$: $\sin t/t$, $(1-\cos t)/t^2$ and $(t-\sin t)/t^3$. All three are
+$0/0$ at $t=0$. Near zero, use the first terms of their series.
+
+<<geometry.py:_coefficients>>
+
+Two details are worth copying:
+
+- `np.where` evaluates both branches. `np.where(small, 1, np.sin(t) / t)` still divides by zero in the entries it throws away, and
+  still warns. Replacing the denominator first (`s2 = np.where(small, 1.0, t2)`) avoids it
+- the threshold is on $t^2$, at $10^{-6}$. The first neglected series term is then near $10^{-14}$. For much smaller
+  thresholds $1-\cos t$ loses its digits before the series takes over
+
+<<geometry.py:exp_se3>>
+
+`[..., None]` adds an axis so that a stack of vectors can be multiplied by a stack of matrices, and `[..., 0]` removes it. If you
+forget it, NumPy may broadcast into a wrong shape without complaint. When you are unsure, print the shapes or assert them.
+
+## `log_se3`
+
+<<geometry.py:log_so3>>
+
+The textbook formula is $\arccos((\mathrm{tr}R-1)/2)$. Rounding can push its argument to 1.0000000000000002, and `arccos` returns
+`nan`. For small angles it also loses half the digits. `arctan2(s, c)` has neither problem. This version is valid below $\pi$; the
+relative rotations of a SLAM system are far below it, and the absolute ones are never passed to `log`.
+
+<<geometry.py:log_se3>>
+
+`np.linalg.solve` is used in place of an explicit inverse. It is shorter to read, faster and more accurate.
+
+## Inverse, action and adjoint
+
+<<geometry.py:inv>>
+
+<<geometry.py:act>>
+
+<<geometry.py:adjoint>>
+
+Test all three with one identity each:
+
+<<test:test_inverse_and_adjoint>>
+
+## A bug you will meet: rotations that stop being rotations
+
+`inv` uses $R^\top$ as the inverse of $R$. That holds only while $R$ is orthogonal, and every product adds a rounding error of about
+$10^{-16}$. It sounds harmless. Our first version ran for 40 frames and then failed with an overflow. This is what we printed:
+
+```text
+frame   6   |R'R - I| = 9.6e-14
+frame  12   |R'R - I| = 1.9e-11
+frame  18   |R'R - I| = 3.8e-09
+frame  24   |R'R - I| = 7.5e-07
+frame  30   |R'R - I| = 1.5e-04
+frame  36   |R'R - I| = 2.9e-02
+```
+
+The error grows about 200 times every six frames. It is not accumulating, it is being amplified: the system computes a velocity as
+`T @ inv(T_previous)` and uses it to predict the next pose, so each frame's error enters the next one more than once. A steady
+growth factor in a log like this one points to feedback. The cure is to project back to the nearest rotation once per frame:
+
+<<geometry.py:renormalise>>
+
+<<test:test_renormalise_repairs_a_rotation>>
+
+What found it was printing one invariant per frame. Keep a list of quantities that must hold whatever the data says ($R^\top R=I$, positive
+depths, a cost that never rises), and print them first when something fails.
+
+## Exercises
+
+1. Change the threshold in `_coefficients` to `1e-16`, and test `exp_se3` at angles from $10^{-9}$ to $10^{-3}$. Which coefficient
+   fails first, and by how much?
+2. Write `log_so3` with `arccos` and feed it 10,000 rotations of $10^{-8}$ rad. Count the `nan`s and the zeros
+3. `renormalise` uses an SVD. Derive the cheaper first-order step $R(3I-R^\top R)/2$, and find how far from orthogonal $R$ can be before
+   one step is not enough

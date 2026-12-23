@@ -40,6 +40,8 @@ matrix and PnP (@sec-ransac, @sec-pnp), point-to-plane ICP on KITTI scans (@sec-
 section defines them; if the robust back ends are shaky, reread @sec-robust-fold, because the failure section here
 ends in it.
 
+To write this from nothing, without `slamkit`, go on to [session 6](../../workshop/6-loops.qmd) of the workshop after the chapter: place recognition and its verification.
+
 A pose graph built from odometry alone drifts, and chapter 14 showed what one wrong loop closure does to it. This
 chapter builds the front end that proposes loop closures. It is a retrieval problem: for the current image or scan,
 find an earlier one taken at the same place, then decide whether to believe it. Every method below is measured on

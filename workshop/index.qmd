@@ -1,0 +1,60 @@
+---
+description: "Seven sessions from an empty folder to a stereo SLAM system that closes loops on KITTI"
+---
+
+# Workshop: write the whole system {.unnumbered}
+
+The chapters explain one part at a time and ask you to fill in a few functions. Here you write everything. You start from
+an empty folder and end with a stereo SLAM system of {{< var ws.n_lines >}} lines, in seven files, that uses nothing from `slamkit`. On the 3.7 km
+of KITTI 00 it finishes with an absolute trajectory error of {{< var ws.full_ate >}} m.
+
+| Session | You write | Theory it uses | You can run at the end |
+|---|---|---|---|
+| [1. Geometry](1-geometry.qmd) | `geometry.py` | chapters 01 and 03 | transforms checked against SciPy's matrix exponential |
+| [2. Data and a score](2-data.qmd) | `data.py` | chapter 02 | a reader and an error in metres, before there is anything to score |
+| [3. Front end](3-frontend.qmd) | `frontend.py` | chapters 07 and 08 | 3D points from one stereo pair |
+| [4. Tracking](4-tracking.qmd) | `tracking.py` | chapters 05 and 10 | the pose of a camera against known points |
+| [5. Map and bundle adjustment](5-mapping.qmd) | `mapping.py` | chapter 12 | a local map that corrects itself |
+| [6. Loops](6-loops.qmd) | `loop.py` | chapters 13 to 15 | revisited places, recognised and verified |
+| [7. The system](7-system.qmd) | `slam.py` | chapters 16, 17 and 34 | the full system, and a way to debug it |
+
+## How to work
+
+Do a session after the chapters it uses, or do the workshop in one go once you have read chapter 16. Either way:
+
+1. Read what the function must do, and the shapes of what goes in and comes out
+2. Copy its test into `tests/test_myslam.py` and watch it fail
+3. Close the page and write the function. Your version may look different from ours
+4. When the test passes, read our version and the reasons beside it. Keep whichever you understand better
+
+Typing in our code without step 3 gives you a system that runs and little practice in writing the next one.
+
+## Setting up the folder
+
+```bash
+mkdir my-slam && cd my-slam
+mkdir myslam tests && touch myslam/__init__.py
+uv venv --python 3.10 .venv && source .venv/bin/activate
+uv pip install "numpy<2" scipy pytest
+uv pip install opencv-contrib-python-headless==4.10.0.84
+git init
+```
+
+OpenCV is used for three things only: reading images, ORB keypoints with their descriptors, and brute-force descriptor
+matching. SciPy supplies sparse matrices and a KD-tree. The geometry, the optimisers, the map and the loop closing are yours.
+
+`git init` is there for a reason. When a change makes the trajectory worse, `git diff` tells you what you changed, and
+`git stash` tells you in one minute whether that change is the cause. Commit each time a test passes.
+
+## Conventions, decided once
+
+Most bugs in a first SLAM system are two parts that disagree about a convention. Write yours at the top of the first file
+and never mix them:
+
+- `T_ab` takes coordinates in frame b to frame a, so `T_ac = T_ab @ T_bc` and equal letters meet
+- the map stores `T_cw`, world to camera, because every residual needs a point in the camera; positions for a plot come from its inverse
+- a tangent vector is (translation, rotation), six numbers in that order
+- arrays put the item first: `(n, 3)` for points, `(n, 4, 4)` for poses, `(n, 32)` for descriptors
+- pixels are `(u, v)`, column then row, while image arrays are indexed `[row, column]`
+
+The variable names carry the frames. A line that reads `T_cw @ T_wc_old` can be checked by eye. `T1 @ T2` cannot.

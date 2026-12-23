@@ -1,0 +1,128 @@
+---
+description: "Put the parts together, plant ten bugs and learn what each looks like"
+---
+
+# Session 7: the system, and how to debug it {.unnumbered}
+
+The parts are tested. What is left is the order in which they run and the state they share, and that is where systems fail.
+
+Background: [chapter 16](../chapters/16-keyframe-slam/index.qmd), [chapter 17](../chapters/17-real-time/index.qmd) and [chapter 34](../chapters/34-failure-atlas/index.qmd).
+
+## One frame, step by step
+
+Write the loop in words first:
+
+1. Make a frame from the two images
+2. Predict the pose: the camera moves as it did a moment ago
+3. Track against the points of the last 20 keyframes
+4. If that fails, match the last keyframe without a prediction, and track again
+5. If the frame sees too few of the points it should, make it a keyframe: add points, adjust, look for a loop
+6. Remember where the frame is relative to its keyframe
+
+<<slam.py:header>>
+
+<<slam.py:Slam>>
+
+Four decisions in this class are easy to get wrong:
+
+- a frame is stored relative to its keyframe. Bundle adjustment and loop closing move keyframes later, and `trajectory` then moves every frame with them. If you store absolute poses, a closed loop corrects the
+  map and leaves your output as it was
+- the reference count for a new keyframe is the first tracked frame after the last one. Counting all points of a keyframe makes every frame a keyframe, because many of its points were seen only once. Ours did that at first
+- the odometry edges are measured once and kept. If they were read from the map at each loop, they would already contain the last correction and agree with it
+- after a loop, each point moves with the keyframe that made it. Move only the poses, and the next frame is tracked against points in the old place
+
+<<slam.py:main>>
+
+## Run it
+
+```bash
+python -m pytest -W error tests
+python -m myslam.slam /path/to/sequences/00 --frames 300 --no-loops
+python -m myslam.slam /path/to/sequences/00 --out poses.txt
+```
+
+Always run the short one first. It takes under a minute and catches most mistakes. We fixed three pass limits before writing the code: no lost frame, at most 15 m without loops and at most 3.5 m with them.
+
+| Configuration on KITTI 00, 4541 frames | ATE (m) | Lost frames | Loops | Time per frame (ms) |
+|---|---|---|---|---|
+| tracking only (`--no-loops --no-ba`) | {{< var ws.vo_ate >}} | {{< var ws.vo_lost >}} | 0 | {{< var ws.vo_ms >}} |
+| with bundle adjustment (`--no-loops`) | {{< var ws.noloops_ate >}} | {{< var ws.noloops_lost >}} | 0 | {{< var ws.noloops_ms >}} |
+| full system | {{< var ws.full_ate >}} | {{< var ws.full_lost >}} | {{< var ws.full_loops >}} | {{< var ws.full_ms >}} |
+| `slamkit`, [chapter 16](../chapters/16-keyframe-slam/index.qmd) | {{< var ch16.k_full_ate >}} | {{< var ch16.k_full_lost >}} | {{< var ch16.k_full_loops >}} | {{< var ch16.k_full_ms >}} |
+
+: One run each. The three runs of this system shared the machine, so read the times as rough. {#tbl-ws-runs}
+
+## Debugging a SLAM system
+
+A bug in one line shows up as a wrong trajectory, and every part is a suspect. To learn what bugs look like, we planted ten in the finished system, one at a time, and ran 150 frames from frame 100, a stretch that begins inside a turn.
+
+| Planted bug | ATE (m) | Path length / true | Median inliers | Lost | Unit tests |
+|---|---|---|---|---|---|
+| none | 0.14 | 0.995 | 356 | 0 | pass |
+| rotation Jacobian with the wrong sign | 24.93 | 0.000 | 0 | 149 | fail |
+| `u` and `v` swapped in the search | 24.93 | 0.000 | 0 | 149 | fail |
+| pose update on the wrong side | 15.12 | 0.655 | 0 | 127 | fail |
+| new points left in the camera frame | 9.14 | 1.333 | 0 | 130 | fail |
+| velocity applied on the wrong side | 2.44 | 1.165 | 220 | 0 | pass |
+| baseline 10 % too long | 2.37 | 1.094 | 335 | 0 | pass |
+| `uint8` arithmetic in the patches | 0.16 | 0.993 | 231 | 0 | fail |
+| no outlier rejection in tracking | 0.14 | 0.995 | 392 | 0 | fail |
+| no sub-pixel disparity | 0.10 | 0.996 | 375 | 0 | pass |
+| no renormalisation | crash | | | | pass |
+
+: What ten one-line bugs do to 150 frames of KITTI 00. {#tbl-ws-bugs}
+
+Read the columns together:
+
+- no inliers from the second frame on means geometry or indexing is wrong. The images and the matching are rarely to blame. Run the unit tests
+- many inliers and a path length off by a constant factor means scale: the baseline, the focal length or the units. The system is consistent with itself, so nothing inside it can notice
+- fewer inliers than usual with a good trajectory means a front end that works badly. It will fail later, on a harder stretch
+- three of the bugs change almost nothing here, and one run even looks better with the bug. A short run cannot rank small changes. The unit tests catch two of those three in under a second
+- the four bugs that pass every unit test sit between functions: a forgotten call, a product in the wrong order, a wrong number from the reader. Tests of functions cannot see them, so you need the short run as well
+
+### A procedure
+
+1. Reproduce it on the fewest frames that show it, with fixed random seeds
+2. Print one line per frame: matches, inliers, step length, |R'R − I|, number of points. Find the first bad frame. What comes later is a consequence
+3. At that frame, replace one part's input with the truth. Start tracking from the true pose: if it then succeeds, the prediction is at fault, and if it fails, the map or the matching is
+4. Write down the cause you suspect, and what you would see if you were wrong. Then run that test
+5. Fix the shared function, not the caller, and keep the test
+
+This is how we found our own lost frames. Tracking failed at frame 101, and the printout said:
+
+```text
+frame 101   turn 2.6 deg   prediction error 2.58 deg
+matches from prediction 8, from the true pose 614
+```
+
+With the true pose there were 614 matches, so the map and the matching were fine. An error of 2.58° is $f\tan\theta = 32$ pixels, more than the search radius of 25. The run began inside a turn, before there was a
+velocity. A larger radius would have hidden this until a faster turn. Step 4 of the frame loop, matching without a prediction, removes the cause.
+
+## Make it faster, in the right order
+
+Measure first. Wrap each stage with `time.perf_counter()`, or run `python -m cProfile -s cumtime -m myslam.slam ... --frames 200`. On our machine, without loops:
+
+| Stage | Per frame (ms) |
+|---|---|
+| `make_frame` | 128 |
+| `track` | 26 |
+| `local_ba`, spread over all frames | 12 |
+
+: Where the time goes, averaged over 160 frames. {#tbl-ws-time}
+
+Bundle adjustment is the part people optimise first. Making it free would save 7 %. Detection in the left and right image does not share data, so two threads could run it, and OpenCV releases Python's lock while it works.
+
+## Now make it yours
+
+Each of these is a small project. Decide what result would count as success before you start.
+
+1. Read EuRoC instead of KITTI. What breaks on a drone that did not on a car?
+2. After a loop, merge the points that were created twice. Do the revisited streets become sharper?
+3. Replace the constant velocity by a gyroscope ([chapter 18](../chapters/18-imu/index.qmd)). When does it help?
+4. Save the map, load it, and find a new sequence in it
+5. Use the course's [failure atlas](../chapters/34-failure-atlas/index.qmd) to add faults to the images, and find the first one your system cannot survive
+
+## Where this stops
+
+This system runs on rectified stereo images in daylight, with a car that moves smoothly. It does not merge duplicate points, never forgets a keyframe, and holds one camera pose per image, so a rolling shutter or an unsynchronised
+sensor has no place in it. Chapters 20 to 23 add the sensors that remove some of those limits, and chapter 32 asks whether its uncertainty can be believed.

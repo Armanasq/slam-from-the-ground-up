@@ -112,6 +112,12 @@ and to find out why. Every chapter carries these, placed where they teach best r
 
 Inline citations carry the page (`[@key, p. N]`) at the claim, not gathered at the end of a paragraph.
 
+## The workshop
+
+`workshop/` teaches the reader to write the system without `slamkit`. Edit the text in `workshop/src/` and the code in
+`workshop/myslam/`, then run `python workshop/expand.py`, which copies the code into the pages and fails when a function is shown
+nowhere or twice. `workshop/validate.py` rebuilds the system from the pages alone and runs it on KITTI 00.
+
 ## Writing
 
 Before handing back, read the chapter sentence by sentence, as a reviewer

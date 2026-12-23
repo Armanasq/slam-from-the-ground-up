@@ -1,0 +1,87 @@
+---
+description: "Projection search, a robust Gauss-Newton pose solver and how to test one"
+---
+
+# Session 4: tracking {.unnumbered}
+
+Given map points and a guess of the pose, find the pose. This is the loop every feature-based system runs for every frame.
+
+Background: [chapter 05](../chapters/05-batch-estimation/index.qmd) for Gauss-Newton and robust kernels, [chapter 10](../chapters/10-visual-odometry/index.qmd) for the
+tracking problem.
+
+## From the formula to the code
+
+The cost is the sum of squared reprojection errors, each divided by its noise. Update the pose on the left, $T \leftarrow \exp(\delta)\,T$. For a point
+$p = T X$ in the camera, a small $\delta=(\rho,\omega)$ moves it by
+
+$$
+\rho + \omega \times p = \begin{bmatrix} I & -\hat p \end{bmatrix} \delta .
+$$
+
+The Jacobian of the residual is therefore the projection's derivative times $[I \;\; -\hat p]$. Write the sentence "the residual changes by J times the step"
+beside the code, with the shapes: `(n, 3, 3) @ (n, 3, 6) = (n, 3, 6)`.
+
+<<tracking.py:header>>
+
+<<tracking.py:whiten>>
+
+<<tracking.py:huber_weight>>
+
+<<tracking.py:pose_step>>
+
+How each choice is made:
+
+- `einsum("n,nki,nkj->ij", w, J, J)` is $\sum_n w_n J_n^\top J_n$. Read the letters as loops: every letter missing after the arrow is summed. It builds no
+  intermediate array of 6 × 6 matrices
+- points without a right column stay in the problem with two residuals instead of three. Setting the third row of `J` and `e` to zero does that without a second code path
+- `1e-9 * np.eye(6)` keeps the solve defined when there are too few points. It is too small to change a healthy answer
+- `np.linalg.solve(H, -g)` with the minus sign in one place. A sign error here makes the cost rise at every step
+
+## Test how fast it converges
+
+<<test:test_pose_step_converges_quadratically>>
+
+With perfect measurements, Gauss-Newton roughly squares the error at each step near the answer. A Jacobian that is slightly wrong still converges, only slowly, so a test that waits for
+the end cannot see it. This one looks at the first two steps.
+
+The camera in the test is `FAR`, 85 m from the origin and turned around. Our first test used a pose close to the identity, and we then applied the update on the wrong side on purpose, `T @ exp(d)`. Every test passed. Near the identity the
+two sides are almost the same, so the test could not see the most common mistake in this function. In the system the same bug lost 127 of 150 frames. Choose test inputs where the conventions
+differ: away from the origin, rotated, with unequal focal lengths.
+
+## Outliers
+
+Some matches are wrong, and one error of 80 pixels outweighs a hundred good points. Huber's weight limits the damage, and a gate then removes them.
+
+<<tracking.py:solve_pose>>
+
+The gate of 7.81 is not a tuned number. If the noise is Gaussian with the `sigma` you claimed, the squared whitened error of three measurements stays below 7.81 for
+95 % of good matches. When your gate rejects far more than 5 %, your `sigma` is wrong, and that is worth knowing.
+
+`good` is recomputed from all matches in every round. If you only ever remove matches, a poor first round throws away good points for ever.
+
+<<test:test_solve_pose_with_a_third_of_the_matches_wrong>>
+
+## Finding the matches
+
+Each map point is projected with the predicted pose, and only keypoints near that pixel are candidates.
+
+<<tracking.py:match_projected>>
+
+`cKDTree.query` with `k=8` returns a rectangular table of the eight nearest keypoints, padded where there are fewer. A rectangular table can be handled as one array. The alternative,
+`query_ball_point`, returns lists of different lengths and brings the loop back. Padding uses index `n`, one past the end, so replace it before indexing.
+
+<<test:looking_at>>
+
+<<test:test_search_finds_each_point_at_its_pixel>>
+
+The test shuffles the keypoints, so a function that returns the identity by accident fails.
+
+The last lines of the search solve a common problem: two map points want the same keypoint. Sort by distance, then `np.unique(..., return_index=True)` keeps the first, which is the best.
+
+<<tracking.py:track>>
+
+## Exercises
+
+1. Remove `-` from `-hat(p)` and run the tests. Which fail, and what does each failure tell you? Now run the system of session 7 with the same bug and see what you would have had to work back from
+2. Write `pose_step` for an update on the right, $T \leftarrow T\exp(\delta)$. Only one factor of the Jacobian changes
+3. Plot the number of inliers against the error of the predicted pose. At what error does tracking fail for a radius of 25 pixels? Compare with $f\tan\theta$

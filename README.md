@@ -43,6 +43,11 @@ By the end you should be able to
 | Range sensors | 24–27 | ICP, GICP and NDT, 2D LiDAR SLAM, 3D LiDAR-inertial odometry, radar and event cameras |
 | Maps and the world in them | 28–31 | occupancy and semantic maps, dynamic scenes, learned front ends |
 | Trust and independence | 32–36 | consistency tests, certified optimality, a failure atlas, a reproduced paper, a final exam with graders |
+| Workshop | 7 sessions | a complete stereo SLAM system in under 900 lines, from an empty folder and without `slamkit` |
+
+The chapters explain and test one part at a time. In the
+[workshop](https://armanasq.github.io/slam-from-the-ground-up/workshop/) you write the whole system yourself: each function with
+its test first, then the reasons for the code, then ten planted bugs to learn debugging on.
 
 Each chapter starts with the tasks you can do after it and the sections it builds on. It ends with a lab, exercises, a
 section on what to do when your numbers disagree, and the point where the method stops working.
@@ -141,7 +146,7 @@ A lab compares `slamkit` with something independent of it: a second library, a h
 paper, or another sensor. A threshold is written down before the run it judges, and a check added after a result was seen
 is marked "post hoc".
 
-Checks that fail stay in the book. On 23 December 2026 the labs held 639 checks:
+Checks that fail stay in the book. On 23 December 2026 the labs held 644 checks:
 
 | Outcome | Checks | Meaning |
 |---|---|---|
@@ -178,6 +183,7 @@ are ordered translation first, with perturbations on the right.
 
 ```text
 chapters/NN-slug/   index.qmd (text), validate.py (lab), exercise.py, results.json, figures/, ledger.md
+workshop/           seven sessions, the system they build (myslam/) and its tests
 slamkit/            the library
 tests/              slamkit against SciPy, GTSAM, evo, hand values and finite differences
 tools/              data download, result collection, citation, snippet and prose checks

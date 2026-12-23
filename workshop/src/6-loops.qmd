@@ -1,0 +1,53 @@
+---
+description: "Bag of words, geometric verification and a sparse pose graph"
+---
+
+# Session 6: loops {.unnumbered}
+
+After 1.1 km the car returns to a street it has seen, and the estimate is metres away from it. Closing the loop takes three steps: suspect, verify, correct.
+
+Background: [chapter 15](../chapters/15-loop-closure/index.qmd) for recognition, [chapter 13](../chapters/13-factor-graphs/index.qmd) for the pose graph and
+[chapter 14](../chapters/14-robust-backends/index.qmd) for what one false loop does.
+
+## Suspect
+
+Give every descriptor the number of its nearest "word", and describe an image by how often each word occurs. Similar places have similar histograms.
+
+<<loop.py:header>>
+
+<<loop.py:Places>>
+
+The vocabulary here is a random sample of descriptors from the first 50 keyframes. A trained tree is faster and somewhat better, and this one needs no training data and ten lines. Start with the
+simple version, measure, and replace it if recognition is what fails.
+
+`idf` lowers the weight of words that occur in every image. Vectors have unit length, so one matrix product compares a keyframe with all earlier ones.
+
+## Verify
+
+A similarity score is a suspicion. Two rows of parked cars look alike, and one false loop bends the whole map. So demand geometry: many matches that agree on one rigid motion. Both frames
+have stereo depth, so three pairs of 3D points fix the motion, and `rigid_fit` from session 2 computes it.
+
+<<loop.py:verify>>
+
+- the score is counted in pixels, not metres. A point at 40 m has a depth error of metres and a pixel error of one, so a threshold in metres would be wrong for either near or far points
+- 300 tries are enough here: if 40 % of the pairs are right, three are all right with probability 0.064, and all 300 tries miss with probability $0.936^{300}\approx 2\times10^{-9}$
+- RANSAC gives a rough pose from three points. `solve_pose` then refines it with all inliers. You already tested that function
+
+## Correct
+
+Moving the last keyframe to where it belongs would tear the map between it and its neighbour. A pose graph spreads the correction: every edge between keyframes is a spring, and the loop is one more.
+
+<<loop.py:pose_graph>>
+
+The edge residual is $r=\log(Z^{-1}T_i^{-1}T_j)$. With $T\leftarrow T\exp(\delta)$, moving $T_j$ changes it by about $\delta_j$, and moving $T_i$ by $-\mathrm{Ad}(T_j^{-1}T_i)\,\delta_i$. Both are exact at $r=0$.
+
+`sparse` turns blocks into a sparse matrix by listing the row and column of every number. The two `np.repeat` lines are easy to get wrong, so check them on one edge printed as a dense matrix. The solver
+drops the first six columns, which holds pose 0 still. A thousand keyframes make 6000 unknowns, dense 288 MB, and sparse it solves in well under a second.
+
+<<test:test_pose_graph_closes_a_circle>>
+
+## Exercises
+
+1. Print the ten highest similarities at the first revisit of KITTI 00. How many point to the right place?
+2. Lower `min_inliers` until a false loop is accepted, and look at the trajectory
+3. Add Huber weights to `pose_graph`, plant one false loop, and compare. [Chapter 14](../chapters/14-robust-backends/index.qmd) goes further

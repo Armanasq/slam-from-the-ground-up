@@ -1,0 +1,112 @@
+---
+description: "Keypoints, stereo matches and sub-pixel depth in arrays"
+---
+
+# Session 3: the front end {.unnumbered}
+
+Input: two images. Output: up to 2000 keypoints, each with a descriptor, a noise level and, where the right image agrees, a depth.
+
+Background: [chapter 07](../chapters/07-cameras/index.qmd) for projection and [chapter 08](../chapters/08-features/index.qmd) for ORB.
+
+## Choose the data structure first
+
+A `Keypoint` class with a list of two thousand objects is the natural first idea. It makes every later step a Python loop. Store
+arrays that share an index instead: keypoint `i` is row `i` of each.
+
+<<frontend.py:header>>
+
+<<frontend.py:Frame>>
+
+A missing right match is `nan`, not `-1` or `0`. Arithmetic with `nan` gives `nan`, so a forgotten check shows up at once. A forgotten
+check on `-1` gives a depth that looks plausible.
+
+## Hamming distance without a loop
+
+<<frontend.py:hamming>>
+
+`POPCOUNT` lists the number of set bits of every byte. XOR marks the bits that differ, indexing the table counts them, and the
+sum adds 32 bytes. Because the arithmetic is along the last axis, `hamming(desc[:, None], other[None])` compares all pairs.
+
+## Detection that covers the image
+
+ORB returns the strongest corners, and on a street they sit together on one hedge. A pose estimated from one corner of the image is badly
+determined. So detect too many, and take the strongest of each 40-pixel cell first.
+
+<<frontend.py:spread>>
+
+Read it with a small example. Suppose the sorted cells are `c = [3, 3, 3, 7, 7]`. `np.diff(c)` is nonzero where a new cell begins, so `first = [0, 3]`.
+Subtracting each cell's start from the running index gives `rank = [0, 1, 2, 0, 1]`, the position inside the cell. Sorting by rank takes
+every cell's best corner, then every cell's second. "Sort, find the boundaries, subtract the start" is a pattern worth memorising: it
+replaces most loops over groups.
+
+<<frontend.py:detect>>
+
+A corner found on a coarser pyramid level is located less precisely, by the factor of that level. `sigma` records it, and the optimisers will use it.
+
+## Project and back-project
+
+A stereo camera measures three numbers for a point: $u$, $v$ and the column $u_r$ in the right image. Treating them as one measurement
+$(u, v, u_r)$ gives depth without a special case.
+
+<<frontend.py:project>>
+
+<<frontend.py:backproject>>
+
+Never trust a derivative you have not compared with differences. The test takes three lines and catches sign errors, a missing factor and
+swapped rows:
+
+<<test:scene>>
+
+<<test:test_projection_and_its_derivative>>
+
+## Stereo matching
+
+In rectified images a point lies on the same row in both, further left in the right image. A mask says which pairs are allowed, and OpenCV
+finds the best allowed one.
+
+<<frontend.py:make_frame>>
+
+`uv[:, None, 1] - uv_r[None, :, 1]` is a table of all row differences: 2000 × 1 minus 1 × 2000 gives 2000 × 2000. Four million
+entries cost a few milliseconds. The same trick on 30,000 map points would need gigabytes, so tracking will use a tree.
+
+## Depth needs a fraction of a pixel
+
+Depth is $fb/d$, so a disparity error $\delta$ changes it by $z^2\delta/(fb)$. At 30 m one pixel is 2.3 m. ORB gives columns on the grid of
+its pyramid level, so slide a patch and fit a parabola to the cost.
+
+<<frontend.py:refine_disparity>>
+
+Three traps are in this function:
+
+- `.astype(float)` comes before any subtraction. Images are `uint8`, and `10 - 20` in `uint8` is 246. NumPy says nothing
+- the cost is squared. We first used absolute differences, whose minimum is V-shaped, and the parabola was then off by up to 0.17 px. With squares the
+  worst case in the test below is 0.11 px
+- the patch sits on a rounded pixel, and the last term gives that rounding back. Leave it out and every disparity is wrong by up to half a pixel
+
+<<test:test_refined_disparity_on_a_shifted_image>>
+
+The test makes both images from one formula, so the true shift is known exactly, and it tries ten sub-pixel shifts. One shift would have passed
+with absolute differences too, if we had picked 12.0.
+
+## Look at what you made
+
+```python
+import numpy as np
+from myslam.data import Kitti
+from myslam.frontend import make_frame, backproject
+
+d = Kitti("/path/to/kitti/odometry/sequences/00")
+f = make_frame(*d[120])
+has = np.flatnonzero(~np.isnan(f.ur))
+p = backproject(f.z(has), d.K, d.b)
+print(len(f.uv), len(has))                             # 2000 786
+print(np.percentile(p[:, 2], [5, 50, 95]).round(1))    # [ 5.8 11.1 74.6]
+```
+
+A median depth of 11 m on a street is reasonable. If yours is 1.1 or 110, look at the baseline.
+
+## Exercises
+
+1. Draw the keypoints with and without `spread`, coloured by depth
+2. Project a lidar scan into the image and compare disparities. What is the median error, and is it the same near and far?
+3. Reject matches whose best and second-best distances are close. How many wrong matches go, and how many good ones?
