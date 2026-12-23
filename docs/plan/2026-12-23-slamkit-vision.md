@@ -12,7 +12,7 @@ Ceres.
 
 ## The pain, counted
 
-**In this project.** The ledgers hold 197 problems whose cause was tested. One person sorted them once, mostly from
+**In this project.** The ledgers hold 197 problems whose cause was tested. They were sorted once, without a second opinion, mostly from
 the headings, so read the shares as approximate.
 
 | Where the fault was | Share |
