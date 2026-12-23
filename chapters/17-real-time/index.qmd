@@ -921,14 +921,14 @@ The tracker takes 20 to 40 ms per frame and offers every fifth frame that it get
 the camera sends a frame every 50 ms. The map has two parts, poses and points, and each carries the number of the keyframe that changed it last. If the tracker reads
 different numbers, it has seen half of an update. We call that frame torn.
 
-The three ways to share the map are to do nothing, to lock it, and to swap: the mapper prepares a new map beside the old one and
+The three basic ways to share the map are to do nothing, to lock it, and to swap: the mapper prepares a new map beside the old one and
 replaces it in one assignment, while a tracker that has started keeps the old one. You do not need a new class for the lock. It is a queue that holds one key.
 
 ```{.python filename="chapters/17-real-time/scratch.py"}
 def test_replay_is_exact():
     a, b = Slam(share="bare"), Slam(share="bare")
     assert a.log == b.log and a.torn == b.torn > 0
-    for share in ("lock", "swap"):
+    for share in ("lock", "short lock", "swap"):
         s = Slam(share=share)
         assert s.torn == 0
         # every frame is served or dropped: nobody waits for ever
@@ -951,7 +951,7 @@ def test_prediction_across_gaps():
 ```
 
 ::: {.callout-note collapse="true"}
-## Our version
+## Our version. The options `"short lock"` and `stop` belong to step 5
 
 ```{.python filename="chapters/17-real-time/scratch.py"}
 class Slam:
@@ -960,21 +960,22 @@ class Slam:
     tell whether it saw one map or a mixture of two."""
 
     def __init__(self, n=600, period=50, depth=1, threads=2, share="swap",
-                 slow=1, limit=3, stamps=True):
+                 slow=1, limit=3, stamps=True, stop=False,
+                 adjust=(150, 251)):
         rng = np.random.default_rng(0)
         # drawn per frame, so that every variant gets the same work
         self.track_ms = rng.integers(20, 41, n)
-        self.map_ms = rng.integers(150, 251, n) * slow
+        self.map_ms = rng.integers(*adjust, n) * slow
         t = np.arange(n) * period / 1000
         self.x = 10 * t + 5 * np.sin(t / 2)  # the car, in metres
         self.threads, self.share, self.limit = threads, share, limit
-        self.stamps, self.clock = stamps, Clock()
+        self.stamps, self.stop, self.clock = stamps, stop, Clock()
         self.frames = Queue(self.clock, depth)
         self.keyframes, self.key = Queue(self.clock), Queue(self.clock)
         self.key.put("the key")
         self.map = {"poses": 0, "points": 0}
         self.log, self.mapped = [], []
-        self.lost = self.torn = self.refused = 0
+        self.lost = self.torn = self.refused = self.left_out = 0
         self.clock.wake(source(self.clock, self.frames, range(n), period))
         self.clock.wake(self.tracker())
         self.clock.wake(self.mapper())
@@ -984,13 +985,13 @@ class Slam:
         last, x, v = -1, self.x[0], 0.0
         for served in count():
             k, arrival = yield self.frames
-            if self.share == "lock":
+            if "lock" in self.share:
                 yield self.key
             view = self.map
             poses = view["poses"]
             yield self.track_ms[k]
             self.torn += view["points"] != poses
-            if self.share == "lock":
+            if "lock" in self.share:
                 self.key.put("the key")
             gap = k - last if self.stamps else 1
             # further off than the search radius: relocalise
@@ -1009,7 +1010,14 @@ class Slam:
             k, arrival = yield self.keyframes
             if self.share == "lock":
                 yield self.key
-            yield self.map_ms[k] - 10  # adjust a private copy
+            left = self.map_ms[k] - 10  # adjust a private copy
+            part = 50 if self.stop else left
+            while left > 0 and not (self.stop and self.keyframes.items):
+                yield min(part, left)
+                left -= part
+            self.left_out += max(left, 0)
+            if self.share == "short lock":
+                yield self.key
             if self.share == "swap":
                 yield 10
                 self.map = {"poses": k, "points": k}
@@ -1017,7 +1025,7 @@ class Slam:
                 self.map["poses"] = k
                 yield 10
                 self.map["points"] = k
-            if self.share == "lock":
+            if "lock" in self.share:
                 self.key.put("the key")
             self.mapped.append((k, arrival, self.clock.now))
 ```
@@ -1044,9 +1052,11 @@ def main():
         ("  no frame numbers", {"threads": 1, "stamps": False}),
         ("two threads, swap", {}),
         ("two threads, lock", {"share": "lock"}),
+        ("  only to write", {"share": "short lock"}),
         ("two threads, nothing", {"share": "bare"}),
         ("mapper 3 x slower", {"slow": 3}),
         ("  never refused", {"slow": 3, "limit": np.inf}),
+        ("  stops when asked", {"slow": 3, "stop": True}),
     ):
         s = Slam(**options)
         ms = np.array([f - a for _, a, f in s.log])
@@ -1054,6 +1064,12 @@ def main():
         print(f"{name:22} {len(s.frames.dropped):6} {s.lost:8} {s.torn:5}"
               f" {percentile(ms, 50):6} {percentile(ms, 99):5} {ms[-1]:5}"
               f" {s.refused:6} {worst:8}")
+    asked = sum(s.map_ms[k] for k, _, _ in s.mapped)
+    print(f"stopped mapper: {s.left_out / asked:.0%} of the work left out")
+    print("torn frames at 150, 151, ... 199 ms, nothing shared safely:")
+    row = torn("bare")
+    print(*row[:25])
+    print(*row[25:])
 ```
 
 ```{.python filename="chapters/17-real-time/scratch.py"}
@@ -1073,6 +1089,8 @@ ok test_seven_keyframes_by_hand
 ok test_percentile
 ok test_replay_is_exact
 ok test_prediction_across_gaps
+ok test_no_timing_tears
+ok test_stopped_mapper
                          frames   lost  torn    latency (ms)     keyframes
                          dropped              p50   p99  last  refused  worst
 one thread, no bound        0        0     0   6480 12742 12775      0        0
@@ -1080,9 +1098,15 @@ one thread, keep last     234        0     0     38   278   213      0        0
   no frame numbers        234      145     0     38   278   213      0        0
 two threads, swap           0        0     0     31    40    37      0      249
 two threads, lock         214        0     0     40   259    37      0      250
+  only to write             0        0     0     31    42    37      0      279
 two threads, nothing        0        0    46     31    40    37      0      249
 mapper 3 x slower           0        0     0     31    40    37     68     2734
   never refused             0        0     0     31    40    37      0    43679
+  stops when asked          0        0     0     31    40    37      0      584
+stopped mapper: 59% of the work left out
+torn frames at 150, 151, ... 199 ms, nothing shared safely:
+52 44 42 37 28 23 22 19 17 14 11 10 6 5 5 4 3 1 0 0 0 9 19 24 32
+41 44 49 55 57 60 66 71 74 75 77 81 82 85 88 97 100 97 93 92 89 84 78 68 63
 ```
 
 - without a bound, each frame adds 20 ms, so about 12 s in the end. The table has 12.8, because the drawn times average 71.2 ms
@@ -1091,8 +1115,7 @@ mapper 3 x slower           0        0     0     31    40    37     68     2734
 - without frame numbers the same drops cost 145 lost frames. The tracker divides by one frame where several have passed, so
   the prediction after a gap is wrong
 - two threads remove the drops, and the 99th percentile falls from 278 to 40 ms. The lock brings most of the damage back, because
-  our mapper holds it for the whole adjustment. We also ran a mapper that takes the key only for the last 10 ms, to write: no
-  dropped frame, and a 99th percentile of 42 ms
+  our mapper holds it for the whole adjustment
 - a slower mapper does not disturb the tracker. With at most three waiting, 68 keyframes are refused and the worst one is in the map after
   2.7 s, below the bound of @eq-rt-bound, $4 \times 750$ ms. If none is refused, the last keyframes enter the map 44 s late, and nothing in the
   tracker's columns shows it
@@ -1101,9 +1124,55 @@ The row "nothing" is the dangerous one. No frame is dropped or lost, the latency
 maps. To shorten the write is no cure: when we made it take 0 ms, 61 frames were torn, because now every update that falls
 between the tracker's two reads tears.
 
-How often it happens is a matter of timing. We gave all keyframes the same mapping time and changed it from 150 to 199 ms in steps of 1 ms: the number of torn
-frames went from 52 down to 0, stayed there from 188 to 190 ms, and rose to 100. A test on real threads that passes tells you that
-today's timing is harmless. To test for a race, make the timing a parameter and sweep it.
+How often it happens is a matter of timing. The last lines of the output give all keyframes the same mapping time, from 150 to 199 ms in steps of
+1 ms. The number of torn frames falls from 52 to 0, stays there from 168 to 170 ms, and rises to 100. A test on real threads that passes tells you that
+today's timing is harmless.
+
+### Step 5: what a mature system does
+
+One thread, a lock around everything and a missing frame number have their remedies in the table already. Three things are left.
+
+For the race there are two repairs. `swap` costs memory for a second map and the time to copy it, which our 10 ms stand for. The short lock, "only to write", needs no second map
+for the readers, but the tracker holds the key for its whole frame and the mapper waits for it. Both drop nothing here. One run without torn frames proves
+little, so the test sweeps the timing:
+
+```{.python filename="chapters/17-real-time/scratch.py"}
+def torn(share):
+    """Torn frames when every adjustment takes 150, 151, ... 199 ms."""
+    return [Slam(share=share, adjust=(ms, ms + 1)).torn
+            for ms in range(150, 200)]
+```
+
+```{.python filename="chapters/17-real-time/scratch.py"}
+def test_no_timing_tears():
+    assert max(torn("swap")) == max(torn("short lock")) == 0
+    # the same sweep finds the race where there is one, and one lucky
+    # timing where it hides
+    assert min(torn("bare")) == 0 < max(torn("bare"))
+```
+
+A sweep covers the timings in it and no others. That `swap` is right follows from its single assignment.
+
+With the slow mapper, refusing keyframes bounds the delay and leaves holes in the map. The cause is an adjustment that nobody can stop. Let it work in parts of 50 ms and look at the queue after each. When
+a keyframe waits, it writes what it has. ORB-SLAM3 also interrupts its adjustment for a new keyframe. The bound can be
+worked out before the run:
+
+```{.python filename="chapters/17-real-time/scratch.py"}
+def test_stopped_mapper():
+    # a keyframe every 250 ms, for each at least 440 ms of adjustment. It
+    # waits for a part and a write at most, 60 ms, and is itself stopped
+    # 60 ms after the next one. The tracker adds 20 ms of jitter
+    s = Slam(slow=3, stop=True)
+    assert Slam(stop=True).mapped == Slam().mapped  # nobody asks
+    assert s.refused == 0
+    assert max(f - a for _, a, f in s.mapped[:-1]) <= 60 + 250 + 20 + 60
+```
+
+The row "stops when asked" refuses none. Its worst keyframe, 584 ms, is the last one, which no later one stops. The price is in the line below the table: 59 % of
+the adjustment is left out. What that does to the accuracy, a simulation of milliseconds cannot say. If the mapper is this slow all the time,
+you need fewer keyframes or a smaller window.
+
+Last, the deadlock of step 3. A key that is never returned stops the system without a message. On real threads take the lock in a `with` block, which returns it also after an exception.
 
 ## When your numbers disagree {#sec-rt-disagree}
 

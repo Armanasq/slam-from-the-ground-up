@@ -96,7 +96,21 @@ def end_error(T, dt, centred):
     return np.linalg.norm(out[2] - p[-1])
 
 
-def drift(T, dt, dg=0.0, da=0.0, moving=True, **options):
+def level(f):
+    """The attitude without yaw in which a sensor at rest reads f (3,)."""
+    axis = np.cross(f, [0, 0, 1])
+    s = np.linalg.norm(axis)
+    return Exp(axis * np.arctan2(s, f[2]) / max(s, 1e-12))
+
+
+def bias_left(T, dt, runs, rng):
+    """What remains of the gyroscope bias at take-off when the mean of T
+    seconds at rest is subtracted. The bias itself cancels."""
+    white, walk, _, _ = noise((runs, round(T / dt), 3), dt, rng)
+    return walk[:, -1] - (white + walk).mean(1)
+
+
+def drift(T, dt, dg=0.0, da=0.0, moving=True, levelled=False, **options):
     """How far dg on the gyroscope, da on the accelerometer or an option
     of strapdown moves the position after T seconds."""
     R, p, v, a, omega = flight(np.arange(round(T / dt) + 1) * dt)
@@ -104,8 +118,10 @@ def drift(T, dt, dg=0.0, da=0.0, moving=True, **options):
         R, v, a, omega = np.eye(3) + 0 * R, 0 * v, 0 * a, 0 * omega
     gyro, acc = imu(R, a, omega)
     start = R[0], v[0], p[0]
-    p = strapdown(gyro + dg, acc + da, dt, *start, **options)[2]
-    return p - strapdown(gyro, acc, dt, *start)[2]
+    good = strapdown(gyro, acc, dt, *start)[2]
+    if levelled:  # the flight starts level and without acceleration
+        start = level((acc + da)[0]), v[0], p[0]
+    return strapdown(gyro + dg, acc + da, dt, *start, **options)[2] - good
 
 
 def test_exp_against_scipy():
@@ -179,6 +195,24 @@ def test_drift_of_a_still_body():
     np.testing.assert_allclose(p, [0, 0, 9.81 * T**2], atol=1e-9)
 
 
+def test_level():
+    for f in ([9.81, 0, 0], [3.0, -4, 5], [0, 0, 9.81]):
+        up = [0, 0, np.linalg.norm(f)]
+        np.testing.assert_allclose(level(np.array(f)) @ f, up, atol=1e-12)
+    # at rest the tilt hides the bias, except for the length of the sum
+    p = drift(4, 0.01, da=[0.05, 0, 0], moving=False, levelled=True)
+    up = (np.hypot(9.81, 0.05) - 9.81) * 4**2 / 2
+    np.testing.assert_allclose(p, [0, 0, up], atol=1e-9)
+
+
+def test_bias_left():
+    # the mean of the noise, and the end of a walk minus its mean
+    for T in (2, 60):
+        left = bias_left(T, 0.01, 1000, np.random.default_rng(5))
+        want = np.sqrt(WHITE[0] ** 2 / T + WALK[0] ** 2 * T / 3)
+        assert abs(left.std() / want - 1) < 3 / np.sqrt(2 * 3000)
+
+
 def main():
     dt = 0.005
     print("perfect samples, error after 4 s (mm)")
@@ -199,18 +233,30 @@ def main():
               f" {1000 * lines[0]:6.4f} {1000 * lines[1]:6.4f} {n // m:9}")
 
     print("in flight, position error (m), in brackets as predicted")
-    print("  t (s)  noise   acc 0.05 m/s^2     gyro 1 mrad/s   gravity +")
+    print("  t (s)  noise   acc 0.05 m/s^2  levelled     gyro 1 mrad/s"
+          "   gravity +")
     x = np.array([1.0, 0, 0])
     for T in (1, 2, 4, 8, 16):
         shape = 100, round(T / dt) + 1, 3
         ng, bg, na, ba = noise(shape, dt, np.random.default_rng(4))
         p = drift(T, dt, ng + bg, na + ba)
         rms = np.sqrt((p**2).sum(1).mean())
-        acc, gyro, sign = (np.linalg.norm(p) for p in (
-            drift(T, dt, da=0.05 * x), drift(T, dt, dg=0.001 * x),
-            drift(T, dt, g=-GRAVITY)))
+        acc, tilt, gyro, sign = (np.linalg.norm(p) for p in (
+            drift(T, dt, da=0.05 * x),
+            drift(T, dt, da=0.05 * x, levelled=True),
+            drift(T, dt, dg=0.001 * x), drift(T, dt, g=-GRAVITY)))
         print(f"  {T:5} {rms:6.3f} {acc:7.3f} ({0.05 * T**2 / 2:5.3f})"
-              f" {gyro:8.3f} ({9.81e-3 * T**3 / 6:5.3f}) {sign:9.2f}")
+              f" {tilt:9.3f} {gyro:9.3f} ({9.81e-3 * T**3 / 6:5.3f})"
+              f" {sign:9.2f}")
+
+    print("still before take-off, in brackets as predicted")
+    print("  for (s)  gyro bias left (mrad/s)  position after 16 s (m)")
+    for T in (1, 4, 15, 60, 240):
+        left = bias_left(T, dt, 100, np.random.default_rng(6))
+        p = drift(16, dt, left[:, None])
+        want = np.sqrt(WHITE[0] ** 2 / T + WALK[0] ** 2 * T / 3)
+        print(f"  {T:7} {1000 * left.std():10.3f} ({1000 * want:5.3f})"
+              f" {np.sqrt((p**2).sum(1).mean()):19.2f}")
 
 
 if __name__ == "__main__":

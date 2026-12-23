@@ -89,21 +89,22 @@ class Slam:
     tell whether it saw one map or a mixture of two."""
 
     def __init__(self, n=600, period=50, depth=1, threads=2, share="swap",
-                 slow=1, limit=3, stamps=True):
+                 slow=1, limit=3, stamps=True, stop=False,
+                 adjust=(150, 251)):
         rng = np.random.default_rng(0)
         # drawn per frame, so that every variant gets the same work
         self.track_ms = rng.integers(20, 41, n)
-        self.map_ms = rng.integers(150, 251, n) * slow
+        self.map_ms = rng.integers(*adjust, n) * slow
         t = np.arange(n) * period / 1000
         self.x = 10 * t + 5 * np.sin(t / 2)  # the car, in metres
         self.threads, self.share, self.limit = threads, share, limit
-        self.stamps, self.clock = stamps, Clock()
+        self.stamps, self.stop, self.clock = stamps, stop, Clock()
         self.frames = Queue(self.clock, depth)
         self.keyframes, self.key = Queue(self.clock), Queue(self.clock)
         self.key.put("the key")
         self.map = {"poses": 0, "points": 0}
         self.log, self.mapped = [], []
-        self.lost = self.torn = self.refused = 0
+        self.lost = self.torn = self.refused = self.left_out = 0
         self.clock.wake(source(self.clock, self.frames, range(n), period))
         self.clock.wake(self.tracker())
         self.clock.wake(self.mapper())
@@ -113,13 +114,13 @@ class Slam:
         last, x, v = -1, self.x[0], 0.0
         for served in count():
             k, arrival = yield self.frames
-            if self.share == "lock":
+            if "lock" in self.share:
                 yield self.key
             view = self.map
             poses = view["poses"]
             yield self.track_ms[k]
             self.torn += view["points"] != poses
-            if self.share == "lock":
+            if "lock" in self.share:
                 self.key.put("the key")
             gap = k - last if self.stamps else 1
             # further off than the search radius: relocalise
@@ -138,7 +139,14 @@ class Slam:
             k, arrival = yield self.keyframes
             if self.share == "lock":
                 yield self.key
-            yield self.map_ms[k] - 10  # adjust a private copy
+            left = self.map_ms[k] - 10  # adjust a private copy
+            part = 50 if self.stop else left
+            while left > 0 and not (self.stop and self.keyframes.items):
+                yield min(part, left)
+                left -= part
+            self.left_out += max(left, 0)
+            if self.share == "short lock":
+                yield self.key
             if self.share == "swap":
                 yield 10
                 self.map = {"poses": k, "points": k}
@@ -146,7 +154,7 @@ class Slam:
                 self.map["poses"] = k
                 yield 10
                 self.map["points"] = k
-            if self.share == "lock":
+            if "lock" in self.share:
                 self.key.put("the key")
             self.mapped.append((k, arrival, self.clock.now))
 
@@ -213,7 +221,7 @@ def test_percentile():
 def test_replay_is_exact():
     a, b = Slam(share="bare"), Slam(share="bare")
     assert a.log == b.log and a.torn == b.torn > 0
-    for share in ("lock", "swap"):
+    for share in ("lock", "short lock", "swap"):
         s = Slam(share=share)
         assert s.torn == 0
         # every frame is served or dropped: nobody waits for ever
@@ -228,6 +236,29 @@ def test_prediction_across_gaps():
     assert len(s.frames.dropped) > 100 and s.lost == 0
 
 
+def torn(share):
+    """Torn frames when every adjustment takes 150, 151, ... 199 ms."""
+    return [Slam(share=share, adjust=(ms, ms + 1)).torn
+            for ms in range(150, 200)]
+
+
+def test_no_timing_tears():
+    assert max(torn("swap")) == max(torn("short lock")) == 0
+    # the same sweep finds the race where there is one, and one lucky
+    # timing where it hides
+    assert min(torn("bare")) == 0 < max(torn("bare"))
+
+
+def test_stopped_mapper():
+    # a keyframe every 250 ms, for each at least 440 ms of adjustment. It
+    # waits for a part and a write at most, 60 ms, and is itself stopped
+    # 60 ms after the next one. The tracker adds 20 ms of jitter
+    s = Slam(slow=3, stop=True)
+    assert Slam(stop=True).mapped == Slam().mapped  # nobody asks
+    assert s.refused == 0
+    assert max(f - a for _, a, f in s.mapped[:-1]) <= 60 + 250 + 20 + 60
+
+
 def main():
     print(f"{'':25}frames   lost  torn    latency (ms)     keyframes")
     print(f"{'':25}dropped              p50   p99  last  refused  worst")
@@ -237,9 +268,11 @@ def main():
         ("  no frame numbers", {"threads": 1, "stamps": False}),
         ("two threads, swap", {}),
         ("two threads, lock", {"share": "lock"}),
+        ("  only to write", {"share": "short lock"}),
         ("two threads, nothing", {"share": "bare"}),
         ("mapper 3 x slower", {"slow": 3}),
         ("  never refused", {"slow": 3, "limit": np.inf}),
+        ("  stops when asked", {"slow": 3, "stop": True}),
     ):
         s = Slam(**options)
         ms = np.array([f - a for _, a, f in s.log])
@@ -247,6 +280,12 @@ def main():
         print(f"{name:22} {len(s.frames.dropped):6} {s.lost:8} {s.torn:5}"
               f" {percentile(ms, 50):6} {percentile(ms, 99):5} {ms[-1]:5}"
               f" {s.refused:6} {worst:8}")
+    asked = sum(s.map_ms[k] for k, _, _ in s.mapped)
+    print(f"stopped mapper: {s.left_out / asked:.0%} of the work left out")
+    print("torn frames at 150, 151, ... 199 ms, nothing shared safely:")
+    row = torn("bare")
+    print(*row[:25])
+    print(*row[25:])
 
 
 if __name__ == "__main__":

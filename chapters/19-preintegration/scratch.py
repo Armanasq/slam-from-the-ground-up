@@ -88,6 +88,19 @@ def correct(pre, db):
     return dR @ Exp(d[:3]), dv + d[3:6], dp + d[6:]
 
 
+def update(pre, db, gyro, acc, dt, limit=0.1):
+    """The increments after the bias has moved by db from the one that pre
+    was summed with, here zero. Sums again when the second order would be
+    more than `limit` standard deviations of the velocity."""
+    T = (len(gyro) - 1) * dt
+    turn, push = np.linalg.norm(db[:3]) * T, np.linalg.norm(db[3:]) * T
+    # |a| T is about |dv|, and the part of it across db is at most that
+    second = np.linalg.norm(pre[1]) * turn**2 / 6 + push * turn / 2
+    if second > limit * np.sqrt(np.trace(pre[3][3:6, 3:6])):
+        return preintegrate(gyro, acc, dt, db)[:3]
+    return correct(pre, db)
+
+
 def predict(state, increments, T):
     R, v, p = state
     dR, dv, dp = increments
@@ -188,6 +201,20 @@ def test_correction():
     assert np.abs(error(np.array([0, 0, 0, 1.0, -1, 1]))).max() < 1e-13
 
 
+def test_update_stays_inside_its_limit():
+    *_, gyro, acc = interval()
+    pre, rng = preintegrate(gyro, acc, 0.005), np.random.default_rng(1)
+    s, kept = np.sqrt(np.trace(pre[3][3:6, 3:6])), 0
+    for size in np.geomspace(0.001, 0.5, 100):
+        d = rng.normal(size=3)
+        db = np.r_[size * d / np.linalg.norm(d), rng.normal(0, 0.1, 3)]
+        out = update(pre, db, gyro, acc, 0.005)
+        again = preintegrate(gyro, acc, 0.005, db)
+        assert np.linalg.norm(out[1] - again[1]) < 0.1 * s
+        kept += np.any(out[1] != again[1])
+    assert 0 < kept < 100  # both ways were taken
+
+
 def test_covariance_against_draws():
     e, P = draws(2000)
     # chi-square with 9 degrees of freedom: mean 9, variance 18
@@ -234,13 +261,16 @@ def main():
     sigma = np.sqrt(np.trace(pre[3][3:6, 3:6]))
     u = np.array([1.0, 0, 0])
     across = np.linalg.norm(np.cross(u, acc.mean(0)))
-    print("bias moved by  velocity error (mm/s)  predicted  in sigma")
+    print("bias moved by  velocity error (mm/s)  predicted  in sigma"
+          "  updated")
     for s in (0.01, 0.02, 0.04, 0.08, 0.16, 0.32):
         db = np.r_[s * u, 0, 0, 0]
         again = preintegrate(gyro, acc, dt, db)
         e = np.linalg.norm(difference(correct(pre, db), again)[3:6])
+        new = update(pre, db, gyro, acc, dt)
         print(f"{s:7.2f} rad/s {1000 * e:17.3f}"
-              f" {1000 * across * s**2 * T**3 / 6:14.3f} {e / sigma:9.2f}")
+              f" {1000 * across * s**2 * T**3 / 6:14.3f} {e / sigma:9.2f}"
+              f" {np.linalg.norm(new[1] - again[1]) / sigma:8.2f}")
 
     # gravity put into the sum, with an attitude that is 1 degree wrong
     R, v = Exp(np.radians([1.0, 0, 0])) @ start[0], start[1]

@@ -150,10 +150,12 @@ def flight(t, motion):
         s, c = np.sin(np.outer(t, w)), np.cos(np.outer(t, w))
         p, v, a = y * s, y * w * c, -y * w * w * s
     else:
-        push = 0.5 * (motion == "constant push")
-        a = np.outer(o + push, [0, 1, 0])
-        v = y + np.outer(push * x, [0, 1, 0])
-        p = np.outer(x, y) + np.outer(push * x**2 / 2, [0, 1, 0])
+        push = {"constant velocity": (o, o, o),
+                "constant push": (o + 0.5, x / 2, x**2 / 4)}
+        late = x.clip(0)  # it grows from the middle of the window on
+        push["late push"] = late / 2, late**2 / 4, late**3 / 12
+        a, v, p = (np.outer(q, [0, 1, 0]) for q in push[motion])
+        v, p = v + y, p + np.outer(x, y)
     # yaw first, then a turn about the axis u of the body
     z, u = np.array([0, 0, 1.0]), np.array([0.6, 0.8, 0])
     R1 = Exp(np.outer(0.3 * np.sin(1.5 * t), z))
@@ -217,6 +219,16 @@ def zeros(J):
     return int((s < 1e-12 * s[0]).sum())
 
 
+def scale_sigma(x, J):
+    """Relative standard deviation of the scale, free directions out."""
+    size, n = np.linalg.norm(J, axis=0), len(x[1])
+    _, s, V = np.linalg.svd(J / size, full_matrices=False)
+    p = x[1] - x[1].mean(0)
+    by_scale = np.zeros(J.shape[1])
+    by_scale[: 9 * n].reshape(n, 9)[:, 3:6] = p / (p**2).sum()
+    return np.linalg.norm((V @ (by_scale / size) / s)[:-4])
+
+
 def move(x, shift=np.zeros(3), turn=np.zeros(3), scale=0.0):
     """The step that shifts, turns and stretches the whole window."""
     R, p, v, b, X = x
@@ -235,7 +247,8 @@ def test_three_samples_by_hand():
 
 
 def test_truth_fits_perfect_data():
-    for motion in ("swinging", "constant velocity", "constant push"):
+    for motion in ("swinging", "constant velocity", "constant push",
+                   "late push"):
         x, data = world(motion, noise=0)
         # steps of 10 ms and a first-order bias leave a tenth of a sigma
         assert np.abs(linearise(x, data)[0]).max() < 0.1
@@ -293,17 +306,30 @@ def test_solution_against_its_own_statistics():
     assert e @ np.linalg.solve(C, e) < 22.5
 
 
+def test_scale_sigma_against_draws():
+    # one step from the truth in each of 60 worlds, errors in sigmas
+    e = []
+    for seed in range(60):
+        truth, data = world(("swinging", "late push")[seed % 2], seed=seed)
+        r, J = linearise(truth, data)
+        size = np.linalg.norm(J, axis=0)
+        d = np.linalg.lstsq(J / size, -r, rcond=1e-12)[0] / size
+        scale = errors(plus(truth, d), truth)[2]
+        e.append((scale - 1) / scale_sigma(truth, J))
+    assert abs(np.std(e) - 1) < 3 / np.sqrt(2 * 60)
+
+
 def main():
     truth, data = world("swinging")
     path, tilt, scale, _ = errors(first_guess(truth, data), truth)
     print(f"IMU alone, 4 s: path {path:.2f} m, tilt {tilt:.1f} degrees")
-    print("motion, start            zeros  cost/n  path (m)  tilt  scale")
+    print("motion, start            zeros  cost/n  path (m)  tilt  scale"
+          "  sigma")
     for motion, start in (
         ("swinging", "guess"),
-        ("constant velocity", "guess"),
-        ("constant velocity", "truth"),
-        ("constant push", "guess"),
-        ("constant push", "truth"),
+        ("constant velocity", "guess"), ("constant velocity", "truth"),
+        ("constant push", "guess"), ("constant push", "truth"),
+        ("late push", "guess"), ("late push", "truth"),
     ):
         free = zeros(linearise(*world(motion, noise=0))[1])
         truth, data = world(motion)
@@ -312,7 +338,8 @@ def main():
         path, tilt, scale, bias = errors(x, truth)
         n = J.shape[0] - J.shape[1] + free
         print(f"{motion:17}, {start:5} {free:5} {r @ r / n:7.2f}"
-              f" {path:9.3f} {tilt:5.1f} {scale:6.2f}")
+              f" {path:9.3f} {tilt:5.1f} {scale:6.2f}"
+              f" {scale_sigma(x, J):6.3f}")
 
 
 if __name__ == "__main__":

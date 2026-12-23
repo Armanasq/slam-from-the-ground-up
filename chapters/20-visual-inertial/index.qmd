@@ -696,7 +696,8 @@ The data come from a simulated flight in three variants. The camera turns in the
 
 ```{.python filename="chapters/20-visual-inertial/scratch.py"}
 def test_truth_fits_perfect_data():
-    for motion in ("swinging", "constant velocity", "constant push"):
+    for motion in ("swinging", "constant velocity", "constant push",
+                   "late push"):
         x, data = world(motion, noise=0)
         # steps of 10 ms and a first-order bias leave a tenth of a sigma
         assert np.abs(linearise(x, data)[0]).max() < 0.1
@@ -775,10 +776,12 @@ def flight(t, motion):
         s, c = np.sin(np.outer(t, w)), np.cos(np.outer(t, w))
         p, v, a = y * s, y * w * c, -y * w * w * s
     else:
-        push = 0.5 * (motion == "constant push")
-        a = np.outer(o + push, [0, 1, 0])
-        v = y + np.outer(push * x, [0, 1, 0])
-        p = np.outer(x, y) + np.outer(push * x**2 / 2, [0, 1, 0])
+        push = {"constant velocity": (o, o, o),
+                "constant push": (o + 0.5, x / 2, x**2 / 4)}
+        late = x.clip(0)  # it grows from the middle of the window on
+        push["late push"] = late / 2, late**2 / 4, late**3 / 12
+        a, v, p = (np.outer(q, [0, 1, 0]) for q in push[motion])
+        v, p = v + y, p + np.outer(x, y)
     # yaw first, then a turn about the axis u of the body
     z, u = np.array([0, 0, 1.0]), np.array([0.6, 0.8, 0])
     R1 = Exp(np.outer(0.3 * np.sin(1.5 * t), z))
@@ -961,13 +964,13 @@ def main():
     truth, data = world("swinging")
     path, tilt, scale, _ = errors(first_guess(truth, data), truth)
     print(f"IMU alone, 4 s: path {path:.2f} m, tilt {tilt:.1f} degrees")
-    print("motion, start            zeros  cost/n  path (m)  tilt  scale")
+    print("motion, start            zeros  cost/n  path (m)  tilt  scale"
+          "  sigma")
     for motion, start in (
         ("swinging", "guess"),
-        ("constant velocity", "guess"),
-        ("constant velocity", "truth"),
-        ("constant push", "guess"),
-        ("constant push", "truth"),
+        ("constant velocity", "guess"), ("constant velocity", "truth"),
+        ("constant push", "guess"), ("constant push", "truth"),
+        ("late push", "guess"), ("late push", "truth"),
     ):
         free = zeros(linearise(*world(motion, noise=0))[1])
         truth, data = world(motion)
@@ -976,7 +979,8 @@ def main():
         path, tilt, scale, bias = errors(x, truth)
         n = J.shape[0] - J.shape[1] + free
         print(f"{motion:17}, {start:5} {free:5} {r @ r / n:7.2f}"
-              f" {path:9.3f} {tilt:5.1f} {scale:6.2f}")
+              f" {path:9.3f} {tilt:5.1f} {scale:6.2f}"
+              f" {scale_sigma(x, J):6.3f}")
 ```
 
 ```{.python filename="chapters/20-visual-inertial/scratch.py"}
@@ -995,13 +999,16 @@ ok test_jacobian
 ok test_directions_nobody_measures
 ok test_noise_is_weighted_as_it_was_drawn
 ok test_solution_against_its_own_statistics
+ok test_scale_sigma_against_draws
 IMU alone, 4 s: path 3.04 m, tilt 7.8 degrees
-motion, start            zeros  cost/n  path (m)  tilt  scale
-swinging         , guess     4    1.01     0.012   0.1   1.00
-constant velocity, guess     5    9.93     2.643   7.2   2.50
-constant velocity, truth     5    1.01     1.328   0.6   2.01
-constant push    , guess     5    1.01     1.697   4.3   2.31
-constant push    , truth     5    1.01     0.379   0.8   0.71
+motion, start            zeros  cost/n  path (m)  tilt  scale  sigma
+swinging         , guess     4    1.01     0.012   0.1   1.00  0.009
+constant velocity, guess     5    9.93     2.643   7.2   2.50  0.328
+constant velocity, truth     5    1.01     1.328   0.6   2.01  3.451
+constant push    , guess     5    1.01     1.697   4.3   2.31  2.358
+constant push    , truth     5    1.01     0.379   0.8   0.71  0.920
+late push        , guess     4   25.35     2.574   3.0   1.93  0.061
+late push        , truth     4    1.02     0.015   0.3   1.01  0.043
 ```
 
 With a swinging path, whose amplitude is at most half a metre, the estimate is good to a centimetre, from a start that was 3 m off. The rest of the table is about scale:
@@ -1010,15 +1017,60 @@ With a swinging path, whose amplitude is at most half a metre, the estimate is g
   no chi-square test and no look at the images can tell you
 - the same row has 4.3° of tilt. The rule above gives $1.31 \times 2.9° = 3.8°$ for that scale: the solver explained the
   extra acceleration by gravity
-- starting at the truth does not help. The noise alone moves the estimate along the free direction, to a scale of 2.01 or 0.71
+- starting at the truth does not help here. The noise alone moves the estimate along the free direction, to a scale of 2.01 or 0.71
 - the constant velocity from the poor guess has not converged. We let it run for 1000 iterations: the cost was still
   almost six times too high and the scale had reached 14. A solver that crawls is often on a direction that nothing measures
 
-So compute the null space, or at least the smallest singular values, before you trust a monocular initialisation. For the swinging path we computed the predicted standard deviation of the
-scale from the Jacobian, 0.9 %, and 80 runs scattered by 0.9 %. Halving the amplitude doubles it each time, down to an eighth, as @eq-scale-hand says. There is
-no edge at which scale stops being observable. It fades, and your system has to decide which uncertainty is too much.
+The column `sigma` and the last two rows belong to step 6.
 
-To turn this into a system that runs for hours, marginalise the oldest keyframe with @eq-schur-marg, use the first estimates of
+### Step 6: what a mature system does
+
+The cause is the motion, so no solver repairs it. A mature system finds out that the window is no good, refuses it and waits. Write `scale_sigma`, the standard deviation of the scale according to the Jacobian at
+the solution, without the four directions that are never measured. The test compares it with what 60 noisy worlds really do:
+
+```{.python filename="chapters/20-visual-inertial/scratch.py"}
+def test_scale_sigma_against_draws():
+    # one step from the truth in each of 60 worlds, errors in sigmas
+    e = []
+    for seed in range(60):
+        truth, data = world(("swinging", "late push")[seed % 2], seed=seed)
+        r, J = linearise(truth, data)
+        size = np.linalg.norm(J, axis=0)
+        d = np.linalg.lstsq(J / size, -r, rcond=1e-12)[0] / size
+        scale = errors(plus(truth, d), truth)[2]
+        e.append((scale - 1) / scale_sigma(truth, J))
+    assert abs(np.std(e) - 1) < 3 / np.sqrt(2 * 60)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/20-visual-inertial/scratch.py"}
+def scale_sigma(x, J):
+    """Relative standard deviation of the scale, free directions out."""
+    size, n = np.linalg.norm(J, axis=0), len(x[1])
+    _, s, V = np.linalg.svd(J / size, full_matrices=False)
+    p = x[1] - x[1].mean(0)
+    by_scale = np.zeros(J.shape[1])
+    by_scale[: 9 * n].reshape(n, 9)[:, 3:6] = p / (p**2).sum()
+    return np.linalg.norm((V @ (by_scale / size) / s)[:-4])
+```
+:::
+
+It is 0.9 % for the swinging path, and at least 33 % in the four rows with a fifth free direction, although one of them fits perfectly. Counting zeros in the running system would not do: at a noisy
+estimate the fifth singular value is small and not zero. Do not read the large values as error bars, though. The first of them says 33 % where the error is 150 %.
+
+Then wait. In "late push" the constant velocity ends in the middle of the window, and the push grows. A push that changes cannot be mistaken for gravity. From the truth, which stands for a good
+start, the scale is 1.01 with a `sigma` of 4 %.
+
+From the poor guess, the same window fails. `sigma` is 6 % and the scale is 1.93. What gives it away is `cost/n`, at 25: a covariance describes the bottom of the valley, and
+the solver is not there. So check the cost first and `sigma` second. More iterations are only half a remedy: with 300 instead of 100, 8 of 12 noisy worlds
+arrived, and with 1000 still 8. The better one is a linear start, `vio.align` of @sec-vio-init.
+
+Which `sigma` is too much is your decision. Halving the amplitude of the swing doubles it, as @eq-scale-hand says, so there is no edge at which scale stops being observable. A system that cannot
+wait needs a second camera, whose baseline measures the scale.
+
+To make this run for hours, marginalise the oldest keyframe with @eq-schur-marg, use the first estimates of
 @sec-vio-obs for the states that the prior touches, and eliminate the points first.
 
 ## When your numbers disagree {#sec-vio-disagree}

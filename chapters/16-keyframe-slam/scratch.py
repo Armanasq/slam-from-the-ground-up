@@ -38,9 +38,8 @@ def match(da, db, allowed=True):
     a, b = 2.0 * da - 1, 2.0 * db - 1
     D = np.where(allowed, (BITS - a @ b.T) / 2, np.inf)
     j = D.argmin(1)
-    i = np.arange(len(da))
-    good = (D.argmin(0)[j] == i) & (D[i, j] <= BITS / 4)
-    return i[good], j[good]
+    good = (D.argmin(0)[j] == np.arange(len(da))) & (D.min(1) <= BITS / 4)
+    return np.flatnonzero(good), j[good]
 
 
 def distance(T, z, X):
@@ -49,9 +48,8 @@ def distance(T, z, X):
 
 class Map:
     """Keyframe k: its pose T[k] and obs[k] = {point: where it was seen}.
-    Point p: position X[p], descriptor d[p], and in life[p] the keyframe
-    that made it, the frames that should have seen it, and those that did.
-    It is alive while a keyframe observes it. Numbers are never reused."""
+    Point p: position X[p], descriptor d[p], and life[p] = the keyframe
+    that made it, how many frames should have seen it, how many did."""
 
     def __init__(self):
         self.T, self.obs, self.parent = [], [], {}
@@ -66,32 +64,27 @@ class Map:
         return A
 
     def add_keyframe(self, T, z, d, ids):
-        """ids[i] is the point of detection i. Where it is -1, the
-        detection becomes a new point."""
+        """ids[i] is the point of detection i, or -1 for a new point."""
         k, new, n = len(self.T), ids < 0, len(self.X)
         ids = np.where(new, n + np.cumsum(new) - 1, ids)
-        life = np.tile([k, 1, 1], (new.sum(), 1))
         self.X = np.r_[self.X, np.zeros((new.sum(), 2))]
         self.d = np.r_[self.d, d[new]]
-        self.life = np.r_[self.life, life]
+        self.life = np.r_[self.life, np.tile([k, 1, 1], (new.sum(), 1))]
         self.T.append(T)
         self.obs.append(dict(zip(ids.tolist(), z)))
-        # a running mean over the keyframes that see the point: the first
-        # one replaces the zeros above
+        # a running mean over the keyframes that see the point
         count = self.incidence()[:, ids].sum(0)[:, None]
         self.X[ids] += (act(T, z) - self.X[ids]) / count
 
     def local_points(self, tracked, size=10):
-        """Points of the keyframe that shares most with the tracked ones,
-        and of the keyframes most covisible with that one."""
+        """Points of the best keyframe and of its covisible neighbours."""
         A = self.incidence()
         w = A @ A[A[:, tracked].sum(1).argmax()]
         near = np.argsort(-w, kind="stable")[:size]
         return np.flatnonzero(A[near[w[near] > 0]].any(0))
 
     def cull_points(self):
-        """Forget points on trial that the tracker rarely finds, or that
-        only one keyframe has seen."""
+        """Forget points on trial that are rarely found or seen once."""
         born, visible, found = self.life.T
         age = len(self.T) - 1 - born
         alone = (age >= 2) & (self.incidence().sum(0) < 2)
@@ -100,8 +93,7 @@ class Map:
             self.obs[k] = {p: z for p, z in seen.items() if not bad[p]}
 
     def cull_keyframes(self):
-        """Drop keyframes with more than 90 % of their points seen by more
-        than three others. The first and the newest stay."""
+        """Drop keyframes that see little which others do not see."""
         A = self.incidence()
         for k in range(1, len(self.T) - 1):
             others = A[:, A[k] > 0].sum(0) - 1
@@ -136,22 +128,19 @@ class Map:
 
 
 class Slam:
-    def __init__(self, T, ratio=0.7, off=()):
+    def __init__(self, T, ratio=0.7, floor=0, second=False, off=()):
         self.m, self.T, self.V, self.off = Map(), T, np.eye(3), off
-        self.ratio, self.n_ref, self.lost = ratio, 0, 0
+        self.ratio, self.floor, self.second = ratio, floor, second
+        self.n_ref, self.lost, self.old = 0, 0, None
         self.ids, self.log, self.searched = [], [], []
         self.rng = np.random.default_rng(1)
 
-    def local(self):
-        """The points to look for in the next frame."""
-        if "covisibility" in self.off:  # those of the last ten keyframes
-            return np.flatnonzero(self.m.incidence()[-10:].any(0))
-        return self.m.local_points(self.ids)
-
     def track(self, T, z, d):
-        """The pose near T that agrees with the local map, and the point
-        of every detection, -1 for none."""
-        m, out, ids = self.m, np.full(len(z), -1), self.local()
+        """The pose near T, and the point of each detection, or -1."""
+        m, out = self.m, np.full(len(z), -1)
+        ids = m.local_points(self.ids)
+        if "covisibility" in self.off:  # those of the last ten keyframes
+            ids = np.flatnonzero(m.incidence()[-10:].any(0))
         self.searched.append(len(ids))
         P = m.X[ids]
         near = np.linalg.norm(act(T, z)[:, None] - P, axis=2) < 1
@@ -168,6 +157,24 @@ class Slam:
         m.life[ids[inside & np.isin(ids, out)], 2] += 1
         return T, out
 
+    def join(self, z, d):
+        """When the old map knows this frame, it takes over the new one."""
+        (old, since), new = self.old, self.m
+        T = old.relocalise(z, d, self.rng)
+        if T is None:
+            return
+        self.ids = match(d, old.d, old.incidence().any(0))[1]  # go on there
+        D, n, k = T @ np.linalg.inv(self.T), len(old.X), len(old.T)
+        old.T += [D @ T_new for T_new in new.T]
+        old.obs += [{p + n: z for p, z in o.items()} for o in new.obs]
+        for i, (p, rel) in new.parent.items():
+            old.parent[i + k] = p + k, rel
+        old.X = np.r_[old.X, act(D, new.X)]
+        old.d = np.r_[old.d, new.d]
+        old.life = np.r_[old.life, new.life + [k, 0, 0]]
+        self.log[since:] = [(i + k, r) for i, r in self.log[since:]]
+        self.m, self.T, self.old = old, T, None
+
     def step(self, z, d):
         m, T, out = self.m, self.T @ self.V, np.full(len(z), -1)
         if m.T:
@@ -178,24 +185,29 @@ class Slam:
                     self.ids = match(d, m.d, m.incidence().any(0))[1]
                     T, out = self.track(T_map, z, d)
         n = sum(out >= 0)
+        if self.second and not self.old and m.T and n < FEWEST <= len(z):
+            self.old, self.m = (m, len(self.log)), Map()
+            m = self.m
         if m.T and n < FEWEST:
             self.lost += 1  # coast, and write nothing into the map
         else:
             self.ids, self.n_ref = out[out >= 0], self.n_ref or n
-            if not m.T or n < self.ratio * self.n_ref:
+            if not m.T or n < max(self.ratio * self.n_ref, self.floor):
                 m.add_keyframe(T, z, d, out)
                 self.ids, self.n_ref = list(m.obs[-1]), 0
                 if "point culling" not in self.off:
                     m.cull_points()
-                if "keyframe culling" not in self.off:
-                    m.cull_keyframes()
+                m.cull_keyframes()
         self.V, self.T = np.linalg.inv(self.T) @ T, T
         self.log.append((len(m.T) - 1, np.linalg.inv(m.T[-1]) @ T))
+        if self.old and len(z):
+            self.join(z, d)
 
 
-def alley(n=400, length=80.0, noise=0.05, flips=0.05, seed=0):
+def alley(n=400, length=80.0, noise=0.05, flips=0.05, seed=0,
+          dark=()):
     """A robot drives down a winding alley and reverses out of it. A frame
-    holds landmarks, each seen 8 times in 10, and 10 false detections."""
+    sees 8 of 10 landmarks in range and 10 false ones, unless it is dark."""
     rng = np.random.default_rng(seed)
     x = length / 2 * (1 - np.cos(2 * np.pi * np.arange(n) / n))
     truth = [pose(s, 5 * np.sin(s / 8), np.cos(s / 8) / 2) for s in x]
@@ -209,7 +221,9 @@ def alley(n=400, length=80.0, noise=0.05, flips=0.05, seed=0):
         z = z[see] + rng.normal(0, noise, (see.sum(), 2))
         d = D[see] ^ (rng.random((len(z), BITS)) < flips)
         z = np.r_[z, rng.uniform(-6, 6, (10, 2))]
-        frames.append((z, np.r_[d, rng.random((10, BITS)) < 0.5]))
+        d = np.r_[d, rng.random((10, BITS)) < 0.5]
+        k = 0 if len(frames) in dark else len(z)
+        frames.append((z[:k], d[:k]))
     return truth, frames
 
 
@@ -233,11 +247,10 @@ def hand_map(rows, poses=None):
 
 def test_pose_by_hand():
     # from (1, 0) looking along +y: 2 m ahead and 1 m left is (0, 2)
-    z, X = np.array([[2.0, 1], [0, 0], [1, 0]]), [[0, 2.0], [1, 0], [1, 1]]
-    np.testing.assert_allclose(act(pose(1, 0, np.pi / 2), z), X,
-                               atol=1e-12)
-    np.testing.assert_allclose(fit(z, np.array(X)), pose(1, 0, np.pi / 2),
-                               atol=1e-12)
+    z, X = np.array([[[2.0, 1], [0, 0], [1, 0]], [[0, 2], [1, 0], [1, 1]]])
+    T = pose(1, 0, np.pi / 2)
+    np.testing.assert_allclose(act(T, z), X, atol=1e-12)
+    np.testing.assert_allclose(fit(z, X), T, atol=1e-12)
 
 
 def test_covisibility_by_hand():
@@ -268,15 +281,14 @@ def test_culled_keyframes_one_by_one():
     m = hand_map([range(10)] * 6, T)
     m.cull_keyframes()
     assert list(m.parent) == [1, 2]
-    # keyframe 0 turns left and moves to (1, 0): number 1, which was 2 m
-    # ahead of it, is still 2 m ahead of it
+    # keyframe 0 turns left and moves: number 1 is still 2 m ahead of it
     m.T[0] = pose(1, 0, np.pi)
     np.testing.assert_allclose(m.pose(1), pose(-1, 0, np.pi), atol=1e-12)
 
 
 def test_which_points_go():
     m = hand_map([[0, 1, 2], [1, 2], [2]])
-    m.life[1] = 0, 9, 2  # found in 2 of 9 frames
+    m.life[1, 1:] = 9, 2  # found in 2 of 9 frames
     m.cull_points()
     assert [list(r) for r in m.obs] == [[2], [2], [2]]
 
@@ -290,33 +302,42 @@ def test_perfect_detections_give_the_truth():
     assert abs(found.sum() / visible.sum() - 0.8) < 0.05
     T = s.m.relocalise(*frames[150], s.rng)
     np.testing.assert_allclose(T, truth[150], atol=1e-9)
-    motion = np.linalg.inv(truth[-2]) @ truth[-1]
-    np.testing.assert_allclose(s.V, motion, atol=1e-9)
+    np.testing.assert_allclose(truth[-2] @ s.V, truth[-1], atol=1e-9)
     # the right descriptors in the wrong places are no place at all
     z, d = frames[150]
     assert s.m.relocalise(s.rng.permutation(z), d, s.rng) is None
 
 
+def test_joined_map_gives_the_truth():
+    truth, frames = alley(noise=0, flips=0, dark=range(90, 120))
+    s, e = drive(truth, frames, ratio=0.9, second=True)
+    assert s.old is None and s.lost == 30 and e[110] > 1
+    assert e[:90].max() < 1e-9 and e[120:].max() < 1e-9
+    for T, seen in zip(s.m.T, s.m.obs):  # every point where it was seen
+        for p, z in seen.items():
+            np.testing.assert_allclose(act(T, z), s.m.X[p], atol=1e-9)
+
+
 def main():
     truth, frames = alley()
-    dark = list(frames)
-    dark[280:310] = [(np.zeros((0, 2)), np.zeros((0, BITS), bool))] * 30
+    home, out = (alley(dark=range(a, a + 30))[1] for a in (280, 90))
     print(f"{'':25} keyframes points searched lost  off   end")
     for name, data, options in (
         ("full system", frames, {}),
         ("window, not covisibility", frames, {"off": ["covisibility"]}),
         ("no point culling", frames, {"off": ["point culling"]}),
         ("ratio 0.9", frames, {"ratio": 0.9}),
-        ("  no keyframe culling", frames,
-         {"ratio": 0.9, "off": ["keyframe culling"]}),
         ("ratio 0.4", frames, {"ratio": 0.4}),
-        ("30 dark frames", dark, {}),
-        ("  no relocalisation", dark, {"off": ["relocalisation"]}),
+        ("  at least 20 points", frames, {"ratio": 0.4, "floor": 20}),
+        ("dark on the way back", home, {}),
+        ("  no relocalisation", home, {"off": ["relocalisation"]}),
+        ("dark on the way out", out, {}),
+        ("  a second map", out, {"second": True}),
     ):
         s, e = drive(truth, data, **options)
-        kept = len(s.m.T) - len(s.m.parent)
-        points = int(s.m.incidence().any(0).sum())
-        print(f"{name:25} {kept:3} of {len(s.m.T):2} {points:6} "
+        made, gone = len(s.m.T), len(s.m.parent)
+        points = s.m.incidence().any(0).sum()
+        print(f"{name:25} {made - gone:3} of {made:2} {points:6} "
               f"{np.mean(s.searched):8.0f} {s.lost:4} {(e > 1).sum():4} "
               f"{e[-1]:5.2f}")
 
