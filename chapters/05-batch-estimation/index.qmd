@@ -750,6 +750,380 @@ pass on a harness changed after its failure, and the R3 entry in `ledger.md` sta
 kernel. Right: the largest keyframe shift caused by an offset loop closure against the offset, with the fitted
 slopes.](figures/robust.png){#fig-robust}
 
+## Write it yourself {#sec-batch-write}
+
+You now write this chapter's solver from an empty file, `scratch.py`, with numpy and scipy and without `slamkit`. It ends as a robust
+pose graph for a robot in the plane. Two dimensions keep the matrices small enough to print, and nothing in the solver
+depends on that choice.
+
+Each step names a function, the shapes that go in and out, and a test. Put the test in your file, watch it fail,
+write the function, and open ours only when yours passes or you have been stuck for twenty minutes. Start with the
+imports:
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+"""Chapter 05 from scratch: a nonlinear least-squares solver, then a
+robust 2-D pose graph on top of it. Run it: python scratch.py"""
+
+import numpy as np
+import scipy.sparse as sp
+from scipy.sparse.linalg import spsolve
+```
+
+### Step 1: a derivative you can trust
+
+Write `numeric_jacobian(f, x, plus, n)`. `f` maps an estimate to `(m,)` residuals, `plus(x, d)` applies a step of `n`
+numbers, and the result is `(m, n)`. Do this before any analytic derivative: it is the referee for all of them. Passing `plus` in, instead of
+writing `x + d`, lets the same function check poses later.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def numeric_jacobian(f, x, plus, n, h=1e-6):
+    """Central differences of f(plus(x, d)) in the n numbers of d."""
+    J = []
+    for k in range(n):
+        d = np.zeros(n)
+        d[k] = h
+        J.append((f(plus(x, d)) - f(plus(x, -d))) / (2 * h))
+    return np.column_stack(J)
+```
+
+The step `h` balances two errors. The formula is wrong by about $h^2$, and rounding adds about $10^{-16}/h$. On
+the graph of step 4, whose numbers reach 20, the largest difference from the exact Jacobian is $10^{-9}$ with $h = 10^{-6}$. With
+$h = 10^{-12}$ it is $2 \times 10^{-3}$, and a correct Jacobian fails its test.
+:::
+
+### Step 2: one step, then a loop that cannot go uphill
+
+Write `gn_step(r, J)`, @eq-gn-step, and test it on the example you did by hand in @sec-batch-hand-gn:
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def curve(p, x=np.array([0.0, 1, 2]), y=np.array([1.0, 2.7, 7.4])):
+    """Residuals and Jacobian of y = exp(a x + b)."""
+    e = np.exp(p[0] * x + p[1])
+    return e - y, sp.csr_matrix(e[:, None] * np.c_[x, np.ones(3)])
+```
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def test_step_by_hand():
+    r, J = curve(np.zeros(2))
+    np.testing.assert_allclose(gn_step(r, J), [3.2, -0.5])
+```
+
+Then write `levenberg(fun, x, plus)`. `fun(x)` returns the residuals and a sparse Jacobian together, because both need
+the same intermediate values. Try a damped step. If the cost fell, keep it and divide the damping by 10. If not, throw
+the step away and multiply by 10. The test starts where plain Gauss-Newton jumps to a cost of 64,000:
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def test_curve_against_scipy():
+    from scipy.optimize import least_squares
+
+    ours, costs = levenberg(curve, np.zeros(2), np.add)
+    ref = least_squares(lambda p: curve(p)[0], [1, 0], xtol=1e-15)
+    np.testing.assert_allclose(ours, ref.x, atol=1e-7)
+    assert np.all(np.diff(costs) < 0)
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def gn_step(r, J):
+    """The step that minimises |r + J d|^2."""
+    H, g = J.T @ J, J.T @ r
+    if sp.issparse(H):
+        return spsolve(H.tocsc(), -g)
+    return np.linalg.solve(H, -g)
+```
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def levenberg(fun, x, plus, mu=1e-3, iters=100, tol=1e-10):
+    """Minimise |r|^2 / 2. fun(x) returns r and a sparse J, plus(x, d)
+    applies a step. Returns x and the cost after every accepted step."""
+    r, J = fun(x)
+    costs = [0.5 * r @ r]
+    for _ in range(iters):
+        H, g = (J.T @ J).tocsc(), J.T @ r
+        d = spsolve(H + mu * sp.diags(H.diagonal()), -g)
+        x_new = plus(x, d)
+        r_new, J_new = fun(x_new)
+        cost = 0.5 * r_new @ r_new
+        # "not better" is also true when the cost is nan
+        if not cost < costs[-1]:
+            mu *= 10
+            if np.abs(d).max() < tol or mu > 1e12:
+                break
+            continue
+        x, r, J, mu = x_new, r_new, J_new, mu / 10
+        costs.append(cost)
+        if np.abs(d).max() < tol:
+            break
+    return x, costs
+```
+
+- the test is `not cost < costs[-1]` and not `cost >= costs[-1]`. After an overflow the cost is `nan`, every comparison with `nan` is false, and the
+  second form would accept the step
+- a rejected step leaves `x`, `r` and `J` alone. Overwriting `x` before the test is the most common bug here, and the
+  solver still converges on easy problems
+- damping is scaled by the diagonal of `H`, because metres and radians have different sizes
+- there are two ways to stop, a small step and a huge `mu`. The second is for steps that are rejected however short they
+  are, which is what a wrong Jacobian or a `nan` does
+:::
+
+### Step 3: the residual of an edge
+
+A pose is `(x, y, heading)` and arrays hold one pose per row. Write `wrap`, `rot` and `between(Xi, Xj)`, the pose of j seen from i. Work the
+test out on paper first: which way does the robot face, and what is on its left?
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def test_edge_by_hand():
+    # i stands at (1, 0) and looks along +y; j is 2 m ahead, 1 m left
+    X = np.array([[1, 0, np.pi / 2], [0, 2, np.pi]])
+    np.testing.assert_allclose(between(X[:1], X[1:])[0], [2, 1, np.pi / 2])
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def wrap(a):
+    """An angle, or many, to [-pi, pi)."""
+    return (a + np.pi) % (2 * np.pi) - np.pi
+```
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def rot(a):
+    """(n,) angles to (n, 2, 2) rotations."""
+    c, s = np.cos(a), np.sin(a)
+    return np.stack([np.stack([c, -s], -1), np.stack([s, c], -1)], -2)
+```
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def between(Xi, Xj):
+    """Pose j seen from pose i, for (n, 3) arrays of (x, y, heading)."""
+    t = (rot(-Xi[:, 2]) @ (Xj - Xi)[:, :2, None])[..., 0]
+    return np.column_stack([t, wrap(Xj[:, 2] - Xi[:, 2])])
+```
+
+`[:, :2, None]` turns `(n, 2)` into `(n, 2, 1)`, a stack of column vectors, so one `@` multiplies `n` matrices by `n` vectors.
+Without it numpy reads the array as one matrix, and the result is wrong or raises, depending on `n`.
+:::
+
+### Step 4: derivatives, and where they go in the big matrix
+
+Write `blocks(X, I, J, Z)`, which returns the residuals `(m, 3)` and two stacks of `(m, 3, 3)` derivatives, and `assemble`,
+which puts them into one sparse `(3m, 3n)` matrix. Derive the derivatives on paper. The only entry that needs thought is the
+one for the heading of pose i: when the robot turns left, what it sees moves to the right.
+
+The test compares every entry with step 1. Its last two lines check something else, the three directions in which the
+whole map can move without changing any edge (@sec-gauge):
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def test_jacobian_of_edges():
+    X, I, J, Z, _ = loop()
+    _, A, B = blocks(X, I, J, Z)
+    exact = assemble(A, B, I, J, len(X)).toarray()
+
+    def f(d):
+        return blocks(X + d.reshape(-1, 3), I, J, Z)[0].ravel()
+
+    zero = np.zeros(X.size)
+    N = numeric_jacobian(f, zero, np.add, X.size)
+    np.testing.assert_allclose(exact, N, atol=1e-7)
+    # nothing in the edges says where the map lies: 3 free directions
+    s = np.linalg.svd(exact, compute_uv=False)
+    assert s[-3] < 1e-10 < 1e-3 < s[-4]
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def blocks(X, I, J, Z):
+    """Residuals (m, 3) of the edges I -> J with measurements Z, and
+    their derivatives (m, 3, 3) in pose i and in pose j."""
+    p = between(X[I], X[J])
+    r = p - Z
+    r[:, 2] = wrap(r[:, 2])
+    A = np.zeros((len(I), 3, 3))
+    B = np.zeros_like(A)
+    A[:, :2, :2] = -rot(-X[I, 2])
+    # turning pose i to the left moves everything it sees to the right
+    A[:, 0, 2], A[:, 1, 2] = p[:, 1], -p[:, 0]
+    A[:, 2, 2] = -1
+    B[:, :2, :2] = rot(-X[I, 2])
+    B[:, 2, 2] = 1
+    return r, A, B
+```
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def assemble(A, B, I, J, n):
+    """Sparse (3 m, 3 n) Jacobian from the blocks of m edges."""
+    m = len(I)
+    row = np.arange(3 * m).reshape(m, 3, 1).repeat(3, 2)
+    col = np.arange(3)[None, None].repeat(m, 0).repeat(3, 1)
+    ci, cj = (col + 3 * k[:, None, None] for k in (I, J))
+    data = np.r_[A.ravel(), B.ravel()]
+    where = np.r_[row.ravel(), row.ravel()], np.r_[ci.ravel(), cj.ravel()]
+    return sp.csr_matrix((data, where), shape=(3 * m, 3 * n))
+```
+
+Sparse matrices are built from three lists: values, rows and columns. Make `row` and `col` with the same shape as the values, `(m, 3, 3)`,
+and flatten all three in the same order. If your Jacobian test fails in a regular pattern, print
+`exact != 0` for a graph of three poses: swapped rows and columns are visible at once.
+:::
+
+### Step 5: the graph
+
+Now join the parts in `solve_graph(X, I, J, Z, sigma)`. Three decisions are left: how to hold the gauge, where to divide
+by the noise, and when to refresh the robust weights. A graph with perfect measurements must return the truth:
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def test_perfect_edges_give_the_truth():
+    X, I, J, _, sigma = loop()
+    start = X + np.random.default_rng(1).normal(0, 0.2, X.shape)
+    start[0] = X[0]
+    out, _ = solve_graph(start, I, J, between(X[I], X[J]), sigma)
+    np.testing.assert_allclose(out[:, :2], X[:, :2], atol=1e-8)
+```
+
+You need data for that. Ours is a circle driven twice, with a loop closure at every fifth pose:
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def loop(n=60, seed=0):
+    """A robot drives a circle twice. Returns the true poses and noisy
+    edges: odometry, and one loop closure for every fifth pose."""
+    a = np.arange(2 * n) * 2 * np.pi / n
+    X = np.c_[10 * np.sin(a), 10 - 10 * np.cos(a), wrap(a)]
+    I = np.r_[np.arange(2 * n - 1), np.arange(0, n, 5)]
+    J = np.r_[np.arange(1, 2 * n), np.arange(0, n, 5) + n]
+    sigma = np.array([0.05, 0.05, 0.01])
+    noise = np.random.default_rng(seed).normal(size=(len(I), 3)) * sigma
+    return X, I, J, between(X[I], X[J]) + noise, sigma
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def solve_graph(X, I, J, Z, sigma, weight=None, rounds=1):
+    """Pose graph with pose 0 held still. weight(u) maps the size of each
+    edge's whitened residual to a weight in (0, 1], refreshed per round."""
+    X = X.copy()
+    w = np.ones(len(I))
+
+    def fun(X):
+        r, A, B = blocks(X, I, J, Z)
+        s = np.sqrt(w)[:, None] / sigma
+        A, B = A * s[..., None], B * s[..., None]
+        return (r * s).ravel(), assemble(A, B, I, J, len(X))[:, 3:]
+
+    def plus(X, d):
+        X = X.copy()
+        X[1:] += d.reshape(-1, 3)
+        X[:, 2] = wrap(X[:, 2])
+        return X
+
+    for _ in range(rounds):
+        if weight is not None:
+            r = blocks(X, I, J, Z)[0] / sigma
+            w[:] = weight(np.linalg.norm(r, axis=1))
+        X, _ = levenberg(fun, X, plus)
+    return X, w
+```
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def cauchy(u, c=2.8):
+    return 1 / (1 + (u / c) ** 2)
+```
+
+- holding pose 0 is one slice, `[:, 3:]`: its columns are dropped, so no step can move it
+- residual and Jacobian are divided by the noise in the same place. If only the Jacobian is scaled, this
+  graph has not converged after 100 iterations
+- the weights change between solves, never inside one. `levenberg` compares costs, and a cost whose weights have changed cannot be compared
+:::
+
+### Step 6: break it
+
+Start from dead reckoning, then add one false loop closure that puts two poses 20 m apart in the same place. Before you
+run it, guess the error of the whole map with and without the robust weight:
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def chain(Z):
+    """Dead reckoning: put odometry measurements one after another."""
+    X = np.zeros((len(Z) + 1, 3))
+    for k, z in enumerate(Z):
+        X[k + 1, :2] = X[k, :2] + rot(X[k, 2]) @ z[:2]
+        X[k + 1, 2] = wrap(X[k, 2] + z[2])
+    return X
+```
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+def main():
+    X, I, J, Z, sigma = loop()
+
+    def error(Y):
+        return np.sqrt(((Y - X)[:, :2] ** 2).sum(1).mean())
+
+    start = chain(Z[: len(X) - 1])
+    print(f"dead reckoning          {error(start):.2f} m")
+    out, _ = solve_graph(start, I, J, Z, sigma)
+    print(f"with loop closures      {error(out):.2f} m")
+    # one lie: pose 30 is said to be where pose 0 was, 20 m away
+    If, Jf, Zf = np.r_[I, 0], np.r_[J, 30], np.r_[Z, np.zeros((1, 3))]
+    out, _ = solve_graph(start, If, Jf, Zf, sigma)
+    print(f"one false closure       {error(out):.2f} m")
+    out, w = solve_graph(start, If, Jf, Zf, sigma, cauchy, 20)
+    print(f"the same, Cauchy        {error(out):.2f} m")
+    print(f"weight of the false one {w[-1]:.5f}, median {np.median(w):.2f}")
+    # no lie, but odometry that turns 2 degrees too far at every step
+    Z = Z.copy()
+    Z[: len(X) - 1, 2] += np.radians(2)
+    start = chain(Z[: len(X) - 1])
+    out, _ = solve_graph(start, I, J, Z, sigma)
+    print(f"biased odometry         {error(out):.2f} m")
+    out, w = solve_graph(start, I, J, Z, sigma, cauchy, 20)
+    print(f"the same, Cauchy        {error(out):.2f} m")
+    print(f"weight of true closures {np.median(w[len(X) - 1 :]):.5f}")
+```
+
+```{.python filename="chapters/05-batch-estimation/scratch.py"}
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)
+    main()
+```
+
+```{.text filename="python scratch.py"}
+ok test_step_by_hand
+ok test_curve_against_scipy
+ok test_edge_by_hand
+ok test_jacobian_of_edges
+ok test_perfect_edges_give_the_truth
+dead reckoning          1.52 m
+with loop closures      0.19 m
+one false closure       16.16 m
+the same, Cauchy        0.20 m
+weight of the false one 0.00003, median 0.98
+biased odometry         1.35 m
+the same, Cauchy        14.22 m
+weight of true closures 0.00009
+```
+
+One wrong edge among 132 does more harm than all the noise of dead reckoning. With Cauchy weights it ends with a weight near zero, and the map is
+as good as before the lie.
+
+The last three lines show the opposite failure. Every loop closure is true, but the odometry turns 2° too far at each step, about 3.5 of its
+standard deviations, always in the same direction. Dead reckoning is then so far off that the true closures look like the outliers, the kernel switches them off, and
+the map is worse than with no kernel at all. A robust kernel does not know what is false. It believes the start and distrusts
+what disagrees. Print the weights, and look at which edges they removed, before you trust a robust result.
+@sec-robust-backends deals with both failures.
+
+To solve for poses in three dimensions, replace `between`, `blocks` and `plus` with the SE(3) versions of this chapter. `levenberg` stays as it is.
+
 ## When your numbers disagree {#sec-batch-disagree}
 
 Every failure in this chapter's ledger had two or more plausible causes, and in each case one small test told them

@@ -26,6 +26,7 @@ comes before its equations: what problem it answers, what the author had to give
 chapters/NN-slug/
   index.qmd        the chapter
   validate.py      the lab: runs the chapter's code on real data, makes the checks, writes results.json and figures
+  scratch.py       the chapter's method from an empty file, shown in "Write it yourself" (tools/scratch.py)
   exercise.py      the reader's lab: functions to fill in, then a comparison of their numbers with the book's
   refs.bib         new bibliography entries for this chapter (keys already in ../../references.bib are reused)
   ledger.md        one entry per failed check: what failed, the test that found the cause, status (open)
@@ -117,6 +118,26 @@ Inline citations carry the page (`[@key, p. N]`) at the claim, not gathered at t
 `workshop/` teaches the reader to write the system without `slamkit`. Edit the text in `workshop/src/` and the code in
 `workshop/myslam/`, then run `python workshop/expand.py`, which copies the code into the pages and fails when a function is shown
 nowhere or twice. `workshop/validate.py` rebuilds the system from the pages alone and runs it on KITTI 00.
+
+## Write it yourself (`scratch.py`)
+
+Each chapter has a section "Write it yourself" (`{#sec-<topic>-write}`), placed before "When your numbers disagree", in which the
+reader writes the chapter's method from an empty file. `scratch.py` beside `index.qmd` is our version: numpy, scipy and cv2 only,
+never `slamkit`, 120 to 250 lines, at most 76 columns, a few seconds to run. Chapter 05 is the model to follow.
+
+- the section goes in steps. A step says what to write, the shapes that go in and out, and shows the test; our version
+  is in a folded `callout-note` titled "Our version", followed by the reasons for its choices
+- say what only someone who has written it knows: the usual bug and what it looks like, the order to build things in,
+  which test catches what, what to print. Leave out what the workshop or an earlier section already teaches, and link to it
+- a test compares with an answer that does not come from this code: a hand calculation, a closed form, scipy, a
+  documented value, noise-free data with a known truth, or a numeric derivative. Plant the usual bug and see the test fail
+- the last step breaks the method on purpose, with a failure that was run and not guessed, and prints it in `main()`
+- every claim about what happens (a bug's effect, a failure, a speed) is run before it is written. In chapter 05 two of the first
+  draft's claims were false
+- write `<<name>>` on its own line for a function or test, `<<header>>`, `<<run>>` and `<<output>>`, then run
+  `python tools/scratch.py NN`. It fills them in, refreshes them later, runs the file alone with warnings as errors, and fails
+  when a piece of the file is missing from the page. Quote no number in the text that `main()` does not print, unless
+  a test or the text says how to get it
 
 ## Writing
 

@@ -1,0 +1,84 @@
+"""Keep the "Write it yourself" sections and their files the same. chapters/NN-slug/scratch.py is the chapter's method written
+from nothing: numpy, scipy and cv2 only, never slamkit. In index.qmd a line <<name>> becomes that function, class or test,
+<<header>> what stands before the first one, <<run>> what stands after the last, and <<output>> what the file prints. Blocks
+already on the page are refreshed.
+Usage: python tools/scratch.py [NN ...] [--check]. It fails when a piece is on the page twice or not at all, when a line is
+wider than the page (76), when another package is imported, or when the file does not run with warnings as errors.
+--check changes nothing and fails if the page would change."""
+import argparse
+import ast
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FENCE = '```{{.{lang} filename="{name}"}}\n{body}\n```'
+
+
+def pieces(text):
+    lines, out, first, last = text.splitlines(), {}, None, 0
+    for n in ast.parse(text).body:
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            a = min([n.lineno] + [d.lineno for d in n.decorator_list]) - 1
+            first, last = a if first is None else first, n.end_lineno
+            out[n.name] = "\n".join(lines[a:last])
+        elif first is not None and not isinstance(n, ast.If):
+            raise SystemExit(f"line {n.lineno}: put constants above the first function, so that <<header>> holds them")
+    return {"header": "\n".join(lines[:first]).strip(), **out, "run": "\n".join(lines[last:]).strip()}
+
+
+def run(path):
+    """What the file prints, alone in an empty folder."""
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "scratch.py").write_text(path.read_text())
+        r = subprocess.run([sys.executable, "-W", "error", "scratch.py"], cwd=tmp, capture_output=True, text=True, timeout=120,
+                           env={**os.environ, "PYTHONPATH": "", "OPENBLAS_NUM_THREADS": "1"})
+    assert r.returncode == 0, f"{path}:\n{r.stdout[-500:]}{r.stderr[-1500:]}"
+    return r.stdout.strip()
+
+
+def sync(d, check):
+    text, page = (d / "scratch.py").read_text(), (d / "index.qmd").read_text()
+    wide = [i for i, l in enumerate(text.splitlines(), 1) if len(l) > 76]
+    assert not wide, f"{d.name}: lines wider than the page: {wide}"
+    used = {a.name.split(".")[0] for n in ast.walk(ast.parse(text)) if isinstance(n, ast.Import) for a in n.names}
+    used |= {n.module.split(".")[0] for n in ast.walk(ast.parse(text)) if isinstance(n, ast.ImportFrom)}
+    assert used - set(sys.stdlib_module_names) <= {"numpy", "scipy", "cv2"}, f"{d.name}: imports {used}"
+    code, name = pieces(text), f"chapters/{d.name}/scratch.py"
+    blocks = {k: FENCE.format(lang="python", name=name, body=v) for k, v in code.items()}
+    blocks["output"] = FENCE.format(lang="text", name="python scratch.py", body=run(d / "scratch.py"))
+    shown = Counter()
+
+    def place(m):
+        k = m[1] or ("output" if m[2] == "text" else None)
+        if k is None:       # a block already on the page: find its piece by the first name it defines
+            f = re.search(r"^(?:def|class) (\w+)", m[3], re.M)
+            k = f[1] if f else "run" if m[3].startswith("if ") else "header"
+        assert k in blocks, f"{d.name}: the page shows {k}, which is not in scratch.py"
+        shown[k] += 1
+        return blocks[k]
+
+    old = rf'^```\{{\.(python|text) filename="(?:{re.escape(name)}|python scratch\.py)"\}}\n(.*?)^```$'
+    new = re.sub(rf"^<<(\w+)>>$|{old}", place, page, flags=re.M | re.S)
+    assert set(shown) == set(blocks) and max(shown.values()) == 1, \
+        f"{d.name}: not shown {sorted(set(blocks) - set(shown))}, shown twice {[k for k, v in shown.items() if v > 1]}"
+    if new != page:
+        assert not check, f"{d.name}: the page is out of date, run python tools/scratch.py {d.name[:2]}"
+        (d / "index.qmd").write_text(new)
+    return f"{d.name}: {len(text.splitlines())} lines, {sum(k.startswith('test_') for k in code)} tests"
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("chapters", nargs="*")
+    a.add_argument("--check", action="store_true")
+    a = a.parse_args()
+    ds = [p.parent for p in sorted(ROOT.glob("chapters/*/scratch.py")) if not a.chapters or p.parent.name[:2] in a.chapters]
+    with ThreadPoolExecutor(4) as ex:
+        for line in ex.map(lambda d: sync(d, a.check), ds):
+            print(line)
