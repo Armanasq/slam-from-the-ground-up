@@ -697,6 +697,62 @@ window.Quarto = {
 </li>
       </ul>
   </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Workshop</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../workshop/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Workshop: write the whole system</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../workshop/1-geometry.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 1: geometry</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../workshop/2-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 2: data and a score</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../workshop/3-frontend.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 3: the front end</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../workshop/4-tracking.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 4: tracking</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../workshop/5-mapping.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 5: map and bundle adjustment</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../workshop/6-loops.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 6: loops</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../workshop/7-system.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 7: the system, and how to debug it</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../references.html" class="sidebar-item-text sidebar-link">
@@ -790,6 +846,7 @@ window.Quarto = {
 </div>
 </div>
 <p>Prerequisites: keyframes and tracking against a local map (<a href="../10-visual-odometry/index.html#sec-vo-tracking" class="quarto-xref"><span>Section 10.3</span></a>, <a href="../10-visual-odometry/index.html#sec-vo-keyframes" class="quarto-xref"><span>Section 10.4</span></a>), local bundle adjustment (<a href="../12-bundle-adjustment/index.html#sec-ba-local" class="quarto-xref"><span>Section 12.8</span></a>), the pose graph and its between factor (<a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a>, <a href="../13-factor-graphs/index.html#eq-graph-between" class="quarto-xref">Equation&nbsp;<span>13.2</span></a>), the Sim(3) exponential (<a href="../03-lie-groups/index.html#eq-exp-sim3" class="quarto-xref">Equation&nbsp;<span>3.6</span></a>), and the bag of words, geometric verification and relocalisation of chapter 15 (<a href="../15-loop-closure/index.html#sec-place-bow" class="quarto-xref"><span>Section 15.2</span></a>, <a href="../15-loop-closure/index.html#sec-place-gv" class="quarto-xref"><span>Section 15.4</span></a>, <a href="../15-loop-closure/index.html#sec-place-reloc" class="quarto-xref"><span>Section 15.9</span></a>). If the pose graph is shaky, redo the hand example of <a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a> first, because the loop correction here is the same problem with one more edge.</p>
+<p>To write this from nothing, without <code>slamkit</code>, go on to <a href="../../workshop/7-system.html">session 7</a> of the workshop after the chapter: the complete system.</p>
 <p>Milestone M2 is the course’s first complete visual SLAM system. Its definition was written into <code>validate.py</code> before the first run: on KITTI 00 stereo, an ATE at most three times ORB-SLAM3’s and a mean segment error at most twice ORB-SLAM3’s; on EuRoC V2_01 stereo, an ATE at most three times ORB-SLAM3’s. ORB-SLAM3 runs with loop closing on, in the same configuration as chapter 10, three times per sequence, and the median counts. The system is <code>slamkit/system.py</code>. It reuses chapter 10’s tracker and keyframe rule, chapter 12’s local bundle adjustment, chapter 15’s vocabulary, verification and relocalisation, and chapter 13’s pose graph solver. What is new is the bookkeeping that lets a map be revisited: the covisibility graph, culling, loop detection against the map rather than against images, and the correction that moves a whole map when a loop closes.</p>
 <section id="sec-sys-loops" class="level2 page-columns page-full" data-number="16.1">
 <h2 data-number="16.1" class="anchored" data-anchor-id="sec-sys-loops"><span class="header-section-number">16.1</span> Three loops, run one after the other</h2>
@@ -1365,8 +1422,8 @@ Table&nbsp;16.4: The essential graph at the loop closure of KITTI 00 with the la
 <p>From the tree to the whole graph the edges and the solve time both grow about five- to sevenfold. ORB-SLAM’s own sweep on KITTI 09 found the same: RMSE between 8.36 and 8.95 m for <span class="math inline">\(\theta_{\min}\)</span> from 200 to 15, with edges from 890 to 6663 <span class="citation" data-cites="murartal2015orbslam"><a href="../../references.html#ref-murartal2015orbslam" role="doc-biblioref">[146]</a>, pdf p.&nbsp;15</span>. In an earlier smoke run, before the merge case of <a href="#sec-sys-reloc-fail" class="quarto-xref"><span>Section 16.12.1</span></a> was added, the tree alone did differ by tens of metres at a loop that joined a second map; there the sparse graphs had not converged in twenty iterations, and with two hundred they reached the same answer (<code>ledger.md</code>).</p>
 <div class="no-row-height column-margin column-container"></div><p>The interactive figure overlays any of the runs on the ground truth.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="584" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 583;"><span id="cb5-584"><a href="#cb5-584" aria-hidden="true" tabindex="-1"></a>abl <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/ablation.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
-<span id="cb5-585"><a href="#cb5-585" aria-hidden="true" tabindex="-1"></a>viewof which <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(<span class="bu">Object</span><span class="op">.</span><span class="fu">keys</span>(abl<span class="op">.</span><span class="at">runs</span>)<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="st">"full system"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"configuration"</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="586" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 585;"><span id="cb5-586"><a href="#cb5-586" aria-hidden="true" tabindex="-1"></a>abl <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/ablation.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb5-587"><a href="#cb5-587" aria-hidden="true" tabindex="-1"></a>viewof which <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">select</span>(<span class="bu">Object</span><span class="op">.</span><span class="fu">keys</span>(abl<span class="op">.</span><span class="at">runs</span>)<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="st">"full system"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"configuration"</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <div id="ojs-cell-1-1" data-nodetype="declaration">
@@ -1383,19 +1440,19 @@ Table&nbsp;16.4: The essential graph at the loop closure of KITTI 00 with the la
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="590" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 589;"><span id="cb6-590"><a href="#cb6-590" aria-hidden="true" tabindex="-1"></a>run <span class="op">=</span> abl<span class="op">.</span><span class="at">runs</span>[which]</span>
-<span id="cb6-591"><a href="#cb6-591" aria-hidden="true" tabindex="-1"></a>gt <span class="op">=</span> abl<span class="op">.</span><span class="at">gt</span><span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> abl<span class="op">.</span><span class="at">gt</span><span class="op">.</span><span class="at">z</span>[i]}))</span>
-<span id="cb6-592"><a href="#cb6-592" aria-hidden="true" tabindex="-1"></a>est <span class="op">=</span> run<span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> run<span class="op">.</span><span class="at">z</span>[i]}))</span>
-<span id="cb6-593"><a href="#cb6-593" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
-<span id="cb6-594"><a href="#cb6-594" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">560</span><span class="op">,</span> <span class="dt">aspectRatio</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"z (m)"</span>}<span class="op">,</span></span>
-<span id="cb6-595"><a href="#cb6-595" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="vs">`</span><span class="sc">${</span>which<span class="sc">}</span><span class="vs">: ATE </span><span class="sc">${</span>run<span class="op">.</span><span class="at">ate</span><span class="sc">}</span><span class="vs"> m, segment error </span><span class="sc">${</span>run<span class="op">.</span><span class="at">terr</span><span class="sc">}</span><span class="vs"> %, </span><span class="sc">${</span>run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> loop closures (circles)`</span><span class="op">,</span></span>
-<span id="cb6-596"><a href="#cb6-596" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
-<span id="cb6-597"><a href="#cb6-597" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(gt<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">2.5</span>})<span class="op">,</span></span>
-<span id="cb6-598"><a href="#cb6-598" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(est<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#1f77b4"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.2</span>})<span class="op">,</span></span>
-<span id="cb6-599"><a href="#cb6-599" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>(run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="fu">map</span>(q <span class="kw">=&gt;</span> ({<span class="dt">x</span><span class="op">:</span> q[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> q[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">f</span><span class="op">:</span> q[<span class="dv">2</span>]<span class="op">,</span> <span class="dt">l</span><span class="op">:</span> q[<span class="dv">3</span>]}))<span class="op">,</span></span>
-<span id="cb6-600"><a href="#cb6-600" aria-hidden="true" tabindex="-1"></a>             {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">4</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#1f77b4"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"white"</span><span class="op">,</span> <span class="dt">title</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`frame </span><span class="sc">${</span>d<span class="op">.</span><span class="at">f</span><span class="sc">}</span><span class="vs"> to </span><span class="sc">${</span>d<span class="op">.</span><span class="at">l</span><span class="sc">}</span><span class="vs">`</span>})</span>
-<span id="cb6-601"><a href="#cb6-601" aria-hidden="true" tabindex="-1"></a>  ]</span>
-<span id="cb6-602"><a href="#cb6-602" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="592" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 591;"><span id="cb6-592"><a href="#cb6-592" aria-hidden="true" tabindex="-1"></a>run <span class="op">=</span> abl<span class="op">.</span><span class="at">runs</span>[which]</span>
+<span id="cb6-593"><a href="#cb6-593" aria-hidden="true" tabindex="-1"></a>gt <span class="op">=</span> abl<span class="op">.</span><span class="at">gt</span><span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> abl<span class="op">.</span><span class="at">gt</span><span class="op">.</span><span class="at">z</span>[i]}))</span>
+<span id="cb6-594"><a href="#cb6-594" aria-hidden="true" tabindex="-1"></a>est <span class="op">=</span> run<span class="op">.</span><span class="at">x</span><span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({x<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> run<span class="op">.</span><span class="at">z</span>[i]}))</span>
+<span id="cb6-595"><a href="#cb6-595" aria-hidden="true" tabindex="-1"></a>Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb6-596"><a href="#cb6-596" aria-hidden="true" tabindex="-1"></a>  <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">560</span><span class="op">,</span> <span class="dt">aspectRatio</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">x</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"x (m)"</span>}<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> {<span class="dt">label</span><span class="op">:</span> <span class="st">"z (m)"</span>}<span class="op">,</span></span>
+<span id="cb6-597"><a href="#cb6-597" aria-hidden="true" tabindex="-1"></a>  <span class="dt">caption</span><span class="op">:</span> <span class="vs">`</span><span class="sc">${</span>which<span class="sc">}</span><span class="vs">: ATE </span><span class="sc">${</span>run<span class="op">.</span><span class="at">ate</span><span class="sc">}</span><span class="vs"> m, segment error </span><span class="sc">${</span>run<span class="op">.</span><span class="at">terr</span><span class="sc">}</span><span class="vs"> %, </span><span class="sc">${</span>run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="at">length</span><span class="sc">}</span><span class="vs"> loop closures (circles)`</span><span class="op">,</span></span>
+<span id="cb6-598"><a href="#cb6-598" aria-hidden="true" tabindex="-1"></a>  <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb6-599"><a href="#cb6-599" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(gt<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#191919"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">2.5</span>})<span class="op">,</span></span>
+<span id="cb6-600"><a href="#cb6-600" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">line</span>(est<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#1f77b4"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.2</span>})<span class="op">,</span></span>
+<span id="cb6-601"><a href="#cb6-601" aria-hidden="true" tabindex="-1"></a>    Plot<span class="op">.</span><span class="fu">dot</span>(run<span class="op">.</span><span class="at">loops</span><span class="op">.</span><span class="fu">map</span>(q <span class="kw">=&gt;</span> ({<span class="dt">x</span><span class="op">:</span> q[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">z</span><span class="op">:</span> q[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">f</span><span class="op">:</span> q[<span class="dv">2</span>]<span class="op">,</span> <span class="dt">l</span><span class="op">:</span> q[<span class="dv">3</span>]}))<span class="op">,</span></span>
+<span id="cb6-602"><a href="#cb6-602" aria-hidden="true" tabindex="-1"></a>             {<span class="dt">x</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">4</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#1f77b4"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"white"</span><span class="op">,</span> <span class="dt">title</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`frame </span><span class="sc">${</span>d<span class="op">.</span><span class="at">f</span><span class="sc">}</span><span class="vs"> to </span><span class="sc">${</span>d<span class="op">.</span><span class="at">l</span><span class="sc">}</span><span class="vs">`</span>})</span>
+<span id="cb6-603"><a href="#cb6-603" aria-hidden="true" tabindex="-1"></a>  ]</span>
+<span id="cb6-604"><a href="#cb6-604" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <div id="ojs-cell-2-1" data-nodetype="declaration">

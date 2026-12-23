@@ -689,6 +689,62 @@ window.Quarto = {
 </li>
       </ul>
   </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Workshop</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./workshop/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Workshop: write the whole system</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./workshop/1-geometry.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 1: geometry</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./workshop/2-data.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 2: data and a score</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./workshop/3-frontend.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 3: the front end</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./workshop/4-tracking.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 4: tracking</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./workshop/5-mapping.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 5: map and bundle adjustment</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./workshop/6-loops.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 6: loops</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./workshop/7-system.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Session 7: the system, and how to debug it</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./references.html" class="sidebar-item-text sidebar-link">
@@ -763,12 +819,12 @@ window.Quarto = {
 <p>A course in simultaneous localization and mapping, from frames and Lie groups to visual-inertial and LiDAR odometry. The chapters add code to one small library, run it on recorded data (mostly KITTI and EuRoC), and print checks you can compare with ours.</p>
 </div>
 <div class="cb-actions">
-<p><a href="./chapters/00-slam-problem/index.html" class="cb-start">Start with the first chapter</a> <a href="./roadmap.html">Road map</a> <a href="https://github.com/Armanasq/slam-from-the-ground-up">Source on GitHub</a> <a href="SLAM-from-the-Ground-Up.pdf">PDF edition</a></p>
+<p><a href="./chapters/00-slam-problem/index.html" class="cb-start">Start with the first chapter</a> <a href="./workshop/index.html">Write the whole system</a> <a href="./roadmap.html">Road map</a> <a href="https://github.com/Armanasq/slam-from-the-ground-up">Source on GitHub</a> <a href="SLAM-from-the-Ground-Up.pdf">PDF edition</a></p>
 </div>
 <div class="cb-facts">
 <ul>
-<li><strong>38</strong> chapters in 7 parts, each with a lab; every lab but chapter 06’s uses recorded data</li>
-<li><strong>639</strong> checks, each with its threshold in the script; those written after a result was seen are marked</li>
+<li><strong>46</strong> chapters in 8 parts, each with a lab; every lab but chapter 06’s uses recorded data</li>
+<li><strong>644</strong> checks, each with its threshold in the script; those written after a result was seen are marked</li>
 <li><strong>45</strong> failures still open, <strong>63</strong> checks retired and replaced, all still on the page</li>
 <li><strong>3724 m</strong> of KITTI 00 driving, the first dataset you load</li>
 </ul>
@@ -780,7 +836,7 @@ window.Quarto = {
 <figcaption>Ground truth of KITTI sequence 00 and a trajectory rebuilt from noisy relative poses (chapter 0). The gap between them is the problem this course is about.</figcaption>
 </figure>
 </div>
-<p>This course teaches simultaneous localization and mapping (SLAM) by building it. Most chapters add a module to a small Python library, <code>slamkit</code>, run it on recorded data, and check the result against an answer that does not come from <code>slamkit</code>: a second library, a hand calculation, a number printed in a paper, or a second sensor. Chapter 06 works in a simulator, because its questions need a truth that is exact. When a check fails, the chapter names it and says what is known about the cause.</p>
+<p>This course teaches simultaneous localization and mapping (SLAM) by building it. Most chapters add a module to a small Python library, <code>slamkit</code>, run it on recorded data, and check the result against an answer that does not come from <code>slamkit</code>: a second library, a hand calculation, a number printed in a paper, or a second sensor. Chapter 06 works in a simulator, because its questions need a truth that is exact. The <a href="./workshop/index.html">workshop</a> then takes the library away: in seven sessions you write a stereo SLAM system from an empty folder, test it, and debug it. When a check fails, the chapter names it and says what is known about the cause.</p>
 <p>The reader I have in mind programs in Python and knows linear algebra and basic probability. No robotics is assumed. Rotations, Lie groups, filtering and least squares are taught where they are first needed.</p>
 <section id="how-a-chapter-is-organised" class="level2">
 <h2 class="anchored" data-anchor-id="how-a-chapter-is-organised">How a chapter is organised</h2>
@@ -794,7 +850,7 @@ window.Quarto = {
 <li>exercises; most ask you to predict a number before you run the code that measures it</li>
 </ul>
 </div>
-<p>Most checks were written before the run they judge. The others are marked. “Post hoc” means the check was added after a result had been seen, usually to record what caused a failure, so its pass is weaker evidence. “Registered after the owner’s ruling” means the check replaced one that could not pass as written: its threshold was fixed after that failure and before its own first run. The course has 639 checks. 45 have failed and are open, 25 failed because of a fact about the outside reference, 63 were retired and replaced, and 1 was withdrawn.</p>
+<p>Most checks were written before the run they judge. The others are marked. “Post hoc” means the check was added after a result had been seen, usually to record what caused a failure, so its pass is weaker evidence. “Registered after the owner’s ruling” means the check replaced one that could not pass as written: its threshold was fixed after that failure and before its own first run. The course has 644 checks. 45 have failed and are open, 25 failed because of a fact about the outside reference, 63 were retired and replaced, and 1 was withdrawn.</p>
 <p>Measured numbers in the text are read from <code>results.json</code> when the book is built. Printed output blocks and worked examples are typed, so if one disagrees with what you run, trust your run and look for the cause. A chapter with a failed check shows a notice at its top naming the check, and <code>LEDGER.md</code> in the repository records each failure.</p>
 </section>
 <section id="data" class="level2 page-columns page-full">
