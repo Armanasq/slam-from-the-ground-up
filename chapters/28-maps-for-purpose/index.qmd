@@ -187,7 +187,7 @@ smallest $t_{\max}$, and adds $t_{\Delta}$ to that axis. Each step changes one i
 known before the loop: $\sum_a |e_a - c_a|$ for the start voxel $c$ and the end voxel $e$ (@fig-ray).
 
 ![One beam in 2D. The grey voxels are crossed and updated as free; the black voxel holds the endpoint and is updated
-as occupied. Each step crosses exactly one grid line.](figures/ray.png){#fig-ray width=60%}
+as occupied. Each step crosses exactly one grid line, at a blue dot.](figures/ray.png){#fig-ray width=60%}
 
 A Python loop over every beam and every voxel is slow, so `slamkit` advances all beams of a scan together, one array
 operation per boundary crossing. The guard `cur == e` stops a beam stepping past its end voxel on an axis it has
@@ -231,8 +231,8 @@ failed a screen before any map was built from it: {{< var ch28.orb_n >}} poses w
 of {{< var ch28.orb_path_m >}} m for a sequence 3.7 km long. It is a placeholder written by a stub, not an ORB-SLAM3
 run. Check that a trajectory moves like the vehicle before building anything on it.
 
-![The stretch with the three trajectories after SE(3) alignment. The green band marks the second pass through
-the street first driven at the start of the stretch.](figures/trajectories.png){#fig-trajectories width=70%}
+![Left: the stretch with the three trajectories after SE(3) alignment. The green band marks the second pass through
+the street first driven at the start of the stretch. Right: the box around that street, enlarged.](figures/trajectories.png){#fig-trajectories}
 
 | Trajectory | ATE RMSE (m) | ATE max (m) | RPE, translation (m) | RPE, rotation (°) | KITTI (%) | largest heading error (°) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -341,7 +341,10 @@ imgs[`${src}|${vox}`].image({style: "max-width: 100%"})
 :::
 
 ::: {.content-visible when-format="pdf"}
-![IoU with the ground-truth map and octree memory against voxel size, for the three trajectories.](figures/iou-memory.png){#fig-iou-memory}
+@fig-iou-memory shows what the voxel size trades. Larger voxels forgive the trajectory error and cost less memory, and they also blur what the map is for.
+
+![Left: IoU with the ground-truth map against voxel size for the two estimated trajectories. Right: memory of the ground-truth map in three data
+structures, on a logarithmic scale.](figures/iou-memory.png){#fig-iou-memory}
 :::
 
 ### Map error against trajectory error {#sec-map-vs-ate}

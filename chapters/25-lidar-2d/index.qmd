@@ -572,9 +572,7 @@ The difference that should matter is the basin. Check C5 started both from {{< v
 1.5 m and 5° from ground truth, inside the correlative matcher's window. The correlative matcher ended within 0.1 m and
 0.2° from {{< var ch25.c5_csm_pct >}} % of them, by construction: it searches the whole window. ICP did as well, with
 {{< var ch25.c5_icp_pct >}} %. On consecutive KITTI scans in a street, 1.5 m and 5° are inside ICP's basin, so this test
-has no contrast; the lab's basin figure is two flat lines and is not shown. The window matters at a loop closure,
-where the odometry's guess is off by
-{{< var ch25.loop_offset_m >}} m in the median.
+has no contrast. The window matters at a loop closure, where the odometry's guess is off by {{< var ch25.loop_offset_m >}} m in the median.
 
 The contrast appears where the walls are close and alike. @fig-basin-toy takes the simulated building of
 @sec-lidar2d-write and displaces the start much farther. In a corner two walls hold the scan, and ICP comes back from almost
@@ -760,9 +758,9 @@ Chamfer distance {{< var ch25.smear_chamfer_bad_cm >}} cm against {{< var ch25.s
 each a few centimetres off, move the walls more in total than the one bad step does. In a pose graph the bad step is an
 edge that claims under a centimetre and is off by decimetres.
 
-![The grid around the worst match, built from ground truth, from the odometry, and from the odometry with that one
-step taken from ground truth. The three differ by about one cell at the walls, too little to see at this scale;
-the IoU and Chamfer numbers in the text are the measurement.](figures/smear.png){#fig-smear}
+![Left: the ground-truth grid around the worst match (star), with the path from ground truth (black), from the odometry (dashed) and from the
+odometry with that one step taken from ground truth (dotted). Middle and right: the occupied cells of the three grids in the squares A and B, 12 m
+wide. After the step the two odometry grids are about one cell apart, and both lie several cells away from the ground truth.](figures/smear.png){#fig-smear}
 
 ## Two ways to close the loop
 

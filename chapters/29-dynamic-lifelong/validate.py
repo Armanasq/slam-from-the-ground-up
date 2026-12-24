@@ -838,22 +838,18 @@ def secs(s, n=None):
 
 
 # 1. the failure: error over time against person coverage
-f, ax = plt.subplots(3, 1, figsize=(8, 7), sharex=False)
-for a, s in zip(ax, WALK):
-    c = SC[s, "static", 0]
-    ts = secs(s)[c["i_est"]]
-    a2 = a.twinx()
-    a2.fill_between(secs(s), 100 * COVER[s], color=C[2], alpha=0.25, lw=0)
-    a2.set_ylim(0, 100); a2.set_ylabel("person (% of image)", color="#5a7f74")
-    a2.spines["right"].set_visible(True); a2.grid(False)
-    a.plot(ts, 100 * c["e"], color=C[1], label="static method")
-    cm = SC[s, "mc", 0]
-    a.plot(secs(s)[cm["i_est"]], 100 * cm["e"], color=C[0], ls="--", label="motion consistency")
-    a.set_ylabel("position error (cm)"); a.set_title(NAME[s], loc="left")
-    a.set_zorder(a2.get_zorder() + 1); a.patch.set_visible(False)
-ax[0].legend(loc="upper left", fontsize=8)
-ax[-1].set_xlabel("time (s)")
-f.tight_layout()
+f = plt.figure(figsize=(8, 8.2), layout="constrained")
+for sub, s in zip(f.subfigures(3, 1), WALK):                  # per sequence: the error, and under it who is in view
+    a, a2 = sub.subplots(2, 1, sharex=True, height_ratios=(2.4, 1))
+    for m, col, ls, lab in (("static", C[1], "-", "static method"), ("mc", C[0], "--", "motion consistency")):
+        c = SC[s, m, 0]
+        a.plot(secs(s)[c["i_est"]], 100 * c["e"], color=col, ls=ls, lw=1.3, label=lab)
+    a.set_ylabel("position\nerror (cm)"); a.set_ylim(bottom=0); a.set_title(NAME[s], loc="left")
+    a2.fill_between(secs(s), 100 * COVER[s], color=C[2], alpha=0.5, lw=0)
+    a2.set_ylim(0, 60); a2.set_yticks([0, 30, 60]); a2.set_ylabel("person\n(% of image)")
+    if s == WALK[0]:
+        a.legend(loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=2, borderaxespad=0.2)
+a2.set_xlabel("time (s)")
 R.fig(f, "dyn-pull")
 
 # 2. ATE per sequence and method, with seeds, the floor and ORB-SLAM3
@@ -889,17 +885,19 @@ a.legend(fontsize=8, loc="lower left")
 R.fig(f, "dyn-d2")
 
 # 4. trajectories, top view
-f, ax = plt.subplots(1, 3, figsize=(10, 3.6))
-for a, s in zip(ax, WALK):
+f, ax = plt.subplots(3, 3, figsize=(9, 8.6), sharex="row", sharey="row", layout="constrained")
+for row, s in zip(ax, WALK):
     G = SC[s, "static", 0]["G"]
-    a.plot(G[:, 0, 3], G[:, 1, 3], color=REF, lw=2, label="ground truth")
-    for m, ls in (("static", "-"), ("mc", "--"), ("mask", ":")):
+    for a, m in zip(row, ("static", "mc", "mask")):
         E = SC[s, m, 0]["aligned"]
-        a.plot(E[:, 0, 3], E[:, 1, 3], ls=ls, color=mk[m][1], lw=1.2,
-               label={"static": "static", "mc": "motion consistency", "mask": "person mask"}[m])
-    a.set_aspect("equal", adjustable="datalim"); a.set_title(NAME[s], loc="left"); a.set_xlabel("x (m)")
-ax[0].set_ylabel("y (m)"); ax[0].legend(fontsize=7)
-f.tight_layout()
+        a.plot(G[:, 0, 3], G[:, 1, 3], color=REF, lw=1.8, zorder=3, label="ground truth")
+        a.plot(E[:, 0, 3], E[:, 1, 3], color=mk[m][1], lw=0.8, label="estimate")
+        a.set_aspect("equal")
+    row[0].set_ylabel(f"{NAME[s]}\ny (m)")
+for a, name in zip(ax[0], ("static method", "motion consistency", "person mask")):
+    a.set_title(name)
+for a in ax[-1]:
+    a.set_xlabel("x (m)")
 R.fig(f, "dyn-traj")
 
 # 5. frames for the PDF and the sprite for the interactive figure (walking_xyz, mc seed 0)
@@ -944,19 +942,22 @@ trace = [{"t": round(float(secs(s)[k]), 2), "e": round(float(100 * v[k]), 2), "m
 R.data("dyn-frames", {"cols": COLS, "w": TW, "h": TH, "frames": fr_, "trace": trace})
 
 # 6. change detection between the two sessions: front view (x, z) of the voxel states
-f, ax = plt.subplots(1, 2, figsize=(10, 4.2))
-for a, (D, kept, title) in zip(ax, ((DSp, keptSp, "person pixels kept"), (DS, keptS, "person pixels left out"))):
-    for key, col, lab, ms in (("persistent", "#bbbbbb", "persistent", 1), ("unconfirmed_A", "#e5e5e5", "unconfirmed", 1)):
-        P_ = maps.centres(D[key], VOX)
-        a.scatter(P_[:, 0], P_[:, 2], s=ms, color=col, label=lab, rasterized=True)
-    for key, col, lab, mk_ in (("appeared", C[1], "appeared", "^"), ("disappeared", C[0], "disappeared", "v")):
+f, ax = plt.subplots(2, 2, figsize=(9, 5.2), sharex=True, sharey=True, layout="constrained")
+for col_, (D, kept, title) in zip(ax.T, ((DSp, keptSp, "person pixels kept"), (DS, keptS, "person pixels left out"))):
+    for a, key, col, mk_ in zip(col_, ("appeared", "disappeared"), (C[1], C[0]), ("^", "v")):
+        for old, grey, lab in (("unconfirmed_A", "#e2e2e2", "unconfirmed"), ("persistent", "#9a9a9a", "persistent")):
+            P_ = maps.centres(D[old], VOX)
+            a.scatter(P_[:, 0], P_[:, 2], s=9, marker="s", lw=0, color=grey, label=lab, rasterized=True)
         k_ = np.intersect1d(D[key], kept)
         P_ = maps.centres(k_, VOX)
-        a.scatter(P_[:, 0], P_[:, 2], s=4, color=col, marker=mk_, label=f"{lab} ({len(k_)})", rasterized=True)
-    a.set_aspect("equal", adjustable="datalim"); a.set_xlabel("x (m)"); a.set_title(title, loc="left", fontsize=9)
-    a.legend(fontsize=7, markerscale=3, loc="lower right")
-ax[0].set_ylabel("z (m)")
-f.tight_layout()
+        a.scatter(P_[:, 0], P_[:, 2], s=9, lw=0, color=col, marker=mk_, label=key, rasterized=True)
+        a.set_aspect("equal"); a.set_title(f"{title}: {len(k_)} {key}", loc="left", fontsize=9)
+for a in ax[1]:
+    a.set_xlabel("x (m)")
+for a in ax[:, 0]:
+    a.set_ylabel("z (m)")
+h_ = {l_: h for a in ax[:, 0] for h, l_ in zip(*a.get_legend_handles_labels())}
+f.legend(h_.values(), h_.keys(), loc="outside lower center", ncol=4, markerscale=2)
 R.fig(f, "dyn-change")
 
 # ================================================================ R3: people removed or not, on single relative poses

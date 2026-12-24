@@ -542,8 +542,11 @@ Plot.plot({
 :::
 
 ::: {.content-visible when-format="pdf"}
-![Per-point accuracy against the number of views fused per voxel, for the three classes with the most points. The
-grey line is the single-view accuracy; the dotted and dash-dotted lines are the same count fusion applied to labels
+In @fig-views a rule that removed errors would fall as steeply as the simulated curves do. For cars the measured curves flatten just below
+the single view.
+
+![Share of points with a wrong label against the number of views fused per voxel, on one logarithmic scale for the three classes with the most points.
+The grey line is the single view without fusion; the dotted and dash-dotted lines are the same count fusion applied to labels
 drawn with independent errors.](figures/views.png){#fig-views}
 :::
 
@@ -608,7 +611,7 @@ confirms that `slamkit.semantic.components` partitions the voxels exactly as `sc
 are samples of the driven path every 10 m, joined in order, and each object is linked to its nearest place within
 15 m (@fig-scene-graph).
 
-![One street of the scene graph, seen from above. Blue dots are object nodes whose voxels lie mostly on
+![One street of the scene graph, seen from above and cut into two rows. Blue dots are object nodes whose voxels lie mostly on
 SemanticKITTI cars, open orange circles the rest; black squares are places on the driven path, grey lines the
 object-place edges.](figures/scene-graph.png){#fig-scene-graph}
 

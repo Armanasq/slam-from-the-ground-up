@@ -884,14 +884,25 @@ ax.set_xlabel("x (m)")
 ax.set_ylabel("y (m)")
 R.fig(f, "grid-full")
 
-# smear
+# smear: the whole stretch, and two pieces of wall enlarged until single cells show
 bx, by = GT[kw, 0], GT[kw, 1]
-f, ax = plt.subplots(1, 3, figsize=(12, 4.3), sharey=True)
-for a, (k, t) in zip(ax, [("gt", "ground-truth poses"), ("bad", f"odometry with the match at {FW}"),
-                          ("fixed", "the same, that one step from ground truth")]):
-    show(a, loc[k], t, (bx - 35, bx + 35), (by - 35, by + 35))
+f, ax = plt.subplots(1, 3, figsize=(12, 4.6), layout="constrained")
+show(ax[0], loc["gt"], "ground-truth grid", (bx - 40, bx + 40), (by - 40, by + 40))
+for x, y, name in ((92, 163, "A"), (103, 109, "B")):
+    ax[0].add_patch(plt.Rectangle((x, y), 12, 12, fill=False, ec=REF, lw=1.5))
+    ax[0].annotate(name, (x + 12.5, y + 9), fontsize=11, fontweight="bold", color=REF)
+for a, x, y, name in ((ax[1], 92, 163, "A: seen mostly before the bad step"), (ax[2], 103, 109, "B: seen mostly after it")):
+    for k, c, mk, ms, lab in (("gt", "#a8a8a8", "s", 4.4, "ground truth"), ("bad", C[1], "s", 3.4, f"odometry with the match at {FW}"),
+                              ("fixed", C[0], "o", 1.9, "the same, that one step from ground truth")):
+        a.plot(*loc[k].occupied_xy().T, mk, color=c, ms=ms, mfc="none" if k == "bad" else c, mew=0.9 if k == "bad" else 0, label=lab)
+    a.set(xlim=(x, x + 12), ylim=(y, y + 12), aspect="equal", title=name)
+for a, c, ls, P in ((ax[0], REF, "-", PGt), (ax[0], C[1], "--", PO), (ax[0], C[0], ":", PF)):
+    a.plot(*P[win, :2].T, color=c, ls=ls, lw=1.4)
+ax[0].plot(bx, by, "*", color=REF, ms=10)
+for a in ax:
     a.set_xlabel("x (m)")
 ax[0].set_ylabel("y (m)")
+f.legend(*ax[2].get_legend_handles_labels(), loc="outside lower center", ncol=3, markerscale=2)
 R.fig(f, "smear")
 
 # score along the stretch
@@ -932,16 +943,6 @@ ax[2].plot(*sv["gt"], "+", color="white", ms=12, mew=2)
 ax[2].set_xlabel("x offset (m)")
 ax[2].grid(False)
 R.fig(f, "surface")
-
-# basin
-f, ax = plt.subplots(figsize=(6.5, 3))
-for name, ok, col, ls in [("correlative", ok_c, C[0], "-"), ("ICP point-to-point", ok_i, C[1], "--")]:
-    ax.plot(DTS, [100 * ok[sdt == d].mean() for d in DTS], color=col, ls=ls, marker="o", label=name)
-ax.set_xlabel("initial translation error (m), yaw error 0 to 5°")
-ax.set_ylabel("success (%)")
-ax.set_ylim(-5, 105)
-ax.legend(fontsize=8)
-R.fig(f, "basin")
 
 # ---------------- video: odometry and pose-graph grids built scan by scan ----------------
 from matplotlib.animation import FFMpegWriter

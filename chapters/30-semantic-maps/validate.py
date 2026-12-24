@@ -495,18 +495,19 @@ R.fig(f, "frame-labels")
 R["fig_frame"] = FIRST + fs
 
 # 2. accuracy against the number of fused views (static version of the interactive figure)
-f, axs = plt.subplots(1, 3, figsize=(10, 3.2), sharey=False)
+# as errors on one logarithmic axis, so that the three classes can be compared
+f, axs = plt.subplots(1, 3, figsize=(9.5, 4.0), sharey=True, layout="constrained")
 for a, i in zip(axs, [0, 1, 3]):
-    a.plot(ks, 100 * cur["logp"][:-1, i], color=C[0], label="log-probability fusion")
-    a.plot(ks, 100 * cur["count"][:-1, i], color=C[1], ls="--", label="count fusion")
-    a.plot(ks, 100 * cur["indep"][:-1, i], color=REF, ls=":", label="counts, errors independent per point (sim.)")
-    a.plot(ks, 100 * cur["indepv"][:-1, i], color=C[2], ls="-.", label="counts, errors independent per view (sim.)")
-    a.axhline(100 * acc1[i], color="#888888", lw=1)
-    a.text(KMAX, 100 * acc1[i], "single view", ha="right", va="bottom", fontsize=8, color="#555555")
+    a.axhline(100 * (1 - acc1[i]), color="#888888", lw=1.4, label="single view, no fusion")
+    a.semilogy(ks, 100 * (1 - cur["count"][:-1, i]), color=C[1], ls="--", label="count fusion")
+    a.semilogy(ks, 100 * (1 - cur["logp"][:-1, i]), color=C[0], label="log-probability fusion")
+    a.semilogy(ks, 100 * (1 - cur["indepv"][:-1, i]), color=C[2], ls="-.", label="counts, errors independent per view (simulated)")
+    a.semilogy(ks, 100 * (1 - cur["indep"][:-1, i]), color=REF, ls=":", label="counts, errors independent per point (simulated)")
     a.set_title(se.CLASSES[i])
     a.set_xlabel("views fused per voxel")
-axs[0].set_ylabel("per-point accuracy (%)")
-f.legend(*axs[0].get_legend_handles_labels(), loc="lower center", ncol=2, bbox_to_anchor=(0.5, -0.2))
+axs[0].set_ylabel("points with a wrong label (%)")
+axs[0].set_ylim(0.1, 100); axs[0].set_yticks([0.1, 1, 10, 100], ["0.1", "1", "10", "100"])
+f.legend(*axs[0].get_legend_handles_labels(), loc="outside lower center", ncol=2)
 R.fig(f, "views")
 
 # 3. confusion matrices, single view and fused
@@ -527,24 +528,26 @@ axs[0].set_ylabel("SemanticKITTI label")
 R.fig(f, "confusion")
 
 # 4. scene graph, top view of one street
-f, ax = plt.subplots(figsize=(10, 4.2))
-box = (-150, -40, -15, 25)
+f, axs = plt.subplots(2, 1, figsize=(9, 8.4), layout="constrained")
 cen = (maps.unpack(car_keys) + 0.5) * V
-inb = (cen[:, 0] > box[0]) & (cen[:, 0] < box[1]) & (cen[:, 1] > box[2]) & (cen[:, 1] < box[3])
 gtv = inst_of_key >= 0
-ax.scatter(cen[inb & gtv, 0], cen[inb & gtv, 1], s=1.5, c="#9ecae9", lw=0, label="fused car voxel on a SemanticKITTI car")
-ax.scatter(cen[inb & ~gtv, 0], cen[inb & ~gtv, 1], s=1.5, c="#bbbbbb", lw=0, label="fused car voxel elsewhere")
-ax.plot(traj[:, 0], traj[:, 1], color=REF, lw=0.8)
 pl, ob = G["places"], G["objects"]
-for i, j in G["object_place_edges"]:
-    ax.plot([ob[i, 0], pl[j, 0]], [ob[i, 1], pl[j, 1]], color="#888888", lw=0.5)
-ax.plot(pl[:, 0], pl[:, 1], "s", ms=4, color=REF, label="place node (every 10 m of path)")
-ax.plot(ob[good, 0], ob[good, 1], "o", ms=5, color=C[0], label="object node, mostly on a real car")
-ax.plot(ob[~good, 0], ob[~good, 1], "o", ms=5, mfc="white", mec=C[1], mew=1.5, label="object node, mostly not")
-ax.set_xlim(box[0], box[1]); ax.set_ylim(box[2], box[3])
-ax.set_aspect("equal")
-ax.set_xlabel("x (m)"); ax.set_ylabel("y (m)")
-ax.legend(loc="upper center", ncol=3, fontsize=8, bbox_to_anchor=(0.5, -0.22), markerscale=2)
+for ax, box in zip(axs, ((-150, -95, -8, 19), (-95, -40, -8, 19))):       # one street, cut in two
+    inb = (cen[:, 0] > box[0]) & (cen[:, 0] < box[1]) & (cen[:, 1] > box[2]) & (cen[:, 1] < box[3])
+    ax.scatter(cen[inb & gtv, 0], cen[inb & gtv, 1], s=4, c="#9ecae9", lw=0, label="car voxel on a SemanticKITTI car")
+    ax.scatter(cen[inb & ~gtv, 0], cen[inb & ~gtv, 1], s=4, c="#bbbbbb", lw=0, label="car voxel elsewhere")
+    ax.plot(traj[:, 0], traj[:, 1], color=REF, lw=1)
+    for i, j in G["object_place_edges"]:
+        ax.plot([ob[i, 0], pl[j, 0]], [ob[i, 1], pl[j, 1]], color="#777777", lw=0.7)
+    ax.plot(pl[:, 0], pl[:, 1], "s", ms=8, color=REF, label="place, every 10 m of path")
+    ax.plot(ob[good, 0], ob[good, 1], "o", ms=7, color=C[0], label="object, mostly on a real car")
+    ax.plot(ob[~good, 0], ob[~good, 1], "o", ms=7, mfc="white", mec=C[1], mew=1.8, label="object, mostly not")
+    ax.set_xlim(box[0], box[1]); ax.set_ylim(box[2], box[3])
+    ax.set_aspect("equal"); ax.set_ylabel("y (m)")
+ax.set_xlabel("x (m)")
+leg = f.legend(*ax.get_legend_handles_labels(), loc="outside lower center", ncol=3)
+for h in leg.legend_handles[:2]:                              # the two voxel colours, large enough to tell apart
+    h.set_sizes([40])
 R.fig(f, "scene-graph")
 # 5. reliability of the fused confidence, one voxel one vote
 f, a = plt.subplots(figsize=(5.6, 4))

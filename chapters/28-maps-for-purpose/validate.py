@@ -604,23 +604,33 @@ for (i, j, _) in cells:
 e2 = np.floor(p2).astype(int)
 a.add_patch(plt.Rectangle((e2[0], e2[1]), 1, 1, color=REF))
 a.plot([o2[0], p2[0]], [o2[1], p2[1]], color=C[1], lw=1.6)
-a.text(o2[0] + 0.05, o2[1] - 0.45, "sensor", fontsize=8)
-a.text(e2[0] - 0.1, e2[1] + 1.15, "endpoint: hit", fontsize=8)
-a.text(2.1, 0.2, "crossed: free", fontsize=8)
+for x in range(1, 7):                                         # where the beam crosses a grid line: one step each
+    a.plot(x, o2[1] + (x - o2[0]) * (p2[1] - o2[1]) / (p2[0] - o2[0]), "o", color=C[0], ms=5, zorder=3)
+for y in range(1, 4):
+    a.plot(o2[0] + (y - o2[1]) * (p2[0] - o2[0]) / (p2[1] - o2[1]), y, "o", color=C[0], ms=5, zorder=3)
+a.plot(*o2[:2], "^", color=C[1], ms=8, zorder=3)
+a.text(o2[0] + 0.12, 0.2, "sensor", fontsize=9)
+a.text(6.95, e2[1] + 1.12, "end of the beam: hit", fontsize=9, ha="right")
+a.text(4.1, 1.45, "crossed: free", fontsize=9)
 a.set_xticks(range(8)); a.set_yticks(range(5))
-a.set_xlim(0, 7); a.set_ylim(0, 4.5); a.set_aspect("equal")
+a.set_xlim(0, 7.02); a.set_ylim(0, 4.5); a.set_aspect("equal")
 a.grid(True, color="#999999", lw=0.6)
 a.set_xlabel("x (voxels)"); a.set_ylabel("y (voxels)")
 R.fig(f, "ray")
 
 # Fig: trajectories
-f, a = plt.subplots(figsize=(6.2, 5.2))
-for name, ls, col in (("gt", "-", REF), ("icp", "--", C[0]), ("dr0.001", ":", C[1])):
-    Sx = maps.sensor_poses(TRAJ[name], Tcv, T_ref=G[0])[:, :3, 3]
-    a.plot(Sx[:, 0], Sx[:, 1], ls=ls, color=col, lw=1.4 if name == "gt" else 1.2, label=MAIN[name])
-a.plot(route[pB, 0], route[pB, 1], color=C[2], lw=6, alpha=0.4, label="revisit (both passes)")
-a.legend(loc="best", fontsize=8)
-a.set_aspect("equal"); a.set_xlabel("x (m)"); a.set_ylabel("y (m)")
+f, ax = plt.subplots(1, 2, figsize=(9, 4.8), width_ratios=(1, 1.15), layout="constrained")
+for a in ax:                                                  # the whole stretch, and the revisited street enlarged
+    a.plot(route[pB, 0], route[pB, 1], color=C[2], lw=10, alpha=0.3, label="second pass")
+    for name, ls, col in (("gt", "-", REF), ("icp", "--", C[0]), ("dr0.001", ":", C[1])):
+        Sx = maps.sensor_poses(TRAJ[name], Tcv, T_ref=G[0])[:, :3, 3]
+        a.plot(Sx[:, 0], Sx[:, 1], ls=ls, color=col, lw=1.8, label=MAIN[name])
+    a.set_aspect("equal"); a.set_xlabel("x (m)")
+zx, zy = route[pB, 0].mean() + np.r_[-45, 45], route[pB, 1].mean() + np.r_[-30, 24]
+ax[1].set_xlim(*zx); ax[1].set_ylim(*zy); ax[1].set_title("the box, enlarged")
+ax[0].add_patch(plt.Rectangle((zx[0], zy[0]), 90, 54, fill=False, ec=REF, lw=1))
+ax[0].set_ylabel("y (m)")
+f.legend(*ax[0].get_legend_handles_labels(), loc="outside lower center", ncol=4)
 R.fig(f, "trajectories")
 
 # Fig: map disagreement, LiDAR odometry and dead reckoning against ground truth
@@ -712,16 +722,18 @@ for (name, v), r in ROW.items():
                     ate=round(r["ate"], 3), image=f"figures/{fn}.png"))
 R.data("maps", ojs)
 
-# Static fallback for the PDF: IoU and memory against voxel size
-f, ax = plt.subplots(1, 2, figsize=(9, 3.3))
-for name, ls in (("gt", "-"), ("icp", "--"), ("dr0.001", ":")):
+# Static fallback for the PDF: IoU of the two estimated maps, and memory of the ground-truth map, against voxel size
+f, ax = plt.subplots(1, 2, figsize=(9, 3.6), layout="constrained")
+for name, ls, mk_, col in (("icp", "--", "s", C[0]), ("dr0.001", ":", "o", C[1])):
     vs = [v for v in VOX if (name, v) in ROW]
-    ax[0].plot(vs, [ROW[name, v]["iou"] for v in vs], ls=ls, marker="o", label=MAIN[name])
-    ax[1].plot(vs, [ROW[name, v]["mem_octree"] / 1e6 for v in vs], ls=ls, marker="o")
-ax[0].set_xlabel("voxel size (m)"); ax[1].set_xlabel("voxel size (m)")
-ax[0].set_ylabel("IoU with the ground-truth map"); ax[1].set_ylabel("octree memory (MB)")
-ax[1].set_yscale("log")
-ax[0].legend(fontsize=8)
+    ax[0].plot(vs, [ROW[name, v]["iou"] for v in vs], ls=ls, marker=mk_, color=col, label=MAIN[name])
+for key, ls, mk_, col, lab in (("mem_dense", "-", "^", REF, "dense array"), ("mem_octree", "--", "s", C[2], "pruned octree"),
+                               ("mem_sparse", ":", "o", C[3], "sparse, observed voxels")):
+    ax[1].plot(VOX, [ROW["gt", v][key] / 1e6 for v in VOX], ls=ls, marker=mk_, color=col, label=lab)
+ax[0].set_ylabel("IoU with the ground-truth map"); ax[0].set_ylim(0, 0.6)
+ax[1].set_ylabel("memory (MB)"); ax[1].set_yscale("log")
+for a in ax:
+    a.set_xlabel("voxel size (m)"); a.set_xticks(VOX); a.legend()
 R.fig(f, "iou-memory")
 
 # Video: the ground-truth map being built, top view
