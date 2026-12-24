@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from slamkit import lie, system
+from slamkit import _native, lie, system
 from slamkit.pose import make_T
 
 
@@ -262,12 +262,19 @@ def test_newest_policy_is_the_code_before_a9a7953(tmp_path):
     sys.path.insert(0, str(ch16))
     import revisits as rv
     K, b = rv.calib("06")
-    out = {}
-    for pol in ("newest", "representative"):
+
+    def run(pol):
         sl = system.KeyframeSLAM(K, b, rv.vocabulary(), system.Settings(descriptor_policy=pol))
         for i in range(40):
             sl.step(*rv.image("06", i), k=i)
-        out[pol] = (sl.trajectory(), sl.M.D, np.array(sl.kf_frame))
+        return sl.trajectory(), sl.M.D, np.array(sl.kf_frame)
+
+    with _native.off():                                    # the old commit has NumPy code only: compare like with like
+        out = {pol: run(pol) for pol in ("newest", "representative")}
     T, D, kf = out["newest"]
     assert np.array_equal(kf, ref["kf"]) and np.array_equal(D, ref["D"]) and np.array_equal(T, ref["T"])
+    # The compiled kernels round differently: the same decisions, and positions within the 1e-6 m that
+    # docs/plan/2026-12-24-native-kernels.md allows a kernel
+    Tk, Dk, kfk = run("newest")
+    assert np.array_equal(kfk, kf) and np.array_equal(Dk, D) and np.abs(Tk - T)[:, :3, 3].max() <= 1e-6
     assert not np.array_equal(out["representative"][1], D[:len(out["representative"][1])])   # the run tells them apart
