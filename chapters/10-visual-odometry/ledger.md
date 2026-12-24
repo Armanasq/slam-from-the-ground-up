@@ -2,6 +2,15 @@
 
 One entry per failed check or self-found error, newest first.
 
+## 2026-12-24 The calibration question, closed: these flights cannot answer it
+
+- Computed from the stored intervals (`tools/stereo_calib_odometry.json`), nothing was run. Standard error = width of the 95 % interval / 3.92;
+  an effect found with 80 % power is 2.80 standard errors
+- V2_01 4.5 mm over 2 s, V2_02 16.8, V2_03 21.4, the three pooled 4.3. The same rotation applied to V1_01, where the published
+  calibration fits, changes the error by 0.6 mm and by 3.1 at most (end of its interval)
+- So the flights are too few: the likely effect needs about 47 times as many, the largest one twice as many. EuRoC has no more of them
+- `vo.euroc_rectify` stays as it is. Only other data, or a measure closer to the disparity than odometry, would reopen this
+
 ## 2026-12-22 Own error: the calibration's effect on odometry was tested without computing what the test could see
 
 - Question: does the rotation fitted on V2_01's rows improve stereo odometry on V2_02 and V2_03? Script written and its

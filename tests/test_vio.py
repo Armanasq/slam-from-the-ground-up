@@ -301,3 +301,32 @@ def test_imu_steps_on_the_grid_are_the_samples_and_a_gap_is_bridged():
     assert abs(pim.dt - (t[18] - t[2])) < 1e-9
     with pytest.raises(ValueError):                                                # no IMU data for most of the interval
         vio.imu_between(t, g, a, 0.09, 0.19, np.zeros(3), np.zeros(3), vio.Noise())
+
+
+def test_window_covariance_is_the_full_inverse_and_takes_a_lone_mono_point():
+    """Against the inverse of the whole system, landmarks included. A point one camera saw once has a singular 3 x 3 block and
+    says nothing about the state: the covariance with it equals the one without."""
+    sim = vio.simulate(0.4, seed=4)
+    def window(extra):
+        w = vio.Window(sim.cam, n_win=10)
+        for i, (k, ids, z) in enumerate(sim.frames):
+            pim = None if i == 0 else vio.imu_between(sim.t, sim.gyro, sim.acc, sim.t[sim.frames[i - 1][0]], sim.t[k], w.X[-1].bg, w.X[-1].ba, w.noise)
+            w.add(sim.t[k], ids, z, pim, vio.sim_state(sim, k))
+            if i == 0:
+                w.set_prior([1e-3] * 6 + [1e-2] * 3 + [1e-3] * 3 + [1e-2] * 3)
+        if extra:
+            keys, z = w.obs[-1]
+            w.L[10**6] = w.X[-1].p + w.X[-1].R @ sim.cam.T_BC[:3, :3] @ np.array([0.3, 0.2, 4.0])
+            w.obs[-1] = np.r_[keys, 10**6], np.r_[z, [[400.0, 260.0, np.nan]]]
+        return w
+    w = window(False)
+    Hcc, _, Hll, _, Hcl, _, _ = w._system()
+    n, H = len(Hcc), np.zeros((len(Hcc) + 3 * len(Hll),) * 2)
+    H[:n, :n], H[:n, n:], H[n:, :n] = Hcc, Hcl, Hcl.T
+    for i, h in enumerate(Hll):
+        H[n + 3 * i:n + 3 * i + 3, n + 3 * i:n + 3 * i + 3] = h
+    full = np.linalg.inv(H)
+    for k in (0, -1):
+        i = np.arange(n)[:15] if k == 0 else np.arange(n)[-15:]
+        assert np.abs(w.covariance(k) - full[np.ix_(i, i)]).max() < 1e-6 * np.abs(full[np.ix_(i, i)]).max()
+    assert np.abs(window(True).covariance() - w.covariance()).max() < 1e-9 * np.abs(w.covariance()).max()

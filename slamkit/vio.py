@@ -733,6 +733,17 @@ class Window:
             self.L.pop(kk)
         self.key = {tr: kk for tr, kk in self.key.items() if kk in self.L}
 
+    def covariance(self, k=-1):
+        """Covariance (15, 15) of the error of keyframe k of the window, by default the newest, given everything the window
+        has seen: the inverse of the reduced normal equations. Order (phi, p, v, b_g, b_a), with R_true = R Exp(phi) and the
+        rest true minus estimate. The Huber weights count as they stand (tools/window_nees.py says what that does). With
+        imu=False only phi and p mean anything."""
+        Hcc, _, Hll, _, Hcl, _, _ = self._system()
+        B = Hcl.reshape(len(Hcc), -1, 3)                            # exact elimination: _inv3's ridge would show in the 6th digit,
+        H = Hcc - np.einsum("cli,dli->cd", np.einsum("cli,lij->clj", B, np.linalg.pinv(Hll, 1e-12, hermitian=True)), B)
+        k = range(len(self.X))[k]                                   # and a lone mono point (rank 2) takes the pseudo-inverse
+        return cho_solve(cho_factor(H), np.eye(len(H))[:, 15 * k:15 * k + 15])[15 * k:15 * k + 15]
+
     def flush(self):
         """The keyframes still in the window, appended to the output at the end of a run."""
         self.out += list(zip(self.t, self.X))

@@ -5,7 +5,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 ## Data
 
 - EuRoC V2_01 to V2_03 do not match their published stereo calibration: rows are 1.8 px apart, where V1 and MH agree. One rotation between the
-  cameras repairs all three. The cause and the effect on odometry are open (`tools/stereo_calib_check.py`). Chapters 10, 11, 12, 16, 20,
+  cameras repairs all three; its cause is open (`tools/stereo_calib_check.py`). What it does to odometry cannot be settled on these flights:
+  the three together show an effect of 4.3 mm over 2 s, and the same rotation changes V1_01 by 0.6 mm, at most 3.1. Chapters 10, 11, 12, 16, 20,
   21 and 32 use these flights
 - Chapter 15 has no loop-closure data from outside KITTI and EuRoC
 - Chapter 26, M4: rests on the sequence it was developed on, and a third of the frames stop at the iteration cap
@@ -14,7 +15,9 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 
 - Chapters 20 and 32, MSCKF: overconfident in flight, because the accelerometer's white-noise density from the data sheet is too small there
   (`docs/msckf-diagnosis.md`). The default is still the data sheet's
-- Chapter 20: the covariance of the sliding window is not tested, and the window does not fix its first estimates (FEJ)
+- Chapter 20: the sliding window does not fix its first estimates (FEJ). Its covariance (`Window.covariance`) fits its errors on 64
+  simulated flights with the default Huber weights: mean NEES 5.06 for the pose (6 is right) and 3.18 for the velocity (3 is right).
+  Without them the velocity variance is 1.9 times what the window says, and two registered checks fail (`tools/window_nees.py`)
 - Chapters 10, 12 and 29: a tracked point keeps its latest descriptor, so it can drift onto another feature. `slamkit.system` uses a
   representative descriptor instead (chapter 16)
 - Chapter 06: every filter is given the true noise

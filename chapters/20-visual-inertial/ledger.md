@@ -1,5 +1,21 @@
 # Chapter 20 ledger
 
+## 2026-12-24 The covariance of the sliding window, tested for the first time: honest with Huber weights, not without
+
+- `Window` could not return a covariance, so nothing had tested it. `Window.covariance` does now. `tools/window_nees.py`, criteria written
+  before the first run: 64 simulated flights of 15 s, start drawn from the prior, scored once at the last frame. It finds a variance
+  wrong by 1.29 (pose) or 1.43 (velocity)
+- The smoke run failed K2 (2.1e-6 against 1e-6): the covariance held the ridge that steadies the landmarks' elimination. Test: the
+  difference falls in proportion to the ridge, to 1e-10 without it. The method now eliminates exactly, the limit is unchanged, K2 3.6e-9
+- C1, least squares without Huber: pose NEES 6.83 (band 4.86 to 7.29) PASS, velocity 5.76 (2.21 to 3.93) FAIL
+- C2, the default Huber weights change the NEES by 0.74 (pose) and 0.55 (velocity) where theory allows 0.92 to 1: FAIL. The theory is
+  linear, and C1 shows the window is not
+- Cause (`tools/window_nees_cause.py`, same flights): with a tenth of the noise the velocity NEES is 3.21 and the pose 5.15, both inside.
+  20 iterations instead of 4 change nothing (5.68). So it is linearisation at 1 px of noise, not the solver's stopping
+- Not separated: how much comes from marginalising at a rough estimate. The arm without marginalisation diverged on some flights
+  (largest NEES 6508), which is a finding of its own and open
+- Seen, not registered: with the default weights both means lie inside the bands (5.06 and 3.18). Use the window's covariance with them
+
 ## Development, before validate.py existed (declared in its docstring)
 
 D1. The FEJ MSCKF diverged near 19 s of a simulated flight. Test: the smallest eigenvalue of the covariance's
