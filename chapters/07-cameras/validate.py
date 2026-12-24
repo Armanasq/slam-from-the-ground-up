@@ -633,4 +633,6 @@ for a, A0, A1, ttl in ((ax[1], Xg, X1g, "raw"), (ax[2], Xg @ Q0.T, X1g @ Q1.T, "
 ax[1].legend(fontsize=8, loc="lower center", bbox_to_anchor=(0.5, 1.08), ncol=2)
 f8.tight_layout()
 R.fig(f8, "rectify")
+if not SMOKE:
+    R.add_diagnostic("near_stereo")               # the gross errors below 5 m (near_stereo.py, not a check here)
 R.write()

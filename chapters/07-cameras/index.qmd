@@ -775,19 +775,33 @@ KITTI pair measures depth to 10% out to {{< var ch07.k_z10pct >}} m; Gao's bound
 larger by the factor $10\,\sigma_d$ (with $\sigma_d$ in pixels).
 
 It stops holding at the near end. Below 5 m the disparity spread rises to {{< var ch07.k_sd_3_5 >}} px and
-{{< var ch07.k_out_3_5 >}}% of the points are gross errors. The obvious suspect is the matcher's search limit of 128
-px, which ends at {{< var ch07.k_zmin >}} m. It is not the cause: doubling the search range on 16 of these frames
-leaves most of the gross errors in place, and so does dropping the points a nearer Velodyne return could hide (the
-numbers are in `ledger.md`). The cause is open, so @eq-depth-sigma should
-not weight a stereo depth below 5 m on this pair.
+{{< var ch07.k_out_3_5 >}}% of the points are gross errors. Which part of the matcher fails there?
+
+None of it, it turns out, and the way to that answer is worth following. The first suspects were all in the matcher. Doubling its search range of 128 px, which ends at {{< var ch07.k_zmin >}} m, changes little, and so
+does dropping the points a nearer Velodyne return could hide (`ledger.md`). The road falls away by a third of a pixel of disparity a row, which a block of equal disparities cannot follow; warping the right
+image until the road is flat leaves {{< var ch07.ns_flat >}}%. A smoothness term eight times weaker leaves {{< var ch07.ns_soft >}}%, and blocks of 15 pixels {{< var ch07.ns_block15 >}}%.
+Then the points were drawn into the images (@fig-near-stereo), which should have been the first step. They are not on the road. Only {{< var ch07.ns_road_near >}}% of the
+points at 3 to 5 m are, against {{< var ch07.ns_road_next >}}% at 5 to 7.5 m. The Velodyne sees no road that close. What it sees is what stands beside the car: hedges and parked cars.
+
+![Left: the Velodyne points at 3 to 5 m in two frames. Right: the difference between stereo and Velodyne in metres, for points on the road and beside it; a point above the dotted line is counted as a gross
+error.](figures/near-stereo.png){#fig-near-stereo}
+
+The second half of the answer is in the limit. An error of 3 px is 1.1 m at 12 m and 12 cm at 4 m. Beside the road the two sensors differ by more than 12 cm for {{< var ch07.ns_m_next >}}% of the points at 5 to 7.5 m
+and for {{< var ch07.ns_m_near >}}% at 3 to 5 m: in metres, the near bin is no worse. Take the errors in metres from 5 to 7.5 m, judge them by the pixel limit of the nearer bin, and
+{{< var ch07.ns_pred >}}% should be gross there; {{< var ch07.ns_off_near >}}% are. So the matcher does not get worse below 5 m. The easy points are gone, and the same limit in pixels has become a strict one in metres.
+
+Why the two sensors differ by decimetres on a hedge or a parked car is only partly known. At the gross errors, image patches agree better at the matcher's disparity than at the Velodyne's in {{< var ch07.ns_ncc >}}% of
+{{< var ch07.ns_ncc_n >}} cases, so often the images do not support the laser's depth. A laser beam that passes between leaves or through a window would do that. But a rough surface alone is not the reason: the points whose
+laser neighbours lie flattest have the highest rate. For a filter the lesson is that @eq-depth-sigma describes the noise of the matching and has no floor, while real scenes do: beside the road the median difference
+stays at {{< var ch07.ns_med_near >}} to {{< var ch07.ns_med_next >}} cm from 7.5 m down to 3 m, where the equation lets it fall to a sixth. Add a few centimetres to the $\sigma_z$ of a close point.
 
 The median errors show a second departure, a bias. From 5 to 15 m the stereo depth is shorter than the Velodyne's
 by a few centimetres ({{< var ch07.k_med_5_7p5 >}} m at 5 to 7.5 m), inside the ±0.10 m of check K2. A constant
 depth offset $\delta z$ between the two sensors would look like this, because it is a disparity offset of
 $f b\,\delta z / z^2$ and fades with range; so would a matching bias on the steeply slanted road surface that fills
 the lower rows near the car. The camera-to-Velodyne calibration was made semi-automatically from hand-picked
-correspondences [@geiger2012kitti, pdf p. 3], which makes the first candidate plausible, but this lab did not test
-either. Beyond 25 m the median disparity offsets are {{< var ch07.k_dmed_far >}} px, too small to matter against the
+correspondences [@geiger2012kitti, pdf p. 3], which makes the first candidate plausible. The second is out: on a pair rendered with the road's exact disparity, the matcher is off by {{< var ch07.ns_made >}} px at 5 to 7.5 m, and on
+the real pair by {{< var ch07.ns_real >}} px, the other way. The first was not tested. Beyond 25 m the median disparity offsets are {{< var ch07.k_dmed_far >}} px, too small to matter against the
 spread.
 
 ![Left: spread of the stereo depth error against Velodyne depth, with @eq-depth-sigma for $\sigma_d$ measured at 10 to

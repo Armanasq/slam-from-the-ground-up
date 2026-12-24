@@ -2,6 +2,15 @@
 
 One entry per failed check or self-found error, newest first.
 
+## 2026-12-24 the gross errors below 5 m: found, in part (closes the entry of 2026-12-22)
+
+- `near_stereo.py`, nine predictions in three rounds, each written before its run. The lab's rates come out again first (25.5 and 6.4 %).
+- Refuted: slant of the road (33.8 % with the road made flat; a made pair with the road's exact disparity has no gross error), smoothness (26.5 %), block size (26.1, 26.7 %), points on a wrong pixel (N5), a shift of
+  the scan or the car's motion during it (N6, N7), roughness of the surface (N9: 67 % on the flattest patches, 343 points).
+- Holds: N8. Beside the road the errors in metres at 5 to 7.5 m, judged by 3 px at 3 to 5 m, predict 31.3 %; measured 25.6 %. Only 0.6 % of the near points are road (54 % one bin further out).
+- Cost of not looking: two rounds of tests on the matcher, before anyone had drawn the points into the image.
+- Open: why the sensors differ by decimetres on hedges and parked cars. The images side with the matcher in 75 % of 1452 gross errors.
+
 ## 2026-12-22 self-found error (chapter review): the near-range stereo failure was blamed on the search limit (text corrected, cause open)
 
 - Claim removed: below 5 m "a true match near the limit competes with candidates on one side only". No test backed it.
