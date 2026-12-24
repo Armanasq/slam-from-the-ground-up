@@ -580,4 +580,6 @@ ax.legend(fontsize=9, loc="center left", bbox_to_anchor=(1.0, 0.5))
 R.fig(f, "clock-scan")
 for c in R.checks:      # outcome of each check, for the lab table in the text
     R["chk_" + c["name"].split()[0].replace("-", "_").lower()] = "pass" if c["pass"] else "FAIL"
+if not SMOKE:
+    R.add_diagnostic("three_answers")             # repro.compare, written after the verdicts (three_answers.py, not a check here)
 R.write()

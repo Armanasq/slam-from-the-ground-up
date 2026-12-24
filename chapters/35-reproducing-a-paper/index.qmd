@@ -362,7 +362,47 @@ that is the side we cannot rerun.
 ![How often the rule says "reproduced" when our method is really $q$ times worse. Simulated by drawing both sides from our
 ten serial V2_03 runs and multiplying ours by $q$. The dotted line is the rule's factor of 1.5.](figures/rule-power.png){#fig-repro-rule}
 
-`slamkit.repro` scores one file and applies the rule to a list of runs:
+### A rule that may say it does not know {#sec-repro-compare}
+
+For your own reproduction, write down a better rule. The one above has two answers and must give one of them, even when the runs cannot decide. Ask instead how many times worse our method is, $q$, and how well
+the runs know it. The estimate is the ratio of the two medians. Take logarithms, so that a factor becomes a shift, and let $s$ be the standard deviation of the logarithms of our runs. The median of $n$ normal draws has the
+variance $v(n)$ in units of $s^2$, with $v(10) = 0.138$, so
+
+$$
+\sigma(\log q) = s\,\sqrt{v(n) + v(n_\text{paper})} .
+$$ {#eq-repro-q}
+
+The second term is the paper's own scatter, and no number of runs on our side removes it. Three runs of 20, 25 and 30 mm against a paper's 25 mm have $s = 0.203$ and $v(3) = 0.449$; with Student's $t$ of 2.92 for two degrees
+of freedom the factor is $\exp(2.92 \times 0.203 \times \sqrt{0.587}) = 1.57$ either way. The medians agree exactly, and $q$ may still be anything from 0.64 to 1.57. Three answers follow: *reproduced* if the upper bound is below 1.5,
+*worse* if the lower bound is above 1, and otherwise *cannot tell*.
+
+The first version of `repro.compare` was just that, and on smooth distributions it kept its promise of 5% errors. On the real runs of V2_03 it was wrong three times as often. They come in two groups, five
+at 20 to 24 mm and five at 34 to 55 mm, and a median that can jump the gap scatters far more than a normal one. So the function also draws both medians from our own runs, again and again, and uses the wider bounds:
+
+```{.python filename="slamkit/repro.py"}
+    n, y, g = len(x), np.log(x), np.random.default_rng(0)
+    t_n = t.ppf(1 - level, n - 1)
+    v = median_variance(n) + median_variance(n_paper)
+    half = t_n * np.std(y, ddof=1) * np.sqrt(v)         # eq-repro-q
+    ours = np.median(g.choice(y, (2000, n)), axis=1)
+    theirs = np.median(g.choice(y, (2000, n_paper)), axis=1)
+    down, up = np.quantile(ours - theirs, [level, 1 - level])
+    small = t_n / norm.ppf(1 - level) * np.sqrt(n / (n - 1))
+    low = float(q * np.exp(-max(half, small * up)))
+    high = float(q * np.exp(max(half, -small * down)))
+```
+
+On nine distributions either error now stays at {{< var ch35.ta_smooth_pct >}}% or less where the runs are smooth, and reaches {{< var ch35.ta_all_pct >}}% where they fall into two groups, a little over the limit of 8% that I had set
+(`three_answers.py`). The price is paid openly (@fig-three-answers). When runs scatter by 10%, the rule nearly always decides. With the scatter of V2_03, a true reproduction gets "cannot tell"
+{{< var ch35.ta_tell_v203_pct >}}% of the time.
+
+![The answers of `repro.compare` with ten runs on each side, for a method that is really $q$ times worse. The dotted line is the factor 1.5.](figures/three-answers.png){#fig-three-answers}
+
+What would it have said here? This comes after the fact and changes no verdict. V2_01 and V2_02 are reproduced (V2_01 a little worse than the paper, and well within the factor), with $q$ between {{< var ch35.ta_v201_low >}} and {{< var ch35.ta_v201_high >}} and between
+{{< var ch35.ta_v202_low >}} and {{< var ch35.ta_v202_high >}}. For V2_03 it cannot tell, neither from the first ten runs ({{< var ch35.ta_v203_low >}} to {{< var ch35.ta_v203_high >}}) nor from the ten serial ones
+({{< var ch35.ta_v203r_low >}} to {{< var ch35.ta_v203r_high >}}). Those two sets got opposite verdicts from the declared rule, and that is what a rule does when it has to answer a question the data leave open.
+
+`slamkit.repro` scores one file and applies the declared rule to a list of runs:
 
 ```python
 import json

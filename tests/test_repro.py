@@ -1,6 +1,7 @@
 """slamkit.repro against answers worked out by hand: a quaternion whose matrix is known, a trajectory moved by a
 known transform, and the verdict rule on cases small enough to check by eye."""
 import numpy as np
+import pytest
 from slamkit import repro, pose
 
 
@@ -39,3 +40,19 @@ def test_verdict_rule():
     assert not v["inside"] and v["close"] and not v["reproduced"]
     v = repro.verdict(0.030, [0.02, 0.03, np.inf, np.inf, np.inf])      # most runs failed: median infinite
     assert v["inside"] and not v["close"] and not v["reproduced"]
+
+
+def test_compare_has_three_answers():
+    """Runs without scatter leave no doubt; three scattered runs leave a lot: their interval by hand is 0.635 to 1.574 (chapter 35, three_answers.py)."""
+    tight = np.array([0.99, 1.0, 1.01, 0.995, 1.005])
+    assert [repro.compare(30, 30 * q * tight)["answer"] for q in (1.0, 1.2, 1.6, 3.0)] == ["reproduced", "reproduced", "worse", "worse"]
+    c = repro.compare(25, [20, 25, 30])
+    assert c["answer"] == "cannot tell" and c["low"] < 0.637 and c["high"] > 1.570
+    assert repro.compare(25, [20, 25, 30, np.inf, 24])["answer"] == "cannot tell" and repro.compare(25, [20, np.inf, np.inf])["answer"] == "worse"
+    for bad in ([25, 30], [25, 30, np.nan], [25, 30, 0]):
+        with pytest.raises(ValueError):
+            repro.compare(25, bad)
+
+
+def test_the_median_of_ten_normal_draws():
+    assert abs(repro.median_variance(10) - 0.1383) < 0.001 and abs(repro.median_variance(3) - 0.4487) < 0.003      # from the order statistics

@@ -189,3 +189,10 @@ One entry per failed check or false premise, newest last.
   incomplete (`st_v202r_noimg`), the verdict stays open and the runs have to be repeated. A run that starts and fails
   still counts as failed
 - Rr, a verdict rule with a known error rate, is proposed and not run
+
+## 15. 2026-12-24 a second rule with a known error rate, `repro.compare` (answers the open item Rr; no verdict changed)
+
+- `three_answers.py`, limits written first: each error at most 8 % (5 % by design) on every distribution. First version, normal logarithms: at most 5.3 % on five smooth distributions, **FAIL** on the serial V2_03 runs
+  (15.3 and 16.3 %). Cause, tested: the runs fall into two groups; the log of their median scatters by 0.261, the formula says 0.160.
+- Second version, medians drawn from our own runs as well, wider bounds: smooth at most 3.3 %, the V2_03 runs 4.4 and **8.2 %**, two groups 7.7 and **8.3 %**: two of 36 rates over the limit, which stays. Not tuned further.
+- The declared rule (`repro.verdict`), its thresholds and every verdict are unchanged. After the fact `compare` gives V2_01 and V2_02 reproduced, V2_03 cannot tell, for both sets of ten runs.
