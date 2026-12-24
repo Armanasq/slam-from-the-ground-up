@@ -92,58 +92,63 @@ def med(fr, K, w=np.zeros(3), c=0.0):
     return float(np.median(np.concatenate([rows(w, a, b, K) for a, b in fr]) - c))
 
 
-# K1
-rng = np.random.default_rng(0)
-_, K, _, _ = vo.euroc_rectify("V2_01_easy")
-w0 = np.array([0.20, 0.05, -0.03]) * DEG
-X = np.c_[rng.uniform(-2, 2, 8000), rng.uniform(-1.2, 1.2, 8000), rng.uniform(2, 6, 8000)]
-px = lambda Y: Y[:, :2] / Y[:, 2:] * np.diag(K)[:2] + K[:2, 2]
-b = 0.11
-Xr = (X - [b, 0, 0]) @ lie.SO3.exp(w0)                    # the rig's right camera is turned: Exp(w0) brings its rays back
-w1 = fit([(px(X), px(Xr) + rng.normal(0, 0.33, (8000, 2)))], K)
-e = np.abs(w1 - w0) / DEG
-check("K1 a planted rotation is returned", e[0] < 0.01 and max(e[1:]) < 0.03, f"error {e.round(4).tolist()} deg")
+def main():
+    # K1
+    rng = np.random.default_rng(0)
+    _, K, _, _ = vo.euroc_rectify("V2_01_easy")
+    w0 = np.array([0.20, 0.05, -0.03]) * DEG
+    X = np.c_[rng.uniform(-2, 2, 8000), rng.uniform(-1.2, 1.2, 8000), rng.uniform(2, 6, 8000)]
+    px = lambda Y: Y[:, :2] / Y[:, 2:] * np.diag(K)[:2] + K[:2, 2]
+    b = 0.11
+    Xr = (X - [b, 0, 0]) @ lie.SO3.exp(w0)                    # the rig's right camera is turned: Exp(w0) brings its rays back
+    w1 = fit([(px(X), px(Xr) + rng.normal(0, 0.33, (8000, 2)))], K)
+    e = np.abs(w1 - w0) / DEG
+    check("K1 a planted rotation is returned", e[0] < 0.01 and max(e[1:]) < 0.03, f"error {e.round(4).tolist()} deg")
 
-F, T, W = {}, {}, {}
-for s in ("V1_01_easy", "MH_01_easy", "V2_01_easy", "V2_02_medium", "V2_03_difficult"):
-    F[s], K = matches(s, 150)
-    T[s], _ = matches(s, 200)
-    W[s] = fit(F[s], K)
-    OUT[s] = {"w_deg": (W[s] / DEG).round(4).tolist(), "n_fit": sum(len(a) for a, _ in F[s]), "frames": [len(F[s]), len(T[s])],
-              "dv_before": med(T[s], K), "dv_after_own": med(T[s], K, W[s]), "K": K.tolist()}
-    print(s, OUT[s]["w_deg"], "deg;", OUT[s]["n_fit"], "matches; test median dv", f"{OUT[s]['dv_before']:+.3f} ->",
-          f"{OUT[s]['dv_after_own']:+.3f} px", flush=True)
+    F, T, W = {}, {}, {}
+    for s in ("V1_01_easy", "MH_01_easy", "V2_01_easy", "V2_02_medium", "V2_03_difficult"):
+        F[s], K = matches(s, 150)
+        T[s], _ = matches(s, 200)
+        W[s] = fit(F[s], K)
+        OUT[s] = {"w_deg": (W[s] / DEG).round(4).tolist(), "n_fit": sum(len(a) for a, _ in F[s]), "frames": [len(F[s]), len(T[s])],
+                  "dv_before": med(T[s], K), "dv_after_own": med(T[s], K, W[s]), "K": K.tolist()}
+        print(s, OUT[s]["w_deg"], "deg;", OUT[s]["n_fit"], "matches; test median dv", f"{OUT[s]['dv_before']:+.3f} ->",
+              f"{OUT[s]['dv_after_own']:+.3f} px", flush=True)
 
-c = [abs(W[s][0]) / DEG for s in ("V1_01_easy", "MH_01_easy")]
-check("C1 controls need no rotation", max(c) < 0.05, f"|wx| {c[0]:.4f} (V1_01), {c[1]:.4f} deg (MH_01)")
-s, K = "V2_01_easy", np.array(OUT["V2_01_easy"]["K"])
-check("H1 V2_01 rows agree on test frames", abs(OUT[s]["dv_after_own"]) <= 0.2, f"median dv {OUT[s]['dv_after_own']:+.3f} px")
-shift = med(F[s], K)
-d = np.array([np.median(np.abs(rows(np.zeros(3), a, q, K) - shift)) - np.median(np.abs(rows(W[s], a, q, K))) for a, q in T[s]])
-bs = np.percentile([rng.choice(d, len(d)).mean() for _ in range(5000)], [2.5, 97.5])
-OUT["h2"] = {"shift_px": shift, "gain_px": d.mean(), "ci": bs.tolist()}
-check("H2 rotation beats a row shift", bs[0] > 0, f"gain {d.mean():.3f} px, 95 % interval {bs[0]:.3f} to {bs[1]:.3f}")
-m = {t: med(T[t], np.array(OUT[t]["K"]), W[s]) for t in ("V2_02_medium", "V2_03_difficult")}
-check("H3 one rotation serves all of V2", max(map(abs, m.values())) <= 0.3, ", ".join(f"{k} {v:+.3f} px" for k, v in m.items()))
-
-
-def joint(fr, K):
-    pL, pR = (np.concatenate(z) for z in zip(*fr))
-    return least_squares(lambda p: rows(p[:3], pL, pR, K) - p[3], np.zeros(4), loss="soft_l1", f_scale=0.5,
-                         x_scale=[1e-3] * 3 + [1]).x
+    c = [abs(W[s][0]) / DEG for s in ("V1_01_easy", "MH_01_easy")]
+    check("C1 controls need no rotation", max(c) < 0.05, f"|wx| {c[0]:.4f} (V1_01), {c[1]:.4f} deg (MH_01)")
+    s, K = "V2_01_easy", np.array(OUT["V2_01_easy"]["K"])
+    check("H1 V2_01 rows agree on test frames", abs(OUT[s]["dv_after_own"]) <= 0.2, f"median dv {OUT[s]['dv_after_own']:+.3f} px")
+    shift = med(F[s], K)
+    d = np.array([np.median(np.abs(rows(np.zeros(3), a, q, K) - shift)) - np.median(np.abs(rows(W[s], a, q, K))) for a, q in T[s]])
+    bs = np.percentile([rng.choice(d, len(d)).mean() for _ in range(5000)], [2.5, 97.5])
+    OUT["h2"] = {"shift_px": shift, "gain_px": d.mean(), "ci": bs.tolist()}
+    check("H2 rotation beats a row shift", bs[0] > 0, f"gain {d.mean():.3f} px, 95 % interval {bs[0]:.3f} to {bs[1]:.3f}")
+    m = {t: med(T[t], np.array(OUT[t]["K"]), W[s]) for t in ("V2_02_medium", "V2_03_difficult")}
+    check("H3 one rotation serves all of V2", max(map(abs, m.values())) <= 0.3, ", ".join(f"{k} {v:+.3f} px" for k, v in m.items()))
 
 
-ok, txt = True, []
-for t in ("V2_01_easy", "V2_02_medium", "V2_03_difficult"):
-    fr, Kt = matches(t, 175)
-    p = joint(fr, Kt)
-    B = np.array([joint([fr[i] for i in rng.integers(0, len(fr), len(fr))], Kt) for _ in range(20 if SMOKE else 200)])
-    lo, hi = np.percentile(B[:, 0], [2.5, 97.5]) / DEG
-    OUT[t]["joint"] = {"wx_deg": p[0] / DEG, "wx_ci": [lo, hi], "c_px": p[3], "c_ci": np.percentile(B[:, 3], [2.5, 97.5]).tolist()}
-    ok &= hi * lo > 0 and abs(p[0]) / DEG > 0.1 and abs(p[3]) < 0.5
-    txt.append(f"{t[:5]} wx {p[0] / DEG:+.3f} ({lo:+.3f} to {hi:+.3f}) deg, c {p[3]:+.2f} px")
-check("H2r rotation, not shift, on unused frames", ok, "; ".join(txt))
-print("open:", FAILS or "none")
-if not SMOKE:
-    Path(__file__).with_suffix(".json").write_text(json.dumps(OUT, indent=1, default=float) + "\n")
-sys.exit(bool({"K1", "C1"} & set(FAILS)) if SMOKE else bool(FAILS))
+    def joint(fr, K):
+        pL, pR = (np.concatenate(z) for z in zip(*fr))
+        return least_squares(lambda p: rows(p[:3], pL, pR, K) - p[3], np.zeros(4), loss="soft_l1", f_scale=0.5,
+                             x_scale=[1e-3] * 3 + [1]).x
+
+
+    ok, txt = True, []
+    for t in ("V2_01_easy", "V2_02_medium", "V2_03_difficult"):
+        fr, Kt = matches(t, 175)
+        p = joint(fr, Kt)
+        B = np.array([joint([fr[i] for i in rng.integers(0, len(fr), len(fr))], Kt) for _ in range(20 if SMOKE else 200)])
+        lo, hi = np.percentile(B[:, 0], [2.5, 97.5]) / DEG
+        OUT[t]["joint"] = {"wx_deg": p[0] / DEG, "wx_ci": [lo, hi], "c_px": p[3], "c_ci": np.percentile(B[:, 3], [2.5, 97.5]).tolist()}
+        ok &= hi * lo > 0 and abs(p[0]) / DEG > 0.1 and abs(p[3]) < 0.5
+        txt.append(f"{t[:5]} wx {p[0] / DEG:+.3f} ({lo:+.3f} to {hi:+.3f}) deg, c {p[3]:+.2f} px")
+    check("H2r rotation, not shift, on unused frames", ok, "; ".join(txt))
+    print("open:", FAILS or "none")
+    if not SMOKE:
+        Path(__file__).with_suffix(".json").write_text(json.dumps(OUT, indent=1, default=float) + "\n")
+    sys.exit(bool({"K1", "C1"} & set(FAILS)) if SMOKE else bool(FAILS))
+
+
+if __name__ == "__main__":
+    main()
