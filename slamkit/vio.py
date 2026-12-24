@@ -836,26 +836,37 @@ def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=Non
 # ---------------------------------------------------------------- filters: MSCKF and loosely coupled EKF
 
 def triangulate(cam, Rs, ps, z, X0, iters=8):
-    """Gauss-Newton for one landmark seen from body poses (Rs, ps) at z (m, 3) (mono rows where u_R is NaN)."""
+    """Gauss-Newton for one landmark seen from body poses (Rs, ps) at z (m, 3) (mono rows where u_R is NaN). A step that
+    makes the squared pixel error larger is halved until it does not. Without that, a rough depth from one small disparity
+    sent up to 4 of 1000 tracks kilometres away or onto the camera (docs/msckf-diagnosis.md)."""
     k = _native.load("msckf")
     if k is not None and len(z):
         return k.triangulate(cam.K, cam.b, cam.T_BC, Rs, ps, z, X0, iters)
     X = np.asarray(X0, float).copy()
     RCB = cam.T_BC[:3, :3].T
-    for _ in range(iters):
-        H, g = np.zeros((3, 3)), np.zeros(3)
+    best, c_best, dX, steps = X, np.inf, np.zeros(3), 0
+    for _ in range(5 * iters):                                   # evaluations; the bad tracks seen needed at most 17
+        H, g, c = np.zeros((3, 3)), np.zeros(3), 0.0
         for R, p, zz in zip(Rs, ps, z):
             zh, _, Jz = project(cam, R, p, X[None])
             J = Jz[0] @ (RCB @ R.T)
             r = zh[0] - zz
             if not np.isfinite(zz[2]):
                 J, r = J[:2], r[:2]
-            H += J.T @ J; g += J.T @ r
+            H += J.T @ J; g += J.T @ r; c += r @ r
+        if c > c_best * (1 + 1e-9) + 1e-12:                      # the margins are for rounding at the minimum
+            dX = 0.5 * dX
+            X = best + dX
+            continue
+        best, c_best = X, c
+        if steps == iters:
+            return X
         dX = -np.linalg.solve(H + 1e-9 * _I3, g)
-        X += dX
+        X = X + dX
+        steps += 1
         if np.linalg.norm(dX) < 1e-8:
-            break
-    return X
+            return X
+    return best
 
 
 def nullspace_project(Hx, Hf, r):

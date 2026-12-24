@@ -282,6 +282,29 @@ a10 stays above the band there, as on V2_02 and (both noises x10) MH_03: a facto
    takes V2_01 from 174 to 46 mm and NEES from 186 to 2.2. It is a modelling choice; no default was changed and 10 is not a fit.
 4. Not a cause: camera calibration, although its error on V2 is real and the filter recovers it.
 5. No code bug found in `slamkit/vio.py`, so no fix and no regression test. Two weaknesses: the first full-window update is
-   inconsistent from chapter 20's start (step 7a), and `triangulate` has no divergence check.
+   inconsistent from chapter 20's start (step 7a), and `triangulate` had no divergence check (repaired on 2026-12-24, step 9).
 6. Not explained: what in flight makes the accelerometer error (vibration is likely and not shown: the V2 reference attitude is too
    noisy to isolate it); the remaining factor 1.3 to 2; why OpenVINS does not reach 53 mm on V2_01 here.
+
+## Step 9, 2026-12-24: triangulations that leave the scene, found and repaired
+
+Found by a smoke test of `likelihood.py`: in simulation, good points 6 m away were triangulated at 0.8 m or at 3000 km. Cause: full Gauss-Newton steps. The start is the
+depth from one disparity; with noise-free pixels and a start twice too far or more, `vio.triangulate` misses the landmark by 6 m to 780 km.
+Counted as "worse in squared pixel error than its own start": 12 to 21 tracks per real flight (0.05 to 0.10 %, five flights), 0.21 to 0.39 % in simulation.
+Repair, in `vio.triangulate` and its compiled twin: halve a step that makes the error larger. Known answer, SciPy's Levenberg-Marquardt in inverse depth: all 147
+bad cases saved from these flights now end within 1 % of its cost. Of 2431 ordinary tracks 2414 are unchanged to the last bit; the others overshot on the way.
+Effect on the filter, sheet noise and accelerometer x10, five flights: ATE moves by at most 0.1 mm, velocity NEES by at most 0.04. The gate had rejected these tracks. So this is not
+a cause of the overconfidence, and the numbers above stand.
+In simulation the repair does move results: 16 flights of 60 s (seeds 700 to 715), mean pose NEES at 60 s 7.27 to 7.02, position RMS 41.5 to 41.0 mm. Chapters 20 and 32 are run again.
+
+## Step 10, 2026-12-24: the noise from the innovations, without ground truth (`likelihood.py`)
+
+Method: the likelihood of all features the filter tries, rejected ones included, as a function of the accelerometer density a (in units of the sheet's). Criteria in the script, written first.
+- L0 PASS: states unchanged bit for bit; the sum obeys the chain rule.
+- L1 PASS, simulation with true a = 10, 12 flights: found / true 0.96 to 1.13, mean log 0.020 +- 0.013.
+- **L2 FAIL**, true a = 1: 0.44 to 1.46, five of 12 outside the factor 1.5. By the rule in the script no real flight was run.
+- Cause, first explanation refuted: the width of the likelihood should predict the scatter. RMS of error over width 1.40 on 12 flights (limit 1.39) and 1.40 on 36 new ones (limit 1.23).
+- Second explanation: the maximum was interpolated from three points a factor 2 apart on a lopsided curve. With the maximum searched on the same 36 flights, 2 (ll_max - ll_true) averages 1.38, inside
+  [0.59, 1.51], so the likelihood is sound. The search still scatters by 0.64 in log a, downwards most: two flights fall to the lower end of the search, the highest is 1.86 times the truth. A flight holds
+  little about a noise this small, because 1 px of pixel noise covers it. L2 asked for more than the data hold; it stays failed.
+- What it can do in simulation: tell a = 10 from a = 1 on every flight. What is not known: whether it holds on real flights, where the pixel errors are 0.2 to 0.45 px and correlated, not 1 px and white.

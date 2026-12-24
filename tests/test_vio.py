@@ -1,9 +1,11 @@
 """Tests of slamkit.vio against independent answers: finite differences, slamkit.lie and slamkit.preint, hand
 calculations, and the exact truth of the simulator."""
+import contextlib
+
 import numpy as np
 import pytest
 from scipy.linalg import subspace_angles
-from slamkit import vio, preint as pre
+from slamkit import _native, vio, preint as pre
 from slamkit.lie import exp_so3, jr_so3, log_so3
 
 
@@ -330,3 +332,15 @@ def test_window_covariance_is_the_full_inverse_and_takes_a_lone_mono_point():
         i = np.arange(n)[:15] if k == 0 else np.arange(n)[-15:]
         assert np.abs(w.covariance(k) - full[np.ix_(i, i)]).max() < 1e-6 * np.abs(full[np.ix_(i, i)]).max()
     assert np.abs(window(True).covariance() - w.covariance()).max() < 1e-9 * np.abs(w.covariance()).max()
+
+
+@pytest.mark.parametrize("m", [2, 11])
+@pytest.mark.parametrize("start", [0.3, 0.5, 2.0, 3.0, 6.0])
+def test_triangulate_from_a_poor_first_depth(m, start):
+    """Pixels without noise, so the answer is the landmark. Full Gauss-Newton steps miss it from twice the depth on."""
+    cam, X = vio.default_cam(), np.array([6.0, 0.5, -0.4])
+    p, R = np.c_[np.zeros(m), np.linspace(0, 0.4, m), np.zeros(m)], np.tile(np.eye(3), (m, 1, 1))
+    z = np.array([vio.project(cam, Ri, pi, X[None])[0][0] for Ri, pi in zip(R, p)])
+    for run in (contextlib.nullcontext, _native.off):
+        with run():
+            assert np.abs(vio.triangulate(cam, R, p, z, p[0] + start * (X - p[0])) - X).max() < 1e-7

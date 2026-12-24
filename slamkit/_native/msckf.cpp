@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <string>
@@ -104,15 +105,22 @@ static bool solve3(M3 A, V3 b, V3 &x) {
     return true;
 }
 
+// A step that makes the squared pixel error larger is halved until it does not, as in vio.triangulate.
 static bool gauss_newton(const Camera &c, const double *R, const double *p, const double *z, py::ssize_t m, int iters,
                          V3 &X) {
-    for (int it = 0; it < iters; ++it) {
+    V3 best = X, d{};
+    double e_best = std::numeric_limits<double>::infinity();
+    for (int n = 0, steps = 0; n < 5 * iters; ++n) {
         M3 H{};
-        V3 g{}, d{};
+        V3 g{};
+        double e = 0;
         for (py::ssize_t o = 0; o < m; ++o) {
             M3 J;
             const V3 zh = project(c, mat(R + 9 * o), vec(p + 3 * o), X, &J);
             const int rows = std::isfinite(z[3 * o + 2]) ? 3 : 2;
+            double eo = 0;
+            for (int k = 0; k < rows; ++k) eo += (zh[k] - z[3 * o + k]) * (zh[k] - z[3 * o + k]);
+            e += eo;
             for (int i = 0; i < 3; ++i) {                        // summed per view first, the order of J.T @ J in NumPy
                 double Hi[3] = {}, gi = 0;
                 for (int k = 0; k < rows; ++k) {
@@ -123,11 +131,20 @@ static bool gauss_newton(const Camera &c, const double *R, const double *p, cons
                 g[i] += gi;
             }
         }
+        if (e > e_best * (1 + 1e-9) + 1e-12) {
+            for (int i = 0; i < 3; ++i) d[i] *= 0.5, X[i] = best[i] - d[i];
+            continue;
+        }
+        best = X;
+        e_best = e;
+        if (steps == iters) return true;
         for (int i = 0; i < 3; ++i) H[4 * i] += 1e-9;
         if (!solve3(H, g, d)) return false;
         for (int i = 0; i < 3; ++i) X[i] -= d[i];
-        if (std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) < 1e-8) break;
+        ++steps;
+        if (std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) < 1e-8) return true;
     }
+    X = best;
     return true;
 }
 

@@ -363,8 +363,11 @@ r = H_x \tilde x + H_f \tilde\ell + n ,
 $$ {#eq-msckf-meas}
 
 with $r$ stacking $2M$ to $3M$ rows (mono or stereo) and $H_f$ having 3 columns. The feature error $\tilde\ell$ is
-correlated with the state through the triangulation, so this cannot go into a Kalman update as it stands. Mourikis
-and Roumeliotis remove it: take an orthonormal basis $Q_2$ of the left null space of $H_f$, from the full QR
+correlated with the state through the triangulation, so this cannot go into a Kalman update as it stands. (The triangulation itself hides a trap. It starts from the depth of a single
+disparity, and a full Gauss-Newton step from a point twice too far overshoots so far that it lands beside the camera or
+kilometres away, even with perfect pixels. The first version of `triangulate` lost up to 4 of 1000 tracks this way, and the gate hid it by rejecting them.
+It now halves a step that makes the error larger, and `test_triangulate_from_a_poor_first_depth` holds the case.) Mourikis
+and Roumeliotis remove the correlation: take an orthonormal basis $Q_2$ of the left null space of $H_f$, from the full QR
 factorisation of $H_f$, and multiply,
 
 $$
