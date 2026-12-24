@@ -156,7 +156,7 @@ def test_registration_lands_on_the_true_pose_and_on_the_numpy_one():
 def test_a_registration_without_matches_stops_as_in_numpy():
     m, src, _ = registration()
     T, info = lio.scan_to_map(src + 500, m, np.eye(4))
-    assert np.array_equal(T, np.eye(4)) and info == {"iterations": 1, "inliers": 0, "H": None}
+    assert np.array_equal(T, np.eye(4)) and info == dict(iterations=1, inliers=0, H=None, share=0.0, stopped="too_few_pairs")
 
 
 def test_the_tree_stays_an_attribute_and_the_map_can_be_copied():

@@ -130,10 +130,12 @@ METHODS = ("point_to_point", "point_to_plane", "gicp", "ndt")
 
 
 def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=60, tol=1e-6, history=None):
-    """Align src (a Cloud) to tgt (a Cloud, or an NDTMap for method 'ndt'). Returns T_tgt_src and a dict with the
-    iteration count, inlier count and the last Hessian. Stops when the update is below tol (m and rad)."""
+    """Align src (a Cloud) to tgt (a Cloud, or an NDTMap for method 'ndt'). Returns T_tgt_src and a dict: iterations,
+    inliers, H (the last Hessian), stopped ("tol": the update fell below tol, in m and rad; "max_iter"; "too_few_pairs")
+    and weakest, from weakest_direction(H): in a corridor every point is an inlier and the pose still slides along it.
+    Point-to-point has no H here, so weakest is None."""
     T = np.eye(4) if T0 is None else T0.copy()
-    H, n, it = None, 0, 0
+    H, n, it, stopped = None, 0, 0, "max_iter"
     for it in range(1, max_iter + 1):
         P = transform(T, src.P)
         if history is not None:
@@ -145,6 +147,7 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
             i, j = associate(P, tgt.tree, max_dist)
             n = len(i)
             if n < 6:
+                H, stopped = None, "too_few_pairs"
                 break
             if method == "point_to_point":
                 _, R, t = umeyama(P[i], tgt.P[j], with_scale=False)     # eq-umeyama, chapter 02
@@ -161,10 +164,11 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
             else:
                 raise ValueError(method)
         if np.linalg.norm(xi[:3]) < tol and np.linalg.norm(xi[3:]) < tol:
+            stopped = "tol"
             break
     if history is not None:
         history.append(T.copy())
-    return T, {"iterations": it, "inliers": n, "H": H}
+    return T, {"iterations": it, "inliers": n, "H": H, "stopped": stopped, "weakest": None if H is None else weakest_direction(H)}
 
 
 def point_to_plane_hessian(src, tgt, T, max_dist=2.0):
@@ -180,6 +184,13 @@ def translation_information(H):
     Returns its eigenvalues (ascending) and eigenvectors (columns)."""
     S = H[:3, :3] - H[:3, 3:] @ np.linalg.solve(H[3:, 3:], H[3:, :3])
     return np.linalg.eigh(S)
+
+
+def weakest_direction(H):
+    """The translation that the match holds least, with rotation left free: its information over that of the best held
+    direction, and the unit vector. Near 0 the pose can slide along it; how near is too near depends on the job."""
+    w, V = translation_information(H)
+    return float(w[0] / w[2]), V[:, 0]
 
 
 # ---------- evaluation helpers ----------
