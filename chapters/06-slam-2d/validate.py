@@ -1224,4 +1224,6 @@ if not SMOKE:
     plt.close(fig)
     R["video_mb"] = f"{(media / 'fastslam-lineage.mp4').stat().st_size / 1e6:.2f}"
 R["t_total_s"] = f"{time.time() - t0:.0f}"
+if not SMOKE:
+    R.add_diagnostic("wrong_noise")               # EKF-SLAM told the wrong noise (wrong_noise.py, not a check here)
 R.write()

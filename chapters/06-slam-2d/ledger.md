@@ -227,3 +227,21 @@ and removes the ambiguity, or with a separate, looser threshold for new landmark
 
 Slope 2.45, outside [1.7, 2.3]. At 800 landmarks the update fell from 34.5 to 13.0 ms, at 1600 from 82.4 to 69.2 ms, against the last loaded run: the largest map is bound by
 memory. I retired Q1a on 2026-12-20 (first entry); `decisions.json` could not hold the ruling while the check passed. No other verdict changed.
+
+## 2026-12-24 EKF-SLAM told the wrong noise (`wrong_noise.py`, `wrong_noise_cause.py`)
+
+- Question: what a wrong Q or R does to the EKF of this chapter, whether the NIS shows it, and whether both can be found without ground truth. Until now every filter
+  here was given the true noise.
+- Answerability, before any filter ran on data (`--plan`): covariance recursion along the true path with the filter's gains and the true noise (chapter 32's
+  expected NEES). 50 runs see a factor 1.37 in the covariance; predicted NEES 9.19 for half the odometry sigmas and 7.28 for half the measurement
+  sigmas, against 3. Not detectable with 50 runs: twice the measurement sigmas (2.36, the edge of the band) and most differences in the position error.
+- Criteria N0 to N3 in the docstring, written before the first run on data. Seeds 90000 to 90049. Smoke (6 runs): all pass.
+- Full run: N0 PASS (it tests the code's algebra, C and P share their formulas), **N1 FAIL**, 24 of 25 inside, N2 PASS (mean log factors -0.0079 +- 0.0170 and
+  -0.0044 +- 0.0024), N3 PASS (3.00).
+- N1, the point outside: odometry told 4 times too noisy, measurements 4 times too precise. Mean NEES 72.22, interval 24.61 to 51.11, median 32.82; three drives have 286, 346 and
+  1088. Suspected before testing: linearisation. Test: all noise divided by 10 with the same draws and ratios gives 27.95, inside; the full noise with Jacobians at the truth
+  gives 28.08, inside. The criterion is unchanged and the check stays failed.
+- It covers one world, 0.1 degrees per step, known association, and one factor per sensor. White Gaussian noise is what the likelihood assumes and what the simulator draws.
+- Measured for the text, on the same seeds (no check): H P H^T is 0.32 of R on average over an update's two channels, median 0.24, at most 9.6. The spread of the two log factors is 0.159 and
+  0.025 after 120 steps, 0.141 and 0.020 after 160, 0.120 and 0.017 after 235. Both fall about as one over the root of the length, so the loop closure is not what separates the noises, as
+  a first draft of the text said. The search runs the filter 72 times (median), at most 86.

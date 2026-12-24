@@ -18,9 +18,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - Chapter 20: the sliding window does not fix its first estimates (FEJ). Its covariance (`Window.covariance`) fits its errors on 64
   simulated flights with the default Huber weights: mean NEES 5.06 for the pose (6 is right) and 3.18 for the velocity (3 is right).
   Without them the velocity variance is 1.9 times what the window says, and two registered checks fail (`tools/window_nees.py`)
-- Chapters 10, 12 and 29: a tracked point keeps its latest descriptor, so it can drift onto another feature. `slamkit.system` uses a
-  representative descriptor instead (chapter 16)
-- Chapter 06: every filter is given the true noise
+- Chapters 10, 12 and 29: a tracked point keeps its latest descriptor. For odometry this is no loss that one run per dataset shows: chapter 16's
+  system without loops has an ATE of 8.74 m with it and 7.04 m with a representative descriptor on KITTI 00, and 0.049 and 0.064 m on EuRoC V2_01.
+  It costs matches when the camera comes back to a place, which these odometries never use; `slamkit.system` keeps the representative one
+- Chapter 06, N1: an EKF told odometry 4 times too noisy and measurements 4 times too precise is worse than the linear prediction allows
 - Chapter 07: the cause of stereo depth errors below 5 m is unknown
 - Chapter 11: no semi-direct odometry works, and most losses at low contrast come from starting each frame at zero motion
 - Chapter 29: masking people who sit still costs 2.5 mm per frame pair, and no gain is shown on walking_static

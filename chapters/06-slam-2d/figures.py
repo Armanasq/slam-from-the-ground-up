@@ -1,4 +1,5 @@
 """The drawings of chapter 06 that go with its geometry. Usage: python chapters/06-slam-2d/figures.py"""
+import json
 import sys
 from pathlib import Path
 
@@ -133,5 +134,30 @@ def together_or_alone():
     R.fig(f, "together-or-alone")
 
 
-for draw in (inherited_error, one_measurement, same_measurements, together_or_alone):
+def wrong_noise():
+    """What wrong_noise.py measured: NEES and NIS of a filter told other sigmas, and the sigmas found from the innovations."""
+    d = json.loads((Path(__file__).resolve().parent / "data" / "wrong-noise.json").read_text())
+    s, m = d["s"], d["s"].index(1.0)
+    f, ax = plt.subplots(1, 3, figsize=(11, 3.5))
+    for a, key, right, name in ((ax[0], "nees", 3, "mean NEES of the pose"), (ax[1], "nis", 1, "mean NIS per degree of freedom")):
+        plan, got = (np.reshape(d[k], (len(s), len(s))) for k in (f"{key}_plan", key))
+        for c, ls, mk, p, g, lab in ((C[0], "-", "o", plan[:, m], got[:, m], "odometry"), (C[1], "--", "s", plan[m], got[m], "measurements")):
+            a.plot(s, p, ls, color=c, lw=1.6)
+            a.plot(s, g, mk, color=c, ms=6, label=f"sigma of the {lab} changed")
+        a.axhline(right, color=REF, lw=1, ls=":")
+        a.set_xscale("log", base=2); a.set_yscale("log"); a.set_xticks(s, ["1/4", "1/2", "1", "2", "4"])
+        a.set_yticks([0.1, 0.3, 1, 3, 10, 30], ["0.1", "0.3", "1", "3", "10", "30"]); a.minorticks_off(); a.set_ylim(0.05, 60)
+        a.set_xlabel("sigma told / true sigma"); a.set_ylabel(name)
+    q, r = np.array(d["fit"]).T
+    ax[2].plot(q, r, "o", color=C[2], ms=5, alpha=0.7, label="found from one drive")
+    ax[2].plot(1, 1, "+", color=REF, ms=14, mew=2, label="true")
+    ax[2].set_xlabel("odometry: sigma found / true sigma"); ax[2].set_ylabel("measurements: sigma found / true"); ax[2].set_xlim(0.5, 1.5)
+    ax[2].set_ylim(0.5, 1.5); ax[2].set_aspect("equal")
+    f.tight_layout()
+    h = [x for a in (ax[0], ax[2]) for x in zip(*a.get_legend_handles_labels())]
+    f.legend(*zip(*h), loc="upper center", bbox_to_anchor=(0.5, 0.0), ncols=4)
+    R.fig(f, "wrong-noise")
+
+
+for draw in (inherited_error, one_measurement, same_measurements, together_or_alone, wrong_noise):
     draw()

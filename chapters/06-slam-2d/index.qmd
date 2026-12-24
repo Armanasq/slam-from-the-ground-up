@@ -14,7 +14,8 @@ in a true local minimum, a limit of that starting point (@sec-slam2d-batch). E1b
 poses after the loop closes, fails because its control, the ideal EKF, is itself above the band there
 ({{< var ch06.e1br_ideal >}}, @sec-ekfslam-loop). On 2026-12-20 I retired nine checks that could not pass as
 written, and each was replaced by a check registered after the ruling, on fresh seeds; every replacement but E1br
-passes. One of the nine, the wall-clock check Q1a, sometimes passes: it depends on the machine. @sec-slam2d-disagree says briefly why each was retired.
+passes. A later experiment, the filter told the wrong noise (@sec-ekfslam-noise), has one failed check of its own, N1: at one of 25 points
+the EKF is worse than the linear prediction allows, and the cause is the linearisation. One of the nine, the wall-clock check Q1a, sometimes passes: it depends on the machine. @sec-slam2d-disagree says briefly why each was retired.
 :::
 
 ::: {.callout-note appearance="simple"}
@@ -24,6 +25,7 @@ passes. One of the nine, the wall-clock check Q1a, sometimes passes: it depends 
 - implement EKF-SLAM so that a prediction costs $O(n)$ and an update $O(n^2)$ in the number of landmarks, and measure it
 - say before running how large an overconfidence 50 Monte Carlo runs can detect, then test a SLAM filter with NEES
 - reproduce Julier and Uhlmann's inconsistency and isolate its cause with Jacobians taken at the truth
+- say what a wrong $Q$ or $R$ does to a SLAM filter, why the NIS can miss it, and find both from the innovations of one drive
 - run FastSLAM 1.0 and measure particle depletion by the effective sample size and by the ancestry of the particle set
 - gate a measurement with a chi-square test, associate with nearest neighbour and with JCBB, and predict when each fails
 - write the same data as a factor graph and solve it with `slamkit.opt`
@@ -491,6 +493,96 @@ the optimum in standard deviations of the estimate: at most {{< var ch06.g1r_dec
 level, against a bound of $10^{-3}$ that would move a pose NEES by under 0.004. In
 these runs a filter was a reliable initialiser for a batch solver, and dead reckoning over a lap with 1.6° per step
 was not.
+
+### When the filter is told the wrong noise {#sec-ekfslam-noise}
+
+Until here every filter was given the $Q$ and $R$ that the simulator used. A robot has no such source: it has a data sheet, or a
+guess. So I ran the EKF on the same data and told it other sigmas: the three of the odometry times one factor,
+the two of range and bearing times another, each from 1/4 to 4.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you read on
+
+The filter believes its odometry is twice as good as it is. By how much does its NEES rise? And would you notice from the NIS, the test that
+needs no ground truth? Then the same for the measurements.
+:::
+
+One case can be answered without a computer. Multiply $Q$, $R$ and $P_0$ all by 4. Then $P$ and $S$ are 4 times as large at every step,
+and in $K = P H^\top S^{-1}$ the factor cancels. The estimate does not change at all, and the NEES is divided by 4. Only the ratio of the
+two noises moves the estimate; their common size moves nothing but the claim. The lab finds the poses equal to the last bit.
+
+For the other cases, @eq-cons-expected of @sec-consistency-fix gives the mean NEES of a linear filter with a wrong model. Taken along the
+true path it predicts every case before the filter has seen any data, and it says which effects {{< var ch06.wn_n >}} runs can see: all
+in the table but the doubled measurement sigmas, which lie at the edge of the band.
+
+| the filter is told | NEES (3 is right) | NIS per degree of freedom (1 is right) | position error, RMS (cm) |
+|---|---|---|---|
+| the true noise | {{< var ch06.wn_nees_true >}} | {{< var ch06.wn_nis_true >}} | {{< var ch06.wn_rms_true_cm >}} |
+| half the odometry sigmas | {{< var ch06.wn_nees_half_q >}} | {{< var ch06.wn_nis_half_q >}} | {{< var ch06.wn_rms_half_q_cm >}} |
+| twice the odometry sigmas | {{< var ch06.wn_nees_double_q >}} | {{< var ch06.wn_nis_double_q >}} | {{< var ch06.wn_rms_double_q_cm >}} |
+| half the measurement sigmas | {{< var ch06.wn_nees_half_r >}} | {{< var ch06.wn_nis_half_r >}} | {{< var ch06.wn_rms_half_r_cm >}} |
+| twice the measurement sigmas | {{< var ch06.wn_nees_double_r >}} | {{< var ch06.wn_nis_double_r >}} | {{< var ch06.wn_rms_double_r_cm >}} |
+| half of both | {{< var ch06.wn_nees_half_both >}} | {{< var ch06.wn_nis_half_both >}} | {{< var ch06.wn_rms_half_both_cm >}} |
+
+: The EKF told the wrong noise: means over {{< var ch06.wn_n >}} runs at 0.1° per step, NEES and error at the last pose. {#tbl-ekfslam-noise}
+
+The errors in the table stay within 2 cm of each other. The covariance is what breaks. Half the odometry
+sigmas, an easy mistake, triples the NEES. The NIS reads {{< var ch06.wn_nis_half_q >}}, and over the
+{{< var ch06.wn_updates >}} updates of one drive it scatters by {{< var ch06.wn_nis_sd >}} by itself, so one drive does not show the mistake.
+The reason is in $S = H P H^\top + R$. The robot sees known landmarks at every pose, which keeps $H P H^\top$ at about a third of $R$ on average, so
+most of an innovation is measurement noise. The odometry's error collects slowly in the pose, where only the truth can show it.
+
+![Left and middle: one of the two noises is told wrong, the other is right; lines are the prediction, marks the mean of 50 runs, dotted the
+value of a consistent filter. Right: the two factors that maximise the likelihood of one drive's innovations, for 50 drives.](figures/wrong-noise.png){#fig-wrong-noise}
+
+A tempting repair makes it worse to find: leave the odometry wrong and turn $R$ until the NIS is 1. The prediction says a factor of
+{{< var ch06.wn_trap_sr >}} on the measurement sigmas does it, and the NEES is then still {{< var ch06.wn_trap_nees >}}. One number cannot
+set two.
+
+The innovations hold more than their mean size. A filter with the right noise expects each innovation $\nu$ to be drawn from
+$\mathcal N(0, S)$, so the log-likelihood of a whole drive is
+
+$$
+\log p = -\tfrac12 \sum_i \left( \nu_i^\top S_i^{-1} \nu_i + \log\det (2\pi S_i) \right).
+$$ {#eq-slam2d-innovation-likelihood}
+
+The first term alone always asks for more noise. The second charges for it. And the share of $H P H^\top$ in $S_i$
+differs from update to update, large for a landmark not seen for a while and small for one just seen, so no single factor on $R$ can stand in for a wrong $Q$. The function below runs the course's EKF
+and collects the sum:
+
+```{.python filename="chapters/06-slam-2d/wrong_noise.py"}
+def run(sim):
+    """The course's EKF, with the log-likelihood and the NIS of its innovations collected on the way."""
+    ll, d2 = [], []
+
+    def update(*a, **kw):
+        out = assoc.ekf_update(*a, **kw)
+        nu, Sf = out[2:]
+        d2.append(nu @ np.linalg.solve(Sf, nu))
+        ll.append(-0.5 * (d2[-1] + np.log(np.linalg.det(2 * np.pi * Sf))))
+        return out
+
+    e = assoc.run_ekf(sim, update=update)
+    err = e["mu"][:3] - sim["x"][-1]
+    err[2] = assoc.wrap(err[2])
+    return dict(nees=float(filters.nees(err, e["P"][:3, :3])), nis=float(np.mean(d2) / 2), ll=float(np.sum(ll)),
+                d2=float(err[:2] @ err[:2]), pose=e["pose"], n=len(d2))
+```
+
+Maximising it over the two factors runs the filter about 70 times and needs no ground truth. Started at 4 and 1/4, it finds the odometry's
+factor within {{< var ch06.wn_fit_q_sd_pct >}} % and the measurements' within {{< var ch06.wn_fit_r_sd_pct >}} % from one drive
+(one standard deviation over the drives; @fig-wrong-noise, right), with means of {{< var ch06.wn_fit_q >}} and {{< var ch06.wn_fit_r >}}
+where 1 is right. The filter run again with the noise it found has a mean NEES of {{< var ch06.wn_fit_nees >}}. The order is the same as in the table: what the NIS barely
+sees is also what the likelihood finds least well, so the odometry needs the longer drive.
+
+The prediction was a check, and it failed once: {{< var ch06.wn_inside >}} of the {{< var ch06.wn_points >}} combinations lie in their
+interval (N1). With odometry told 4 times too noisy and measurements 4 times too precise the mean NEES is {{< var ch06.wn_nees_corner >}}, where the
+linear prediction is {{< var ch06.wn_corner_pred >}} and its interval ends at {{< var ch06.wn_corner_hi >}}. That filter follows its measurements so closely that its Jacobians
+are taken at a poor estimate. With all noise divided by 10, or with the Jacobians at the truth, the NEES is back inside
+(`wrong_noise_cause.py`). A badly wrong ratio costs an EKF more than linear theory says.
+
+On a robot this gives the noise that explains the drive best under this model. If the model lacks something, a wheel radius or a bias, the
+likelihood hides it in $Q$, and the whiteness test of @sec-consistency-fix is what finds it. Fit on one drive and test on another.
 
 ## FastSLAM 1.0 {#sec-fastslam}
 
@@ -1325,6 +1417,7 @@ set -a; source .env.local; set +a
 python -m pytest tests/test_assoc.py
 python chapters/06-slam-2d/validate.py --smoke
 python chapters/06-slam-2d/validate.py
+python chapters/06-slam-2d/wrong_noise.py
 python chapters/06-slam-2d/exercise.py
 ```
 
@@ -1396,7 +1489,9 @@ is far too large, look for an unwrapped bearing in the innovation.
 5. Implement First Estimates Jacobian EKF: take each landmark's Jacobian at its first estimate and the robot's at its
    prediction [@huang2008analysis, pdf pp. 1 and 5]. Predict its NEES at pose {{< var ch06.kc_main >}} + 2 at 1.6° per step, then
    measure it against the EKF and the ideal EKF
-6. Solve X2's nearest-neighbour associations in batch with the Cauchy kernel of chapter 05. Does a robust kernel help
+6. In @sec-ekfslam-noise, stop the drive after 120 steps, before the loop closes. Predict the spread of the two factors from the spread at 235 steps,
+   then measure it over 50 drives with `one` in `wrong_noise.py`. Did the loop closure matter for finding the noise?
+7. Solve X2's nearest-neighbour associations in batch with the Cauchy kernel of chapter 05. Does a robust kernel help
    when the error is a duplicate landmark rather than a wrong pairing?
 
 ## Where this stops
