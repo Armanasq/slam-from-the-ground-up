@@ -6,7 +6,7 @@ The reference is frozen, not recomputed: tests/surface.json and tests/surface_go
 tools/freeze_surface.py from a `git archive` copy of commit 7569351 (slamkit 1; its slamkit/ equals eff743c's), so they cannot drift with the code
 they guard. Known answers: the reference code's own outputs on inputs that cross every branch point of the old code.
 """
-import importlib, importlib.util, inspect, json, pathlib
+import importlib, importlib.util, inspect, json, os, pathlib
 import numpy as np
 import pytest
 
@@ -48,11 +48,13 @@ def test_name_imports_with_same_kind_signature_and_value(full):
         assert new.get(key) == old.get(key), f"{full}: {key} {old.get(key)} -> {new.get(key)}"
 
 
-NUMPY_1 = pytest.mark.skipif(np.lib.NumpyVersion(np.__version__) >= "2.0.0", reason="the frozen reference was made with NumPy "
-                             "1, and NumPy 2 rounds and prints some values differently")
+# Bit for bit can only hold where NumPy itself rounds as it did for the reference. Elsewhere tests/test_core_lie.py compares the
+# same functions with 50-digit arithmetic. SURFACE_EXACT=1 forbids the skip (.github/workflows/test.yml sets it).
+SAME_ARITHMETIC = pytest.mark.skipif(freeze.arithmetic() != FROZEN["arithmetic"] and not os.environ.get("SURFACE_EXACT"), reason="NumPy "
+                                     "rounds differently here than where the reference was made: another processor, BLAS or version")
 
 
-@NUMPY_1
+@SAME_ARITHMETIC
 def test_lie_functions_return_what_they_returned():
     sk = {m: importlib.import_module("slamkit." + m) for m in ("lie", "graph", "vio", "calib", "spline", "imu", "pose")}
     new = freeze.golden(sk)
@@ -67,9 +69,9 @@ def test_lie_functions_return_what_they_returned():
     assert not bad, "\n".join(bad)
 
 
-@NUMPY_1
+@SAME_ARITHMETIC
 def test_the_guard_catches_a_change():
-    """The check on a case with a known outcome (AUTHORING 'Before writing a check', rule 8): a one-ulp change to one
+    """The check on a case with a known outcome (CONTRIBUTING.md 'Before writing a check', rule 8): a one-ulp change to one
     golden output and a renamed parameter must both be reported."""
     sk = {m: importlib.import_module("slamkit." + m) for m in ("lie", "graph", "vio", "calib", "spline", "imu", "pose")}
     g = freeze.golden(sk)

@@ -252,8 +252,9 @@ def main():
         R = exp(np.r_[0, 0, 0, w])[:3, :3]
         bad = np.linalg.norm(textbook_log(R) - w)
         ours = np.linalg.norm(log_so3(R) - w)
-        size = 10 ** np.floor(np.log10(bad))
-        print(f"d = {d:.0e}  textbook {size:.0e}", end="")
+        size = f"{10 ** np.floor(np.log10(bad)):.0e}"
+        size = size if bad < 1 else "above 1"
+        print(f"d = {d:.0e}  textbook {size:7}", end="")
         print("  ours below 1e-14" if ours < 1e-14 else f"  ours {ours}")
     print("heading noise  terms    sideways         along     inside 95 %")
     print("step  end (deg) up to   rule   runs    rule  runs   tangent map")

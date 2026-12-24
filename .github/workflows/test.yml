@@ -26,6 +26,13 @@ jobs:
       - run: .venv/bin/python -m slamkit
       - run: .venv/bin/python tools/smoke_install.py
       - run: PATH="$PWD/.venv/bin:$PATH" python -m pytest -q
+      # The published numbers come from a processor without AVX-512. With its arithmetic every shared function has to
+      # return the same bits as when they were made
+      - run: .venv/bin/python -m pytest -q tests/test_surface.py
+        env:
+          SURFACE_EXACT: "1"
+          OPENBLAS_CORETYPE: Prescott
+          NPY_DISABLE_CPU_FEATURES: AVX512F AVX512CD AVX512_SKX AVX512_CLX AVX512_CNL AVX512_ICL
       - run: |
           .venv/bin/python tools/lint_prose.py
           .venv/bin/python tools/check_snippets.py

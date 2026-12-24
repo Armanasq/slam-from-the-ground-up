@@ -8,7 +8,7 @@ description: "SO(3) and SE(3), their exponential maps and Jacobians, checked aga
 ::: {.callout-warning appearance="simple"}
 ## Open check in this chapter
 
-Status of this chapter's lab: {{< var ch03.status >}}. The course owner ruled on the failed checks on 20 December 2026.
+Status of this chapter's lab: {{< var ch03.status >}}. I went through the failed checks on 20 December 2026.
 G3 is a finding about GTSAM, whose log is wrong near $\pi$ (@sec-gtsam-pi). P2, U5 and P5 were retired as written
 badly and replaced by checks registered after the ruling; U5r and P5r pass (@sec-banana). P2r, the replacement for P2,
 fails because I let its grid of angles reach below the threshold it tests (@sec-threshold), and it stays open.
@@ -632,7 +632,7 @@ drops, of order $\theta^2$. The course's threshold of 0.2 rad gives {{< var ch03
 `ExpmapDerivative` reaches {{< var ch03.p2_gtsam_max >}} near {{< var ch03.p2_gtsam_at >}} rad, harmless for an
 optimiser.
 
-The owner retired P2 on 20 December 2026, and I registered P2r in its place: with the threshold at $10^{-8}$, the
+I retired P2 on 20 December 2026, and I registered P2r in its place: with the threshold at $10^{-8}$, the
 error of $J_r$ should be exactly the rounding error of each closed-form coefficient times the matrix it multiplies,
 $\sum_k (c_k^{\text{float}} - c_k)\,M_k$, to $10^{-14}$, on a new direction and a grid of 80 angles half a step off
 P2's. It fails: the largest error is {{< var ch03.p2r_err_max >}} and the prediction misses it by
@@ -664,7 +664,7 @@ and differed by up to {{< var ch03.g3_max >}}. Rebuilding a rotation from a know
 GTSAM's `Rot3.Logmap` misses it by {{< var ch03.p4_gtsam_known >}} rad, while `slamkit` and scipy recover it to
 $10^{-15}$. Split by angle, GTSAM agrees to {{< var ch03.p4_far >}} below $\pi - 0.04$ and differs by up to
 {{< var ch03.p4_near >}} within 0.04 rad of $\pi$ (post hoc check P4), the range where its near-$\pi$ branch is active.
-The course owner ruled G3 a finding on 20 December 2026: GTSAM 4.2's `Rot3::Logmap` is inaccurate within about
+I recorded G3 as a finding on 20 December 2026: GTSAM 4.2's `Rot3::Logmap` is inaccurate within about
 0.03 rad of $\pi$, and a comparison against it needs to stay out of that band or use a known answer.
 
 ## Sim(3) in one paragraph
@@ -798,7 +798,7 @@ Cartesian ellipse, that it would be off by at least 0.03, failed: it holds {{< v
 route (@fig-along-route; post hoc check P6). The tangent Gaussian holds between {{< var ch03.p6_t_min >}} and
 {{< var ch03.p6_t_max >}} at all {{< var ch03.p6_n >}} places; the Cartesian ellipse swings between
 {{< var ch03.p6_c_min >}} and {{< var ch03.p6_c_max >}}. The last frame of KITTI 00, close to where the car started,
-is one of the places where it happens to look right. The owner retired U5 for testing one pose. Its replacement U5r
+is one of the places where it happens to look right. I retired U5 for testing one pose. Its replacement U5r
 fixes the level at 10 mrad on the whole route in both runs, uses a new seed, and scores {{< var ch03.u5r_n >}} poses
 between the ones P6 used. Because it looks at that many poses, it asks whether the lowest Cartesian coverage falls
 below the value that a right ellipse would reach at any of them with only 1 % probability ({{< var ch03.u5r_bound >}}).
@@ -829,7 +829,7 @@ the fourth-order one does [@barfoot2026state, pdf p. 370]. The
 smoke run (1000 frames, 20 mrad) found the other: a combination of $\rho_x$, $\rho_z$ and $\theta_y$ in which the
 first-order effects of the heading errors cancel is far thinner to first order than in the samples (about a third
 as wide; `ledger.md` has the numbers), because their second-order effects do not cancel, and a Mahalanobis test is dominated by its thinnest direction. A
-post hoc check (P5) written from the smoke run's cause failed on the full run for exactly this reason. The owner
+post hoc check (P5) written from the smoke run's cause failed on the full run for exactly this reason. I
 retired it, and its replacement P5r makes one claim per noise level on fixed frames and new seeds. At 20 mrad over
 1000 frames the samples' own Gaussian holds {{< var ch03.p5r_a_own >}}, just below the 3-standard-error line, so the
 shape is wrong there, though by a margin another seed could erase. At 10 mrad over the
@@ -1127,8 +1127,9 @@ def main():
         R = exp(np.r_[0, 0, 0, w])[:3, :3]
         bad = np.linalg.norm(textbook_log(R) - w)
         ours = np.linalg.norm(log_so3(R) - w)
-        size = 10 ** np.floor(np.log10(bad))
-        print(f"d = {d:.0e}  textbook {size:.0e}", end="")
+        size = f"{10 ** np.floor(np.log10(bad)):.0e}"
+        size = size if bad < 1 else "above 1"
+        print(f"d = {d:.0e}  textbook {size:7}", end="")
         print("  ours below 1e-14" if ours < 1e-14 else f"  ours {ours}")
     print("heading noise  terms    sideways         along     inside 95 %")
     print("step  end (deg) up to   rule   runs    rule  runs   tangent map")
@@ -1153,11 +1154,11 @@ ok test_jacobian_and_its_inverse
 ok test_heading_noise_on_a_straight_road
 ok test_fourth_order_by_hand
 error of Log at pi - d, in rad, to the power of ten
-d = 1e-02  textbook 1e-13  ours below 1e-14
-d = 1e-04  textbook 1e-08  ours below 1e-14
-d = 1e-06  textbook 1e-03  ours below 1e-14
-d = 1e-08  textbook 1e+08  ours below 1e-14
-d = 1e-10  textbook 1e+06  ours below 1e-14
+d = 1e-02  textbook 1e-13    ours below 1e-14
+d = 1e-04  textbook 1e-08    ours below 1e-14
+d = 1e-06  textbook 1e-03    ours below 1e-14
+d = 1e-08  textbook above 1  ours below 1e-14
+d = 1e-10  textbook above 1  ours below 1e-14
 heading noise  terms    sideways         along     inside 95 %
 step  end (deg) up to   rule   runs    rule  runs   tangent map
  0.1      1.0      1    1.01   1.02 m   0.10  0.10 m    0.95  0.95
@@ -1168,7 +1169,7 @@ step  end (deg) up to   rule   runs    rule  runs   tangent map
  2.0     20.0      4   19.95  20.20 m   1.75  1.80 m    0.92  0.76
 ```
 
-The textbook log loses digits as $d$ gets smaller, and at $10^{-8}$ it returns numbers of the size $10^8$. The arccos has rounded the angle to exactly $\pi$, and the formula divides by $\sin\pi$, which is $10^{-16}$ in floating
+The textbook log loses digits as $d$ gets smaller, and at $10^{-8}$ it is useless: print `bad`, and you get a number of the size $10^8$. The last digits decide it, so your number may be another one. The arccos has rounded the angle to exactly $\pi$, and the formula divides by $\sin\pi$, which is $10^{-16}$ in floating
 point.
 
 The sideways spread is right at every level, even with a heading that is uncertain by 20°. The spread along the road is not. To first order a turn does not shorten the way, so the rule says 0.10 m, which is 1 cm of noise over
@@ -1269,7 +1270,7 @@ and GTSAM agreed on exp, its derivative and the adjoint within $10^{-9}$, and th
 scipy from a chosen vector at $\pi - 0.03$. GTSAM's `Rot3.Logmap` missed that vector by
 {{< var ch03.p4_gtsam_known >}} rad and `slamkit` recovered it to $10^{-15}$. Then split the comparison at the
 suspected boundary; the disagreement sat entirely within 0.04 rad of $\pi$, where GTSAM 4.2 switches to its
-near-$\pi$ branch (P4). Nothing in `slamkit` changed, and the owner recorded G3 as a finding about GTSAM. If the disagreement is large everywhere instead, suspect a
+near-$\pi$ branch (P4). Nothing in `slamkit` changed, and I recorded G3 as a finding about GTSAM. If the disagreement is large everywhere instead, suspect a
 convention before a bug: an unswapped tangent costs {{< var ch03.g3_noswap_m >}} m at half a radian
 (@sec-conventions), and `GTSAM_PERM` removes it.
 

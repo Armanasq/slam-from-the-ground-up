@@ -10,6 +10,7 @@ Writes tests/surface.json and tests/surface_golden.npz in the current course tre
 The test then imports the current slamkit and checks the same facts and the same outputs."""
 import hashlib, importlib, inspect, json, pathlib, re, subprocess, sys
 import numpy as np
+import scipy.linalg
 
 here = pathlib.Path(__file__).resolve().parents[1]
 FALSE_POSITIVES = {"py", "json", "seg", "traj", "ev"}          # design appendix: regex hits that are not slamkit names
@@ -72,6 +73,16 @@ def inputs():
     sig[1:6] = [1e-12, -1e-9, 1e-6, -1e-3, 0.5]
     X3 = np.c_[rho[:, :2], np.r_[th[:-1] * np.sign(rng.normal(size=len(th) - 1)), np.pi]]
     return dict(th=th, W=W, X6=np.c_[rho, W], Z7=np.c_[rho, W, sig], X3=X3)
+
+
+def arithmetic():
+    """A digest of how NumPy and SciPy round here. It differs between processors (AVX-512 has its own sine) and between BLAS libraries,
+    and with it the last bits of everything below."""
+    x = np.linspace(-4, 4, 4001)
+    A = np.stack([np.sin(x[:900]), np.cos(x[:900]), x[:900]]).T.reshape(-1, 3, 3)
+    B = np.sin(np.outer(x[:40], x[40:80])) + 3 * np.eye(40)
+    parts = (*scipy.linalg.lu(B), scipy.linalg.eigh(B + B.T)[1], np.sin(x), np.cos(x), np.arctan2(x, x[::-1] + 0.1), np.arccos(x / 4), np.exp(x), A @ A, np.linalg.svd(A)[0], np.linalg.inv(A + 9 * np.eye(3)))
+    return hashlib.sha256(b"".join(p.tobytes() for p in parts)).hexdigest()
 
 
 def golden(sk):
@@ -162,7 +173,7 @@ if __name__ == "__main__":
         facts[full] = describe(getattr(m, name)) | {"chapters": names[full]}
     sk = {m: importlib.import_module("slamkit." + m) for m in ("lie", "graph", "vio", "calib", "spline", "imu", "pose")}
     g = golden(sk)
-    (here / "tests/surface.json").write_text(json.dumps({"reference": str(ref), "names": facts, "absent": absent},
+    (here / "tests/surface.json").write_text(json.dumps({"reference": str(ref), "names": facts, "absent": absent, "arithmetic": arithmetic()},
                                                          indent=1, sort_keys=True))
     np.savez(here / "tests/surface_golden.npz", **g)
     print(f"{len(facts)} names, {len(absent)} not module attributes: {absent}; {len(g)} golden outputs")

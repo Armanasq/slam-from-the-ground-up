@@ -10,6 +10,7 @@ before the first one <<cu_header>>. Without nvcc or a card the file is not run a
 import argparse
 import ast
 import functools
+import json
 import os
 import re
 import shutil
@@ -19,6 +20,8 @@ import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import freeze_surface
 
 ROOT = Path(__file__).resolve().parents[1]
 FENCE = '```{{.{lang} filename="{name}"}}\n{body}\n```'
@@ -78,18 +81,33 @@ def run(path):
     return r.stdout.strip()
 
 
-NUM = re.compile(r"-?\d+(?:\.(\d+))?(?:e[-+]?\d+)?")
+NUM = re.compile(r"-?\d+(?:\.(\d+))?(?:e([-+]?\d+))?")
 
 
-def same_output(a, b):
-    """Equal text, and numbers equal up to one unit in the last printed digit: linear algebra libraries round differently."""
+def same_arithmetic():
+    """Whether NumPy and SciPy round here as on the machine that printed the pages."""
+    return freeze_surface.arithmetic() == json.loads((ROOT / "tests/surface.json").read_text())["arithmetic"]
+
+
+def same_output(a, b, digits=True):
+    """Equal text, and numbers equal up to one unit in the last printed digit: linear algebra libraries and processors round
+    differently. One printed as 3e-13 shows the size of a rounding error and may differ by a factor of ten. digits=False compares the
+    words only: a file that shows a method failing prints numbers that no two processors agree on."""
     if re.sub(r"\s+", " ", NUM.sub("#", a)) != re.sub(r"\s+", " ", NUM.sub("#", b)):
         return False
-    return all(abs(float(x[0]) - float(y[0])) <= 1.001 * 10.0 ** -len(x[1] or "") * ("." in x[0])
-               for x, y in zip(NUM.finditer(a), NUM.finditer(b)))
+
+    if not digits:
+        return True
+
+    def close(x, y):
+        p, q = float(x[0]), float(y[0])
+        if x[2] and not x[1]:
+            return p * q > 0 and max(p / q, q / p) <= 10.001 or p == q
+        return abs(p - q) <= 1.001 * 10.0 ** (int(x[2] or 0) - len(x[1] or "")) * ("." in x[0])
+    return all(close(x, y) for x, y in zip(NUM.finditer(a), NUM.finditer(b)))
 
 
-def sync(d, check):
+def sync(d, check, digits):
     text, page = (d / "scratch.py").read_text(), (d / "index.qmd").read_text()
     wide = [i for i, l in enumerate(text.splitlines(), 1) if len(l) > 76]
     assert not wide, f"{d.name}: lines wider than the page: {wide}"
@@ -120,7 +138,7 @@ def sync(d, check):
         shown[k] += 1
         if k == "output" and printed is None:
             return m[0]
-        if k == "output" and check and m[3] and same_output(m[3].strip(), printed):
+        if k == "output" and check and m[3] and same_output(m[3].strip(), printed, digits):
             return m[0]
         return blocks[k]
 
@@ -129,7 +147,8 @@ def sync(d, check):
     assert set(shown) == set(blocks) and max(shown.values()) == 1, \
         f"{d.name}: not shown {sorted(set(blocks) - set(shown))}, shown twice {[k for k, v in shown.items() if v > 1]}"
     if new != page:
-        assert not check, f"{d.name}: the page is out of date, run python tools/scratch.py {d.name[:2]}"
+        new_lines = [l for l in new.splitlines() if l not in page.splitlines()][:20]
+        assert not check, "\n".join([f"{d.name}: the page is out of date, run python tools/scratch.py {d.name[:2]}. New:", *new_lines])
         (d / "index.qmd").write_text(new)
     return f"{d.name}: {len(text.splitlines())} lines, {sum(k.startswith('test_') for k in code)} tests"
 
@@ -139,7 +158,8 @@ if __name__ == "__main__":
     a.add_argument("chapters", nargs="*")
     a.add_argument("--check", action="store_true")
     a = a.parse_args()
+    digits = same_arithmetic()
     ds = [p.parent for p in sorted(ROOT.glob("chapters/*/scratch.py")) if not a.chapters or p.parent.name[:2] in a.chapters]
     with ThreadPoolExecutor(4) as ex:
-        for line in ex.map(lambda d: sync(d, a.check), ds):
+        for line in ex.map(lambda d: sync(d, a.check, digits), ds):
             print(line)
