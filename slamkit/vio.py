@@ -14,6 +14,7 @@ Conventions (chapters 01, 03, 19):
   (left) attitude error, as Huang et al. 2014 choose it so that the propagation Jacobian is a transition matrix
   [@huang2014towards, pdf p. 4]. A clone holds (theta, p) of the body at an image time.
 """
+import functools
 import math
 from typing import NamedTuple
 import numpy as np
@@ -24,6 +25,7 @@ from .lie import exp_so3, log_so3, hat, jr_so3
 from . import _native, preint as pre
 
 GW = np.array([0.0, 0.0, -GRAVITY])
+_chi2_ppf = functools.lru_cache(maxsize=None)(chi2.ppf)       # the gate asks for the same few quantiles all the time
 _I3 = np.eye(3)
 
 
@@ -1021,7 +1023,7 @@ class Filter:
                 continue
             Ho, ro, X, blocks = out
             S = Ho @ self.P @ Ho.T + np.eye(len(ro))
-            if ro @ np.linalg.solve(S, ro) > chi2.ppf(self.chi2_p, len(ro)):
+            if ro @ np.linalg.solve(S, ro) > _chi2_ppf(self.chi2_p, len(ro)):
                 continue
             Hs.append(Ho); rs.append(ro)
             if keep_meas:
