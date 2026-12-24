@@ -14,7 +14,8 @@ data. Success is what the reader can do alone, not the number of chapters, check
 |---|---|---|
 | 2026-12-20 | A failed check keeps its FAIL; a replacement is registered before it runs | `AUTHORING.md`, "Before writing a check" |
 | 2026-12-21 | `slamkit` 2 is built in phases on one factor protocol and one solver | `2026-12-21-slamkit2-design.md` |
-| 2026-12-21 | No GPU backend | profiling: the hot spots are Python overhead on 3x3 to 6x6 blocks |
+| 2026-12-21 | No GPU backend (replaced on 2026-12-24) | profiling: the hot spots are Python overhead on 3x3 to 6x6 blocks |
+| 2026-12-24 | CUDA kernels for whole jobs, off by default, and a chapter on them (37) | owner's instruction; the bar and the measurements are in `2026-12-24-native-kernels.md` |
 | 2026-12-22 | A citation is accepted when `tools/check_citations.py` finds its quote on the page it names | "the passage was read" was a rule nobody could test |
 | 2026-12-22 | Phase 2 rows 2.2 and 2.4 are findings about GTSAM; their FAILs stay on record | owner's ruling; cause tests in `2026-12-22-phase2-log.md` |
 | 2026-12-23 | No new estimators, sensors or map types in slamkit until the deciding experiment; the count of replayable faults is done: at most 7 fit the visual-inertial budget, 30 are needed, so the experiment cannot run as planned; `plan.md` proposes a new aim, which the owner told to go on with on 2026-12-24 (its outside review is still to come) | owner's decision; `2026-12-23-slamkit-vision.md`, `2026-12-23-replayable-faults.md`, `plan.md` |
@@ -25,7 +26,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 
 | Work | State | Evidence or plan |
 |---|---|---|
-| 37 chapters | written, not pushed since the 2026-12-21 direction | `git log origin/main..` |
+| 38 chapters | written; pushed on 2026-12-24 up to `2ebcb82` | `git log origin/main..` |
 | `slamkit` phases 0 and 1 | done | design doc C.5, C.6 rows 0.1 to 1.3 |
 | `slamkit` phase 2 (factors, solver, gauge report) | merged: 2.1 and 2.3 pass; 2.2 and 2.4 fail as registered and are findings about GTSAM (owner's ruling, 2026-12-22); 2.5 and 2.6 not started; v1 solvers stay the default | `2026-12-22-phase2-log.md` |
 | ch16 and ch17 full runs after the descriptor change | done 2026-12-22; ch17 timings to repeat on an idle machine | `chapters/16-keyframe-slam/ledger.md` |
@@ -43,7 +44,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapter 25's timings (`csm_ms`, `brute_s`, `two_level_s`, `runtime_s`) were measured before the NumPy code of `grid` became faster; every result is unchanged, but these four are now too high. Measure them again on an idle machine
 - Chapter 25's C4 prints a difference from Open3D near 1e-14 m that changes from run to run: Open3D adds in several threads. With one thread it is the same every time
 - `ba.pinhole_blocks`, stereo: when the right pixel is valid but the point is degenerate (NaN projection), the residual is 0 without Jacobians and NaN with them, so cost and step can disagree. The compiled kernel copies this
-- NumPy 1.26's OpenBLAS (0.3.23) does not recognise the i9-13980HX and runs its Prescott code, about 20 instead of 45 to 55 billion operations a second in a matrix product. Every published time with dense NumPy products includes this. `OPENBLAS_CORETYPE=Haswell` corrects it and changes last bits, so it needs a rerun of what it touches; SciPy's own copy (0.3.28) is not affected
+- NumPy 1.26's OpenBLAS (0.3.23) does not recognise the i9-13980HX and runs its Prescott code, about 20 instead of 45 to 55 billion operations a second in a matrix product. Every published time with dense NumPy products includes this. `OPENBLAS_CORETYPE=Haswell` corrects it and changes last bits, so it needs a rerun of what it touches; SciPy's own copy (0.3.28) is not affected. `python -m slamkit` reports it. The OpenBLAS in NumPy 2.5 knows the processor
 - Chapter 14: three seeds cannot rank the robust methods; PCM gets the exact covariance (`review/14.md`)
 - Chapter 15: the image verifier accepts duplicated matches and points behind the camera (`review/15.md`)
 - Chapter 17: the budget condition that decides the sweep is about four times too strict (`review/17.md`)
@@ -79,6 +80,9 @@ data. Success is what the reader can do alone, not the number of chapters, check
 
 ## Defects closed
 
+- 2026-12-24 A new reader's first command, `tools/smoke_install.py`, stopped without KITTI, and the tests could not start because two packages were not declared. Found by following the README in an empty environment; `.github/workflows/test.yml` now does that on every push
+- 2026-12-24 `SLAMKIT_CUDA=1` without built CUDA kernels ran on the processor without a word. It is an error now
+- 2026-12-24 In the PDF 286 words, nearly all in code listings, lay past the edge of the paper on 147 pages. Long lines are broken now; `tools/check_pdf.py` counts what is lost
 - 2026-12-22 `eval.associate` keeps the nearest estimate. No camera-rate pair changes on six EuRoC sequences, so no result moved
 - 2026-12-22 `certify.langevin` samples the exact 3D density; chapter 33's cube is rerun with check K0 (cost per degree of freedom 1)
 - 2026-12-22 `graph.read_g2o(rot_info="quaternion")` reads g2o's own units; chapter 13 reports how far both 3D optima move

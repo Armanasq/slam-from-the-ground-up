@@ -64,6 +64,7 @@ git clone https://github.com/Armanasq/slam-from-the-ground-up.git
 cd slam-from-the-ground-up
 uv venv --python 3.10 .venv && source .venv/bin/activate
 uv pip install -e ".[check,labs]"
+python -m slamkit                    # what is installed and built, and what would make it slow
 python tools/smoke_install.py        # GTSAM and evo against answers worked out by hand
 ```
 
@@ -109,10 +110,13 @@ Chapter 13 builds this solver, and chapter 14 shows what one false loop closure 
 
 | Extra | Adds | Needed for |
 |---|---|---|
-| `check` | GTSAM 4.2, evo 1.38.0, pytest, mpmath | the tests and labs; used to check `slamkit`, and by the few chapters that solve a graph in GTSAM |
+| `check` | GTSAM 4.2, evo 1.38.0, pytest and a few smaller ones; NumPy below 2, which GTSAM 4.2 needs | the tests and labs; used to check `slamkit`, and by the few chapters that solve a graph in GTSAM |
 | `labs` | OpenCV, Open3D | chapters 07 onward |
 | `fast` | Numba | compiled LiDAR kernels (chapter 26) |
 | `learned` | PyTorch | chapter 31 |
+
+`slamkit` by itself needs only NumPy, SciPy and Matplotlib. It is tested with NumPy 1.26 on Python 3.10, which the published
+numbers use, and with NumPy 2 on Python 3.12.
 
 Chapters 10, 16, 20, 29, 31 and 35 also compare with ORB-SLAM3 or DPVO, which you build yourself.
 
@@ -120,14 +124,15 @@ Chapters 10, 16, 20, 29, 31 and 35 also compare with ORB-SLAM3 or DPVO, which yo
 
 `slamkit` is written in NumPy, so that you can read it. The slowest loops also exist in C++, and four whole jobs in CUDA:
 matching descriptors, matching 2D scans, building an occupancy map, and bundle adjustment. The C++ kernels are built during
-the installation if there is a compiler, the CUDA ones if there is also `nvcc`. To build them again:
+the installation if there is a compiler, the CUDA ones if there is also an `nvcc` that knows your card (a Linux distribution's
+often does not). `python -m slamkit` lists what was built. To build them again and see what the compilers say:
 
 ```bash
 python setup.py build_ext --inplace
 ```
 
 The C++ kernels are used when they are there; `SLAMKIT_NATIVE=0` turns them off, and the labs run without them. The CUDA
-kernels run only with `SLAMKIT_CUDA=1`. Tests hold each kernel to the NumPy code, either bit for bit or within a stated rounding
+kernels run only with `SLAMKIT_CUDA=1`, and it is an error to ask for one that was not built. Tests hold each kernel to the NumPy code, either bit for bit or within a stated rounding
 error. [The kernel notes](docs/plan/2026-12-24-native-kernels.md) give the measured gains, held-out data included, and the
 kernels that were dropped because they did not pay.
 

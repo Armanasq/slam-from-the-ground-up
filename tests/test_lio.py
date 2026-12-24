@@ -3,7 +3,7 @@ sensor model, the second-order term of a constant twist worked out by hand, chap
 differences, the textbook Kalman update, and the Gauss-Newton solution of the same point-to-plane problem."""
 import numpy as np
 import pytest
-from slamkit import imu, lio, lie, pose
+from slamkit import _native, imu, lio, lie, pose
 from slamkit import registration as rg
 
 rng = np.random.default_rng(26)
@@ -138,6 +138,8 @@ def _planes_scene():
 
 
 def test_iekf_with_a_flat_prior_is_point_to_plane_gauss_newton():
+    if _native.load("lidar") is None:
+        pytest.importorskip("numba", reason="neither the compiled kernel nor the extra `fast`")
     M = _planes_scene()
     lmap = lio.LocalMap(0.2, 4, 1e9)
     lmap.add(M, np.zeros(3))
@@ -172,6 +174,8 @@ def test_p2pl_rows_jacobian_by_finite_differences():
 
 
 def test_scan_to_map_step_equals_the_compiled_loop():
+    if _native.load("lidar") is None:
+        pytest.importorskip("numba", reason="neither the compiled kernel nor the extra `fast`")
     M = _planes_scene()
     lmap = lio.LocalMap(0.2, 4, 1e9)
     lmap.add(M, np.zeros(3))

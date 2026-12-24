@@ -40,4 +40,4 @@ jobs:
       - run: uv pip install -e ".[fast]" pytest mpmath networkx scikit-learn opencv-contrib-python-headless==4.10.0.84
       - run: .venv/bin/python -m slamkit
       - run: |
-          .venv/bin/python -m pytest -q $(grep -LE "gtsam|evo|open3d|torch|yaml" tests/test_*.py | grep -vE "readme|scratch|workshop")
+          .venv/bin/python -m pytest -q $(grep -LE "gtsam|evo|open3d|torch" tests/test_*.py | grep -vE "readme|scratch|workshop")

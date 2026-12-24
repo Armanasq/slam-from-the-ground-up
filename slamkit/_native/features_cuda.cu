@@ -10,14 +10,17 @@ constexpr int WORDS = 4;                                     // 64-bit words of 
 
 // One thread per row of a. It goes through all rows of b and keeps the two smallest keys (distance, column), so that of
 // equal distances the lower column comes first, as in a stable sort.
-__global__ void nearest(const uint64_t *a, const uint64_t *b, int n, int m, int64_t *out) {
+__global__ void nearest(const uint64_t *a, const uint64_t *b, int n, int m,
+                        int64_t *out) {
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= n) return;
-    const uint64_t a0 = a[WORDS * i], a1 = a[WORDS * i + 1], a2 = a[WORDS * i + 2], a3 = a[WORDS * i + 3];
+    const uint64_t *p = a + WORDS * i;
+    const uint64_t a0 = p[0], a1 = p[1], a2 = p[2], a3 = p[3];
     int64_t best = INT64_MAX, second = INT64_MAX;
     for (int j = 0; j < m; ++j) {
         const uint64_t *q = b + WORDS * j;
-        const int d = __popcll(a0 ^ q[0]) + __popcll(a1 ^ q[1]) + __popcll(a2 ^ q[2]) + __popcll(a3 ^ q[3]);
+        const int d = __popcll(a0 ^ q[0]) + __popcll(a1 ^ q[1])
+                    + __popcll(a2 ^ q[2]) + __popcll(a3 ^ q[3]);
         const int64_t key = (int64_t(d) << 32) | j;
         if (key < best) second = best, best = key;
         else if (key < second) second = key;

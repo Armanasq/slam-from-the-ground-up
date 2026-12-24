@@ -130,14 +130,17 @@ Now a job from a SLAM front end. Image 1 has $n$ ORB descriptors of 256 bits, im
 the two nearest of the $m$ by Hamming distance, for the ratio test. This is the kernel in `slamkit`:
 
 ```{.cpp filename="slamkit/_native/features_cuda.cu"}
-__global__ void nearest(const uint64_t *a, const uint64_t *b, int n, int m, int64_t *out) {
+__global__ void nearest(const uint64_t *a, const uint64_t *b, int n, int m,
+                        int64_t *out) {
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= n) return;
-    const uint64_t a0 = a[WORDS * i], a1 = a[WORDS * i + 1], a2 = a[WORDS * i + 2], a3 = a[WORDS * i + 3];
+    const uint64_t *p = a + WORDS * i;
+    const uint64_t a0 = p[0], a1 = p[1], a2 = p[2], a3 = p[3];
     int64_t best = INT64_MAX, second = INT64_MAX;
     for (int j = 0; j < m; ++j) {
         const uint64_t *q = b + WORDS * j;
-        const int d = __popcll(a0 ^ q[0]) + __popcll(a1 ^ q[1]) + __popcll(a2 ^ q[2]) + __popcll(a3 ^ q[3]);
+        const int d = __popcll(a0 ^ q[0]) + __popcll(a1 ^ q[1])
+                    + __popcll(a2 ^ q[2]) + __popcll(a3 ^ q[3]);
         const int64_t key = (int64_t(d) << 32) | j;
         if (key < best) second = best, best = key;
         else if (key < second) second = key;
@@ -331,7 +334,9 @@ $ SLAMKIT_CUDA=0 python call.py
 
 It is off by default because every process that uses the card pays for its start in time and memory. Results are the same either way, so a
 published number does not depend on who has a card. Errors do not fall back quietly: with CUDA asked for and no card present,
-the call raises with CUDA's own message.
+the call raises with CUDA's own message, and with a kernel that was never built it raises and says so. The second is easy to meet: the `nvcc` that a Linux
+distribution installs can be older than your card, and then it builds nothing. `python -m slamkit` prints which compiler was found, which kernels were built, and whether
+your BLAS knows the processor.
 
 ## Lab {#sec-gpu-lab}
 

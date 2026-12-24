@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+pytest.importorskip("yaml", reason="the extra `check` is not installed")
 TOOL = Path(__file__).resolve().parents[1] / "tools" / "check_citations.py"
 spec = importlib.util.spec_from_file_location("check_citations", TOOL)
 c = importlib.util.module_from_spec(spec)
