@@ -386,7 +386,8 @@ def _imu_jac_exact(xi, xj, pim):
     E = (dR Exp(w))^T M, r_phi = Log(E). A step d of phi_j turns E into E Exp(d), one of phi_i into E Exp(-M^T d), and
     one of b_g into E Exp(-E^T J_r(w) dR_dbg d); each reaches r_phi through J_r^-1(r_phi). R_i Exp(d) turns
     y = R_i^T (...) into y + hat(y) d; the rest is linear. Checked against _imu_jac and GTSAM in tests/test_vio.py.
-    _imu_jac stays what the NumPy window uses, because the chapters' published numbers came from it."""
+    _imu_jac stays what the NumPy window uses, because the chapters' published numbers came from it; the compiled one
+    (slamkit._native.window) computes this."""
     T, RiT = pim.dt, xi.R.T
     dbg = xi.bg - pim.bg
     w = (pim.dR_dbg @ dbg).tolist()
@@ -641,15 +642,26 @@ class Window:
             c += self._prior_terms()[2]
         return c
 
+    def _reduced(self):
+        """The normal equations of the window with the landmarks eliminated by the Schur complement (eq-ba-schur): S, b,
+        the cost, and what _moved needs to find the landmarks' step."""
+        Hcc, gc, Hll, gl, Hcl, cost, keys = self._system()
+        Hll_i = _inv3(Hll)
+        HclD = np.einsum("cli,lij->clj", Hcl.reshape(len(gc), -1, 3), Hll_i).reshape(len(gc), -1)
+        return Hcc - HclD @ Hcl.T, gc - HclD @ gl.ravel(), cost, (keys, Hll_i, gl, Hcl)
+
+    def _moved(self, dx, el):
+        """The states and landmarks after the step dx of the states and the landmarks' own step, solved back from it."""
+        keys, Hll_i, gl, Hcl = el
+        return self._retract(dx, keys, -np.einsum("lij,lj->li", Hll_i, gl + (Hcl.T @ dx).reshape(-1, 3)))
+
     def optimize(self):
         """Levenberg-Marquardt on the window with the landmarks eliminated by the Schur complement (eq-ba-schur)."""
+        kernel = _native.load("window")
+        w = self if kernel is None else _Flat(self, kernel)
         lam = 1e-4
         for _ in range(self.iters):
-            Hcc, gc, Hll, gl, Hcl, cost, keys = self._system()
-            Hll_i = _inv3(Hll)
-            HclD = np.einsum("cli,lij->clj", Hcl.reshape(len(gc), -1, 3), Hll_i).reshape(len(gc), -1)
-            S = Hcc - HclD @ Hcl.T
-            b = gc - HclD @ gl.ravel()
+            S, b, cost, el = w._reduced()
             for _try in range(8):
                 A = S + lam * np.diag(np.diag(S)) + 1e-9 * np.eye(len(S))
                 try:
@@ -658,16 +670,17 @@ class Window:
                     self.n_singular += 1
                     lam *= 10
                     continue
-                dl = -np.einsum("lij,lj->li", Hll_i, gl + (Hcl.T @ dx).reshape(-1, 3))
-                X0, L0 = self.X, self.L
-                self.X, self.L = self._retract(dx, keys, dl)
-                if self._cost() < cost:
+                X0, L0 = w.X, w.L
+                w.X, w.L = w._moved(dx, el)
+                if w._cost() < cost:
                     lam = max(lam / 10, 1e-8)
                     break
-                self.X, self.L = X0, L0
+                w.X, w.L = X0, L0
                 lam *= 10
             else:
-                return
+                break
+        if w is not self:
+            self.X, self.L = w.states()
 
     def marginalize(self):
         """Marginalise the oldest keyframe and the landmarks it sees (eq-schur-marg): build the normal equations of
@@ -679,13 +692,16 @@ class Window:
         (tests/test_vio.py). A track that continues starts a new landmark from the next keyframe that sees it."""
         n = len(self.X)
         keys0 = [kk for kk in self.obs[0][0] if kk in self.L]
+        kernel = _native.load("window")
         Hcc = np.zeros((15 * n, 15 * n)); gc = np.zeros(15 * n)
-        if keys0:
+        if kernel is not None:
+            Hcc, gc, *_ = kernel.reduce(*_Flat(self, kernel, keys0, 1).args())
+        elif keys0:
             Hcc, gc, Hll, gl, Hcl, _, _ = self._system(range(n), keys0, imu=False, prior=False, freeze=False)
             Hll_i = _inv3(Hll)
             HclD = np.einsum("cli,lij->clj", Hcl.reshape(15 * n, -1, 3), Hll_i).reshape(15 * n, -1)
             Hcc, gc = Hcc - HclD @ Hcl.T, gc - HclD @ gl.ravel()
-        if self.imu and self.pims[1] is not None:
+        if kernel is None and self.imu and self.pims[1] is not None:
             r, J = self._imu_terms(0)
             Hcc[:30, :30] += J.T @ J; gc[:30] += J.T @ r
         if self.prior is not None:
@@ -714,6 +730,69 @@ class Window:
         """The keyframes still in the window, appended to the output at the end of a run."""
         self.out += list(zip(self.t, self.X))
         return self.out
+
+
+def _pack(X):
+    """States as rows of 21 numbers (R, p, v, b_g, b_a), the layout of slamkit/_native/window.cpp."""
+    return np.array([np.concatenate([x.R.ravel(), x.p, x.v, x.bg, x.ba]) for x in X])
+
+
+class _Flat:
+    """A Window as flat arrays for the compiled kernel, built once per optimize: X (n, 21) and L (m, 3) are the estimate
+    and move; observations, IMU factors and the prior stay. _reduced, _moved and _cost are Window's, on these arrays.
+    keys restricts the landmarks and n_imu the IMU factors to the first few (for marginalisation)."""
+
+    def __init__(self, w, kernel, keys=None, n_imu=None):
+        self.w, self.kernel, self.keys = w, kernel, list(w.L) if keys is None else keys
+        col = {kk: c for c, kk in enumerate(self.keys)}
+        lm = [np.array([col.get(kk, -1) for kk in ks.tolist()], int) for ks, _ in w.obs]
+        used = np.concatenate(lm) >= 0
+        self.X, self.L = _pack(w.X), np.array([w.L[kk] for kk in self.keys]).reshape(-1, 3)
+        at = [i for i in range(len(w.X) - 1)[:n_imu] if w.imu and w.pims[i + 1] is not None]
+        pims = [(w._W(i + 1), w.pims[i + 1])[1] for i in at]                             # _W attaches the whitening
+        pim = np.array([np.concatenate([np.ravel(a) for a in (*q[:11], q.W)]) for q in pims]).reshape(-1, 148)
+        self.fixed = (np.repeat(np.arange(len(lm)), [len(a) for a in lm])[used], np.concatenate(lm)[used],
+                      np.concatenate([z.reshape(-1, 3) for _, z in w.obs])[used], np.array(at, int), pim,
+                      np.repeat([w.noise.bg, w.noise.ba], 3), w.cam.K, w.cam.T_BC, w.cam.b, w.cam.sigma, w.k)
+        self.xl = _pack(w.prior[2]) if w.prior is not None else None
+
+    def args(self):
+        return self.X, self.L, *self.fixed
+
+    def _prior_terms(self):
+        H, g, _ = self.w.prior
+        X, xl = self.X[:len(self.xl)], self.xl
+        d = X[:, 6:] - xl[:, 6:]                                                         # columns 3 on: p, v, b_g, b_a
+        d[:, :3] = _log(np.swapaxes(xl[:, :9].reshape(-1, 3, 3), 1, 2) @ X[:, :9].reshape(-1, 3, 3))
+        d = d.ravel()
+        Hd = H @ d
+        return g + Hd, H, 0.5 * d @ Hd + g @ d
+
+    def _reduced(self):
+        S, b, cost, l0, Y = self.kernel.reduce(*self.args())
+        if self.xl is not None:
+            g, H, c = self._prior_terms()
+            m = len(g)
+            S[:m, :m] += H; b[:m] += g; cost += c
+        if not self.w.imu:                                          # as in Window._system
+            i = np.arange(len(b)).reshape(-1, 15)[:, 6:].ravel()
+            S[i, i] += 1e9
+        return S, b, cost, (l0, Y)
+
+    def _moved(self, dx, el):
+        l0, Y = el
+        d = dx.reshape(-1, 15)
+        X = self.X.copy()
+        X[:, :9] = (X[:, :9].reshape(-1, 3, 3) @ _exp(d[:, :3])).reshape(-1, 9)
+        X[:, 9:] += d[:, 3:]
+        return X, self.L - l0 - Y @ d[:, :6].ravel()
+
+    def _cost(self):
+        return self.kernel.cost(*self.args()) + (0.0 if self.xl is None else self._prior_terms()[2])
+
+    def states(self):
+        return ([State(x[:9].reshape(3, 3), x[9:12], x[12:15], x[15:18], x[18:]) for x in self.X],
+                dict(zip(self.keys, self.L)))
 
 
 def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=None, iters=4, log=None):

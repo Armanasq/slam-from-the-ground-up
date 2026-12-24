@@ -37,11 +37,17 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 |---|---|---|
 | `features.cpp` | `features.hamming` | 432 to 7.6 ms on 2000 x 2000 ORB descriptors (57 times), equal bit for bit; matching two images 684 to 274 ms |
 | `ba.cpp` | `ba.normal_blocks` and the elimination in `ba.schur_solve` | on BAL 21-11315, normal equations 45.9 to 4.4 ms (10 times), Schur solve 107 to 11.2 ms (9.5 times), 10 iterations of `ba.solve` 1785 to 459 ms (3.9 times); on the held-out 49-7776 9.7, 8.4 and 4.1 times. At most 3.5e-13 from NumPy, relative to the diagonal; the final cost does not move by more than 1.1e-12. The Jacobians are still NumPy and now take about half of an iteration |
-| `window.cpp` | linearisation and cost in `vio.Window` | started |
+| `window.cpp` | linearisation, landmark elimination and cost in `vio.Window` | on V2_01, linearisation 11.7 times, cost 30 times, `run_window` about 5 times over 600 keyframes; the error is 0.0427 m either way and positions move by at most 2.1e-9 m. On the held-out V1_03 it FAILS rule 2, see below |
 | `msckf.cpp` | triangulation, feature rows and propagation in `vio.Filter` | on V2_01, 1169 triangulations 1941 to 11 ms (176 times), feature rows 23 times, propagation 7 times, the filter 4.4 times; on the held-out V1_03 the filter 5.5 times with the same error, 0.050 m |
 | `lidar.cpp` | nearest neighbours, map upkeep and the normal equations in `lio` | on KITTI 00, map update 5.9 times, registration 6.2 times, odometry 4.3 times; on the held-out scans 1000 to 1149 77.7 to 16.0 ms per scan. Poses are equal bit for bit. The shell search alone was 2.7 to 3.1 times faster and missed the bar; keeping nine candidates per point between iterations, with a distance bound that proves the answer unchanged, passed it. `keep_first_per_voxel` stays in NumPy: compiled it was about 3 times faster |
 
 Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149.
+
+## Open: the window kernel fails rule 2 on held-out data
+
+On V1_03 the gradient b of the reduced system differs from NumPy by more than 1e-12 in 10 of 599 windows of one run and in 12 of another, by at most 3.8e-9; the matrix and the cost pass in every window, and the trajectory moves by at most 2.5e-9 m with the same error, 0.0423 m. Cause, by test on the 12 windows: a last-bit change of the landmarks moves NumPy's own b by between 0.8 and 20 times as much as the kernel differs. Near the optimum b is a small sum of large terms, and the worst window holds a landmark block with condition number 1e8.
+
+The narrowed rule was approved for landmarks, not for this, so the result stays a FAIL until the owner rules on it. The kernel is merged on the owner's instruction to merge the remaining kernels. `SLAMKIT_NATIVE=0` gives the NumPy code, and published numbers do not use the kernel.
 
 ## A test that asked for more than arithmetic gives
 

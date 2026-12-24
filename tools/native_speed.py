@@ -297,7 +297,40 @@ def run_lidar(first=0, n=60, every=6):
     return row("lidar", f"job: odometry, {n} scans", 1.5, a, b, np.abs(x - y).max() <= 1e-6) and ok and not different
 
 
-RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar}
+def run_window():
+    """One full window of EuRoC V2_01 before its solve, and the run over the first 200 keyframes. The NumPy side of the
+    first two rows has the closed-form IMU Jacobian (what the kernel computes, and the faster one); the job has the
+    central difference, as published. The bar on the job's result is 1 % of its error (plan, rule 4)."""
+    from slamkit import vio
+    from slamkit_pipelines import X0_SD, _euroc, ate
+    tr, cam, x0, imu, ref = _euroc(400)
+    w = vio.Window(cam)
+    for k, (t, ids, z) in enumerate(tr[:11]):
+        w.iters = 4 if k < 10 else 0                                # the last keyframe goes in without a solve
+        w.n_win = 11                                                # and nothing is marginalised
+        w.add(t, ids, z, vio.imu_between(*imu, tr[k - 1][0], t, w.X[-1].bg, w.X[-1].ba, w.noise) if k else None,
+              None if k else x0)
+        if k == 0:
+            w.set_prior(X0_SD)
+    flat, cd = vio._Flat(w, _native.load("window")), vio._imu_jac
+    vio._imu_jac = vio._imu_jac_exact
+    try:
+        def one(f, flat_f):
+            return lambda: f() if _native.load("window") is None else flat_f()
+        a, b, x, y = race(one(w._reduced, lambda: vio._Flat(w, _native.load("window"))._reduced()))
+        same = all(np.abs(p - q).max() <= 1e-12 * np.abs(q).max() for p, q in zip(x[:2], y[:2])) and abs(x[2] - y[2]) <= 1e-12 * y[2]
+        ok = row("window", f"linearise, eliminate {len(w.L)} landmarks, V2_01", 5, a, b, same)
+        a, b, x, y = race(one(w._cost, flat._cost))
+        ok &= row("window", f"cost, {len(flat.fixed[0])} observations, 10 IMU factors", 5, a, b, abs(x - y) <= 1e-12 * y)
+    finally:
+        vio._imu_jac = cd
+    ref = ref[:len(tr)]
+    a, b, x, y = race(lambda: np.array([s.p for s in vio.run_window(tr, cam, x0, imu=imu, prior_sig=X0_SD)[1]]), 3)
+    e, move = ate(y, ref), np.linalg.norm(x - y, axis=1).max()
+    print(f"          error {1e3 * ate(x, ref):.4f} mm with the kernel, {1e3 * e:.4f} mm without; largest move {1e3 * move:.1e} mm")
+    return row("window", f"job: run_window, {len(tr)} keyframes", 1.5, a, b, move < 0.01 * e) and ok
+
+RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)
