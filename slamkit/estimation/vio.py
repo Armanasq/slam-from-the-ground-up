@@ -285,8 +285,8 @@ def _check_cover(t_imu, t0, t1):
 
 
 def check_input(frames, cam=None, imu=None):
-    """Look at the input of an estimator before it runs. IMU stamps spaced wider than the images raise: the two clocks
-    are not in the same unit. What a robot seldom does but a wrong unit always does gives a warning: an accelerometer
+    """Look at the input of an estimator before it runs. IMU stamps spaced wider than the images raise, because the two
+    clocks are not in the same unit, and so do stamps more than 1 s apart, which are not in seconds, and a NaN. What a robot seldom does but a wrong unit always does gives a warning: an accelerometer
     whose median is far from gravity, a gyro beyond the 35 rad/s that such sensors reach, a baseline over 2 m or under
     5 mm. An inverted extrinsic, or a clock that is late, cannot be seen here."""
     say = functools.partial(warnings.warn, category=RuntimeWarning, stacklevel=3)
@@ -295,6 +295,10 @@ def check_input(frames, cam=None, imu=None):
         gap, frame = np.median(np.diff(t_imu)), np.median(np.diff([f[0] for f in frames]))
         if not 0 < gap <= frame:
             raise ValueError(f"IMU samples {gap:g} apart and images {frame:g} apart: are the stamps in the same unit?")
+        if gap > 1:
+            raise ValueError(f"IMU samples {gap:g} apart: the stamps must be in seconds")
+        if not (np.isfinite(gyro).all() and np.isfinite(acc).all()):
+            raise ValueError("the IMU log holds a NaN or an infinite value")
         g, w = np.median(np.linalg.norm(acc, axis=1)), np.linalg.norm(gyro, axis=1).max()
         if not 5 < g < 15:
             say(f"the accelerometer's median is {g:.3g}; at rest it reads 9.8 m/s^2")
@@ -1105,6 +1109,7 @@ def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, r
     covariance at every frame, and the filter (with its records when record_until, in seconds, is given). filter.gate has
     the tracks offered and used at every image. A right filter uses about chi2_p of them (87 % on EuRoC V2_01); below
     half it warns, because the state is then wrong by more than P says and the poses rest on the IMU."""
+    frames = list(frames)
     check_input(frames, cam, imu)
     t_imu, gyro, acc = imu
     f = Filter(x0, P0, noise, cam, n_clones, fej, record=record_until is not None)
@@ -1118,7 +1123,10 @@ def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, r
             f.record = False
         ts.append(t); xs.append(f.state()); Ps.append(f.P[:6, :6].copy())
     offered, used = np.sum(f.gate, 0) if f.gate else (0, 0)
-    if offered >= 20 and used < 0.5 * offered:
+    if not used and len(frames) > 10:
+        warnings.warn("no track was ever used, so the poses are the IMU's alone. Do the tracks have stereo matches (u_R)? Are left and right "
+                      "swapped?", RuntimeWarning, stacklevel=2)
+    elif offered >= 20 and used < 0.5 * offered:
         warnings.warn(f"the gate refused {offered - used} of {offered} tracks: the state is wrong by more than its covariance "
                       "says, often from the start velocity or the extrinsics", RuntimeWarning, stacklevel=2)
     return np.array(ts), xs, np.array(Ps), f
@@ -1126,6 +1134,7 @@ def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, r
 
 def run_loose(poses, x0, P0, imu, noise=Noise(), sig_th=0.01, sig_p=0.02):
     """Loosely coupled EKF: IMU propagation, updated by visual-odometry body poses [(t, R, p)] in the same world."""
+    poses = list(poses)
     check_input(poses, imu=imu)
     t_imu, gyro, acc = imu
     f = Filter(x0, P0, noise)

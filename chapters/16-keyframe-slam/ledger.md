@@ -397,7 +397,7 @@ are wall-clock.
   step, about 14 of the 20 iterations pass before it can move. From 1e-12 all nine graphs converge in 3 or 4 iterations and agree with GTSAM within 2e-5 m.
   ORB-SLAM3 sets 1e-16 here (Optimizer.cc line 1514); its 20 iterations had been copied without it
 - First repair 1e-9: H1 then missed its bound, 2e-9 m against 1e-9. Test over five dampings: the error of the first step is proportional to the damping (2e-12 m from 1e-12). Bound unchanged
-- Safety, on 160 simulated loops with rotation gaps of 10 to 170 deg: from 1e-12 the final cost is never above that from 1e-3 with 500 iterations, and below it on 40
+- Safety, on 160 simulated loops with rotation gaps of 10 to 170 deg (a script run once, not kept here): from 1e-12 the final cost is never above that from 1e-3 with 500 iterations, and below it on 40
 - Two references were wrong before they were right: 500 iterations from 1e-3 ended in another minimum, 97 m away, and GTSAM with its default absolute tolerance
   (1e-5, half the cost of these graphs) stopped 14 cm short
 - `loop_damping.py` keeps the measurement; the event of every closure now holds `converged`, and the log says when it is false

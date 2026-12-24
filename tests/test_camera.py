@@ -161,3 +161,17 @@ def test_unproject_gives_nan_where_no_ray_lands():
     # the fisheye theta (1 - 0.1 theta^2) has its largest value 1.2172 at theta = 1.8257 (by hand: theta^2 = 1 / 0.3)
     v = cam.unproject(K[:2, 2] + 330 * np.array([[1.20, 0], [1.23, 0], [0, 2.5]]), K, (-0.1, 0, 0, 0), "equidistant")
     assert np.isfinite(v[0]).all() and np.arccos(v[0, 2]) < 1.8257 and np.isnan(v[1:]).all()
+
+
+def test_unproject_refuses_the_branch_beyond_the_fold():
+    """With two terms the image radius can fall and rise again, and a pixel beyond the first maximum then has a solution on the outer
+    branch, which no lens shows. By hand: r (1 - 0.4 r^2 + 0.06 r^4) peaks at 0.6643 (r^2 = (1.2 - sqrt 0.24) / 0.6), and
+    theta (1 - 0.2 theta^2 + 0.015 theta^4) at 0.9396 (theta^2 = (0.6 - sqrt 0.06) / 0.15). On the third lens Newton's method ends
+    0.07 away from the pixel, on the right side of the fold."""
+    K = np.array([[330.0, 0, 376], [0, 330, 240], [0, 0, 1]])
+    at = lambda *r: K[:2, 2] + 330 * np.array([[x, 0] for x in r])
+    v = cam.unproject(at(0.66, 0.70, 1.0), K, (-0.4, 0.06, 0, 0))
+    assert np.isfinite(v[0]).all() and np.isnan(v[1:]).all()
+    v = cam.unproject(at(0.93, 1.0, 1.3), K, (-0.2, 0.015, 0, 0), "equidistant")
+    assert np.isfinite(v[0]).all() and np.isnan(v[1:]).all()
+    assert np.isnan(cam.unproject(at(0.656), K, (-0.42, 0.021, 0, 0, -0.036))).all()

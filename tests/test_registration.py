@@ -114,3 +114,26 @@ def test_register_says_how_it_ended_and_which_way_it_can_slide():
     _, h = rg.register(rg.Cloud(far.P + 500), far)
     assert h["stopped"] == "too_few_pairs" and h["weakest"] is None
     assert rg.register(far, far, max_iter=1, T0=pose.make_T(np.eye(3), [0.1, 0, 0]))[1]["stopped"] == "max_iter"
+
+
+def test_the_weakest_direction_does_not_depend_on_where_the_world_begins():
+    """The same corridor and the same closed room, 1 km from the origin of the target's frame: a change of coordinates cannot
+    change what holds the scan."""
+    rng = np.random.default_rng(0)
+
+    def scan(walls, off):
+        P, k = np.c_[rng.uniform(-20, 20, 3000), rng.uniform(-1.5, 1.5, 3000), rng.uniform(-1, 1, 3000)], rng.integers(0, len(walls), 3000)
+        for w, (a, s) in enumerate(walls):
+            P[k == w, a] = s
+        return rg.Cloud(P + rng.normal(0, 0.005, P.shape) + off)
+    corridor = ((1, -1.5), (1, 1.5), (2, -1), (2, 1))
+    for off in ([0, 0, 0], [0, 1000, 0], [700, 0, -700]):
+        s, v = rg.register(scan(corridor, off), scan(corridor, off))[1]["weakest"]
+        assert s < 0.02 and abs(v[0]) > 0.99, off
+        assert rg.register(scan(corridor + ((0, 20),), off), scan(corridor + ((0, 20),), off))[1]["weakest"][0] > 0.1, off
+
+
+def test_ndt_without_overlap_says_too_few_pairs():
+    P = np.random.default_rng(0).uniform(-10, 10, (4000, 3))
+    T, h = rg.register(rg.Cloud(P + 500), rg.NDTMap(P, 2.0), method="ndt")
+    assert h["stopped"] == "too_few_pairs" and h["weakest"] is None and np.array_equal(T, np.eye(4))

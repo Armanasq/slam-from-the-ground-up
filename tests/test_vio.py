@@ -465,3 +465,34 @@ def test_stamps_in_two_units_are_refused():
     fr = [(sim.t[k], ids, z) for k, ids, z in sim.frames]
     with pytest.raises(ValueError, match="same unit"):
         vio.run_window(fr, sim.cam, vio.sim_state(sim, 0), imu=(1e9 * sim.t, sim.gyro, sim.acc))
+
+
+@pytest.mark.parametrize("unit", [1e3, 1e6, 1e9])
+@pytest.mark.parametrize("run", ["window", "msckf", "loose"])
+def test_both_logs_in_milliseconds_or_smaller_are_refused(run, unit):
+    """EuRoC writes both logs in nanoseconds, so the two agree and only the size of the gap is wrong."""
+    sim = vio.simulate(1.0, seed=0)
+    fr, x0 = [(unit * sim.t[k], ids, z) for k, ids, z in sim.frames], vio.sim_state(sim, 0)
+    imu, P0 = (unit * sim.t, sim.gyro, sim.acc), 1e-4 * np.eye(15)
+    with pytest.raises(ValueError, match="seconds"):
+        if run == "window":
+            vio.run_window(fr, sim.cam, x0, imu=imu)
+        elif run == "msckf":
+            vio.run_msckf(fr, sim.cam, x0, P0, imu)
+        else:
+            vio.run_loose([(f[0], x0.R, x0.p) for f in fr], x0, P0, imu)
+
+
+def test_a_nan_in_the_imu_log_is_refused():
+    sim = vio.simulate(1.0, seed=0)
+    gyro = sim.gyro.copy(); gyro[7, 1] = np.nan
+    with pytest.raises(ValueError, match="NaN"):
+        vio.check_input([(sim.t[k], ids, z) for k, ids, z in sim.frames], sim.cam, (sim.t, gyro, sim.acc))
+
+
+def test_msckf_says_when_it_never_used_a_track():
+    """No stereo match at all, as with the two images swapped: nothing reaches the gate, so its share says nothing."""
+    sim = vio.simulate(3.0, seed=0)
+    fr = [(sim.t[k], ids, np.c_[z[:, :2], np.full(len(z), np.nan)]) for k, ids, z in sim.frames]
+    with pytest.warns(RuntimeWarning, match="no track"):
+        vio.run_msckf(fr, sim.cam, vio.sim_state(sim, 0), 1e-4 * np.eye(15), (sim.t, sim.gyro, sim.acc))

@@ -188,3 +188,12 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
 - My mistake: the measurement skipped the first 20 frames of every stretch, and an assertion that no right scan is ever flagged failed. Test:
   every scan of 20 fresh starts. 2 of 1180 are flagged, scans 1 and 2 of the start at frame 1320. The flag only reports, so this costs nothing
 - Limits: one drive, one sensor, one set of voxel sizes; no other LiDAR data here
+
+## 2026-12-25 The repair of the day locked the odometry out of its own map (library fault, found in review)
+
+- Keeping unregistered scans out of the map assumed that the map is good. With the first scan covered it holds a few points in front of the lens, and no later scan
+  could ever enter: one covered scan and then 20 real ones of KITTI 00 gave 0.0 m where the version before gave 18.0 m. The scans were flagged; the first one was not
+- Missed because the test blocked scans 6 to 8 only. The case to ask about was the start, where the rule has nothing to stand on
+- Repair: a scan that matches nothing and has more points than the whole map begins the map again, and the scan before it is marked as lost too. Tests: first
+  scan covered, first scan empty
+- The same review broke the limit and the share on purpose and no test noticed. One does now

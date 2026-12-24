@@ -241,3 +241,34 @@ def test_odometry_says_which_scans_it_could_not_register():
         assert np.linalg.norm(T[:3, 3]) < 0.02, i
     assert [i for i, x in enumerate(od.lost) if x] == [6, 7, 8] and len(od.lost) == len(od.poses) == 12
     assert np.linalg.norm(od.lmap.P, axis=1).min() > 1.0
+
+
+@pytest.mark.parametrize("first", ["blocked", "empty"])
+def test_odometry_starts_over_when_its_first_scan_was_useless(first):
+    """The first scan shows nothing of the room, then the sensor moves 1.3 m per scan. Known answer: between scan 1, the first good one,
+    and scan 6 it moves 6.5 m. The map has to begin again with scan 1, and the first two scans are marked: one saw nothing, the
+    other had nothing to match."""
+    d = np.random.default_rng(0).normal(size=(4000, 3))
+    od = lio.Odometry()
+    od.step(0.5 * d / np.linalg.norm(d, axis=1)[:, None] if first == "blocked" else np.zeros((0, 3)))
+    for i in range(1, 7):
+        od.step(room(20000, i) - [1.3 * i, 0, 0])
+    assert np.abs(od.poses[6][:3, 3] - od.poses[1][:3, 3] - [6.5, 0, 0]).max() < 0.02
+    assert [i for i, x in enumerate(od.lost) if x] == [0, 1]
+
+
+def test_the_share_counts_the_points_that_match():
+    """A share f of the scan's points is moved 300 m away, where the map has none: the share drops from s to (1 - f) s, by hand. The
+    default limit lies between the two mixtures, although the pose is still right in both."""
+    m = lio.LocalMap()
+    m.add(room(40000, 0), np.zeros(3))
+    src = room(3000, 1)
+    full = lio.scan_to_map(src, m, np.eye(4))[1]["share"]
+    assert full > 0.9                                    # the rest lies in the corners, on no single plane
+    for f, lost in ((0.3, False), (0.6, True)):
+        far = src + np.where(np.arange(3000) < f * 3000, 300.0, 0)[:, None]
+        assert abs(lio.scan_to_map(far, m, np.eye(4))[1]["share"] - (1 - f) * full) < 0.02
+        od = lio.Odometry()
+        od.step(room(20000, 2))
+        od.step(far, src=far)
+        assert od.lost[1] == lost, (f, od.share)

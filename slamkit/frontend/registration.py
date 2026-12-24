@@ -7,7 +7,7 @@ the SE(3) exponential, so Gauss-Newton converges to the same point; it avoids ne
 """
 import numpy as np
 from scipy.spatial import cKDTree
-from ..core.pose import inv_T, make_T, rotation_angle, rotvec_to_R, transform, umeyama
+from ..core.pose import hat, inv_T, make_T, rotation_angle, rotvec_to_R, transform, umeyama
 
 
 # ---------- clouds ----------
@@ -131,7 +131,7 @@ METHODS = ("point_to_point", "point_to_plane", "gicp", "ndt")
 def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=60, tol=1e-6, history=None):
     """Align src (a Cloud) to tgt (a Cloud, or an NDTMap for method 'ndt'). Returns T_tgt_src and a dict: iterations,
     inliers, H (the last Hessian), stopped ("tol": the update fell below tol, in m and rad; "max_iter"; "too_few_pairs")
-    and weakest, from weakest_direction(H): in a corridor every point is an inlier and the pose still slides along it.
+    and weakest, from weakest_direction about the scan's middle: in a corridor every point is an inlier and the pose still slides along it.
     Point-to-point has no H here, so weakest is None."""
     T = np.eye(4) if T0 is None else T0.copy()
     H, n, it, stopped = None, 0, 0, "max_iter"
@@ -140,7 +140,11 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
         if history is not None:
             history.append(T.copy())
         if method == "ndt":
-            xi, H, n = ndt_step(P, tgt)
+            try:
+                xi, H, n = ndt_step(P, tgt)
+            except np.linalg.LinAlgError:                              # no point, or too few, in a cell of the map
+                H, n, stopped = None, 0, "too_few_pairs"
+                break
             T = apply_update(xi, T)
         else:
             i, j = associate(P, tgt.tree, max_dist)
@@ -167,7 +171,7 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
             break
     if history is not None:
         history.append(T.copy())
-    return T, {"iterations": it, "inliers": n, "H": H, "stopped": stopped, "weakest": None if H is None else weakest_direction(H)}
+    return T, {"iterations": it, "inliers": n, "H": H, "stopped": stopped, "weakest": None if H is None else weakest_direction(H, P.mean(0))}
 
 
 def point_to_plane_hessian(src, tgt, T, max_dist=2.0):
@@ -185,10 +189,14 @@ def translation_information(H):
     return np.linalg.eigh(S)
 
 
-def weakest_direction(H):
+def weakest_direction(H, about=(0.0, 0.0, 0.0)):
     """The translation that the match holds least, with rotation left free: its information over that of the best held
-    direction, and the unit vector. Near 0 the pose can slide along it; how near is too near depends on the job."""
-    w, V = translation_information(H)
+    direction, and the unit vector. Near 0 the pose can slide along it; how near is too near depends on the job.
+    about: the point whose translation is meant, in the frame of H. Take the middle of the scan. Seen from a point far
+    away, a small rotation moves the scan as a translation does, and every direction looks free."""
+    B = np.eye(6)
+    B[:3, 3:] = hat(np.asarray(about, float))                  # rho = rho_c + c x phi, for the point c of the scan
+    w, V = translation_information(B.T @ H @ B)
     return float(w[0] / w[2]), V[:, 0]
 
 

@@ -13,7 +13,7 @@ are, and which module may use which, is in [How slamkit is put together](archite
 | two calibrated cameras, not rectified | rectified images | `camera.rectifying_rotations`, `camera.rectify_map`, then `cv2.remap` | 07 |
 | a rectified pair | the row offset that is left in it | `vo.stereo_row_offset`; `vio.klt_tracks` needs it | 10 |
 | stereo images | odometry, or a map with loop closing | `vo.stereo_vo`, `system.run` | 10, 16 |
-| two images of one camera | the relative pose, without scale | `twoview.relative_pose` | 09 |
+| matches between two images of one camera | the relative pose, without scale | `twoview.ransac_essential` on normalised points, then `twoview.relative_pose` | 09 |
 | LiDAR scans | odometry | `lio.Odometry`; look at `lost` afterwards | 26 |
 | LiDAR scans and an IMU | odometry with bias estimates | `lio.LIO` | 26 |
 | two point clouds and a rough guess | the pose between them | `registration.register`; look at `stopped` and `weakest` | 24 |
@@ -33,7 +33,7 @@ are, and which module may use which, is in [How slamkit is put together](archite
 | to know whether my Jacobian is right | `factors.check_factor` | 03 |
 | to know whether the graph holds every variable | the `nullity` in the report of `solve.solve` | 23 |
 | to survive wrong loop closures | `robust.gnc`; give `robust.fixed(w)` as the kernel when you ask for a covariance afterwards | 14 |
-| proof that a pose graph's solution is the best one | `certify.certify` | 33 |
+| proof that a pose graph's solution is the best one | `certify.sync_edges`, `certify.data_matrix`, `certify.from_rotations`, then `certify.certify` | 33 |
 | bundle adjustment | `ba.BA`, `ba.solve` | 12 |
 
 ## Is the answer any good?
@@ -42,12 +42,12 @@ are, and which module may use which, is in [How slamkit is put together](archite
 |---|---|---|
 | to read or write a TUM trajectory | `slamkit.io.tum.read_trajectory`, `write_trajectory` | 02 |
 | to pair two trajectories in time | `eval.associate`; it takes two trajectories, or two arrays of seconds on the same clock | 02 |
-| the ATE with alignment and pairing done | `repro.score` | 35 |
+| the ATE with alignment and pairing done | `repro.score(a.seconds(t0), a.T, b.seconds(t0), b.T)` with one `t0`, say `a.stamps[0]`. Otherwise each trajectory counts from its own first stamp, and a perfect estimate that starts late scores badly | 35 |
 | the parts | `eval.align`, `eval.ate`, `eval.rpe`, `eval.kitti_score` | 02 |
 | to know whether the noise I gave fits | compare twice the last cost of `opt.solve` with `dof` in its history | 05 |
 | the covariance of a pose | `opt.marginal_cov(opt.hessian(graph, X), [graph.col[k]], 6)[0]` for pose `k` | 05 |
 | to know whether a covariance is honest | `filters.nees` over many runs, against `consistency.band` | 32 |
-| to compare two systems from repeated runs | `repro.compare`, which can answer "cannot tell" | 35 |
+| to compare a published error with repeated runs of my own | `repro.compare`, which can answer "cannot tell" | 35 |
 
 ## Two names for nearly the same thing
 

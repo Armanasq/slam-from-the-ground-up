@@ -168,3 +168,16 @@ def test_noise_objects_and_the_verdict_on_the_fit():
     g = graph.PoseGraph(graph.SE2, 3, [(0, 1, Z, n), (1, 2, Z, n), (0, 2, Z @ Z, n)], fixed=[0])
     _, h = opt.solve(g, np.tile(np.eye(3), (3, 1, 1)))
     assert h["dof"] == 3 and h["cost"][-1] < 1e-15
+
+
+def test_a_full_covariance_weighs_the_residual_as_it_should():
+    """r^T C^-1 r for a covariance with correlations, by the definition; a transposed whitener gives another number."""
+    from slamkit.factors import Noise
+    A = np.random.default_rng(3).normal(size=(3, 3))
+    C = A @ A.T + 0.1 * np.eye(3)
+    d = np.array([0.03, -0.02, 0.01])
+    Z = graph.exp_se2(np.array([1.0, 0.5, 0.2]))
+    for n in (Noise.cov(C), Noise.info(np.linalg.inv(C))):
+        g = graph.PoseGraph(graph.SE2, 2, [(0, 1, Z, n)], fixed=[0])
+        r = g.residual(np.stack([np.eye(3), Z @ graph.exp_se2(d)]))[0]
+        assert np.isclose(r @ r, d @ np.linalg.solve(C, d), rtol=1e-9)

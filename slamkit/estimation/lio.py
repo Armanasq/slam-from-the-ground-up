@@ -263,7 +263,7 @@ class Odometry:
     window=1 turns it into scan-to-scan (the map holds only the previous scan).
     share holds the matched fraction of every scan and lost whether it fell below min_share. A lost scan's pose is not
     to be trusted. When nothing could be registered at all, the pose is the prediction and the scan stays out of the
-    map. The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and
+    map. A map that holds less than such a scan is thrown away and begins again with it: the first scan was blocked. The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and
     less) with the settings below; other sensors and settings need their own."""
 
     def __init__(self, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0,
@@ -273,6 +273,7 @@ class Odometry:
         self.lmap = lmap if lmap is not None else LocalMap()
         self.window, self.min_share = window, min_share
         self.poses, self.delta, self.iters, self.share, self.lost = [], np.eye(4), [], [], []
+        self.start = 0                                               # the scan the map begins with
 
     def step(self, P, s=None, src=None):
         """P: one scan (N, 3) in the sensor frame; s: sweep fraction of each point (needed only to de-skew); src:
@@ -287,11 +288,16 @@ class Odometry:
             T = np.eye(4)
         else:
             T0 = self.poses[-1] @ self.delta                         # eq-cv-predict
-            md = self.first_max_dist if len(self.poses) == 1 else self.max_dist
+            md = self.first_max_dist if len(self.poses) == self.start + 1 else self.max_dist
             T, info = scan_to_map(src, self.lmap, T0, md)
             self.iters.append(info["iterations"])
             share, registered = info["share"], info["stopped"] != "too_few_pairs"
             self.delta = np.linalg.inv(self.poses[-1]) @ T
+        if not registered and len(merge) > len(self.lmap.P):
+            if all(self.lost[self.start + 1:]):                      # nothing ever matched the scan that the map began with
+                self.lost[self.start] = True
+            self.lmap.P, self.start = np.zeros((0, 3)), len(self.poses)
+            registered = True
         if registered:
             if self.window == 1:
                 self.lmap.P = np.zeros((0, 3))

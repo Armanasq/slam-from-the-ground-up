@@ -79,3 +79,13 @@ def test_align_affine_stops_when_the_template_leaves_the_image():
         p, _ = direct.align_affine(T, T, (160, 120), 64, np.r_[0, 0, 0, 0, 500.0, 0], m, levels=2)
         assert np.all(np.isfinite(p))
 
+
+
+def test_align_se3_says_when_too_few_points_are_left():
+    """A start 20 m to the side puts every point outside the second image; from the right start all 600 are used."""
+    K, I1, I2 = plane_scene(np.eye(4))
+    rng = np.random.default_rng(1)
+    u = np.c_[rng.uniform(20, 300, 600), rng.uniform(20, 220, 600)]
+    for start, lost in (([0, 0, 0], False), ([20, 0, 0], True)):
+        info = direct.align_se3(I1, I2, u, np.full(600, 8.0), K, T21=pose.make_T(np.eye(3), start), levels=2)[2]
+        assert info["lost"] is lost

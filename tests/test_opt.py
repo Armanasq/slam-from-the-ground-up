@@ -132,3 +132,17 @@ def test_marginal_cov_refuses_a_graph_nothing_holds(sparse):
     with pytest.raises(ValueError, match="hold"):
         opt.marginal_cov(wrap(H + 1e-15 * np.eye(2)), [0, 1], 1)
     assert np.allclose(opt.marginal_cov(wrap(H[1:, 1:]), [0], 1), 0.25)
+
+
+def test_marginal_cov_accepts_a_long_chain():
+    """A walk of 20,000 steps of variance 1 from a held start: the variance of place k is k. Its last place is 40,000 times less certain
+    than its own diagonal says, which is ordinary and no sign of a graph that nothing holds."""
+    n = 20000
+    H = sp.diags([np.r_[np.full(n - 1, 2.0), 1.0], -np.ones(n - 1), -np.ones(n - 1)], [0, 1, -1], format="csc")
+    assert np.allclose(np.ravel(opt.marginal_cov(H, [0, 9999, n - 1], 1)), [1, 10000, n], rtol=1e-6)
+
+
+@pytest.mark.parametrize("wrap", [np.asarray, sp.csc_matrix])
+def test_marginal_cov_refuses_an_exactly_singular_matrix_in_the_same_words(wrap):
+    with pytest.raises(ValueError, match="hold"):
+        opt.marginal_cov(wrap(np.array([[4.0, -4.0], [-4.0, 4.0]])), [0], 1)

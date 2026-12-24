@@ -199,11 +199,14 @@ def marginal_cov(H, blocks, dim, joint=False):
     solving H X = E for their columns only; with joint=True the whole (len(blocks) dim)^2 joint block. # eq-cov-hinv
     A block is counted among the free variables: with pose 0 held, pose 10 is block 9 (PoseGraph.col maps one to the
     other). Raises ValueError when H is singular to rounding, as when nothing holds the graph: H_kk (H^-1)_kk is at
-    least 1, and beyond 1e12 no digit of the variance can be trusted."""
+    least 1, and beyond 1e12 rounding has eaten most digits of the variance."""
     cols = np.concatenate([np.arange(b * dim, (b + 1) * dim) for b in blocks])
     E = np.zeros((H.shape[0], len(cols)))
     E[cols, np.arange(len(cols))] = 1.0
-    X = _solve(H, E)
+    try:
+        X = _solve(H, E)
+    except (RuntimeError, np.linalg.LinAlgError):               # singular to the last bit
+        X = np.full(E.shape, np.nan)
     grow = H.diagonal()[cols] * X[cols, np.arange(len(cols))]
     if not ((grow > 0.5) & (grow < 1e12)).all():
         raise ValueError("H is singular to rounding, so there is no covariance: does a prior or a fixed variable hold the graph?")

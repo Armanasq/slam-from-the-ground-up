@@ -125,10 +125,18 @@ def undistort(xd, dist, model="radtan", iters=20):
     return xn, np.abs(distort(xn, dist) - xd).max()
 
 
+def _fold(k):
+    """The first r > 0 at which r (1 + k1 r^2 + k2 r^4 + ...) stops growing, or inf: no lens shows what lies beyond it."""
+    s = np.roots([(2 * i + 1) * k[i - 1] for i in range(len(k), 0, -1)] + [1.0])
+    s = s.real[(np.abs(s.imag) < 1e-12) & (s.real > 0)]
+    return np.sqrt(s.min()) if len(s) else np.inf
+
+
 def unproject(uv, K, dist=(), model="radtan"):
     """Pixels (N, 2) to unit bearing vectors (N, 3), the inverse of project() up to depth. Works at any angle
     the lens covers, including fisheye rays beyond 90 deg. With barrel distortion the image radius can have a largest
-    value; a pixel farther out is the image of no ray and comes back as NaN."""
+    value; a pixel farther out is the image of no ray and comes back as NaN. So can one just inside, on a lens far
+    stronger than any on the market, when Newton's method does not find its ray."""
     xd = pixel_to_normalised(np.asarray(uv, float), K)
     if model == "equidistant":
         thd = np.hypot(xd[:, 0], xd[:, 1])
@@ -136,13 +144,13 @@ def unproject(uv, K, dist=(), model="radtan"):
         a = xd / np.where(thd > 1e-12, thd, 1.0)[:, None]          # unit azimuth direction in the image
         v = np.c_[np.sin(th)[:, None] * a, np.cos(th)]
         back = th * (1 + sum(k * th ** (2 * i) for i, k in enumerate(dist, 1)))
-        slope = 1 + sum((2 * i + 1) * k * th ** (2 * i) for i, k in enumerate(dist, 1))
-        ok = (np.abs(back - thd) < 1e-9) & (slope > 0) & (th >= 0) & (th <= np.pi)
+        ok = (np.abs(back - thd) < 1e-9) & (th >= 0) & (th <= min(np.pi, _fold(dist)))
         return np.where(ok[:, None], v, np.nan)
     xn, _ = undistort(xd, dist)
     J = distort_jacobian(xn, dist)
     ok = np.abs(distort(xn, dist) - xd).max(1) < 1e-9                 # Newton arrived,
-    ok &= (np.linalg.det(J) > 0) & ((xn * xd).sum(1) >= 0)            # and on the branch that holds the optical axis
+    k1, k2, _, _, k3 = _radtan(dist)                                  # and on the branch that holds the optical axis; the 2 %
+    ok &= (np.linalg.det(J) > 0) & ((xn * xd).sum(1) >= 0) & (np.hypot(*xn.T) < 1.02 * _fold((k1, k2, k3)))    # are for p1, p2
     v = np.c_[xn, np.ones(len(xn))]
     return np.where(ok[:, None], v / np.linalg.norm(v, axis=1, keepdims=True), np.nan)
 

@@ -56,7 +56,7 @@ def associate(t_ref, t_est, max_dt, offset=0.0):
     increasing time.
     Both inputs must be sorted. The nearest-neighbour rule follows the TUM benchmark tools [@sturm2012benchmark].
     Two types.Trajectory objects can be given instead of times; they are compared in seconds on one clock."""
-    if hasattr(t_ref, "stamps") and hasattr(t_est, "stamps"):
+    if hasattr(t_ref, "stamps") or hasattr(t_est, "stamps"):
         t_ref, t_est = t_ref.seconds(t_ref.stamps[0]), t_est.seconds(t_ref.stamps[0])
     t_est = np.asarray(t_est) + offset
     j = np.clip(np.searchsorted(t_ref, t_est), 1, len(t_ref) - 1)

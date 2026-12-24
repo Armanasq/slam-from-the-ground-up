@@ -340,7 +340,8 @@ With $\mu$ far above $\lambda$ the fraction is 1 and nothing happens. For the fi
 after a good step, so about {{< var ch16.ld_wait >}} iterations pass before the softest bend can begin to move, and the loop has only twenty.
 
 @tbl-sys-damping shows what that does. The script `loop_damping.py` gives the odometry of that lap a constant yaw error, closes it with one exact loop edge and solves
-the same graph twice with twenty iterations each. With a small gap both starts arrive. With a gap of
+the same graph twice with twenty iterations each. With a small gap both starts leave the same error, although the usual one is
+not quite finished after twenty. With a gap of
 {{< var ch16.ld_0p004_gap_pct >}} % of the path the usual start leaves most of the error in the map, and with {{< var ch16.ld_0p01_gap_pct >}} % nearly all of it.
 
 | gap at the loop | error before (m) | 20 iterations from $10^{-3}$ (m) | 20 iterations from $10^{-12}$ (m) | iterations needed from $10^{-3}$ | from $10^{-12}$ |

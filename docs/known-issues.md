@@ -29,8 +29,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - Chapter 07: beside the road, stereo and Velodyne differ by a median of 7 to 8 cm at 3 to 7.5 m, on hedges and parked cars; why is only partly known
 - Chapter 11: no semi-direct odometry works. The direct alignment without a motion prediction loses to features at low contrast (X2r); started from the previous motion, as `direct_vo` does, it does not
 - Chapter 26: `lio.Odometry` flags a scan that matches too little of the map, but still puts it into the map unless nothing matched. The limit, 0.49, comes from one drive
-- `exotic.doppler_ransac`: with one return in ten static, a chance agreement is as large as the true one, and the velocity is wrong in most scans. Only the size of the mask tells
-- `vio.run_msckf` warns when its gate refuses more than half of the tracks. A smaller fault passes unseen: on V2_02 a start velocity wrong by 1 m/s keeps 89 % of the tracks, with an ATE of 0.52 m instead of 0.05
+- `lio.Odometry` runs on at its last speed while nothing matches. After a long blocked stretch it is too far from its map to find it again, and every later scan is flagged
+- `lio.LIO` has no such flag, and a blocked scan enters its map
+- `exotic.doppler_ransac`: with few static returns a chance agreement is as large as the true one. At one static return in ten the velocity was wrong in 86 % of simulated scans with 50 returns, 53 % with 100, 9 % with 200 and none with 500. A mask of a dozen returns proves nothing: right and wrong answers have masks of the same size there
+- `vio.run_msckf` warns when its gate refuses more than half of the tracks. A smaller fault passes unseen: on V2_02 a start velocity wrong by 1 m/s kept about 90 % of the tracks in three of four directions, with an ATE of 0.4 to 0.7 m instead of below 0.1
 - `direct.align_affine` does not say whether it converged, and a wrong minimum of `align_se3` shows only in a large RMS
 - Chapter 29: masking people who sit still costs 2.5 mm per frame pair, and no gain is shown on walking_static
 - Chapter 30: 73 % of the voxels labelled car are cars, and the fused confidence is far too high
