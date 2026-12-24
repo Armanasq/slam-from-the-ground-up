@@ -4,11 +4,14 @@ from nothing: numpy, scipy and cv2 only, never slamkit. In index.qmd a line <<na
 already on the page are refreshed.
 Usage: python tools/scratch.py [NN ...] [--check]. It fails when a piece is on the page twice or not at all, when a line is
 wider than the page (76), when another package is imported, or when the file does not run with warnings as errors.
---check changes nothing and fails if the page would change."""
+--check changes nothing and fails if the page would change.
+A scratch.cu beside it (chapter 37) is CUDA C++ that scratch.py builds; its function f is the piece <<cu_f>>, and what stands
+before the first one <<cu_header>>. Without nvcc or a card the file is not run and the printed output stays as it is."""
 import argparse
 import ast
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -33,10 +36,31 @@ def pieces(text):
     return {"header": "\n".join(lines[:first]).strip(), **out, "run": "\n".join(lines[last:]).strip()}
 
 
+CU_NAME = re.compile(r"^(?!using|#|//|template)[^\n(=]*?(\w+)\(", re.M)
+
+
+def cu_pieces(text):
+    """The functions of a CUDA file. One starts after a blank line and ends with a } in the first column."""
+    out, head = {}, []
+    for part in re.split(r"\n\n(?=\S)", text.strip()):
+        name = CU_NAME.search(part) if part.endswith("}") else None
+        if name is None:
+            assert not out, f"put this above the first function:\n{part}"
+            head.append(part)
+        else:
+            assert f"cu_{name[1]}" not in out, f"{name[1]} is there twice"
+            out[f"cu_{name[1]}"] = part
+    return {"cu_header": "\n\n".join(head), **out}
+
+
 def run(path):
-    """What the file prints, alone in an empty folder, started as a reader would start it."""
+    """What the file prints, alone in an empty folder, started as a reader would start it. None: this machine cannot."""
+    cu = path.with_suffix(".cu")
+    if cu.exists() and not (shutil.which("nvcc") and Path("/dev/nvidia0").exists()):
+        return None
     with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / "scratch.py").write_text(path.read_text())
+        for f in filter(Path.exists, (path, cu)):
+            (Path(tmp) / f.name).write_text(f.read_text())
         r = subprocess.run([sys.executable, "-W", "error", "scratch.py"], cwd=tmp, capture_output=True, text=True, timeout=120,
                            env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "OPENBLAS_NUM_THREADS")})
     assert r.returncode == 0, f"{path}:\n{r.stdout[-500:]}{r.stderr[-1500:]}"
@@ -63,22 +87,33 @@ def sync(d, check):
     assert used - set(sys.stdlib_module_names) <= {"numpy", "scipy", "cv2"}, f"{d.name}: imports {used}"
     code, name = pieces(text), f"chapters/{d.name}/scratch.py"
     blocks = {k: FENCE.format(lang="python", name=name, body=v) for k, v in code.items()}
+    cu, cu_name = d / "scratch.cu", f"chapters/{d.name}/scratch.cu"
+    if cu.exists():
+        more = cu_pieces(cu.read_text())
+        blocks |= {k: FENCE.format(lang="cpp", name=cu_name, body=v) for k, v in more.items()}
+        wide = [i for i, l in enumerate(cu.read_text().splitlines(), 1) if len(l) > 76]
+        assert not wide, f"{d.name}: lines of scratch.cu wider than the page: {wide}"
     printed = run(d / "scratch.py")
-    blocks["output"] = FENCE.format(lang="text", name="python scratch.py", body=printed)
+    blocks["output"] = None if printed is None else FENCE.format(lang="text", name="python scratch.py", body=printed)
     shown = Counter()
 
     def place(m):
         k = m[1] or ("output" if m[2] == "text" else None)
+        if k is None and m[2] == "cpp":
+            f = CU_NAME.search(m[3]) if m[3].rstrip().endswith("}") else None
+            k = f"cu_{f[1]}" if f else "cu_header"
         if k is None:       # a block already on the page: find its piece by the first name it defines
             f = re.search(r"^(?:def|class) (\w+)", m[3], re.M)
             k = f[1] if f else "run" if m[3].startswith("if ") else "header"
         assert k in blocks, f"{d.name}: the page shows {k}, which is not in scratch.py"
         shown[k] += 1
+        if k == "output" and printed is None:
+            return m[0]
         if k == "output" and check and m[3] and same_output(m[3].strip(), printed):
             return m[0]
         return blocks[k]
 
-    old = rf'^```\{{\.(python|text) filename="(?:{re.escape(name)}|python scratch\.py)"\}}\n(.*?)^```$'
+    old = rf'^```\{{\.(python|cpp|text) filename="(?:{re.escape(name)}|{re.escape(cu_name)}|python scratch\.py)"\}}\n(.*?)^```$'
     new = re.sub(rf"^<<(\w+)>>$|{old}", place, page, flags=re.M | re.S)
     assert set(shown) == set(blocks) and max(shown.values()) == 1, \
         f"{d.name}: not shown {sorted(set(blocks) - set(shown))}, shown twice {[k for k, v in shown.items() if v > 1]}"
