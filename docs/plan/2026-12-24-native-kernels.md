@@ -23,9 +23,9 @@ The shares come from cProfile, which charges small Python functions too much, so
 3. On real input the kernel is at least 5 times faster than its twin, and the job around it at least 1.5 times (`tools/native_speed.py`). Under either bar it is deleted
 4. The pipeline still lands on its known answer, and its result moves by at most 1e-6 m (1e-9 relative in the cost for bundle adjustment)
 5. A kernel checks shapes and index ranges before it touches memory, releases the interpreter lock, uses one thread and no fused multiply-add, so a result does not depend on the machine
-6. C++17 and pybind11, unless another language wins the comparison below. No new run-time dependency
+6. The stack is chosen for each task on its own, by the rule in "Which language". No new run-time dependency for a user who does not build the kernel
 
-Rule 2 was narrowed on 2026-12-24, with the owner's approval and after the MSCKF kernel had failed it: 8 of 7857 landmarks on V2_01 differed by up to 8e-9. These are tracks of wrong matches, most of them triangulated tens to hundreds of kilometres away, and the gate rejects all of them. Where a last-bit change of the input moves NumPy's own answer by more than 1e-12, the kernel may differ by at most 10 times that movement. Everywhere else 1e-12 stays, and so does rule 4 (`landmarks_over` in `tools/native_speed.py`).
+Rule 2 was narrowed on 2026-12-24, with the owner's approval and after the MSCKF kernel had failed it: 8 of 7857 landmarks on V2_01 differed by up to 8e-9. These are tracks of wrong matches, most of them triangulated tens to hundreds of kilometres away, and the gate rejects all of them. Where a last-bit change of the input moves NumPy's own answer by more than 1e-12, the kernel may differ by at most 10 times that movement. Everywhere else 1e-12 stays, and so does rule 4 (`landmarks_over` in `tools/native_speed.py`). On the same day the owner extended this to the gradient b of the sliding window.
 
 Rule 4 has one exception, for the sliding window. Its IMU Jacobian is a central difference today, whose rounding error is near 1e-10, so a kernel cannot match it to 1e-12. There the analytic Jacobian of row 2.5 of the design comes first, in NumPy: at most 1e-6 from central differences and at most 1e-9 from GTSAM. The kernel then matches that NumPy code to 1e-12, and the window's positions may move by at most 1 % of the run's error (0.43 mm on V2_01).
 
@@ -43,11 +43,11 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 
 Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149.
 
-## Open: the window kernel fails rule 2 on held-out data
+## The window kernel on held-out data
 
-On V1_03 the gradient b of the reduced system differs from NumPy by more than 1e-12 in 10 of 599 windows of one run and in 12 of another, by at most 3.8e-9; the matrix and the cost pass in every window, and the trajectory moves by at most 2.5e-9 m with the same error, 0.0423 m. Cause, by test on the 12 windows: a last-bit change of the landmarks moves NumPy's own b by between 0.8 and 20 times as much as the kernel differs. Near the optimum b is a small sum of large terms, and the worst window holds a landmark block with condition number 1e8.
+On V1_03 the gradient b of the reduced system differs from NumPy by more than 1e-12 in 12 of 599 windows, by at most 3.8e-9; the matrix and the cost pass in every window, and the trajectory moves by at most 2.5e-9 m with the same error, 0.0423 m. Cause, by test on the 12 windows: a last-bit change of the landmarks moves NumPy's own b by between 0.8 and 20 times as much as the kernel differs. Near the optimum b is a small sum of large terms, and the worst window holds a landmark block with condition number 1e8.
 
-The narrowed rule was approved for landmarks, not for this, so the result stays a FAIL until the owner rules on it. The kernel is merged on the owner's instruction to merge the remaining kernels. `SLAMKIT_NATIVE=0` gives the NumPy code, and published numbers do not use the kernel.
+The extended rule clears 11 of the 12. In the last one the kernel differs by 1.1e-12 and NumPy moves by 9.1e-13, just under the limit, so that window stays a FAIL. The kernel is merged on the owner's instruction; `SLAMKIT_NATIVE=0` gives the NumPy code, and published numbers do not use the kernel.
 
 ## A test that asked for more than arithmetic gives
 
@@ -57,9 +57,12 @@ The owner approved a new tolerance on 2026-12-24. It adds the most that rounding
 
 ## Which language
 
-The owner asked on 2026-12-24 for C, C++, Rust, Go or any other language that makes things faster. Each language is one more toolchain a user needs to build slamkit, so it has to earn its place. Rules, written before any of it was timed:
+The owner asked on 2026-12-24 for C, C++, Rust, Go or any other stack that makes things faster, chosen for each task separately. Each stack is one more toolchain a user needs to build that kernel, so it has to earn its place there. Rules, written before any of it was timed:
 
-- The job is the next hot spot, the residuals and Jacobians of bundle adjustment (`ba.bal_blocks`, about half of an iteration now), and Hamming distances as a second case
-- The same algorithm in C, C++, Rust and Go, called through a C interface on the same real arrays, with optimisation on and no fused multiply-add, one thread. Every version must equal the NumPy twin to 1e-12 (Hamming: exactly)
-- A language is added to the build if it is at least 1.2 times faster than C++ on the Jacobians, more than the spread between repeated runs. Otherwise C++ stays the only one
-- Threads are a separate question, in C++ and Rust, on four cores: they are used if the result stays equal bit for bit and `ba.solve` as a whole gets at least 1.3 times faster than with one thread
+- Two jobs are compared first, in C, C++, Rust and Go: the residuals and Jacobians of bundle adjustment (`ba.bal_blocks`, about half of an iteration now) and Hamming distances. The same algorithm, called through a C interface on the same real arrays, with optimisation on, no fused multiply-add and one thread. Every version must equal the NumPy twin to 1e-12 (Hamming: exactly)
+- For every kernel, the language that is fastest on that kernel is used. One other than C++ has to be at least 1.2 times faster than C++ there, more than the spread between repeated runs, because C++ is already needed for the others
+- Where a task has a natural home elsewhere, such as large independent batches on a GPU, that stack is timed too, with the cost of moving the data included
+- Threads are a separate question, on four cores: they are used if the result stays equal bit for bit and the whole job gets at least 1.3 times faster than with one thread
+- Vectorised NumPy comes first. A kernel that beats a slow NumPy loop but not a good NumPy version is not needed
+
+Reading files is not a target: the slowest reader, a g2o graph of 2500 poses, takes 0.57 s once per run.
