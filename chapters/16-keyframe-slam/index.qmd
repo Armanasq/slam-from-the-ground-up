@@ -141,6 +141,7 @@ On the full KITTI 00 run the map ends with {{< var ch16.n_kf_full >}} keyframes 
 covisibility edges of weight 15 or more. A loop correction over all of them would be slow and would be dominated by the
 strong local edges. ORB-SLAM therefore optimises the essential graph: the spanning tree, the covisibility edges of
 weight at least $\theta_{\min} = 100$, and the loop edges [@murartal2015orbslam, pdf p. 6] (`Optimizer.cc` line 1530).
+@fig-sys-covis shows both graphs.
 On the same map that is {{< var ch16.tree_edges >}} tree edges and {{< var ch16.cov_edges_100 >}} covisibility edges
 of weight 100 or more; at weight 200 there are {{< var ch16.cov_edges_200 >}} and at 50 there are
 {{< var ch16.cov_edges_50 >}}.
@@ -153,10 +154,9 @@ drift from one keyframe to the next. Only the loop edge knows that the end lies 
 edges have more shared points. In all three graphs the two passes share no points, because points seen again are mapped again; the dashed loop edge is what joins
 them.](figures/graph-kinds.png){#fig-sys-graph-kinds}
 
-![The covisibility graph (left, every edge of weight 15 or more) and the essential graph (right: spanning tree, edges
-of weight 100 or more, loop edges) of the full KITTI 00 run, keyframes at their final positions after SE(3) alignment.
-Most covisibility edges join keyframes a few metres apart on the same pass; the loop edges are the only ones that join
-two passes.](figures/covisibility.png){#fig-sys-covis}
+![Edges between the keyframes of the full KITTI 00 run, a mark in row $i$ and column $j$ for an edge between $i$ and $j$. Above the diagonal
+the covisibility graph, below it the essential graph. Left: the whole run. Only the loop edges lie far from the diagonal, where they join two passes.
+Right: forty keyframes in a row. Each one shares points with many others, and the essential graph keeps about one edge for each.](figures/covisibility.png){#fig-sys-covis}
 
 ## Which keyframes and points leave the map {#sec-sys-culling}
 
@@ -484,7 +484,7 @@ worst disagrees with the ground truth's relative pose by {{< var ch16.k_loop_err
 {{< var ch16.k_loop_err_max_deg >}}° (check L1), inside the ground truth's own inconsistency at revisits. The ATE
 falls from {{< var ch16.base_ate >}} m to {{< var ch16.k_full_ate >}} m, and the segment error, which measures drift
 over 100 to 800 m, from {{< var ch16.base_terr >}} % to {{< var ch16.k_full_terr >}} %. ORB-SLAM3 remains better on
-both, by the factors in the table. Part of the gap is what this system leaves out after a loop, point fusion and the
+both, by the factors in the table. @fig-sys-traj shows the trajectories. Part of the gap is what this system leaves out after a loop, point fusion and the
 full bundle adjustment; the ablations below do not separate those from the differences in tracking.
 
 EuRoC V2_01 says less. The system closes {{< var ch16.n_closures_e >}} loops there, both real, and its ATE is
@@ -503,10 +503,10 @@ the dashed line is the same system without loop closing and the dotted line ORB-
 where the system closed a loop.](figures/trajectories.png){#fig-sys-traj}
 
 ![Position error along KITTI 00 after SE(3) alignment, with and without loop closing. Dotted lines mark the loop
-closures. Without loops, the error at the revisits is what the drift left; with loops, it drops each time a stretch
-of closures begins.](figures/error-along.png){#fig-sys-error}
+closures. Both curves are final trajectories, after every correction, so the error does not drop at a line. The closures hold it
+below 5 m along the whole route.](figures/error-along.png){#fig-sys-error}
 
-Each closure moves the map. The largest correction of a keyframe at a closure was {{< var ch16.eg_jump_max >}} m, and
+@fig-sys-error shows where along the route the loops help. Each closure moves the map. The largest correction of a keyframe at a closure was {{< var ch16.eg_jump_max >}} m, and
 the largest essential-graph solve took {{< var ch16.eg_sec_max >}} s. @fig-sys-moves shows, for the last closure,
 how far each keyframe moved: the correction is spread along the cycle, not applied at its end.
 
@@ -626,11 +626,11 @@ Plot.plot({
 ```
 :::
 
-::: {.content-visible when-format="pdf"}
-![Every configuration of @tbl-sys-ablate and the induced loss on KITTI 00 against the ground truth (thick line),
-each aligned by SE(3); dots mark loop closures. The HTML book lets one be picked and
-overlaid.](figures/ablation-static.png){#fig-sys-ablate}
-:::
+@fig-sys-ablate puts all of them side by side.
+
+![Every configuration of @tbl-sys-ablate, the induced loss and ORB-SLAM3 on KITTI 00, each aligned by SE(3) to the ground truth (grey). The
+blue lines show every position error ten times larger than it is, because at true size the nine panels look the same. Dots mark
+this system's loop closures; the two runs with a gap stop at frame 3699.](figures/ablation-static.png){#fig-sys-ablate}
 
 ## A tracking loss on a fast turn {#sec-sys-loss}
 
@@ -732,14 +732,15 @@ the answer before the first iteration (`ledger.md`). ORB-SLAM3 does that when it
 (`LoopClosing.cc` lines 1641 to 1695); with stereo it moves a window of keyframes and gives the rest to the pose graph
 (line 1717).
 
-Loop closing later hides most of the difference: the gap runs end with ATEs of {{< var ch16.k_gap_ate >}} m with
+@fig-sys-gap shows the two runs just after the loss. Loop closing later hides most of the difference: the gap runs end with ATEs of {{< var ch16.k_gap_ate >}} m with
 relocalisation and {{< var ch16.k_gap_noreloc_ate >}} m without, because the loops after frame 3560 pull the wrong
 segment back. A system without loops would carry the
 {{< var ch16.k_gap_noreloc_gap_deg >}}° heading error to the end.
 
 ![The induced loss: frames 3545 to 3559 dropped (crosses), both runs anchored at frame 3544. With relocalisation the
 trajectory continues along the ground truth; without it, the constant-velocity prediction sends it off at the wrong
-heading.](figures/gap.png){#fig-sys-gap width=60%}
+heading. The two runs are the same up to the gap. The dashed line bends before it because these are final trajectories, and later loop
+closures have spread part of the error backwards.](figures/gap.png){#fig-sys-gap width=60%}
 
 ## Lab {#sec-sys-lab}
 

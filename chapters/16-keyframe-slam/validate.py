@@ -688,8 +688,9 @@ if not SMOKE:
     ax.plot(range(len(TG)), ev.ate(TG, A_nl)[0], color=C[1], lw=1.1, ls="--", label="no loop closing")
 for c in stF["closures"]:
     ax.axvline(ix_full[c["frame"]], color=REF, lw=0.6, ls=":")
-ax.set(xlabel="frame", ylabel="position error after\nSE(3) alignment (m)", title="dotted: loop closures")
-ax.legend(loc="upper left", fontsize=8)
+ax.set(xlabel="frame", ylabel="position error after\nSE(3) alignment (m)")
+ax.plot([], [], color=REF, lw=0.6, ls=":", label="loop closures")
+ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3)
 R.fig(fig, "error-along")
 
 # covisibility and essential graph on the real run
@@ -698,24 +699,25 @@ A_k = ev.align(TG[kfr], Twk, "se3")[0]
 P = A_k[:, :3, 3]
 act = ~stF["culled"]
 Cu = sp.triu(W, 1).tocoo()
-fig, ax = plt.subplots(1, 2, figsize=(11, 4.8))
-for a_, (th, title) in zip(ax, ((15, "covisibility graph (weight >= 15)"), (100, "essential graph"))):
-    keep = (Cu.data >= th) & act[Cu.row] & act[Cu.col]
-    for i, j in zip(Cu.row[keep], Cu.col[keep]):
-        a_.plot(P[[i, j], 0], P[[i, j], 2], color=C[3] if th == 15 else C[0], lw=0.5, alpha=0.6)
-    if th == 100:
-        for i, p_ in enumerate(stF["parent"]):
-            if p_ >= 0 and act[i]:
-                a_.plot(P[[i, p_], 0], P[[i, p_], 2], color=REF, lw=0.8)
-        for c in stF["closures"]:
-            a_.plot(P[[c["k"], c["l"]], 0], P[[c["k"], c["l"]], 2], color=C[1], lw=2.0)
-    a_.plot(P[act, 0], P[act, 2], ".", color="#777777", ms=1.5)
-    a_.set(xlabel="x (m)", title=title, aspect="equal")
-ax[0].set_ylabel("z (m)")
-ax[1].plot([], [], color=REF, lw=0.8, label="spanning tree")
-ax[1].plot([], [], color=C[0], lw=0.5, label="covisibility >= 100")
-ax[1].plot([], [], color=C[1], lw=2.0, label="loop edges")
-ax[1].legend(loc="lower left", fontsize=8)
+# on the route the edges are too short to see, so they are drawn as the two halves of a matrix, keyframe against keyframe
+hi_, lo_ = Cu.row, Cu.col                                                # row < col: above the diagonal
+strong = Cu.data >= 100
+tree = np.array([(max(i, p_), min(i, p_)) for i, p_ in enumerate(stF["parent"]) if p_ >= 0 and act[i]]).T
+loops_ = np.array([(max(c["k"], c["l"]), min(c["k"], c["l"])) for c in stF["closures"]]).T
+fig, ax = plt.subplots(1, 2, figsize=(10.5, 5.2), layout="constrained")
+mid = nkf // 3
+for a_, box, ms in ((ax[0], (0, nkf), 1.2), (ax[1], (mid, mid + 40), 5)):
+    keep = (Cu.data >= 15) & act[Cu.row] & act[Cu.col]
+    a_.plot(Cu.col[keep], Cu.row[keep], "s", color=C[0], ms=ms, mew=0, label="covisibility, weight 15 or more")
+    a_.plot(Cu.row[keep & strong], Cu.col[keep & strong], "s", color=C[2], ms=ms, mew=0, label="essential graph: weight 100 or more")
+    a_.plot(tree[1], tree[0], ".", color=REF, ms=ms, mew=0, label="essential graph: spanning tree")
+    if loops_.size:
+        a_.plot(loops_[1], loops_[0], "o", color=C[1], ms=6, mfc="none", label="essential graph: loop edges")
+    a_.set(xlabel="keyframe", xlim=(box[0] - 0.5, box[1] + 0.5), ylim=(box[1] + 0.5, box[0] - 0.5), aspect="equal")
+ax[0].set(ylabel="keyframe", title="the whole run"); ax[1].set_title("forty keyframes in a row")
+lg = fig.legend(*ax[0].get_legend_handles_labels(), loc="outside lower center", ncol=2)
+for h_ in lg.legend_handles:
+    h_.set_markersize(6)
 R.fig(fig, "covisibility")
 if not SMOKE:
     # zoom on the last loop: which keyframes the correction moved, and by how much
@@ -740,8 +742,8 @@ if not SMOKE:
         Tl = TG[3544] @ inv_T(RES[nm]["T"][a]) @ RES[nm]["T"][sel]          # anchored at the last frame before the gap
         ax.plot(Tl[:, 0, 3], Tl[:, 2, 3], color=colr, ls=ls, lw=1.4, label=lab)
     ax.plot(TG[GAP, 0, 3], TG[GAP, 2, 3], "x", color=REF, ms=4, label="dropped frames")
-    ax.set(xlabel="x (m)", ylabel="z (m)", aspect="equal", title="frames 3545 to 3559 dropped, both anchored at frame 3544")
-    ax.legend(loc="best", fontsize=8)
+    ax.set(xlabel="x (m)", ylabel="z (m)", aspect="equal", xlim=(-55, 60))
+    ax.legend(loc="upper right", fontsize=9)
     R.fig(fig, "gap")
 
 # Sim(3) against SE(3)
@@ -775,16 +777,21 @@ if not SMOKE:
                                          "z": np.round(ev.align(TG, o_k[k_med]["Tf"], "se3")[0][::step, 2, 3], 1).tolist(),
                                          "ate": round(ok_ate[k_med], 2), "terr": round(ok_terr[k_med], 2), "loops": []}
 R.data("ablation", xp)
-fig, axs = plt.subplots(2, 4, figsize=(12, 6.2))
+fig, axs = plt.subplots(3, 3, figsize=(10, 9.6), sharex=True, sharey=True, layout="constrained")
+frames_of = {labels[nm]: np.intersect1d(np.arange(0, len(TG), step), RES[nm]["ix"]) for nm in labels if nm in RES}
+gx, gz = np.array(xp["gt"]["x"]), np.array(xp["gt"]["z"])
 for a_, (lab, rr) in zip(axs.ravel(), xp["runs"].items()):
-    a_.plot(xp["gt"]["x"], xp["gt"]["z"], color=REF, lw=1.8)
-    a_.plot(rr["x"], rr["z"], color=C[0], lw=1.0)
-    for q in rr["loops"]:
-        a_.plot(q[0], q[1], "o", color=C[1], ms=3)
-    a_.set_title(f"{lab}\nATE {rr['ate']} m, t_err {rr['terr']} %", fontsize=8)
-    a_.set_aspect("equal"); a_.set_xticks([]); a_.set_yticks([])
-for a_ in axs.ravel()[len(xp["runs"]):]:
-    a_.axis("off")
+    k_ = frames_of.get(lab, np.arange(0, len(TG), step)) // step
+    a_.plot(gx, gz, color="#bbbbbb", lw=2.5)
+    a_.plot(gx[k_] + 10 * (np.array(rr["x"]) - gx[k_]), gz[k_] + 10 * (np.array(rr["z"]) - gz[k_]), color=C[0], lw=1.2)
+    at = [k_[np.argmin(np.abs(k_ * step - q[2]))] for q in rr["loops"]]
+    a_.plot(gx[at], gz[at], "o", color=C[1], ms=4)
+    a_.set_title(f"{lab}\nATE {rr['ate']:.2f} m" + (f", {len(at)} loops" if lab in frames_of else ""))
+    a_.set_aspect("equal"); a_.set_xticks([-200, 0, 200])
+for a_ in axs[:, 0]:
+    a_.set_ylabel("z (m)")
+for a_ in axs[2]:
+    a_.set_xlabel("x (m)")
 R.fig(fig, "ablation-static")
 
 # video: the map growing and the loops correcting it
