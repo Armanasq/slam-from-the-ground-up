@@ -15,7 +15,7 @@ Controls, known answers: L = 0 (frame a itself, no gap) is tracked and has >= 50
 a frame of the other sequence has < 50 matches with every map (negative). No warnings.
 Smoke (--smoke): one place per sequence, the same L. Pass: the controls hold, every number finite, no warnings.
 Run: OMP_NUM_THREADS=1 python chapters/16-keyframe-slam/gapL.py [--smoke]  Writes data/gapL.json.
---seq00 (F1r3, 2026-12-21, after the descriptor fix of slamkit/system.py): the same procedure on KITTI 00 alone,
+--seq00 (F1r3, 2026-12-21, after the descriptor fix of slamkit/pipeline/system.py): the same procedure on KITTI 00 alone,
 10 places (its revisit stretches from revisits.revisits with revisits.json's d*, yaw* and N), negative control
 05 frame 500; writes data/gapL00.json.
 """

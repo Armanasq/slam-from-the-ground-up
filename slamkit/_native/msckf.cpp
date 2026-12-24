@@ -1,5 +1,5 @@
 // The MSCKF's inner loops: the twins of slamkit.vio.triangulate, of the per-clone loop in Filter._feature_rows, and of
-// Filter.propagate. Conventions as in slamkit/vio.py: R = R_WB, p = p_WB, T_BC the left camera in the body frame,
+// Filter.propagate. Conventions as in slamkit/estimation/vio.py: R = R_WB, p = p_WB, T_BC the left camera in the body frame,
 // z = (u_L, v_L, u_R) with u_R = NaN for a point without a stereo match, attitude error on the left (world frame).
 #include <algorithm>
 #include <array>

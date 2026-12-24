@@ -156,7 +156,7 @@ three-point RANSAC with least squares of Doer and Trommer, which the Handbook de
 unchanged [@carlone2026handbook, pdf p. 278; @kubelka2023radar, pdf p. 3]. Returns from moving objects fail the gate
 unless their own motion happens to be perpendicular to the ray.
 
-```{.python filename="slamkit/exotic.py"}
+```{.python filename="slamkit/sensors/exotic.py"}
 def doppler_ls(u, vr):
     """Sensor velocity from radial velocities of static targets: least squares of vr = -u @ v (eq-doppler).
     u is (N, d) with d = 3, or d = 2 for a radar that measures no elevation."""
@@ -393,7 +393,7 @@ choice.
 The core of the generator fires every crossing in one frame interval at once and places each at its time on the
 linear ramp:
 
-```{.python filename="slamkit/exotic.py"}
+```{.python filename="slamkit/sensors/exotic.py"}
         d = L1 - Lref
         # a pixel back at an earlier value sits an exact multiple of C from Lref; without the 1e-9 the rounding of
         # Lref +- m C decides whether that event fires now or one interval late (chapter 27 check E2, ledger.md)

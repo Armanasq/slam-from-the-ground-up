@@ -90,7 +90,7 @@ which is $\varepsilon s_R / b = 0.005 \cdot 1.000 / 1.6$ exactly. The same arith
 because every later step is turned by it, and a new 0.003125 rad is added on every metre the right wheel rolls. Over
 100 m that is $0.005 \cdot 100 / 1.6$ = 0.3125 rad, the {{< var ch23.w1_at100m_deg >}}° of @eq-slip-unequal below.
 
-```{.python filename="slamkit/fusion.py"}
+```{.python filename="slamkit/estimation/fusion.py"}
 def diff_drive(s_right, s_left, b, theta0=0.0):
     """Planar poses (x, y, theta) from the travel of each wheel per step (m), track width b (m).
     eq-diff-drive: s = (s_R + s_L) / 2, dtheta = (s_R - s_L) / b; each step is an arc, so the position moves by the
@@ -196,7 +196,7 @@ $$ {#eq-leg-velocity}
 the base velocity in the base frame from one stance foot, the gyroscope and the joint rates
 [@carlone2026handbook, pdf p. 361, eq. 12.21]. Every term is measured on the robot; no map and no camera are needed.
 
-```{.python filename="slamkit/fusion.py"}
+```{.python filename="slamkit/estimation/fusion.py"}
 def leg_body_velocity(omega, p_foot, J, qdot):
     """eq-leg-velocity (SLAM Handbook eq. 12.21): base velocity in the base frame from one stance foot that does not
     slip. omega: base angular rate (gyro), p_foot: foot position in the base frame from forward kinematics,
@@ -332,7 +332,7 @@ Jacobian is zero: no single fix can change the estimated orientation. Orientatio
 odometry, as the next section shows. The Handbook lists GNSS among the unary factors that anchor a graph globally
 [@carlone2026handbook, pdf p. 203; @carlone2026handbook, pdf p. 237].
 
-```{.python filename="slamkit/fusion.py"}
+```{.python filename="slamkit/estimation/fusion.py"}
 def gnss_factor(key, z, sigma):
     """eq-gnss-factor: a unary factor on the translation of one Pose3, residual t - z, isotropic sigma (m).
     It says nothing about orientation: its Jacobian with respect to the rotation part is zero."""
@@ -377,7 +377,7 @@ $$ {#eq-nullity}
 for $K$ poses. The rank is decided by `numpy.linalg.matrix_rank`, with its default tolerance, the largest singular
 value times the matrix size times the machine epsilon.
 
-```{.python filename="slamkit/fusion.py"}
+```{.python filename="slamkit/estimation/fusion.py"}
 def nullity(graph, values):
     """Dimension of the null space of the whitened Jacobian at `values`: the directions no factor can see.
     Rank by numpy.linalg.matrix_rank's default tolerance (largest singular value x max(M, N) x eps)."""
@@ -427,7 +427,7 @@ same sigmas is the exact model of how the data were made. Roll, pitch and, in sc
 $10^{-5}$ rad rather than zero, so the factor's covariance can be inverted. The fixes need no prior: three or more of
 them anchor the graph, and its initial values are dead reckoning from the first fix with the identity rotation.
 
-```{.python filename="slamkit/fusion.py"}
+```{.python filename="slamkit/estimation/fusion.py"}
     cur = start
     v.insert(0, cur)
     for k in range(n - 1):
@@ -579,7 +579,7 @@ distance from the fix as the crow flies. After the second bend the robot drives 
 ![Left: a road after the last fix (black) and the same road dead-reckoned with a heading that was wrong by 6° at the fix and exact odometry after it
 (blue). Orange: the error at six places. Right: that error against the distance driven, and what a straight road would give.](figures/error-follows-the-chord.png){#fig-wlg-chord}
 
-```{.python filename="slamkit/fusion.py"}
+```{.python filename="slamkit/estimation/fusion.py"}
     for j in range(len(q)):
         c = vertical_cross(q[j])
         rw = np.sum(np.linalg.norm(vertical_cross(q[j] - q[1:j + 1]), axis=1) ** 2) if j > 1 else 0.0
@@ -883,7 +883,7 @@ $\Lambda$ has rank 2: it constrains the position along the street and vertically
 The factor is a `GPSFactor` whose noise model is the information $\Lambda$ plus $10^{-6}$ on the diagonal, so that it
 can be factorised.
 
-```{.python filename="slamkit/fusion.py"}
+```{.python filename="slamkit/estimation/fusion.py"}
     u = np.asarray(los, float)
     H = -(u[1:] - u[0])
     C = sigma_rho ** 2 * (np.eye(len(H)) + np.ones((len(H), len(H))))

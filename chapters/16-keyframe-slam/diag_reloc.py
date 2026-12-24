@@ -2,7 +2,7 @@
 The full run's map points of c* +- 2 matched the frame after the gap with 45 (05, t = 1311) and 20 (06, t = 833)
 descriptor matches, under the 50 verification needs, while the raw ORB features of the same image pairs match 272
 (05 1311 / 555) and 497 (06 833 / 0). Factor tested: tracking overwrites each map point's descriptor with its latest
-observation (slamkit/system.py, M.D[loc[im]] = desc[ik]). The same map (system, relocalisation off, frame indices,
+observation (slamkit/pipeline/system.py, M.D[loc[im]] = desc[ik]). The same map (system, relocalisation off, frame indices,
 frames s0..s1) is matched to frame t with the descriptors as they are and as they were when each point was created;
 nothing else differs. Controls: two successes (05 1401 / 648, 06 923 / 92). Known answer: at creation the two agree
 for the points made at the last frame, which no later frame has observed (a test of the capture). A first version

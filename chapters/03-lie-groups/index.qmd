@@ -114,7 +114,7 @@ chapter: write a power series in $K$, reduce it with @eq-k-cubed, and name the t
 so `slamkit.lie` replaces every such coefficient by its Taylor series to $\theta^8$ when $|\theta| < 0.2$ rad
 (@sec-threshold explains the number):
 
-```{.python filename="slamkit/lie.py"}
+```{.python filename="slamkit/core/lie_single.py"}
 def _coef(th, closed, taylor):
     """closed(th) above SERIES_BELOW, else the series sum taylor[k] th^(2k). Works on arrays."""
     th = np.asarray(th, float)
@@ -169,7 +169,7 @@ $$
 a a^\top = \frac{\tfrac12(R + R^\top) - \cos\theta\, I}{1 - \cos\theta}.
 $$ {#eq-log-so3}
 
-```{.python filename="slamkit/lie.py"}
+```{.python filename="slamkit/core/lie_single.py"}
 def log_so3(R):
     """Rotation vector of R with angle in [0, pi]. # eq-log-so3
     The angle comes from atan2 of the antisymmetric and symmetric
@@ -293,7 +293,7 @@ world's origin, by more the farther away it stands. The two end with the same he
 ![One tangent vector, 0.8 m along $x$ and a turn of 30° to the left, applied to the pose X. Right: along the axes of X.
 Left: along the axes of the world, whose own motion is the dotted line at the origin.](figures/which-side.png){#fig-which-side}
 
-```{.python filename="slamkit/lie.py"}
+```{.python filename="slamkit/core/lie_single.py"}
 def numdiff(f, X, plus, minus, dim, h=1e-6):
     """Central-difference Jacobian of f at X.
     Column i is (f(X + h e_i) - f(X - h e_i)) / 2h, where '+' is the
@@ -715,7 +715,7 @@ because $\operatorname{Exp}(\delta_k)\,\Delta T_k = \Delta T_k \operatorname{Exp
 \delta_k)$ and the two small exponentials combine by addition when both are small. Barfoot derives the same rule for the
 left perturbation, and the fourth-order terms this one drops [@barfoot2026state, pdf p. 368].
 
-```{.python filename="slamkit/lie.py"}
+```{.python filename="slamkit/core/lie_single.py"}
 def propagate_cov(dT, Q):
     """First-order covariance of T_N = T_0 prod_k dT_k Exp(n_k),
     n_k ~ N(0, Q), in the right tangent space at the noise-free end

@@ -2,7 +2,7 @@
 makes observable, the pixel model with a time offset, and what injected calibration errors do to chapter 20's
 visual-inertial window on EuRoC V2_01.
 
-Development before this script (declared): slamkit/calib.py was tried once on a noise-free simulation (S1's setting)
+Development before this script (declared): slamkit/estimation/calib.py was tried once on a noise-free simulation (S1's setting)
 to confirm the Gauss-Newton converges; nothing on EuRoC was run before the criteria below were written.
 
 Criteria, written before the first run of this script (2026-12-18). Independent answers in brackets.

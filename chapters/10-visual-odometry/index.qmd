@@ -52,7 +52,7 @@ map update runs at keyframe rate instead of at every frame [@carlone2026handbook
 tracked every frame against a map and built that map from keyframes by batch optimisation in a second thread
 [@klein2007ptam, pdf p. 1 and 2].
 
-This chapter builds that system in `slamkit/vo.py`, about 400 lines of Python, for a stereo camera and for a single
+This chapter builds that system in `slamkit/frontend/vo.py`, about 400 lines of Python, for a stereo camera and for a single
 camera. It has no bundle adjustment and no loop closure; later chapters add them. It is milestone M1 of the course,
 defined before the first full run in `validate.py`:
 
@@ -214,7 +214,7 @@ reproduces the hand numbers. `vo.PnP(X, u, K, 1.0)` built on this one point retu
 
 ### The refinement, and lost frames
 
-```{.python filename="slamkit/vo.py"}
+```{.python filename="slamkit/frontend/vo.py"}
 def refine_pose(T_cw, X, u, K, sigma=1.0, k=2.0, iters=10):
     """eq-vo-robust: Gauss-Newton on the reprojection error, each point's residual divided by its pixel sigma
     (1.2^level for ORB), with a Huber kernel at k sigma (IRLS, slamkit.opt.solve), from the RANSAC pose.
@@ -304,7 +304,7 @@ map, and relocalises when tracking fails [@murartal2015orbslam, p. 8]; the cours
 the moment it most needs new points. And $\tau$ was set to 0.7 on the development frames, where 0.5, 0.7 and 0.9 gave
 nearly the same error; the local map mattered more.
 
-```{.python filename="slamkit/vo.py"}
+```{.python filename="slamkit/frontend/vo.py"}
     if b_over_z < 0.02:
         return False
     if n_inl < 50:

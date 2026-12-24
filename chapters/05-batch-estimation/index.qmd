@@ -43,7 +43,7 @@ To write this from nothing, without `slamkit`, go on to [session 4](../../worksh
 The filter of @sec-probability keeps only the newest state and pays for it: every linearisation it made is frozen into
 its covariance. A batch estimator keeps all the states and all the measurements and relinearises every one of them on
 each iteration, so an early linearisation error is corrected at the next one instead of carried forward. This chapter
-builds one, `slamkit/opt.py`, and runs it on a KITTI 00 pose graph against GTSAM.
+builds one, `slamkit/optim/opt.py`, and runs it on a KITTI 00 pose graph against GTSAM.
 
 ## From MAP to weighted least squares
 
@@ -178,7 +178,7 @@ $$
 \frac{\partial e}{\partial T_i} = -J_r^{-1}(e)\,\operatorname{Ad}\!\left(T_j^{-1}T_i\right).
 $$ {#eq-between}
 
-```{.python filename="slamkit/opt.py"}
+```{.python filename="slamkit/optim/opt.py"}
 def between_residual(Ti, Tj, Z, exact=True):
     """r = Log(Z^-1 T_i^-1 T_j) and its right Jacobians with respect to T_i and T_j. # eq-between
     T_j Exp(d) turns E = Z^-1 T_i^-1 T_j into E Exp(d), so dr/dT_j = Jr^-1(r). T_i Exp(d) turns T_i^-1 T_j into
@@ -256,7 +256,7 @@ the direction and differ in how much a single good step is worth.
 ![The factor applied to $\mu$ after a trial with gain ratio $\varrho$. Nielsen's curve on the rejected side is for a first
 failure; each further one doubles it.](figures/damping-rules.png){#fig-damping-rules}
 
-```{.python filename="slamkit/opt.py"}
+```{.python filename="slamkit/optim/opt.py"}
         if mu is None:
             mu = tau if scaling == "marquardt" else tau * H.diagonal().max()   # eq-mu0
             mu_min = 1e-20 * mu      # a long run of good steps would otherwise take mu to 0, where a rejection cannot raise it

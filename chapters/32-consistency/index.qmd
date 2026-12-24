@@ -141,7 +141,7 @@ $$
 \lambda \ \le\ \frac{Q_{\chi^2_{nd}}\!\left(\tfrac{1-p}{2}\right)}{Q_{\chi^2_{nd}}(\beta)} .
 $$ {#eq-cons-mde}
 
-```{.python filename="slamkit/consistency.py"}
+```{.python filename="slamkit/diagnostics/consistency.py"}
 def mde(n, d, p=0.95, power=0.8):
     """Smallest variance factor lambda the band of `band(n, d, p)` detects with the given power, when the true error
     covariance is lambda P: the mean NEES is then lambda chi2(n d) / n, so it leaves the top of the band with
@@ -237,7 +237,7 @@ them, so they are never computed.
 elimination filled it in, with row 3 framed. Right: the entries of $\Sigma$ the recursion computes (blue), the ones row 3
 reads (orange) and the ones it writes (=).](figures/recursion.png){#fig-cons-recursion}
 
-```{.python filename="slamkit/consistency.py"}
+```{.python filename="slamkit/diagnostics/consistency.py"}
     for i in range(n - 1, -1, -1):
         cols, vals = R.indices[R.indptr[i]:R.indptr[i + 1]], R.data[R.indptr[i]:R.indptr[i + 1]]
         rii = vals[cols == i][0]

@@ -1,0 +1,420 @@
+"""The nonlinear least-squares core (design C.2): Levenberg-Marquardt on any set of factors, normal equations with a
+cached block structure, elimination of one variable type by the Schur complement, and a report that says how the solve
+ended and which directions the measurements do not see.
+
+Minimises F(x) = sum over blocks of rho(|L r|) over the variables of a Problem. Conventions are those of
+slamkit.factors: right perturbations, whitened residuals, one kernel per factor. Unknowns are stacked type by type in
+the order of `manifolds`, the eliminated type last; inside a type, variable by variable.
+
+What it assumes, and what breaks first: the start must lie in the basin of the answer (LM is local); residuals must be
+smooth along the step (not at Log's jump at pi, nor for a point crossing the camera plane, which no factor reports);
+and coordinates should be near the origin, because a position at 10^6 m carries 1e-10 m of rounding.
+"""
+from dataclasses import dataclass, field
+import numpy as np
+import scipy.sparse as sp
+from scipy.linalg import cho_factor, cho_solve, svdvals
+from scipy.sparse.linalg import splu
+from . import factors as fa
+from .certify import _below
+from ..core import lie
+from .opt import L2, at_minimum
+
+
+class Problem:
+    """manifolds {type: lie.Group or int}, a list of factors, and what is held constant: fixed {type: indices}, or
+    {type: (n, dim) bool mask} to hold single tangent coordinates (the scale of a monocular map). eliminate names a
+    type that no factor touches twice (points, inverse depths); it is solved by the Schur complement."""
+
+    def __init__(self, manifolds, factors, fixed=None, eliminate=None):
+        self.manifolds, self.factors = dict(manifolds), list(factors)
+        self.fixed, self.eliminate = fixed or {}, eliminate
+        self._structure = None
+        for f in self.factors:
+            if sum(t == eliminate for t, _ in f.keys) > 1:
+                raise ValueError(f"{type(f).__name__} touches two '{eliminate}' variables, so they cannot be eliminated")
+
+    def structure(self, values):
+        """The cached block structure, rebuilt only when the number of variables changes. Factors, their keys and
+        `fixed` must not be edited after the first solve: make a new Problem."""
+        n = {t: len(values[t]) for t in self.manifolds}
+        if self._structure is None or self._structure.n != n:
+            self._structure = _Structure(self, n)
+        return self._structure
+
+    def block_costs(self, values):
+        """rho(|L r|) of every block, factor after factor."""
+        return np.concatenate([f.kernel.rho(np.linalg.norm(f.residual(values), axis=1)) for f in self.factors])
+
+    def cost(self, values):
+        return float(self.block_costs(values).sum())
+
+    def retract(self, values, dx):
+        """values (+) dx, dx a dict {type: (n, dim)}."""
+        return {**values, **{t: fa.retract(M, values[t], dx[t]) for t, M in self.manifolds.items()}}
+
+
+@dataclass
+class SolveReport:
+    """How a solve went. nullity is the number of directions at the answer that no factor sees (6 for a 3-D map with
+    nothing held, 7 with one camera): when it is not 0 the answer is one of a family, and a covariance does not exist.
+    nullity_from says which test gave it, "svd" or "ldl"; nullity_sure is False when an eigenvalue sits where the LDL
+    test cannot tell weak from unseen, or when the two tests disagree."""
+    stop: str = "max_iter"          # why it stopped: "gradient", "step", "cost", "max_iter", "singular" (no damping made
+    #                                 H positive definite) or "damping" (none made the cost fall)
+    converged: bool = False         # opt.at_minimum at the answer: gradient or undamped step, whatever the stop was
+    cost: list = field(default_factory=list)          # at the start and after every accepted step
+    mu: list = field(default_factory=list)            # damping of every accepted step
+    accepted: int = 0
+    rejected: int = 0
+    unknowns: int = 0               # free scalar unknowns
+    held: int = 0                   # tangent coordinates held constant
+    nullity: int = None             # None when the rank test was switched off
+    nullity_from: str = None
+    nullity_sure: bool = None
+    failures: list = field(default_factory=list)      # (iteration, what happened)
+
+
+# ---------------- linearisation ----------------
+
+def _weighted(f, values, free):
+    """Whitened r (m, d) and J (m, d, D), all keys side by side, times sqrt(w) with w = rho'(u)/u of each block (IRLS,
+    eq-irls), and with the columns of held coordinates set to zero."""
+    r, J = f.linearize(values)
+    J = np.concatenate([j * free[t][i][:, None, :] if not free[t].all() else j for j, (t, i) in zip(J, f.keys)], 2)
+    if f.kernel is L2:
+        return r, J
+    sw = np.sqrt(f.kernel.weight(np.linalg.norm(r, axis=1)))[:, None]
+    return r * sw, J * sw[:, :, None]
+
+
+class _Structure:
+    """Where every product of Jacobian blocks lands in H = J^T J and g = J^T r. Built once; each iteration then only
+    sums numbers into place (np.bincount). H is stored in three parts: H_kk, the kept variables (a value per scalar of
+    each non-zero block); H_ke, one row of length e per kept scalar and eliminated variable that meet; and H_ee, one
+    e x e block per eliminated variable."""
+
+    def __init__(self, prob, n):
+        self.n, self.elim = n, prob.eliminate
+        self.dims = {t: fa.dim(M) for t, M in prob.manifolds.items()}
+        self.kept = [t for t in prob.manifolds if t != self.elim]
+        self.free = {t: _free(prob.fixed.get(t, ()), n[t], self.dims[t]) for t in n}
+        ends = np.cumsum([0] + [n[t] * self.dims[t] for t in self.kept])
+        self.off, self.N = dict(zip(self.kept, ends)), int(ends[-1])       # first scalar of each kept type
+        if self.elim:
+            self.off[self.elim] = self.N
+        self._kept_blocks(prob.factors)
+        if self.elim:
+            self._elim_blocks(prob.factors)
+        else:
+            self._order()
+
+    def _start(self, key):
+        t, i = key
+        return self.off[t] + self.dims[t] * i                              # first scalar of each variable
+
+    def _slots(self, f):
+        """(slot, slice of f's stacked Jacobian columns) of every key."""
+        ends = np.cumsum([0] + [self.dims[t] for t, _ in f.keys])
+        return [(k, slice(a, b)) for k, (a, b) in enumerate(zip(ends[:-1], ends[1:]))]
+
+    def _kept_blocks(self, factors):
+        found = {}                                    # (type, type) -> [(factor, slices, block key)]
+        for t in self.kept:                           # every diagonal block exists, touched by a factor or not
+            s = self._start((t, np.arange(self.n[t])))
+            found[t, t] = [(None, None, s * self.N + s)]
+        for q, f in enumerate(factors):
+            for (a, sa) in self._slots(f):
+                for (b, sb) in self._slots(f):
+                    ta, tb = f.keys[a][0], f.keys[b][0]
+                    if self.elim not in (ta, tb):
+                        found.setdefault((ta, tb), []).append(
+                            (q, (sa, sb), self._start(f.keys[a]) * self.N + self._start(f.keys[b])))
+        self.kk = [[] for _ in factors]               # per factor: (slices, target of every scalar)
+        rows, cols, size = [], [], 0
+        for (ta, tb), items in found.items():
+            uniq, inv = np.unique(np.concatenate([k for *_, k in items]), return_inverse=True)
+            da, db = self.dims[ta], self.dims[tb]
+            r = (uniq // self.N)[:, None, None] + np.arange(da)[:, None]
+            c = (uniq % self.N)[:, None, None] + np.arange(db)
+            r, c = np.broadcast_arrays(r, c)
+            rows.append(r.ravel()); cols.append(c.ravel())
+            at = 0
+            for q, sl, k in items:
+                if q is not None:
+                    self.kk[q].append((sl, (size + inv[at:at + len(k), None] * da * db + np.arange(da * db)).ravel()))
+                at += len(k)
+            size += len(uniq) * da * db
+        self.rows, self.cols = np.concatenate(rows), np.concatenate(cols)
+        self.diag = np.empty(self.N, int)
+        on = np.flatnonzero(self.rows == self.cols)
+        self.diag[self.rows[on]] = on
+
+    def _elim_blocks(self, factors, chunk=64):
+        """H_ke as rows (kept scalar kr, eliminated variable kp), sorted into chunks of eliminated variables that see
+        nearby kept variables, so that each chunk's part of the Schur complement is one small dense product."""
+        e, n = self.dims[self.elim], self.n[self.elim]
+        self.ke, self.ee, keys, sizes = [None] * len(factors), [None] * len(factors), [], []
+        for q, f in enumerate(factors):
+            el = [(k, s) for k, s in self._slots(f) if f.keys[k][0] == self.elim]
+            if not el:
+                continue
+            p = f.keys[el[0][0]][1]
+            self.ee[q] = (el[0][1], (p[:, None] * e * e + np.arange(e * e)).ravel())
+            kr = [(self._start(f.keys[k])[:, None] + np.arange(s.stop - s.start)) for k, s in self._slots(f) if k != el[0][0]]
+            cols = np.concatenate([np.arange(s.start, s.stop) for k, s in self._slots(f) if k != el[0][0]] or [[]]).astype(int)
+            self.ke[q] = (cols, el[0][1])
+            keys.append((np.concatenate(kr, 1) * n + p[:, None]).ravel() if kr else np.zeros(0, int))
+            sizes.append((q, len(keys[-1])))
+        uniq, inv = np.unique(np.concatenate(keys), return_inverse=True)
+        kr, kp = uniq // n, uniq % n
+        first = np.full(n, self.N)
+        np.minimum.at(first, kp, kr)
+        place = np.empty(n, int)
+        place[np.argsort(first, kind="stable")] = np.arange(n)             # eliminated variable -> its place in line
+        order = np.argsort(place[kp], kind="stable")
+        rank = np.empty_like(order)
+        rank[order] = np.arange(len(order))
+        self.kr, self.kp = kr[order], kp[order]
+        at = 0
+        for q, k in sizes:
+            self.ke[q] += ((rank[inv[at:at + k]][:, None] * e + np.arange(e)).ravel(),)
+            at += k
+        where = place[self.kp]
+        cuts = np.searchsorted(where, np.arange(0, n + chunk, chunk))
+        self.chunks = []
+        for a, b in zip(cuts[:-1], cuts[1:]):
+            if b > a:
+                u, pos = np.unique(self.kr[a:b], return_inverse=True)
+                self.chunks.append((slice(a, b), u, pos, where[a:b] % chunk, int(where[b - 1] % chunk) + 1))
+
+    def _order(self):
+        """A fill-reducing order (SuperLU's minimum degree) found once, and the CSC pattern of H in that order.
+        ponytail: scipy's SuperLU repeats its symbolic step on every call; only the ordering is saved. CHOLMOD would
+        save both."""
+        d = np.where(self.rows == self.cols, 1.0 + np.bincount(self.rows, minlength=self.N)[self.rows], 1e-3)
+        A = sp.csc_matrix((d, (self.rows, self.cols)), shape=(self.N, self.N))
+        self.place = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True)).perm_c
+        P = sp.csc_matrix((np.arange(1, len(d) + 1), (self.place[self.rows], self.place[self.cols])), shape=A.shape)
+        P.sort_indices()
+        self.csc = P.data - 1, P.indices, P.indptr
+
+    # ---------------- every iteration ----------------
+
+    def assemble(self, prob, values):
+        """H and g at values: (Hkk, Hke, Hee, gk, ge), the last of Hke, Hee and ge None without elimination. A held
+        coordinate gets 1 on the diagonal and zeros elsewhere, so its step is 0."""
+        e = self.dims[self.elim] if self.elim else 0
+        n = self.n[self.elim] if self.elim else 0
+        Hkk, Hke, Hee = np.zeros(len(self.rows)), np.zeros((len(self.kr), e)) if e else None, np.zeros((n, e, e))
+        g = np.zeros(self.N + n * e)
+        for q, f in enumerate(prob.factors):
+            r, J = _weighted(f, values, self.free)
+            JT = np.swapaxes(J, 1, 2)
+            H = JT @ J
+            for (sa, sb), at in self.kk[q]:
+                Hkk += np.bincount(at, H[:, sa, sb].ravel(), len(Hkk))
+            if e and self.ee[q]:
+                (s, at), (cols, _, kat) = self.ee[q], self.ke[q]
+                Hee += np.bincount(at, H[:, s, s].ravel(), Hee.size).reshape(Hee.shape)
+                Hke += np.bincount(kat, H[:, cols, s].ravel(), Hke.size).reshape(Hke.shape)
+            gf = (JT @ r[..., None])[..., 0]
+            at = np.concatenate([self._start(k)[:, None] + np.arange(self.dims[k[0]]) for k in f.keys], 1)
+            g += np.bincount(at.ravel(), gf.ravel(), len(g))
+        held = ~np.concatenate([self.free[t].ravel() for t in self.kept])
+        Hkk[self.diag[held]] = 1.0
+        if e:
+            Hee[:, np.arange(e), np.arange(e)] += ~self.free[self.elim]
+        return Hkk, Hke, Hee, g[:self.N], g[self.N:].reshape(n, e)
+
+    def gradient_and_scale(self, H):
+        """g and D = diag(H), stacked. A variable no factor sees gets D = 1: damped in place, its step is 0."""
+        D = np.r_[H[0][self.diag], np.einsum("pii->pi", H[2]).ravel()]
+        return np.r_[H[3], H[4].ravel()], np.where(D > 0, D, 1.0)
+
+    def step(self, H, mu, D):
+        """Solve (H + mu diag(D)) dx = -g; returns dx, stacked. Raises LinAlgError or RuntimeError when the damped
+        matrix is not positive definite."""
+        Hkk, Hke, Hee, gk, ge = H
+        Hkk = Hkk.copy()
+        Hkk[self.diag] += mu * D[:self.N]
+        if self.elim:
+            e = Hee.shape[1]
+            return self._schur(Hkk, Hke, Hee + mu * D[self.N:].reshape(-1, e, 1) * np.eye(e), gk, ge)
+        data, ind, ptr = self.csc
+        lu = splu(sp.csc_matrix((Hkk[data], ind, ptr), shape=(self.N, self.N)), permc_spec="NATURAL",
+                  diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
+        if not (lu.U.diagonal() > 0).all():
+            raise np.linalg.LinAlgError("normal matrix is not positive definite")
+        b = np.empty(self.N)
+        b[self.place] = -gk
+        return lu.solve(b)[self.place]
+
+    def _schur(self, Hkk, Hke, Hee, gk, ge):
+        """Eliminate: with H_ee = A A^T block by block and F = H_ke A^-T, the reduced matrix is S = H_kk - F F^T
+        and the right-hand side -g_k + F A^-1 g_e; then dx_e = -A^-T (A^-1 g_e + F^T dx_k). # eq-ba-schur
+        S is scaled to a unit diagonal before its Cholesky factorisation, which changes only the rounding: a focal
+        length and a rotation differ by orders of magnitude.
+        ponytail: S is dense, so kept unknowns beyond about 5000 need a sparse S."""
+        n, e = ge.shape
+        Ai = np.linalg.inv(np.linalg.cholesky(Hee))                        # A^-1
+        y = np.einsum("pij,pj->pi", Ai, ge)
+        F = np.einsum("ri,rji->rj", Hke, Ai[self.kp])
+        S = np.zeros((self.N, self.N))
+        S[self.rows, self.cols] = Hkk
+        for sl, u, pos, col, width in self.chunks:
+            B = np.zeros((len(u), width, e))
+            B[pos, col] = F[sl]
+            B = B.reshape(len(u), -1)
+            S[u[:, None], u] -= B @ B.T
+        d = np.diag(S)
+        if not (d > 0).all():
+            raise np.linalg.LinAlgError("reduced matrix has a non-positive diagonal")
+        q = 1.0 / np.sqrt(d)
+        rhs = -gk + np.bincount(self.kr, np.sum(F * y[self.kp], 1), self.N)
+        dk = q * cho_solve(cho_factor(S * q[:, None] * q, lower=True), q * rhs)
+        Ft = np.stack([np.bincount(self.kp, F[:, c] * dk[self.kr], n) for c in range(e)], 1)
+        return np.r_[dk, -np.einsum("pji,pj->pi", Ai, y + Ft).ravel()]
+
+    def split(self, dx):
+        """Stacked step -> {type: (n, dim)}."""
+        return {t: dx[self.off[t]:self.off[t] + self.n[t] * d].reshape(-1, d) for t, d in self.dims.items()}
+
+
+def _free(fixed, n, d):
+    """(n, d) bool, False where held; fixed is a list of indices or an (n, d) bool mask of held coordinates."""
+    fixed = np.asarray(fixed)
+    if fixed.dtype == bool and fixed.shape == (n, d):
+        return ~fixed
+    m = np.ones((n, d), bool)
+    m[fixed.astype(int)] = False
+    return m
+
+
+# ---------------- Levenberg-Marquardt ----------------
+
+def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol=0.0, rank=True):
+    """Minimise prob from values; returns (values, SolveReport). # eq-gn-step
+    Each step solves (H + mu D) dx = -g with D = diag(H) (Marquardt), mu_0 = tau, and Nielsen's update from the gain
+    ratio [@madsen2004nlls], as opt.solve does. A step is accepted only if the cost falls; the fall is summed block by
+    block, which keeps it accurate when it is 1e-12 of the cost. A failed factorisation or a cost that is not finite
+    is a rejected step, recorded in the report, and raises mu: no step is ever invented.
+    Stops when max |g_i| / sqrt(H_ii) <= g_tol, |dx| <= dx_tol (its units are mixed), or an accepted step lowers the
+    cost by at most f_tol of it (0 runs to rounding; bundle adjustment, whose valley is flat, wants 1e-12). rank=False skips the rank test, which can cost more than the solve.
+    None of these is a claim of success: heavy damping also makes dx small. `converged` is decided afterwards, on a
+    fresh linearisation at the answer (opt.at_minimum)."""
+    st = prob.structure(values)
+    rep = SolveReport(held=int(sum((~m).sum() for m in st.free.values())))
+    rep.unknowns = sum(m.size for m in st.free.values()) - rep.held
+    rho = prob.block_costs(values)
+    rep.cost.append(float(rho.sum()))
+    mu, nu = tau, 2.0
+    for it in range(max_iter):
+        H = st.assemble(prob, values)
+        g, D = st.gradient_and_scale(H)
+        if np.abs(g / np.sqrt(D)).max() <= g_tol:
+            rep.stop = "gradient"
+            break
+        stop = None
+        while stop is None:
+            try:
+                dx = st.step(H, mu, D)
+            except (np.linalg.LinAlgError, RuntimeError) as err:
+                rep.failures.append((it, str(err)))
+                dx, gain = None, -1.0
+            else:
+                new = prob.retract(values, st.split(dx))
+                rho_new = prob.block_costs(new)
+                gain = float(np.sum(rho - rho_new))
+                if not np.isfinite(gain):
+                    rep.failures.append((it, "the cost is not finite after the step"))
+                    gain = -1.0
+            if gain > 0:
+                break
+            rep.rejected += 1
+            mu, nu = mu * nu, 2 * nu
+            if dx is not None and np.linalg.norm(dx) <= dx_tol:
+                stop = "step"
+            elif mu > 1e30:
+                stop = "singular" if dx is None else "damping"
+        if stop:
+            rep.stop = stop
+            break
+        ratio = gain / (0.5 * dx @ (mu * D * dx - g))                       # eq-gain
+        values, rho = new, rho_new
+        rep.accepted += 1
+        rep.cost.append(float(rho.sum()))
+        rep.mu.append(mu)
+        mu, nu = max(mu * max(1 / 3, 1 - (2 * ratio - 1) ** 3), 1e-20 * tau), 2.0
+        if np.linalg.norm(dx) <= dx_tol:
+            rep.stop = "step"
+            break
+        if gain <= f_tol * rep.cost[-2]:
+            rep.stop = "cost"
+            break
+    H = st.assemble(prob, values)
+    g, D = st.gradient_and_scale(H)
+    rep.converged = at_minimum(g, D, rep.cost[-1], lambda m: st.step(H, m, D), g_tol, dx_tol)
+    if rank:
+        rep.nullity, rep.nullity_from, rep.nullity_sure = nullity(prob, values)
+    return values, rep
+
+
+# ---------------- the gauge ----------------
+
+def jacobian(prob, values):
+    """The whitened, kernel-weighted Jacobian of all free unknowns, sparse CSR (rows, unknowns)."""
+    st = prob.structure(values)
+    rows, cols, vals, at = [], [], [], 0
+    for f in prob.factors:
+        J = _weighted(f, values, st.free)[1]
+        m, d, _ = J.shape
+        c = np.concatenate([st._start(k)[:, None] + np.arange(st.dims[k[0]]) for k in f.keys], 1)
+        r, c = np.broadcast_arrays(at + np.arange(m * d).reshape(m, d, 1), c[:, None, :])
+        rows.append(r.ravel()); cols.append(c.ravel()); vals.append(J.ravel())
+        at += m * d
+    order = st.kept + ([st.elim] if st.elim else [])
+    free = np.concatenate([st.free[t].ravel() for t in order])
+    J = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(at, len(free)))
+    return J[:, np.flatnonzero(free)]
+
+
+def nullity(prob, values, dense_below=2000):
+    """Number of directions in the tangent space at values that change no residual to first order: the dimension of the
+    null space of J, its columns scaled to unit length so that metres, radians and pixels count alike. # eq-nullity
+    Returns (nullity, "svd" or "ldl", sure).
+    LDL: by Sylvester's law of inertia the negative pivots of H - sigma I, H = J^T J, count the eigenvalues below sigma.
+    Rounding leaves a true zero near 1e-16 |H|, so the count is taken at sigma = 1e-14 |H|, and again at 1e-12 |H|: an
+    eigenvalue between the two is a weak direction close to where H cannot tell it from an unseen one, and `sure` is
+    False. (Measured: the far end of an odometry chain of 10000 poses with no closure has five such directions; the
+    count at 1e-14 was still right.)
+    SVD: below `dense_below` unknowns the singular values of J decide, at numpy's matrix_rank tolerance; they see
+    eigenvalues of H down to 1e-26, so a long chain's weak modes are not mistaken for gauge. `sure` is then whether
+    the LDL count agrees."""
+    J = jacobian(prob, values)
+    norm = np.sqrt(np.asarray(J.multiply(J).sum(0)).ravel())
+    J = J @ sp.diags(1.0 / np.where(norm > 0, norm, 1.0))
+    n = J.shape[1]
+    H = (J.T @ J).tocsc()
+    top = abs(H).sum(0).max()
+    ldl, weak = (_below(H, sp.identity(n, format="csc"), s * top) for s in (1e-14, 1e-12))
+    if n > dense_below or J.shape[0] * n > 2e7:
+        return ldl, "ldl", ldl == weak
+    s = svdvals(J.toarray())
+    k = n - int((s > max(J.shape) * np.finfo(float).eps * s[0]).sum())
+    return k, "svd", k == ldl
+
+
+# ---------------- slamkit 1 problems on this core ----------------
+
+def from_pose_graph(g, kernel=L2):
+    """A graph.PoseGraph or opt.PoseGraph as a Problem with one variable type "x" (values {"x": X}): the same
+    factors, noise, holds and Jacobian choice, one kernel on the relative-pose factors. opt.solve(g, X) keeps slamkit
+    1's numbers; solve(from_pose_graph(g), {"x": X}) finds the same minimum with other rounding."""
+    G = {3: lie.SE2, 6: lie.SE3}[g.G.dim if hasattr(g, "G") else 6]
+    col = lambda fs, k: np.array([f[k] for f in fs])
+    fs = [fa.Between(G, "x", col(g.factors, 0), col(g.factors, 1), col(g.factors, 2), fa.Noise(col(g.factors, 3)),
+                     kernel, g.exact)]
+    if g.priors:
+        fs.append(fa.Prior(G, "x", col(g.priors, 0), col(g.priors, 1), fa.Noise(col(g.priors, 2))))
+    return Problem({"x": G}, fs, {"x": np.setdiff1d(np.arange(g.n), g.free)})

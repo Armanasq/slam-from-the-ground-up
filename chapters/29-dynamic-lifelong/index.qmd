@@ -223,7 +223,7 @@ frame-1 coordinates a static point moves 5 cm to the left: $R = I$, $\mathbf{t} 
 The code reproduces it: the lab prints $\hat u$ = {{< var ch29.hand_pred_u >}}, $|\mathbf{r}|$ =
 {{< var ch29.hand_r_px >}} px and $d^2$ = {{< var ch29.hand_d2 >}}.
 
-```{.python filename="slamkit/dynamic.py"}
+```{.python filename="slamkit/mapping/dynamic.py"}
 def mc_test(u0, z0, s0, u1, s1, T10, K, alpha=0.01):
     """eq-dyn-d2: the squared Mahalanobis norm of the motion-consistency residual under the static hypothesis,
     Sigma = (s0^2 + s1^2) I + sigma_z^2 j j^T with s the keypoint's pixel sigma (1.2^level for ORB), sigma_z =

@@ -45,7 +45,7 @@ Milestone M2 is the course's first complete visual SLAM system. Its definition w
 the first run: on KITTI 00 stereo, an ATE at most three times ORB-SLAM3's and a mean segment error at most twice
 ORB-SLAM3's; on EuRoC V2_01 stereo, an ATE at most three times ORB-SLAM3's. ORB-SLAM3 runs with loop closing on, in
 the same configuration as chapter 10, three times per sequence, and the median counts. The system is
-`slamkit/system.py`. It reuses chapter 10's tracker and keyframe rule, chapter 12's local bundle adjustment, chapter
+`slamkit/pipeline/system.py`. It reuses chapter 10's tracker and keyframe rule, chapter 12's local bundle adjustment, chapter
 15's vocabulary, verification and relocalisation, and chapter 13's pose graph solver. What is new is the bookkeeping
 that lets a map be revisited: the covisibility graph, culling, loop detection against the map rather than against
 images, and the correction that moves a whole map when a loop closes.
@@ -122,7 +122,7 @@ $W_{12} = 4$. Each new keyframe's parent in the spanning tree is the earlier key
 [@murartal2015orbslam, pdf p. 6], so keyframe 1's parent is 0 and keyframe 2's is 1, not 0. `system.covisibility` gives
 3, 1 and 4 (check H1).
 
-```{.python filename="slamkit/system.py"}
+```{.python filename="slamkit/pipeline/system.py"}
 def covisibility(kf, pt, n_kf, n_pts):
     """Covisibility weights: W[a, b] = number of map points observed by both keyframes a and b (a != b), from the
     observation rows (keyframe kf[r] sees point pt[r]). W = A A^T with A the keyframe-by-point incidence matrix."""
@@ -304,7 +304,7 @@ Identity information also adds metres to radians: an error of 1 rad costs as muc
 units, not a noise model, and nothing in the derivation supports it. @sec-sys-answer changes both weights at the closure where it
 should matter most.
 
-```{.python filename="slamkit/system.py"}
+```{.python filename="slamkit/pipeline/system.py"}
     X0 = Twc.copy()
     D = T_k_new @ inv_T(Twc[k])
     n = len(Twc)
@@ -707,7 +707,7 @@ end.
 returns to the first view. The curves are the mean Hamming distance between what it sees and the descriptor that the map
 kept.](figures/point-descriptor.png){#fig-sys-descriptor}
 
-`slamkit/system.py` now does what ORB-SLAM does. Tracking leaves descriptors alone. Each map point keeps the
+`slamkit/pipeline/system.py` now does what ORB-SLAM does. Tracking leaves descriptors alone. Each map point keeps the
 descriptor of every keyframe that observed it, and when a keyframe is added, the point takes the descriptor whose
 median Hamming distance to the others is smallest (`distinctive` in `system.py`, ORB-SLAM3's
 `MapPoint::ComputeDistinctiveDescriptors`). The two failed maps then give {{< var ch16.dg_new_05_1311_now >}} and

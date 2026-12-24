@@ -148,7 +148,7 @@ Without the clamp, the time a voxel needs to change state grows with the number 
 way [@hornung2013octomap, pdf p. 5]: with these values a voxel hit $k$ times needs about $0.85k/0.4 \approx 2.1k$
 crossing beams, so a car parked through a long recording would take more than twice as long to leave the map. `tests/test_maps.py` checks these counts by hand.
 
-```{.python filename="slamkit/maps.py"}
+```{.python filename="slamkit/mapping/maps.py"}
     def integrate(self, hit, free):
         """eq-logodds: l <- clamp(l + L_OCC) for hit voxels, clamp(l + L_FREE) for crossed voxels."""
         keys = np.concatenate([hit, free])
@@ -193,7 +193,7 @@ A Python loop over every beam and every voxel is slow, so `slamkit` advances all
 operation per boundary crossing. The guard `cur == e` stops a beam stepping past its end voxel on an axis it has
 finished, which floating-point ties could otherwise cause.
 
-```{.python filename="slamkit/maps.py"}
+```{.python filename="slamkit/mapping/maps.py"}
     while len(n):
         out.append(pack(cur))
         tm = np.where(cur == e, np.inf, t_max)  # never step past the end voxel

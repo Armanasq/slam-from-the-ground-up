@@ -123,7 +123,7 @@ A pinhole with the same $K$ would put the point at $(535.491, 254.207)$: the len
 almost all of it through $k_1$. `distort` and `project` below reproduce both pixels to $10^{-9}$ px, and OpenCV's
 `projectPoints` gives the same EuRoC pixel to $10^{-6}$ px.
 
-```{.python filename="slamkit/camera.py"}
+```{.python filename="slamkit/sensors/camera.py"}
 def distort(xn, dist, model="radtan"):
     """Undistorted normalised coordinates (N, 2) to distorted normalised coordinates (N, 2)."""
     x, y = xn[:, 0], xn[:, 1]
@@ -258,7 +258,7 @@ $$ {#eq-proj-jac}
 The lens block for @eq-radtan follows by differentiating each term; with $\rho = 1 + k_1 r^2 + k_2 r^4 + k_3 r^6$ and
 $\rho' = \mathrm{d}\rho/\mathrm{d}(r^2)$, its first entry is $\rho + 2x^2\rho' + 2p_1 y + 6p_2 x$.
 
-```{.python filename="slamkit/camera.py"}
+```{.python filename="slamkit/sensors/camera.py"}
     if model == "radtan":
         dn = np.zeros((len(X), 2, 3))                              # d normalised / d point
         dn[:, 0, 0] = dn[:, 1, 1] = 1 / z
@@ -284,7 +284,7 @@ $$ {#eq-undistort-newton}
 
 which reuses the 2×2 lens Jacobian from @eq-proj-jac.
 
-```{.python filename="slamkit/camera.py"}
+```{.python filename="slamkit/sensors/camera.py"}
     xn = xd.copy()
     for _ in range(iters):
         r = distort(xn, dist) - xd
@@ -557,7 +557,7 @@ a free choice, and a sensible one keeps the new images close to the old ones. Th
 OpenCV's output. The relative rotation is shared: each camera takes half of $R$, after which they are parallel, and then
 both make the smallest turn that brings the baseline onto $x$. In code, with the half taken in the rotation vector:
 
-```{.python filename="slamkit/camera.py"}
+```{.python filename="slamkit/sensors/camera.py"}
     half = rotvec_to_R(R_to_rotvec(R10) / 2)
     t = half.T @ t10                                              # both cameras now share the mean orientation
     if abs(t[0]) <= abs(t[1]):
@@ -620,7 +620,7 @@ To fill the new image, start from each of its pixels and ask where to look in th
 $K_n^{-1}\tilde u'$, the transpose $R_i^\top$ turns it back into the raw camera, and the projection of this chapter, lens
 included, gives the raw pixel:
 
-```{.python filename="slamkit/camera.py"}
+```{.python filename="slamkit/sensors/camera.py"}
     xn = pixel_to_normalised(np.c_[u.ravel(), v.ravel()], K_new)
     uv = project(np.c_[xn, np.ones(len(xn))] @ R, K, dist, model)      # a row times R is R^T times the column
 ```
@@ -666,7 +666,7 @@ KITTI's authors rectified their images with OpenCV's conventions [@geiger2013vis
 `calib.txt` gives each camera as $P_i = K[I \mid t_i]$ in the rectified frame of camera 0, so
 $P_i[0, 3] = f_x t_{i,x}$ and the baseline is a difference of two numbers:
 
-```{.python filename="slamkit/camera.py"}
+```{.python filename="slamkit/sensors/camera.py"}
     f = P_left[0, 0]
     return f, (P_left[0, 3] - P_right[0, 3]) / f
 ```

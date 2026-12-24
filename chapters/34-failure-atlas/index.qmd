@@ -182,7 +182,7 @@ The covariance is that of $r = \operatorname{Log}(Z^{-1} T_i^{-1} T_j)$, the dis
 both noises: $\Sigma = \Sigma_o + \Sigma_l$, with $\Sigma_l$ the loop's and $\Sigma_o$ the odometry's, propagated over the
 $j - i$ steps between the two ends as in @sec-banana (`lie.propagate_cov`).
 
-```{.python filename="slamkit/faults.py"}
+```{.python filename="slamkit/diagnostics/faults.py"}
     for i, j, Z, _ in loops:                                   # i < j; e and both covariances live at pose j
         e = lie.SE3.log(inv_T(Z) @ inv_T(Tw[i]) @ Tw[j])
         chi2.append(float(e @ np.linalg.solve(lie.propagate_cov(dT[i:j], Q) + S_loop, e)))
@@ -304,7 +304,7 @@ run of the same segment (grey), or its true loops. The intrinsics fault is a $k_
 
 ### Time offset {#sec-atlas-timeoffset}
 
-```{.python filename="slamkit/faults.py"}
+```{.python filename="slamkit/diagnostics/faults.py"}
     if f == "time_offset":
         tr = calib.shift_tracks(tr, m)                         # image taken at IMU time t is stamped t - m
 ```
@@ -373,7 +373,7 @@ absorbed into a slightly wrong map, which is why chapter 07 calibrates with a ta
 
 ### Bias step {#sec-atlas-bias}
 
-```{.python filename="slamkit/faults.py"}
+```{.python filename="slamkit/diagnostics/faults.py"}
     elif f == "bias_step":
         ax = rng.normal(size=3); ax /= np.linalg.norm(ax)
         acc = acc.copy()
@@ -410,7 +410,7 @@ These two are the easy ones, and the reason is instructive. Both remove measurem
 measurements directly. A strip $q$ of the width keeps a share of tracks close to $q$ (P4); a gap of $m$ seconds is
 $m/0.1$ keyframe intervals in the timestamps (P3, exact on every segment). Neither needs a model of the estimator.
 
-```{.python filename="slamkit/faults.py"}
+```{.python filename="slamkit/diagnostics/faults.py"}
     elif f == "dropped":                                       # the camera stream stops for m seconds
         t_on = tr[kon][0]
         keep = [k for k in range(n) if not (t_on < tr[k][0] < t_on + m)]
@@ -538,7 +538,7 @@ Before naming a fault from one abnormal output, check that the outputs a competi
 `faults.diagnose` writes that method down as rules: the first feature in a fixed order that crosses its threshold
 names the fault, and no crossing means clean. The thresholds come from the six clean training runs and nothing else.
 
-```{.python filename="slamkit/faults.py"}
+```{.python filename="slamkit/diagnostics/faults.py"}
 ORDER = [("dropped", "gap", 1), ("texture", "tracks_min", -1), ("false_loop", "loop_max", 1),
          ("dynamic", "outlier_max", 1), ("bias_step", "ba_step", 1), ("time_offset", "offset_dev", 1),
          ("intrinsics", "radial_dev", 1), ("intrinsics", "imu_chi2", 1)]
@@ -603,7 +603,7 @@ chapter 32. In my go2-estimator-policy the opposite inconsistency appears: an EK
 chapters 20 and 21, runs the six clean training segments and the ladder of each fault, fixes the thresholds and
 $m^*$, writes them to `data/magnitudes.json`, and only then runs the 48 held-out runs. In all it is
 {{< var ch34.n_runs >}} runs; the estimator part of each is cached by configuration and the source of
-`slamkit/faults.py`, so a rerun after a text change takes about a minute and a cold run about ten on 30 processes.
+`slamkit/diagnostics/faults.py`, so a rerun after a text change takes about a minute and a cold run about ten on 30 processes.
 `--smoke` uses 10 s segments, the same number of runs, and chapter 20 and 21's smoke values for R1 and R2. No run raised
 a warning. Checks: {{< var ch34.status >}}.
 

@@ -1,0 +1,370 @@
+"""Batch estimation (chapter 05): Gauss-Newton and Levenberg-Marquardt on manifolds, robust kernels as iteratively
+reweighted least squares, a pose graph on SE(3), and covariance from the inverse Hessian.
+
+Conventions (those of slamkit.lie, chapter 03):
+- A problem supplies whitened residual blocks r (nb, d), so the cost is sum_i rho(|r_i|) with rho(u) = u^2 / 2 for
+  plain least squares, a sparse or dense Jacobian of the stacked r with respect to the tangent of the free variables,
+  and a retraction x (+) dx. For poses the retraction is the right one, T Exp(dx), tangent (rho, theta).
+- Residuals are prediction minus measurement, r = Log(Z^-1 T_i^-1 T_j), so the normal equations read
+  (J^T J) dx = -J^T r.
+- The robust weight of a block is w(u) = rho'(u) / u, with u the Mahalanobis norm of the block [@barfoot2026state,
+  pdf p. 210, eq. 5.70].
+"""
+from typing import Callable, NamedTuple
+import numpy as np
+import scipy.sparse as sp
+from scipy.sparse.linalg import splu
+from ..core import lie_single as lie
+from ..core.pose import inv_T
+
+
+# ---------------- robust kernels ----------------
+
+class Kernel(NamedTuple):
+    name: str
+    rho: Callable      # cost of a block as a function of its Mahalanobis norm u
+    weight: Callable   # rho'(u) / u, the IRLS weight
+
+
+L2 = Kernel("L2", lambda u: 0.5 * u**2, lambda u: np.ones_like(u))
+
+
+def huber(k):
+    """rho = u^2/2 inside k, k (u - k/2) outside; w = min(1, k/u). # eq-huber"""
+    return Kernel(f"Huber({k:g})", lambda u: np.where(u <= k, 0.5 * u**2, k * (u - 0.5 * k)),
+                  lambda u: np.minimum(1.0, k / np.maximum(u, 1e-300)))
+
+
+def cauchy(c):
+    """rho = c^2/2 ln(1 + u^2/c^2); w = 1 / (1 + u^2/c^2). # eq-cauchy"""
+    return Kernel(f"Cauchy({c:g})", lambda u: 0.5 * c**2 * np.log1p((u / c) ** 2),
+                  lambda u: 1.0 / (1.0 + (u / c) ** 2))
+
+
+def geman_mcclure(c):
+    """rho = c^2/2 u^2 / (c^2 + u^2); w = 1 / (1 + u^2/c^2)^2. # eq-gm"""
+    return Kernel(f"Geman-McClure({c:g})", lambda u: 0.5 * c**2 * u**2 / (c**2 + u**2),
+                  lambda u: 1.0 / (1.0 + (u / c) ** 2) ** 2)
+
+
+# ---------------- the solver ----------------
+
+class VectorProblem:
+    """A problem in R^n: residual(x) -> (m,) or (nb, d) whitened residuals, jacobian(x) -> (m, n). Retraction is +."""
+
+    def __init__(self, residual, jacobian):
+        self.residual_fn, self.jacobian_fn = residual, jacobian
+
+    def residual(self, x):
+        r = np.asarray(self.residual_fn(x), float)
+        return r.reshape(len(r), -1)
+
+    def jacobian(self, x):
+        return self.jacobian_fn(x)
+
+    def retract(self, x, dx):
+        return x + dx
+
+
+def _solve(A, b):
+    if sp.issparse(A):
+        # SuperLU in symmetric mode with a minimum-degree ordering of A + A^T and no pivoting off the diagonal: for an
+        # SPD matrix its factors have the fill of a sparse Cholesky factor (ponytail: CHOLMOD is not installed)
+        return splu(A.tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0,
+                    options=dict(SymmetricMode=True)).solve(b)
+    return np.linalg.solve(A, b)
+
+
+def _cost(r, kernel):
+    return float(np.sum(kernel.rho(np.linalg.norm(r, axis=1))))
+
+
+def at_minimum(g, d, cost, undamped, g_tol=1e-10, dx_tol=1e-10):
+    """Whether a solve has arrived, judged without the damping: a step can be small only because mu is large, as it is
+    after a run of rejections with a wrong Jacobian. # eq-converged
+    g is the gradient, d = diag(H), cost = F, undamped(mu) the solution of (H + mu D) dx = -g for a tiny mu (it only
+    keeps a free gauge solvable). True when one of three holds: max |g_i| / sqrt(d_i) <= g_tol (whitened units, so it
+    does not depend on metres or radians); |dx| <= dx_tol; or the model promises less than 1e-8 of the cost,
+    -g^T dx / 2 <= 1e-8 F. It trusts the Jacobian that made g: one whose wrong g is zero cannot be caught here
+    (factors.check_factor does that)."""
+    if np.abs(g / np.sqrt(np.where(d > 0, d, 1.0))).max() <= g_tol:
+        return True
+    for mu in (1e-12, 1e-8):
+        try:
+            dx = undamped(mu)
+        except (np.linalg.LinAlgError, RuntimeError):
+            continue
+        return bool(np.linalg.norm(dx) <= dx_tol or 0 <= -0.5 * g @ dx <= 1e-8 * cost)
+    return False
+
+
+def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="nielsen", scaling="marquardt",
+          g_tol=1e-10, dx_tol=1e-10, keep_path=False):
+    """Minimise sum_i rho(|r_i(x)|) by Gauss-Newton (method='gn') or Levenberg-Marquardt ('lm'). # eq-gn-step
+    A kernel other than L2 makes each step a weighted least-squares step with w = rho'(u)/u evaluated at the current x
+    (IRLS). LM solves (H + mu D) dx = -g with D = diag(H) ('marquardt') or I ('levenberg'). mu_0 = tau max diag(H) for D = I
+    (Madsen et al. 2004, eq. 3.14); with D = diag(H) that scale is already in D, so mu_0 = tau. LM
+    accepts a step only if the cost falls, and updates mu from the gain ratio by Nielsen's rule or Marquardt's x10.
+    Returns x and a history dict: cost after every iteration, mu, accepted steps, number of factorisations, whether the
+    normal matrix was singular, and with keep_path the estimate after every iteration. converged is at_minimum's verdict,
+    not the size of the last damped step (it was until 2026-12-22)."""
+    r = prob.residual(x)
+    cost = _cost(r, kernel)
+    hist = dict(cost=[cost], mu=[], accepted=0, factorisations=0, converged=False, finite=True, singular=False,
+                x=[x] if keep_path else None)
+    mu, nu = None, 2.0
+    for _ in range(max_iter):
+        w = kernel.weight(np.linalg.norm(r, axis=1))
+        sw = np.repeat(np.sqrt(w), r.shape[1])
+        J = prob.jacobian(x)
+        J = (sp.diags(sw) @ J) if sp.issparse(J) else sw[:, None] * J
+        rw = sw * r.ravel()
+        H = (J.T @ J).tocsc() if sp.issparse(J) else J.T @ J
+        g = J.T @ rw
+        if np.abs(g).max() <= g_tol:
+            hist["converged"] = True
+            break
+        d = H.diagonal() if scaling == "marquardt" else np.ones(len(g))
+        if method == "gn":
+            try:
+                dx = _solve(H, -g)
+            except (np.linalg.LinAlgError, RuntimeError):   # J^T J singular: GN has no step (Gao, pdf p. 124)
+                hist["singular"] = True
+                break
+            hist["factorisations"] += 1
+            x = prob.retract(x, dx)
+            r = prob.residual(x)
+            cost = _cost(r, kernel)
+            hist["cost"].append(cost)
+            if keep_path:
+                hist["x"].append(x)
+            hist["accepted"] += 1
+            if not np.isfinite(cost):
+                hist["finite"] = False
+                break
+            if np.linalg.norm(dx) <= dx_tol:
+                hist["converged"] = True
+                break
+            continue
+        if mu is None:
+            mu = tau if scaling == "marquardt" else tau * H.diagonal().max()   # eq-mu0
+            mu_min = 1e-20 * mu      # a long run of good steps would otherwise take mu to 0, where a rejection cannot raise it
+        while True:
+            A = H + mu * (sp.diags(d) if sp.issparse(H) else np.diag(d))
+            try:
+                dx = _solve(A, -g)
+            except (np.linalg.LinAlgError, RuntimeError):   # a zero column of J makes diag(H) scaling singular too
+                hist["singular"] = True
+                rho = -1.0
+                break
+            hist["factorisations"] += 1
+            x_new = prob.retract(x, dx)
+            r_new = prob.residual(x_new)
+            c_new = _cost(r_new, kernel)
+            pred = 0.5 * dx @ (mu * d * dx - g)              # L(0) - L(dx), eq-gain
+            rho = (cost - c_new) / pred if np.isfinite(c_new) else -1.0
+            if rho > 0:
+                x, r, cost = x_new, r_new, c_new
+                mu = max(mu * max(1 / 3, 1 - (2 * rho - 1) ** 3) if update == "nielsen" else mu / 10, mu_min)
+                nu = 2.0
+                hist["accepted"] += 1
+                break
+            mu, nu = (mu * nu, 2 * nu) if update == "nielsen" else (mu * 10, nu)
+            if mu > 1e30 or np.linalg.norm(dx) <= dx_tol:
+                break
+        hist["cost"].append(cost)
+        hist["mu"].append(mu)
+        if keep_path:
+            hist["x"].append(x)
+        if hist["singular"] or rho <= 0 or np.linalg.norm(dx) <= dx_tol:      # no step lowers the cost any more, or the step is negligible
+            D = sp.diags(d) if sp.issparse(H) else np.diag(d)
+            hist["converged"] = not hist["singular"] and at_minimum(g, d, cost, lambda m: _solve(H + m * D, -g), g_tol, dx_tol)
+            break
+    return x, hist
+
+
+def hessian(prob, x, kernel=L2):
+    """Gauss-Newton Hessian J^T W J at x (with the IRLS weights of the kernel)."""
+    r = prob.residual(x)
+    sw = np.repeat(np.sqrt(kernel.weight(np.linalg.norm(r, axis=1))), r.shape[1])
+    J = prob.jacobian(x)
+    J = (sp.diags(sw) @ J) if sp.issparse(J) else sw[:, None] * J
+    return (J.T @ J).tocsc() if sp.issparse(J) else J.T @ J
+
+
+def marginal_cov(H, blocks, dim, joint=False):
+    """Diagonal blocks of H^-1 for the variables in blocks (indices into the free variables, each of size dim), by
+    solving H X = E for their columns only; with joint=True the whole (len(blocks) dim)^2 joint block. # eq-cov-hinv"""
+    cols = np.concatenate([np.arange(b * dim, (b + 1) * dim) for b in blocks])
+    E = np.zeros((H.shape[0], len(cols)))
+    E[cols, np.arange(len(cols))] = 1.0
+    X = _solve(H, E)
+    if joint:
+        return X[cols]
+    return [X[b * dim:(b + 1) * dim, k * dim:(k + 1) * dim] for k, b in enumerate(blocks)]
+
+
+# ---------------- a pose graph on SE(3) ----------------
+
+def between_residual(Ti, Tj, Z, exact=True):
+    """r = Log(Z^-1 T_i^-1 T_j) and its right Jacobians with respect to T_i and T_j. # eq-between
+    T_j Exp(d) turns E = Z^-1 T_i^-1 T_j into E Exp(d), so dr/dT_j = Jr^-1(r). T_i Exp(d) turns T_i^-1 T_j into
+    Exp(-d) T_i^-1 T_j = T_i^-1 T_j Exp(-Ad(T_j^-1 T_i) d), so dr/dT_i = -Jr^-1(r) Ad(T_j^-1 T_i).
+    exact=False drops Jr^-1(r) (I and -Ad), the approximation GTSAM 4.2's BetweenFactorPose3 uses (measured in ch05)."""
+    E = inv_T(Z) @ inv_T(Ti) @ Tj
+    r = lie.log_se3(E)
+    Jinv = lie.jr_inv_se3(r) if exact else np.eye(6)
+    return r, -Jinv @ lie.Ad_se3(inv_T(Tj) @ Ti), Jinv
+
+
+# Stacked copies of slamkit.lie's single-pose log_se3, jr_inv_se3 and Ad_se3, for PoseGraph. They reproduce lie's bits
+# exactly: a stacked matmul gives the same bits as lie's per-pose matmul, and sqrt(v @ v) those of np.linalg.norm(v)
+# (a BLAS dot), where einsum and norm(axis=-1) would not (measured; slamkit.lie's docstring says why the bits matter).
+# ponytail: they exist only for speed (the per-factor loop was 90 % of chapter 05); tests/test_opt.py holds them to lie.
+
+def _slots(A):
+    """Copy of a stack (n, ...) with every item starting on a 16-byte boundary. OpenBLAS rounds a product differently
+    when an operand is not 16-byte aligned, as every other 3-vector or 3x3 of a packed stack is; lie's single arrays
+    always are. Measured: unpadded, a third of 3x3 matrix-vector products differ from lie's in the last bit."""
+    n, k = len(A), A[0].size
+    buf = np.empty((n, -(-k // 2) * 2))
+    buf[:, :k] = A.reshape(n, -1)
+    return buf[:, :k].reshape(A.shape)
+
+
+def _mv(A, v):
+    return (_slots(A) @ _slots(v)[..., None])[..., 0]
+
+
+def _norm(v):
+    """np.linalg.norm of each vector (a BLAS dot), for v already laid out in memory as lie's operand is."""
+    return np.sqrt((v[..., None, :] @ v[..., :, None])[..., 0, 0])
+
+
+def _log_se3_s(T):
+    R = T[:, :3, :3]
+    w = lie.vee(R - np.swapaxes(R, -1, -2)) / 2
+    c = (np.trace(R, axis1=-2, axis2=-1) - 1) / 2
+    w = w / lie._A(np.arctan2(_norm(_slots(w)), c))[:, None]
+    for k in np.flatnonzero(c < 0):                     # beyond 90 deg: lie.log_so3's other branch
+        w[k] = lie.log_so3(R[k])
+    return np.concatenate([_mv(lie.jl_inv_so3(w), T[:, :3, 3]), w], -1)
+
+
+def _jr_inv_se3_s(xi):
+    xi = -xi                                            # Jr^-1(xi) = Jl^-1(-xi)
+    rho, th_v = xi[:, :3], xi[:, 3:]
+    P, W = lie.hat(rho), lie.hat(th_v)
+    buf = np.empty((len(xi), 8))                        # lie._q_se3's norm is of xi[3:], 24 bytes into an aligned
+    buf[:, :6] = xi                                     # 6-vector, so 8 bytes off alignment: the same here
+    th = _norm(buf[:, 3:6])[:, None, None]
+    WP, PW, WPW = W @ P, P @ W, W @ P @ W
+    Q = (0.5 * P + lie._C(th) * (WP + PW + WPW) - lie._D(th) * (W @ WP + PW @ W - 3 * WPW)
+         - 0.5 * (lie._D(th) - 3 * lie._E(th)) * (WPW @ W + W @ WPW))
+    Ji = lie.jl_inv_so3(th_v)
+    out = np.zeros((len(xi), 6, 6))
+    out[:, :3, :3] = out[:, 3:, 3:] = Ji
+    out[:, :3, 3:] = -Ji @ Q @ Ji
+    return out
+
+
+def _Ad_se3_s(T):
+    R = T[:, :3, :3]
+    out = np.zeros((len(T), 6, 6))
+    out[:, :3, :3] = out[:, 3:, 3:] = R
+    out[:, :3, 3:] = lie.hat(T[:, :3, 3]) @ R
+    return out
+
+
+class PoseGraph:
+    """Poses T_k (N, 4, 4); factors (i, j, Z, L) with L the inverse Cholesky factor of the measurement covariance
+    (whitening, r_w = L r); priors (i, Z, L) with r = Log(Z^-1 T_i). Poses in `fixed` are held constant: that is
+    how the gauge is fixed without a prior. The tangent of the free poses is stacked in pose order, 6 per pose. exact=False uses
+    between_residual's GTSAM-style Jacobian (no Jr^-1) for the between factors. Every between factor is evaluated at
+    once, with the same bits as between_residual one factor at a time."""
+
+    def __init__(self, n, factors, priors=(), fixed=(), exact=True):
+        self.n, self.factors, self.priors, self.exact = n, list(factors), list(priors), exact
+        self.fixed = set(fixed)
+        self.free = [k for k in range(n) if k not in self.fixed]
+        self.col = {k: c for c, k in enumerate(self.free)}
+        f = self.factors
+        self._I, self._J = np.array([q[0] for q in f], int), np.array([q[1] for q in f], int)
+        self._Zinv = np.array([inv_T(q[2]) for q in f]).reshape(-1, 4, 4)
+        self._L = np.array([q[3] for q in f]).reshape(-1, 6, 6)
+        self._colarr = np.array([self.col.get(k, -1) for k in range(n)], int)
+
+    @staticmethod
+    def whitener(cov):
+        return np.linalg.inv(np.linalg.cholesky(cov))
+
+    def _E(self, X):
+        """Z^-1 T_i^-1 T_j of every factor."""
+        return self._Zinv @ np.array([inv_T(x) for x in X])[self._I] @ X[self._J]
+
+    def residual(self, X):
+        out = list(_mv(self._L, _log_se3_s(self._E(X))))
+        out += [L @ lie.log_se3(inv_T(Z) @ X[i]) for i, Z, L in self.priors]
+        return np.array(out)
+
+    def jacobian(self, X):
+        a, c = np.repeat(np.arange(6), 6), np.tile(np.arange(6), 6)     # row and column of each entry of a 6x6 block
+        m = len(self.factors)
+        Jinv = _jr_inv_se3_s(_log_se3_s(self._E(X))) if self.exact else np.broadcast_to(np.eye(6), (m, 6, 6))
+        Ti_inv_Tj = np.array([inv_T(x) for x in X])[self._J] @ X[self._I]
+        blk = np.stack([self._L @ (-Jinv @ _Ad_se3_s(Ti_inv_Tj)), self._L @ Jinv], 1).reshape(m, 2, 36)
+        kk = np.stack([self._I, self._J], 1)                            # (m, 2): pose of each block, i then j
+        keep = self._colarr[kk] >= 0
+        b = np.broadcast_to(np.arange(m)[:, None], (m, 2))
+        rows, cols, vals = [(6 * b[keep])[:, None] + a], [(6 * self._colarr[kk][keep])[:, None] + c], [blk[keep]]
+        for b, (i, Z, L) in enumerate(self.priors, m):
+            if i in self.col:
+                M = L @ lie.jr_inv_se3(lie.log_se3(inv_T(Z) @ X[i]))
+                rows.append((6 * b + a)[None]); cols.append((6 * self.col[i] + c)[None]); vals.append(M.ravel()[None])
+        nb = m + len(self.priors)
+        return sp.csr_matrix((np.concatenate(vals).ravel(), (np.concatenate(rows).ravel(), np.concatenate(cols).ravel())),
+                             shape=(6 * nb, 6 * len(self.free)))
+
+    def retract(self, X, dx):
+        """T_k Exp(dx_k) for every free pose. # eq-plus"""
+        X = X.copy()
+        X[self.free] = X[self.free] @ lie.exp_se3(dx.reshape(-1, 6))
+        return X
+
+
+def kitti_pose_graph(T, stride=10, sig_odo=(0.05, 0.002), sig_loop=(0.1, 0.005), radius=5.0, gap=50, spacing=20,
+                     seed=0):
+    """A pose graph from ground-truth poses T (N, 4, 4): keyframes T[::stride], odometry between consecutive keyframes,
+    and loop closures where the route revisits a place (keyframes at least `gap` apart and within `radius` m; for each
+    later keyframe the nearest earlier one, then at most one closure per `spacing` keyframes). Every measurement is the
+    true relative pose times Exp(n), n ~ N(0, diag(sig_t^2 x3, sig_r^2 x3)). Used by the chapter 05 lab and exercise,
+    so both see the same data. Returns a dict with the true keyframes, factors (i, j, Z, L), the loop pairs, the
+    covariances and the dead-reckoning start (odometry composed from the true first keyframe)."""
+    rng = np.random.default_rng(seed)
+    X = T[::stride]
+    n = len(X)
+    p = X[:, :3, 3]
+    D = np.linalg.norm(p[:, None] - p[None], axis=2)
+    best = {}
+    for j in range(n):
+        i = int(np.argmin(D[: max(j - gap + 1, 0), j])) if j >= gap else None
+        if i is not None and D[i, j] < radius:
+            best[j] = i
+    loops, last = [], -spacing
+    for j in sorted(best):
+        if j - last >= spacing:
+            loops.append((best[j], j))
+            last = j
+    cov = lambda s: np.diag([s[0] ** 2] * 3 + [s[1] ** 2] * 3)
+    C_o, C_l = cov(sig_odo), cov(sig_loop)
+    pairs = [(k, k + 1) for k in range(n - 1)] + loops
+    sig = np.array([np.r_[[sig_odo[0]] * 3, [sig_odo[1]] * 3]] * (n - 1) + [np.r_[[sig_loop[0]] * 3, [sig_loop[1]] * 3]] * len(loops))
+    rel = np.array([inv_T(X[i]) @ X[j] for i, j in pairs])
+    Z = rel @ lie.exp_se3(rng.standard_normal((len(pairs), 6)) * sig)
+    Lo, Ll = PoseGraph.whitener(C_o), PoseGraph.whitener(C_l)
+    factors = [(i, j, Z[k], Lo if k < n - 1 else Ll) for k, (i, j) in enumerate(pairs)]
+    X0 = np.empty_like(X)
+    X0[0] = X[0]
+    for k in range(n - 1):
+        X0[k + 1] = X0[k] @ Z[k]
+    return dict(X=X, factors=factors, loops=loops, X0=X0, cov_odo=C_o, cov_loop=C_l)

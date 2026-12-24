@@ -35,7 +35,7 @@ ground-truth quaternion (@sec-gravity-check), and the variance of a sum of indep
 twice below, as the limit on the accelerometer bias and as the source of the strapdown error; reread that section if
 @eq-gravity is not familiar.
 
-The data are the three EuRoC V2 flights [@burri2016euroc], the code is `slamkit/imu.py`, and two references are independent of it: the
+The data are the three EuRoC V2 flights [@burri2016euroc], the code is `slamkit/sensors/imu.py`, and two references are independent of it: the
 ground-truth biases of EuRoC's batch fit and GTSAM's preintegration. The chapter converts the `sensor.yaml` numbers into
 per-sample noise, asks which of them two minutes of flight can confirm, estimates the biases from the seconds before
 take-off, and integrates the samples into position to measure how fast each bias makes it drift.
@@ -147,7 +147,7 @@ The lab's values are {{< var ch18.noise_sigma_d_gyro >}} rad/s and {{< var ch18.
 sample, and {{< var ch18.walk_sigma_d_gyro >}} rad/s and {{< var ch18.walk_sigma_d_acc >}} m/s² per bias step. The
 two functions below reproduce all four hand numbers to the digits shown.
 
-```{.python filename="slamkit/imu.py"}
+```{.python filename="slamkit/sensors/imu.py"}
 def white_discrete(sigma_c, dt):
     """Continuous white-noise density (unit/s^k per sqrt(Hz)) to the standard deviation of one sample: sigma_c / sqrt(dt)."""
     return sigma_c / np.sqrt(dt)               # eq-white-discrete
@@ -207,7 +207,7 @@ moved, and at 15 s both effects are small. The measured curve lies above both li
 averages for three lengths $\tau$; the bar is their root mean square over two hours. Right: the Allan deviation of the same record with these
 three values marked, and of its first two minutes. The bands are one standard error.](figures/allan-read.png){#fig-imu-allan-read}
 
-```{.python filename="slamkit/imu.py"}
+```{.python filename="slamkit/sensors/imu.py"}
     S = np.concatenate([np.zeros((1,) + x.shape[1:]), np.cumsum(x, axis=0)])
     ad = []
     for mm in m:
@@ -383,7 +383,7 @@ R_{k+1} &= R_k \operatorname{Exp}\!\big((\tilde\omega_k - b_g)\Delta t\big).
 \end{aligned}
 $$ {#eq-strapdown}
 
-```{.python filename="slamkit/imu.py"}
+```{.python filename="slamkit/sensors/imu.py"}
 def strapdown_step(R, v, p, w, a, dt, g=GRAVITY):
     """One Euler step of eq. 11.12 of the SLAM Handbook, biases already removed from w and a, held constant over dt
     with the specific force rotated by R at the start. R (..., 3, 3) is R_WB, v and p are in the world frame, w and a

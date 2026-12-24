@@ -191,7 +191,7 @@ in the other. Check J2 measures the difference on 50 random configurations: Qin 
 whole 50 ms frame period agrees with @eq-td-jac within {{< var ch21.j2_pct >}} %, and check J1 confirms @eq-td-jac
 against central differences of @eq-td-pixel to {{< var ch21.j1_err >}}.
 
-```{.python filename="slamkit/calib.py"}
+```{.python filename="slamkit/estimation/calib.py"}
     E = exp_so3(np.asarray(w_C) * td)
     Xc = E.T @ R_WC.T @ (X - p_WC - v_W * td)
     dXc = -np.cross(w_C, Xc) - E.T @ R_WC.T @ v_W               # eq-td-jac: -w x Xc - R(t + td)^T v
@@ -235,7 +235,7 @@ instead, the scheme of `slamkit.imu.strapdown_step`, delays the integrated rotat
 sample lands in $t_d$ (ledger C1). The simulations are built with the same centred hold, so a noise-free simulation is
 reproduced exactly at any offset, including offsets between IMU samples:
 
-```{.python filename="slamkit/calib.py"}
+```{.python filename="slamkit/estimation/calib.py"}
     td, phi, bg = x[0], x[1:4], x[4:7]
     R_BC = exp_so3(phi) @ R_BC0
     dC = np.einsum("nji,njk->nik", R_WC[:-1], R_WC[1:])
@@ -293,7 +293,7 @@ One microsecond is enough. The error does not grow with the offset: it is there 
 a wrong clock. The remedy is the one Li and Mourikis describe, to interpolate the IMU sample at the image's instant
 [@li2014online, pdf p. 5]. A filter does it with one shorter step at each end:
 
-```{.python filename="slamkit/vio.py"}
+```{.python filename="slamkit/estimation/vio.py"}
     if i1 == i0 or t[0] > t0 + _ON:
         wa = at(t0); t, w, a = np.r_[t0, t], np.vstack([wa[0], w]), np.vstack([wa[1], a])
     if t[-1] < t1 - _ON:

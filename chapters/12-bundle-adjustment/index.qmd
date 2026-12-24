@@ -39,7 +39,7 @@ Prerequisites: the right perturbation $T\,\mathrm{Exp}(\xi)$ (@sec-conventions, 
 (@sec-damping, @sec-robust, @sec-gauge), and the keyframe odometry this chapter extends (@sec-vo-keyframes). If
 forming $H = J^\top J$ from residual blocks is not yet routine, redo the step by hand in @sec-batch-hand-gn first: the
 whole chapter is about the shape of that matrix when every residual touches one camera and one point. The code is
-`slamkit/ba.py`.
+`slamkit/estimation/ba.py`.
 
 To write this from nothing, without `slamkit`, go on to [session 5](../../workshop/5-mapping.qmd) of the workshop after the chapter: a map and its bundle adjustment.
 
@@ -101,7 +101,7 @@ The stereo row uses the first row of $\Pi$ at $X_c - (b, 0, 0)$; the factors $[R
 because the baseline is a constant shift in the camera frame. The code computes all observations at once, and a
 missing right-image column (NaN) zeroes the third row and its Jacobian instead of dropping the observation:
 
-```{.python filename="slamkit/ba.py"}
+```{.python filename="slamkit/estimation/ba.py"}
     dXc = np.concatenate([R, -R @ lie.hat(X)], 2)                              # (N, 3, 6), eq-pnp-jac
     rows, P = [project(Xc, K) - z[:, :2]], [project_jacobian(Xc, K)]
     if b is not None:
@@ -289,7 +289,7 @@ dropped from $S$, and $S$ is scaled to a unit diagonal before the Cholesky facto
 BAL, some of whose parameters are up to 20 orders of magnitude more sensitive than others, radial distortion against
 rotation [@agarwal2010bal, pdf p. 9].
 
-```{.python filename="slamkit/ba.py"}
+```{.python filename="slamkit/estimation/ba.py"}
 def _solve_cameras(S, rhs, free):
     """S dc = rhs with the coordinates outside `free` held at 0, S scaled to a unit diagonal for the factorisation."""
     dc = np.zeros(len(rhs))
@@ -303,7 +303,7 @@ def _solve_cameras(S, rhs, free):
 
 `schur_solve` forms the reduced system, calls this, and substitutes back:
 
-```{.python filename="slamkit/ba.py"}
+```{.python filename="slamkit/estimation/ba.py"}
     S, Y, E, Vi = reduced_camera_matrix(U, V, W, ci, pj)
     rhs = -gc.ravel() + Y @ gp.ravel()                                         # -g_c + H_cp H_pp^-1 g_p
     dc = _solve_cameras(S, rhs, free)

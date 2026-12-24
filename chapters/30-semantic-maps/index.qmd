@@ -342,7 +342,7 @@ sum of log-probabilities hardly moves for two frames and then follows the third.
 ![The hand example, frame by frame. Above zero the voxel is a car, below zero it is background. The count uses $a = 0.9$ and
 $K = 5$.](figures/three-views.png){#fig-three-views width=80%}
 
-```{.python filename="slamkit/semantic.py"}
+```{.python filename="slamkit/mapping/semantic.py"}
 def fuse_logprob(vox, logp, n_vox):
     """Per-voxel sum of log-probabilities (eq-fuse-logprob): (n_vox, K).
     Argmax: the label if views are independent, softmax = likelihood."""

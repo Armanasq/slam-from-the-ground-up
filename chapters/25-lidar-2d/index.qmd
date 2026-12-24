@@ -52,7 +52,7 @@ counter-clockwise, which puts the ±180° wrap in the middle of every ring, so c
 each ring in two. Unwrapping the azimuth from the first point and cutting every full turn gives exactly 64 rings on
 every scan the lab sampled (check G1).
 
-```{.python filename="slamkit/grid.py"}
+```{.python filename="slamkit/mapping/grid.py"}
     az = np.arctan2(X[:, 1], X[:, 0])
     cand = np.nonzero(np.diff(az) < -np.pi)[0] + 1
     starts, last = [], -min_gap
@@ -187,7 +187,7 @@ p 0.7858349950801953
 The code reproduces the three log-odds and the probability of the hand calculation; the trailing digits are the
 grid's single precision. The update in `slamkit` reuses chapter 28's beam traversal in the plane $z = 0$:
 
-```{.python filename="slamkit/grid.py"}
+```{.python filename="slamkit/mapping/grid.py"}
     def integrate(self, pose, P):
         """eq-logodds-2d with the inverse sensor model eq-ism: l <- clamp(l + l_occ) where a beam ended,
         clamp(l + l_free) where it passed. Each cell appears once per scan, so plain indexing is enough."""
@@ -232,7 +232,7 @@ computed once on a raster, a lookup table, so scoring a pose costs one memory re
 moved or a wall seen only now, from dominating the sum. The lab uses 0.1 m cells, $\sigma = 0.2$ m and
 $d_{\max} = 0.6$ m, so a point contributes between $-4.5$ and 0.
 
-```{.python filename="slamkit/grid.py"}
+```{.python filename="slamkit/mapping/grid.py"}
         d = ndimage.distance_transform_edt(~hit) * res
         self.floor = -d_max ** 2 / (2 * sigma ** 2)
         self.L = np.maximum(-d ** 2 / (2 * sigma ** 2), self.floor).astype(np.float32)
@@ -290,7 +290,7 @@ in this block, and the two ranges over which a maximum can be taken. Bottom: the
 shift, and what each of the two tables says about a block. A bound must never lie below the blue
 line.](figures/coarse-bound.png){#fig-coarse-bound}
 
-```{.python filename="slamkit/grid.py"}
+```{.python filename="slamkit/mapping/grid.py"}
     if aligned:
         n0, n1 = (-(-np.array(L.shape) // f)) * f
         P = np.full((n0, n1), L.min(), L.dtype)
@@ -390,7 +390,7 @@ $$ {#eq-laplace}
 `laplace_fit` fits the ten coefficients by least squares to the 27 scores of the 3 × 3 × 3 lattice around the peak.
 The stationary point refines the pose below one cell, and $H^{-1}$ is the covariance:
 
-```{.python filename="slamkit/grid.py"}
+```{.python filename="slamkit/mapping/grid.py"}
     A = np.c_[np.ones(len(d)), d, (d[:, :, None] * d[:, None, :])[:, iu[0], iu[1]]]
     coef = np.linalg.lstsq(A, S.ravel(), rcond=None)[0]
     Q = np.zeros((3, 3))
@@ -639,7 +639,7 @@ plus the variance of one lattice cell, and loop edges get a Huber kernel. The co
 axes, while GTSAM's `Pose2` perturbs on the right, in the frame of the second pose, so the translation block is rotated
 by $R(\theta)^\top$ first:
 
-```{.python filename="slamkit/grid.py"}
+```{.python filename="slamkit/mapping/grid.py"}
     J = np.eye(3)
     c, s = np.cos(rel[2]), np.sin(rel[2])
     J[:2, :2] = [[c, s], [-s, c]]

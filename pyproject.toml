@@ -10,7 +10,7 @@ dependencies = ["numpy", "scipy", "matplotlib"]
 # second implementations, used only to check slamkit. gtsam 4.2 is compiled for NumPy 1, which the published numbers use as well
 check = ["numpy<2", "gtsam==4.2", "evo==1.38.0", "pytest", "mpmath", "networkx", "scikit-learn", "pyyaml", "threadpoolctl"]
 labs = ["opencv-contrib-python-headless==4.10.0.84", "open3d==0.19.0"]   # used by chapters 07 onward
-fast = ["numba==0.68.1"]       # lio's compiled kernels; slamkit imports it lazily (slamkit/_lazy.py)
+fast = ["numba==0.68.1"]       # lio's compiled kernels; slamkit imports it lazily (slamkit/core/_lazy.py)
 learned = ["torch==2.8.0"]     # learned.py (chapter 31); imported lazily
 
 [build-system]
@@ -18,7 +18,7 @@ requires = ["setuptools>=61", "pybind11>=2.9"]          # pybind11 builds the op
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["slamkit", "slamkit.core", "slamkit.io", "slamkit._native"]
+packages.find = {include = ["slamkit*"], namespaces = false}
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

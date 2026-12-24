@@ -162,7 +162,7 @@ $x$ right, $y$ down, $z$ forward; Velodyne $x$ forward, $y$ left, $z$ up [@geige
 Each of these statements can be checked against the data without trusting the reader that loaded it. The calibration
 reader keeps the file's names, and adds `T_cam0_velo` so that code using it reads in this course's notation:
 
-```{.python filename="slamkit/datasets.py"}
+```{.python filename="slamkit/io/datasets.py"}
 def kitti_calib(seq="00"):
     """Projection matrices P0..P3 (3x4, rectified) and Tr = T_cam0_velo (4x4) from calib.txt."""
     out = {}
@@ -232,7 +232,7 @@ times that column, $p_W = (34.32 + 10.00,\ -4.43 - 0.18,\ 90.56 - 0.05) = (44.32
 
 The code below does the same with the unrounded numbers:
 
-```{.python filename="slamkit/pose.py"}
+```{.python filename="slamkit/core/pose.py"}
 def transform(T, p):
     """Apply T to points p of shape (N, 3)."""
     return p @ T[:3, :3].T + T[:3, 3]
@@ -299,7 +299,7 @@ frame". @sec-scoring uses that transform and finds that it is not the only thing
 
 The reader turns each row into $T_{RB}$, reading the quaternion scalar first:
 
-```{.python filename="slamkit/datasets.py"}
+```{.python filename="slamkit/io/datasets.py"}
 def euroc_groundtruth(seq="V2_01_easy"):
     """Body (IMU) frame poses T_RB in the Vicon world frame R, from state_groundtruth_estimate0.
     Returns t in seconds, T (N, 4, 4), and the raw table (velocity and biases in columns 8 to 16)."""
@@ -310,7 +310,7 @@ def euroc_groundtruth(seq="V2_01_easy"):
     return d[:, 0] * 1e-9, T, d
 ```
 
-```{.python filename="slamkit/pose.py"}
+```{.python filename="slamkit/core/pose.py"}
 def quat_to_R(q):
     """Hamilton quaternion (w, x, y, z) to rotation matrix. q need not be unit; it is normalised."""
     w, x, y, z = np.asarray(q, float) / np.linalg.norm(q)

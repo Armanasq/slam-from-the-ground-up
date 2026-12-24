@@ -42,8 +42,8 @@ Huber on every block down-weighted a true closure between the same pair of poses
 opened the solver. Here the false loop closure is the problem, and five answers to it are built and measured:
 M-estimators on the loop closures, switchable constraints, dynamic covariance scaling (DCS), graduated non-convexity
 (GNC) and pairwise consistency maximisation (PCM). The false closures are injected into three pose graphs at known
-rates from 1 % to 70 %, so every rejection is scored against the truth. The code is `slamkit/robust.py`, built on `slamkit/opt.py` and
-`slamkit/graph.py`.
+rates from 1 % to 70 %, so every rejection is scored against the truth. The code is `slamkit/optim/robust.py`, built on `slamkit/optim/opt.py` and
+`slamkit/optim/graph.py`.
 
 ## Where false loop closures come from {#sec-robust-sources}
 
@@ -211,7 +211,7 @@ $$ {#eq-robust-dcs-rho}
 
 which is continuous at $u^2 = \Phi$ and bounded by $\tfrac32 \Phi$.
 
-```{.python filename="slamkit/robust.py"}
+```{.python filename="slamkit/optim/robust.py"}
 def dcs_scale(chi2, phi):
     """Dynamic covariance scaling: s = min(1, 2 Phi / (Phi + chi2)); the residual is multiplied by s. # eq-robust-dcs"""
     return np.minimum(1.0, 2.0 * phi / (phi + chi2))
@@ -277,7 +277,7 @@ the first, smooth cost must lean towards the true closures. When enough false on
 orange crosses: the false ones. The dot is the estimate after each stage, one weighted solve, so it can lag behind the minimum. The
 square in the last panel is the same kernel minimised directly from dead reckoning.](figures/gnc-landscape.png){#fig-robust-landscape}
 
-```{.python filename="slamkit/robust.py"}
+```{.python filename="slamkit/optim/robust.py"}
     r2 = np.asarray(r2, float)
     if loss == "gm":
         return (mu * c2 / (r2 + mu * c2)) ** 2
@@ -419,7 +419,7 @@ odometry as two independent draws and gets $\Sigma_{ab}$ wrong for every nested 
 `tests/test_robust.py` checks @eq-robust-pcm-cov by Monte Carlo on random chains in SE(2) and SE(3): $q$ has mean
 $d$ and the right tail. Check M2 does the same on KITTI 00.
 
-```{.python filename="slamkit/robust.py"}
+```{.python filename="slamkit/optim/robust.py"}
         p1, q1 = np.minimum(i1[a], i1[b]), np.maximum(i1[a], i1[b])
         p2, q2 = np.minimum(i0[a], i0[b]), np.maximum(i0[a], i0[b])
         lo, hi = np.maximum(p1, p2), np.minimum(q1, q2)

@@ -141,7 +141,7 @@ print(lio.deskew_cv(p, np.array([0.9]), T_delta, alpha=-1.0))     # the wrong ti
 The code reproduces the hand result. The wrong direction lands 0.56 m behind and 16 cm to the right of the correct
 one: twice the correction, which is why @sec-wrong-direction finds it worse than no correction at all.
 
-```{.python filename="slamkit/lio.py"}
+```{.python filename="slamkit/estimation/lio.py"}
 def deskew_cv(P, s, T_delta, alpha=1.0, s_ref=0.5):
     """eq-deskew-cv: de-skew a sweep with the previous frame's motion T_delta, assuming the sweep lasts one frame
     interval. Over a fraction (s - s_ref) of the sweep the sensor moves by that fraction of the frame's twist, so the
@@ -289,7 +289,7 @@ the origin, which moves every point by about $|t|$. The other comes from the sma
 only through $q_i$, while its shift has length $|t|$. Rotating about $o$ removes the coupling: with $p_i - o$ the lever arms are a few tens of metres wherever the car
 is.
 
-```{.python filename="slamkit/lio.py"}
+```{.python filename="slamkit/estimation/lio.py"}
 def scan_to_map_step(P, lmap, max_dist, o, k=5, kernel=None):
     """One iteration of scan-to-map registration, written for reading: P are the scan points moved into the world by
     the current guess, o the guessed sensor position. Match each point to the plane through its k nearest map points
@@ -343,7 +343,7 @@ straight, so every frame multiplies the deviation by the same factor, and for th
 ![How far the estimated rotation is from a rotation matrix, in a loop that feeds @eq-cv-predict with its own output and adds small random
 updates. Only the inverse and the projection differ between the lines.](figures/off-the-manifold.png){#fig-off-the-manifold}
 
-```{.python filename="slamkit/lio.py"}
+```{.python filename="slamkit/estimation/lio.py"}
 def apply_about(xi, T):
     """eq-update-about: T <- (Exp(phi), rho) applied about the sensor position t of T: R <- Exp(phi) R, t <- t + rho.
     A point p moves to Exp(phi) (p - t) + t + rho.
@@ -679,7 +679,7 @@ the second term vanishes and $\delta x$ is the Gauss-Newton step of @eq-p2pl-w w
 right: the LiDAR-only odometry is the filter with no IMU. `tests/test_lio.py` checks both limits, and the measurement
 Jacobian $H$ by finite differences.
 
-```{.python filename="slamkit/lio.py"}
+```{.python filename="slamkit/estimation/lio.py"}
 def iekf_update(x_pred, P_pred, residuals, max_iter=10, tol=1e-6):
     """eq-iekf: the iterated update of FAST-LIO2 (Xu et al. 2022, eq. 14) for an error state on the right.
     residuals(x) returns z (m,), the Jacobian Hx (m, 15) of the residual with respect to dx at x, and the

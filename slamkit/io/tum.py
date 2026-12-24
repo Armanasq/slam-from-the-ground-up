@@ -3,8 +3,8 @@
 from pathlib import Path
 import numpy as np
 from ..core.time import parse_sec, NS
-from ..pose import quat_to_R, R_to_quat
-from ..types import Measurement, Trajectory
+from ..core.pose import quat_to_R, R_to_quat
+from ..core.types import Measurement, Trajectory
 
 
 def read_trajectory(path, frame="world", child="body"):

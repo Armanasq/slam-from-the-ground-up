@@ -89,7 +89,7 @@ The ellipse and the first level line agree near the middle, where the Taylor exp
 away from the quadratic one, and a tracker that starts there follows the wrong slope. On the edge the ellipse is a long sliver: a
 window can be moved along it by several pixels and look the same.
 
-```{.python filename="slamkit/features.py"}
+```{.python filename="slamkit/frontend/features.py"}
 def min_eig(A, B, C):
     """eq-min-eig: the smaller eigenvalue of [[A, B], [B, C]] (Shi and Tomasi's criterion)."""
     return (A + C) / 2 - np.sqrt(((A - C) / 2) ** 2 + B * B)
@@ -222,7 +222,7 @@ The bright pixels sit below the keypoint and slightly to its left, and an angle 
 points there. slamkit's `ic_angle(img, [(924, 121)], r=2)` returns 106.30° as well, and at ORB's radius of 15 it
 returns 104.74°, within 0.01° of OpenCV's angle for this keypoint. The moments are two dot products:
 
-```{.python filename="slamkit/features.py"}
+```{.python filename="slamkit/frontend/features.py"}
     m10, m01 = vals @ du, vals @ dv
     if swap:
         m10, m01 = m01, m10
@@ -313,7 +313,7 @@ $$
 \text{keep } (i, j) \iff d_1(i) < r\, d_2(i)
 $$ {#eq-ratio}
 
-```{.python filename="slamkit/features.py"}
+```{.python filename="slamkit/frontend/features.py"}
 def ratio_test(dist, r=0.8):
     """eq-ratio: keep a match when its nearest distance is below r times the second nearest (Lowe 2004)."""
     return dist[:, 0] < r * dist[:, 1]
@@ -387,7 +387,7 @@ optimisation, a 5 px one gives a clearly better result [@gao2021slam, pdf p. 199
 image pyramid, each level starting from twice the previous level's answer, the scheme Bouguet described for OpenCV's
 implementation [@bouguet2001pyramidal, pdf p. 3].
 
-```{.python filename="slamkit/features.py"}
+```{.python filename="slamkit/frontend/features.py"}
             r = _bilinear(P2[L], X[a] + d[a, :1], Y[a] + d[a, 1:]) - T[a]       # residual I2(x + d) - I1(x)
             b = np.stack([(r * Gx[a]).sum(1), (r * Gy[a]).sum(1)], -1)
             step = -np.einsum("nij,nj->ni", Hinv[a], b)                        # Gauss-Newton: H step = -J^T r
@@ -424,7 +424,7 @@ e = \max\Big(\frac{|\tilde u_1^\top F \tilde u_2|}{\|(F \tilde u_2)_{1:2}\|},\;
 \frac{|\tilde u_1^\top F \tilde u_2|}{\|(F^\top \tilde u_1)_{1:2}\|}\Big) \le \tau .
 $$ {#eq-epi-dist}
 
-```{.python filename="slamkit/features.py"}
+```{.python filename="slamkit/frontend/features.py"}
 def epipolar_distance(F, u1, u2):
     """eq-epi-dist: the larger of the two point-to-epipolar-line distances, in pixels, for (N, 2) pixel pairs."""
     h1, h2 = np.c_[u1, np.ones(len(u1))], np.c_[u2, np.ones(len(u2))]
@@ -585,7 +585,7 @@ The obvious repair gives the second image the mean and the spread of the first. 
 darkened. The mean of an image depends on what is in view, and the two cameras do not see quite the same things. The comparison has to be made on the same scene points, and to
 know these you need matches. So match twice:
 
-```{.python filename="slamkit/vio.py"}
+```{.python filename="slamkit/estimation/vio.py"}
     q, ok = _lk_both_ways(I, first, pts, fb_thr, lk)
     if ok.sum() < 8:
         return first

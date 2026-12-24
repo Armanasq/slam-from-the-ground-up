@@ -3,10 +3,10 @@ whose poses poses.txt gives) and "velo" (the Velodyne), with static T_cam0_velo 
 [@geiger2012kitti]. Stamps are times.txt's seconds parsed exactly from their digits, as int64 ns after the sequence
 start (KITTI gives no absolute time)."""
 import numpy as np
-from .. import datasets
+from . import datasets
 from ..core.time import parse_sec
 from ..core.frames import TransformBuffer
-from ..types import Measurement, Trajectory
+from ..core.types import Measurement, Trajectory
 
 
 def stamps(seq="00"):

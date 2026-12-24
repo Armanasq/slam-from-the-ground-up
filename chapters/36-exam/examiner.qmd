@@ -124,7 +124,7 @@ Task 2's second minimiser had to be found the hard way; the next section says ho
 
 The residual computed by hand in @sec-exam-hand is checked against GTSAM's `BetweenFactorPose2` on random poses to $10^{-12}$:
 
-```{.python filename="slamkit/exam.py"}
+```{.python filename="slamkit/evaluation/exam.py"}
 def spec_residual(x, e):
     """The specification's residual of every edge, e_ij = (dx, dy, wrap(dtheta)) of Z_ij^-1 X_i^-1 X_j, where X is a
     pose (x, y, theta). It is the error g2o's EDGE_SE2 and GTSAM's BetweenFactorPose2 compute."""

@@ -40,7 +40,7 @@ band.
 A robot that builds a map while it locates itself in that map has to estimate both at once, because each landmark is
 placed from wherever the robot believed it was. This chapter does that for a planar robot measuring range and bearing
 to point landmarks, a problem small enough to keep the true error at every step and still large enough to show the
-three failures measured here: overconfidence from linearisation, particle depletion and wrong association. It builds `slamkit/assoc.py`: a simulator,
+three failures measured here: overconfidence from linearisation, particle depletion and wrong association. It builds `slamkit/estimation/assoc.py`: a simulator,
 EKF-SLAM, FastSLAM 1.0, three ways to decide which landmark a measurement belongs to, and the same problem as a factor
 graph for the solver of @sec-batch-estimation.
 
@@ -211,7 +211,7 @@ estimate, drawn three times as long as it is, before the measurement (blue, dots
 grey triangle is the true robot. Left, the update with the full covariance. Right, the same update after the
 correlations were deleted.](figures/one-measurement.png){#fig-one-measurement}
 
-```{.python filename="slamkit/assoc.py"}
+```{.python filename="slamkit/estimation/assoc.py"}
 def ekf_update(mu, P, z, j, R, lin=None):
     """One range-bearing measurement z of landmark slot j. H has non-zero columns only for the robot and slot j, so
     P H^T takes five columns of P, O(n); the covariance update P - K S K^T touches all of P, O(n^2).
@@ -673,7 +673,7 @@ $$ {#eq-assoc-gate}
 
 [@neira2001jcbb, pdf p. 2, eq. 4], with $\alpha$ = 0.99 in this chapter.
 
-```{.python filename="slamkit/assoc.py"}
+```{.python filename="slamkit/estimation/assoc.py"}
 def gate(nu, S, alpha=0.99):
     """Squared Mahalanobis distance of an innovation and whether it lies inside the chi-square gate of probability
     alpha for its dimension. # eq-assoc-gate"""
@@ -862,7 +862,7 @@ measurement with residual $h(x_k, l_j) - z$. Each is whitened by its noise, and 
 squares with Levenberg-Marquardt, as in @sec-batch-estimation. `LandmarkGraph` supplies the residual, the sparse
 Jacobian (checked against central differences) and the retraction, which wraps the headings.
 
-```{.python filename="slamkit/assoc.py"}
+```{.python filename="slamkit/estimation/assoc.py"}
     def residual(self, v):
         X, L = self.split(v)
         rp = self.Lp @ np.r_[X[0, :2] - self.x0[:2], wrap(X[0, 2] - self.x0[2])]

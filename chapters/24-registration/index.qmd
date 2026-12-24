@@ -139,7 +139,7 @@ Segal et al. describe $d_{\max}$ as a trade-off: too small and the algorithm is 
 too large and wrong pairs pull the answer away from the truth [@segal2009gicp, pdf p. 2]. This chapter uses
 $d_{\max} = 2$ m everywhere, and the basin measured below is the basin for that choice.
 
-```{.python filename="slamkit/registration.py"}
+```{.python filename="slamkit/frontend/registration.py"}
 def associate(P, tree, max_dist):
     """eq-nn: index pairs (i, j): target point j is the nearest to P[i], kept if closer than max_dist."""
     d, j = tree.query(P, distance_upper_bound=max_dist)
@@ -183,7 +183,7 @@ $$
 H = \sum_i J_i^\top J_i, \qquad \xi = -H^{-1} \sum_i J_i^\top r_i.
 $$ {#eq-p2pl-gn}
 
-```{.python filename="slamkit/registration.py"}
+```{.python filename="slamkit/frontend/registration.py"}
 def point_to_plane_step(P, Q, N):
     """eq-p2pl-gn: one Gauss-Newton step for sum_i (n_i . (p_i - q_i))^2, where p_i is already moved by the current
     guess. Returns the update xi = (rho, phi) and the Hessian H = J^T J."""

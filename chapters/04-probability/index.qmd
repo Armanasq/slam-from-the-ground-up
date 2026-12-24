@@ -131,7 +131,7 @@ position.](figures/two-updates.png){#fig-two-updates}
 `slamkit.filters.kf_update` implements @eq-kf-gain and @eq-kf-update. It solves for the gain instead of inverting $S$,
 and by default it uses the Joseph form of the covariance update, for the reason measured in @sec-joseph:
 
-```{.python filename="slamkit/filters.py"}
+```{.python filename="slamkit/estimation/filters.py"}
 def kf_update(x, P, z, H, R, form="joseph"):
     """eq-kf-gain, eq-kf-update. form='joseph' (eq-joseph) or 'short' ((I - K H) P).
     Computes in the dtype of P, so float32 inputs show float32 round-off."""
@@ -326,7 +326,7 @@ equally spaced pointers into the cumulative weights, which guarantees a copy to 
 $1/M$ [@barfoot2026state, pdf p. 152]. The same construction gives a particle of weight $w$ either
 $\lfloor Mw \rfloor$ or $\lceil Mw \rceil$ copies, and the test suite checks that property on random weights.
 
-```{.python filename="slamkit/filters.py"}
+```{.python filename="slamkit/estimation/filters.py"}
 def systematic_resample(w, rng):
     """Madow's systematic resampling (Barfoot, section 4.2.8): one uniform draw, M equally spaced pointers.
     Returns the indices of the chosen particles. A particle of weight w gets floor(M w) or ceil(M w) copies."""
@@ -419,7 +419,7 @@ Gravity fixes roll and pitch but says nothing about rotation about the vertical;
 leaves yaw free for the same reason [@carlone2026handbook, pdf p. 323]. In this filter yaw comes from gyro integration,
 and its variance can only grow.
 
-```{.python filename="slamkit/filters.py"}
+```{.python filename="slamkit/estimation/filters.py"}
 def att_update(R, bg, ba, P, f_meas, sigma_f, g=9.81):
     """Accelerometer as a gravity sensor: f = R^T (0, 0, g) + b_a + n (eq-gravity-meas). Returns the corrected nominal
     state, the covariance, and the normalised innovation squared."""

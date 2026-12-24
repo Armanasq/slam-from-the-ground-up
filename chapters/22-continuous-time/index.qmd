@@ -136,7 +136,7 @@ $$
 \lambda_3 = \tfrac{1}{6}u^3
 $$ {#eq-lambda}
 
-```{.python filename="slamkit/spline.py"}
+```{.python filename="slamkit/core/spline.py"}
 def lambdas(u, k=4):
     """Cumulative basis lambda_j(u) and its first and second derivatives with respect to u, each (n, k). # eq-lambda"""
     u = np.asarray(u, float)[:, None]
@@ -252,7 +252,7 @@ $$ {#eq-alpha-rec}
 for time. The cost is linear in $k$, where the product rule on @eq-so3-spline needs $(k-1)^2 + 1$ matrix products
 [@sommer2020efficient, pdf p. 4].
 
-```{.python filename="slamkit/spline.py"}
+```{.python filename="slamkit/core/spline.py"}
     D = log_so3_batch(np.swapaxes(R[:-1], 1, 2) @ R[1:])        # d for every pair of neighbours
     Rt = R[i].copy()
     w = np.zeros((len(u), 3))
@@ -280,7 +280,7 @@ Papers on splines often write the second one as $R^T(\ddot{\mathbf p} + \mathbf 
 eq. 9; @sommer2020efficient, pdf p. 8, eq. 70]. It is the same reading, but their $\mathbf g$ points up. Copying the
 formula together with a downward gravity vector puts an error of $2g$ in every residual.
 
-```{.python filename="slamkit/spline.py"}
+```{.python filename="slamkit/core/spline.py"}
 def predict_imu(s, t, g=GRAVITY):
     """Gyroscope and accelerometer readings the trajectory implies, without bias or noise, in the body frame:
     omega_B, and specific force R^T (a_W - g_W) with g_W = (0, 0, -g), as in slamkit.imu. # eq-imu-pred"""

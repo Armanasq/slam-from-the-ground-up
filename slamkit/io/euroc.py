@@ -3,9 +3,9 @@ IMU, B = imu0 = S of imu0/sensor.yaml), and one frame per sensor named as its fo
 static T_body_sensor = T_BS from its sensor.yaml [@burri2016euroc]."""
 from pathlib import Path
 import numpy as np
-from .. import datasets
-from ..pose import quat_to_R
-from ..types import Measurement, Trajectory
+from . import datasets
+from ..core.pose import quat_to_R
+from ..core.types import Measurement, Trajectory
 from ..core.frames import TransformBuffer
 
 

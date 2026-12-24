@@ -45,7 +45,7 @@ To write this from nothing, without `slamkit`, go on to [session 6](../../worksh
 A pose graph built from odometry alone drifts, and chapter 14 showed what one wrong loop closure does to it. This
 chapter builds the front end that proposes loop closures. It is a retrieval problem: for the current image or scan,
 find an earlier one taken at the same place, then decide whether to believe it. Every method below is measured on
-KITTI 00 against labels from ground-truth positions that the detectors never see. The code is `slamkit/place.py`.
+KITTI 00 against labels from ground-truth positions that the detectors never see. The code is `slamkit/frontend/place.py`.
 
 ## Loop closure as retrieval, and what KITTI 00 can resolve {#sec-place-retrieval}
 
@@ -150,7 +150,7 @@ a histogram intersection. Only words the two images share contribute, which is w
 is exact and not an approximation. `place.similarity_matrix` scores all pairs this way, word by word; check B1 compares
 it with @eq-bow-l1 written directly on 200 KITTI pairs.
 
-```{.python filename="slamkit/place.py"}
+```{.python filename="slamkit/frontend/place.py"}
     tf = np.bincount(words, minlength=len(idf)) / max(len(words), 1)
     v = tf * idf
     s = v.sum()
@@ -302,7 +302,7 @@ So verification has to check more than a count: that the count is of distinct ma
 in front of both cameras, and that the count is above what unrelated images give. `place.verify_pair` does the first
 two:
 
-```{.python filename="slamkit/place.py"}
+```{.python filename="slamkit/frontend/place.py"}
     a, b = vo.match(d1, d2, None, max_dist=256, ratio=ratio)
     if len(a) < 8:
         return 0, len(a)

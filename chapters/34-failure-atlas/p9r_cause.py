@@ -7,7 +7,7 @@ residuals below 1e-3 px (observations fitted exactly)."""
 import subprocess, numpy as np
 from slamkit import faults, vio
 
-old_src = subprocess.run(["git", "show", "HEAD:slamkit/vio.py"], capture_output=True, text=True, check=True).stdout
+old_src = subprocess.run(["git", "show", "HEAD:slamkit/estimation/vio.py"], capture_output=True, text=True, check=True).stdout
 i = old_src.index("    def marginalize(self):"); j = old_src.index("    def flush(self):", i)
 ns = dict(vars(vio)); exec("class _Old:\n" + old_src[i:j], ns)
 new_marg = vio.Window.marginalize

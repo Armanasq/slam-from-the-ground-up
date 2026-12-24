@@ -49,7 +49,7 @@ two estimates claim the same ground-truth sample it keeps the earlier one, which
 tools sort all candidate pairs by gap and take the smallest first. The two rules differ only when the estimate is sampled
 faster than the reference.
 
-```{.python filename="slamkit/eval.py"}
+```{.python filename="slamkit/evaluation/eval.py"}
 def associate(t_ref, t_est, max_dt, offset=0.0):
     """Match each estimate time (shifted by offset) to the nearest reference time within max_dt.
     Each reference time is used at most once, by the estimate nearest to it. Returns index arrays (i_ref, i_est), in
@@ -171,7 +171,7 @@ residual. After SE(3) alignment the two centres coincide and the square is still
 Before running the code, write down $c$, $R$ and $t$ for both alignments, and the four residuals of each.
 :::
 
-```{.python filename="slamkit/eval.py"}
+```{.python filename="slamkit/core/pose.py"}
 def umeyama(X, Y, with_scale=True):
     """Least-squares (c, R, t) minimising sum ||y_i - (c R x_i + t)||^2 for point sets X, Y of shape (n, m).
     Equations (34) to (43) of Umeyama [@umeyama1991]. The sign matrix S keeps R a rotation, never a reflection."""
@@ -261,7 +261,7 @@ $$ {#eq-rpe}
 $P_i^{-1}P_{i+\Delta}$. A change of scale does not cancel: a monocular estimate must be scaled before its RPE means
 anything. ATE measures global consistency; RPE measures drift over $\Delta$. In `slamkit` both are a few lines:
 
-```{.python filename="slamkit/eval.py"}
+```{.python filename="slamkit/evaluation/eval.py"}
 def ate(T_ref, T_est):
     """Absolute trajectory error: per-pose position error (m) after alignment, and its RMSE."""
     e = np.linalg.norm(T_ref[:, :3, 3] - T_est[:, :3, 3], axis=1)

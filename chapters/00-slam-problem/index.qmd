@@ -62,7 +62,7 @@ decide whether the error at the last frame is larger or smaller than at frame 30
 Two library functions carry the computation. The reader returns every pose as a 4×4 matrix, and projects each
 rotation back onto an exact rotation because the file stores seven significant digits:
 
-```{.python filename="slamkit/datasets.py"}
+```{.python filename="slamkit/io/datasets.py"}
 def kitti_poses(seq="00"):
     """Ground-truth poses T_0i of the left camera, (N, 4, 4). The file stores rows of a 3x4 matrix with 7 significant
     digits, so rotations are projected back onto SO(3) (changes of order 1e-7)."""
@@ -77,7 +77,7 @@ def kitti_poses(seq="00"):
 
 and the distance driven is the running sum of the step lengths:
 
-```{.python filename="slamkit/eval.py"}
+```{.python filename="slamkit/evaluation/eval.py"}
 def path_length(T):
     d = np.linalg.norm(np.diff(T[:, :3, 3], axis=0), axis=1)
     return np.concatenate([[0.0], np.cumsum(d)])

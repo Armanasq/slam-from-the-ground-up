@@ -1,6 +1,6 @@
 """Chapter 16, F1r3 (registered 2026-12-21 after the defect found by F1r2). Written before any F1r3 run.
 
-Question: with slamkit/system.py's map-point descriptors fixed (each point keeps ORB-SLAM's distinctive descriptor of
+Question: with slamkit/pipeline/system.py's map-point descriptors fixed (each point keeps ORB-SLAM's distinctive descriptor of
 its keyframe observations, recomputed at keyframe insertion; tracking no longer overwrites it), does the system
 relocalise at real revisits it has never been judged on? F1r2's FAIL (6 of 8 on KITTI 05 and 06) stands; 05 and 06
 are not reused, because the fix was designed after seeing their two failures.

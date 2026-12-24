@@ -2,7 +2,7 @@
 signatures in the run's own outputs, the answerability of each at its magnitude, and a blind rule-based diagnosis
 scored on held-out runs. Degenerate motion is shown on simulations (it cannot be injected into a recorded flight).
 
-Development before this script (declared): slamkit/faults.py was run on one clean 30 s segment of V2_01 (keyframes
+Development before this script (declared): slamkit/diagnostics/faults.py was run on one clean 30 s segment of V2_01 (keyframes
 100 to 400) to make the plumbing work. That run showed the IMU factor chi^2 of the window's output states, taken
 after the fact, in the thousands (the states leave the window at different times), so the chi^2 is now taken inside
 the window at marginalisation; and no loop came within 0.3 m, so the loop radius became 0.5 m. No fault was run.

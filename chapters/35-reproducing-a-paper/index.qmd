@@ -187,7 +187,7 @@ the test found. The median smoke ATE over the scored frames was {{< var ch35.smo
 `slamkit.repro` adds three small functions to the chapter 02 scorer: a reader for the file ORB-SLAM3 writes, a
 per-run score, and the verdict rule.
 
-```{.python filename="slamkit/repro.py"}
+```{.python filename="slamkit/evaluation/repro.py"}
 def score(t_gt, T_gt, t_est, T_est, mode="se3", max_dt=0.01, offset=0.0):
     """ATE RMSE of one run after pairing by time and aligning with `mode` (see slamkit.eval.align).
     Returns a dict: ate (m), pairs, scale (the Sim(3) scale c, also when mode is not sim3), errors, indices."""
@@ -379,7 +379,7 @@ of freedom the factor is $\exp(2.92 \times 0.203 \times \sqrt{0.587}) = 1.57$ ei
 The first version of `repro.compare` was just that, and on smooth distributions it kept its promise of 5% errors. On the real runs of V2_03 it was wrong three times as often. They come in two groups, five
 at 20 to 24 mm and five at 34 to 55 mm, and a median that can jump the gap scatters far more than a normal one. So the function also draws both medians from our own runs, again and again, and uses the wider bounds:
 
-```{.python filename="slamkit/repro.py"}
+```{.python filename="slamkit/evaluation/repro.py"}
     n, y, g = len(x), np.log(x), np.random.default_rng(0)
     t_n = t.ppf(1 - level, n - 1)
     v = median_variance(n) + median_variance(n_paper)
