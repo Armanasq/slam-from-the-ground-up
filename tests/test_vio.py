@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from scipy.linalg import subspace_angles
 from slamkit import vio, preint as pre
-from slamkit.lie import exp_so3, log_so3
+from slamkit.lie import exp_so3, jr_so3, log_so3
 
 
 def test_body_rate_matches_rotation_derivative():
@@ -29,6 +29,92 @@ def test_imu_residual_equals_preint():
     a = (Ri, rng.normal(size=3), rng.normal(size=3), Rj, rng.normal(size=3), rng.normal(size=3), pim,
          np.full(3, 0.012), np.full(3, 0.025))
     assert np.abs(vio.imu_residual(*a) - pre.residual(*a)).max() < 1e-12
+
+
+def _random_factor(rng, spread, turn):
+    """Two states and a preintegration that disagree by about `spread`, at biases away from the ones it was made with."""
+    n = 20
+    pim = pre.preintegrate(rng.normal(0, 0.6, (n, 3)), rng.normal([0, 0, 9.8], 1.0, (n, 3)), 0.005, rng.normal(0, 0.05, 3),
+                           rng.normal(0, 0.1, 3), noise=(1e-4, 2e-3))
+    xi = vio.State(exp_so3(rng.normal(0, turn, 3)), *rng.normal(size=(2, 3)), pim.bg + spread * rng.normal(size=3),
+                   pim.ba + spread * rng.normal(size=3))
+    Rj, vj, pj = pre.predict(xi.R, xi.v, xi.p, pim, xi.bg, xi.ba)
+    return xi, vio.State(Rj @ exp_so3(spread * rng.normal(size=3)), pj + spread * rng.normal(size=3),
+                         vj + spread * rng.normal(size=3), xi.bg, xi.ba), pim
+
+
+@pytest.mark.parametrize("spread", [0.0, 1e-7, 1e-4, 1e-2, 0.5])
+def test_exact_imu_jacobian_against_central_differences(spread):
+    """Largest difference at most 1e-6 (design, row 2.5), from residuals of zero to half a radian."""
+    rng = np.random.default_rng(5)
+    for _ in range(20):
+        a = _random_factor(rng, spread, 1.0)
+        (r, J), (r0, J0) = vio._imu_jac_exact(*a), vio._imu_jac(*a)
+        assert np.abs(r - r0).max() < 1e-13
+        assert np.abs(J - J0).max() < 1e-6
+
+
+def _gtsam_factor(seed, spread):
+    """A GTSAM CombinedImuFactor on random IMU data with the same preintegration as a slamkit Preint, and two states."""
+    import gtsam
+    rng = np.random.default_rng(seed)
+    I3, B = np.eye(3), gtsam.imuBias.ConstantBias
+    p = gtsam.PreintegrationCombinedParams.MakeSharedU(9.81)
+    for f in ("setAccelerometerCovariance", "setGyroscopeCovariance", "setIntegrationCovariance", "setBiasAccCovariance",
+              "setBiasOmegaCovariance"):
+        getattr(p, f)(I3)                                         # unit noise: a whitening that loses no digits
+    bg, ba = rng.normal(0, 0.05, 3), rng.normal(0, 0.1, 3)
+    pim = gtsam.PreintegratedCombinedMeasurements(p, B(ba, bg))
+    for w, a in zip(rng.normal(0, 0.6, (20, 3)), rng.normal([0, 0, 9.8], 1.0, (20, 3))):
+        pim.integrateMeasurement(a, w, 0.05)
+    # GTSAM corrects (theta, p, v) linearly in the bias, so one unit step reads its bias Jacobians without truncation
+    T, g = pim.deltaTij(), np.array([0, 0, -9.81])
+
+    def corrected(dba, dbg):
+        s = pim.predict(gtsam.NavState(), B(ba + dba, bg + dbg))
+        return np.r_[gtsam.Rot3.Logmap(s.attitude()), s.position() - 0.5 * g * T**2, s.velocity() - g * T]
+    h = 1e-2
+    H = np.array([(corrected(*(h * e.reshape(2, 3))) - corrected(*(-h * e.reshape(2, 3)))) / (2 * h) for e in np.eye(6)]).T
+    dR = pim.deltaRij().matrix()
+    mine = pre.Preint(dR, pim.deltaVij(), pim.deltaPij(), T, bg, ba, jr_so3(log_so3(dR)) @ H[:3, 3:], H[6:, 3:], H[6:, :3],
+                      H[3:6, 3:], H[3:6, :3], None)
+    xi = vio.State(exp_so3(rng.normal(0, 1, 3)), *rng.normal(size=(2, 3)), bg, ba)
+    Rj, vj, pj = pre.predict(xi.R, xi.v, xi.p, mine, bg, ba)
+    xj = vio.State(Rj @ exp_so3(spread * rng.normal(size=3)), pj + spread * rng.normal(size=3), vj + spread * rng.normal(size=3),
+                   bg + spread * rng.normal(size=3), ba + spread * rng.normal(size=3))
+    return gtsam.CombinedImuFactor(1, 2, 3, 4, 5, 6, pim), pim, mine, xi, xj
+
+
+@pytest.mark.parametrize("spread", [0.0, 1e-5, 1e-4, 1e-3, 0.3])        # 1e-4 rad: the smallest angle off the series
+def test_exact_imu_jacobian_against_gtsam(spread):
+    """At most 1e-9 from GTSAM's CombinedImuFactor (design, row 2.5). GTSAM's error is e = (theta, p, v) of the predicted
+    state in the frame of state j: e_theta = -r_phi, e_p = -C r_p, e_v = -C r_v with C = R_j^T R_i, so its Jacobian also
+    holds the turn of C. Its pose step is (theta, R^T dp), its bias (b_a, b_g). Taken at the biases of the
+    preintegration, where the two libraries' bias corrections agree to first order."""
+    gtsam = pytest.importorskip("gtsam")
+    for seed in range(10):
+        f, pim, mine, xi, xj = _gtsam_factor(seed, spread)
+        r, J = vio._imu_jac_exact(xi, xj, mine)
+        v = gtsam.Values()
+        for k, x in ((1, xi), (3, xj)):
+            v.insert(k, gtsam.Pose3(gtsam.Rot3(x.R), x.p)); v.insert(k + 1, x.v)
+            v.insert(4 + (k + 1) // 2, gtsam.imuBias.ConstantBias(x.ba, x.bg))
+        Rw = gtsam.noiseModel.Gaussian.Covariance(pim.preintMeasCov()).R()
+        A, b = (np.linalg.solve(Rw, x) for x in f.linearize(v).jacobian())     # unwhitened; columns in key order, b = -e
+        C, hat = xj.R.T @ xi.R, vio.hat
+        P = np.zeros((9, 24))                                     # GTSAM's error from ours, in our columns
+        for rows, src in ((slice(3, 6), slice(6, 9)), (slice(6, 9), slice(3, 6))):         # p, v
+            P[rows] = -C @ J[src]
+            P[rows, :3] += C @ hat(r[src])
+            P[rows, 15:18] -= hat(C @ r[src])
+        P[:3] = -J[:3]
+        want = np.zeros((9, 30))                                   # b_j enters only the bias rows
+        want[:, 0:3], want[:, 3:6], want[:, 6:9] = P[:, 0:3], P[:, 3:6] @ xi.R, P[:, 6:9]
+        want[:, 9:12], want[:, 12:15], want[:, 15:18] = P[:, 15:18], P[:, 18:21] @ xj.R, P[:, 21:24]
+        want[:, 18:21], want[:, 21:24] = P[:, 12:15], P[:, 9:12]
+        e = np.r_[-r[:3], -C @ r[6:9], -C @ r[3:6]]
+        assert np.abs(b[:9] + e).max() < 1e-9
+        assert np.abs(A[:9] - want).max() < 1e-9
 
 
 def test_projection_jacobians_against_finite_differences():

@@ -14,6 +14,7 @@ Conventions (chapters 01, 03, 19):
   (left) attitude error, as Huang et al. 2014 choose it so that the propagation Jacobian is a transition matrix
   [@huang2014towards, pdf p. 4]. A clone holds (theta, p) of the body at an image time.
 """
+import math
 from typing import NamedTuple
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve, qr
@@ -360,6 +361,58 @@ def _imu_jac(xi, xj, pim, h=1e-6):
     Rj = xj.R @ _exp(E[:, 15:18]); pj = xj.p + E[:, 18:21]; vj = xj.v + E[:, 21:24]
     r = imu_residual(Ri, vi, pi, Rj, vj, pj, pim, bg, ba)
     return r[0], (r[1:n + 1] - r[n + 1:]).T / (2 * h)
+
+
+def _so3_poly(x, y, z, a, b):
+    """I + a K + b K^2 with K = hat((x, y, z)), one matrix at a time and in plain floats: Exp, J_r and J_r^-1 are all of
+    this form, with the coefficients of _so3_coef."""
+    xy, xz, yz, x2, y2, z2 = b * x * y, b * x * z, b * y * z, b * x * x, b * y * y, b * z * z
+    x, y, z = a * x, a * y, a * z
+    return np.array([[1 - y2 - z2, xy - z, xz + y], [xy + z, 1 - x2 - z2, yz - x], [xz - y, yz + x, 1 - x2 - y2]])
+
+
+def _so3_coef(th):
+    """A, B, C, F at angle th: Exp = I + A K + B K^2, J_r = I - B K + C K^2, J_r^-1 = I + K / 2 + F K^2 (slamkit.lie),
+    with _exp's series below 1e-4 rad. B comes from the half angle: 1 - cos(th) keeps 8 digits at 1e-4 rad, and F would
+    lose the other 8 (tests/test_vio.py, against GTSAM)."""
+    if th < 1e-4:
+        return 1 - th * th / 6, 0.5 - th * th / 24, 1 / 6, 1 / 12
+    A, B = math.sin(th) / th, 2 * (math.sin(0.5 * th) / th) ** 2
+    return A, B, (1 - A) / (th * th), (1 - 0.5 * A / B) / (th * th)
+
+
+def _imu_jac_exact(xi, xj, pim):
+    """The residual and the Jacobian of _imu_jac in closed form. With w = dR_dbg (b_g - b_g0), M = R_i^T R_j and
+    E = (dR Exp(w))^T M, r_phi = Log(E). A step d of phi_j turns E into E Exp(d), one of phi_i into E Exp(-M^T d), and
+    one of b_g into E Exp(-E^T J_r(w) dR_dbg d); each reaches r_phi through J_r^-1(r_phi). R_i Exp(d) turns
+    y = R_i^T (...) into y + hat(y) d; the rest is linear. Checked against _imu_jac and GTSAM in tests/test_vio.py.
+    _imu_jac stays what the NumPy window uses, because the chapters' published numbers came from it."""
+    T, RiT = pim.dt, xi.R.T
+    dbg = xi.bg - pim.bg
+    w = (pim.dR_dbg @ dbg).tolist()
+    A, B, C, _ = _so3_coef(math.hypot(*w))
+    M = RiT @ xj.R
+    E = (pim.dR @ _so3_poly(*w, A, B)).T @ M
+    (e00, e01, e02), (e10, e11, e12), (e20, e21, e22) = E.tolist()                  # _log
+    x, y, z = 0.5 * (e21 - e12), 0.5 * (e02 - e20), 0.5 * (e10 - e01)
+    s = math.hypot(x, y, z)
+    th = math.atan2(s, 0.5 * (e00 + e11 + e22 - 1))
+    f = 1 + th * th / 6 if s < 1e-8 else th / s
+    x, y, z = f * x, f * y, f * z
+    Ji = _so3_poly(x, y, z, 0.5, _so3_coef(th)[3])
+    gT = GW * T
+    yv, yp = RiT @ (xj.v - xi.v - gT), RiT @ (xj.p - xi.p - (xi.v + 0.5 * gT) * T)
+    J = np.zeros((9, 24))
+    J[:3, :3] = -Ji @ M.T
+    J[:3, 9:12] = -Ji @ E.T @ _so3_poly(*w, -B, C) @ pim.dR_dbg
+    J[:3, 15:18] = Ji
+    J[3:6, :3], J[6:, :3] = hat(yv), hat(yp)
+    J[3:6, 6:9] = J[6:, 3:6] = -RiT
+    J[6:, 6:9] = -T * RiT
+    J[3:6, 21:] = J[6:, 18:21] = RiT
+    J[3:6, 9:12], J[3:6, 12:15], J[6:, 9:12], J[6:, 12:15] = -pim.dv_dbg, -pim.dv_dba, -pim.dp_dbg, -pim.dp_dba
+    r_vp = np.concatenate([yv - pim.dv, yp - pim.dp]) + J[3:, 9:15] @ np.concatenate([dbg, xi.ba - pim.ba])
+    return np.concatenate([(x, y, z), r_vp]), J
 
 
 class _Pim(NamedTuple):         # a slamkit.preint.Preint with its whitening matrix attached
