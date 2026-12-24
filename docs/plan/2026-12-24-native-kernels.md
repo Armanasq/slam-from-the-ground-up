@@ -41,8 +41,18 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 | `msckf.cpp` | triangulation, feature rows and propagation in `vio.Filter` | on V2_01, 1169 triangulations 1941 to 11 ms (176 times), feature rows 23 times, propagation 7 times, the filter 4.4 times; on the held-out V1_03 the filter 5.5 times with the same error, 0.050 m |
 | `preint.cpp` | the loop of `preint.preintegrate` for one interval with noise | on V2_01 about 200 times (80 with a bias walk), and `run_window` 9.3 to 4.6 ms per keyframe with the window kernel on; on the held-out V1_03 207 times. At most 1.6e-15 from NumPy. At rest its covariance equals one summed by hand to 7e-16 |
 | `lidar.cpp` | nearest neighbours, map upkeep and the normal equations in `lio` | on KITTI 00, map update 5.9 times, registration 6.2 times, odometry 4.3 times; on the held-out scans 1000 to 1149 77.7 to 16.0 ms per scan. Poses are equal bit for bit. The shell search alone was 2.7 to 3.1 times faster and missed the bar; keeping nine candidates per point between iterations, with a distance bound that proves the answer unchanged, passed it. `keep_first_per_voxel` stays in NumPy: compiled it was about 3 times faster |
+| `maps.cpp` | `maps.scan_update`, the rays of an occupancy map | on KITTI 00 with voxels of 0.2 m 9 times, `maps.build` 2.8 times; on the held-out scans 8.6 and 2.6 times. Equal bit for bit. The NumPy code was rewritten first and is itself about 3 times faster than before |
+| `grid.cpp` | the two-level search of `grid.correlate` | consecutive scans 8 times, `grid.match` 3.5 times; on the held-out scans 6.2 to 7.7 and 2.9 to 3.2 times, the lower values on a busy machine. The loop closures of chapter 25 6 and 4 times. Equal bit for bit. See "Limits of the search kernel" |
 
 Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149.
+
+## Limits of the search kernel
+
+- With scans four frames apart, no motion guess and a window of 8 m, the search is only 3.5 times faster, under the bar of 5. No chapter runs that case
+- The kernel leaves a pose as soon as it cannot win, and its NumPy twin does not. Against a NumPy version that also stops early it is 5.6 to 6.1 times faster
+- On a GPU the search alone is 1.7 to 2.0 times faster than in C++, with the transfer included and the same result. By the rule of 1.2 below that is enough; it was not used all the same, because a whole match gains only 1.1 to 1.2 times and loading torch takes 3 s
+
+For the rays Rust took 1.06 to 1.5 and Go 1.2 to 1.4 times as long as C++, for the search Rust 1.6 to 1.7 times.
 
 ## The window kernel on held-out data
 
