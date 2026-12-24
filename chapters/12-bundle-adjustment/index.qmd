@@ -69,6 +69,16 @@ residual rows minus the free parameters, a count @sec-ba-chi2 confirms on synthe
 is itself a check. A robust $\rho$ or a wrong $\sigma_k$ breaks it. Every residual involves one camera and one point, so most blocks of the normal equations are zero,
 and @sec-ba-normal shows which.
 
+@fig-ba-rays shows both sides of the same cost. A residual is a short line in an image, from the measured pixel to the place where
+the current map projects. In space it is a ray that misses the estimated point. At the start the
+six rays of a point do not meet anywhere, because the cameras they leave from are wrong too. At the minimum they nearly
+meet, and the point sits where they do. It is not exactly at the truth. The pixels are noisy, and the rays cross at small angles,
+so what error is left lies mostly along the viewing direction.
+
+![A simulated scene of six cameras and 100 points, before and after the adjustment. Left: one point from above (blue), its true
+place (cross), and the rays through its six measured pixels. Right: the measured pixels of camera 3 (black) and
+their residuals (orange). At the minimum the residuals are too short to see.](figures/rays-that-meet.png){#fig-ba-rays}
+
 A stereo observation adds a third row, the right image's column $u_R$, which is the left projection of the point moved
 by the baseline: $u_R = \pi_u(X_c - (b, 0, 0))$. Where a keypoint had no stereo match the third row is dropped; the
 observation is then monocular. Each kind of observation constrains a point differently: a stereo observation fixes it in
@@ -259,6 +269,15 @@ $S^{-1}$ is also worth reading. Its entry 3 is the variance of $c_1$: one unit f
 $z_0$ that carries it to the point, one from $z_1$ that carries it on to $c_1$. Inverting the whole $3 \times 3$ $H$
 gives the same $2 \times 2$ top-left block, which is the statement S2 checks below on real problems.
 
+@fig-ba-held-free draws the two matrices as costs. With the point held, each camera is judged alone, and the ellipses stand
+upright: that is $U$. With the point free to follow, moving both cameras together costs little, because the point goes along, and
+the ellipses lean and grow: that is $S$. The arrow shows what the point's own uncertainty adds to $c_1$. Reading a camera's
+precision from $U$ leaves this out and gives a value that is too good.
+
+![The cost of the hand example against the two camera positions. Left: the point stays at 10. Right: for each pair of
+positions the point takes its best place. Thick: the curve one standard deviation from the minimum. Arrow: the range of $c_1$ on
+that curve.](figures/point-held-or-free.png){#fig-ba-held-free}
+
 `ba.schur_solve` reproduces these numbers. It works on $6 \times 6$ camera blocks and $3 \times 3$ point blocks, so
 the check (in the chapter's scratch work, not in `validate.py`) puts each scalar on the diagonal of its block and
 the 1 of $W$ on the translation rows; each translation axis is then this line problem. It returns $\delta_c = (0, 1)$
@@ -400,6 +419,13 @@ the answer for the inliers.
 ![Point RMS error against the share of outliers for least squares (solid), Huber (dashed) and Cauchy (dotted), both
 with width $\sqrt{5.991}$; synthetic monocular scene, cameras 0 and 1 held.](figures/robust.png){#fig-ba-robust width=65%}
 
+@fig-ba-leak shows where the damage goes. After least squares the good observations have long residuals, although nothing is wrong
+with them: the cameras and points have moved to please the bad ones. After Cauchy the good residuals are back at the size of
+the pixel noise.
+
+![One image of the simulated scene with 10 % outliers, after least squares and after Cauchy. Black: the good observations, with their
+residuals drawn five times too long (orange). Grey crosses: the outliers, whose residuals are not drawn.](figures/outliers-leak.png){#fig-ba-leak}
+
 ## The gauge {#sec-ba-gauge}
 
 Every residual in @eq-ba-cost is unchanged if the whole world is moved: a rigid motion $G$ maps $X \to GX$ and
@@ -424,6 +450,12 @@ problems have six. K1 counts the eigenvalues of $H$ below $10^{-10}$ of the larg
 stereo one, and 7 for the BAL problem (counted on the scaled $S$), with $\lvert HG \rvert$ at rounding level. The next
 eigenvalue is {{< var ch12.k1_gap_mono >}} (monocular) and {{< var ch12.k1_gap_stereo >}} (stereo) of the largest, so
 the count is unambiguous.
+
+@fig-ba-copies shows what those zero eigenvalues stand for. The three maps on the left explain the same pixels equally
+well, and so does every map between them. The cost is flat along any such motion, and rises as soon as one camera moves without the rest.
+
+![Left: a simulated monocular map from above, with its six cameras, and two copies of it that have the same cost. Right: the cost when the
+whole map moves (solid) and when camera 3 moves alone (dashed).](figures/same-pixels.png){#fig-ba-copies}
 
 ![Left: the 14 smallest eigenvalues of $H$ (monocular, stereo) and of the scaled $S$ (BAL), relative to the largest;
 the line is the K1 threshold. Right: the gauge identity @eq-ba-gauge-step for every accepted Levenberg-Marquardt step
@@ -550,6 +582,14 @@ those points, which contribute their observations but stay fixed [@carlone2026ha
 $K_1$ by co-visibility [@murartal2015orbslam, pdf p. 8]; this course uses the last 10 keyframes. A window of the most recent
 frames or keyframes is the usual choice in odometry [@carlone2026handbook, pdf p. 225]. The $K_2$ keyframes fix the gauge and tie the window to the map behind it; when there are none, the oldest
 window keyframe is held.
+
+@fig-ba-window draws one such problem, just after a turn. The held keyframes are on the street the car came from. They
+share only a small part of the points, mostly those close to the corner, and these few hold the whole window in place. The other points
+are new. They tie the window's keyframes to each other and say nothing about where the window lies in the map.
+
+![The local problem at keyframe 40 of KITTI 00, from above, before its adjustment: the window (filled), the held keyframes
+(open), and the map points. Points farther to the right are cut off. This is the problem whose matrix is in
+@fig-ba-arrow.](figures/one-window.png){#fig-ba-window}
 
 `ba.stereo_vo_ba` is chapter 10's `vo.stereo_vo` with one addition. Every keyframe records its observations, the map
 points it tracked and the new stereo points it created, with the right-image column where the stereo match exists and

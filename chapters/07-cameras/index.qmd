@@ -232,6 +232,15 @@ cannot represent a ray that never reaches $z = 1$, and a bisection on $\theta$ p
 remark that pinhole models with radial terms "typically suffice" up to 180° [@carlone2026handbook, pdf p. 215] needs
 that caveat: at 90° the normalised radius $\tan\theta$ is already infinite.
 
+@fig-lens-laws puts the two laws side by side. On the plane $z = 1$ equal steps of angle take longer and longer steps, the ray
+at 80° meets it far outside the drawing, and the ray at 100° never does. Along the circle all steps are equal,
+and 90° is an angle like any other. The EuRoC lens is described with the pinhole and its radial terms, but its curve lies almost on the
+line of the equidistant law up to the corner of the image: what $k_1$ and $k_2$ do for this lens is to bend $\tan\theta$ back to about $\theta$.
+
+![Left: rays at 20° to 100° from the axis, with the point where each meets the plane $z = 1$ (squares) and the unit circle
+(dots). Right: the radius in the image against the angle, for the two laws and for two lenses with their published
+coefficients. The EuRoC curve ends at the angle a pinhole would give the corner of its image.](figures/lens-laws.png){#fig-lens-laws}
+
 ### The Jacobian of the projection
 
 Every estimator from chapter 09 on needs $\partial(u, v)/\partial X$. It is a chain of three small Jacobians, one per
@@ -630,14 +639,20 @@ Rectification is only as good as the $R$ and $t$ it is given. Suppose the true r
 a small angle $\varepsilon$. About the $x$ axis, every row moves by about $f\varepsilon$: with $f = 436$ px, a tenth of a degree is
 0.76 px. A matcher that allows two rows of slack finds almost nothing once the angle passes a quarter of a degree, so
 this error announces itself. About the $y$ axis, the same $f\varepsilon$ goes into the columns. The rows remain almost perfect and every
-disparity is off by a constant, which by $Z = fb/d$ is a depth error of $Z^2\varepsilon/b$. With EuRoC's 11 cm baseline, a tenth of a
+disparity is off by $f\varepsilon\,(1 + x^2)$, with $x$ the normalised column: 0.76 px in the middle of the image and 1.3 px at its left and right
+edges. In the middle that is, by $Z = fb/d$, a depth error of $Z^2\varepsilon/b$. With EuRoC's 11 cm baseline, a tenth of a
 degree makes a point at 5 m wrong by 0.4 m.
 
 So measure the row offsets of matched features before using any stereo calibration. It takes a minute and needs no ground
 truth. If the median is not near zero, or if it varies across the image, the calibration does not describe the rig. If
 the rows are good, you have confirmed the rotation about $x$ and $z$, and learned next to nothing about the one that
-biases depth. For that, compare the depth with something else: a second sensor, as the next section does, or a target of
+biases depth. In @fig-small-turns the turn about $x$ lifts every row, and the turn about $z$ moves the rows at the two sides in
+opposite directions. The turn about $y$ leaves long arrows and almost no row offset. For that one, compare the depth with something else: a second sensor, as the next section does, or a target of
 known size. @sec-visual-odometry runs the row test on EuRoC's published calibration, which does not pass it.
+
+![How the pixels of a 752 × 480 image with $f = 436$ px move when the camera turns by 0.1° about each axis, whatever is in the
+view. The arrows are drawn 60 times too long; in the middle of the first two images the true motion is 0.76 px. A row test sees the vertical part
+only.](figures/small-turns.png){#fig-small-turns}
 
 ## Stereo: depth from disparity
 
@@ -677,6 +692,15 @@ $$ {#eq-depth-sigma}
 
 to first order. The relative error grows linearly with depth, so a stereo pair has a range at which its depth is
 good to 10%: $z_{10\%} = 0.1\,f b/\sigma_d$. That number needs $\sigma_d$, which only a measurement can give.
+
+@fig-stereo-cells shows where the square comes from. A pixel is a wedge, not a line, and two wedges cross in a cell. The farther
+the cell, the smaller the angle between the wedges, and the cell grows much faster along the depth than across it. The cells are also not
+symmetric: the point is nearer to the front end than to the back one. The first-order formula does not say this, and it matters
+when the disparity is only a few pixels.
+
+![Two cameras from above, 1 m apart, with a focal length of only 20 px so that one pixel can be seen. One pixel of the left camera
+(solid) meets a pixel of the right camera (dashed) at three disparities. A point anywhere in the shaded cell gives the same two
+pixels; the dot is $z = fb/d$.](figures/stereo-cells.png){#fig-stereo-cells}
 
 In use, with the disparity the point worked by hand in the first section would have, $f b / Z = 386.14 / 8.155 =
 47.35$ px, and with a disparity half a pixel larger:

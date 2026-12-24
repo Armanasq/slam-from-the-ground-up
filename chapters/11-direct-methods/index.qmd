@@ -140,9 +140,18 @@ $$ {#eq-lk-ic-update}
 
 Nothing in $\mathbf{J}_T$ or $H_T$ depends on $\mathbf{p}$. They are computed once from the template, and each
 iteration only samples $I$ through the current warp and solves a 6 × 6 system [@baker2004lk, p. 13 and Fig. 4,
-p. 14]. The sign differs from @eq-lk-fa because the residual is now differentiated with respect to the template. The
+p. 14]. @fig-direct-columns shows the six columns of $\mathbf{J}_T$ for one template. The sign differs from @eq-lk-fa because the residual is now differentiated with respect to the template. The
 update composes with the inverse: the step moves the template towards the image, which is the same as moving the
 image by the inverse step.
+
+![A template of KITTI 00 frame 1000, 97 × 97 pixels, and the six columns of $\mathbf{J}_T$ drawn as images. Red: the grey level goes up when
+the parameter grows. Blue: it goes down. Each column has its own colour scale.](figures/descent-images.png){#fig-direct-columns}
+
+Each column is the change that a small step of one parameter makes in the picture, and the step is the mix of the six that best
+explains the residual. The two shifts light up where the template has an edge across the direction of the shift. A stretch is
+the same picture multiplied by the distance from the centre, so it is blind in the middle, and a
+shear is blind along its own axis. A template with edges in one direction only leaves some of the columns empty, and then $H_T$ cannot be
+inverted.
 
 ### One step by hand {#sec-direct-ic-by-hand}
 
@@ -175,6 +184,13 @@ only the residual is new. It lands at 0.9937, then 0.9995. The error falls by th
 between samples the interpolated image has the slopes $s = (4, 10, 12, 5, 5)$, not the central differences, and the
 factor is $1 - \sum T' s / \sum T'^2 = 1 - 305/331.25$. A gradient that differs from the slope of the image actually
 sampled slows the iteration here, and the same mismatch is what check L3 below runs into.
+
+In @fig-direct-hand the first step already takes the template almost onto the image. The step is good because the grey levels rise steadily
+over the few pixels in question. On a texture that rises and falls within the template's reach, the same formula
+sends the template to the nearest place that fits.
+
+![The step worked by hand. Left: the row of the image (black), and the template where it starts and after one step. The vertical
+lines are the residuals. Right: the sum of the squared residuals against the shift.](figures/one-step-by-hand.png){#fig-direct-hand}
 
 The code reproduces the step: `direct.ic_step(J[:, None], r, np.array([[331.25]]))` with these five values returns
 $-0.9208$, and `direct.ic_update` with the shift in $p_5$ returns $p_5 = 0.9208$. In the library the update is written
@@ -427,6 +443,14 @@ The translation lies 8 mm from the ground truth's and the rotation 0.05° from i
 of 1.58 grey levels say that the two frames were not recorded at the same exposure, although nothing was changed
 between them.
 
+@fig-direct-residuals shows what the optimizer saw at the start and at the end. Before the alignment the large residuals sit on the
+edges of the shadow, the kerb and the cars. Afterwards most points agree. The ones that do not are in the
+foliage and around the white house behind the trees, where a wrong depth or a hidden surface puts the point in the wrong place whatever the
+pose. The Huber function keeps them from pulling on it.
+
+![The 1249 points of the call above, drawn where they project into frame 1001, and coloured by the residual at the central
+pixel of each pattern. Top: the start, with no motion and equal brightness. Bottom: at the estimated pose, gain and bias.](figures/residual-maps.png){#fig-direct-residuals}
+
 ## When the brightness changes {#sec-direct-brightness}
 
 The residual in @eq-direct-cost predicts the grey level the second image should show as an affine function of the
@@ -448,6 +472,14 @@ def brightness_terms(ref, a, b):
     derivatives of the residual r = I2(u') - e^a I1 - b with respect to a and b."""
     return np.exp(a) * ref + b, -np.exp(a) * ref, -np.ones_like(ref)
 ```
+
+@fig-direct-minimum shows what goes wrong without the two parameters. The second image is the same picture with less contrast, so the
+template fits it nowhere, and the least bad place is where the image happens to have the right brightness. The minimum of the cost is still smooth and
+clear. Nothing in the optimizer reports that it is in the wrong place.
+
+![RMS photometric error of one 41 × 41 template of KITTI 00 frame 1000, slid along a row of the same image after its grey levels were changed to
+$0.6\,I + 15$. Dashed: the grey levels are compared as they are. Solid: gain and bias are fitted at every shift. The markers are the two
+minima. The template was chosen to show the effect. In most places of this image the minimum stays where it is.](figures/brightness-moves-the-minimum.png){#fig-direct-minimum width=85%}
 
 A known change first. The lab darkens the second image of each of the 20 KITTI pairs to $0.6\,I_2 + 15$. With the
 model, the estimated $(a, b)$ moves by the applied amount to within {{< var ch11.s5_a >}} in $a$ and
@@ -1159,6 +1191,13 @@ one pair in 20, $\psi = 0.05$, and at $n = 200$ that gives $\delta = {{< var ch1
 {{< var ch11.x2r_c >}} pairs, the test resolves {{< var ch11.x2r_mde >}}, and features won. Before trusting a loss,
 look at the pairs that decide it: here the direct alignment's failures were 0.2 to 1 m off, not near the 0.1 m bound,
 and three of its ten failures happened at full contrast too (`ledger.md`).
+
+![The smallest deficit that a one-sided paired test at 5 % finds with 80 % power, against the number of pairs, for two methods that disagree on
+5 % and on 15 % of the pairs. Each curve begins where even a disagreement that always goes the same way is just enough. Dotted: one
+pair as a share of all. The vertical lines are the 20 pairs of X2 and the 200 of X2r.](figures/what-n-pairs-resolve.png){#fig-direct-pairs width=85%}
+
+@fig-direct-pairs draws the formula. At 20 pairs there is no curve at all: with so few pairs and so little disagreement, no outcome
+can count as a loss. The curves fall only with the square root of $n$, so to halve the deficit that can be seen takes four times the pairs.
 
 ### The reader's lab agrees with a wrong function
 

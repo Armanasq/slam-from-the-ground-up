@@ -255,6 +255,17 @@ a median whitened error of about half a pixel after the refinement. The translat
 motion seen from frame 1001; the ground truth's is $(-0.006, 0.014, -0.934)$ m, so this single step is off by
 8 mm.
 
+@fig-vo-one-frame shows this step. Before the refinement the residuals have a pattern. The features have moved away from the
+place the car drives towards, a long way for near points and almost not at all for far ones. One pose explains that pattern.
+What is left has no pattern, and it is about as large in every direction. A wrong match is easy to see when it crosses the image. The others are less obvious, and
+some crosses lie well inside the circle: RANSAC tested them with 2 px of the full image, whatever their pyramid level, and the whitened
+test is wider for a coarse level.
+
+![One frame tracked, KITTI 00 frame 1001 against the stereo points of frame 1000. Top: each line leads from where a point
+projects if the camera had not moved to the feature matched to it. RANSAC keeps the solid ones and rejects the dashed ones. Bottom left: the
+same residuals. Bottom right: after the refinement, in standard deviations of each feature's pyramid level, with a circle at
+2. A few crosses lie outside the frames of the lower plots.](figures/one-tracked-frame.png){#fig-vo-one-frame}
+
 The tracker then keeps every matched point whose whitened error at the refined pose is below 2, not only the RANSAC
 inliers, and gives each tracked map point the descriptor it had in this frame, so the map follows slow changes of
 appearance. Check V2 compares this refinement with `scipy.optimize.least_squares` and its Huber loss on the same
@@ -303,6 +314,13 @@ nearly the same error; the local map mattered more.
     kind, p = rule
     return n_inl < p * n_ref if kind == "ratio" else since >= p
 ```
+
+@fig-vo-sawtooth shows the rule at work. The count of tracked points falls after every keyframe, because the car leaves points behind, and
+the next keyframe brings it up again. On this street the rule fires every few frames. A stronger fall, as in a turn, makes it fire
+sooner, which a fixed interval cannot do.
+
+![Map points tracked per frame by the course's stereo odometry, started at frame 1000 of KITTI 00. Squares are keyframes. The dashed line is
+$\tau = 0.7$ of the count in the first frame after the last keyframe.](figures/keyframe-sawtooth.png){#fig-vo-sawtooth}
 
 The first line is for a single camera only, where a keyframe also triangulates new points against the previous
 keyframe, which needs a baseline. A point at distance $z$, seen at an angle $\alpha$ from the direction of motion, has a
@@ -356,6 +374,13 @@ By @eq-vo-stereo-depth the depth error grows with the square of the depth, which
 points are also the ones that fix rotation best, since their bearing hardly changes with translation. A stereo rig
 looking only at far points behaves like a single camera [@scaramuzza2011vo, p. 11]. The lab caps the depth at 20 m and
 40 m and compares with the default of 1 px disparity (386 m on KITTI).
+
+@fig-vo-far-near shows what a point says about the motion. A shift moves it by an amount that falls with its depth, and a turn moves
+every point alike. A near point cannot tell a small turn from a small shift to the side, since both push it along the row. A far point feels only
+the turn.
+
+![How far a point 15° off the viewing axis moves in the KITTI image, against its depth, for two small shifts and one small turn of the
+camera about the vertical.](figures/far-and-near.png){#fig-vo-far-near width=80%}
 
 ::: {.callout-tip}
 ## Predict before you run
@@ -414,7 +439,8 @@ $$ {#eq-vo-gate-bias}
 the median of a normal distribution truncated below at $g$. For $\theta$ well above the gate the ratio is 1. For points
 whose true parallax is near the gate, only those whose noise pushed the angle up survive, and their depths come out
 too short: at $\theta = g = 1^\circ$ half the points pass and the median ratio is {{< var ch10.s1_pred_1p0 >}}. Check S1
-compares the prediction with a simulation through `triangulate_pair` itself:
+compares the prediction with a simulation through `triangulate_pair` itself (@tbl-vo-gate-bias). @fig-vo-gate shows the selection: the noise is symmetric, and
+the gate removes only one side of it.
 
 | true parallax (°) | kept (%) | predicted ratio | simulated ratio |
 |--:|--:|--:|--:|
@@ -423,6 +449,10 @@ compares the prediction with a simulation through `triangulate_pair` itself:
 | 1.3 | {{< var ch10.s1_kept_1p3 >}} | {{< var ch10.s1_pred_1p3 >}} | {{< var ch10.s1_sim_1p3 >}} |
 
 : @eq-vo-gate-bias against simulation, 20000 points per row, 1 px noise, gate 1°. {#tbl-vo-gate-bias}
+
+![The measured parallax of points that all have the same true parallax, with 1 px of noise in both images. The gate at 1° keeps
+the shaded part. Left: the true parallax is at the gate, the median of what is kept (dashed) is too large, and the depth too short. Right: the
+true parallax is 1.3°, almost nothing is dropped, and nothing is biased.](figures/gate-selects.png){#fig-vo-gate}
 
 ![Median depth ratio of the points a parallax gate keeps, against their true parallax: @eq-vo-gate-bias for a 1°
 gate (solid) and a 0.25° gate (dashed), and the simulation (dots).](figures/parallax-bias.png){#fig-vo-parallax-bias width=65%}

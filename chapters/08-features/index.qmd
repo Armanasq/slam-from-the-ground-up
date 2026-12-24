@@ -65,7 +65,7 @@ $$ {#eq-structure-tensor}
 
 $M$ is the structure tensor. Its eigenvalues $\lambda_1 \ge \lambda_2$ are the largest and smallest change of $E$ per
 unit offset: both small on a flat patch, one large on an edge (sliding along the edge changes nothing), both large on a
-corner. Harris and Stephens draw exactly these three regions and, to avoid an eigenvalue decomposition, score a
+corner. @fig-window-slides shows the three. Harris and Stephens draw exactly these three regions and, to avoid an eigenvalue decomposition, score a
 pixel by
 
 $$
@@ -80,6 +80,14 @@ $$
 $$ {#eq-min-eig}
 
 and accept a window if $\lambda_{\min}$ exceeds a threshold [@shi1993good, pdf p. 10].
+
+![Three small synthetic images with an 11 × 11 window (top), and the root mean square change of the window, in grey levels, when it slides by
+$\Delta$ (bottom). The level lines are 10 grey levels apart. The dashed ellipse is where $\Delta^\top M \Delta$ predicts a change
+of 10. Its short axis belongs to the larger eigenvalue and its long axis to the smaller one.](figures/window-slides.png){#fig-window-slides}
+
+The ellipse and the first level line agree near the middle, where the Taylor expansion holds. Farther out the true surface bends
+away from the quadratic one, and a tracker that starts there follows the wrong slope. On the edge the ellipse is a long sliver: a
+window can be moved along it by several pixels and look the same.
 
 ```{.python filename="slamkit/features.py"}
 def min_eig(A, B, C):
@@ -116,6 +124,13 @@ with $\sigma_n$ the image noise (it enters through both images). The smaller eig
 the track in its worst direction, in pixels, once the noise is known. Harris' $R$ has no such reading: it mixes both
 eigenvalues through an arbitrary $k$, and a window with one huge and one modest eigenvalue can outscore a better
 conditioned one.
+
+@fig-two-scores draws such a pair. Follow the solid line from A to the left: Harris would trade a third of the larger eigenvalue for
+a small gain in the smaller one. The dashed lines do not trade. Window A has the higher $R$, and window B the smaller error in its
+worst direction.
+
+![Level lines of Harris' $R$ with $k = 0.04$ (solid) and of $\lambda_{\min}$ (dashed) through two windows, A with eigenvalues
+(1000, 120) and B with (250, 200). For Harris A is the better corner, for Shi and Tomasi B.](figures/two-scores.png){#fig-two-scores}
 
 The lab tests @eq-klt-cov by Monte Carlo (check K3). For {{< var ch08.k3_n >}} corners of a KITTI and a EuRoC image,
 it adds Gaussian noise of 2 grey levels to two copies of the image 100 times, tracks each corner, and measures the
@@ -228,6 +243,12 @@ $m_{10}$ and $m_{01}$ are exchanged, before and after the rotation?
 The rotated patch gives $16.30^\circ$: the angle fell by 90°, as a counter-clockwise turn must in a clockwise-positive
 convention. With the moments exchanged the formula computes $\operatorname{atan2}(m_{10}, m_{01}) = 90^\circ - \theta$,
 which is $343.70^\circ$ before the rotation and $73.70^\circ$ after it: a change of $+90^\circ$, the wrong way.
+
+In @fig-angle-patch the solid arrow stays with the bright pixels when the patch is turned. The dashed one does not point at anything in
+the patch, and it turns against it.
+
+![The 5 × 5 patch worked by hand, and the same patch turned. Solid: the angle of @eq-ic-angle. Dashed: the angle with the two moments
+exchanged. Angles grow clockwise from $+u$, because $v$ points down.](figures/angle-of-a-patch.png){#fig-angle-patch}
 
 That exchange is in print. Gao and Zhang's from-scratch ORB listing accumulates $\sum u\,I$ into a variable named
 `m01` and $\sum v\,I$ into `m10` [@gao2021slam, pdf p. 155], while their text five pages earlier defines the moments

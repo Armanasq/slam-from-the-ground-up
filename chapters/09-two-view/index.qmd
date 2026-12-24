@@ -116,6 +116,15 @@ $f$: $0.00026 / 1.5845 \cdot 718.856 = 0.12$ px from the line. The line passes t
 at $(607.193 + 718.856 \cdot 0.0121/1.8721,\ 185.216 - 718.856 \cdot 0.0329/1.8721) = (611.8, 172.6)$: for a camera
 driving forward the epipolar lines fan out from the point it drives towards, near the image centre.
 
+@fig-epipolar-lines draws the lines for two baselines. Between the left and the right camera the baseline is sideways, the epipole
+is infinitely far away and the lines are the image rows. Between two frames of a drive the lines meet in the epipole. In
+both, a match moves along its own line, and how far it moves depends on the depth. Near the epipole the move is short whatever the
+depth, so a car learns little about the distance of the things straight ahead.
+
+![Epipolar lines of real SIFT matches in KITTI 00 frame 1000, from the known poses. Top: the right camera of the same
+instant. Bottom: frame 1002 of the same camera. Each dot is a point in the image shown, and the thick segment leads to its pixel in the
+other image. The star is the epipole worked out above.](figures/epipolar-lines.png){#fig-epipolar-lines}
+
 The code reproduces it. With $F = K^{-\top} [t]_\times R\, K^{-1}$ from the same pose, `features.epipolar_distance(F,
 u1, u2)` returns 0.14 px for this match, the larger of the distance in image 1 (0.119 px, the number above) and the
 distance in image 2 (0.140 px). Pair the same $u_1$ with the frame-1002 pixel of a different match and the function
@@ -336,6 +345,12 @@ camera 2 half way around the baseline and by flipping the baseline. Only one put
 both cameras, so the test is to triangulate the matches under each candidate and keep the one with most positive depths.
 On exact synthetic data the in-front counts are {{< var ch09.s1_counts >}} for the four candidates (check S1).
 
+@fig-four-poses shows why one match is enough to decide on exact data. Each camera sees the match at the same pixel in all
+four, and the two rays, prolonged backwards if need be, meet in all four. They meet in front of both cameras once.
+
+![The four poses of one $E$ from above, each with the same match. A ray is solid where the point lies in front of its camera and
+dashed where it lies behind. In the last two, camera 2 is turned half way around the baseline (dotted).](figures/four-poses.png){#fig-four-poses}
+
 ```{.python filename="slamkit/twoview.py"}
 def decompose_essential(E):
     """eq-e-decomp: the four (R, t) with E ~ [t]x R, |t| = 1: R in {U W V^T, U W^T V^T}, t = +-u3."""
@@ -527,6 +542,13 @@ plane, $H$ sends $(1, 0, -8)$ to $(-1, 0, -8)$, a rotation by $2\arctan(1/8) = 1
 image motion has a second explanation: a wall seen almost edge-on, and a camera that turned by 14° and moved mostly
 along its viewing axis. Both reproduce every pixel exactly.
 
+![The two explanations of one homography, from above, in the frame of camera 2. Rays of camera 1 are dashed. The four points lie
+at the same four pixels of camera 2 in both drawings, and at the same four of camera 1. The size of the right drawing is a free
+choice, since only $t/d$ is known.](figures/twin-planes.png){#fig-twin-planes}
+
+@fig-twin-planes draws both. In the second one the point that lies most to the left in the image is also the farthest. A third
+picture from another place would settle it, because the two scenes agree only as seen from these two cameras.
+
 In general $H$ comes with an unknown scale, and $H^\top H$ is not so sparse. The scale is settled first. A matrix that
 leaves the length of every vector in some plane unchanged has middle singular value 1, so divide by it. Its sign makes
 $\det H > 0$, because $\det(R + t n^\top/d)$ is the ratio of the two cameras' distances to the plane, positive when both are
@@ -646,6 +668,13 @@ $$
 
 With the right rotation, every translation direction satisfies every match. The estimator is handed a non-zero $E$
 fitted to noise, the rotation comes out right, and the direction is whatever the sample and the noise make it.
+
+@fig-direction-valley shows what the estimator has to work with. With a baseline of 1 m a direction that is wrong by a few degrees
+already costs more than the noise. With 10 cm the valley is shallow and its floor is wide. With no baseline there is
+no valley, and the lowest point of the line is an accident of the noise.
+
+![Simulated: 300 points 5 to 50 m ahead, the KITTI camera, 0.5 px of noise, motion straight ahead. RMS Sampson distance of the
+matches when the rotation is right and the direction of $t$ is assumed, for three baselines.](figures/direction-valley.png){#fig-direction-valley}
 
 The lab builds this case from real pixels. KITTI 00 frame 1000 is warped by $K R^\top K^{-1}$ with a known rotation of
 {{< var ch09.w_rot >}}°, which is exactly what a camera turning about its centre would see, and SIFT matches the two
@@ -1370,6 +1399,13 @@ norm is not the nearest in pixels: Hartley makes the same objection to the rank-
 against the symptom (the refit is kept only when it keeps at least as many inliers as the sample), and a
 regression test holds it there. Any step that "refines" should be checked against the quantity the step before it
 maximised.
+
+![Signed distance of the matches of one KITTI stereo pair (frame 3100) from their epipolar lines, for the least-squares refit
+(circles) and for the same matrix after @eq-e-project (triangles). The band is the inlier test of the course's
+RANSAC.](figures/equal-singular-values.png){#fig-equal-sv}
+
+@fig-equal-sv shows one such pair. The refit is centred on zero. After the projection the whole cloud has moved off the band, all of
+it to the same side, as a shift of $c$ must do. The slight slope is the change in $d$.
 
 ### A sample count of minus infinity
 
