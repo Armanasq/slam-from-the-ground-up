@@ -156,6 +156,8 @@ Plot.plot({
 :::
 
 ::: {.content-visible when-format="pdf"}
+@fig-calib-shift draws this shift along the flight.
+
 ![Image-centre shift caused by a 10 ms offset along V2_01, from the gyro and the rectified focal length. Dashed: 1 px;
 dotted: 3 px.](figures/shift.png){#fig-calib-shift}
 :::
@@ -385,9 +387,10 @@ window here comes close to the one-axis case of @tbl-calib-obs; a hover or a pur
 each, as reported by the solve). Those are the extrinsic rotation errors V2_01 can resolve from rotations; the next
 section asks what the window does with errors larger than that.
 
-![Online calibration on {{< var ch21.win_s >}} s windows of V2_01. Left: standard deviation of $t_d$; dashed, a third
-of 10 ms. Right: standard deviation of $R_{BC}$ along its weakest (circles) and strongest (squares) direction, log
-scale.](figures/windows.png){#fig-calib-windows}
+@fig-calib-windows shows that the two go up and down together: a stretch of the flight that is poor for the rotation is poor for the offset too.
+
+![Online calibration on {{< var ch21.win_s >}} s windows of V2_01. Left: standard deviation of $t_d$. Right: standard deviation of $R_{BC}$ along its
+weakest and strongest direction.](figures/windows.png){#fig-calib-windows}
 
 ## Wrong calibration in the window {#sec-calib-inject}
 
@@ -419,7 +422,7 @@ instant its image was taken, and the last row is that value combined with the la
 {{< var ch21.floor_mm >}} mm. Right panel, dashed: the same runs scored at the instants the images were
 taken.](figures/inject.png){#fig-calib-inject}
 
-Every injected error raises the ATE, and the extrinsic rotation is the expensive one. One degree takes the window from
+Every injected error raises the ATE (@fig-calib-inject), and the extrinsic rotation is the expensive one. One degree takes the window from
 {{< var ch21.base_mm >}} to {{< var ch21.rot1_mm >}} mm, more than a 10 ms offset
 ({{< var ch21.td10_mm >}} mm) or 5 cm of lever arm ({{< var ch21.tr5_mm >}} mm); 5° gives
 {{< var ch21.rot5_mm >}} mm. The gap between a factory and a Kalibr rotation in the ORB-SLAM3 tutorial, about 0.8°
@@ -490,12 +493,12 @@ What does pass unnoticed is any single image. The median image-centre shift of 1
 reprojections would not flag it. The statistics do: the rotation residual of the lower half rises by
 {{< var ch21.f1_lo_mrad >}} mrad against a residual level of {{< var ch21.f1_sigma_mrad >}} mrad, and the window's
 two-view transfer residual has a median of {{< var ch21.tr_10_med >}} px against {{< var ch21.tr_base_med >}} px
-without the offset. The fast stretch near {{< var ch21.f1_tmax >}} s is where it becomes visible by eye in
-@fig-calib-residual; the score showed it all along.
+without the offset. In @fig-calib-residual it is visible by eye along the whole flight, and most near {{< var ch21.f1_tmax >}} s; single intervals
+scatter widely around the prediction.
 
-![Top: V2_01's body rate and its change between keyframes. Bottom: the rotation residual of @eq-td-rot with $t_d$
-held at zero, for correct stamps (solid) and stamps 10 ms early (dashed). The dotted line marks the interval where
-the offset raises the residual most.](figures/residual.png){#fig-calib-residual}
+![Left: the rotation residual of @eq-td-rot along V2_01 with $t_d$ held at zero, for correct stamps and stamps 10 ms early. The peak near the end, large for both,
+is cut off. Right: how much the offset raises the residual of each interval, against the change of the mean rate from the interval before, with the prediction of @eq-td-rot-jac (line). Four intervals of
+that peak lie outside the frame. The triangle marks the largest rise.](figures/residual.png){#fig-calib-residual}
 
 ## Target-based calibration: Kalibr [P] {#sec-calib-kalibr}
 

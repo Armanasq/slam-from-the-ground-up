@@ -443,12 +443,11 @@ pw_wide = spline.so3_eval(fits[1.0].R, fits[1.0].t0, 1.0, te - delta)[1] @ Q.T +
 fig, ax = plt.subplots(3, 1, figsize=(8, 6.2), sharex=True)
 for i_ax in range(3):
     tt = te[win] - te[win][0]
-    ax[i_ax].plot(tt, we[win, i_ax] - b_g[i_ax], color="#9a9a9a", lw=0.7)
-    ax[i_ax].plot(tt, pred_w[win, i_ax] - b_g[i_ax], color=C[0], lw=1.6)
-    ax[i_ax].plot(tt, pw_wide[win, i_ax] - b_g[i_ax], color=C[1], lw=1.4, ls="--")
+    ax[i_ax].plot(tt, we[win, i_ax] - b_g[i_ax], color="#9a9a9a", lw=0.7, label="gyroscope minus bias")
+    ax[i_ax].plot(tt, pred_w[win, i_ax] - b_g[i_ax], color=C[0], lw=1.6, label="spline, knots 0.1 s apart")
+    ax[i_ax].plot(tt, pw_wide[win, i_ax] - b_g[i_ax], color=C[1], lw=1.4, ls="--", label="spline, knots 1 s apart")
     ax[i_ax].set_ylabel(f"{'xyz'[i_ax]} (rad/s)")
-ax[0].text(0.01, 0.97, "grey: gyroscope minus bias\nblue: spline, knots 0.1 s apart\norange dashed: knots 1 s apart",
-           transform=ax[0].transAxes, va="top", fontsize=8)
+ax[0].legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=3)
 ax[2].set_xlabel("time (s)")
 R.fig(fig, "gyro-window")
 
@@ -479,11 +478,10 @@ fig, ax = plt.subplots(3, 1, figsize=(8, 5.6), sharex=True)
 seg = slice(j0 - 1600 if j0 >= 1600 else 0, (j0 - 1600 if j0 >= 1600 else 0) + 4000)
 tt = te[seg] - te[seg][0]
 for i_ax in range(3):
-    ax[i_ax].plot(tt, lp(ae)[seg, i_ax], color="#9a9a9a", lw=1.6)
-    ax[i_ax].plot(tt, lp(f_pred + b_a)[seg, i_ax], color=C[0], lw=1.0, ls="--")
+    ax[i_ax].plot(tt, lp(ae)[seg, i_ax], color="#9a9a9a", lw=1.6, label="accelerometer below 5 Hz")
+    ax[i_ax].plot(tt, lp(f_pred + b_a)[seg, i_ax], color=C[0], lw=1.0, ls="--", label="spline prediction below 5 Hz")
     ax[i_ax].set_ylabel(f"{'xyz'[i_ax]} (m/s²)")
-ax[0].text(0.01, 0.95, "grey: accelerometer below 5 Hz\nblue dashed: spline prediction below 5 Hz", transform=ax[0].transAxes,
-           va="top", fontsize=8)
+ax[0].legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=2)
 ax[2].set_xlabel("time (s)")
 R.fig(fig, "accel")
 

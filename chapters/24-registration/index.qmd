@@ -336,8 +336,8 @@ lambda_min(S)/N = 0.188 along [ 0.9996 -0.0269 -0.0025]
 This pair is the one @sec-basin studies, and both numbers return there: the run stopped at the 60-iteration cap, and
 its half-degree rotation error is the shared minimum that every successful start reaches.
 
-![Translation error of every pair against ground truth, by method and frame gap, from the identity. Points above the
-dashed line did not converge.](figures/pairs-gap.png){#fig-gaps}
+![Translation error of every pair against ground truth, by method and frame gap, from the identity. The dashed line
+is the 0.5 m limit for the translation; no pair failed on rotation alone.](figures/pairs-gap.png){#fig-gaps}
 
 ## The basin of convergence, measured {#sec-basin}
 
@@ -377,6 +377,8 @@ Plot.plot({
 :::
 
 ::: {.content-visible when-format="pdf"}
+@fig-basin counts the successes in every cell.
+
 ![Number of successful starts out of {{< var ch24.basin_rep >}} per cell, for each method, on KITTI 00 scans
 {{< var ch24.basin_frame >}} and {{< var ch24.basin_frame >}} + 1; success means within 0.2 m and 1°.](figures/basin.png){#fig-basin}
 :::
@@ -415,7 +417,9 @@ top view, one frame per iteration ({{< var ch24.video_iters >}} iterations, fina
 :::
 
 ::: {.content-visible when-format="pdf"}
-![Point-to-plane ICP from 2 m and 15° off: the start, iteration 3 and the end.](figures/icp-iterations.png){#fig-iters}
+@fig-iters shows one run from above. Halfway through, the walls near the sensor nearly overlap, while those far away are still metres apart.
+
+![Point-to-plane ICP from 2 m and 15° off: the start, the middle and the last iteration, top view. The panels show the central 60 m of the scans.](figures/icp-iterations.png){#fig-iters}
 :::
 
 ## Degeneracy: where the scene stops constraining the pose {#sec-degeneracy}
@@ -468,7 +472,7 @@ residential area with parked cars, kerbs, gaps between houses and trees; even it
 the normal weight along the road.
 
 ![$\lambda_{\min}(S)/N$ along KITTI 00. Left: on the ground-truth path, with the weakest frame circled. Right: the
-weakest and strongest directions by frame; the dotted line is the threshold declared before the run.](figures/degeneracy.png){#fig-degeneracy}
+smallest and the largest eigenvalue by frame. Dotted: the threshold declared before the run, and the 1/3 of @eq-crlb that the smallest cannot exceed.](figures/degeneracy.png){#fig-degeneracy}
 
 The slide test confirms it. Starting 1 m off along the weakest direction at frame {{< var ch24.deg_fmin >}},
 point-to-plane ends {{< var ch24.slide_weak_point_to_plane_m >}} m from the truth along that direction

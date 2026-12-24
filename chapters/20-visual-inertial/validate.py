@@ -666,7 +666,7 @@ R["f1_below_frac"] = f"{100 * np.mean(sc_ < 1):.0f}"
 R.data("init", {"rows": [{"seq": r[0][:5], "t": round(r[1], 1), "exc": round(r[2], 3), "s": round(r[3], 4)} for r in rows]})
 
 # ---- figures ----
-f, ax = plt.subplots(1, 2, figsize=(9.5, 3.6))
+f, ax = plt.subplots(1, 2, figsize=(9, 3.6), layout="constrained")
 for s, c, mk in zip(SEQS, C, "os"):
     m = np.array([r[0] == s for r in rows])
     ax[0].scatter(exc[m], sc_[m], s=12, color=c, marker=mk, label=s[:5], alpha=0.8)
@@ -677,15 +677,18 @@ ax[0].legend()
 for s, c, mk in zip(SEQS, C, "os"):
     m = np.array([r[0] == s for r in rows])
     ax[1].plot(np.array([r[1] for r in rows])[m], err[m], mk, ms=3, color=c, label=s[:5])
-ax[1].set_yscale("log"); ax[1].set_xlabel("window start (s)"); ax[1].set_ylabel("|s − 1|")
+ax[1].set_yscale("log"); ax[1].set_xlabel("window start (s)"); ax[1].set_ylabel("scale error |s − 1|")
 R.fig(f, "init")
 
 f, ax = plt.subplots(figsize=(6, 3.4))
-for (name, lab), c, ls in zip((("truth", "true states"), ("std", "standard EKF"), ("fej", "FEJ")), (REF, C[1], C[0]), ("-", "--", ":")):
+for (name, lab), c in zip((("truth", "true states"), ("std", "standard EKF"), ("fej", "FEJ")), (REF, C[1], C[0])):
     sv = OBS[name]["sv"][-12:]
-    ax.semilogy(np.arange(len(sv)) - len(sv) + 1, sv, ls, marker="o", ms=4, color=c, label=lab)
-ax.axhline(1e-12, color="#999999", lw=0.8)
-ax.set_xlabel("index from the smallest singular value"); ax.set_ylabel("σ / σ₁"); ax.legend()
+    dx, mk = {"truth": (-0.2, "s"), "std": (0.0, "^"), "fej": (0.2, "o")}[name]            # side by side, so none hides another
+    ax.semilogy(np.arange(len(sv), 0, -1) - dx, sv, mk, ms=6, color=c, label=lab)
+ax.axhline(1e-12, color="#666666", ls="--", lw=1)
+ax.text(12.4, 2e-12, "below this line: zero up to rounding", fontsize=8, color="#666666")
+ax.set(xlim=(12.6, 0.4), xticks=range(12, 0, -1), xlabel="singular values, counted from the smallest", ylabel=r"$\sigma\,/\,\sigma_1$")
+ax.legend(loc="lower left")
 R.fig(f, "obs-sv")
 
 f, ax = plt.subplots(figsize=(6.5, 3.4))

@@ -248,6 +248,8 @@ Plot.plot({
 :::
 
 ::: {.content-visible when-format="pdf"}
+@fig-vio-init-static shows the scale of every window.
+
 ![Left: free scale from 2 s windows against the RMS acceleration in the window, both sequences (truth 1). Right:
 the scale error against the window's start time; the largest errors sit at the stationary starts and in a few fast windows.](figures/init.png){#fig-vio-init-static}
 :::
@@ -529,6 +531,8 @@ it follow the cause). The table keeps the sheet's density for every estimator. W
 of {{< var ch20.v201_tight_tilt_deg >}}° and {{< var ch20.v202_tight_tilt_deg >}}° against ground truth. ORB-SLAM3 in
 mono-inertial mode ran too, as a diagnostic only: most runs crashed at shutdown after saving their trajectories
 ({{< var ch20.v201_mi_runs_mm >}} mm on V2_01), a heap corruption whose cause this chapter did not find.
+
+@fig-vio-euroc shows both flights. At the scale of the room the window can hardly be told from the ground truth, and the MSCKF leaves it in places.
 
 ![Top view of the window (solid) and the MSCKF (dotted) against ground truth after SE(3) alignment.](figures/euroc.png){#fig-vio-euroc}
 

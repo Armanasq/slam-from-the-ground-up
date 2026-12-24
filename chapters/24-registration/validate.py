@@ -462,15 +462,16 @@ for k, m in enumerate(rg.METHODS):
     a = ax[k]
     for gi, g in enumerate(GAPS):
         s = (pairs[:, 1] == g) & (pairs[:, 2] == k)
-        x = gi + np.linspace(-0.15, 0.15, s.sum())
-        a.scatter(x, np.maximum(pairs[s, 3], 1e-3), s=12, color=C[0], marker="o")
+        x, y, c = gi + np.linspace(-0.15, 0.15, s.sum()), np.maximum(pairs[s, 3], 1e-3), conv[s]
+        a.scatter(x[c], y[c], s=14, color=C[0], marker="o", zorder=3, label="converged" if gi == 0 else None)
+        a.scatter(x[~c], y[~c], s=20, color=C[1], marker="x", zorder=3, label="not converged" if gi == 3 else None)
     a.axhline(CONV[0], color=REF, ls="--", lw=1)
     a.set_yscale("log")
     a.set_xticks(range(len(GAPS)), [str(g) for g in GAPS])
     a.set_xlabel("frame gap")
     a.set_title(NAMES[m])
 ax[0].set_ylabel("translation error (m)")
-ax[0].text(3.4, CONV[0] * 1.15, "converged below", ha="right", fontsize=8, color=REF)
+ax[3].legend(loc="lower right", fontsize=8, handletextpad=0.2, scatterpoints=1)
 R.fig(f, "pairs-gap")
 
 f, ax = plt.subplots(1, 4, figsize=(11, 3.2), sharey=True)
@@ -489,20 +490,21 @@ R.fig(f, "basin")
 
 pos = TC[frames, :3, 3]
 f, ax = plt.subplots(1, 2, figsize=(10.5, 4.0), gridspec_kw={"width_ratios": [1, 1.3], "wspace": 0.45})
-sc = ax[0].scatter(pos[:, 0], pos[:, 2], c=lmin, s=8, cmap="viridis")
-ax[0].scatter(*TC[fmin, [0, 2], 3], s=80, facecolors="none", edgecolors=C[1], lw=2)
-ax[0].annotate(f"frame {fmin}", TC[fmin, [0, 2], 3], xytext=(8, 8), textcoords="offset points", color=REF, fontsize=9)
+sc = ax[0].scatter(pos[:, 0], pos[:, 2], c=lmin, s=8, cmap="viridis", zorder=3)
+ax[0].scatter(*TC[fmin, [0, 2], 3], s=80, facecolors="none", edgecolors=C[1], lw=2, zorder=4)
+ax[0].annotate(f"frame {fmin}", TC[fmin, [0, 2], 3], xytext=(-9, 8), textcoords="offset points", ha="right", color=REF, fontsize=9)
 ax[0].set_aspect("equal")
 ax[0].set_xlabel("x (m)")
 ax[0].set_ylabel("z (m)")
 f.colorbar(sc, ax=ax[0], fraction=0.04, pad=0.02).set_label(r"$\lambda_{min}(S)/N$")
-ax[1].plot(frames, lmin, color=C[0], label=r"weakest direction, $\lambda_{min}/N$")
-ax[1].plot(frames, lmax, color=C[1], ls="--", label=r"strongest direction, $\lambda_{max}/N$")
-ax[1].axhline(0.01, color=REF, ls=":", lw=1)
-ax[1].text(frames[0], 0.012, "0.01: clearly degenerate below", ha="left", fontsize=8, color=REF)
-ax[1].set_yscale("log")
-ax[1].set_xlabel("frame")
-ax[1].legend(loc="center right", fontsize=8)
+ax[1].plot(frames, lmin, color=C[0], label="weakest direction")
+ax[1].plot(frames, lmax, color=C[1], ls="--", label="strongest direction")
+ax[1].axhline(0.01, color=REF, ls=":", lw=1.2)
+ax[1].text(frames[0], 0.018, "0.01: clearly degenerate below", ha="left", fontsize=8, color=REF)
+ax[1].axhline(1 / 3, color=C[0], ls=":", lw=1.2)
+ax[1].text(frames[-1] + 80, 0.343, "1/3", fontsize=8, color=C[0])
+ax[1].set(xlabel="frame", ylabel="eigenvalue of $S$, divided by $N$", ylim=(0, 0.75), xlim=(-150, 4950))
+ax[1].legend(loc="upper right", fontsize=8, ncols=2)
 R.fig(f, "degeneracy")
 
 f, ax = plt.subplots(figsize=(6.5, 3.2))
@@ -548,8 +550,12 @@ with writer.saving(fig, str(R.out("media") / "icp-iterations.mp4"), dpi=90):
         writer.grab_frame()
 plt.close(fig)
 R["video_mb"] = f"{(HERE / 'media' / 'icp-iterations.mp4').stat().st_size / 1e6:.2f}"
-f, ax = plt.subplots(1, 3, figsize=(12, 4.2))
-for n, (a, k) in enumerate(zip(ax, [0, min(3, len(hist) - 1), len(hist) - 1])):
+f, ax = plt.subplots(1, 3, figsize=(9, 3.4), layout="constrained")
+for n, (a, k) in enumerate(zip(ax, [0, len(hist) // 2, len(hist) - 1])):
     draw(a, hist[k], k, ylabel=n == 0)
+    a.set(xlim=(-30, 30), ylim=(-30, 30))
+    a.grid(False)
+    if n:
+        a.get_legend().remove()
 R.fig(f, "icp-iterations")
 R.write()

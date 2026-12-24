@@ -310,6 +310,8 @@ The bounds were set before the run: mean within $9 \pm$ {{< var ch19.n1_bound >}
 
 : NEES of {{< var ch19.n_mc >}} noisy preintegrations against @eq-cov-rec. {#tbl-nees}
 
+@fig-nees compares the whole distribution, not only its mean, with the density it should have.
+
 ![NEES of the {{< var ch19.n_mc >}} draws at T = 0.5 s against the $\chi^2_9$ density (line). The dotted line is the
 95 % quantile.](figures/nees.png){#fig-nees width=80%}
 
@@ -438,7 +440,7 @@ and whether the 0.1 s or the 0.5 s curve crosses at the larger bias change. The 
 ![Error of the first-order correction of $\Delta v$ against the size of the gyro bias change, divided by the
 noise level $\sqrt{\operatorname{tr}\Sigma_{vv}}$ (median over intervals). Each line is one keyframe interval; the
 black solid line is 0.5 s. Above the horizontal line the correction error exceeds the noise. The dashed orange line is
-GTSAM's own correction at 0.5 s; the dotted vertical line is EuRoC's gyro bias.](figures/failure.png){#fig-failure}
+GTSAM's own correction at 0.5 s, with a linear part that the lab's input adds; the dotted vertical line is EuRoC's gyro bias.](figures/failure.png){#fig-failure}
 
 Every curve has slope {{< var ch19.f_slope_5 >}} on the log-log plot below 0.03 rad/s (check F1), and its size is
 {{< var ch19.f_ratio_1 >}} to {{< var ch19.f_ratio_5 >}} of @eq-second-order (check F2). The approximation
@@ -460,7 +462,10 @@ estimate reaches the truth, gives a correction error of {{< var ch19.f_at_bias_5
 0.1 s it costs
 {{< var ch19.f_at_bias_1 >}} σ. GTSAM's correction, linear in its tangent coordinates rather than multiplicative,
 crosses at {{< var ch19.f_gtsam_cross_5 >}} rad/s for 0.5 s, the same place: the two first-order schemes share the
-missing second-order term.
+missing second-order term. Below about 0.03 rad/s its line in @fig-failure lies higher and is less steep. That comes from the lab's input and not from GTSAM. To give GTSAM the
+centred hold, the lab turns the specific force of every second half step to its own stamp, and it does so with the old gyro bias. GTSAM cannot correct a turn that was made before the data
+reached it. What is left is a velocity error of about $\tfrac14 \lvert a_\perp\rvert\, s\, T \Delta t$, linear in the bias change $s$. Compared with GTSAM's own integration of the same
+input at the new bias, its correction has a quadratic error like the course's.
 
 Forster et al. tested the correction with bias changes of 0.04 to 0.2 over 100 random samples and called the errors
 "negligible, even for relatively large bias perturbations" [@forster2017preintegration, pdf p. 12]. Their figure
@@ -510,6 +515,8 @@ Plot.plot({
 :::
 
 ::: {.content-visible when-format="pdf"}
+@fig-failure-static compares the three blocks at one interval length.
+
 ![Correction error of each block against the gyro bias change at T = 0.5 s, divided by its noise level. The dotted
 vertical line is EuRoC's gyro bias.](figures/failure-static.png){#fig-failure-static}
 :::
@@ -660,7 +667,7 @@ angle predicts (@sec-imu-drift). A tilt $\epsilon$ of $R_i$ leaves $g\sin\epsilo
 $\tfrac12 g\sin\epsilon\,T^2$ in $r_{\Delta p}$: {{< var ch19.r1_pred_v_cms >}} cm/s and {{< var ch19.r1_pred_p_cm >}} cm
 at 0.5 s, against measured medians of {{< var ch19.r_v_mms_5 >}} mm/s and {{< var ch19.r_p_mm_5 >}} mm (check R1).
 Measured against the `sensor.yaml` covariance the median NEES is {{< var ch19.r_nees_5 >}} at 0.5 s, where a
-consistent model gives about 9 (check R2).
+consistent model gives about 9 (check R2). In @fig-residual the measured residuals follow the tilt line and lie far above the white noise.
 
 ![Residual of the IMU factor on the ground truth against the keyframe interval (dots: median, bars: quartiles),
 the tilt prediction (black line) and the white-noise standard deviation of @eq-cov-rec (orange

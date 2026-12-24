@@ -164,7 +164,7 @@ reading on, and guess which one leaves the robot further from where it is: tens 
 One wheel {{< var ch23.w_eps_pct >}} % long turns the final heading by {{< var ch23.w1_heading_deg >}}° and leaves the robot
 {{< var ch23.w1_end_m >}} m from where it is; both wheels slipping by the same fraction give
 {{< var ch23.w2_heading_deg >}}° and {{< var ch23.w2_end_m >}} m. W1 and W2 compare the heading errors with
-@eq-slip-unequal and @eq-slip-equal and agree to rounding error.
+@eq-slip-unequal and @eq-slip-equal and agree to rounding error. @fig-wheel-slip follows the position error along the way.
 
 ![Position error of wheel odometry on the horizontal path of KITTI 00 for two slips of the same size. One wheel
 reading long (solid) turns the heading by the same amount on every metre, and the error is soon hundreds of metres.
@@ -656,7 +656,7 @@ dotted lines are @eq-rw-fix's filter and @eq-gap-smooth. The real-time error sta
 reason in @sec-wlg-m1. Right, with heading noise: the real-time error follows @eq-outage (dashed) up as the chord from
 the last fix grows, and down again when the road turns back.](figures/outage.png){#fig-outage}
 
-In the right panel the error does not grow with time or with the distance driven: it follows the chord from the last
+In the right panel of @fig-outage the error does not grow with time or with the distance driven: it follows the chord from the last
 fix. The road leaves the last fix, turns twice and comes back towards it, and the error falls
 while the robot is still driving blind. A prediction that used distance would put the end of the outage far higher;
 one that used the straight-road $t^{3/2}$ law would too. The smoother is far better than either, at {{< var ch23.h_gapmid_smoother_m >}} m in the
@@ -736,6 +736,8 @@ lab's measurement at the book's settings. The lower plot is the road, with the p
 :::
 
 ::: {.content-visible when-format="pdf"}
+@fig-outage-static changes the fixes and keeps the road.
+
 ![@eq-outage evaluated along the lab's road for three settings: the book's {{< var ch23.sig_g_m >}} m every
 {{< var ch23.fix_period_s >}} s (solid), three times noisier fixes (dashed) and fixes five times rarer (dotted). The
 dots are the measured real-time error at the book's settings. Noisier or rarer fixes raise the start of the outage;
@@ -899,7 +901,7 @@ comparison is about, the information that a fix throws away.
 the street and vertically, which its satellites see, and also across the street, which they do not.](figures/tight.png){#fig-tight}
 
 At the end of the canyon the tightly coupled graph's RMS error is {{< var ch23.tight_rms_m >}} m against
-{{< var ch23.loose_rms_m >}} m for the loose one. Along the street it drops from {{< var ch23.loose_along_m >}} m to
+{{< var ch23.loose_rms_m >}} m for the loose one (@fig-tight). Along the street it drops from {{< var ch23.loose_along_m >}} m to
 {{< var ch23.tight_along_m >}} m and vertically from {{< var ch23.loose_vert_m >}} m to {{< var ch23.tight_vert_m >}} m,
 as $\Lambda$ predicts. Across the street, the one direction $\Lambda$ does not see, it still drops, from
 {{< var ch23.loose_across_m >}} m to {{< var ch23.tight_across_m >}} m. The canyon turns by
