@@ -1172,21 +1172,53 @@ def truth_records(sim, meas):
 
 # ---------------------------------------------------------------- KLT stereo front end (real images)
 
-def klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, log=None):
+def _lk_both_ways(I, J, pts, fb_thr, lk):
+    """Lucas-Kanade from I to J and back at pts (n, 1, 2): the points in J, and which of them return within fb_thr pixels."""
+    import cv2
+    p1, s1, _ = cv2.calcOpticalFlowPyrLK(I, J, pts, None, **lk)
+    p0, s0, _ = cv2.calcOpticalFlowPyrLK(J, I, p1, None, **lk)
+    return p1, (s1[:, 0] == 1) & (s0[:, 0] == 1) & (np.linalg.norm((p0 - pts)[:, 0], axis=1) < fb_thr)
+
+
+def match_exposure(I, J, pts, fb_thr=1.0, lk=None):
+    """Image J (uint8) brought to the brightness of I, for a second camera or a later frame with another exposure. Lucas-Kanade assumes equal
+    brightness: an image 2 % darker already moves a quarter of the matches by more than 0.1 px, one half as bright loses nearly all.
+    The mean and spread of the whole images give a first correction and first matches at pts (n, 1, 2); the patches around these, which
+    show the same scene points, give the gain and offset that are used. One gain for the image: vignetting is not covered."""
+    import cv2
+    lk = lk or dict(winSize=(21, 21), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
+    f, g = I.astype(np.float32), J.astype(np.float32)
+    to_uint8 = lambda x: np.clip(x + 0.5, 0, 255).astype(np.uint8)
+    first = to_uint8((g - g.mean()) * (f.std() / max(g.std(), 1e-3)) + f.mean())
+    if len(pts) == 0:
+        return first
+    q, ok = _lk_both_ways(I, first, pts, fb_thr, lk)
+    if ok.sum() < 8:
+        return first
+
+    def mean(A, p):                          # over the patch around each matched corner
+        A = cv2.blur(A, lk["winSize"])
+        return cv2.remap(A, p[ok, 0][None], None, cv2.INTER_LINEAR)[0]
+    mf, mg = mean(f, pts), mean(g, q)
+    vf, vg = mean(f * f, pts) - mf**2, mean(g * g, q) - mg**2
+    gain = np.median(np.sqrt(np.maximum(vf, 1e-3) / np.maximum(vg, 1e-3)))
+    return to_uint8(g * gain + np.median(mf - gain * mg))
+
+
+def klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, log=None, equal_exposure=True):
     """Feature tracks over rectified stereo frames [(t, left, right)] (uint8): Shi-Tomasi corners kept min_dist
     apart, tracked frame to frame with pyramidal Lucas-Kanade and a forward-backward check, a fundamental-matrix
     RANSAC between keyframes, and a stereo match by Lucas-Kanade from left to right whose row differs from
     row_offset by less than 1.5 px. Every `every`-th frame is a keyframe. Returns [(t, ids, z (m, 3))], u_R NaN
-    where the stereo match failed."""
+    where the stereo match failed. equal_exposure=False corrects the brightness before every match, in time and from left to right
+    (match_exposure): use it when the cameras set their exposure separately or change it quickly."""
     import cv2
     lk = dict(winSize=(21, 21), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
     out, prev, pts, ids, next_id = [], None, np.zeros((0, 1, 2), np.float32), np.zeros(0, int), 0
     kf_pts, kf_ids = None, None
     for n_, (t, L, Rr) in enumerate(frames):
         if prev is not None and len(pts):
-            p1, s1, _ = cv2.calcOpticalFlowPyrLK(prev, L, pts, None, **lk)
-            p0, s0, _ = cv2.calcOpticalFlowPyrLK(L, prev, p1, None, **lk)
-            ok = (s1[:, 0] == 1) & (s0[:, 0] == 1) & (np.linalg.norm((p0 - pts)[:, 0], axis=1) < fb_thr)
+            p1, ok = _lk_both_ways(prev, L if equal_exposure else match_exposure(prev, L, pts, fb_thr, lk), pts, fb_thr, lk)
             ok &= (p1[:, 0, 0] >= 0) & (p1[:, 0, 0] < L.shape[1]) & (p1[:, 0, 1] >= 0) & (p1[:, 0, 1] < L.shape[0])
             pts, ids = p1[ok], ids[ok]
         prev = L
@@ -1212,10 +1244,8 @@ def klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, 
         z = np.full((len(pts), 3), np.nan)
         z[:, :2] = pts[:, 0]
         if len(pts):
-            pr, sr, _ = cv2.calcOpticalFlowPyrLK(L, Rr, pts, None, **lk)
-            pb, sb, _ = cv2.calcOpticalFlowPyrLK(Rr, L, pr, None, **lk)
+            pr, ok = _lk_both_ways(L, Rr if equal_exposure else match_exposure(L, Rr, pts, fb_thr, lk), pts, fb_thr, lk)
             d = pts[:, 0, 0] - pr[:, 0, 0]
-            ok = (sr[:, 0] == 1) & (sb[:, 0] == 1) & (np.linalg.norm((pb - pts)[:, 0], axis=1) < fb_thr)
             ok &= (np.abs(pr[:, 0, 1] - pts[:, 0, 1] - row_offset) < 1.5) & (d > 0.3) & (d < 150)
             z[ok, 2] = pr[ok, 0, 0]
         out.append((t, ids.copy(), z))

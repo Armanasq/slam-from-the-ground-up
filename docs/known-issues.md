@@ -16,9 +16,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - Chapters 20 and 32, MSCKF: overconfident in flight, because the accelerometer's white-noise density from the data sheet is too small there
   (`docs/msckf-diagnosis.md`). The default is still the data sheet's. The likelihood of the innovations finds a
   better value without ground truth: 10 to 17 times the sheet's on five EuRoC flights, where the velocity NEES falls from between 58 and 186 to between 1.3 and 4.4 (3 is right).
-  Its check on a sixth flight, V2_03, fails (steps 10 to 12 there)
-- `vio.klt_tracks` assumes that the two images are equally bright. On V2_03 the right one is half as bright for long stretches, stereo matching finds nothing there and the
-  MSCKF is off by metres
+  Its check on a sixth flight, V2_03, fails: that flight needs a still larger value (steps 10 to 13 there)
+- `vio.klt_tracks` assumes images of equal brightness. On V2_03 the right one is half as bright for long stretches, and the MSCKF is off by up to metres. `equal_exposure=False` corrects it (69 to 107 mm over six
+  tracking runs), but is not confirmed on a fresh flight, does not cover vignetting, and is off by default
+- One run of the tracker per flight says little about small differences: on MH_01 noise of one grey level in the images moves the MSCKF's ATE by 13.5 % (standard deviation, six runs)
 - Chapter 20: the sliding window does not fix its first estimates (FEJ). Its covariance (`Window.covariance`) fits its errors on 64
   simulated flights with the default Huber weights: mean NEES 5.06 for the pose (6 is right) and 3.18 for the velocity (3 is right).
   Without them the velocity variance is 1.9 times what the window says, and two registered checks fail (`tools/window_nees.py`)

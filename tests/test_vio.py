@@ -344,3 +344,36 @@ def test_triangulate_from_a_poor_first_depth(m, start):
     for run in (contextlib.nullcontext, _native.off):
         with run():
             assert np.abs(vio.triangulate(cam, R, p, z, p[0] + start * (X - p[0])) - X).max() < 1e-7
+
+
+@pytest.mark.parametrize("gain", [1.0, 0.9, 0.5])
+def test_stereo_match_of_a_darker_right_image(gain):
+    """The left image moved by 20.3 px and darkened: with equal_exposure=False the known disparity comes back at any gain."""
+    cv2 = pytest.importorskip("cv2")
+    rng = np.random.default_rng(3)
+    L = cv2.GaussianBlur(rng.uniform(0, 255, (480, 752)).astype(np.float32), (0, 0), 4)
+    L = cv2.normalize(L, None, 20, 230, cv2.NORM_MINMAX)
+    R = cv2.warpAffine(L, np.float32([[1, 0, -20.3], [0, 1, 0]]), (752, 480), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+    L, R = (np.round(np.clip(I + rng.normal(0, 1, L.shape), 0, 255)).astype(np.uint8) for I in (L, R * gain))
+
+    def good(**kw):
+        z = vio.klt_tracks([(0.0, L, R)], 0.0, **kw)[0][2]
+        return np.mean(np.abs(z[:, 0] - z[:, 2] - 20.3) < 0.1)                # a failed match is NaN and counts as wrong
+    assert good(equal_exposure=False) > 0.9
+    if gain == 0.5:
+        assert good() < 0.5
+
+
+def test_tracking_through_a_jump_of_the_exposure():
+    """The second frame is moved by (3.4, 0) px and 0.6 times as bright: the tracks go through it only with equal_exposure=False."""
+    cv2 = pytest.importorskip("cv2")
+    rng = np.random.default_rng(4)
+    L = cv2.normalize(cv2.GaussianBlur(rng.uniform(0, 255, (480, 752)).astype(np.float32), (0, 0), 4), None, 20, 230, cv2.NORM_MINMAX)
+    L1 = 0.6 * cv2.warpAffine(L, np.float32([[1, 0, 3.4], [0, 1, 0]]), (752, 480), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+    L, L1 = (np.round(np.clip(I + rng.normal(0, 1, I.shape), 0, 255)).astype(np.uint8) for I in (L, L1))
+
+    def good(**kw):
+        (_, i0, z0), (_, i1, z1) = vio.klt_tracks([(0.0, L, L), (0.1, L1, L1)], 0.0, every=1, **kw)
+        _, a, b = np.intersect1d(i0, i1, return_indices=True)
+        return np.sum(np.linalg.norm(z1[b, :2] - z0[a, :2] - [3.4, 0], axis=1) < 0.1) / len(i0)
+    assert good(equal_exposure=False) > 0.9 and good() < 0.5

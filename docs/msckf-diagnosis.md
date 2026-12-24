@@ -334,3 +334,26 @@ No ground truth enters the choice of a. NEES of the velocity, 3 is right; sheet'
 - Cure tried on the whole filter (`equalize.py`, a = 13.24, conditions written first): **FAIL**. V2_03 falls from 1654 to 144.7 mm (limit 150) but its NEES is 7.47 (limit 6), and V2_01 gets 44 % worse
   (46.6 to 67.3 mm, limit 20 %). V2_02, V1_01 and MH_01 get 4 to 15 % worse, MH_03 33 % better. One run each. So equalising every image is not a default. Open: equalising only when the two images differ in
   brightness, and why V2_01 loses.
+
+## Step 13, 2026-12-24: images of unequal brightness repaired in the tracker (`brightness.py`)
+
+- How sensitive Lucas-Kanade is, exact known shift: at 98 % of the brightness 26 % of the matches are off by more than 0.1 px, at 50 % only 4 % of the corners are matched.
+- First correction, mean and spread of the whole image: **FAIL** (B1, B2). 87 % within 0.1 px on exact pairs, limit 95 %: the mean depends on what each camera sees. The reference of that check was at fault too,
+  because its "good" pairs differed by up to 5 %.
+- Second correction, gain and offset from the patches around first matches: B3, B4 PASS (96 to 98 % within 0.1 px down to half the brightness). An uneven gain (20 % across the image) is hardly repaired: 61 %, 45 % as is.
+  No threshold on the brightness is used: equal pairs keep their matches.
+- Filter, a = 13.237, conditions F1 (V2_03 below 150 mm, NEES 1.5 to 6) and F2 (no other flight more than 20 % worse):
+
+| version | V2_03 | other flights |
+|---|---|---|
+| trial, stereo only | F1 PASS, 131.4 mm, 5.89 | F2 PASS, -2.7 to +3.2 % |
+| `klt_tracks`, stereo only | **F1 FAIL**, 137.5 mm, 6.14 | F2 PASS, -2.7 to +4.0 % |
+| `klt_tracks(equal_exposure=False)`, in time too (in the library) | F1 PASS, 75.3 mm, 5.85 | **F2 FAIL**, MH_01 +28.8 %; others -17.8 to +6.5 % |
+
+- Why F1's NEES stays near its limit: the density. With stereo only, the likelihood of V2_03 has its maximum at a = 24.2 (1.83 times the mean of the other five), NEES 2.70 there, inside the band 2.08 to 4.08.
+  In time too, the likelihood is flat from 20 (NEES 3.40) to 40 and highest at 40, the end of the grid: by the rule of `likelihood.py` no value is found.
+- Why F2 failed on MH_01: chance. The images tracked again with noise of 1 grey level, 6 seeds: without correction 63.5 to 93.9 mm (sd 13.5 %), median 77.5; with it 59.1 to 95.2, median 82.4 (+6 %). `spread`, which
+  disturbed the pixels after tracking, had given 2.2 % and was the wrong measure: **one tracking run a flight cannot judge a limit of 20 %**. This holds for every comparison of front ends above that rests on one run
+  (step 12, `equalize.py`, and the changes of the other flights here).
+- V2_03 the same way: 515 to 2503 mm without correction, 98 to 147 stereo only, 69 to 107 in time too. The runs do not overlap.
+- Open: V2_03 was used to find all this. A confirmation needs a flight that has not been looked at. `equal_exposure=True` stays the default, so no published number moves.
