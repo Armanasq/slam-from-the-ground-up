@@ -660,7 +660,8 @@ if __name__ == "__main__":
             a_.scatter(xj[~tr], np.minimum(v[~tr], 50), s=16, color=C[1], marker="x", label="not trusted" if k_ == 0 else None)
         a_.axhline(TAU0 / 2, color=REF, ls="--", lw=1)
         a_.set_xticks(range(len(gaps)), ["stereo" if g == 0 else str(g) for g in gaps])
-        a_.set_yscale("log"); a_.set_xlabel("frame gap")
+        a_.set_yscale("log"); a_.set_xlabel("frame gap"); a_.set_axisbelow(True)
+        a_.set_yticks([0.1, 1, 10], ["0.1", "1", "10"])
         a_.set_title("KITTI 00" if ds == "kitti" else "EuRoC V2_01", loc="left")
     ax[0].set_ylabel("ground-truth epipolar error,\n90th percentile (px)")
     ax[0].legend(loc="upper left")
@@ -753,19 +754,20 @@ if __name__ == "__main__":
     _, ds_b, r_b, sel_b = best
     imgs_b = pair(ds_b, r_b["i"], r_b["gap"])[0]
     mb = r_b["m"]["ORB"]
-    f = plt.figure(figsize=(10, 6.4))
-    gs = f.add_gridspec(2, 2, height_ratios=[1.25, 1])
+    f = plt.figure(figsize=(9, 7.4))
+    gs = f.add_gridspec(2, 2, height_ratios=[1.35, 1], hspace=0.24, wspace=0.24)
     a0 = f.add_subplot(gs[0, :])
-    both = np.hstack([imgs_b[0], imgs_b[-1]])                           # side by side: image 1 left, image 2 right
-    a0.imshow(both, cmap="gray"); a0.set_axis_off()
-    off = imgs_b[0].shape[1]
-    good = np.flatnonzero(mb["acc"] & mb["inl"])[::6]
-    for k_ in good:
-        a0.plot([mb["u1"][k_, 0], mb["u2"][k_, 0] + off], [mb["u1"][k_, 1], mb["u2"][k_, 1]], color=C[2], lw=0.5)
-    for k_ in np.flatnonzero(sel_b):
-        a0.plot([mb["u1"][k_, 0], mb["u2"][k_, 0] + off], [mb["u1"][k_, 1], mb["u2"][k_, 1]], color=C[1], lw=0.8, ls="--")
-    a0.set_title(f"{'KITTI 00' if ds_b == 'kitti' else 'EuRoC V2_01'} frames {r_b['i']} (left) and {r_b['i'] + r_b['gap']} (right)",
-                 loc="left", fontsize=9)
+    a0.imshow(imgs_b[0], cmap="gray", alpha=0.75); a0.set_axis_off()       # image 1, every match drawn as its motion
+    good = np.flatnonzero(mb["acc"] & mb["inl"])[::4]
+    for k_, col, mk, lab in ((good, C[2], "o", "correct"), (np.flatnonzero(sel_b)[::6], C[1], "s", "wrong")):
+        a0.plot(*np.stack([mb["u1"][k_], mb["u2"][k_]], 1).transpose(2, 1, 0), color=col, lw=1.7)
+        a0.plot(*mb["u1"][k_].T, mk, color=col, ms=4)
+        a0.plot([], [], color=col, lw=2, marker=mk, ms=5, label=lab)
+    lo, hi = np.percentile(mb["u1"][sel_b], [1, 99], axis=0)
+    a0.set_xlim(lo[0] - 50, hi[0] + 60); a0.set_ylim(min(hi[1] + 20, imgs_b[0].shape[0]), lo[1] - 35)
+    a0.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.9, edgecolor="none")
+    a0.set_title(f"{'KITTI 00' if ds_b == 'kitti' else 'EuRoC V2_01'} frame {r_b['i']}: marker, where the point is; "
+                 f"line, to where it was found in frame {r_b['i'] + r_b['gap']}", loc="left")
     for k_, ds in enumerate(("kitti", "euroc")):
         a_ = f.add_subplot(gs[1, k_])
         for j_, meth in enumerate(("ORB", "SIFT")):
@@ -774,7 +776,7 @@ if __name__ == "__main__":
                    hatch=None if j_ == 0 else "//", edgecolor="white")
         a_.set_xticks(range(4), ["nearest\ntwin", "2nd", "3rd", "farthest\ntwin"])
         a_.set_ylabel("wrong among accepted (%)"); a_.set_title("KITTI gaps 1, 2" if ds == "kitti" else "EuRoC gaps 1, 2", loc="left")
-        a_.grid(axis="x", visible=False)
+        a_.grid(axis="x", visible=False); a_.set_axisbelow(True)
     a_.legend(loc="upper right")
     R.fig(f, "repeated")
     R["rep_example"] = f"{'KITTI 00' if ds_b == 'kitti' else 'EuRoC V2_01'} frames {r_b['i']} and {r_b['i'] + r_b['gap']}"
@@ -789,7 +791,9 @@ if __name__ == "__main__":
     ax[0].plot([lo_, hi_], [lo_, hi_], color=REF, lw=1, ls="--")
     ax[0].set_xscale("log"); ax[0].set_yscale("log")
     ax[0].set_xlabel("predicted, √2 σn / √λmin (px)"); ax[0].set_ylabel("measured spread of the track (px)")
-    ax[0].legend(loc="upper left", fontsize=8)
+    ax[0].legend(loc="upper left", fontsize=8, markerscale=2)
+    for a_ in ax:
+        a_.set_axisbelow(True)
     ax[1].set_xscale("symlog", linthresh=1e4); ax[1].set_yscale("log")
     ax[1].axvline(0, color=REF, lw=0.8, ls=":")                        # left of it: corners Harris scores as edges
     lo_h, hi_h = np.floor(np.log10(max(allh.max(), 1e5))), np.ceil(np.log10(max(-allh.min(), 1e4)))

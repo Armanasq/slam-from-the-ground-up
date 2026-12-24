@@ -195,6 +195,8 @@ Plot.plot({
 :::
 
 ::: {.content-visible when-format="pdf"}
+@fig-grid-warp shows three settings of the two coefficients.
+
 ![A grid of straight lines through EuRoC cam0's $k_1, k_2$ (left), with $k_2$ dropped (middle), and with a positive
 $k_1$ (right); the rectangle is the image. The interactive version in the HTML book has sliders for $k_1$, $k_2$ and
 the focal length.](figures/grid-warp.png){#fig-grid-warp}
@@ -337,7 +339,7 @@ from `slamkit.camera.undistort_map` and equals OpenCV's `initUndistortRectifyMap
 most at the borders: the wooden post on the right and the radiator on the lower left move furthest, as
 @fig-euroc-shift measures.](figures/euroc-undistort.png){#fig-euroc-undistort}
 
-How much does the distortion matter, and where? @fig-euroc-shift gives the distance between each raw pixel and its
+In @fig-euroc-undistort the straight edges of the room are curved in the raw frame and straight in the other one. How much does the distortion matter, and where? @fig-euroc-shift gives the distance between each raw pixel and its
 undistorted position. It exceeds 1 px everywhere except within {{< var ch07.eu_r_at_1px >}} px of the principal point,
 which leaves {{< var ch07.eu_shift_gt1_pct >}}% of the image above 1 px and {{< var ch07.eu_shift_gt10_pct >}}% above
 10 px, up to {{< var ch07.eu_shift_max_px >}} px at the corners. For this camera there is no region where the pinhole
@@ -568,7 +570,8 @@ both make the smallest turn that brings the baseline onto $x$. In code, with the
 ```
 
 Check the first condition on the last line: $R_1R = (W H^\top)(H H) = W H = R_0$, where $H$ is half of $R$ and $W$ the
-second turn. The sign in `x` handles a camera 1 mounted on the left, for which $b$ comes out negative.
+second turn. The sign in `x` handles a camera 1 mounted on the left, for which $b$ comes out negative. @fig-rectify shows the
+two turns and what they do to the images.
 
 ![Rectification from above and in the images. The rig is turned in by 20°, far more than a real one, so that the effect
 is visible. Left: each camera turns about its own centre until both face the same way, square to the line through the

@@ -863,18 +863,22 @@ nc6 = 6 * len(cams)
 first = np.full(len(pts), len(cams)); np.minimum.at(first, pw.pj, pw.ci)
 keep_p = np.argsort(first, kind="stable")[::10]
 order = np.r_[np.arange(nc6), nc6 + (3 * keep_p[:, None] + np.arange(3)).ravel()]
-f = plt.figure(figsize=(9.5, 4.3))
-a0 = f.add_axes([0.05, 0.1, 0.42, 0.8]); a1 = f.add_axes([0.58, 0.1, 0.32, 0.8]); cb = f.add_axes([0.92, 0.18, 0.015, 0.6])
+f = plt.figure(figsize=(9, 4.4))
+a0 = f.add_axes([0.05, 0.1, 0.42, 0.8]); a1 = f.add_axes([0.58, 0.1, 0.33, 0.8]); cb = f.add_axes([0.93, 0.2, 0.015, 0.6])
 a0.spy(Hp[order][:, order], markersize=0.3, color=C[0], rasterized=True)
 a0.axhline(nc6 - 0.5, color=REF, lw=0.6); a0.axvline(nc6 - 0.5, color=REF, lw=0.6)
-a0.set_title(f"H: {len(cams)} keyframes, every 10th of {len(pts)} points", fontsize=9)
+a0.text(1000, 190, "camera-point blocks W", color=REF, ha="center"); a0.text(860, 800, "point blocks V", color=REF)
+a0.annotate("camera\nblocks U", (nc6 / 2, nc6 / 2), xytext=(370, 300), color=REF, arrowprops=dict(arrowstyle="-", color=REF, lw=0.9))
+a0.xaxis.tick_bottom(); a0.set(xlabel="unknown"); a0.set_title(f"H: {len(cams)} keyframes, every 10th of {len(pts)} points", loc="left")
 a0.grid(False)
 Sw, *_ = ba.reduced_camera_matrix(*ba.normal_blocks(pw, sw)[:3], pw.ci, pw.pj)
 blk = np.abs(Sw).reshape(len(cams), 6, len(cams), 6).max((1, 3))
 im = a1.imshow(np.log10(np.where(blk > 0, blk, np.nan)), cmap="Blues")
-a1.set_title(f"S by keyframe block ({nc6} rows), first {len(held)} held", fontsize=9)
-a1.set(xlabel="keyframe", ylabel="keyframe"); a1.grid(False)
-f.colorbar(im, cax=cb, label="log10 max |entry|")
+a1.axhline(len(held) - 0.5, color=REF, lw=0.9); a1.axvline(len(held) - 0.5, color=REF, lw=0.9)
+a1.set_xticks(range(0, len(cams), 3)); a1.set_yticks(range(0, len(cams), 3))
+a1.set_title(f"S: {nc6} rows, one cell per pair of keyframes", loc="left")
+a1.set(xlabel=f"keyframe (the first {len(held)} are held)", ylabel="keyframe"); a1.grid(False)
+f.colorbar(im, cax=cb, label="largest entry, log10", ticks=range(5, 11))
 R.fig(f, "arrow")
 
 f, ax = plt.subplots(figsize=(5.2, 3.6))
@@ -884,27 +888,31 @@ ax.set(xlabel="points (10 stereo cameras)", ylabel="one solve (ms)")
 ax.legend(fontsize=8)
 R.fig(f, "schur-timing")
 
-f, ax = plt.subplots(figsize=(5.2, 3.6))
-for j, (k_, ls) in enumerate(zip(kernels, ("-", "--", ":"))):
-    ax.semilogy(100 * np.array(fracs), 1000 * np.array(rob[k_]), ls=ls, marker="o", ms=3, color=C[j], label=k_)
+f, ax = plt.subplots(figsize=(5.6, 3.7))
+for j, (k_, ls, mk, dy) in enumerate(zip(kernels, ("-", "--", ":"), "os^", (1.18, 1.3, 0.72))):
+    ax.semilogy(100 * np.array(fracs), 1000 * np.array(rob[k_]), ls=ls, marker=mk, ms=5, color=C[j])
+    ax.text(29, 1000 * rob[k_][4] * dy, "least squares" if k_ == "L2" else k_, color=REF, ha="right" if j < 2 else "left", va="center")
 ax.set(xlabel="outliers (%)", ylabel="point RMS error (mm)")
-ax.legend()
+ax.set_yticks([25, 50, 100, 200, 400, 800], ["25", "50", "100", "200", "400", "800"]); ax.minorticks_off(); ax.set_ylim(22, 1000)
 R.fig(f, "robust")
 
-f, ax = plt.subplots(1, 2, figsize=(9, 3.6))
-for j, (k_, ls) in enumerate(zip(("mono", "stereo", "BAL"), ("-", "--", ":"))):
-    ax[0].semilogy(np.arange(1, 15), np.maximum(np.abs(eigs[k_]), 1e-20), ls=ls, marker="o", ms=3, color=C[j], label=k_)
-ax[0].axhline(1e-10, color=REF, lw=0.6)
-ax[0].set(xlabel="eigenvalue index (smallest first)", ylabel="eigenvalue / largest")
-ax[0].set_xticks(range(1, 15))
-ax[0].legend(fontsize=8)
-for j, (k_, mk) in enumerate((("marquardt", "o"), ("levenberg", "s"))):
+f, ax = plt.subplots(1, 2, figsize=(9, 3.8), gridspec_kw={"wspace": 0.42})
+for j, (k_, ls, mk, lab) in enumerate((("mono", "-", "o", "monocular"), ("stereo", "--", "s", "stereo"),
+                                       ("BAL", ":", "^", "BAL"))):
+    ax[0].semilogy(np.arange(1, 15), np.maximum(np.abs(eigs[k_]), 1e-20), ls=ls, marker=mk, ms=4.5, color=C[j], label=f"{lab}: {k1[j][1]}")
+ax[0].axhline(1e-10, color=REF, lw=0.9)
+ax[0].text(0.7, 2e-10, "threshold", color=REF, va="bottom")
+ax[0].set(xlabel="eigenvalue, smallest first", ylabel="eigenvalue / largest")
+ax[0].set_xticks(range(1, 15, 2)); ax[0].set_yticks([1e-19, 1e-16, 1e-13, 1e-10, 1e-7, 1e-4]); ax[0].minorticks_off()
+ax[0].legend(title="below the line", loc="lower right", alignment="left")
+for j, (k_, mk, ls) in enumerate((("marquardt", "o", "-"), ("levenberg", "s", "--"))):
     gi = k3[k_]["gid"]
-    ax[1].loglog(gi[:, 1], gi[:, 0], marker=mk, ls="-", ms=4, color=C[j], label=f"nothing held, {k_.capitalize()}")
-ax[1].axhline(1e-8, color=REF, lw=0.6)
+    ax[1].loglog(gi[:, 1], gi[:, 0], marker=mk, ls=ls, ms=4.5, color=C[j], label=k_.capitalize())
+ax[1].axhline(1e-8, color=REF, lw=0.9)
+ax[1].text(3, 2e-8, "limit of K2", color=REF, ha="left", va="bottom")
 ax[1].invert_xaxis()
-ax[1].set(xlabel="step length |dx| (later steps to the right)", ylabel="|G^T D dx| / (|G| |D dx|)")
-ax[1].legend(fontsize=8)
+ax[1].set(xlabel=r"step length $|\delta|$", ylabel=r"$|G^\top D\,\delta|\;/\;(|G|\,|D\,\delta|)$")
+ax[1].legend(loc="lower right")
 R.fig(f, "gauge")
 
 f, ax = plt.subplots(1, 2, figsize=(9.5, 4))
@@ -929,8 +937,9 @@ Fstar = min(fm, fg, Gf["hist"]["cost"][-1])
 for j, (h_, lab, ls) in enumerate(((Gm, "slamkit.ba, gauge held", "-"), (Gg, "GTSAM LM, diagonal damping", "--"),
                                    (Gf, "slamkit.ba, nothing held", ":"))):
     ax.semilogy(np.maximum(np.array(h_["hist"]["cost"]) / Fstar - 1, 1e-16), color=C[j], ls=ls, label=lab)
-ax.set(xlabel="iteration", ylabel="F / F_min - 1", title=f"{R.values['bal_name']}: F_min = {Fstar:.2f}")
-ax.legend(fontsize=8)
+ax.set(xlabel="iteration", ylabel="cost above the minimum, relative")
+ax.set_title(f"{R.values['bal_cams']} cameras, {R.values['bal_pts']} points", loc="left")
+ax.legend(loc="upper right", bbox_to_anchor=(1.03, 1.0))
 R.fig(f, "bal")
 
 # OJS: the local problem's block pattern for windows 1 to 30 keyframes, from the same snapshot

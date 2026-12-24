@@ -294,6 +294,8 @@ viewof lev = Inputs.radio([0, 1, 2, 3], {value: 0, label: "pyramid level",
 :::
 
 ::: {.content-visible when-format="pdf"}
+@fig-direct-cost shows the error surface of one template at each level.
+
 ![Photometric error of one 96 × 96 KITTI template against its warped copy, for translations of ±32 px, computed at
 pyramid levels 0 to 3 (RMS grey levels, darker is lower). The cross marks the true shift. The bowl around it widens
 and the side minima fade as the level rises.](figures/cost-surface.png){#fig-direct-cost}
@@ -318,8 +320,8 @@ left). The forwards and inverse forms converge equally often at every offset, wi
 which is what Baker and Matthews found [@baker2004lk, sec. 3.4.3, p. 22].
 
 ![Left: share of starts that converge, against the initial offset, for the inverse-compositional (IC) alignment with
-one level and with levels 0 to 3, and for the forwards-additive (FA) alignment with one level; the two one-level
-curves lie on top of each other. Right: the relative difference between one FA step and one IC step against the
+one level (circles) and with levels 0 to 3 (triangles), and for the forwards-additive (FA) alignment with one level (squares); the two one-level
+curves lie almost on top of each other. Right: the relative difference between one FA step and one IC step against the
 distance of the start from the solution, for the templates as cut and blurred by 2 px; the blurred curve falls
 towards zero as the derivation predicts, the sharp one stops at a floor.](figures/basin.png){#fig-direct-basin}
 
@@ -504,7 +506,7 @@ a success within 2 cm and 0.5° of the Vicon motion.
 : Share of consecutive EuRoC V2_02 frame pairs aligned within 2 cm and 0.5° of ground truth. {#tbl-direct-euroc}
 
 Under an exposure change, the brightness model is what keeps the direct method at the feature method's level; on
-pairs without one it makes no difference. The median rotation error on the exposure pairs is
+pairs without one it makes no difference (@fig-direct-brightness, right). The median rotation error on the exposure pairs is
 {{< var ch11.e_med_on_deg >}}° with the model, {{< var ch11.e_med_off_deg >}}° without and
 {{< var ch11.e_med_feat_deg >}}° for features (@fig-direct-brightness, middle). The model is not free of risk: DSO
 notes that the least-squares gain is biased when both images are noisy, so it drifts when left unconstrained, and
@@ -512,10 +514,10 @@ that this may bias the poses when the scene has only few, weak intensity variati
 prior pulling the affine parameters to zero when the exposure times are known, and none when they are not
 [@engel2018dso, p. 5]. The course does not use exposure times, so it is in the second case.
 
-![Left: rotation change of the KITTI alignment when the second image's gain is changed (bias fixed at 15), with the
-brightness model and without it; median of 20 pairs. Middle: rotation error of EuRoC V2_02 frame pairs against the
-change of mean grey level between them; the dotted line is the success threshold. Right: one-frame translation error
-of the direct and the feature-based frame-to-frame odometry along KITTI 00 frames 1000 to 1299.](figures/brightness.png){#fig-direct-brightness}
+![Left: rotation change of the KITTI alignment when the grey levels of the second image are multiplied by a gain, with the
+brightness model and without it; median of 20 pairs. Middle: the share of the EuRoC V2_02 pairs with an exposure change whose rotation
+error stays below a given value. Right: the same for pairs without an exposure change. The vertical line is the
+rotation limit for a success.](figures/brightness.png){#fig-direct-brightness}
 
 ## Odometry on KITTI {#sec-direct-kitti}
 
@@ -555,7 +557,7 @@ few tenths of a percent this stretch cannot resolve, and chapter 10's local map 
 four and no larger drift. The brightness model changes nothing measurable here, although the exposure does change: the
 per-frame $a$ it estimates ranges over {{< var ch11.k_dir_a_range >}}, smaller steps than the EuRoC exposure pairs'
 (selected for a change of mean grey level above 15 %, $|a| > \ln 1.15 \approx 0.14$). Whether step size alone explains
-the difference was not tested. The direct odometry is also the slowest row, because it filters and samples full images
+the difference was not tested. From above (@fig-direct-kitti) all three stay close to the ground truth over the whole stretch. The direct odometry is also the slowest row, because it filters and samples full images
 at five pyramid levels in NumPy.
 
 ![KITTI 00 frames {{< var ch11.k_from >}} to {{< var ch11.k_to >}} from above: ground truth and three odometries,
@@ -576,7 +578,9 @@ car moving about 0.9 m per frame shifts near pixels by tens of pixels. At the la
 succeeds on {{< var ch11.g_10_pyr >}} % and features on {{< var ch11.g_10_feat >}} %. The rates hide the difference in
 how they fail. At a gap of 6 the median direct error is {{< var ch11.g_6_pyr_cm >}} cm against
 {{< var ch11.g_6_feat_cm >}} cm for features: when the direct alignment leaves its basin it ends in an unrelated
-minimum, while the feature pipeline degrades gradually, because a match is found wherever the point is.
+minimum, while the feature pipeline degrades gradually, because a match is found wherever the point is. In
+@fig-direct-wins the direct pairs at that gap split into a few that are right or nearly so and many that are metres off, with
+nothing in between, and the feature pairs climb together.
 
 ::: {.callout-tip}
 ## Predict before you run
@@ -606,9 +610,10 @@ odometry, the motion of the previous frame pair, and the difference disappeared;
 two images' standard deviations recovered part of it (`ledger.md`, 2026-12-22, exploratory). X2r measures a direct
 alignment without a prediction.
 
-![Success rate of the direct alignment and of chapter 10's feature pipeline on 20 KITTI pairs: against the frame gap
-(left; direct with and without a pyramid), the blur of the tracked image (middle) and its contrast with 2 grey levels
-of noise (right). Line styles separate the methods.](figures/wins-losses.png){#fig-direct-wins}
+![Translation error of the direct alignment and of chapter 10's feature pipeline on 20 KITTI pairs: against the frame gap
+(left; direct with a pyramid and with one level), the blur of the tracked image (middle) and its contrast with 2 grey levels
+of noise (right). Each marker is one pair and the thick lines join the medians. The black line is the 10 cm limit for a success. Errors above
+60 m, or no pose at all, are drawn at 60 m.](figures/wins-losses.png){#fig-direct-wins}
 
 Exposure changes are the fourth case, measured on EuRoC in @tbl-direct-euroc: without its brightness model the direct
 method loses to features, and with it the two are level. Rolling shutter, the fifth case DSO names

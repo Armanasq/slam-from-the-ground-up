@@ -463,6 +463,7 @@ translations shorter, which shortens the next points again, so the scale shrinks
 with distance. Whether a 1° or a 0.25° gate shrinks it faster depends on where the true parallaxes lie: at $\theta = g$
 the lower gate has the stronger bias, since the noise is a larger part of the angle, but fewer of KITTI's points lie
 that low. The prediction for the lab is that the 1° gate shrinks the scale faster.
+In @fig-vo-parallax-bias the curve of the lower gate is further below one at its own gate, but it touches a smaller range of angles.
 Lowering the gate trades this bias for more noise in the depths; it does not remove the drift.
 
 ::: {.callout-tip}
@@ -1078,6 +1079,8 @@ Plot.plot({
 :::
 
 ::: {.content-visible when-format="pdf"}
+@fig-vo-trajectories shows the trajectories on both datasets.
+
 ![KITTI 00 from above (left): ground truth, the course's stereo VO and ORB-SLAM3 stereo without loops, each SE(3)
 aligned. EuRoC V2_01 (right): ground truth and the course's stereo VO. The HTML book lets the reader pick the method,
 including the monocular segment and ORB-SLAM3 with loops, and shows the segment-error curve.](figures/trajectories.png){#fig-vo-trajectories}

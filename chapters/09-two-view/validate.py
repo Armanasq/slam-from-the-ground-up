@@ -710,7 +710,7 @@ if __name__ == "__main__":
     R_.data("sweep", dict(cells=sweep, real=real))
 
     # Hartley
-    f, ax = plt.subplots(1, 2, figsize=(9, 3.4))
+    f, ax = plt.subplots(1, 2, figsize=(9, 3.4), gridspec_kw={"wspace": 0.3})
     for ds, mk_ in (("kitti", "o"), ("euroc", "^")):
         rr = [r for r in res if r["ds"] == ds]
         ax[0].scatter([r["kappa_px"] for r in rr], [r["kappa_n"] for r in rr], marker=mk_, s=14,
@@ -722,7 +722,9 @@ if __name__ == "__main__":
     ax[0].legend()
     ax[1].set_xscale("log"); ax[1].set_yscale("log")
     lim = [0.01, 180]
-    ax[1].plot(lim, lim, "--", color=REF, lw=1); ax[1].text(20, 12, "equal", color=REF)
+    ax[1].plot(lim, lim, "--", color=REF, lw=1); ax[1].text(0.012, 0.06, "equal", color=REF)
+    for a in ax:
+        a.set_axisbelow(True)
     ax[1].set_xlabel("direction error, normalised (deg)"); ax[1].set_ylabel("direction error, unnormalised (deg)")
     R_.fig(f, "hartley")
 
@@ -743,15 +745,15 @@ if __name__ == "__main__":
     R_.fig(f, "baseline")
 
     # triangulation against the Velodyne
-    f, ax = plt.subplots(figsize=(5, 3.6))
-    ax.plot([b["pred"] for b in tbins], [b["spread"] for b in tbins], "o-", color=C[0], label="measured spread")
+    f, ax = plt.subplots(figsize=(5.6, 4.0))
+    ax.plot([b["pred"] for b in tbins], [b["spread"] for b in tbins], "o-", color=C[0])
     lo_, hi_ = tbins[0]["pred"] * 0.8, tbins[-1]["pred"] * 1.25
-    ax.plot([lo_, hi_], [lo_, hi_], "--", color=REF, lw=1, label="eq-tri-sigma")
+    ax.plot([lo_, hi_], [lo_, hi_], "--", color=REF, lw=1)
+    ax.text(0.4, 0.25, "measured = predicted", color=REF, va="center")
     for b in tbins:
-        ax.annotate(f"{b['n']}", (b["pred"], b["spread"]), textcoords="offset points", xytext=(4, -10), fontsize=7)
+        ax.annotate(f"{b['n']}", (b["pred"], b["spread"]), textcoords="offset points", xytext=(-4, 7), ha="right", color="#666666")
     ax.set_xscale("log"); ax.set_yscale("log")
-    ax.set_xlabel("predicted depth sigma (m)"); ax.set_ylabel("robust spread of depth error (m)")
-    ax.legend()
+    ax.set_xlabel("predicted spread of the depth (m)"); ax.set_ylabel("measured spread of the depth error (m)")
     R_.fig(f, "triangulation")
 
     # degeneracy flags against translation-direction error
@@ -764,39 +766,44 @@ if __name__ == "__main__":
     ax[0].scatter([pr["parallax"]], [np.median(pair_ang_p)], marker="*", s=90, color=REF, label="warped pair (seed spread)")
     ax[1].scatter([pr["rh"]], [np.median(pair_ang_p)], marker="*", s=90, color=REF)
     ax[0].set_xscale("log"); ax[0].set_yscale("log"); ax[1].set_yscale("log")
-    ax[0].set_xlabel("median derotated parallax (px)"); ax[1].set_xlabel("ORB-SLAM's R_H")
+    ax[0].set_xlabel("median derotated parallax (px)"); ax[1].set_xlabel("ORB-SLAM's $R_H$")
     for a in ax:
-        a.set_ylabel("translation direction error (deg)")
-    ax[1].axvline(0.45, color=REF, ls="--", lw=1); ax[1].text(0.452, 100, "0.45", fontsize=8)
-    ax[1].axvline(0.50, color=REF, ls=":", lw=1); ax[1].text(0.502, 30, "0.50", fontsize=8)
-    ax[0].legend(fontsize=7)
+        a.set_axisbelow(True)
+    ax[0].set_ylabel("translation direction error (deg)")
+    ax[1].axvline(0.45, color=REF, ls="--", lw=1); ax[1].axvline(0.50, color=REF, ls=":", lw=1)
+    for x, ha in ((0.45, "right"), (0.50, "left")):                        # above the frame, clear of the markers
+        ax[1].annotate(f"{x:.2f}", (x, 1), xycoords=("data", "axes fraction"), xytext=(3 if ha == "right" else -3, 3),
+                       textcoords="offset points", ha=ha, va="bottom", color=REF)
+    f.legend(*ax[0].get_legend_handles_labels(), loc="upper left", ncols=3, bbox_to_anchor=(0.11, 1.0))
     R_.fig(f, "flags")
 
     # static version of the interactive figure
-    f, ax = plt.subplots(1, 2, figsize=(9, 3.4))
+    f, ax = plt.subplots(1, 2, figsize=(9, 3.4), gridspec_kw={"wspace": 0.3})
     for sc, ls in (("street", "-"), ("room", "--")):
         cs = sorted([c for c in sweep if c["scene"] == sc and c["sigma"] == 0.5], key=lambda c: c["b"])
-        ax[0].plot([c["b"] for c in cs], [c["et"] for c in cs], ls, color=C[0], label=f"{sc}, 0.5 px")
+        ax[0].plot([c["b"] for c in cs], [c["et"] for c in cs], ls, color=C[0], label=f"{sc}, simulated")
         ax[1].plot([c["b"] for c in cs], [c["ez"] for c in cs], ls, color=C[0], label=f"{sc}, simulated")
-        ax[1].plot([c["b"] for c in cs], [c["ez_pred"] for c in cs], ls, color=REF, lw=0.8, label=f"{sc}, eq-tri-sigma")
+        ax[1].plot([c["b"] for c in cs], [c["ez_pred"] for c in cs], ls, color=REF, lw=0.9, label=f"{sc}, formula")
     for r in rows:
-        ax[0].scatter(r["b"], r["et_c"], marker="o" if r["ds"] == "kitti" else "^", color=C[1], zorder=3)
+        ax[0].scatter(r["b"], r["et_c"], marker="o" if r["ds"] == "kitti" else "^", color=C[1], zorder=3,
+                      label={1: "KITTI" if r["ds"] == "kitti" else "EuRoC"}.get(r["g"]))
     for a in ax:
         a.set_xscale("log"); a.set_yscale("log"); a.set_xlabel("baseline (m)")
     ax[0].set_ylabel("translation direction error (deg)"); ax[1].set_ylabel("median depth error (%)")
-    ax[0].legend(fontsize=7); ax[1].legend(fontsize=7)
+    ax[0].legend(); ax[1].legend()
     R_.fig(f, "sweep")
 
     # RANSAC samples against inlier ratio
-    f, ax = plt.subplots(figsize=(5.5, 3.4))
+    f, ax = plt.subplots(figsize=(7, 4.2))
     w = np.linspace(0.3, 0.99, 200)
-    for s, ls in ((3, ":"), (5, "--"), (8, "-")):
-        ax.plot(w, [tv.ransac_iterations(x, s, 0.99) for x in w], ls, color=REF, label=f"s = {s}")
-    for j, (nm, x) in enumerate(w_rows):
-        ax.axvline(x, color=C[j % 4], lw=1)
-        ax.text(x, 3 * 10 ** (j % 3 + 2), nm.split(",")[0] + ("\n" + nm.split(",")[1] if "," in nm else ""), fontsize=7, rotation=90)
-    ax.set_yscale("log"); ax.set_xlabel("inlier ratio w"); ax.set_ylabel("samples for p = 0.99")
-    ax.legend()
+    for s, ls, c in ((8, "-", C[0]), (5, "--", C[1]), (3, ":", C[2])):
+        ax.plot(w, [tv.ransac_iterations(x, s, 0.99) for x in w], ls, color=c, lw=2.2, label=f"{s} matches")
+    for (nm, x), top, ha in zip(w_rows, (3e3, 4e4, 4e4, 7e2), ("left", "left", "right", "right")):
+        ax.plot([x, x], [1, top], color=REF, lw=0.9)                       # a stem from the axis to its label
+        nm = nm.replace(" neighbours, ", "\nneighbours, ").replace(" ratio test, ", " the\nratio test,\n")
+        ax.annotate(nm, (x, top), textcoords="offset points", xytext=(4 if ha == "left" else -4, 0), ha=ha, va="top", color=REF)
+    ax.set_yscale("log"); ax.set_ylim(1, 1e5); ax.set_xlabel("inlier ratio w"); ax.set_ylabel("samples for p = 0.99")
+    ax.legend(title="one sample takes", loc="lower left", alignment="left")
     R_.fig(f, "ransac")
     tick("figures")
 

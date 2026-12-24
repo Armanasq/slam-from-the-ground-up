@@ -746,18 +746,20 @@ R["ex_rdeg"] = f"{np.degrees(pose.rotation_angle(Tx[:3, :3])):.4f}"
 
 # ---------------------------------------------------------------- figures
 FEAT = C[2]                                         # features; near-black stays reserved for ground truth
-f, ax = plt.subplots(1, 2, figsize=(10, 3.6), gridspec_kw={"wspace": 0.3})
-for k, lab, ls, col in (("ic0", "IC, one level", "-", C[0]), ("fa0", "FA, one level", ":", C[1]),
-                        ("ic3", "IC, levels 0 to 3", "--", C[0])):
-    ax[0].plot(RADII, 100 * SUCC[k], ls, color=col, marker="o", ms=3, label=lab)
-ax[0].legend(fontsize=8, loc="lower left")
-ax[0].set(xscale="log", xlabel="initial offset (px)", ylabel="converged (%)", ylim=(-3, 103))
+f, ax = plt.subplots(1, 2, figsize=(9, 3.7), gridspec_kw={"wspace": 0.3})
+for k, ls, mk, col in (("ic0", "-", "o", C[0]), ("fa0", ":", "s", C[1]), ("ic3", "--", "^", C[2])):
+    ax[0].plot(RADII, 100 * SUCC[k], ls, color=col, marker=mk, ms=4 if k == "ic0" else 5, mfc=None if k == "ic0" else "none")
+ax[0].text(34, 103, "IC, levels 0 to 3 (triangles)", color=REF, ha="right", va="bottom")
+ax[0].text(9, 30, "one level:\nIC (circles),\nFA (squares)", color=REF, ha="right", va="center")
+ax[0].set(xscale="log", xlabel="initial offset (px)", ylabel="converged (%)", ylim=(-3, 113))
+ax[0].set_xticks([0.5, 1, 2, 4, 8, 16, 32], ["0.5", "1", "2", "4", "8", "16", "32"]); ax[0].minorticks_off()
 ax[1].plot(EPS, REL, "o-", color=C[0])
 ax[1].plot(EPS, RELB, "s--", color=C[1])
-ax[1].text(EPS[0], REL[0] * 1.15, "KITTI and EuRoC templates", color=C[0], fontsize=8)
-ax[1].text(EPS[0], RELB[0] * 0.6, "the same, blurred by 2 px", color=C[1], fontsize=8)
+ax[1].text(EPS[0], REL[0] * 1.3, "templates as cut", color=REF)
+ax[1].text(EPS[2], RELB[2] * 0.62, "blurred by 2 px", color=REF)
 ax[1].set(xscale="log", yscale="log", ylim=(0.01, 1), xlabel="distance of the start from the solution (px)",
-          ylabel="|FA step - IC step| / |FA step|")
+          ylabel="|FA step − IC step| / |FA step|")
+ax[1].set_xticks(EPS, [f"{e:g}" for e in EPS]); ax[1].set_yticks([0.01, 0.1, 1], ["0.01", "0.1", "1"]); ax[1].minorticks_off()
 R.fig(f, "basin")
 
 f, ax = plt.subplots(1, 4, figsize=(11, 2.9))
@@ -770,40 +772,41 @@ for L in range(4):
 ax[0].set_ylabel("offset v (px)")
 R.fig(f, "cost-surface")
 
-f, ax = plt.subplots(1, 3, figsize=(12, 3.5), gridspec_kw={"wspace": 0.38})
+f, ax = plt.subplots(1, 3, figsize=(9, 3.5), gridspec_kw={"wspace": 0.34, "width_ratios": (1.15, 1, 1)})
 gt_on = np.array([[p["gain"][g][0][1] for p in PJ] for g in GAINS])
 gt_off = np.array([[p["gain"][g][1][1] for p in PJ] for g in GAINS])
-ax[0].semilogy(GAINS, np.median(gt_on, 1) + 1e-5, "o-", color=C[0], label="with (a, b)")
-ax[0].semilogy(GAINS, np.median(gt_off, 1) + 1e-5, "s--", color=C[1], label="brightness constancy")
-ax[0].set(xlabel="gain applied to the second image", ylabel="rotation change (deg)")
-ax[0].legend(fontsize=8)
-for grp, mk in ((EX, "o"), (CT, ".")):
-    for k, col, lab in (("on", C[0], "direct, with (a, b)"), ("off", C[1], "direct, constancy"), ("feat", FEAT, "features")):
-        y = [e[k][1] for e in grp]
-        x = [np.exp(abs(lr[i])) for i in (EXPO if grp is EX else CTRL)]
-        ax[1].scatter(x, np.clip(y, 1e-3, 30), s=10, marker=mk, color=col, alpha=0.7, label=lab if grp is EX else None)
-ax[1].set(yscale="log", xlabel="change of mean grey level (ratio)", ylabel="rotation error (deg)")
-ax[1].axhline(OK_RE, color="#888888", lw=0.8, ls=":")
-ax[1].legend(fontsize=7, loc="lower right")
-ax[2].plot(np.arange(I0 + 1, I1), 1000 * rpe["dir"][0], color=C[0], lw=0.8, label="direct")
-ax[2].plot(np.arange(I0 + 1, I1), 1000 * rpe["feat_f2f"][0], color=FEAT, lw=0.8, ls="--", label="features, frame to frame")
-ax[2].set(xlabel="KITTI 00 frame", ylabel="one-frame translation error (mm)")
-ax[2].legend(fontsize=7, loc="upper left")
+ax[0].semilogy(GAINS, np.median(gt_on, 1) + 1e-5, "o-", ms=4, color=C[0])
+ax[0].semilogy(GAINS, np.median(gt_off, 1) + 1e-5, "s--", ms=4, color=C[1])
+ax[0].set(xlabel="gain of the second image", ylabel="rotation change (deg)")
+ax[0].set_title("KITTI, gain set by us", loc="left")
+ax[0].text(0.76, 0.9, "without (a, b)"); ax[0].text(0.42, 1.5e-4, "with (a, b)"); ax[0].set_xticks([0.4, 0.7, 1, 1.25, 1.5])
+for a, grp, name in ((ax[1], EX, "EuRoC, exposure changes"), (ax[2], CT, "EuRoC, exposure steady")):
+    for k, col, ls, lab in (("on", C[0], "-", "direct, with (a, b)"), ("off", C[1], "--", "direct, without"), ("feat", FEAT, ":", "features")):
+        y = np.sort([e[k][1] for e in grp])                             # share of the pairs with at most this error
+        a.step(np.clip(y, 1e-3, 30), 100 * np.arange(1, len(y) + 1) / len(y), where="post", color=col, ls=ls, lw=2, label=lab)
+    a.axvline(OK_RE, color="#888888", lw=0.9)
+    a.set(xscale="log", xlim=(0.008, 10), ylim=(0, 103), xlabel="rotation error (deg)")
+    a.set_title(name, loc="left")
+ax[1].set_ylabel("pairs below this error (%)")
+h, lab = ax[1].get_legend_handles_labels()
+f.legend(h, lab, loc="upper right", ncols=3, bbox_to_anchor=(0.91, 1.07))
 R.fig(f, "brightness")
 
-f, ax = plt.subplots(1, 3, figsize=(11, 3.2))
-for k, lab, ls, col in (("pyr", "direct, levels 0 to 4", "-", C[0]), ("flat", "direct, one level", ":", C[0]),
-                        ("feat", "features", "--", FEAT)):
-    ax[0].plot(GAPS, 100 * np.array(gap_rate[k]), ls, marker="o", ms=3, color=col, label=lab)
-ax[0].set(xlabel="frame gap (about 1 m per frame)", ylabel="success (%)", ylim=(-3, 103))
-ax[0].legend(fontsize=7)
-for a, (vals, keys, xl) in zip(ax[1:], ((blur_rate, BLUR, "blur sigma of the tracked image (px)"),
-                                         (con_rate, CONTR, "contrast of the tracked image"))):
-    a.plot(keys, 100 * np.array(vals["dir"]), "-o", ms=3, color=C[0], label="direct")
-    a.plot(keys, 100 * np.array(vals["feat"]), "--o", ms=3, color=FEAT, label="features")
-    a.set(xlabel=xl, ylim=(-3, 103))
-    a.legend(fontsize=7, loc="lower left")
-ax[2].invert_xaxis()
+f, ax = plt.subplots(1, 3, figsize=(9, 3.9), sharey=True, gridspec_kw={"wspace": 0.06, "width_ratios": (1.5, 1, 1)})
+panels = (("gap", GAPS, "frame gap (0.9 m each)", ((0, "direct", "o", "-", C[0]), (1, "direct, one level", "x", ":", C[1]),
+                                                       (2, "features", "^", "--", FEAT))),
+          ("blur", BLUR, "blur σ (px)", ((0, "direct", "o", "-", C[0]), (1, "features", "^", "--", FEAT))),
+          ("contrast", CONTR, "contrast kept", ((0, "direct", "o", "-", C[0]), (1, "features", "^", "--", FEAT))))
+for a, (what, keys, xl, methods) in zip(ax, panels):
+    for j, lab, mk, ls, col in methods:
+        e = np.array([[p[what][g][j][0] for p in PJ] for g in keys])      # translation error (m), one row per condition
+        x = np.arange(len(keys)) + 0.2 * (j - (len(methods) - 1) / 2)
+        a.plot(np.repeat(x, e.shape[1]), np.clip(e.ravel(), None, 60), mk, color=col, ms=3.5, mfc="none", mew=0.8, alpha=0.8)
+        a.plot(x, np.median(e, 1), ls, color=col, lw=2, label=lab)
+    a.axhline(OK_T, color=REF, lw=0.9)
+    a.set(yscale="log", xlabel=xl); a.set_xticks(range(len(keys)), [f"{g:g}" for g in keys]); a.grid(axis="x", visible=False)
+ax[0].set_ylabel("translation error (m)")
+f.legend(*ax[0].get_legend_handles_labels(), loc="upper center", ncols=3, bbox_to_anchor=(0.5, 0.97)); ax[0].set_ylim(0.002, 90)
 R.fig(f, "wins-losses")
 
 f, ax = plt.subplots(figsize=(6, 4))

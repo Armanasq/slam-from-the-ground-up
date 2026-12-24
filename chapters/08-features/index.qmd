@@ -538,7 +538,7 @@ the threshold ORB and SIFT both stand at {{< var ch08.inlhalf_ORB_euroc_1 >}}% a
 {{< var ch08.inlhalf_SIFT_euroc_1 >}}%. The counts differ more than
 the rates. On EuRoC, ORB returns {{< var ch08.ninl_ORB_euroc_1 >}} correct matches per pair against SIFT's
 {{< var ch08.ninl_SIFT_euroc_1 >}} and the tracker's {{< var ch08.ninl_KLT_euroc_1 >}}; on KITTI the tracker leads with
-{{< var ch08.ninl_KLT_kitti_1 >}}. As the gap grows the rates fall by a few points and the counts by about half: SIFT on EuRoC
+{{< var ch08.ninl_KLT_kitti_1 >}}. As the gap grows (@fig-gap) the rates fall by a few points and the counts by about half: SIFT on EuRoC
 goes from {{< var ch08.ninl_SIFT_euroc_1 >}} correct matches at gap 1 to {{< var ch08.ninl_SIFT_euroc_16 >}} at gap 16, ORB on KITTI from
 {{< var ch08.ninl_ORB_kitti_1 >}} at gap 1 to {{< var ch08.ninl_ORB_kitti_4 >}} at gap 4. The columns hold different pairs, since
 fewer pass the trust test at each larger gap, so read this as a trend and not as a paired comparison. In this range the limit on what can be said is
@@ -619,6 +619,8 @@ Plot.plot({
 :::
 
 ::: {.content-visible when-format="pdf"}
+@fig-ratio shows what the threshold trades.
+
 ![Left: precision against recall of the ratio test for ORB and SIFT on KITTI (solid) and EuRoC (dashed); dots mark
 r = 0.8. Middle and right: the ratio for correct and wrong candidates on EuRoC by the ground-truth label. The HTML
 book has the same data with a slider for the threshold and a switch for the cross-check.](figures/ratio.png){#fig-ratio}
@@ -657,7 +659,8 @@ when it passed the ratio test and lies more than $3\tau$ from its epipolar line,
 truth that the trust test admits. The data are the trusted gap-1 and gap-2 pairs of both datasets
 ({{< var ch08.tw_n_ORB_euroc >}} accepted ORB matches on EuRoC, {{< var ch08.tw_n_ORB_kitti >}} on KITTI).
 
-Wrong matches gather where twins are close (@fig-repeated). For ORB on EuRoC, {{< var ch08.tw_low_ORB_euroc >}}% of accepted
+Wrong matches gather where twins are close (@fig-repeated). In the picture the whole scene moves up and to the left between the two frames,
+and all correct lines show it. The wrong ones run along the radiator, from one rib to another that looks the same. For ORB on EuRoC, {{< var ch08.tw_low_ORB_euroc >}}% of accepted
 matches in the nearest-twin quartile are wrong, against {{< var ch08.tw_high_ORB_euroc >}}% in the farthest, a factor of
 {{< var ch08.tw_x_ORB_euroc >}}; that quartile holds {{< var ch08.tw_lowshare_ORB_euroc >}}% of all {{< var ch08.tw_wrong_ORB_euroc >}} wrong ORB
 matches. On KITTI the factor is {{< var ch08.tw_x_ORB_kitti >}} for ORB; SIFT shows the same pattern at higher rates
@@ -667,8 +670,8 @@ partner is missing from image 2 (occluded, out of view or not detected), the twi
 else is close, so the ratio test sees a clear winner. The twin distance is cheap and needs no second image, so a front
 end can flag such keypoints before matching; this chapter measured the effect, not a remedy.
 
-![Top: {{< var ch08.rep_example >}}, ORB matches accepted by the ratio test; correct ones solid (every sixth drawn),
-wrong ones whose query has a near twin in its own image dashed ({{< var ch08.rep_example_n >}} of them). Bottom: share of accepted matches that are wrong
+![Top: {{< var ch08.rep_example >}}, ORB matches accepted by the ratio test, each drawn in the first image as a line from the point to the place
+where it was found in the second. Circles: correct matches, every fourth drawn. Squares: wrong matches whose query has a near twin in its own image, every sixth of {{< var ch08.rep_example_n >}}. Bottom: share of accepted matches that are wrong
 (more than three times $\tau$ from the epipolar line), in four bins of the distance from the query descriptor to its
 nearest twin in the same image.](figures/repeated.png){#fig-repeated}
 
@@ -687,7 +690,7 @@ tracker almost untouched ({{< var ch08.dr_kitti_noise_32_ORB >}}% and {{< var ch
 ({{< var ch08.dc_euroc_noise_32_ORB >}} of {{< var ch08.dc_euroc_noise_0_ORB >}}) while the tracker keeps
 {{< var ch08.dc_euroc_noise_32_KLT >}} of {{< var ch08.dc_euroc_noise_0_KLT >}}. Gain is the tracker's weak point, as above; at a gain of
 4 the image clips, and ORB keeps {{< var ch08.dr_kitti_gain_4_ORB >}}% inliers among {{< var ch08.dc_kitti_gain_4_ORB >}} correct matches.
-Lower resolution costs SIFT most ({{< var ch08.dr_kitti_resolution_4_SIFT >}}% at 4 times) and the tracker least
+Most of the counts fall faster than the rates (@fig-degrade-count). Lower resolution costs SIFT most ({{< var ch08.dr_kitti_resolution_4_SIFT >}}% at 4 times) and the tracker least
 ({{< var ch08.dr_kitti_resolution_4_KLT >}}%).
 
 Repeatability ranks the detectors differently (@fig-repeat). Under a blur of 3 px only
