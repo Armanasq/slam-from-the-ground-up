@@ -12,7 +12,8 @@ Status of this chapter's lab: {{< var ch12.status >}}. See the lab section and `
 All four failures are about the gauge, and in each a test found that the check assumed something the data do not
 support. K2 asked an identity that holds exactly in arithmetic to hold to $10^{-8}$ at every step; at the last, tiny
 steps the rounding of the gradient sets the result instead (@sec-ba-gauge-step). K3 measured drift from the
-gauge-fixed map, which is another point of the same orbit, so it measured the choice of gauge, not drift. K4, written
+gauge-fixed map, which is another point of the same orbit, so it measured the choice of gauge, not drift. It has passed
+since 25 December 2026, when a repair of `ba.gauge_fix` changed that choice, and it stays retired. K4, written
 after the prototype's BAL problem failed to factorise with a free gauge, did not hold for the full run's problem: the
 failure depends on rounding, not only on the gauge. K5 found that a window of keyframes has other flat directions
 besides the gauge: points seen only once, without a right image. The post hoc checks K3b and K5b test the explanations.
@@ -465,7 +466,10 @@ The fix that costs least is to hold the coordinates that the gauge moves and not
 pose out of the state for this reason [@barfoot2026state, pdf p. 456], and ORB-SLAM holds its first keyframe in full
 bundle adjustment [@murartal2015orbslam, pdf p. 16]. For a monocular problem holding a pose removes six directions and
 leaves the scale; one more coordinate removes it, and `ba.gauge_fix` picks the translation coordinate of camera 1 that
-the scale moves most. Holding more than the gauge, for instance all nine BAL parameters of a camera with its focal
+the scale moves most. With camera 0 held, the map scales about camera 0, so that coordinate is the largest component of
+the step from camera 0 to camera 1. Until 25 December 2026 the function measured from the world's origin. That is the
+same thing only when camera 0 sits there; with camera 0 five metres away it could hold a coordinate that the scale
+hardly moves, and a step of 1 m between the cameras came back as 1 cm, reported as converged. Holding more than the gauge, for instance all nine BAL parameters of a camera with its focal
 length and distortion, constrains the problem: on the Ladybug problem 49 that reaches a cost of
 {{< var ch12.b49_overfix >}}, against {{< var ch12.b49_gaugefix >}} with the gauge alone (ledger).
 
@@ -503,13 +507,16 @@ worst at {{< var ch12.k2r_worst >}} of it. The floor is a worst case, near $10^{
 gauge component of that size or larger and nothing smaller; a step given one of $10^{-4}$ of its length fails it.
 
 K3 compared the solutions with nothing held to the gauge-fixed solution of the same monocular scene. Both reach its
-cost to {{< var ch12.k3_cost >}} and its map after a similarity fit to {{< var ch12.k3_fit >}} m, but the prediction
-that Marquardt's map drifts further than Levenberg's failed: measured from the gauge-fixed map they are
-{{< var ch12.k3_drift_m >}} mm and {{< var ch12.k3_drift_l >}} mm away. The gauge-fixed map is itself just one point of
+cost to {{< var ch12.k3_cost >}} and its map after a similarity fit to {{< var ch12.k3_fit >}} m. The prediction that
+Marquardt's map drifts further than Levenberg's failed at first: measured from the gauge-fixed map they were 435 mm and
+460 mm away. Since the repair of `ba.gauge_fix` another coordinate is held, and the same two maps are
+{{< var ch12.k3_drift_m >}} mm and {{< var ch12.k3_drift_l >}} mm away, in the predicted order. Neither free solution
+changed; only the reference did, and it turned the verdict. The gauge-fixed map is itself just one point of
 the orbit, the one with camera 0 where it started; the copy of it nearest the start (the similarity that best maps it
 onto the starting points) is {{< var ch12.k3_near_fix >}} mm away from it. Measured from that copy, Levenberg's map has
 moved {{< var ch12.k3_near_l >}} mm and Marquardt's {{< var ch12.k3_near_m >}} mm (K3b, post hoc). The pre-registered
-check measured the choice of gauge, not the drift. I retired K3. Its replacement K3r measures from the
+check measured the choice of gauge, not the drift, so its pass today says as little as its earlier failure. I retired
+K3. Its replacement K3r measures from the
 nearest copy, as K3b did, on ten new scenes, and asks only for the sign that @eq-ba-gauge-step predicts: a Levenberg
 step has no Euclidean component along the gauge, a Marquardt step does. Nine of ten would happen by chance with
 probability 0.011. Marquardt's map drifted further in {{< var ch12.k3r_wins >}} of {{< var ch12.k3r_n >}}, with medians
@@ -694,7 +701,7 @@ adjustment has a median of {{< var ch12.kb_ba_cams >}} keyframes, {{< var ch12.k
 | K1 | null space of $H$ | 7, 6, 7 | $10^{-10}$ of the largest | pass |
 | K2 | $G^\top D\delta$, every step | 0 (@eq-ba-gauge-step) | $10^{-8}$ relative | fail, retired |
 | K2r | $\mu\lvert G^\top D\delta\rvert$, every step, 10 new scenes | rounding floor | $\varepsilon\lvert G\rvert (m+N)(\lvert g_{\text{abs}}\rvert + \operatorname{tr}(H+\mu D)\lvert\delta\rvert)$ | pass |
-| K3 | free against fixed gauge | same cost and map; Marquardt drifts more | $10^{-9}$, $10^{-5}$ m | fail, retired |
+| K3 | free against fixed gauge | same cost and map; Marquardt drifts more | $10^{-9}$, $10^{-5}$ m | retired; failed until 25 December 2026, passes since |
 | K3b (post hoc) | drift from the copy nearest the start | Marquardt more than Levenberg | | pass |
 | K3r | K3b's drift, 10 new scenes | Marquardt more than Levenberg | 9 of 10; $10^{-9}$, $10^{-5}$ m | pass |
 | K4 (post hoc) | BAL with nothing held | the factorisation fails | | fail, retired |
@@ -714,7 +721,7 @@ adjustment has a median of {{< var ch12.kb_ba_cams >}} keyframes, {{< var ch12.k
 : The checks of `validate.py`, written before the first run except those marked post hoc. {#tbl-ba-checks}
 
 The smoke run (`--smoke`: KITTI and EuRoC frames 0 to 299, the Ladybug BAL problem, every synthetic check at full size)
-failed K2, K3 and K5 as the full run did; the causes were found there and are in `ledger.md`. K2r to K5r use the
+fails K2 and K5 as the full run does, and failed K3 with it until 25 December 2026; the causes were found there and are in `ledger.md`. K2r to K5r use the
 same data in the smoke and the full run and gave the same results in both.
 
 ### Your turn
@@ -1234,8 +1241,8 @@ gauge component of $10^{-6}$ of the step, passed, which showed where its floor l
 
 Two solutions have the same cost and different maps. Before calling one of them drift, ask whether the reference is
 itself one choice among many. K3 measured the free solutions from the gauge-fixed map, which is
-{{< var ch12.k3_near_fix >}} mm from the copy of itself nearest the start, so both free maps sat about that far away
-whatever they did. Measure from the reference's own nearest copy (a similarity fit to the start) and the drift
+{{< var ch12.k3_near_fix >}} mm from the copy of itself nearest the start (452 mm with the coordinate held before), so
+both free maps sat about that far away whatever they did. Measure from the reference's own nearest copy (a similarity fit to the start) and the drift
 appears, larger for Marquardt as predicted (K3b).
 
 The maps still differ after the gauge is fitted out. Count the residual rows each unknown has. A point seen once, in

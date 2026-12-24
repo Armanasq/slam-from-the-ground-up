@@ -54,13 +54,13 @@
   },
   {
    "name": "K3 nothing held: same minimum, the map drifts",
-   "pass": false,
-   "detail": "cost 4e-16 / 3e-15, fit RMS 5e-13 / 2e-13 m, drift Marquardt 0.435 m, Levenberg 0.46 m (ended singular: False, False)"
+   "pass": true,
+   "detail": "cost 0e+00 / 3e-15, fit RMS 5e-13 / 2e-13 m, drift Marquardt 0.136 m, Levenberg 0.114 m (ended singular: False, False)"
   },
   {
    "name": "K3b (post hoc) drift from the gauge-fixed map's copy nearest the start: Marquardt > Levenberg",
    "pass": true,
-   "detail": "Marquardt 63.4 mm, Levenberg 34.2 mm; that copy is 452 mm from the gauge-fixed map"
+   "detail": "Marquardt 63.4 mm, Levenberg 34.2 mm; that copy is 122 mm from the gauge-fixed map"
   },
   {
    "name": "K2r (registered after the decision of 2026-12-20) the step's gauge part is at its rounding floor",
@@ -70,7 +70,7 @@
   {
    "name": "K3r (registered after the decision of 2026-12-20) drift from the nearest copy: Marquardt > Levenberg",
    "pass": true,
-   "detail": "cost 4e-15, fit RMS 2e-09 m; Marquardt drifts further in 10 of 10 scenes (median 77 mm against 29 mm)"
+   "detail": "cost 3e-15, fit RMS 2e-09 m; Marquardt drifts further in 10 of 10 scenes (median 77 mm against 29 mm)"
   },
   {
    "name": "R1 robust kernels with 10 % outliers",
@@ -85,7 +85,7 @@
   {
    "name": "B1 BAL problem-16-22106: the same minimum as GTSAM",
    "pass": true,
-   "detail": "slamkit.ba 18033.9035 (30 iterations), GTSAM 18033.9035 (12); relative 2.2e-16; behind a camera 0, 0"
+   "detail": "slamkit.ba 18033.9035 (21 iterations), GTSAM 18033.9035 (12); relative 1.0e-15; behind a camera 0, 0"
   },
   {
    "name": "K4 (post hoc) BAL with nothing held fails to factorise",
@@ -179,16 +179,16 @@
   "k2_l_last": "1e-03",
   "k2_l_last_step": "4e-10",
   "k2_l_last_ratio": "1.000",
-  "k3_drift_m": "435",
-  "k3_drift_l": "460",
+  "k3_drift_m": "136",
+  "k3_drift_l": "114",
   "k3_near_m": "63",
   "k3_near_l": "34",
-  "k3_near_fix": "452",
+  "k3_near_fix": "122",
   "k3_cost": "3e-15",
   "k3_fit": "5e-13",
   "k3_iters_m": 7,
   "k3_iters_l": 12,
-  "k3_iters_fix": 13,
+  "k3_iters_fix": 10,
   "k2r_worst": "3e-06",
   "k2r_steps": 168,
   "k2r_median": "2e-07",
@@ -218,12 +218,12 @@
   "bal_start": "4185659.5",
   "bal_mine": "18033.903",
   "bal_gtsam": "18033.903",
-  "bal_rel": "2e-16",
-  "bal_iters_mine": 30,
+  "bal_rel": "1e-15",
+  "bal_iters_mine": 21,
   "bal_iters_gtsam": 12,
   "bal_px_rms": "0.46",
-  "bal_sec_mine": "24",
-  "bal_sec_gtsam": "8",
+  "bal_sec_mine": "40",
+  "bal_sec_gtsam": "20",
   "b49_behind0": 31,
   "b49_reader_rel": "4e-08",
   "b49_default_cost": "2399",

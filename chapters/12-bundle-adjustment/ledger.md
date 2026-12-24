@@ -2,6 +2,18 @@
 
 One entry per failed check or self-found error, newest first.
 
+## 2026-12-25 `ba.gauge_fix` could hold a coordinate that the scale does not move
+
+- Found by planting faults in the library and seeing which ones the tests missed. The function took camera 1's distance from the world's origin instead of from camera 0
+- Known answer: two cameras 1 m apart. With camera 0 at 5 m or 100 m from the origin the solve returned 0.0097 m with `converged=True`; after the repair 0.97 to 1.0 m.
+  Tests in `tests/test_ba.py`
+- What it did to this chapter: every synthetic scene and problem 16 held another coordinate. No minimum, sigma or comparison with GTSAM changed. Problem 16 with the
+  gauge held needs 21 iterations instead of 30 and is still the slowest of the three
+- K3 now passes: 136 mm against 114 mm, before 435 mm against 460 mm. The free solutions are the same (K3b still 63 mm and 34 mm); the reference moved from 452 mm to 122 mm.
+  So the verdict followed the reference, which is why K3 was retired. It stays retired and K3r, which does not depend on the reference, stays in its place
+- Timings: this run shared the machine with other jobs and took twice as long, so the chapter keeps the timings and the T1 result of the run of 23 December, when nothing
+  else was running. `bal_sec_*` in `results.json` are from the loaded run and are not used in the text
+
 ## 2026-12-22 review: five text errors corrected (no code, check or result changed)
 
 - K2r's rounding bound was printed as broken LaTeX (`$marepsilon$`, `vert`, a tab in `\text` and `\top`): Python
