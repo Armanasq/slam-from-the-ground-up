@@ -92,6 +92,13 @@ $\Delta t$ cancels: the correction needs the fraction of the sweep and the last 
 That is why KISS-ICP can de-skew with no extra sensor [@vizzo2023kiss, pdf p. 3, eqs. 2 to 4]. The factor $\alpha$ is $+1$ for
 the correction and $-1$ for the same correction in the wrong time direction, the failure of @sec-wrong-direction.
 
+@fig-street-sweep shows what the formula repairs. The sweep starts behind the car, and by the time it comes round again the sensor
+has moved, so the wall behind the car is seen twice, at two places. Points from the middle of the sweep, straight ahead, are right
+from the start, because their time is the reference. In the last panel the same amount is added a second time.
+
+![One simulated sweep of a single horizontal beam, seen from above, with the true walls in black. During the sweep the sensor moves 1.5 m forward and
+turns 12° to the left. The previous motion passed to the de-skew is exactly this motion.](figures/street-sweep.png){#fig-street-sweep}
+
 ### One point by hand {#sec-deskew-by-hand}
 
 Let the last frame have moved the sensor 0.8 m forward and turned it by 0.02 rad (1.15°) to the left, so
@@ -192,10 +199,22 @@ The KITTI odometry scans used here are already motion-compensated according to t
 
 A scan of the HDL-64E has 64 rings [@geiger2012kitti, pdf p. 2]. In a KITTI scan they span elevations
 {{< var ch26.ring_deg >}}° apart on average, so at 30 m two neighbouring rings are about
-{{< var ch26.ring_gap30_cm >}} cm apart vertically, while points along a ring are a few centimetres apart. The five nearest neighbours of a point in one scan therefore lie mostly on
-one ring, a line, and a plane through them is undetermined across the ring. A map that holds the points of many earlier
-scans, taken from different positions, fills the gaps between rings, and the five nearest neighbours span a surface.
-The Handbook says the same in words: single scans are sparse, so many points find poor correspondences in the
+{{< var ch26.ring_gap30_cm >}} cm apart vertically, while the roughly 2000 points of one ring are about 10 cm apart there. It is tempting to
+conclude that the five nearest neighbours of a point lie on one ring, a line, which leaves the plane through them undetermined.
+Counted on {{< var ch26.nb_scans >}} scans of KITTI 00, that happens to {{< var ch26.nb_raw_ring_pct >}} % of the matched points, and to only
+{{< var ch26.nb_thin_ring_pct >}} % once the scan is thinned to one point per 0.5 m voxel (@fig-lidar-neighbours, left). Thinning costs something else: far from the
+sensor too few points remain within the 1 m threshold. Either way {{< var ch26.nb_raw_plane_pct >}} to {{< var ch26.nb_thin_plane_pct >}} % of the points get a usable plane from
+the previous scan, against {{< var ch26.nb_map_plane_pct >}} % from the map, which holds the points of many earlier scans taken from different positions.
+
+The planes also differ in quality. Where both clouds give one, the plane from the previous scan is turned from the
+map's by more than 30° for {{< var ch26.nb_raw_off30_pct >}} % of the points, and for {{< var ch26.nb_thin_off30_pct >}} % after thinning (@fig-lidar-neighbours, right). A wrong normal passes the planarity test
+and pulls the scan in a wrong direction, so it does more harm than a missing one.
+
+![Registration points of {{< var ch26.nb_scans >}} scans of KITTI 00 and their five nearest neighbours in the previous scan, as measured and thinned,
+and in the map of the 30 scans before. Left, the share of matched points whose neighbours lie on one ring. Middle, the share of all points that get a
+usable plane. Right, the share of planes turned from the map's plane by more than the angle on the axis.](figures/neighbours.png){#fig-lidar-neighbours}
+
+The Handbook gives the same reason in words: single scans are sparse, so many points find poor correspondences in the
 previous scan and the registration errors accumulate; a local map built around the sensor "has been seen to reduce
 overall drift rates" [@carlone2026handbook, pdf p. 251].
 
@@ -236,8 +255,14 @@ which is the weight of iteratively reweighted least squares for the loss $\rho(r
 up to a constant factor. KISS-ICP uses the Geman-McClure kernel on point-to-point residuals with an adaptive scale
 [@vizzo2023kiss, pdf p. 5, eq. 13], and prints it without the square: $\kappa_t + e^2$ with $\kappa_t = \sigma_t/3$, a
 length added to a squared length. Its weight therefore falls to a quarter at $e = \sqrt{\kappa_t}$, a value that would
-change if the points were given in centimetres. Copying its constant into @eq-gm gives a different kernel. The Gauss-Newton
-step here is
+change if the points were given in centimetres. Copying its constant into @eq-gm gives a different kernel. @fig-kernel-units draws both forms for
+one threshold. The orange and the green line are the same formula on the same residuals, and they disagree about which points
+to trust. A kernel whose width has the unit of the residual cannot do that.
+
+![Three weights for an association threshold of 1 m, against the residual. The dots mark where each one has fallen to a
+quarter.](figures/kernel-units.png){#fig-kernel-units}
+
+The Gauss-Newton step here is
 
 $$
 \xi = -\big(J^\top W J\big)^{-1} J^\top W r, \qquad J_i = \big[\, n_i^\top \;\; ((p_i - o) \times n_i)^\top \,\big],
@@ -249,14 +274,19 @@ $$
 R \leftarrow \operatorname{Exp}(\phi)\, R, \qquad t \leftarrow t + \rho ,
 $$ {#eq-update-about}
 
-which rotates the scan about the sensor position $o = t$ rather than the world origin.
+which rotates the scan about the sensor position $o = t$ rather than the world origin (@fig-about-what).
+
+![A turn of 5° applied to a scan taken 100 m from the start of the drive. About the start it also carries the sensor
+sideways, along the grey arc. About the sensor it only turns the scan.](figures/about-what.png){#fig-about-what}
 
 That last choice matters only in a world-frame registration, and there it matters a lot. Chapter 24's update
 rotates about the origin of the target frame, which for scan-to-scan registration is the sensor. In a world-frame
 map the origin is where the drive started, and 500 m into KITTI 00 a rotation $\phi$ about it also moves the sensor by
 $\phi \times t$, about 8.7 m per degree. With $p_i = t + q_i$, the rotation part of each row is $(t + q_i) \times n_i = [t]_\times n_i + q_i \times n_i$: almost a fixed linear map of the translation part.
-The six columns of $J$ become nearly dependent, the condition number of $J^\top W J$ grows roughly like
-$|t|^2/|q|^2$, and the step becomes a balance of two large, almost cancelling terms. Rotating about $o$ removes the coupling: with $p_i - o$ the lever arms are a few tens of metres wherever the car
+The six columns of $J$ become nearly dependent, the condition number of $J$ grows like $|t|^2$, that of $J^\top W J$ like
+$|t|^4$, and the step becomes a balance of two large, almost cancelling terms. One factor $|t|$ comes from the largest singular value, a turn about
+the origin, which moves every point by about $|t|$. The other comes from the smallest: a turn with the shift that brings the sensor back to its place changes the residuals
+only through $q_i$, while its shift has length $|t|$. Rotating about $o$ removes the coupling: with $p_i - o$ the lever arms are a few tens of metres wherever the car
 is.
 
 ```{.python filename="slamkit/lio.py"}
@@ -307,7 +337,11 @@ updates and no data shows the first case: the deviation grows by a factor
 of {{< var ch26.orth_growth >}} per step and passes $10^{-3}$ after {{< var ch26.orth_steps_1e3 >}} steps, starting
 from rounding error. A rotation matrix $10^{-3}$ off orthonormal shears a wall 12 m away by about a centimetre, which
 is enough for the registration to start sliding. The fix is one line in `apply_about`, projecting $R$ to the nearest rotation after
-every update, and a regression test keeps it there.
+every update, and a regression test keeps it there. @fig-off-the-manifold runs the test three ways. On the logarithmic axis the orange line is
+straight, so every frame multiplies the deviation by the same factor, and for the first twenty frames nothing in the output would look wrong.
+
+![How far the estimated rotation is from a rotation matrix, in a loop that feeds @eq-cv-predict with its own output and adds small random
+updates. Only the inverse and the projection differ between the lines.](figures/off-the-manifold.png){#fig-off-the-manifold}
 
 ```{.python filename="slamkit/lio.py"}
 def apply_about(xi, T):

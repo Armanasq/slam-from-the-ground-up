@@ -407,4 +407,5 @@ if __name__ == "__main__":
         plt.close(f)
         R["video_frames"] = len(snaps)
         R.add_diagnostic("cap_cause")           # what the iteration cap costs, M4 on frames >= 1200 (post hoc, not a check)
+        R.add_diagnostic("neighbours")          # five nearest neighbours in the previous scan and in the map (not a check)
     R.write()

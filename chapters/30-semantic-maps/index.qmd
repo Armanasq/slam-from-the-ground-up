@@ -53,6 +53,13 @@ pdf pp. 473, 478], or a decoder trained offline on many instances of the categor
 instance estimated online [@carlone2026handbook, pdf p. 482]. The ellipsoid carries no learned shape
 [@carlone2026handbook, pdf pp. 474–475]. An object outside the trained categories has no model to fit.
 
+The ellipsoid pays for its missing prior in a way that @fig-same-box shows. In one image, a car and a car of half the size at half the distance
+have the same outline and the same box, so the residual is zero for both. The small one would float above the road, but a box knows
+nothing about the road. A second camera from the side tells them apart.
+
+![Two ellipsoids and their boxes, computed. Camera 1 gets the same outline and the same box from both. For camera 2 they lie in different places and
+have different sizes.](figures/same-box.png){#fig-same-box}
+
 The cost is in the discrete variables. Once the class of each landmark and the association of each detection are
 unknowns, the MAP problem is non-convex as before and also combinatorial: in the worst case one continuous problem per
 assignment of the discrete states [@carlone2026handbook, pdf pp. 483–484]. The practical answers trade optimality for
@@ -329,6 +336,12 @@ nearby positions through the same network, so their two background votes are mor
 two separate ones. Had the confident view been the wrong
 one, log-probability fusion would have followed it just as readily.
 
+@fig-three-views plots the two sums as the frames arrive. Every vote moves the count by the same step, up or down, however sure the network was. The
+sum of log-probabilities hardly moves for two frames and then follows the third.
+
+![The hand example, frame by frame. Above zero the voxel is a car, below zero it is background. The count uses $a = 0.9$ and
+$K = 5$.](figures/three-views.png){#fig-three-views width=80%}
+
 ```{.python filename="slamkit/semantic.py"}
 def fuse_logprob(vox, logp, n_vox):
     """Per-voxel sum of log-probabilities (eq-fuse-logprob): (n_vox, K).
@@ -380,7 +393,16 @@ Check F1 confirms @eq-symmetric on the data: with $a$ set to the measured single
 
 @eq-bayes-voxel promises a lot if its assumption holds. With two classes, a per-view accuracy $a > 1/2$ and
 independent errors, the majority of $n$ views is wrong only when more than half of them are, a probability that falls
-exponentially in $n$. To see what that would mean here without trusting a two-class formula, the lab replaces every
+exponentially in $n$.
+
+@fig-repeated-votes shows how much rests on the word independent. All three curves start from the same network, right in 80 % of single views. If a view
+mostly repeats the label before it, many views count as few, and the curve falls slowly. If one object in ten is misread in every view, the curve
+stops at one in ten. More views do not help there.
+
+![Chance that the majority of the views is wrong, for two classes and labels that are right in 80 % of single views. Computed exactly for three
+kinds of error, on a logarithmic scale.](figures/repeated-votes.png){#fig-repeated-votes width=80%}
+
+To see what that would mean here without trusting a two-class formula, the lab replaces every
 network label by a draw from the measured single-view confusion matrix, conditioned on the point's true class, and
 runs the same count fusion on those labels. Fused that way, overall accuracy would reach
 {{< var ch30.overall_indep >}} %, against a ceiling of {{< var ch30.overall_oracle >}} % set by the voxels themselves:
@@ -939,6 +961,13 @@ as twenty opinions. This is @tbl-semantic-calibration with the cause known.
 The table of streets has 240 things. When each detection simply takes its nearest object, neighbours at 0.5 m are fused: 44 things have no
 object of their own. The opposite error is in every row, more objects than things. A detection of a known object fails a 1 % gate once in a hundred times and
 starts a second object. The questions inherit both. In the last street the truth has 6 things at place 1 and two nearest bicycles, and the map says 8 and three.
+
+@fig-neighbours looks at one group of three. From far away the error of a detection reaches to the next thing. The nearest-object rule ends with two
+objects for the three things, and the one on the right lies between two of them. The one-to-one rule sees three detections in a frame and
+keeps three objects. The lone object above the group comes from a single detection that failed the gate, and both rules have it.
+
+![One group of the simulated street with 0.5 m between neighbours, mapped twice from the same detections. The number at each object is the count of
+frames in which it was seen.](figures/neighbours.png){#fig-neighbours}
 
 ### Step 5: what a mature system does
 

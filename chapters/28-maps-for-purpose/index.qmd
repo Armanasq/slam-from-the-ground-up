@@ -410,6 +410,12 @@ voxels across the wall that is four layers at 0.2 m ($8.3/0.2 = 41.5$ becomes $9
 outside the inflated copy. A position error does the same only if it is 0.87 m, so at this range 1° of heading is worth 0.87 m of
 position, and 0.1° is worth 9 cm.
 
+@fig-turned-wall draws the street to scale. Near the car the two copies of the wall lie on each other, and no one would see the
+error there. They part in proportion to the distance, and at the return of the example there is already an empty layer of voxels between them.
+
+![The street of the example from above, with the right heading (black) and with 1° too much (orange, dashed). Below, the marked window with the
+voxels of 0.4 m that each wall occupies. The arrow is the displacement worked out by hand.](figures/turned-wall.png){#fig-turned-wall}
+
 The code reproduces it with the library's voxel addressing, and two passes over the one return leave two occupied
 voxels, the double wall of @sec-double-wall in miniature:
 
@@ -568,6 +574,14 @@ same to the voxels where this scan ended. Half of the held-out road voxels withi
 score rises from {{< var ch28.h1c_base_hit >}} to {{< var ch28.h1c_short_hit >}} %. Smaller voxels make it worse and larger ones better, as a beam that skims a
 thick layer would. The rest of the grid pays for the change with {{< var ch28.h1c_base_crossed >}} to
 {{< var ch28.h1c_short_crossed >}} % on crossed voxels.
+
+@fig-skimmed-road shows the mechanism on a flat road without any error in the poses. In the upper half the later beam crosses the very voxel in which the earlier
+one ended. In the lower half many such scans are added up. Far ahead of the car a road voxel is crossed much more often than it is hit, and it reads
+free although every beam that came near it ended on the road. Closer to the car the beams are steeper and the hits win. A piece of road that
+is only ever seen from far away keeps the wrong answer. When the beams stop clearing above the road, no voxel of the layer is lost.
+
+![Side view of a simulated flat road. Top: two beams of the same ring, from two places 1 m apart, with the voxels of 0.2 m they cross (light) and end in (dark). Bottom: the
+log-odds of the voxels in the road layer after a drive of 40 m with one scan per metre. The triangle is the car.](figures/skimmed-road.png){#fig-skimmed-road}
 
 The second cause is that scans from far along the drive do not land where the near ones do. A map of only the four nearest
 scans, with the same poses, scores {{< var ch28.h1c_window_ground_truth_hit >}} %, and registering those four onto the held-out scan

@@ -69,6 +69,14 @@ the largest consistent set can be the person's, and the camera is then tracked a
 [@carlone2026handbook, pdf p. 441]. A robust kernel only reduces the weight of large residuals; a person walking slowly
 gives small ones.
 
+@fig-lost-vote shows both cases on simulated points. Below half of the points a fast walker does no harm. At half the error
+jumps to the whole step of the person. On the left that has happened. The estimated motion follows the person, and the points flagged as moving are the
+background. The slow walker never loses and never wins. Most of the person's points pass the test of RANSAC, so the estimate shifts a little further with every one of them.
+
+![RANSAC on simulated points in the plane, 1 cm of noise. Left: 60 % of the points belong to a person who takes a step of 30 cm. The arrows
+show motion relative to the room, four times enlarged. Right: the error of the estimated camera motion against the share of points on the
+person.](figures/lost-vote.png){#fig-lost-vote}
+
 One property of chapter 10's tracker matters more here than there. A map point takes the descriptor of the last keypoint
 that matched it (@sec-vo-tracking). A single wrong match to a person therefore changes what the point looks for in the next
 frame. Is that why the static method drifts here? `diag_descriptor.py` ran it with the rule and with each point keeping its first descriptor, from
@@ -260,6 +268,13 @@ it. The 3.3 cm is about twice the noise of the difference of two depth readings 
 Adding that third residual, with $\chi^2_3$ as the threshold, is the obvious improvement, and the
 lab does not have it.
 
+@fig-blind-direction draws the size of the hole for the keypoint of the hand example. Sideways the test sees a step of a few centimetres. Along the
+ray the region of steps that pass goes on to the edge of the plot. With the depth residual it closes to a small ellipse.
+
+![The steps of a point 2 m away that the test at α = 0.01 takes for no motion, when the camera has moved 5 cm to the right. Orange: the pixel residual of
+@eq-dyn-d2 alone. Blue: the same with the measured depth in frame 1 as a third residual. The camera is below, at the start of the
+dashed ray.](figures/blind-direction.png){#fig-blind-direction width=55%}
+
 The second blind case is worse, because it is the failure the test was meant to repair. The odometry tests points
 against the ego-motion it has just estimated. When a person has won the consensus, that ego-motion is relative to the
 person: their keypoints have small residuals and pass, and the background is flagged and removed. The test cleans up
@@ -321,6 +336,13 @@ the two. On walking_static the recall at gaps of 1, 3 and 10 is {{< var ch29.gap
 that still match after ten frames are on people who stood. The test
 catches fast motion between frames; the label also counts slow and still people, and a recall of 0.2 against it was
 not reachable at one frame.
+
+What the noise model promises can be computed. @fig-step-and-gap does it for a person who crosses the view 2 m away. Between consecutive
+frames a normal walk is flagged, and a slow one looks like noise most of the time. Waiting ten frames makes even a slow drift visible. The figure
+leaves out the price in @tbl-dyn-gap, the background flags that grow with the gap.
+
+![Share of keypoints on a walking person that @eq-dyn-d2 flags at α = 0.01, for a camera at rest and 30 frames per second. Lines: the noncentral chi-square
+distribution. Marks: simulated keypoints put through the test. At speed zero all of them start at 1 %.](figures/step-and-gap.png){#fig-step-and-gap}
 
 ## Masks instead of geometry {#sec-dyn-masks}
 
@@ -511,6 +533,15 @@ Differencing two sessions' maps gives each voxel occupied in either map one of f
 `dynamic.difference` implements the table on two `maps.build` occupancy maps. Panoptic Multi-TSDFs keeps the same three
 outcomes per submap, persistent, absent and unobserved, and lets an unobserved submap stay until evidence arrives
 [@schmid2022panoptic, pdf p. 4].
+
+@fig-two-visits runs it on a simulated room. The chair has moved, and its old place was seen free, so it is reported once as disappeared and once as
+appeared. The bin was not touched. On the second visit it stands behind a new cupboard, and the honest answer is that nobody looked. Compare the grey regions
+of the first two panels with the unconfirmed voxels in the third. The single marks along the walls are noise at the voxel borders, and
+the real sessions below have many more of them.
+
+![Two simulated visits to one room, seen from above, with voxels of 0.1 m. In the first two panels black is occupied, white is free, grey was never
+observed, and the dot is the scanner. Right: the state of every occupied voxel, with three beams required as
+evidence of absence.](figures/two-visits.png){#fig-two-visits}
 
 The lab's two sessions are sitting_static and walking_static, the same office on the same day, each placed by its own
 ground truth with person pixels left out, every tenth frame, 5 cm voxels. Two checks came first, and both failed.

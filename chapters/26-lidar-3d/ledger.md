@@ -158,3 +158,13 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
 - Data for a held-out run: Velodyne scans of the odometry benchmark are on disk for 00 only. The one other KITTI drive with scans,
   raw 2011_09_26_drive_0009, is 321 m long, lacks four scans and is not motion-compensated, so it cannot decide M4. Proposal
   M4r (sequences 05, 06, 07 and 01) needs a download.
+
+## 2026-12-24 Two statements of the text that a figure contradicted (text corrected, values added, no check changed)
+
+- The text said that the five nearest neighbours of a point in one scan lie mostly on one ring. Measured with `neighbours.py` on
+  14 frames spread over KITTI 00, 22233 registration points: 30 % of the matched points in the previous scan as measured, 5 % in the
+  scan thinned to 0.5 m, which is what the scan-to-scan arm of S1 holds. Known answer: every scan splits into 64 rings.
+- What does separate the map from one scan: usable planes for 62 % of the points against 42 % (as measured) and 44 % (thinned),
+  and normals more than 30 deg away from the map's for 33 % and 20 %. That these two explain S1 is not tested.
+- The text gave the growth of the condition number of J'WJ as |t|^2/|q|^2. For points on the walls of a box and t from 1 to 8 km the
+  slope of its logarithm is 4.00, and that of J is 2.00. The text now says so.

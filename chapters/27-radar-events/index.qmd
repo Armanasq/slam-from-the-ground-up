@@ -140,6 +140,13 @@ $-(7.985 \cos 10^\circ + 0.570 \sin 10^\circ) = -7.96$ m/s for a static point th
 the least squares with the others it drags the answer to $(5.38, -1.72)$ m/s, a third of the speed lost and the
 wrong sign sideways.
 
+@fig-doppler-cosine draws the example. In the plane, @eq-doppler is a cosine in the azimuth. The depth of the curve is the speed, and the
+place of its lowest point is the direction of travel. The three static returns lie on one such curve. The crossing car lies on
+no curve that also passes near the others, and the fit that has to serve all four lies on none of them.
+
+![Left: the four returns seen from above. Each arrow is the radial velocity, 1 m long for 1 m/s. Right: the same four numbers against the
+azimuth, with the curves that belong to the two solutions.](figures/doppler-cosine.png){#fig-doppler-cosine}
+
 ### RANSAC and least squares
 
 Stacking @eq-doppler over $N$ returns gives $-U v = v_r$ with $U$ the $N \times 3$ matrix of rays, a linear least
@@ -342,6 +349,14 @@ $$ {#eq-event}
 where $\Delta t_k$ is the time since that pixel's previous event. The output is a stream of addresses and times with
 one bit of brightness information each.
 
+The upper half of @fig-event-staircase follows one pixel. The stored level is a staircase that is never more than $C$ away from the
+true curve. Where the curve is steep the events come close together, and where it is flat nothing is sent. The lower half is what is left when the same
+curve is known only at the frames of a video, the subject of @sec-video-events. The short flash falls between two frames and leaves no event at all.
+
+![One simulated pixel with $C = 0.2$: log intensity in black, stored level in blue, and a mark for every event, up for brighter and down for
+darker. Top: the pixel sees the curve all the time. Bottom: the events are made from the grey samples and the straight lines
+between them.](figures/event-staircase.png){#fig-event-staircase}
+
 What drives the stream follows from one more step. If the scene's brightness is constant and only the image moves,
 brightness constancy says $\partial L/\partial t = -\nabla L \cdot \dot x$, and over a short interval the change at a
 pixel is $\Delta L \approx -\nabla L \cdot v\, \Delta t$ for image velocity $v$ [@gallego2020event, pdf pp. 4-5,
@@ -362,7 +377,7 @@ practice; above 120 dB of dynamic range, because each pixel works in log intensi
 10 mW. The threshold is set by bias currents, typically between 10 and 50 % of illumination change, and varies from
 pixel to pixel with a standard deviation of 2 to 4 % contrast [@gallego2020event, pdf pp. 4-5].
 
-### Events from video frames
+### Events from video frames {#sec-video-events}
 
 Without an event camera, events can be made from ordinary video by assuming the log intensity moves linearly in
 time between frames and firing a pixel each time its line crosses a level $C$ away from the stored one. This is how
@@ -517,6 +532,14 @@ directly: the events of one edge, warped back by the right motion, all land on t
 motion whose warped event image is sharpest, measured by the variance of its pixels [@gallego2018contrast, pdf p. 2].
 Where a warp can send the events onto
 a few pixels or a line, that warp is sharper still, an unwanted global optimum [@carlone2026handbook, pdf p. 308].
+@fig-sharpest-image shows the method on the events of a simulated texture. Added up where they were fired, the events of a moving
+edge smear over its path, and the brighter and darker ones cancel. Moved back along the true motion they pile up on the edges again. The third
+panel tries every motion of the image. Its one peak lies at the true motion, and near zero motion the slope is
+gentle, so a search needs a coarse grid first or a good guess.
+
+![Events of a random texture that moves with (30, −20) px/s for 0.4 s. Left and middle: the sum of the polarities, red for brighter and blue for darker, without
+a warp and after warping with the true motion. Right: the variance of that image for every motion. The cross is the true
+motion, the white dot is no motion.](figures/sharpest-image.png){#fig-sharpest-image}
 
 Back ends are where event-based SLAM is least developed. Most systems run tracking and mapping in parallel without a
 joint refinement step, and event-only bundle adjustment exists so far for rotational or planar motion
@@ -990,6 +1013,14 @@ lie below the horizon the leak does not cancel. That is the errors-in-variables 
 regressors, and it grows with speed. The consensus set of a Doppler RANSAC is a set consistent with being static, not
 a set of static points, and a filter that trusts this covariance will be overconfident whenever traffic crosses the
 radar's view. Ablate the data generator, not the estimator, when a covariance test fails.
+
+@fig-slow-mover isolates the effect in a simulation with one slow object. Nearly all of its returns pass the gate, all of them are wrong in the same direction, and
+all lie at the same azimuth. The estimates move together by several times their predicted spread, while the residuals of the fit
+stay small. With static returns only, the same formula describes the same estimator well.
+
+![A radar at 10 m/s with 400 returns per scan. Left: the residuals of one scan after RANSAC and least squares, with crosses for the 40 returns
+of an object that recedes at 0.35 m/s. Right: the errors of 300 scans without the object (dots) and with it (crosses), and the
+ellipse that @eq-doppler-cov predicts for 95 % of them.](figures/slow-mover.png){#fig-slow-mover}
 
 ### A residual that sits exactly on the threshold
 

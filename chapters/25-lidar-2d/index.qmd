@@ -280,6 +280,16 @@ block, whose cells that maximum never saw. The bound then fails for any point no
 is almost every point. Olson's guarantee holds for each point where it lands; the search needs it over every
 translation the block stands for.
 
+@fig-coarse-bound shows one such point. As the block is searched the point moves over the blue cells and reaches the
+wall at the last of them. The box that starts at the point covers all of those cells, and the fixed block covers only the first. In
+the lower half four points are added up. The fixed blocks put the orange line below the best score, so a search that trusts them opens the
+last block first, finds a pose there that beats every other orange step, and stops one cell away from the right answer.
+
+![One row of the score table, blocks of eight cells. Top: the score of a single point in each cell, in blue the cells it can reach
+in this block, and the two ranges over which a maximum can be taken. Bottom: the score of a row of four points at every
+shift, and what each of the two tables says about a block. A bound must never lie below the blue
+line.](figures/coarse-bound.png){#fig-coarse-bound}
+
 ```{.python filename="slamkit/grid.py"}
     if aligned:
         n0, n1 = (-(-np.array(L.shape) // f)) * f
@@ -565,6 +575,18 @@ The difference that should matter is the basin. Check C5 started both from {{< v
 has no contrast; the lab's basin figure is two flat lines and is not shown. The window matters at a loop closure,
 where the odometry's guess is off by
 {{< var ch25.loop_offset_m >}} m in the median.
+
+The contrast appears where the walls are close and alike. @fig-basin-toy takes the simulated building of
+@sec-lidar2d-write and displaces the start much farther. In a corner two walls hold the scan, and ICP comes back from almost
+as far as the window reaches. In the corridor it still corrects an error across the corridor. Along it nearly every
+point already has a wall beside it, and only the points on a cupboard can pull, so ICP stops early. The correlative
+matcher succeeds everywhere inside its window in both places and never far outside it. Its limit is a number you choose
+and pay for, while the limit of ICP depends on the place.
+
+![Two simulated scans half a metre apart, in a corner and in a corridor of the same building. Left and middle: the star is the
+true position, and every mark is a start with a heading error of 5°. ICP ends within 0.2 m and 2° of the truth from the blue dots and not from the
+crosses. Its largest pairing distance is 1 m. The green square is a window of ±2 m around the truth. Right: the share of
+starts on a circle around the truth that succeed.](figures/basin-toy.png){#fig-basin-toy}
 
 ### Two choices that cost accuracy
 
