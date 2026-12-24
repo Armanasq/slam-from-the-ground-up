@@ -108,7 +108,7 @@ def point(q):
 
 
 def run(sim):
-    """The course's EKF, with the log-likelihood and the NIS of its innovations collected on the way."""
+    """The course's EKF; collects log-likelihood and NIS on the way."""
     ll, d2 = [], []
 
     def update(*a, **kw):
@@ -121,7 +121,8 @@ def run(sim):
     e = assoc.run_ekf(sim, update=update)
     err = e["mu"][:3] - sim["x"][-1]
     err[2] = assoc.wrap(err[2])
-    return dict(nees=float(filters.nees(err, e["P"][:3, :3])), nis=float(np.mean(d2) / 2), ll=float(np.sum(ll)),
+    return dict(nees=float(filters.nees(err, e["P"][:3, :3])),
+                nis=float(np.mean(d2) / 2), ll=float(np.sum(ll)),
                 d2=float(err[:2] @ err[:2]), pose=e["pose"], n=len(d2))
 
 
