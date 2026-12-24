@@ -1,5 +1,12 @@
 # Chapter 23 ledger
 
+## 2026-12-25 `fusion.tight_factor` drew a larger error than it claims, from five satellites on
+
+- Found by a test whose answer is exact: the fix is linear in the noise, so its covariance follows without random draws and must be the inverse of the factor's information.
+  The code drew H^+ n, the unweighted fix, and claimed the information of the weighted one. With five satellites in one geometry: variance 15.9 m^2, claimed 12.8
+- Repaired: the weighted fix. Up to four satellites the weights cancel and both are the same number
+- This chapter uses three satellites. Its smoke run before and after agrees in all 129 values but the run time, so the full run was not repeated
+
 ## 2026-12-23 fixes with correlated errors (review item 5): confirmed, taught, check F3 added
 
 - Confirmed with new code: one axis, 1 m fixes correlated over 30 s, 3D RMS 1.31 m against 0.31 m with white fixes, the same

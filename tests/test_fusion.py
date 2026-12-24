@@ -170,6 +170,25 @@ def test_tight_factor_rank_and_null_direction():
     assert np.isclose(Lam[0, 0], 1.5) and np.isclose(Lam[2, 2], 1 / 6) and np.isclose(Lam[0, 2], 0, atol=1e-12)
 
 
+class GivenNoise:
+    """In place of a random generator: the noise vector that the test chooses."""
+    def __init__(self, n):
+        self.n = np.asarray(n, float)
+
+    def multivariate_normal(self, mean, cov):
+        return self.n
+
+
+def test_tight_factor_draws_the_error_it_claims():
+    # six satellites: the fix is linear in the noise, z = G n, so its covariance G C G^T is exact without random draws.
+    # Up to four satellites the weights cancel and an unweighted fix passes as well
+    el, az = np.radians([20, 40, 60, 35, 70, 15]), np.radians([10, 120, 200, 300, 60, 250])
+    u = np.c_[np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)]
+    G = np.array([fusion.tight_factor(0, np.zeros(3), u, 1.0, GivenNoise(e))[0].measurementIn() for e in np.eye(5)]).T
+    Lam = fusion.tight_factor(0, np.zeros(3), u, 1.0, GivenNoise(np.zeros(5)))[1]
+    assert np.allclose(G @ (np.eye(5) + 1) @ G.T, np.linalg.inv(Lam), rtol=1e-9, atol=1e-9)
+
+
 def test_coloured_fixes_closed_form_against_exact_batch():
     # x_hat at one frame is a fixed weighted sum of the fixes, so its error variance is exact without random draws: the fix part
     # is w' C w with the true covariance C, and the odometry part is what the model reports minus its own fix part r_m w' w

@@ -122,14 +122,15 @@ def nullity(graph, values):
 def tight_factor(key, p_true, los, sigma_rho, rng, eps=1e-6):
     """A linearised tight-coupling factor for pseudoranges to distant satellites with unit line-of-sight vectors los
     (m x 3) and an unknown receiver clock. Differencing against the first satellite removes the clock and leaves
-    d = H p + n, H = -(u_s - u_0), Cov(n) = sigma^2 (I + 1 1^T). The factor is a GPSFactor on z = p_true + H^+ n with
-    information H^T Cov(n)^-1 H (rank m - 1) plus eps I so that it can be factorised: eq-tight."""
+    d = H p + n, H = -(u_s - u_0), Cov(n) = sigma^2 (I + 1 1^T). The factor is a GPSFactor on the weighted fix
+    z = p_true + Lam^+ H^T Cov(n)^-1 n with information Lam = H^T Cov(n)^-1 H (rank m - 1, at most 3) plus eps I so that
+    it can be factorised: eq-tight. With up to four satellites the weights cancel and z = p_true + H^+ n."""
     u = np.asarray(los, float)
     H = -(u[1:] - u[0])
     C = sigma_rho ** 2 * (np.eye(len(H)) + np.ones((len(H), len(H))))
     n = rng.multivariate_normal(np.zeros(len(H)), C)
     Lam = H.T @ np.linalg.solve(C, H)
-    z = p_true + np.linalg.pinv(H) @ n
+    z = p_true + np.linalg.pinv(Lam, rcond=1e-9, hermitian=True) @ H.T @ np.linalg.solve(C, n)
     return gtsam.GPSFactor(key, gtsam.Point3(*z), gtsam.noiseModel.Gaussian.Information(Lam + eps * np.eye(3))), Lam
 
 
