@@ -180,9 +180,11 @@ so $\sigma = 1$. Start Gauss-Newton at the identity, the guess that the camera h
 principal point $(607.193, 185.216)$ the point projects to
 
 $$
-\pi(X) = \Big(607.193 + 718.856 \cdot \tfrac{4.703}{10.505},\ 185.216 - 718.856 \cdot \tfrac{0.748}{10.505}\Big)
-= (929.0,\ 134.0),
-\qquad r = \pi(X) - u = (-30,\ 3)\ \text{px}.
+\begin{aligned}
+\pi(X) &= \Big(607.193 + 718.856 \cdot \tfrac{4.703}{10.505},\ 185.216 - 718.856 \cdot \tfrac{0.748}{10.505}\Big)
+= (929.0,\ 134.0),\\
+r &= \pi(X) - u = (-30,\ 3)\ \text{px}.
+\end{aligned}
 $$
 
 The point has moved 30 px away from the image centre, as a point to the right of the road does when the camera
@@ -190,14 +192,16 @@ drives forward. At the identity $[\,R \;\; -R X^\wedge\,] = [\,I \;\; -X^\wedge\
 $Y/Z = -0.0712$ and $f/Z = 68.43$ px/m the product with the projection Jacobian is
 
 $$
-J = \begin{pmatrix}
+\begin{aligned}
+J &= \begin{pmatrix}
 \frac fZ & 0 & -\frac{fX}{Z^2} & -\frac{fXY}{Z^2} & f\big(1 + \frac{X^2}{Z^2}\big) & -\frac{fY}{Z}\\[2pt]
 0 & \frac fZ & -\frac{fY}{Z^2} & -f\big(1 + \frac{Y^2}{Z^2}\big) & \frac{fXY}{Z^2} & \frac{fX}{Z}
-\end{pmatrix}
-= \begin{pmatrix}
+\end{pmatrix}\\[4pt]
+&= \begin{pmatrix}
 68.43 & 0 & -30.64 & 22.93 & 862.92 & 51.22\\
 0 & 68.43 & 4.88 & -722.51 & -22.93 & 321.81
 \end{pmatrix}.
+\end{aligned}
 $$
 
 Read the third column. The pose the tracker converges to has $\rho_z = -0.931$ m, the camera 0.93 m further forward,

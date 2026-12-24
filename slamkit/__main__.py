@@ -29,7 +29,7 @@ def version(name):
         return "not installed"
 
 
-def blas():
+def blas(cpu=Path("/proc/cpuinfo")):
     """The BLAS copies in this process, and a warning for each that runs old code on a processor with AVX2."""
     try:
         from threadpoolctl import threadpool_info
@@ -37,7 +37,6 @@ def blas():
         return ["unknown (pip install threadpoolctl to see it)"], []
     import scipy.linalg                                                      # loads SciPy's own copy
     info = [i for i in threadpool_info() if i["user_api"] == "blas"]
-    cpu = Path("/proc/cpuinfo")
     avx2 = cpu.exists() and " avx2" in cpu.read_text()
     slow = [i for i in info if avx2 and i["internal_api"] == "openblas" and i.get("architecture") not in AVX2]
     return ([f"{i['internal_api']} {i['version']}, code for {i.get('architecture', '?')}, {i['num_threads']} threads" for i in info],

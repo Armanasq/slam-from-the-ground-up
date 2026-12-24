@@ -6,8 +6,10 @@ xi = (rotation, translation) in GTSAM's Pose3 order, so a BetweenFactorPose3 wit
 Time is counted in frames; q is a variance per frame, R a continuous measurement density (m^2 frame).
 """
 import numpy as np
-import gtsam
 from scipy.linalg import solveh_banded
+
+from ._lazy import module as _lazy_module
+gtsam = _lazy_module("gtsam")         # optional dependency: imported at first use
 
 ROT_KNOWN = 1e-5      # rad: sigma of roll, pitch (and yaw, when no heading noise is injected); "known", not zero
 

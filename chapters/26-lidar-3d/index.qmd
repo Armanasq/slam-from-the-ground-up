@@ -585,9 +585,11 @@ propagates the covariance of the 15-dimensional error state $\delta x$ (rotation
 $R = \hat R \operatorname{Exp}(\delta\theta)$):
 
 $$
-P_{i+1} = F P_i F^\top + G Q G^\top, \qquad
+\begin{gathered}
+P_{i+1} = F P_i F^\top + G Q G^\top, \\
 F_{\theta\theta} = \operatorname{Exp}(-\hat\omega \Delta t), \quad F_{\theta b_g} = -J_r(\hat\omega\Delta t)\Delta t, \quad
 F_{v\theta} = -\hat R [\hat a]_\times \Delta t, \quad F_{v b_a} = -\hat R \Delta t ,
+\end{gathered}
 $$ {#eq-lio-prop}
 
 with $\hat\omega = \omega_m - b_g$, $\hat a = a_m - b_a$, and the position rows integrated to second order in the code.

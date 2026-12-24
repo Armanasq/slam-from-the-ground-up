@@ -29,8 +29,8 @@ def surface(root):
 
 
 def _repr(obj):
-    """repr without memory addresses, which change from run to run."""
-    return re.sub(r" at 0x[0-9a-f]+", "", repr(obj))
+    """repr without memory addresses, which change from run to run, and without the type that NumPy 2 prints: np.float64(2.0)."""
+    return re.sub(r"np\.float64\(([^()]*)\)", r"\1", re.sub(r" at 0x[0-9a-f]+", "", repr(obj)))
 
 
 def describe(obj):

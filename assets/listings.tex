@@ -1,4 +1,5 @@
 % Code lines wider than the page are broken, with an arrow at the start of the rest. Without this they ran off the paper.
 \usepackage{fvextra}
 \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,fontsize=\small,commandchars=\\\{\}}
-\RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines,fontsize=\small}
+% At the start of the document: tcolorbox, which Quarto loads after this file, sets verbatim back to LaTeX's own.
+\AtBeginDocument{\DefineVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,fontsize=\small}}

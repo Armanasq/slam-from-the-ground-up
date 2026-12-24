@@ -27,14 +27,14 @@ def test_cuda_asked_for_and_not_built_is_an_error(monkeypatch):
         assert _native.cuda("ba") is None                   # everything compiled is off
 
 
-def test_the_report_names_a_blas_that_does_not_know_the_processor(monkeypatch):
+def test_the_report_names_a_blas_that_does_not_know_the_processor(monkeypatch, tmp_path):
     tpc = pytest.importorskip("threadpoolctl")
     one = dict(user_api="blas", internal_api="openblas", version="0.3.23", num_threads=1)
-    monkeypatch.setattr(doctor.Path, "read_text", lambda self: "flags : fpu avx avx2 fma")
-    monkeypatch.setattr(doctor.Path, "exists", lambda self: True)
+    cpu = tmp_path / "cpuinfo"
+    cpu.write_text("flags : fpu avx avx2 fma")
     for code, n in (("Prescott", 1), ("Haswell", 0), ("Zen", 0)):
         monkeypatch.setattr(tpc, "threadpool_info", lambda: [one | dict(architecture=code)])
-        assert len(doctor.blas()[1]) == n, code
+        assert len(doctor.blas(cpu)[1]) == n, code
 
 
 def test_a_folder_that_is_not_there_fails_the_report(tmp_path):
@@ -44,3 +44,19 @@ def test_a_folder_that_is_not_there_fails_the_report(tmp_path):
     good, bad = run(env), run(env | {"SLAM_KITTI": str(tmp_path / "gone")})
     assert good.returncode == 0, good.stdout + good.stderr
     assert bad.returncode == 1 and "NO SUCH FOLDER" in bad.stdout
+
+
+def test_every_module_imports_with_numpy_scipy_and_matplotlib_only():
+    code = """
+import importlib, pkgutil, sys
+from importlib.machinery import PathFinder
+gone = set("gtsam evo numba torch torchvision cv2 open3d networkx sklearn yaml threadpoolctl".split())
+find = PathFinder.find_spec
+PathFinder.find_spec = lambda name, *a: None if name.split(".")[0] in gone else find(name, *a)
+import slamkit
+for m in pkgutil.walk_packages(slamkit.__path__, "slamkit."):
+    if not m.name.endswith(("__main__", "_cuda")):
+        importlib.import_module(m.name)
+"""
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-1500:]

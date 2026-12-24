@@ -83,6 +83,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - 2026-12-24 A new reader's first command, `tools/smoke_install.py`, stopped without KITTI, and the tests could not start because two packages were not declared. Found by following the README in an empty environment; `.github/workflows/test.yml` now does that on every push
 - 2026-12-24 `SLAMKIT_CUDA=1` without built CUDA kernels ran on the processor without a word. It is an error now
 - 2026-12-24 In the PDF 286 words, nearly all in code listings, lay past the edge of the paper on 147 pages. Long lines are broken now; `tools/check_pdf.py` counts what is lost
+- 2026-12-24 `slamkit.fusion` could not be imported without GTSAM, which the base installation does not have. GTSAM is loaded at its first use now; `tests/test_doctor.py` imports every module with only NumPy, SciPy and Matplotlib present
 - 2026-12-22 `eval.associate` keeps the nearest estimate. No camera-rate pair changes on six EuRoC sequences, so no result moved
 - 2026-12-22 `certify.langevin` samples the exact 3D density; chapter 33's cube is rerun with check K0 (cost per degree of freedom 1)
 - 2026-12-22 `graph.read_g2o(rot_info="quaternion")` reads g2o's own units; chapter 13 reports how far both 3D optima move

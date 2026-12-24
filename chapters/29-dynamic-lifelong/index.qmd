@@ -91,12 +91,21 @@ this chapter.
 
 The data: four archives from the TUM benchmark site, fetched on 2026-12-18 and 2026-12-19.
 
-| Archive | Bytes | SHA-256 |
-|---|---:|---|
-| [rgbd_dataset_freiburg3_sitting_static.tgz](https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_sitting_static.tgz) | 443506009 | `6239d4b7f6edcab719b51c76434acdc238d03dad666758b51e6046992a7c3914` |
-| [rgbd_dataset_freiburg3_walking_static.tgz](https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_walking_static.tgz) | 474074105 | `8aca832bf01746aa95fcc0b15bf42d78ad3bb8edef672ba4cc94a404b194f6c1` |
-| [rgbd_dataset_freiburg3_walking_xyz.tgz](https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_walking_xyz.tgz) | 527550055 | `1459e9488ac0e61a2ec80dfbc35cfb77942f6d8eabded1c8d26a70be650d0e1d` |
-| [rgbd_dataset_freiburg3_walking_halfsphere.tgz](https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_walking_halfsphere.tgz) | 639559931 | `c4984f4894724398590dcf18c3d9d54dbb76cce925d51695f44ad8e697fc8458` |
+| Archive | Bytes |
+|---|---:|
+| [rgbd_dataset_freiburg3_sitting_static.tgz](https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_sitting_static.tgz) | 443506009 |
+| [rgbd_dataset_freiburg3_walking_static.tgz](https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_walking_static.tgz) | 474074105 |
+| [rgbd_dataset_freiburg3_walking_xyz.tgz](https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_walking_xyz.tgz) | 527550055 |
+| [rgbd_dataset_freiburg3_walking_halfsphere.tgz](https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_walking_halfsphere.tgz) | 639559931 |
+
+Their checksums, in the form that `sha256sum -c` reads:
+
+```text
+6239d4b7f6edcab719b51c76434acdc238d03dad666758b51e6046992a7c3914  rgbd_dataset_freiburg3_sitting_static.tgz
+8aca832bf01746aa95fcc0b15bf42d78ad3bb8edef672ba4cc94a404b194f6c1  rgbd_dataset_freiburg3_walking_static.tgz
+1459e9488ac0e61a2ec80dfbc35cfb77942f6d8eabded1c8d26a70be650d0e1d  rgbd_dataset_freiburg3_walking_xyz.tgz
+c4984f4894724398590dcf18c3d9d54dbb76cce925d51695f44ad8e697fc8458  rgbd_dataset_freiburg3_walking_halfsphere.tgz
+```
 
 Three facts from the benchmark paper matter below. Depth values are stored as 16-bit PNGs, metres times 5000
 [@sturm2012benchmark, pdf p. 4]. Depth noise grows with range, about 1 cm at 2 m and 5 cm at 4 m
