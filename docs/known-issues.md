@@ -26,7 +26,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 
 ## Numbers
 
-- Chapter 25: `csm_ms`, `brute_s`, `two_level_s` and `runtime_s` were timed before the NumPy code became faster and are too high. The results are unchanged
+- Chapter 25: `csm_ms`, `brute_s`, `two_level_s` and `runtime_s` were timed before the NumPy code became faster and are too high. The results are unchanged.
+  They are to be measured again with 8 workers and `SLAMKIT_NATIVE=0` on a machine that does nothing else
 - The OpenBLAS in NumPy 1.26 takes an i9-13980HX for a much older processor and runs matrix products at less than half speed. Published
   times with large dense products include this. `python -m slamkit` says whether it happens on your machine
 - Chapter 19 gives GTSAM the gyro noise without the half cell before each stamp, 2.1e-3 of the covariance at rest. `slamkit` equals a sum by hand there
