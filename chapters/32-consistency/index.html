@@ -1090,7 +1090,7 @@ Figure&nbsp;32.4: Pattern of the Cholesky factor of chapter 05’s KITTI 00 pose
 <div class="no-row-height column-margin column-container"><div id="ref-carlone2026handbook" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[41] </div><div class="csl-right-inline">L. Carlone, A. Kim, T. Barfoot, D. Cremers, and F. Dellaert, Eds, <em><span>SLAM</span> handbook: From localization and mapping to spatial intelligence</em>. Cambridge University Press, 2026.</div>
 </div></div><p>Unmodelled noise and bias. A filter told that the process noise is a quarter of its true value is overconfident by construction, and <a href="#sec-consistency-fix" class="quarto-xref"><span>Section 32.6</span></a> measures by how much. A bias the model does not contain is worse: Barfoot shows that the covariance a Kalman filter reports is then the true second moment minus the outer product of the bias effect, overconfident “regardless of the sign of the bias” <span class="citation" data-cites="barfoot2026state"><a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">[20]</a>, pdf p.&nbsp;199, eqs. 5.34 to 5.36</span>.</p>
-<p>Wrong observability. A standard EKF evaluates its Jacobians at estimates that change from step to step, and its linearised model then has an observable subspace larger than the real system’s, so the covariance shrinks in directions no measurement informs <span class="citation" data-cites="huang2008analysis"><a href="../../references.html#ref-huang2008analysis" role="doc-biblioref">[106]</a>, pdf p.&nbsp;1</span>. Chapter 06 measured the EKF-SLAM pose NEES peaking at 11.5 just after a loop closure (<a href="../06-slam-2d/index.html#sec-ekfslam-nees" class="quarto-xref"><span>Section 6.2.3</span></a>). Chapter 20 found the same spurious direction in the MSCKF’s observability matrix, but over 16 simulated runs the mean pose NEES was 6.26 for the standard filter and 6.17 with first-estimates Jacobians (FEJ), both inside the band (<a href="../20-visual-inertial/index.html#sec-vio-obs" class="quarto-xref"><span>Section 20.6</span></a>). The mechanism is real and, at that noise and duration, smaller than 16 runs can resolve.</p>
+<p>Wrong observability. A standard EKF evaluates its Jacobians at estimates that change from step to step, and its linearised model then has an observable subspace larger than the real system’s, so the covariance shrinks in directions no measurement informs <span class="citation" data-cites="huang2008analysis"><a href="../../references.html#ref-huang2008analysis" role="doc-biblioref">[106]</a>, pdf p.&nbsp;1</span>. Chapter 06 measured the EKF-SLAM pose NEES peaking at 11.5 just after a loop closure (<a href="../06-slam-2d/index.html#sec-ekfslam-nees" class="quarto-xref"><span>Section 6.2.3</span></a>). Chapter 20 found the same spurious direction in the MSCKF’s observability matrix, but over 16 simulated runs the mean pose NEES was 6.51 for the standard filter and 6.46 with first-estimates Jacobians (FEJ), both inside the band (<a href="../20-visual-inertial/index.html#sec-vio-obs" class="quarto-xref"><span>Section 20.6</span></a>). The mechanism is real and, at that noise and duration, smaller than 16 runs can resolve.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-huang2008analysis" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[106] </div><div class="csl-right-inline">G. P. Huang, A. I. Mourikis, and S. I. Roumeliotis, <span>‘Analysis and improvement of the consistency of extended <span>Kalman</span> filter based <span>SLAM</span>’</span>, in <em>IEEE international conference on robotics and automation (ICRA)</em>, 2008. doi: <a href="https://doi.org/10.1109/robot.2008.4543252">10.1109/robot.2008.4543252</a>.</div>
 </div></div><p>Double counting belongs here too. Information used twice shrinks the covariance without moving the estimate. Until 20 December 2026 chapter 20’s sliding window re-created continuing tracks as new landmarks after marginalisation, so their later observations were counted again; it now marginalises those tracks with all their observations (chapter 20’s ledger). In the linear graph above, entering every measurement and the prior twice leaves the estimate within 3e-11 m and doubles every NEES exactly (L4 and L4b). The first version of L4 entered the prior only once, and the NEES ratio came out 1.999942 (<code>ledger.md</code>): the 1 mm prior’s share of the last keyframe’s variance is small but not zero, so <span class="math inline">\(H\)</span> did not double.</p>
@@ -1236,7 +1236,7 @@ Figure&nbsp;32.6: Innovations at the fixes, divided by the standard deviation ea
 </div>
 </div>
 <p>The grey band is the 95 % band on the mean of 32 runs; the dashed line is the dimension.</p>
-<p>With the model equal to the simulator, the mean NEES at the last frame is 6.61 for the pose and 3.20 for the velocity, inside [4.86, 7.26] and [2.21, 3.91] (M1). Halving every noise of the model gives 95.30 and 37.66, above both bands (M2); doubling them gives 1.93 and 0.80, below (M3).</p>
+<p>With the model equal to the simulator, the mean NEES at the last frame is 6.44 for the pose and 3.17 for the velocity, inside [4.86, 7.26] and [2.21, 3.91] (M1). Halving every noise of the model gives 95.30 and 37.66, above both bands (M2); doubling them gives 1.88 and 0.81, below (M3).</p>
 <div id="tbl-cons-msckf" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cons-msckf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1266,25 +1266,25 @@ Table&nbsp;32.2: Mean NEES of the FEJ MSCKF over 32 simulated runs of 30 s, with
 <tr class="odd">
 <td>pose NEES, last frame (6 dof)</td>
 <td>95.30</td>
-<td>16.46</td>
-<td>6.61</td>
-<td>3.49</td>
-<td>1.93</td>
+<td>16.44</td>
+<td>6.44</td>
+<td>3.45</td>
+<td>1.88</td>
 </tr>
 <tr class="even">
 <td>velocity NEES, last frame (3 dof)</td>
 <td>37.66</td>
-<td>5.60</td>
-<td>3.20</td>
-<td>1.48</td>
-<td>0.80</td>
+<td>5.67</td>
+<td>3.17</td>
+<td>1.52</td>
+<td>0.81</td>
 </tr>
 </tbody>
 </table>
 </div>
 </figure>
 </div>
-<p>On the over-conservative side the answer to the tip holds closely: at <span class="math inline">\(s = 2\)</span> the velocity NEES is 0.80 against the <span class="math inline">\(3/4\)</span> a linear model predicts. On the overconfident side it does not. At <span class="math inline">\(s = 0.5\)</span> the prediction is 12 for the velocity and the measurement is 37.66. A filter that underrates its noise also mislinearises and, through its 95 % <span class="math inline">\(\chi^2\)</span> gate on each feature track, rejects innovations that its too-small <span class="math inline">\(S\)</span> calls outliers; the lab does not separate these two, and either makes the error grow faster than the shrinking covariance alone would. The practical reading is asymmetric: a model noise set too low costs more consistency than the same factor set too high.</p>
+<p>On the over-conservative side the answer to the tip holds closely: at <span class="math inline">\(s = 2\)</span> the velocity NEES is 0.81 against the <span class="math inline">\(3/4\)</span> a linear model predicts. On the overconfident side it does not. At <span class="math inline">\(s = 0.5\)</span> the prediction is 12 for the velocity and the measurement is 37.66. A filter that underrates its noise also mislinearises and, through its 95 % <span class="math inline">\(\chi^2\)</span> gate on each feature track, rejects innovations that its too-small <span class="math inline">\(S\)</span> calls outliers; the lab does not separate these two, and either makes the error grow faster than the shrinking covariance alone would. The practical reading is asymmetric: a model noise set too low costs more consistency than the same factor set too high.</p>
 </section>
 <section id="sec-consistency-euroc" class="level2 page-columns page-full" data-number="32.8">
 <h2 data-number="32.8" class="anchored" data-anchor-id="sec-consistency-euroc"><span class="header-section-number">32.8</span> NEES on EuRoC V2_01</h2>
@@ -1322,7 +1322,94 @@ Figure&nbsp;32.7: Velocity NEES of the FEJ MSCKF on EuRoC V2_01. Left: every fra
 <p>A second filter shows the same thing. My stereo MSCKF, written separately in C++ and run on all eleven EuRoC flights, had a geometric-mean velocity NEES per degree of freedom of 42 on the Machine Hall and V1 flights and 76 on V2 with the IMU noise of <code>sensor.yaml</code> <span class="citation" data-cites="asgharpoor2026viconsistency"><a href="../../references.html#ref-asgharpoor2026viconsistency" role="doc-biblioref">[11]</a>, REPORT_VIO, summary d</span>. Setting that noise from the spectrum the IMU recorded in flight, without ground truth, brought the V2 mean to 0.99. Only one of the three V2 flights then fell inside its band, where the study had asked for two before the run, so its hypothesis was refuted. An average near one can hide a filter that is too cautious on one flight and too confident on the next. On the V2 flights the position covariance stayed too small in every arm of that comparison, for a reason the study did not find.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-asgharpoor2026viconsistency" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[11] </div><div class="csl-right-inline">A. Asgharpoor, <span>‘Covariance consistency of visual-inertial filters’</span>. <a href="https://github.com/Armanasq/vi-filter-consistency" class="uri">https://github.com/Armanasq/vi-filter-consistency</a>, 2026.</div>
-</div></div><p>The legged robot of <a href="#sec-consistency-claim" class="quarto-xref"><span>Section 32.1</span></a> and this filter fail in opposite directions on the same quantity, a 3-dimensional velocity, by a factor of 2 to 3 one way and about 46 the other. Neither number generalises beyond its filter, its noise model and its data; both were detectable with the samples at hand, which is what <a href="#tbl-cons-mde" class="quarto-xref">Table&nbsp;<span>32.1</span></a> was computed to know before either was looked at.</p>
+</div></div><section id="sec-consistency-found" class="level3">
+<h3 class="anchored" data-anchor-id="sec-consistency-found">A better number from the filter’s own data</h3>
+<p>Ten was a guess. <a href="../06-slam-2d/index.html#sec-ekfslam-noise" class="quarto-xref"><span>Section 6.2.7</span></a> found the noise of a simulated drive from the likelihood of its innovations, and the same sum works for the MSCKF once one trap is out of the way. The gate rejects different features at each noise, so the sums would not be about the same data. The lab therefore counts every feature at every setting: the accepted ones as one stack, each rejected one given that update, or as an outlier with a fixed wide density where that explains it better.</p>
+<div id="fig-cons-found" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-cons-found-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/noise-found.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;32.8: Five EuRoC flights, the accelerometer’s white-noise density as a multiple of the data sheet’s. Top: the log-likelihood of the innovations below its maximum, which uses no ground truth. Bottom: the mean velocity NEES, which does; 3 is right. The dots mark the density with the largest likelihood; differences below 10 are drawn at 10."><img src="figures/noise-found.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cons-found-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;32.8: Five EuRoC flights, the accelerometer’s white-noise density as a multiple of the data sheet’s. Top: the log-likelihood of the innovations below its maximum, which uses no ground truth. Bottom: the mean velocity NEES, which does; 3 is right. The dots mark the density with the largest likelihood; differences below 10 are drawn at 10.
+</figcaption>
+</figure>
+</div>
+<div id="tbl-cons-found" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cons-found-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;32.3: The MSCKF with the data sheet’s accelerometer density and with the one its innovations ask for. Velocity NEES after SE(3) alignment; the bands lie near 2 to 4.
+</figcaption>
+<div aria-describedby="tbl-cons-found-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>flight</th>
+<th>density found (times the sheet’s)</th>
+<th>NEES, sheet</th>
+<th>NEES, found</th>
+<th>ATE, sheet (mm)</th>
+<th>ATE, found (mm)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>V2_01</td>
+<td>14.7</td>
+<td>186</td>
+<td>1.3</td>
+<td>174</td>
+<td>47</td>
+</tr>
+<tr class="even">
+<td>V2_02</td>
+<td>17.4</td>
+<td>86</td>
+<td>2.4</td>
+<td>80</td>
+<td>55</td>
+</tr>
+<tr class="odd">
+<td>V1_01</td>
+<td>9.6</td>
+<td>58</td>
+<td>3.4</td>
+<td>42</td>
+<td>46</td>
+</tr>
+<tr class="even">
+<td>MH_01</td>
+<td>11.6</td>
+<td>71</td>
+<td>2.7</td>
+<td>105</td>
+<td>71</td>
+</tr>
+<tr class="odd">
+<td>MH_03</td>
+<td>14.2</td>
+<td>98</td>
+<td>4.4</td>
+<td>176</td>
+<td>99</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The likelihood never sees the ground truth, and it settles where the NEES is near 3 (<a href="#fig-cons-found" class="quarto-xref">Figure&nbsp;<span>32.8</span></a>). The five densities agree within a factor 1.8. They are not exact: V2_01 ends too cautious and MH_03 still overconfident. V1_01 pays for its honest covariance with a slightly larger error.</p>
+<p>Two checks of this experiment failed. In simulation with the sheet’s own noise, single flights missed the true density by more than a factor 2, mostly downwards, because at that size one pixel of image noise covers it. And V2_03, a flight the study had not used, was the test: with the mean of the five, 13.2, its NEES is 9.5 where I had allowed 6, and its ATE 1.7 m. With the sheet’s density it is 30 m. The noise is not what breaks that flight. For long stretches its right image is half as bright as the left, the tracker assumes that they are equal, and the filter flies on the IMU alone. A noise model repairs only what is noise (<code>docs/msckf-diagnosis.md</code>, steps 10 to 12).</p>
+<p>The legged robot of <a href="#sec-consistency-claim" class="quarto-xref"><span>Section 32.1</span></a> and this filter fail in opposite directions on the same quantity, a 3-dimensional velocity, by a factor of 2 to 3 one way and about 46 the other. Neither number generalises beyond its filter, its noise model and its data; both were detectable with the samples at hand, which is what <a href="#tbl-cons-mde" class="quarto-xref">Table&nbsp;<span>32.1</span></a> was computed to know before either was looked at.</p>
+</section>
 </section>
 <section id="sec-consistency-write" class="level2" data-number="32.9">
 <h2 data-number="32.9" class="anchored" data-anchor-id="sec-consistency-write"><span class="header-section-number">32.9</span> Write it yourself</h2>
@@ -1851,13 +1938,13 @@ a factor of 1.2 in the pose needs 154 runs</code></pre>
 <h2 data-number="32.12" class="anchored" data-anchor-id="lab"><span class="header-section-number">32.12</span> Lab</h2>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest tests/test_consistency.py      <span class="co"># hand example, closed-form chi2, dense inverse, Monte Carlo</span></span>
 <span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/validate.py <span class="at">--smoke</span></span>
-<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/validate.py      <span class="co"># about 7.6 min on 30 processes</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/validate.py      <span class="co"># about 6.8 min on 30 processes</span></span>
 <span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> chapters/32-consistency/exercise.py      <span class="co"># your functions, a few seconds</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The script needs KITTI 00’s poses and EuRoC V2_01 (<code>SLAM_KITTI</code>, <code>SLAM_EUROC</code> in <code>.env.local</code>) and GTSAM 4.2. It writes <code>data/msckf-nees-scale.json</code> for the figure in <a href="#sec-consistency-sim" class="quarto-xref"><span>Section 32.7</span></a>. Status: open failed checks: E2. The checks marked “post hoc” were written after a failure and record what its test found; they are not pre-registered. The answerability arithmetic of <a href="#tbl-cons-mde" class="quarto-xref">Table&nbsp;<span>32.1</span></a> is in the script’s header and was done before any of it was built.</p>
 <div id="tbl-cons-checks" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cons-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;32.3: The lab’s checks, all written before the first run except those marked post hoc.
+Table&nbsp;32.4: The lab’s checks, all written before the first run except those marked post hoc.
 </figcaption>
 <div aria-describedby="tbl-cons-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
