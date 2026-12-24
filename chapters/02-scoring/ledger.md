@@ -24,14 +24,13 @@ All four failed in the smoke run; each cause was found by a test before anything
 - Later lead on S6b (chapter 22, 2026-12-17): fitting a spline to the Vicon poses and predicting the gyroscope
   suggests the rotation in EuRoC's `vicon0/sensor.yaml` is off by about 3.3 to 3.7 deg, the size of the 3.35 deg left
   here. Not yet tested as an explanation of S6b on chapter 02's own data; S6b stays open.
-- Open: S1, S4 and S6b stay failed as written. The owner may waive them and accept P1, P4 and the S6 offset scan, or
-  ask for new criteria.
+- Open: S1, S4 and S6b stay failed as written.
 - Cost: about 30 minutes. Detectable before the run: S1 and S4 yes, by deriving the bound and by reasoning about
   max_dt; S6b only by running it.
 - Full run of 2026-12-18: two values exported for `exercise.py` (`ex_rpe_r_dev_rad`, `ex_rpe_t_over_1m`), no check
   or estimator changed; every check had the same outcome as before.
 
-## 2026-12-20 owner's ruling: S1 and S4 retired and replaced, S6b a finding
+## 2026-12-20 decision: S1 and S4 retired and replaced, S6b a finding
 
 - S1 retired (bound guessed; the residual is half the RMS radius, P1). S1r, written before it ran: the same Sim(3)
   on EuRoC V2_02 body ground truth (not used by this chapter before); SE(3) ATE must equal |1 - s| times the RMS

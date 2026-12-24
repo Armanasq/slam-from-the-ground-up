@@ -1,6 +1,6 @@
 """ch31 stand-in for the two torch_scatter functions DPVO calls (scatter_sum, scatter_softmax).
 
-torch_scatter is not installed and the owner's rule allows no installs, so this file supplies them from torch's own
+torch_scatter is not installed, so this file supplies them from torch's own
 index_add_ and scatter_reduce. Only the case DPVO uses is supported: a 1-D index along `dim`; anything else raises.
 Checked against a Python loop in chapters/31-learned-slam/validate.py (check S1); build and use: chapters/31-learned-slam/compat/README.txt.
 """

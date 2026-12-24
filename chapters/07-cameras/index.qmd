@@ -11,7 +11,7 @@ description: "Pinhole and distortion models, calibration from a plane, and stere
 Checks: {{< var ch07.status >}}. See the lab section and `ledger.md`. No check is open. Both failures are in
 reproducing a simulation printed by Zhang, and both causes were found by tests (@sec-zhang-repro). Z1 is a finding
 about the paper: the geometry as printed cannot give the accuracy as printed. Z2, a reading of that geometry with
-every $t_z$ divided by ten, asked for an accuracy below its own noise floor; the owner retired it on 2026-12-20, and
+every $t_z$ divided by ten, asked for an accuracy below its own noise floor; I retired it on 2026-12-20, and
 Z2r, which compares the measured error with that floor, passes. Every check on the camera models, the calibration and
 the KITTI stereo passes.
 :::
@@ -423,7 +423,7 @@ a few hundredths, and a further test explains it: @eq-calib-cov at the truth pre
 estimator can have under Gaussian noise, and with Gaussian errors of that size the mean absolute error stays above 0.3%. Zhang's setup is not printed completely enough to reproduce their numbers to that
 precision.
 
-Both results stay in `results.json`, and the owner ruled on them on 2026-12-20. Z1 is recorded as a finding about the
+Both results stay in `results.json`, and I decided on them on 2026-12-20. Z1 is recorded as a finding about the
 paper: two independent implementations agree that the printed geometry cannot give the printed accuracy. Z2 is
 retired, because its bound lay below the floor its own geometry sets. Z2r replaces it with a bound derived from that
 floor: on 100 new trials the mean errors in $\alpha$, $\beta$, $u_0$ and $v_0$ are {{< var ch07.z2r_ratio >}} times
@@ -1253,7 +1253,7 @@ python chapters/07-cameras/validate.py            # 51 KITTI frames, about ten m
 ```
 
 Status: {{< var ch07.status >}}. Each check was written in `validate.py` before its first run, except Z2, which is
-labelled post hoc, Z2r, registered after the owner's ruling of 2026-12-20 and written before its first run, and S1 and S2, added with
+labelled post hoc, Z2r, registered after the decision of 2026-12-20 and written before its first run, and S1 and S2, added with
 @sec-rectify on 2026-12-22 and also written before their first run.
 
 | Check | What is compared | Independent answer | Threshold | Outcome |

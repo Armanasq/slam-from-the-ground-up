@@ -35,8 +35,8 @@ Checks, written before the first run (2026-12-18):
   M1 two sessions (KITTI 00 split in half by frame), anchored and merged through Scan Context loops measured by ICP
      and solved with GNC-TLS: the merged keyframe trajectory is within 3.0 m RMS of ground truth, no alignment
   M2 every inter-session loop accepted at the threshold tuned on session A alone is a true revisit (4 m)
-Replacements (registered after the owner's ruling of 2026-12-20, written 2026-12-20 before their first run; P1, P2,
-V1, R1 and M2 were retired by the owner). Only KITTI 00 is on disk, so the held-out data are frames of KITTI 00 that
+Replacements (registered after the decision of 2026-12-20, written 2026-12-20 before their first run; P1, P2,
+V1, R1 and M2 were retired). Only KITTI 00 is on disk, so the held-out data are frames of KITTI 00 that
 no detector, verifier or relocaliser of this script has been run on, declared here:
   - the 2 Hz detector so far ran on frames 0, 5, 10, ... (phase 0). P1r, P2r and V1r run it on phases 1 to 4 (frames
     1, 6, 11, ..., 2, 7, 12, ..., and so on). They are 0.1 to 0.4 s from phase-0 frames, so they are new queries, not
@@ -50,7 +50,7 @@ no detector, verifier or relocaliser of this script has been run on, declared he
   views of one street taken metres apart (8.8 and 9.3 m in the smoke run, ledger.md), so D_F = min(max(6 m, reach),
   10 m), where reach is measured in this run: for 60 random frames i, the first later frame at least s metres away
   along the trajectory (s = 2, 4, ..., 30 m), verified with slamkit's verifier; reach is the largest s up to which
-  every bin is accepted in at least half the pairs. 10 m is the upper end of the owner's ruling ("false only beyond
+  every bin is accepted in at least half the pairs. 10 m is the upper end of the decision ("false only beyond
   6 to 10 m"); pairs on one street further apart than that are not counted as true
   P1r alpha calibrated on this vocabulary: alpha_cal is the 99th percentile of the normalised score eta of phase-0
      queries whose nearest earlier eligible frame is more than D_F away (a 1 % per-query false-candidate budget before
@@ -67,8 +67,7 @@ no detector, verifier or relocaliser of this script has been run on, declared he
      candidates whose acceptance lowers precision), an exact two-sided McNemar test of slamkit against rescored
      OpenCV gives p >= 0.05 (neither accepts false candidates more often). Controls, same test on the same pairs:
      slamkit against slamkit with another RANSAC seed (must pass) and slamkit against OpenCV's own Sampson count
-     (the V1 comparison; all 58 smoke disagreements went one way, so it must fail). Fix, 2026-12-21 (ledger.md; the
-     owner's direction of 2026-12-21, class A): the first run scored OpenCV's E untransposed. OpenCV's E satisfies
+     (the V1 comparison; all 58 smoke disagreements went one way, so it must fail). Fix, 2026-12-21 (ledger.md): the first run scored OpenCV's E untransposed. OpenCV's E satisfies
      u2^T E u1 = 0 and epipolar_distance(F, u1, u2) takes u1^T F u2 = 0, so V1r now scores E^T, after
      v1_cause.convention_test (a known R, t: slamkit's E and OpenCV's E^T equal [t]x R and score zero error, E
      untransposed fails). Criterion unchanged
@@ -435,7 +434,7 @@ R.check("V1 verification decisions against OpenCV", dec.mean() >= 0.95,
         f"{dec.sum()} of {len(dec)} candidates decided alike")
 
 
-# ================= P1r, P2r, V1r (registered after the owner's ruling of 2026-12-20; docstring) =================
+# ================= P1r, P2r, V1r (registered after the decision of 2026-12-20; docstring) =================
 def verify_r(prs):
     """Per pair: slamkit inliers (seed i, as verify), slamkit inliers (seed i + 10^6), OpenCV's Sampson inlier count,
     OpenCV's E rescored with slamkit's metric (both epipolar distances <= 1 px; V1r), and (V1rb, post hoc) the same.
@@ -524,7 +523,7 @@ n_acc, n_false = sum(wp[o][0] for o in range(1, 5)), sum(wp[o][1] for o in range
 R["p1r_acc"], R["p1r_false"] = n_acc, n_false
 R["p1r_dmax"] = f"{max(wp[o][4] for o in range(1, 5)):.1f}"
 R["p1r_c03_acc"], R["p1r_c03_false"] = sum(w[0] for w in wp03), sum(w[1] for w in wp03)
-R.check("P1r (registered after the owner's ruling of 2026-12-20) the calibrated working point accepts no false loop "
+R.check("P1r (registered after the decision of 2026-12-20) the calibrated working point accepts no false loop "
         "on held-out frames", n_acc > 0 and n_false == 0,
         f"alpha_cal {ALPHA_CAL:.2f} (99th percentile of eta on {nonrev.sum()} phase-0 non-revisit queries), phases "
         f"1 to 4: {n_false} of {n_acc} verified loops beyond D_F = {D_F:.0f} m (largest {R.values['p1r_dmax']} m); "
@@ -536,7 +535,7 @@ pb = (h0_ + h1_) / max(n0_ + n1_, 1)
 se = np.sqrt(pb * (1 - pb) * (1 / max(n0_, 1) + 1 / max(n1_, 1)))
 R["p2r_r0"], R["p2r_r1"], R["p2r_n0"], R["p2r_n1"], R["p2r_bound"] = (f"{r0_:.3f}", f"{r1_:.3f}", n0_, n1_,
                                                                        f"{1.96 * se:.3f}")
-R.check("P2r (registered after the owner's ruling of 2026-12-20) the calibrated working point's recall transfers to "
+R.check("P2r (registered after the decision of 2026-12-20) the calibrated working point's recall transfers to "
         "held-out frames", n0_ > 0 and n1_ > 0 and abs(r1_ - r0_) <= 1.96 * se,
         f"recall {r1_:.3f} of {n1_} (phases 1 to 4) against {r0_:.3f} of {n0_} (phase 0), difference "
         f"{abs(r1_ - r0_):.3f}, bound {1.96 * se:.3f}")
@@ -563,7 +562,7 @@ R["v1r_samp_b"], R["v1r_samp_c"], R["v1r_samp_p"] = v1r_samp[0], v1r_samp[1], f"
 R["v1r_prec_sk"], R["v1r_prec_cv"], R["v1r_prec_samp"] = f"{prec_(0):.3f}", f"{prec_(3):.3f}", f"{prec_(2):.3f}"
 R.data("v1r_pairs", [[*k, round(gt_dist(*k), 2), *v] for k, v in GVR.items() if k[0] % 5 != 0])  # for v1_cause.py
 R["v1r_agree"] = f"{100 * np.mean([(v[0] >= 12) == (v[3] >= 12) for v in hold_all]):.1f}"
-R.check("V1r (registered after the owner's ruling of 2026-12-20) verification against OpenCV's E under slamkit's metric, "
+R.check("V1r (registered after the decision of 2026-12-20) verification against OpenCV's E under slamkit's metric, "
         "judged on false candidates", v1r[2] >= 0.05,
         f"{len(hold)} held-out candidates beyond D_F: slamkit-only accepts {v1r[0]}, OpenCV-only {v1r[1]}, McNemar p "
         f"{v1r[2]:.2g}; controls: another seed {v1r_seed[0]}/{v1r_seed[1]} p {v1r_seed[2]:.2g}, OpenCV's Sampson "
@@ -751,7 +750,7 @@ R.check("R2 PnP refinement against OpenCV", r2a[:, 0].max() <= 0.01 and r2a[:, 1
         f"largest difference {r2a[:, 0].max():.1e} m, {r2a[:, 1].max():.1e} deg over {len(r2)} solves")
 log(f"relocalisation: {len(good_near)}/{len(near)} near, {R.values['rl_ok_all']}/{len(reloc)} at all")
 
-# ---- R1r (registered after the owner's ruling of 2026-12-20; docstring)
+# ---- R1r (registered after the decision of 2026-12-20; docstring)
 from scipy.spatial import cKDTree
 K0S = [k for k in (400, 800, 1400, 1800, 2200, 2600, 3000, 3400, 3800, 4200) if k + LOST <= N]
 rl_r = [r for k in K0S for r in reloc_loss(k)[0]]
@@ -805,7 +804,7 @@ R["r1r_05"] = sum(r["ok"] and r["et"] <= 0.5 and r["er"] <= 1.0 for r in near_r)
 bts = [r["bt"] for r in near_r if r["ok"]]
 R["r1r_bt_med"] = f"{np.median(bts):.2f}" if bts else "n/a"
 R["r1r_bt_max"] = f"{max(bts):.1f}" if bts else "n/a"
-R.check("R1r (registered after the owner's ruling of 2026-12-20) relocalisation within the map's depth floor, ten losses",
+R.check("R1r (registered after the decision of 2026-12-20) relocalisation within the map's depth floor, ten losses",
         len(near_r) >= 30 and len(good_r) >= 0.9 * len(near_r),
         f"{len(good_r)} of {len(near_r)} near lost frames within their bound ({R.values['r1r_ok_near']} relocalised; "
         f"bound median {R.values['r1r_bt_med']} m, sigma_d {SIG_D:.2f} px on {len(res_d)} points); "
@@ -874,7 +873,7 @@ ctrl_m2 = all(l["d"] <= D_M2 for l in inter)
 R["m2r_n"], R["m2r_dmax"] = len(inter5), f"{max(inter5, default=0):.1f}"
 R["m2r_n4"] = int(sum(d <= RAD for d in inter5))
 R["m2r_ctrl"] = "passes" if ctrl_m2 else "fails"
-R.check("M2r (registered after the owner's ruling of 2026-12-20) inter-session loops on keyframes 5, 15, ... lie within 6 m",
+R.check("M2r (registered after the decision of 2026-12-20) inter-session loops on keyframes 5, 15, ... lie within 6 m",
         len(inter5) > 0 and max(inter5) <= D_M2,
         f"{sum(d <= D_M2 for d in inter5)} of {len(inter5)} within {D_M2:.0f} m (largest {max(inter5, default=0):.1f} m, "
         f"{R.values['m2r_n4']} within 4 m); control on M2's keyframes {R.values['m2r_ctrl']}")

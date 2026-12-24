@@ -11,7 +11,7 @@ description: "ICP and its variants, the basin of convergence, and a bias found i
 Status of this chapter's lab: {{< var ch24.status >}}. R1 stays open: NDT's minimum sits {{< var ch24.r1_ndt_cm >}} cm
 from a known transform, and a test located the cause in the score's own weights (@sec-registration-disagree). R6
 compared full ICP with a prediction that holds only for the Gauss-Newton step with fixed associations; on 20 December
-2026 the owner retired it, and R6r, registered after that ruling, tests the prediction where it applies, on three
+2026 I retired it, and R6r, registered after that ruling, tests the prediction where it applies, on three
 pairs and noise seeds no earlier run used. Its ratios were {{< var ch24.r6r_ratios >}}, within the sampling bound of
 1 ± {{< var ch24.r6r_tol >}} (@sec-degeneracy).
 :::
@@ -473,7 +473,7 @@ out and is too small, here by the factor R6 measured along the weakest direction
 verdict on formulas that linearise the ICP cost at the converged pose: far too optimistic for sensor fusion on real
 scans, and they add the spread caused by the initial guess, which no Hessian contains
 [@brossard2020icpcov, pdf pp. 2, 6]. R6 asked the formula about ICP
-as a whole and was retired by the owner on 20 December 2026. Its replacement R6r asks it about what it describes: on
+as a whole and was retired on 20 December 2026. Its replacement R6r asks it about what it describes: on
 three pairs that no earlier run used ((2005, 2006), (3005, 3006), (4005, 4006)), with 300 noise draws each and the
 associations held fixed, the spread along the weakest direction is {{< var ch24.r6r_ratios >}} times
 $\sigma/\sqrt{\lambda_{\min}}$. The bound, 1 ± {{< var ch24.r6r_tol >}}, is three standard errors of a standard
@@ -1091,8 +1091,8 @@ The full run takes about ten minutes with eight processes. Checks: {{< var ch24.
 | R3 | point-to-plane, gap 1 | KITTI ground truth | median 0.10 m, 0.2° | pass |
 | R4 | point-to-point, point-to-plane, GICP | Open3D 0.19, same clouds and start | median 0.01 m, 0.05° | pass |
 | R5 | corridor | hand answer: no axial information | axial > 0.5 m, across < 0.02 m | pass |
-| R6 | Monte Carlo spread at the weakest frame | @eq-crlb | ratio 0.67 to 1.5 | fail: {{< var ch24.crlb_ratio >}}; retired by the owner, replaced by R6r |
-| R6r | fixed-association spread, three held-out pairs (registered after the owner's ruling of 2026-12-20) | @eq-crlb | ratio 1 ± 3/√598 | pass: {{< var ch24.r6r_ratios >}} |
+| R6 | Monte Carlo spread at the weakest frame | @eq-crlb | ratio 0.67 to 1.5 | fail: {{< var ch24.crlb_ratio >}}; retired, replaced by R6r |
+| R6r | fixed-association spread, three held-out pairs (registered after the decision of 2026-12-20) | @eq-crlb | ratio 1 ± 3/√598 | pass: {{< var ch24.r6r_ratios >}} |
 | R7 | skew test after one injected sweep | the injected sweep | $\alpha^*$ moves by 1 ± 0.3 | pass |
 
 The checks P1, P6 and P6b in `results.json` are labelled post hoc: they were written after R1 and R6 failed and

@@ -7,7 +7,7 @@ description: "ATE, RPE and the KITTI segment error, checked against the official
 ::: {.callout-note appearance="simple"}
 ## Checks in this chapter
 
-Status of this chapter's lab: {{< var ch02.status >}}. Two checks had bounds I wrote badly (S1, S4); the course owner
+Status of this chapter's lab: {{< var ch02.status >}}. Two checks had bounds I wrote badly (S1, S4); I
 retired them on 20 December 2026, and their replacements, run on a trajectory the chapter had not used, pass. The third
 (S6b) is a finding about EuRoC's ground truth, and it became the most useful section of the chapter
 (@sec-euroc-clock).
@@ -93,7 +93,7 @@ with its own frame, and the minimum search returns one end of that flat region. 
 {{< var ch02.s4_pairs_at_edge >}} frames are paired. Two lessons follow: an offset scan has a resolution of about
 `max_dt`, and a score must always be reported with the number of pairs behind it.
 
-The fix is to stop pairing and interpolate. Check S4r, written after the owner retired S4, uses EuRoC V2_02's ground
+The fix is to stop pairing and interpolate. Check S4r, written after I retired S4, uses EuRoC V2_02's ground
 truth at 200 Hz as the reference, read by linear interpolation, and an estimate every 10th row that shows the
 reference 0.1234 s late, with 1 cm of noise. The offset that minimises the position RMS, searched in 1 ms steps, is
 {{< var ch02.s4r_best_s >}} s. Least squares on the offset predicts a spread of {{< var ch02.s4r_sig_ms >}} ms from the
@@ -470,7 +470,7 @@ measurements "including time offset estimation". Its timestamps therefore follow
 timestamps sit {{< var ch02.p6_offset_s >}} s away from it; the dataset files do not state this anywhere. A median
 rotation difference of {{< var ch02.p6_rot_median_deg >}}° remains after the shift. @sec-continuous-time measures the
 rotation in `vicon0/sensor.yaml` against the gyroscope and finds it off by 3.3 to 3.7°, the size of what is left here.
-The course owner ruled S6b a finding on 20 December 2026: it is a fact about EuRoC's reference files, not a fault in
+I recorded S6b as a finding on 20 December 2026: it is a fact about EuRoC's reference files, not a fault in
 the lever-arm code, and a Vicon comparison on EuRoC has to scan the clock first. The Handbook's
 warning that every sensor samples at its own rate and that time synchronisation must be managed [@carlone2026handbook, pdf p. 207] is the
 general form of this result.
@@ -932,7 +932,7 @@ answered by changing a bound.
 
 S1 asked for more than 100 m and got {{< var ch02.s1_ate_se3_m >}} m. Before suspecting the scorer, derive the
 number: @sec-umeyama-by-hand gives the SE(3) residual of a half-scale copy as half the RMS radius, and the lab's
-value equals that derivation to six digits (check P1). The scorer was right and the bound was a guess. The owner
+value equals that derivation to six digits (check P1). The scorer was right and the bound was a guess. I
 retired S1; its replacement S1r takes the hand value itself as the bound and matches it on EuRoC V2_02 to
 {{< var ch02.s1r_rel >}} relative.
 

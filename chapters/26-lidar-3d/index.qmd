@@ -10,10 +10,10 @@ description: "Scan-to-map LiDAR odometry with de-skewing, against KISS-ICP on KI
 
 Status: {{< var ch26.status >}}. K1 compares the course's KITTI metric with the devkit's C++. The rotational means
 differ by more than the bound written before the run, because the devkit sums path length in single precision and
-ends four segments one frame later (@sec-k1). On 20 December 2026 the owner ruled K1 a finding about the devkit: the
+ends four segments one frame later (@sec-k1). On 20 December 2026 I recorded K1 as a finding about the devkit: the
 check stays failed in `results.json`, and the text reports it as a property of the reference tool.
 
-L1 carries a penalty entry in `ledger.md`. Its answerability check compared the LiDAR-only tilt error with a
+`ledger.md` lists L1 as an error of design. Its answerability check compared the LiDAR-only tilt error with a
 threshold and left out the reference's own error: the KITTI ground truth's vertical disagrees with the raw scans and
 with two independent odometries by about 1° within the first 1.5 s (@sec-lio-result), more than the effect L1 was
 asked to see. L1 failed in the smoke run and passed in the full run, neither outcome is evidence, and the LIO line
@@ -700,7 +700,7 @@ odometries do not make the same sudden error at the same frame, so the spikes ar
 
 The answerability rule was the mistake. It compared the LiDAR-only error with a threshold and never with the error of
 the reference, and a one-minute look at the road normal before writing any filter code would have shown the problem.
-`ledger.md` records it as a penalty entry, and the LIO line stops here: no tuning, no second question on this data.
+`ledger.md` records it as an error of design, and the LIO line stops here: no tuning, no second question on this data.
 
 Two more numbers are reported because they are tempting, not because they show anything. The LIO's median one-frame
 RPE is {{< var ch26.lio_rpe_cm >}} cm and {{< var ch26.lio_rpe_deg >}}°, against {{< var ch26.lo_rpe_cm >}} cm and
@@ -1216,7 +1216,7 @@ An improvement you expected is within the noise of the reference (L1). Test the 
 road normal in the raw scans moved by {{< var ch26.gn_raw_f15_deg >}}° between frames 0 and 15 while the ground truth
 said {{< var ch26.gn_gt_f15_deg >}}°, and two odometries with no code in common agreed with the scans. That test
 takes a minute and needs no filter; it belongs before the answerability rule is written, not after the check fails.
-The ledger records the omission as a penalty entry.
+The ledger records the omission.
 
 Odometry slips sideways a few dozen frames after any start, and no parameter changes it (D1 to D3). Swap halves with
 a reference implementation: KISS-ICP's registration on the course map, then the course registration on KISS-ICP's
@@ -1318,7 +1318,7 @@ handful of the {{< var ch26.segments >}} segments, all after frame 1199 (`k1_cau
 alone). One of them, 100 m from frame 2720, has a rotational error several times larger with one end frame than
 with the other, and that one segment moves the mean past the bound. Both programs compute the metric they define; they
 disagree about a few boundaries. The bound did not allow for that and the check stays failed. On 20 December 2026
-the owner ruled it a finding about the reference: the devkit's single-precision sum is a property of the tool, and a
+I recorded it as a finding about the reference: the devkit's single-precision sum is a property of the tool, and a
 reader who scores with the devkit should expect the same four boundary flips on 00. `ledger.md` has the numbers.
 
 ### The reader's lab

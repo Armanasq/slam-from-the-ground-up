@@ -11,8 +11,8 @@ sample (2.5 ms) gives -0.09 ms; with the ground-truth orientations in place of t
 over the interval that follows it. If a sample is the rate at its own stamp, the hold delays the integrated rotation by
 half a sample, and the estimator puts that 2.5 ms into t_d. The rotation estimate does not move (0.2617 deg either
 way). The integration scheme was kept, because it is the one slamkit.imu and slamkit.preint use and the simulations
-are built on; the shifted solve is recorded as the post hoc value c1_mid_td_ms. Status: cause found, open (owner
-decides whether the library's convention or the check's expectation is the one to change).
+are built on; the shifted solve is recorded as the post hoc value c1_mid_td_ms. Status: cause found, open (it is
+undecided whether the library's convention or the check's expectation is the one to change).
 
 M2. A 10 ms offset raised the window's ATE from 26.2 to 45.0 mm, against a predicted change below the 9.3 mm floor.
 The prediction assumed the estimate would only lag by v t_d. Tests: (a) scored at the instants the images were taken,
@@ -94,7 +94,7 @@ Outcome on the original criteria (smoke, then full run, thresholds unchanged):
 - V1 now fails, see below. C2, C3, F1, M1, O1-O3, S1, H1, J1, J2 keep their outcomes. V2 passes at its bound (0.500 deg),
   and M2 still fails (62.3 mm against 42.4 mm); the window does not use gyro_delta.
 
-Status: C1 and S2 pass after the fix; closing them is the owner's decision.
+Status: C1 and S2 pass after the fix.
 
 ## V1 fails after the C1 fix (2026-12-20): open
 
@@ -139,7 +139,7 @@ V1 cause test (`v1_cause.py`, Vicon V2_01, the stamps validate.py uses; numbers 
 Finding: the cost has two local minima about 2.3 ms apart in every variant; the lower is at 211.3 ms, and the coarse
 grid's start (210 ms) lies in its basin. The solver reaches the global minimum: not a solver defect, calib.py not
 changed, the bound not touched. V1 stays FAIL (0.2116 s). Chapter 22's 0.2140 s and the point-sample 0.2138 s sit at
-the second minimum. Untested hypothesis for the owner: the Vicon stamps' median phase on the 5 ms IMU grid is
+the second minimum. Untested hypothesis: the Vicon stamps' median phase on the 5 ms IMU grid is
 4.16 ms, so the interval ends cross the hold's cell edges together near t_d = 213.34 ms; with a piecewise-constant
 rate, that synchronised kink can make the second dip. A test would redo the profile with a rate model that is not
 piecewise constant (linear between samples).

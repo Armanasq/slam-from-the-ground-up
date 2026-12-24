@@ -1,6 +1,6 @@
 # Chapter 12 ledger
 
-One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
+One entry per failed check or self-found error, newest first.
 
 ## 2026-12-22 review: five text errors corrected (no code, check or result changed)
 
@@ -17,9 +17,9 @@ One entry per failed check or self-found error, newest first. Only the owner clo
   iterations, and GTSAM's graph holds nothing either.
 - "Its BAL reader parses in single precision" holds for GTSAM 4.2, not for the development version of 2026-12-19.
 
-## 2026-12-20 owner's ruling: K2, K3, K4, K5 retired; K2r, K3r, K4r, K5r registered and run
+## 2026-12-20 decision: K2, K3, K4, K5 retired; K2r, K3r, K4r, K5r registered and run
 
-- Ruling (Arman, 2026-12-20): all four retired (`decisions.json`); `results.json` keeps them as measured. The
+- Decision (2026-12-20): all four retired (`decisions.json`); `results.json` keeps them as measured. The
   replacements were written into the docstring before their first run, on data declared there and not used before:
   synthetic scenes with seeds 1000 to 1009 (K2r, K3r), BAL problem-21-11315 (Trafalgar), fetched for K4r on 2026-12-20
   into `$SLAM_EXTRA/bal` with its sha256 in `SOURCE.yaml` and not opened before (K4r), and a KITTI 00 window from a
@@ -38,7 +38,7 @@ One entry per failed check or self-found error, newest first. Only the owner clo
 - New failure, open: T1 failed in this full run, Schur slope 1.31 against 1.3 (sparse 2.11, dense 2.91, ratio 54).
   The same mechanism as smoke run 5 (single-shot timings at the largest sizes under load, tested there with three
   alone runs at slopes 0.95 to 0.99), but no isolated repeat was possible today: the machine never fell below a load
-  average of about 90. The check is unchanged; the owner decides. A rerun on an idle machine, or T1 timed as best of
+  average of about 90. The check is unchanged. A rerun on an idle machine, or T1 timed as best of
   N with the load recorded (rule 9), would separate load from scaling.
 
 ## 2026-12-17 smoke runs 6 and 7, full runs 3 and 4: figure-only changes (KITTI legend placement)

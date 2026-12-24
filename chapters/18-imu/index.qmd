@@ -10,9 +10,9 @@ description: "Accelerometer and gyroscope models, noise from the Allan deviation
 
 Checks: {{< var ch18.status >}}. See the lab section and `ledger.md`. B1 assumed that a quadrotor standing on the
 ground does not turn, and the ground truth shows that it does (@sec-imu-bias). S1 used a rotation tolerance that was
-guessed rather than derived from GTSAM's discretisation (@sec-imu-strapdown). The course owner retired S1 on
+guessed rather than derived from GTSAM's discretisation (@sec-imu-strapdown). I retired S1 on
 20 December 2026; after the IMU hold was fixed later that day S1 passed again, so the ruling lapsed. Its replacement S1r, which tests the order of that discretisation on segments not used before,
-passes. The owner retired B1 and asked for a replacement on windows that the ground truth shows to be still. The V2
+passes. I retired B1 for a replacement on windows that the ground truth shows to be still. The V2
 flights hold none that B1 had not already used, so the replacement B1r runs on two flights in the other Vicon room,
 V1_01 and V1_03, on windows chosen still from the Vicon alone. It passes.
 :::
@@ -397,7 +397,7 @@ its tangent space, adding $J_r^{-1}(\theta)\,\omega\Delta t$ to a rotation vecto
 $\theta$, while @eq-strapdown multiplies exponentials. Halving $\Delta t$ halves the gap (ratio {{< var ch18.ps1_ratio >}},
 post hoc check PS1), so the gap is first order in $\Delta t$, and slamkit's rotation equals scipy's product of the
 same constant-rate rotations to {{< var ch18.ps1_scipy_rad >}} rad. The bound was a guess; reading GTSAM's source
-before the run would have given the right one. The check that replaced S1 after the owner's ruling, S1r, asks the
+before the run would have given the right one. The check that replaced S1 after the decision, S1r, asks the
 question that source answers. On {{< var ch18.s1r_n >}} segments that start 2.5 s after S1's, it splits every sample
 into two and then four equal sub-steps with the same rate. A first-order gap $e(h) = c\,h + d\,h^2$ gives
 $e(h)/e(h/2) = 2 + (d/c)\,h$, and the second-order term is smaller than the first by about the rotation of one sample,
@@ -553,7 +553,7 @@ python chapters/18-imu/validate.py              # V2_01, V2_02, V2_03
 ```
 
 Checks: {{< var ch18.status >}}. Every threshold below was written in `validate.py` before the first run, except PS1,
-and S1r, written on 20 December 2026 after the owner retired S1 and before S1r's first run.
+and S1r, written on 20 December 2026 after I retired S1 and before S1r's first run.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|

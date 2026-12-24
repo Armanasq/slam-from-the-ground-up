@@ -44,7 +44,7 @@ Post hoc, written 2026-12-17 after M1 and O1 failed in the smoke run (ledger.md)
   PM1 the first scenario-T graph with the orientation of pose 0 pinned (rotation sigma 1e-8 rad, position free):
       marginals at M1's two nodes and at the gap middle within M1's 2 % of the closed forms
   PM2 (written after PM1 failed in the smoke run) as PM1, with the relative rotation sigma 1e-7 rad instead of 1e-5
-Replacement registered after the owner's ruling of 2026-12-20 (written that day before its first run; M1 retired by that
+Replacement registered after the decision of 2026-12-20 (written that day before its first run; M1 retired by that
 ruling and kept in results.json as measured):
   M1r (T) the graph built with the closed form's assumptions, the comparison rule 3 asks for: the orientation of pose 0
       pinned (1e-8 rad, position free) and the relative rotation sigma 1e-7 rad, so that the absolute orientation is
@@ -297,7 +297,7 @@ R["m1_ratio_fix"], R["m1_ratio_gap"] = f"{m1_ratio[0]:.3f}", f"{m1_gap / pm1_pre
 R["m1_rot0_mrad"] = f"{1e3 * m1_rot0.max():.1f}"
 R["m1_rot0_deg"] = f"{np.degrees(m1_rot0.max()):.2f}"
 
-# ---- M1r (registered after the owner's ruling of 2026-12-20; docstring): the graph given the closed form's
+# ---- M1r (registered after the decision of 2026-12-20; docstring): the graph given the closed form's
 # assumptions (orientation of pose 0 pinned, relative rotation sigma 1e-7 rad), held-out nodes and noise draw ----
 st_ = np.flatnonzero(steady)
 q_nodes = [int(np.round((st_[0] + f_ * (st_[-1] - st_[0])) / EVERY) * EVERY) for f_ in (0.25, 0.75)]
@@ -315,7 +315,7 @@ for k in m1r_nodes:
     want = rw["at_fix"] if k % EVERY == 0 else (rw["Pp"] + 5 * qc) / 2
     D_ = min(k, n - 1 - k, abs(k - (F1 - 1)), abs(k - F0))
     m1r.append((k, got / want, np.exp(-D_ / L_sm)))
-R.check("M1r (registered after the owner's ruling of 2026-12-20) (T) with the closed form's assumptions, GTSAM "
+R.check("M1r (registered after the decision of 2026-12-20) (T) with the closed form's assumptions, GTSAM "
         "marginals equal it", all(abs(r_ - 1) <= b_ for _, r_, b_ in m1r),
         "; ".join(f"node {k}: ratio {r_:.5f}, bound 1 +- {b_:.4f}" for k, r_, b_ in m1r) + f" (noise seed {M1R_SEED})")
 R["m1r_dev_max_pct"] = f"{100 * max(abs(r_ - 1) for _, r_, _ in m1r):.3f}"

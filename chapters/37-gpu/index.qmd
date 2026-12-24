@@ -41,7 +41,7 @@ $$ {#eq-gpu-amdahl}
 
 With $p = 0.33$ and $s = 10$ it is $1 / (0.67 + 0.033) = 1.42$, before a single byte is copied. This was learnt the slow way.
 The first GPU version of this matcher moved the search alone. It was correct, it was faster than the compiled search, and the
-match as a whole became only 1.1 to 1.2 times faster (`docs/plan/2026-12-24-native-kernels.md`).
+match as a whole became only 1.1 to 1.2 times faster (`docs/native-kernels.md`).
 
 The version that `slamkit` has now moves the whole match: the points go over once, and the card builds the lookup table, turns
 the scan to every angle, searches, and sends one pose back. That takes {{< var ch37.job_gpu_ms >}} ms, a factor of
@@ -107,7 +107,7 @@ Plot.plot({
 
 So the order of work is: profile the job, write $1/(1-p)$ on paper, and stop there if it is not worth a second language. For
 the front end of chapter 16 it was not. A compiled matcher was 7 to 8 times faster than the NumPy one and the system gained
-7 % (`docs/plan/2026-12-24-native-kernels.md`), because the matching was already a small part of a frame. The kernel was thrown away.
+7 % (`docs/native-kernels.md`), because the matching was already a small part of a frame. The kernel was thrown away.
 
 ## Many slow threads {#sec-gpu-threads}
 

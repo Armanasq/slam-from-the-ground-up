@@ -80,7 +80,7 @@ Changes after the first smoke run (2026-12-17), none to a check or threshold; le
 - Post hoc: M2b (M2 over 400 draws); P1b; dev0, the distance from the same method's answer without false loop
   closures, from the same start.
 
-Replacement registered after the owner's ruling of 2026-12-20 (written that day before its first run). P1 is retired:
+Replacement registered after the decision of 2026-12-20 (written that day before its first run). P1 is retired:
 its reference X* is not SC's answer even without false closures (ledger.md). P2 is recorded as a finding about intel
 (its loop information is about 90 times underconfident); P1b and P3 stay open.
   P1r SC on M3500 (the same 1500-pose cut), random false closures at 1, 5, 10, 20 and 30 %, held-out draws seeds 3, 4
@@ -336,7 +336,7 @@ for nm in ("manhattan", "intel", "kitti"):
         jobs.append((nm, "random", 0.0, 0, st, METHODS + [RESTART]))
         for pol in POLICIES:
             jobs.append((nm, pol, 0.1, 0, st, METHODS + [RESTART]))
-for r in RATIOS:                                          # P1r (registered after the owner's ruling of 2026-12-20)
+for r in RATIOS:                                          # P1r (registered after the decision of 2026-12-20)
     if r <= 0.3:
         jobs += [("manhattan", "random", r, s, "dr", ["SC"]) for s in P1R_SEEDS]
 jobs.sort(key=lambda j: (NAMES[::-1].index(j[0]), -j[2]))    # slowest first: M3500, then intel, high ratios first
@@ -420,7 +420,7 @@ R.check("P1b (post hoc) switchable constraints on M3500 stay at their own answer
         all(v <= OK_DEV for *_, v in p1b),
         f"largest distance {max(v for *_, v in p1b):.2g}; above 0.1: {[(r, s) for r, s, v in p1b if v > OK_DEV]}")
 R["p1b_max"] = f"{max(x[-1] for x in p1b):.2g}"
-# P1r (registered after the owner's ruling of 2026-12-20): the reference is SC's own clean answer, and the floor is how
+# P1r (registered after the decision of 2026-12-20): the reference is SC's own clean answer, and the floor is how
 # far that answer moves with the start alone (dead reckoning against X*, the same clean graph)
 c_dr, c_op = RES[("manhattan", "random", 0.0, 0, "dr")], RES[("manhattan", "random", 0.0, 0, "opt")]
 p1r_dfloor = float(np.sqrt(np.mean(np.sum((c_dr["P"]["SC"].astype(float) - c_op["P"]["SC"]) ** 2, 1))))
@@ -429,7 +429,7 @@ p1r_tfloor = abs(p1r_tr0 - c_op["res"]["SC"]["true_rej"])
 p1r = [(r, s, get("manhattan", "random", r, s, "dr", "SC", "rec"), get("manhattan", "random", r, s, "dr", "SC", "dev0"),
         get("manhattan", "random", r, s, "dr", "SC", "true_rej")) for r in RATIOS if r <= 0.3 for s in P1R_SEEDS]
 p1r_bad = [(r, s) for r, s, rec, d0, tr in p1r if not (rec == 1 and d0 <= p1r_dfloor and abs(tr - p1r_tr0) <= p1r_tfloor)]
-R.check("P1r (registered after the owner's ruling of 2026-12-20) switchable constraints on M3500 against their own "
+R.check("P1r (registered after the decision of 2026-12-20) switchable constraints on M3500 against their own "
         "clean answer: every false closure rejected, within the start's spread", not p1r_bad,
         f"seeds {P1R_SEEDS}, ratios 1 to 30 %: recall {min(x[2] for x in p1r):.3f} to {max(x[2] for x in p1r):.3f}; "
         f"distance from the clean answer up to {max(x[3] for x in p1r):.2g} (floor {p1r_dfloor:.2g}); true closures "

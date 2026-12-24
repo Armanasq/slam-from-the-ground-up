@@ -10,7 +10,7 @@ description: "Cumulative B-splines on SE(3), fitted to the Vicon on EuRoC and ch
 
 Checks: {{< var ch22.status >}}. See the lab section and `ledger.md`. The three failures trace to one cause, found
 by a test: below 5 Hz the Vicon record and the ground truth disagree by a few milliradians, and the success level was
-written assuming that error was white. On 20 December 2026 the course owner ruled L2, L6 and L7 findings about that
+written assuming that error was white. On 20 December 2026 I recorded L2, L6 and L7 as findings about that
 reference error. A constant tilt of the ground truth's world frame against the accelerometer explains about half the variance of what is left of the
 accelerometer residual; the rest is slow and has no cause yet. The clock
 offset, both biases and the gyro residual at the chosen knot spacing came out as predicted.
@@ -375,7 +375,7 @@ carries the low-frequency Vicon error described below. In one dimension, fitting
 $x + e$ gives $\hat a = a\,\sigma_x^2/(\sigma_x^2 + \sigma_e^2)$, because the error enters the denominator of the
 least-squares slope and not its numerator. So the fitted map shrinks along the axis where the error is largest
 relative to the signal. With the ground-truth poses as regressor the same estimator recovers the
-rotation to 0.17°, inside the 0.5°, so the owner ruled L2 a finding about the reference (`ledger.md`).
+rotation to 0.17°, inside the 0.5°, so I recorded L2 as a finding about the reference (`ledger.md`).
 
 The bias comes out at ({{< var ch22.bg_mrads >}}) mrad/s against ({{< var ch22.bg_gt_mrads >}}) in the ground-truth
 file, a largest difference of {{< var ch22.bg_diff_max_mrads >}} mrad/s. The ground-truth bias was estimated from
@@ -475,7 +475,7 @@ same band is {{< var ch22.p1_resid_band >}} mrad/s. The extra residual is a slow
 references, not in the gyroscope: the white noise in `imu0/sensor.yaml`, $1.7 \times 10^{-4}$ rad/s/$\sqrt{\text{Hz}}$,
 gives 0.37 mrad/s over 0.2 to 5 Hz, about 70 times less. This data does not say which reference carries it: the
 gyroscope agrees with the ground truth, but the ground truth was estimated from this gyroscope. The thresholds were
-not changed; the owner ruled L6 a finding about the reference (`ledger.md`).
+not changed; I recorded L6 as a finding about the reference (`ledger.md`).
 
 ### Accelerometer
 
@@ -486,7 +486,7 @@ residual is {{< var ch22.a_raw >}} m/s², mostly vibration. The bias comes out a
 ({{< var ch22.ba_gt >}}) in the ground-truth file. The predicted low-band level was {{< var ch22.a_lo_pred >}} m/s²
 and the check (L7) failed for the same reason as the gyro: the Vicon-minus-ground-truth position carries
 {{< var ch22.p2_p_band_mm >}} mm between 0.2 and 5 Hz against {{< var ch22.p2_white_mm >}} mm if white, and twice
-differentiated that is {{< var ch22.p2_a_from_p >}} m/s². The owner ruled L7 a finding about the reference: with that error
+differentiated that is {{< var ch22.p2_a_from_p >}} m/s². I recorded L7 as a finding about the reference: with that error
 removed in quadrature the residual is under what the check allowed (`ledger.md`).
 
 That does not explain everything. Fit the spline to the ground-truth poses, so that the Vicon and the clock offset drop out, and

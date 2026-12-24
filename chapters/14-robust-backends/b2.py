@@ -1,4 +1,4 @@
-"""Experiment B2 (docs/plan/proposals/14-B2.md, registered 2026-12-23): how much of PCM's result on KITTI 00 depends on
+"""Experiment B2 (registered 2026-12-23): how much of PCM's result on KITTI 00 depends on
 being given the odometry covariance that generated the noise?
 
 Runs. KITTI 00, seeds 10 to 29. A seed draws the graph's own noise (opt.kitti_pose_graph) and its false closures (make), so

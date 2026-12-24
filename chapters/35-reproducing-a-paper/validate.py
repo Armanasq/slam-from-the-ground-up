@@ -33,8 +33,7 @@ Criteria, written 2026-12-17 before the first ORB-SLAM3 run (smoke or full):
   G2 (written 2026-12-17 before the stereo runs were scored): the left-camera ground truth T_RB T_BC used for the st
      runs matches the authors' evaluation/Ground_truth/EuRoC_left_cam/V20x_GT.txt at shared timestamps, positions
      within 1 mm and rotations within 0.1 deg
-Registered 2026-12-20 after the owner's ruling of 2026-12-20, before any of their runs existed (registered after the
-owner's ruling of 2026-12-20). New runs, made for these checks only, one at a time (run_orbslam3.py --jobs 1 --root
+Registered after the decision of 2026-12-20, before any of their runs existed. New runs, made for these checks only, one at a time (run_orbslam3.py --jobs 1 --root
 ch35_serial --quiet 4), each started when the 1-minute load average is below 4 (32 hardware threads; one ORB-SLAM3 run
 keeps about 3 busy), with the load before and after written to its meta.json; the images are read once before the
 first run of a sequence so that the external drive's first read is not inside a run. The binaries are the ones the
@@ -284,7 +283,7 @@ R.check("P-YAW (post hoc) the frame file is in the first body frame, not a gravi
         ", ".join(f"{SHORT[s]}: alignment tilt {a:.1f} deg, body tilt {b:.1f} deg, first pose identity to {e:.0e}"
                   for s, (a, b, e) in tilts.items()))
 
-# ---- registered after the owner's ruling of 2026-12-20: P-YAWr, R-si_v203r, R-st_v202r, R-mi_v201r ----
+# ---- registered after the decision of 2026-12-20: P-YAWr, R-si_v203r, R-st_v202r, R-mi_v201r ----
 SERIAL = EXTRA / "ch35_serial"
 NSER = {("si", "V2_03_difficult"): 10, ("st", "V2_02_medium"): 10, ("mi", "V2_01_easy"): 15}
 U32 = 2.0 ** -24
@@ -325,7 +324,7 @@ for r in ser[pyr_key]:
     raw0 = np.loadtxt(Path(r["dir"]) / "f_traj.txt", ndmin=2)[0, 1:8]
     e0 = min(float(np.abs(raw0 - [0, 0, 0, 0, 0, 0, sg]).max()) for sg in (1, -1))   # t, q (x y z w): identity, either sign
     pyr.append((tilt(Ra), tilt(gt[s_][1][k0, :3, :3]), e0, B))
-R.check("P-YAWr (registered after the owner's ruling of 2026-12-20) the frame file is in the first body frame, float32 bound",
+R.check("P-YAWr (registered after the decision of 2026-12-20) the frame file is in the first body frame, float32 bound",
         all(abs(a - b) < 2.0 and e <= B for a, b, e, B in pyr),
         f"{len(pyr)} runs; largest tilt difference {max(abs(a - b) for a, b, _, _ in pyr):.2f} deg; first pose off identity "
         f"by at most {max(e for _, _, e, _ in pyr):.1e} against bounds {min(B for *_, B in pyr):.1e} to {max(B for *_, B in pyr):.1e}; "
@@ -340,7 +339,7 @@ if not SMOKE:
         v = repro.verdict(paper, a)
         fails = sum(not np.isfinite(x) for x in a)
         loads = [r["load"][0] for r in runs if r["load"]]
-        R.check(f"R-{key}r (registered after the owner's ruling of 2026-12-20) reproduces Table II, {len(runs)} serial runs",
+        R.check(f"R-{key}r (registered after the decision of 2026-12-20) reproduces Table II, {len(runs)} serial runs",
                 v["reproduced"], f"paper {1000 * paper:.0f} mm, ours median {1000 * v['median']:.1f} mm, range "
                 f"{1000 * v['min']:.1f}-{1000 * v['max']:.1f}, inside: {v['inside']}, within 1.5x: {v['close']}, failed runs {fails}, "
                 f"1-min load before each run {min(loads):.1f} to {max(loads):.1f}")

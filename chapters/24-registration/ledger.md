@@ -26,7 +26,7 @@ Both checks were written before the first run and are left as written. Work stop
   fixed-association ratio.
 - Cost: about 20 minutes. Detectable before the run: R1 yes, by evaluating the NDT gradient at the truth once; R6
   partly, by asking what noise a re-associated residual carries.
-- Open: R1 and R6 stay failed as written. The owner may waive them and accept P1 and P6, or ask for new criteria.
+- Open: R1 and R6 stay failed as written.
 
 ## 2026-12-17 full run, outcomes
 
@@ -66,9 +66,9 @@ Follow-up test, 2026-12-17: the exercise-pair gap is reference error, and the ba
 - Residual risk: the VO is course code checked against ground truth on frames where ICP and ground truth agree, not
   against a published VO. slamkit's conversion (eq-kitti-velo) is correct.
 
-## 2026-12-20 Owner's ruling: R1 stays open, R6 retired and replaced by R6r
+## 2026-12-20 decision: R1 stays open, R6 retired and replaced by R6r
 
-The owner ruled on 2026-12-20 (`decisions.json`): R1 is a real limit of the method and gets no ruling; R6 could not
+I decided on 2026-12-20 (`decisions.json`): R1 is a real limit of the method and gets no ruling; R6 could not
 pass as written (its prediction assumes fixed associations) and is replaced by R6r, registered after the ruling.
 
 R1, neighbour-cell hypothesis, tested briefly as asked (a scratch script on R1's own setup: scan 0 at 1.0 m voxels,

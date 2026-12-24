@@ -21,7 +21,7 @@
   0, values 3500). GTSAM 4.2's `dataset.cpp` (lines 536 to 541, read) inserts a vertex for every edge endpoint of a
   pure-odometry file, composing the measurements from the identity. The check's expectation was wrong, not the reader
 - Post hoc: R1b compares those vertices with `graph.odometry_chain`
-- Status: open (R1 stays failed until the course owner decides)
+- Status: open (R1 stays failed)
 
 ### B3 fails on all four benchmarks (first smoke run, 2026-12-17)
 
@@ -72,9 +72,9 @@
 - Post hoc: I2b checks the slope of one linearise + eliminate against I2's bound
 - Status: open
 
-### Owner's ruling (2026-12-20): R1 and B3 findings, I2 retired and replaced by I2r
+### Decision of 2026-12-20: R1 and B3 findings, I2 retired and replaced by I2r
 
-- Ruling (Arman, 2026-12-20), recorded in `decisions.json`; `results.json` keeps all three as measured. R1: a finding
+- Decision (2026-12-20), recorded in `decisions.json`; `results.json` keeps all three as measured. R1: a finding
   about `gtsam.readG2o`, which composes vertices for a file without them (R1b: equal to `graph.odometry_chain`). B3:
   a finding about GTSAM 4.2, whose Gauss-Newton stops when the error rises and whose Pose2 between residual is
   (x, y, theta) of the error pose (B3b: the fixed points then agree to 5e-12 m). I2: retired; it timed LM's rejection

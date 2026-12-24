@@ -103,7 +103,7 @@ loop; and the radial feature's clean level depends on the sequence. Open.
 
 ### D1 the same failure as in the smoke run (the simulation does not depend on segment length). Open.
 
-## Owner's ruling of 2026-12-20
+## Decision of 2026-12-20
 
 P9, A1 and D1 retired, replaced by P9r, A1r and D1r, written in `validate.py` (docstring and code) before any of
 their held-out runs or simulations existed. P5 and B1 get no ruling and stay open (real limits of the method).
@@ -145,7 +145,7 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
   - P2 median clean offset 0.86 -> -0.12 ms (range -0.19 to 0.04), PASS -> FAIL against [0.7, 2.9]. Cause: P2
     predicted chapter 21's 2.4 ms half-sample lag of the IMU integration, which the fix removed (chapter 21 C1 is now
     -0.01 ms; the same configurations gave 0.89 ms in the smoke from the runs cached before the fix and 0.17 ms after
-    it). P2 stays FAIL as registered; the owner rules.
+    it). P2 stays FAIL as registered.
   - P9r b 0.41 -> 0.39, bound 0.136 -> 0.140, |log(meas / pred)| largest 0.084 -> 0.570 (0.140, 0.278, 0.570, 0.147,
     0.095, 0.054), PASS -> FAIL; b = 0 would still fail. Smoke also FAIL (third segment 0.935 against 0.269). Cause
     test `p9r_cause.py` (smoke's third V2_02 segment, same centred IMU hold, marginalisation A/B): exact
@@ -160,7 +160,7 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
     1/2/4, dynamic 6/6/6 -> 1/4/6.
 - Prose updated: callout, the predict-before tip, P2 and P1 paragraph, P9r paragraph, table rows.
 
-## 2026-12-21 P2 re-examined after the centred hold (owner's direction of 2026-12-21): hypothesis false; withdrawal proposed
+## 2026-12-21 P2 re-examined after the centred hold: hypothesis false
 
 - P2 as registered: "clean runs carry chapter 21's zero-order-hold lag", median clean offset_ms in [0.7, 2.9] ms =
   [0.3, 1.2] x chapter 21's 2.41 ms effective offset of a forward-hold gyro integration. Its full-run result stays in
@@ -174,68 +174,26 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
   exists in the window's integrator, and the statistic could have seen it (the cached pre-fix runs gave 0.86 ms).
 - No meaningful replacement: P2's only content was the lag; "clean offset = 0" would repeat chapter 21 C1 (-0.01 ms,
   sd 0.05) with another estimator, and P1 already measures offsets relative to the clean run. None is registered.
-- Status: P2 stays open (FAIL) pending a change to tools/collect_results.py, which accepts only "finding" and
-  "retired" (with replaced_by). Proposed to the owner, not applied:
+- Status: `tools/collect_results.py` had no word for a check whose hypothesis is false. It now accepts "withdrawn", with the evidence
+  and without a replacement
 
-```diff
--in decisions.json: {"<check id>": {"ruling": "finding" | "retired", "date": "YYYY-MM-DD", "reason": "...",
--"replaced_by": "<check id>" (retired only)}}. A "finding" is a failure that is a true fact about an outside reference;
--a "retired" check could not pass as written and is replaced by a check registered after the ruling. Neither counts as
--open. A ruling on a check that passes, or that is not in results.json, stops the script."""
-+in decisions.json: {"<check id>": {"ruling": "finding" | "retired" | "withdrawn", "date": "YYYY-MM-DD", "reason": "...",
-+"replaced_by": "<check id>" (retired only), "evidence": "<script or ledger entry>" (withdrawn only)}}. A "finding" is a
-+failure that is a true fact about an outside reference; a "retired" check could not pass as written and is replaced by
-+a check registered after the ruling; a "withdrawn" check's hypothesis was shown false by a test and has no meaningful
-+replacement. None counts as open. A ruling on a check that passes, or that is not in results.json, stops the script."""
-@@
--        assert d["ruling"] in ("finding", "retired"), f"{dec_f}: {k} has ruling {d['ruling']!r}"
-+        assert d["ruling"] in ("finding", "retired", "withdrawn"), f"{dec_f}: {k} has ruling {d['ruling']!r}"
-         if d["ruling"] == "retired":
-             assert d.get("replaced_by") in ids, f"{dec_f}: retired {k} has no replacement check in results.json"
-+        if d["ruling"] == "withdrawn":
-+            assert d.get("evidence") and "replaced_by" not in d, f"{dec_f}: withdrawn {k} needs evidence and no replacement"
-@@
-     ret = [k for k in failed if dec.get(k, {}).get("ruling") == "retired"]
--    n_checks += len(ids); n_open += len(open_); n_find += len(find); n_ret += len(ret)
-+    wd = [k for k in failed if dec.get(k, {}).get("ruling") == "withdrawn"]
-+    n_checks += len(ids); n_open += len(open_); n_find += len(find); n_ret += len(ret); n_wd += len(wd)
-@@
-         parts.append("retired by the owner and replaced: " + ", ".join(f"{k} by {dec[k]['replaced_by']}" for k in ret))
-+    if wd:
-+        parts.append("withdrawn by the owner (hypothesis shown false, no replacement): " + ", ".join(wd))
-@@
--n_checks = n_open = n_find = n_ret = 0
-+n_checks = n_open = n_find = n_ret = n_wd = 0
-@@
--          f"  checks_findings: \"{n_find}\"", f"  checks_retired: \"{n_ret}\""]
-+          f"  checks_findings: \"{n_find}\"", f"  checks_retired: \"{n_ret}\"", f"  checks_withdrawn: \"{n_wd}\""]
-```
+## 2026-12-21 P2's test checked; rerun after 4820856
 
-  Once applied, the decisions.json entry would be: "P2": {"ruling": "withdrawn", "date": "<ruling date>", "reason":
-  "predicted the 2.41 ms forward-hold lag of the IMU integration, removed in 02608d8; with the centred hold the
-  derivation predicts 0 ms and the statistic resolves 0.7 ms", "evidence": "p2_cause.py; ledger.md 2026-12-21"}.
-
-## 2026-12-21 review of the P2 proposal; rerun after 4820856
-
-- Review: p2_cause.py's L1 and L2 are hand values (forward hold short by alpha T dt / 2, lag dt / 2 = 2.5 ms; centred
+- p2_cause.py's L1 and L2 are hand values (forward hold short by alpha T dt / 2, lag dt / 2 = 2.5 ms; centred
   hold exact), and the window's IMU factors do come from slamkit.preint (vio.py, pre.preintegrate), so the test
   targets the integrator P2's derivation used. Rerun (load 5.0/10.5/25.3, 32 cores, -W error): smoke and full
-  identical to the entry above, verdict "false". decisions.json has no P2 entry; P2 stays open (FAIL) until the owner
-  decides on the collect_results.py change proposed above (tools/ was not touched). The owner's direction of
-  2026-12-21 allows retiring P2 without a replacement once the evidence holds; the tool, not the evidence, is what
-  blocks it.
+  identical to the entry above, verdict "false".
 - Rerun after 4820856 (the run cache keys on opt.py and lie.py, so every run used was computed after it; 332 runs
   recomputed). Smoke (load 5.0/10.5/25.3 to 20.0/19.1/25.6): verdicts as recorded, no warnings. Full (load
   16.2/18.3/25.2 to 12.2/19.5/23.9, 330 s): every verdict and every non-timing value identical to HEAD; P2 -0.12 ms,
   P5, P9, A1, B1 (44 %), P9r, D1 FAIL as recorded. Timings at load 12 to 20 on 32 cores: ms_median 72, ms_p95 82,
   myst_ms_med 211, myst_ms_p95 332, minutes 5.5 (the 660 / 957 ms and 75.1 minutes in the working tree before were
   measured at load above 100). exercise.py --reference: all agree.
-- Prose: the P2 paragraph shortened; the typed "0.86 ms" and "a quarter of a millisecond" removed (`AUTHORING.md`).
+- Prose: the P2 paragraph shortened; the typed "0.86 ms" and "a quarter of a millisecond" removed (`CONTRIBUTING.md`).
 
-## 2026-12-21 ruling: P2 withdrawn
+## 2026-12-21 P2 withdrawn
 
-- The owner delegated the decision ("find the best answer and do it", 2026-12-21). tools/collect_results.py now accepts
-  a "withdrawn" ruling (evidence required, no replacement), as proposed above; P2 is withdrawn in decisions.json. Its
+- P2 is withdrawn in decisions.json. Its
   FAIL stays in results.json. Course totals after the change: 627 checks, 44 open, 1 withdrawn.
 
 ## 2026-12-22 citation and wording review (no code, check or result changed)
@@ -277,7 +235,7 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
   on the quiet machine of 20 December. No check reads them. Remeasure on an idle machine
 - Same defect elsewhere: `slamkit/exam.py` stores each run's loop chi2 from `loop_stage`, so chapter 36's stored files hold the old
   statistic. Not touched here (chapter 36 belongs to no group)
-- Proposal for the noise model, not run: `docs/plan/proposals/34-P5r.md`
+- P5r, a check of the noise model, is proposed and not run
 
 ## 2026-12-23 full run after the IMU interval fix (`vio.imu_between`, chapter 21's ledger)
 

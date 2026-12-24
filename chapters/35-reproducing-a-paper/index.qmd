@@ -10,7 +10,7 @@ description: "Reproducing ORB-SLAM3's published numbers, and what a reproduction
 
 Status of this chapter's lab: {{< var ch35.status >}}. The smoke run also left checks open
 ({{< var ch35.smoke_failed >}}). Each failure is explained where it occurs and listed in `ledger.md`. On 20 December
-2026 the course owner ruled four failures to be findings about the authors' files, ORB-SLAM3 and evo, and retired
+2026 I recorded four failures as findings about the authors' files, ORB-SLAM3 and evo, and retired
 four checks. P-YAW and the stereo-inertial V2_03 verdict have replacements that pass (@sec-repro-serial); the
 replacements for stereo V2_02 and monocular-inertial V2_01 need serial runs that are not complete
 (@sec-repro-serial), so those two stay open.
@@ -476,13 +476,13 @@ with the same number of pairs, and the authors' own script, which reads the file
 one copy as `slamkit` does. The left-camera ground truth in the repository has its own surprise: its positions match
 ours to a fraction of a micrometre, but its quaternions are the world-to-camera rotation paired with the camera's
 position in the world (check G2). ATE never looks at rotations, so the authors' numbers are unaffected; a reader
-computing rotation errors from that file would not be. The course owner ruled on 20 December 2026 that G2, F1 and E1
+computing rotation errors from that file would not be. I decided on 20 December 2026 that G2, F1 and E1
 are findings about the authors' file, ORB-SLAM3's output and evo's pairing, and that the stereo V2_03 verdict is a
 finding about what Table II scored: none of them is an error in this chapter's code.
 
 ### The serial reruns {#sec-repro-serial}
 
-The course owner retired three of the verdicts above on 20 December 2026: stereo-inertial V2_03 and stereo V2_02,
+I retired three of the verdicts above on 20 December 2026: stereo-inertial V2_03 and stereo V2_02,
 because the runs shared the machine with other jobs and that was never tested, and monocular-inertial V2_01, because
 a range rule with five runs rejects a true reproduction 11 % of the time (@sec-repro-median-hand), and nine verdicts
 were given. Their

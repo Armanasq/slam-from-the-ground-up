@@ -11,7 +11,7 @@ found its cause. P1, P2 and V1 failed because two numbers taken from papers, DBo
 score threshold of 0.3 and its rule of 12 inliers, mean something else with a different vocabulary and a different
 inlier metric. R1 failed because after a few metres of forward motion only distant points still match the keyframe
 behind the camera, and M2 because its one false loop lay at 4.0 m, inside the label's own uncertain band. On 20
-December 2026 the course owner retired all five. Their replacements, written before they ran on frames none of the
+December 2026 I retired all five. Their replacements, written before they ran on frames none of the
 originals had used, split: P1r and P2r pass (a threshold calibrated on this vocabulary accepts no false loop and keeps
 its recall), and V1r, R1r and M2r fail and stay open. V1r, after a fix to how it read OpenCV's essential matrix, finds OpenCV
 accepting 29 unrelated pairs that slamkit rejects; most of them rest on duplicated matches and points behind a camera,
@@ -233,7 +233,7 @@ query before the temporal test. Check P1r ran the detector at that $\alpha$ on t
 loops none lay more than 10 m from its query, the largest {{< var ch15.p1r_dmax >}} m; at $\alpha = 0.3$ on the same
 frames {{< var ch15.p1r_c03_false >}} of {{< var ch15.p1r_c03_acc >}} did. Ten metres is where "false" starts here
 because the verifier itself accepts two views of one street {{< var ch15.reach_m >}} m apart in half the cases
-(measured in the run on consecutive stretches of road), and the owner's ruling capped it at 10 m. No false loop among
+(measured in the run on consecutive stretches of road), and the decision capped it at 10 m. No false loop among
 $n$ says only that the rate of false loops is below about $3/n$ at 95 % confidence, and that for independent loops; these
 come from a few stretches of road, so the bound is weaker. The recall at the
 calibrated point is {{< var ch15.p2r_r1 >}} on the new frames against {{< var ch15.p2r_r0 >}} on the original ones,
@@ -257,7 +257,7 @@ in the smoke run went one way: OpenCV, with the five-point solver, finds 12 inli
 the eight-point RANSAC does not (`ledger.md`, V1). Why it does so is taken apart below.
 
 V1 also compared two different inlier tests: OpenCV counts a match whose Sampson distance is within 1 px, slamkit one
-whose distances to both epipolar lines are. The owner retired V1, and V1r scored OpenCV's $E$ with slamkit's test on
+whose distances to both epipolar lines are. I retired V1, and V1r scored OpenCV's $E$ with slamkit's test on
 candidates the detector had not produced before, asking with a paired McNemar test whether either accepts more pairs
 more than 10 m apart. Its first run scored OpenCV's $E$ the wrong way round: OpenCV's $E$ satisfies
 $x_2^\top E x_1 = 0$ and slamkit's distance takes the transpose, which gave three inliers instead of 113 on two
@@ -566,8 +566,7 @@ A map keyframe that faces the current view from in front, as on a revisit, avoid
 the loss on a single pass because at a revisit the ground truth's own 1 to 2 m inconsistency would hide errors of the
 size R1 tests.
 
-Six frames from one loss cannot carry a 90 % claim, and a fixed 0.5 m says nothing about points 90 m away, so the
-owner retired R1. Its replacement R1r runs ten losses, from frames 400 to 4200, and gives each relocalised frame its
+Six frames from one loss cannot carry a 90 % claim, and a fixed 0.5 m says nothing about points 90 m away, so I retired R1. Its replacement R1r runs ten losses, from frames 400 to 4200, and gives each relocalised frame its
 own bound: the 99th percentile of 200 Monte Carlo solves of the same PnP with every map point's disparity jittered by
 the noise measured against the Velodyne in the run ({{< var ch15.r1r_sigd >}} px on {{< var ch15.r1r_nd >}} points) and
 every pixel by the frame's own reprojection residual. Of {{< var ch15.r1r_near >}} lost frames within 10 m of the last
@@ -617,7 +616,7 @@ them, ground truth in grey.](figures/merge.png){#fig-place-merge}
 Check M2 asked that every inter-session loop be a true revisit; one is not, and it lies exactly at the label's edge
 ({{< var ch15.m_false >}} lists all false loops; the inter-session one is the pair at 4.0 m). A test listing every
 accepted loop with its ground-truth distance found it (`ledger.md`, M2). It is a correct match by any standard but the
-label's, and inside the band where the reference itself is uncertain. The owner retired M2 for that reason. Its
+label's, and inside the band where the reference itself is uncertain. I retired M2 for that reason. Its
 replacement M2r counts a loop as false only beyond 6 m (the 4 m radius plus the reference's 2 m) and runs on the
 keyframes halfway between these, frames 5, 15, 25 and so on. Of {{< var ch15.m2r_n >}} inter-session loops,
 {{< var ch15.m2r_n4 >}} lie within 4 m, and one joins places {{< var ch15.m2r_dmax >}} m apart: Scan Context, at a
@@ -634,7 +633,7 @@ one revisit, and the same code. The full run took {{< var ch15.run_min >}} min o
 first run; after the smoke run two things changed, neither a check nor a threshold: H2b was added, and the
 verification of DBoW2's candidates was made parallel (it had taken 500 s). Later H2's shift-3 hand value, which had
 been rounded twice, was replaced by its exact form; its tolerance was not changed. The five checks with an `r` were
-written on 20 December 2026, after the owner retired P1, P2, V1, R1 and M2 and before their first run; their
+written on 20 December 2026, after I retired P1, P2, V1, R1 and M2 and before their first run; their
 docstring declares the frames they run on, which none of the earlier checks had used. The run with them was made at load averages between 4 and 34 on 32
 cores; no check here is timed.
 

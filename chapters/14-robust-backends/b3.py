@@ -1,4 +1,4 @@
-"""Experiment B3 (docs/plan/proposals/14-B3.md, registered 2026-12-23): is "rejects every true closure on KITTI 00" a
+"""Experiment B3 (registered 2026-12-23): is "rejects every true closure on KITTI 00" a
 property of switchable constraints and DCS, or of Phi = 1? And does intel's weak loop information explain PCM there?
 
 Runs. SC and DCS with Phi = 10 (exercise 1's value, not tuned) beside Phi = 1, the same code and draws:

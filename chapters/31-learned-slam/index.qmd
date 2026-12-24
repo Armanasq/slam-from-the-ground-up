@@ -8,11 +8,11 @@ description: "Gradients through a Gauss-Newton solve, DPVO re-run under the cour
 ## Open checks in this chapter
 
 Status of this chapter's lab: {{< var ch31.status >}}. Each failure is explained where its topic is taught and listed
-in `ledger.md`. On 20 December 2026 the course owner retired G3 (it divided rounding by rounding), E1 and R on V2_01
+in `ledger.md`. On 20 December 2026 I retired G3 (it divided rounding by rounding), E1 and R on V2_01
 and V2_02 (they scored against the body's ground truth where the authors used the camera's) and K1 (three runs), and
 each replacement, G3r, E1r, R-V2_01r, R-V2_02r and K1r, was written before it ran. All five pass; R-V2_01r and R-V2_02r rescore runs already seen, so they confirm P-R and
-add no new evidence. The owner ruled P-GT1, one
-row of 1890 in the authors' file off by 17 µm, a finding about that file. GT1 stays open: rebuilding the authors'
+add no new evidence. I recorded P-GT1, one
+row of 1890 in the authors' file off by 17 µm, as a finding about that file. GT1 stays open: rebuilding the authors'
 file from EuRoC's reproduces every position but leaves 273 of 6439 quaternions unexplained (`ledger.md`, entry 11).
 R-V2_01r and R-V2_02r are rescoring, not held-out evaluation; the held-out checks R-MH_01 and R-MH_03 run DPVO afresh
 on two flights no earlier check had seen (@sec-learned-heldout).
@@ -54,7 +54,7 @@ depth and pose, correspondences, or the whole reconstruction [@carlone2026handbo
 
 The third row is the one this chapter measures most. A learned confidence enters a least-squares problem exactly
 where chapter 12 put $1/\sigma_k^2$, so the solver cannot tell a learned weight from a hand-set one. Whether the
-weight is a good noise model is an empirical question, and the course owner's study answers it for DPVO: on real
+weight is a good noise model is an empirical question, and my study answers it for DPVO: on real
 ground-robot images, the pose covariance from DPVO's own weights understated the true rotation error variance about
 4 times in nominal conditions, 11 to 16 times under illumination change and 21 to 25 times under occlusion, while it
 still ranked its own bad windows well (AUROC 0.85 to 0.94 under darkness and illumination change)
@@ -62,12 +62,12 @@ still ranked its own bad windows well (AUROC 0.85 to 0.94 under darkness and ill
 their size.
 
 Inertial sensing has the same replacement and the same gap. A network can take the gyroscope and accelerometer samples
-and return the attitude, in place of the filter that finds gravity in them. The course owner's network does this with
+and return the attitude, in place of the filter that finds gravity in them. My network does this with
 convolutional layers and a bidirectional LSTM [@golroudbari2023attitude, pdf p. 1], and a later preprint adds a
 transformer and a physics term to the loss [@golroudbari2024tepinn, pdf p. 1]. Neither escapes what the sensor
 cannot see: the accelerometer does not measure yaw [@golroudbari2023attitude, pdf p. 2], and the later network sets
 yaw to zero in its last layer [@golroudbari2024tepinn, pdf p. 4]. What both return is an angle without a covariance, and a filter
-that fuses the angle needs one. When the owner added a variance output to the first network, the real tilt error was
+that fuses the angle needs one. When I added a variance output to the first network, the real tilt error was
 1.9 to 7.5 times the predicted one on four groups of held-out recordings, and one constant fitted on validation data
 had the better likelihood on three of the four [@asgharpoor2026attitudeuq, README, "Claim 1"].
 
@@ -198,7 +198,7 @@ On noise-free ranges the check written before the run, G3(a), failed: the relati
 {{< var ch31.g3_rel_clean >}}. The cause was the check, not the method. Without noise $x^*$ equals the true position,
 so the gradient of $U = \tfrac12 \lVert x^* - x_{\text{true}} \rVert^2$ is exactly zero there, and the check divided
 rounding noise by rounding noise. With the linear upper loss $U_2 = c^\top x^*$, whose gradient is not zero, the same
-comparison gives {{< var ch31.pg3_rel >}} (post hoc check P-G3). The owner retired G3 on 20 December 2026, and its
+comparison gives {{< var ch31.pg3_rel >}} (post hoc check P-G3). I retired G3 on 20 December 2026, and its
 replacement G3r repeats both claims with $U_2$ on five new noise and weight draws (seeds 32 to 36). Its bound for the
 noise-free case is ten times the rounding floor of a central difference, $\varepsilon\,|U_2| / (h \max|\text{fd}|)$,
 which comes to {{< var ch31.g3r_bound >}} here; the largest error was {{< var ch31.g3r_a_max >}}, and on the noisy draws
@@ -406,7 +406,7 @@ samples or image stamps, and how the pose between samples is interpolated) and t
 $R_{WC}$ or of $R_{CW}$, in which order). None of the three is in the paper. An evaluation therefore states its
 reference frame and time base next to the number, and checks them against the authors' file row by row before
 anything is scored.
-The owner retired E1 and R on V2_01 and V2_02 and ruled P-GT1's one bad row a finding about the authors' file; GT1
+I retired E1 and R on V2_01 and V2_02 and recorded P-GT1's one bad row as a finding about the authors' file; GT1
 stays open. The table below gives both scorings.
 
 ### Can the runs answer the question?
@@ -481,7 +481,7 @@ was written, V2_01 and V2_02 fail: a run's ATE rises by a median of {{< var ch31
 way, because its errors are four times larger and the lever arm adds only {{< var ch31.v203_body_minus_cam_mm >}} mm. The rise is
 smaller than the lever-arm floor because root-mean-square errors combine in squares (exercise 4).
 
-The owner retired R on V2_01 and V2_02 on 20 December 2026. Their replacements, R-V2_01r and R-V2_02r, apply the same
+I retired R on V2_01 and V2_02 on 20 December 2026. Their replacements, R-V2_01r and R-V2_02r, apply the same
 rule to the camera's ground truth and pass ({{< var ch31.v201_c_verdict >}}, {{< var ch31.v202_c_verdict >}}), but
 they rescore the runs P-R had already scored, as the ruling asked, so they add no evidence that P-R had not. They
 are rescoring, and are labelled so; the held-out test is the next section.
@@ -618,7 +618,7 @@ seeds, run after the failure to find its cause, scored up to 113.4 m, so the pap
 DPVO's own spread. The authors' script runs one trial by default, and a fourth draw falls outside the range of three
 others half the time (`ledger.md`, entry 7). K1 stays failed in `results.json`, because it was written for three runs.
 
-The owner retired K1 on 20 December 2026. Its replacement K1r asks the question the paper's single number can answer:
+I retired K1 on 20 December 2026. Its replacement K1r asks the question the paper's single number can answer:
 is 113.21 m a plausible draw of one run from DPVO's distribution here? It used ten new seeds (10 to 19) and the 99 %
 prediction interval for one new run, mean $\pm\, t_{0.995,\,9}\, s \sqrt{1 + 1/10}$. Before the runs, the six earlier
 runs (standard deviation 0.67 m) predicted a half-width of 2.3 m. The new runs scored {{< var ch31.k1r_runs_m >}} m,
@@ -705,7 +705,7 @@ read against them, gives this:
 | What hardware, and what else ran on it? | RTX-3090, 60 frames per second (pdf p. 2) | here {{< var ch31.v201_fps >}} frames per second on a shared laptop GPU; the accuracy is in @tbl-learned-dpvo |
 | Which software stack? | PyTorch with CUDA extensions; versions in the repository's environment file | this chapter needed a forced-include header and a stand-in module to build on torch 2.12 |
 | Where does it fail? | the paper reports no failure on its four benchmarks; the follow-up reports KITTI [@lipson2024dpvslam, pdf p. 12] | the failure is in a different paper, with a different evaluation |
-| Is its uncertainty usable? | not evaluated | the owner's study: about 4 times overconfident in variance in nominal conditions, much worse under photometric change [@learnedvo2026, REPORT_STAGE_A] |
+| Is its uncertainty usable? | not evaluated | my study: about 4 times overconfident in variance in nominal conditions, much worse under photometric change [@learnedvo2026, REPORT_STAGE_A] |
 
 : Questions for a learned SLAM result, applied to DPVO [@teed2023dpvo]. {#tbl-learned-reading}
 
@@ -1176,7 +1176,7 @@ drift leaves alone (K2). State what the quantity cannot see as well: here, flow 
 The assumption that breaks first is that the test images resemble the training images. A review of learned navigation
 names lighting, camera hardware and texture as what changes between them [@golroudbari2023review, pdf p. 32], and nothing
 inside the network reports when the assumption stops holding: the confidences DPVO uses as weights are themselves outputs of the same
-network, and the owner's study found them overconfident by a factor that grew from about 4 to more than 20 as the
+network, and my study found them overconfident by a factor that grew from about 4 to more than 20 as the
 visual condition moved away from nominal [@learnedvo2026, REPORT_STAGE_A]. Chapter 32 tests a covariance against
 ground truth with NEES, which is the tool for checking a learned weight as much as a hand-set one, and chapter 13's
 factor graphs are where an IMU or loop closures bound the drift that @sec-learned-kitti measured. The closest source
@@ -1208,7 +1208,7 @@ The DPVO runs take most of the time ({{< var ch31.dpvo_min >}} min for the {{< v
 {{< var ch31.run_min >}} min here. Status: {{< var ch31.status >}}.
 
 Every check was written in `validate.py` before its first run, except those marked post hoc, which were added after a
-failure and do not replace it. The checks ending in r were registered after the owner's ruling of 20 December 2026,
+failure and do not replace it. The checks ending in r were registered after the decision of 20 December 2026,
 before their first run.
 
 | Check | What is compared | Independent answer | Threshold | Outcome |

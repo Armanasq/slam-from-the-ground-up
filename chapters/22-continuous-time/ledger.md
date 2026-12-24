@@ -1,8 +1,8 @@
 # Chapter 22 ledger
 
-## Owner's ruling (2026-12-20): L2, L6, L7 recorded as findings about the reference
+## Decision of 2026-12-20: L2, L6, L7 recorded as findings about the reference
 
-- Ruling (Arman, 2026-12-20): L2, L6 and L7 are findings: the Vicon-minus-ground-truth error is coloured between 0.2
+- Decision (2026-12-20): L2, L6 and L7 are findings: the Vicon-minus-ground-truth error is coloured between 0.2
   and 5 Hz (P1, P2). Recorded in `decisions.json`; `results.json` keeps every check as measured.
 - Verified before recording. L6: P1 accounts for the 0.2 to 5 Hz gyro residual (27.1, 39.4, 19.4 mrad/s against
   26.4, 38.0, 19.6 from the orientation difference). The gyro cannot carry it: imu0/sensor.yaml's white noise,

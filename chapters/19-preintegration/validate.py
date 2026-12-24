@@ -42,7 +42,7 @@ Criteria, written before the first run (2026-12-17):
      every sample into two halves of dt/2 shrinks it by a factor in [1.6, 2.4]
   G3 the same for PreintegratedCombinedMeasurements with the sensor.yaml bias random walks (initial-bias covariance
      set to zero), 15 x 15, against preint.preintegrate(walk=...), mapped by GTSAM_PERM15 and J_r(theta)
-  G2r, G3r (registered 2026-12-21 after the owner's direction of that day; ledger.md, g2_like.py) G2 and G3 compared unlike noise
+  G2r, G3r (registered 2026-12-21 of that day; ledger.md, g2_like.py) G2 and G3 compared unlike noise
      conventions: gtsam_steps presents every sample as two independent half-step measurements of variance
      sigma^2 / (dt/2) each, so the end samples carry twice the variance the sensor gives them (g2_like.py A: Sigma_phiphi
      sg^2 T against sg^2 (T - dt/2), a gap of dt / (2 T) at zero rate, where G2's bound is zero). Replacement: GTSAM fed
@@ -364,7 +364,7 @@ for key, comb, what in [("G2r", False, "9 x 9"), ("G3r", True, "15 x 15")]:
         ratio.append(gap / like_gap(np.repeat(d["w"][i], 2, 0)[:-1], np.repeat(d["a"][i], 2, 0)[:-1], d["bg"][i], d["ba"][i], DT / 2, comb))
     gaps, bnd, ratio = np.array([r[0] for r in rows]), np.array([r[1] for r in rows]), np.array(ratio)
     R.check(f"{key} GTSAM covariance fed the course's sample convention, {what}, held-out intervals "
-            "(registered 2026-12-21 after the owner's direction)",
+            "(registered 2026-12-21)",
             np.all(gaps <= bnd) and np.all((ratio >= 1.6) & (ratio <= 2.4)),
             f"largest max|lambda - 1| {gaps.max():.1e} (median {np.median(gaps):.1e}), largest gap / bound "
             f"{(gaps / bnd).max():.2f} over {len(rows)} intervals; halving dt divides it by {ratio.min():.2f} to {ratio.max():.2f}")

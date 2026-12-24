@@ -59,7 +59,7 @@ Checks:
       out), changed voxels in clusters of at least 10 voxels number at most 1 % of the persistent voxels
   N1  no NaN in any trajectory
   W1  no warnings in any run
-Registered after the owner's ruling of 2026-12-20 (D2 and F2 retired; written here before their first run):
+Registered after the decision of 2026-12-20 (D2 and F2 retired; written here before their first run):
   D2r replaces D2 with D2b's statistic on held-out pairs. Data: per sequence 10 pairs (k, k + 30) drawn with seed
       20261220 from frames 200 onwards, at least 16 frames from any D2/D2b pair (smoke: from frame 0 without the
       exclusion, which leaves no room in 200 frames; the smoke is not evidence), so none of the
@@ -82,7 +82,7 @@ Registered after the owner's ruling of 2026-12-20 (D2 and F2 retired; written he
       known-fail control (coverage shifted by half the run against the error) gives a ratio below 2. The seed-0 run
       F2 diagnosed is reported as the known-pass control, not as evidence. Caveat: the held-out runs are the same
       recording, so they test the statistic and the run's sensitivity, not another episode
-Registered 2026-12-23, before its first run (proposal docs/plan/proposals/29-R3.md, approved in review with a condition):
+Registered 2026-12-23, before its first run:
   R3  removing people improves the motion between two frames. Every pair (k, k + 5) with ground truth of the four sequences: ORB
       matches, depth of frame k, PnP in RANSAC (OpenCV's generator seeded 0 for every call), translation error against
       the motion capture. Arm A keeps all matches, B drops those inside the person mask of frame k grown by 5 px, N drops as
@@ -247,7 +247,7 @@ R.check("D2b (post hoc) depth difference where both frames saw background", all(
         "; ".join(f"{s}: worst median {1000 * a:.0f} mm (identity {1000 * c:.0f} mm)" for s, a, b, c in d2b))
 
 
-# D2r (registered after the owner's ruling of 2026-12-20; docstring): D2b's z-buffer depth difference on held-out
+# D2r (registered after the decision of 2026-12-20; docstring): D2b's z-buffer depth difference on held-out
 # pairs, each judged against a bound derived for that pair from the depth noise, the depth-colour time offset and the
 # motion capture
 def gt_rate(s, t):
@@ -311,7 +311,7 @@ V = {"d2r_n_pairs": len(d2r_rows), "d2r_worst_ratio": f"{max(m / b for _, _, m, 
      "d2r_controls": "behave" if d2r_ctl else "misbehave"}
 for k_, v_ in V.items():
     R[k_] = v_
-R.check("D2r (registered after the owner's ruling of 2026-12-20) z-buffer depth difference on held-out pairs within "
+R.check("D2r (registered after the decision of 2026-12-20) z-buffer depth difference on held-out pairs within "
         "the derived bound", not d2r_bad and d2r_ctl,
         f"{len(d2r_rows)} pairs; median |dz| up to {V['d2r_med_max_mm']} mm against per-pair bounds "
         f"{V['d2r_bound_min_mm']} to {V['d2r_bound_max_mm']} mm, worst ratio {V['d2r_worst_ratio']}; failing "
@@ -463,7 +463,7 @@ if len(hi) >= 30 and len(lo) >= 30:
             f"{100 * np.median(lo):.2f} cm over {len(lo)} with < 5 %")
 else:
     R.check("F2 error follows the people (walking_static)", False, f"untestable: {len(hi)} and {len(lo)} windows")
-# F2r (registered after the owner's ruling of 2026-12-20; docstring): F2's groups judged by their 90th percentile, on
+# F2r (registered after the decision of 2026-12-20; docstring): F2's groups judged by their 90th percentile, on
 # the two walking_static static runs started 1 and 2 frames late, which no one had scored by window before
 def tail_ratio(rt_, cov_, q=90):
     hi_, lo_ = rt_[cov_ >= 0.20], rt_[cov_ < 0.05]
@@ -483,7 +483,7 @@ for n0 in STARTS:
     R[f"f2r_ratio_s{n0}"], R[f"f2r_shift_s{n0}"] = f"{rq:.1f}", f"{rs:.1f}"
 f2r_s0 = f"{tail_ratio(rt, cov)[0]:.1f}"                                   # known-pass control: the run F2 diagnosed
 R["f2r_ratio_s0"] = f2r_s0
-R.check("F2r (registered after the owner's ruling of 2026-12-20) upper tail of the error follows the people "
+R.check("F2r (registered after the decision of 2026-12-20) upper tail of the error follows the people "
         "(walking_static, start-frame runs)",
         all(np.isfinite(x[1]) and x[1] >= 2 and not x[4] >= 2 for x in f2r),
         "; ".join(f"start {n0}: 90th percentile ratio {rq:.1f} ({nh} and {nl} windows), coverage shifted {rs:.1f}"

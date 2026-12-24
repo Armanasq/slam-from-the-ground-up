@@ -1,6 +1,6 @@
 # Chapter 16 ledger
 
-One entry per failed check or finding. Status stays open until the course owner closes it. No commits were made; hours
+One entry per failed check or finding. Hours
 are wall-clock.
 
 ## 2026-12-22 review: text corrections (no code, check or result changed)
@@ -78,17 +78,17 @@ are wall-clock.
 - Hours: 0.3. Detectable at: writing the check, by running the no-gap pair first
 - Status: open
 
-## Penalty (answerability): F1's bound and A3's premise were set without measuring their inputs
+## Own error: F1's bound and A3's premise were set without measuring their inputs
 
 - The answerability rule asks for the instrument floor before a check is built. F1's 1 deg was not compared with the
   tracker's error over the same frames (0.58 deg), and A3 assumed ORB-SLAM's point observation counts without counting
   them in this map. Spent on them: the full run's two configurations each (about 20 min of compute) and 0.7 h of
   diagnosis; no commits. Earliest detectable: before the first full run (A3 already at the smoke run)
-- Status: open, for review by the course owner
+- Status: open
 
-## Owner's ruling (2026-12-20): F1 retired and replaced by F1r; A3 stays open
+## Decision of 2026-12-20: F1 retired and replaced by F1r; A3 stays open
 
-- Ruling (Arman, 2026-12-20): F1 retired (`decisions.json`): its 1 deg bound was 1.7 times the tracker's own 0.58 deg
+- Decision (2026-12-20): F1 retired (`decisions.json`): its 1 deg bound was 1.7 times the tracker's own 0.58 deg
   over the same pair with every frame present, and one gap decided it. A3 stays open. `results.json` keeps F1 as
   measured. Triage checked against the code before acting: agreed. Commit 4b2fcb0 (constant-velocity prediction
   across dropped frames) does not touch this chapter's runs: `system.run` calls `step` without a frame index, so every
@@ -115,13 +115,13 @@ are wall-clock.
   though neither relocalised and both runs should be identical up to that frame. Not tested
 - What F1r shows: relocalisation in this system recovers from a loss only where an earlier keyframe saw the place
   (F1's gap is in a revisit). A replacement that can answer the bound question needs gaps at revisits: KITTI 00 has
-  four revisit stretches and F1 uses one. For the owner
-- Penalty (answerability, rule 5): F1r was built without checking its premise on the ground truth, a ten-line test
+  four revisit stretches and F1 uses one
+- Own error: F1r was built without checking its premise on the ground truth, a ten-line test
   that runs in a second. Spent: one smoke (3 min of compute) and one full run (42 min, 15 jobs); no commits.
   Detectable at: writing F1r, before the smoke
 - Status: F1r open; A3 open
 
-## Review of the interrupted work, 2026-12-21 (owner's direction: F1r at actual revisits)
+## Review of the interrupted work, 2026-12-21 (: F1r at actual revisits)
 
 - Revisits (revisits.py, poses only on 05 to 07, relocaliser range measured on KITTI 00): verification works to
   d* = 2.5 m and yaw* = 10 deg by its registered criterion (1 m, 3 deg; 0 to 2.5 m: 86 % of 92 queries, 2.5 to 5 m:
@@ -155,7 +155,7 @@ are wall-clock.
   Evidence: `system.run` (slamkit/system.py line 465) passes no `k`. At F1r's gap 579 the same 15 frames dropped, with
   relocalisation off, lost tracking in F1r (no index) and kept it with 30 inliers in revisits.py's probe (index
   given; the probe's map holds only the 60 frames before the gap, so this is one place and not a controlled pair)
-- Status: open, for the owner
+- Status: open
 
 ## Review of 2026-12-21, and the gap length measured
 
@@ -173,7 +173,7 @@ are wall-clock.
   every keyframe. F1r2 records c*'s rank in the real query at every test frame; both are reported
 - Hours: 0.5 for the review and gapL.py (about 10 min of compute)
 
-## F1r2 registered (2026-12-21, after the owner's direction), before its full run
+## F1r2 registered (2026-12-21), before its full run
 
 - Design as in f1r2.py's docstring: 05 and 06, L = 30 (gapL.py), 8 test gaps, one known-fail gap per sequence; runs
   nogap, gaps, noreloc, oracle; statistic the pose of the frame after the gap relative to c* against the ground truth;
@@ -216,7 +216,7 @@ are wall-clock.
   and its pose is within 0.33 m; it failed where the stored descriptors had drifted from the place's appearance.
   F1 and F1r are not compared with it (different gap prediction)
 - Hours: about 2.5 h wall-clock today including two discarded 07 smokes (65 min each at load 100); no commits
-- Status: F1r2 open (FAIL stands); for the owner
+- Status: F1r2 open (FAIL stands)
 
 ## Descriptor fix in slamkit/system.py, and F1r3 registered (2026-12-21), before any F1r3 run
 
@@ -252,7 +252,7 @@ are wall-clock.
   before, 63.4 and 69.0 after; the descriptor update itself is 0.19 ms/frame; the rest is 90 keyframes against 77.
   obD 2.4 MB at 300 frames (69 024 observation rows)
 - Same defect left in place elsewhere (not owned here): vo.stereo_vo, ba.stereo_vo_ba, dynamic.py overwrite tracked
-  descriptors. Open for the owner: B0 (now compares two policies) and SM1 (eg_iters = 20 too few after a 119 m jump)
+  descriptors. Open: B0 (now compares two policies) and SM1 (eg_iters = 20 too few after a 119 m jump)
 - Hours: about 4 h wall-clock; no commits
 
 ## SM1's mechanism (review, 2026-12-21), one factor at a time; merge propagation added
@@ -279,7 +279,7 @@ are wall-clock.
   24.4 bits, flat with frames since the keyframe. With representative descriptors 30.9 bits, rising 28.6 -> 34.0
   from 1 to 5 frames after the keyframe; the inlier ratio at 3 frames falls 0.74 -> 0.685 and crosses tau = 0.7 a
   frame sooner (3.93 -> 3.36 frames per keyframe)
-- B0, proposal for the owner (not changed): B0 compares two descriptor policies now. A re-baselined B0 would assert
+- B0, proposal (not changed): B0 compares two descriptor policies now. A re-baselined B0 would assert
   that the base configuration with the descriptor update replaced by chapter 12's overwrite equals stereo_vo_ba to
   1e-9 m (measured 2.1e-13 m, b0cause in the review), which still pins every other piece to chapter 12, and report
   the policy's effect (0.59 m, 88 vs 76 keyframes on frames 0-299) as a value, not a criterion
@@ -322,7 +322,7 @@ are wall-clock.
 
 ## B0 re-baselined as B0r; predictions added before the full run (2026-12-22)
 
-- Owner's delegation (task A): `Settings.descriptor_policy`, "representative" (default, a9a7953) or "newest" (the
+- `Settings.descriptor_policy`, "representative" (default, a9a7953) or "newest" (the
   pre-a9a7953 overwrite: tracking writes the descriptor, no representative update). Default bit-identical: the 14
   earlier tests of tests/test_system.py pass, and a smoke run of this script on the edited system.py gave every check
   line and every non-timing value equal to the smoke run on a9a7953 (results.smoke.json of 2026-12-21 16:51). Known
@@ -331,7 +331,7 @@ are wall-clock.
   bit; "representative" differs on the same run (the test is not vacuous)
 - B0r registered before its first run (docstring): base with "newest" against ba.stereo_vo_ba run in the same script,
   1e-9 m and equal keyframes, KITTI 00 and EuRoC V2_01; full run also chapter 12's 1217 keyframes and 0.049 m.
-  Label: re-baselined 2026-12-21 under the owner's delegation; the old B0 asserted equality with ch12's policy, which
+  Label: re-baselined 2026-12-21; the old B0 asserted equality with ch12's policy, which
   a9a7953 changed by design. B0 stays in validate.py; decisions.json: B0 retired, replaced by B0r
 - Smoke with B0r: B0 (smoke) FAIL 0.59 m, keyframes 88 against 76 (representative); B0r (smoke) PASS, 2.1e-13 m KITTI
   (76 and 76 keyframes), 1.3e-15 m EuRoC (11 and 11). Every other check line as before

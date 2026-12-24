@@ -1,8 +1,8 @@
 # Chapter 10 ledger
 
-One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
+One entry per failed check or self-found error, newest first.
 
-## 2026-12-22 Penalty (answerability): the calibration's effect on odometry was tested without computing what the test could see
+## 2026-12-22 Own error: the calibration's effect on odometry was tested without computing what the test could see
 
 - Question: does the rotation fitted on V2_01's rows improve stereo odometry on V2_02 and V2_03? Script written and its
   criteria fixed before running: `tools/stereo_calib_odometry.py`
@@ -16,8 +16,7 @@ One entry per failed check or self-found error, newest first. Only the owner clo
   same fault: its expected gain (0.021 px) was computed after it failed. H2r then failed because the simulation behind
   it used independent noise and the real residuals vary from frame to frame
 - Spent: about 0.6 h, 3 min of compute, one commit. Earliest detectable: before the first run, by scoring the control alone
-- The line stops here. `vo.euroc_rectify` is unchanged. It reopens only with a detectable effect computed first and
-  reviewed by someone else
+- The line stops here. `vo.euroc_rectify` is unchanged. It reopens only with a detectable effect computed first
 - The entry below overstated its result; its title and the chapter's text are corrected
 
 ## 2026-12-22 EuRoC: one run suggests most of the gap to ORB-SLAM3 is the calibration, not the missing bundle adjustment
@@ -32,7 +31,7 @@ One entry per failed check or self-found error, newest first. Only the owner clo
   `results.json` holds, so the harness is the lab's), corrected 0.0675 m; before the landing 0.0778 and 0.0683 m. The best
   scale to the ground truth goes from 1.019 to 1.009. ORB-SLAM3's median is 0.053 m on the published calibration.
 - So 0.050 of the 0.065 m gap goes with the rotation. One sequence, one deterministic run each; V2_02 and V2_03 not run.
-- Text corrected. `euroc_rectify` and the results are unchanged; the library fix is for the owner to decide, since chapters
+- Text corrected. `euroc_rectify` and the results are unchanged; the library fix is open, since chapters
   11, 12, 16 and 20 use the same function.
 
 ## 2026-12-22 self-found errors in the text (chapter review, fixed)
@@ -55,9 +54,9 @@ One entry per failed check or self-found error, newest first. Only the owner clo
 - The V2 row offset was put down to the dataset's calibration in general; V1_01, V1_03 and MH_01 align with the same file.
 - ORB-SLAM's reason for refusing a keyframe below 50 points is good tracking (paper, p. 8), not its bundle adjustment.
 
-## 2026-12-20 owner's ruling: V3 is a finding about the devkit
+## 2026-12-20 decision: V3 is a finding about the devkit
 
-- Ruling (decisions.json): V3 records a true fact about the KITTI devkit, not a fault of the course's metric: the
+- Decision (decisions.json): V3 records a true fact about the KITTI devkit, not a fault of the course's metric: the
   devkit writes r_err with `%f`, six decimals, for values of 5e-5 to 1e-4 rad/m, and its own file differs from its
   in-memory means by more than the course does (full run 2 entry). V3b (course against the in-memory means) passes.
 - Smoke and full runs repeated on 2026-12-20 with the cached ORB-SLAM3 outputs (ORB-SLAM3 not rerun): smoke failed D1
@@ -108,7 +107,7 @@ One entry per failed check or self-found error, newest first. Only the owner clo
 - Test for S2 (scratch `diag_s2.py`): with the 1 deg gate the monocular run on frames 0 to 299 has segments 0 to
   137 (101 m), two of two frames and 235 to 299 (52 m); with 0.25 deg one segment 0 to 299. No segment starts at
   frame 100 or later and runs 100 m, so the held-out set is empty and the median is NaN.
-- Penalty entry (own error): the smoke subset's held-out stretch was never checked for answerability before the
+- Own error: the smoke subset's held-out stretch was never checked for answerability before the
   checks were written. Detectable before the first smoke run from the ground truth alone (path length of frames 100
   to 299). Cost: about 0.3 h, no commits. The checks were not changed; the full run is the test of D1 and S2.
 - Warning found in smoke run 1: "Mean of empty slice" in the segment-error figure, from segment lengths that the

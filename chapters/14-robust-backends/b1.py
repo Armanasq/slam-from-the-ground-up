@@ -1,4 +1,4 @@
-"""Experiment B1 (docs/plan/proposals/14-B1.md, registered 2026-12-23): at a given share of false closures, does back end A
+"""Experiment B1 (registered 2026-12-23): at a given share of false closures, does back end A
 fail less often than back end B on the same draws?
 
 Runs. The lab's three graphs, false closures at 10, 30 and 50 %, random and grouped, seeds 10 to 39 (new; the lab used 0

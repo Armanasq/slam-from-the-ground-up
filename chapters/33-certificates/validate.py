@@ -69,7 +69,7 @@ Checks.
   Added after smoke run 2 failed K1 and H1 (ledger.md), labelled post hoc:
   K1b K1's bands applied to the rounded estimate refined by Newton
   H1b H1 with kappa and tau multiplied by 100 (noise sigma / 10, CRLB / 100)
-  Registered 2026-12-20 after the owner's ruling of 2026-12-20 (K1 retired: SE-Sync does not publish how its cube's
+  Registered 2026-12-20 after the decision of 2026-12-20 (K1 retired: SE-Sync does not publish how its cube's
   loop closures are generated, and the neighbour density moves the 20 deg gap by 2.5 orders, ledger.md), before any
   of its held-out instances was run:
   K1r the reference is this book's own cube generator, fully specified above (certify.cube(10, 0.1, kappa, 75):
@@ -86,7 +86,7 @@ Checks.
      about 3 is resolved and a factor of 2 may not be; the density change that K1 met (a factor of 460) is. Levels
      where every gap in both sets is 0 (the relaxation exact) give p = 1. The check itself is tested before the run
      on a known pass (two samples from one distribution) and a known fail (the same with one shifted by 10 sd).
-     (registered after the owner's ruling of 2026-12-20)
+     (registered after the decision of 2026-12-20)
   Registered 2026-12-22 with the corrected 3D Langevin sampler, before any run with it:
   K0 the cube's noise is what its weights claim: at the lowest noise level of the run, the mean over the ten
      realizations of p_SDP / (6 m - 6 (n - 1)) lies in [0.95, 1.05]. By hand: kappa ||R - I||_F^2 = 2 kappa theta^2 has
@@ -541,7 +541,7 @@ def main():
     R_.check("K1b (post hoc) the same bands for the rounded estimate refined by Newton",
              all(g <= 1e-4 for g in lo_r) and len(hi_r) == 1 and 2e-3 <= hi_r[0] <= 5e-2,
              "; ".join(f"{r['deg']:g} deg {r['gap_ref']:.1e}" for r in rows))
-    # K1r: the reference and held-out gaps, level by level (registered after the owner's ruling of 2026-12-20)
+    # K1r: the reference and held-out gaps, level by level (registered after the decision of 2026-12-20)
     rg = np.random.default_rng(0)                                   # the test on a known pass and a known fail
     za, zb = rg.normal(size=10), rg.normal(size=10)
     assert perm_p(za, zb) > 0.01 and perm_p(za, zb + 10) < 1e-4, "K1r's permutation test fails its own test"
@@ -551,7 +551,7 @@ def main():
         b = [c["gap_rel"] for c in cube_ho if c["deg"] == deg]
         k1r.append((deg, np.mean(a), np.mean(b), perm_p(a, b), int(sum(c["sdp_ok"] for c in cube_ho if c["deg"] == deg))))
     alpha = 0.01 / len(LEVELS)
-    R_.check("K1r (registered after the owner's ruling of 2026-12-20) held-out cube gaps equal the book's own reference",
+    R_.check("K1r (registered after the decision of 2026-12-20) held-out cube gaps equal the book's own reference",
              all(p >= alpha for *_, p, _ in k1r) and all(c["sdp_ok"] for c in cube_ho),
              f"alpha {alpha:.2g}; " + "; ".join(f"{d:g} deg {a:.1e} vs {b:.1e} p {p:.2g}" for d, a, b, p, _ in k1r))
     for d, a, b, p, _ in k1r:

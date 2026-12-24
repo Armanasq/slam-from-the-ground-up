@@ -1,4 +1,4 @@
-"""Check R3 of validate.py (proposal docs/plan/proposals/29-R3.md; criterion in validate.py's docstring).
+"""Check R3 of validate.py (criterion in validate.py's docstring).
 
 Every pair (k, k + 5) of a sequence: ORB matches, depth of frame k, PnP in RANSAC, translation error against the motion
 capture. Arm A keeps every match, arm B drops the matches on people (the person mask of frame k grown by 5 px), arm N drops

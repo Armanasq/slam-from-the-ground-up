@@ -49,8 +49,8 @@ and the same starts on V2_02 (held out). Smoke: 10 s segments (100 keyframes), t
      velocity at least 5 times that of the figure eight [SLAM Handbook Table 11.1, via chapter 20 I2]
   D2 monocular pure rotation of 5 deg (synthetic, 200 points, 0.5 px noise): ORB-SLAM's R_H > 0.45 (homography
      chosen); a 0.3 m sideways translation: R_H < 0.45 [chapter 09's score; for a pure rotation H is exact]
-Registered 2026-12-20 after the owner's ruling of 2026-12-20 (P9, A1 and D1 retired, ledger.md), before any of their
-held-out runs or simulations existed (registered after the owner's ruling of 2026-12-20):
+Registered 2026-12-20 after the decision of 2026-12-20 (P9, A1 and D1 retired, ledger.md), before any of their
+held-out runs or simulations existed (registered after the decision of 2026-12-20):
   P9r k1 off by m: the radial residual ratio is predicted from the variation of the injected displacement along each
      track. The window's landmarks take up each track's mean displacement (ledger.md, P9), so per keyframe the
      residual grows in quadrature with what is left, res_f^2 = res_c^2 + (b v)^2, v the median over a region's
@@ -364,7 +364,7 @@ for f in FAULTS7:
     R[f"ans_{f}_n"] = "/".join(map(str, ans[f]))
 R["myst_ms_med"] = f"{np.median(myst['ms']):.0f}"
 
-# ---------------------------------------------------------------- P9r, A1r (registered after the owner's ruling of 2026-12-20)
+# ---------------------------------------------------------------- P9r, A1r (registered after the decision of 2026-12-20)
 te_clean_o = {c["k0"]: o for c, o in zip(te_cfg, te_o) if c["fault"] == "clean"}
 p9r_cfg = [faults.inject(faults.segment(TEST, k0, SEG_N), "intrinsics", 0.02, 201 + 2 * s) for s, k0 in enumerate(STARTS)]
 a1r_cfg = [faults.inject(faults.segment(TEST, k0, SEG_N), "bias_step", m, 200 + s)
@@ -419,7 +419,7 @@ for o in p9r_o:
     ho9.append((meas, ratio_pred(b9, oc, v), faults.signature(oc)["radial"]))
 dev9 = [abs(np.log(m / p_)) for m, p_, _ in ho9]
 dev9_0 = [abs(np.log(m / c)) for m, _, c in ho9]
-R.check("P9r (registered after the owner's ruling of 2026-12-20) the k1 residual follows the along-track variation",
+R.check("P9r (registered after the decision of 2026-12-20) the k1 residual follows the along-track variation",
         max(dev9) <= band9, f"b {b9:.2f}, bound {band9:.3f}; |log(measured / predicted)| "
         + ", ".join(f"{x:.3f}" for x in dev9) + "; with b = 0: " + ", ".join(f"{x:.3f}" for x in dev9_0))
 R["p9r_b"], R["p9r_band"] = f"{b9:.2f}", f"{band9:.3f}"
@@ -438,7 +438,7 @@ def paired_step(o, oc, skip=20, lag=30):
 
 a1r = {m: [paired_step(o, te_clean_o[o["cfg"]["k0"]]) for o in a1r_o if o["cfg"]["mag"] == m] for m in LADDER["bias_step"]}
 a1r_n = {m: sum(x >= 0.5 * m for x in v) for m, v in a1r.items()}
-R.check("A1r (registered after the owner's ruling of 2026-12-20) the bias step answerable, faulted minus clean",
+R.check("A1r (registered after the decision of 2026-12-20) the bias step answerable, faulted minus clean",
         any(n >= 5 for n in a1r_n.values()),
         "; ".join(f"{m} m/s^2: {a1r_n[m]} of 6 reach {0.5 * m:.2f} (" + ", ".join(f"{x:.2f}" for x in a1r[m]) + ")"
                   for m in LADDER["bias_step"]))
@@ -503,7 +503,7 @@ for kind in ("figure8", "const"):
             assert scale_info(sim.R[ks], pc, dts, a_s_override=3) < 1e-20, "D1r's information fails its own test"
         v.append(scale_info(sim.R[ks], pc, dts))
     info[kind] = float(np.median(v))
-R.check("D1r (registered after the owner's ruling of 2026-12-20) constant velocity carries at most 1/25 of the scale information",
+R.check("D1r (registered after the decision of 2026-12-20) constant velocity carries at most 1/25 of the scale information",
         info["const"] <= info["figure8"] / 25 and info["figure8"] >= 1e-12,
         f"relative information of s: constant velocity {info['const']:.2e}, figure eight {info['figure8']:.2e}, "
         f"ratio {info['const'] / info['figure8']:.2e}")

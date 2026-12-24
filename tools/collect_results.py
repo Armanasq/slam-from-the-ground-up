@@ -3,7 +3,7 @@
 file again for every page (about 6 ms per value); a page that quotes a value nobody measured stops the script. Smoke results are refused. A result with failed checks is passed
 through with chNN.status naming them, and the chapter must show that status to the reader.
 
-results.json is the measured record and is never edited by hand. The owner's rulings on failed checks live beside it
+results.json is the measured record and is never edited by hand. Decisions on failed checks live beside it
 in decisions.json: {"<check id>": {"ruling": "finding" | "retired" | "withdrawn", "date": "YYYY-MM-DD", "reason": "...",
 "replaced_by": "<check id>" (retired only), "evidence": "<script or ledger entry>" (withdrawn only)}}. A "finding" is a
 failure that is a true fact about an outside reference; a "retired" check could not pass as written and is replaced by
@@ -44,9 +44,9 @@ for f in sorted(root.glob("chapters/*/results.json")) + [root / "workshop/result
     if find:
         parts.append("findings about a reference: " + ", ".join(find))
     if ret:
-        parts.append("retired by the owner and replaced: " + ", ".join(f"{k} by {dec[k]['replaced_by']}" + (" (passes now)" if ids[k]["pass"] else "") for k in ret))
+        parts.append("retired and replaced: " + ", ".join(f"{k} by {dec[k]['replaced_by']}" + (" (passes now)" if ids[k]["pass"] else "") for k in ret))
     if wd:
-        parts.append("withdrawn by the owner (hypothesis shown false, no replacement): " + ", ".join(wd))
+        parts.append("withdrawn (hypothesis shown false, no replacement): " + ", ".join(wd))
     chapter = "ws" if f.parent.name == "workshop" else f"ch{f.parent.name[:2]}"
     lines.append(f"{chapter}:")
     lines.append(f"  status: \"{'; '.join(parts)}\"")

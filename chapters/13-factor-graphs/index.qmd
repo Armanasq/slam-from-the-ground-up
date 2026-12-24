@@ -10,7 +10,7 @@ Checks: {{< var ch13.status >}}. See the lab section (@sec-graph-lab) and `ledge
 found its cause. Two are wrong expectations about GTSAM: its g2o reader invents vertices for a file that has none
 (R1), and its Gauss-Newton optimizer stops when the error rises while its Pose2 factor uses a different residual (B3).
 The third timed Levenberg-Marquardt's rejected steps instead of a batch solve (I2). The post hoc checks R1b, B3b and
-I2b test those explanations. On 20 December 2026 the course owner recorded R1 and B3 as findings about GTSAM 4.2, not
+I2b test those explanations. On 20 December 2026 I recorded R1 and B3 as findings about GTSAM 4.2, not
 open failures, and retired I2 in favour of I2r, which times one linearise and eliminate, best of five, on a graph with
 noise the lab had not drawn before, and records the machine's load beside the result.
 :::
@@ -168,7 +168,7 @@ the information of $\operatorname{Log}$ on both sides.
 {{< var ch13.r1_spher_dz >}} on sphere2500 and the information matrices to $10^{-9}$ relative. R1 still fails, on a wrong
 expectation: manhattan has no vertices, the check required GTSAM's reader to return none, and it returns 3500, made
 by composing the odometry from the identity [@gtsam42between, dataset.cpp lines 536 to 541]. They equal
-`graph.odometry_chain`, with a largest difference of {{< var ch13.r1b_dp >}} (R1b, post hoc). The course owner
+`graph.odometry_chain`, with a largest difference of {{< var ch13.r1b_dp >}} (R1b, post hoc). I
 recorded R1 as a finding about GTSAM's reader: a reader that fills in vertices a file does not have is a fact to know
 before comparing starts, not an error in either reader. The four files are the versions in the SE-Sync repository; the paper reports certified global optima for sphere2500 and
 parking-garage [@rosen2019sesync, pdf p. 24]. Manhattan is Olson et al.'s simulated graph of 3500 poses
@@ -232,7 +232,7 @@ difference, and the cost there is higher by {{< var ch13.b4_spher_dcost >}} and 
 intel and manhattan, where the residual differs as well, the distance is {{< var ch13.b4_intel_dp >}} m and
 {{< var ch13.b4_manha_dp >}} m. The difference grows with the residuals, so it matters most on an inconsistent graph,
 which is also where a robust kernel is at work. A comparison with GTSAM on planar data therefore has to give both
-sides the same residual before it compares their answers, as B3b does. The course owner recorded B3 as a finding
+sides the same residual before it compares their answers, as B3b does. I recorded B3 as a finding
 about GTSAM 4.2 for these two reasons, its early stop and its Pose2 residual.
 
 Both simplifications are build options, and their defaults have changed since 4.2: in the development version
@@ -580,7 +580,7 @@ part of the run iSAM2's estimate is already the optimum, so Levenberg-Marquardt 
 makes zero iterations at {{< var ch13.i2_lm_zero_it >}} of the 25 steps, and spends its time on rejected trial steps
 while raising its damping. Its time there counts those trials, not the size of the graph. One linearise and
 eliminate of the graph so far, the unit of work of any batch solver, grows with slope {{< var ch13.i2b_slope_lin >}}
-and takes {{< var ch13.i2b_lin_last_ms >}} ms at the end (I2b, post hoc). The course owner retired I2, and its
+and takes {{< var ch13.i2b_lin_last_ms >}} ms at the end (I2b, post hoc). I retired I2, and its
 replacement I2r, written before its first run, measures that unit of work on a graph whose noise the lab had not drawn
 before (seed 1000), as the best of five timings, with the machine's load average written beside the result. iSAM2's
 steps without a loop closure grow with slope {{< var ch13.i2r_slope_isam >}} and one linearise and eliminate with
@@ -675,7 +675,7 @@ truth by `opt.kitti_pose_graph`: graph A as in @sec-batch-estimation ({{< var ch
 {{< var ch13.a_loops >}} loop closures) and graph B (every pose). The smoke run cuts KITTI 00 to its first 2500 poses
 and keeps the benchmarks and every check unchanged. The full run takes {{< var ch13.run_min >}} min. Checks:
 {{< var ch13.status >}}. The thresholds were written in `validate.py` before the first run, I2r's on 20 December
-2026, after the owner retired I2 and before I2r's first run. Fill counts and timings
+2026, after I retired I2 and before I2r's first run. Fill counts and timings
 were seen in a design probe before then, so they are reported as measurements and no check has a threshold on them.
 
 The KITTI 00 ground truth is itself inconsistent by 1 to 2 m where the route revisits a place (@sec-loop-truth,

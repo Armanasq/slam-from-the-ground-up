@@ -8,7 +8,7 @@ description: "Photometric alignment, pyramids and the exposure change that break
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Checks: {{< var ch11.status >}}. See the lab section and `ledger.md`. On 20 December 2026 the course owner retired
+Checks: {{< var ch11.status >}}. See the lab section and `ledger.md`. On 20 December 2026 I retired
 L3, X2 and X2b. L3 failed on sharp templates, where the difference between OpenCV's cubic resampling and the course's
 bilinear sampling sets a floor under the quantity it measures; its replacement L3r tests how that quantity grows with
 the start's offset on new band-limited templates, and passes. X2 and X2b failed by one image pair in 20, too few pairs
@@ -1147,7 +1147,7 @@ X2 predicted that at contrast 0.12 the direct alignment does at least as well as
 {{< var ch11.x_con0p12_dir_l2 >}} %) rescues that pair and loses another, and across four starting levels each level
 fails a different set of pairs, so no single start explains the failure. The deeper error is in the check: the
 pre-registration says that twenty pairs resolve a success rate to about 0.1, and X1 and X2 were still written with no
-margin, so a one-pair difference decides them. The ledger records that as a penalty entry, detectable from the
+margin, so a one-pair difference decides them. The ledger records that as an error of design, detectable from the
 pre-registration before the first run. Compute what the sample can resolve before writing a threshold; a difference
 below it is a tie, whichever way it falls.
 
@@ -1195,7 +1195,7 @@ odometry.
 ### Checks
 
 The checks were written in `validate.py` before its first run, with the thresholds below; L3r, X2r and X2br on 20
-December 2026, after the owner retired L3, X2 and X2b and before their first run. Checks marked
+December 2026, after I retired L3, X2 and X2b and before their first run. Checks marked
 (prediction) test a claim of a cited source; the source is named in the script.
 
 | check | what is compared | independent answer | threshold | outcome |

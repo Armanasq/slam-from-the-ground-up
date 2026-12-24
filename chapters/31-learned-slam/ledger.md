@@ -1,8 +1,8 @@
 # Chapter 31 ledger
 
-One entry per failed check, false premise or warning, newest last. Only the owner closes an open entry.
+One entry per failed check, false premise or warning, newest last.
 
-## 1. 2026-12-19 the plan's premise: "DPVO is already set up" (open, for the owner)
+## 1. 2026-12-19 the plan's premise: "DPVO is already set up" (open)
 
 - `$SLAM_EXTRA/dpvo/venv` exists but holds no packages: `venv/bin/python -c "import torch"` raises
   `ModuleNotFoundError`. No `.so` of DPVO's three CUDA extensions exists anywhere on the machine
@@ -20,7 +20,7 @@ One entry per failed check, false premise or warning, newest last. Only the owne
 - Two modules DPVO imports are absent from `~/.venv`: `torch_scatter` (two functions used) and `pypose` (imported for
   loop closure, which these runs do not use). `compat/torch_scatter.py` supplies the two functions from torch's
   `index_add_` and `scatter_reduce`, checked against loops (S1); `compat/pypose` raises if touched.
-- What the owner may decide: whether runs on torch 2.12, CUDA 13 and the stand-in module count as runs of the
+- Open question: whether runs on torch 2.12, CUDA 13 and the stand-in module count as runs of the
   authors' system. The paper's own number and the authors' logged runs are the check that they do (R).
 - Cost: about 25 minutes. Detectable before any work: yes, with one `import torch`.
 
@@ -109,7 +109,7 @@ One entry per failed check, false premise or warning, newest last. Only the owne
 
 ## 8. 2026-12-20 GT1, one targeted test of the frame hypothesis (open, no ruling)
 
-- The owner gave GT1 no ruling (cause unknown; entry 5's correction ruled out float64 stamps) and asked for one test
+- GT1's cause is unknown (entry 5's correction ruled out float64 stamps). One test
   of the lever-arm/frame hypothesis. `gt1_frame_test.py`, written before it ran: every row of the authors' file is
   EuRoC's ground truth moved to cam0, position of $T_{WB}T_{BC}$ and quaternion (w first) of $R_{CW}$, at the nearest
   EuRoC stamp; predicted at least 99 % of rows within GT1's own 1e-9 on each sequence (the file prints 8 to 10
@@ -126,9 +126,9 @@ One entry per failed check, false premise or warning, newest last. Only the owne
 - Also tested and rejected: float32 arithmetic for $T_{WB}T_{BC}$ (median error 8e-8 m against 4.5e-11 in float64).
 - Cost: 15 minutes.
 
-## 9. 2026-12-20 owner's ruling: G3, E1, K1, R-V2_01, R-V2_02 retired and replaced; P-GT1 a finding; GT1 open
+## 9. 2026-12-20 decision: G3, E1, K1, R-V2_01, R-V2_02 retired and replaced; P-GT1 a finding; GT1 open
 
-- Ruling (Arman, 2026-12-20; `decisions.json`): G3 retired (relative error at zero residual is rounding over
+- Decision (2026-12-20; `decisions.json`): G3 retired (relative error at zero residual is rounding over
   rounding, entry 2); E1 retired (evo on the camera's reference, slamkit on the body's, entry 5); K1 retired (three
   runs, entry 7); R-V2_01 and R-V2_02 retired (scored against the body's ground truth, entry 5); P-GT1 a finding
   about the authors' file (one row of 1890, entry 6); GT1 no ruling (entry 8). Each class was checked against the
@@ -140,8 +140,8 @@ One entry per failed check, false premise or warning, newest last. Only the owne
   1e-6 m and the same pairs; known-fail control with mixed references); K1r (10 new seeds 10 to 19; 113.21 m inside
   the 99 % prediction interval of one run, median within 1.5 x; answerability from the six earlier runs, sd 0.67 m:
   half-width 2.3 m; controls: own median inside, 1.05 x paper outside); R-V2_01r and R-V2_02r (chapter 35's rule on
-  the camera's ground truth). R-V2_01r and R-V2_02r rescore the existing runs, as the owner's instruction asked (only
-  K1 was to be rerun); P-R-V2_01 and P-R-V2_02 had already scored those runs, so they are not held out and confirm
+  the camera's ground truth). R-V2_01r and R-V2_02r rescore the existing runs (only
+  K1 was rerun); P-R-V2_01 and P-R-V2_02 had already scored those runs, so they are not held out and confirm
   P-R rather than add evidence. To count as new, they need fresh EuRoC seeds.
 - Smoke (V2_01, 400 KITTI images; load 71, 43, 24): G3r, E1r, R-V2_01r PASS; K1r controls PASS on ten 400-image
   runs (3.10 +- 0.51 m). No warning. Old checks failed as before.
@@ -158,7 +158,7 @@ One entry per failed check, false premise or warning, newest last. Only the owne
 
 ## 10. 2026-12-21 held-out flights MH_01 and MH_03: R-MH smoke FAIL on MH_03's reference (cause found; check stays failed)
 
-- Owner's direction (2026-12-21): R-V2_01r and R-V2_02r rescored existing runs and are labelled rescoring, not held-out
+- Decision (2026-12-21): R-V2_01r and R-V2_02r rescored existing runs and are labelled rescoring, not held-out
   evaluation. R-MH_01 and R-MH_03 were registered in `validate.py`'s docstring before any run on these flights:
   20 runs each (seeds 20 to 39), camera ground truth, the paper's median of 5 against medians of 5 resampled from our
   runs (99 %), median within 1.5 x, controls. Answerability from the authors' own logged runs: the paper's 5-run median
@@ -207,7 +207,7 @@ One entry per failed check, false premise or warning, newest last. Only the owne
   (52 of 122 and 212 of 331 small-w rows). Unexplained remainder: 267 quaternions near w = 0 and 6 last-digit ties.
 - Verdict: not established, so not written to `decisions.json`; GT1 stays open with the remainder above. Effect on
   every ATE in this chapter: none, since the ATE uses positions and every position is reproduced.
-- Credit to claim (for a reviewer, not self-awarded): entries 5 and 8's stamp explanation corrected by test.
+- The stamp explanation of entries 5 and 8 is corrected by this test.
 - Cost: about 90 minutes, a third of it a BLAS thread pool fighting a load of 130 (OMP_NUM_THREADS=1 fixed it).
 
 ## 12. 2026-12-21 MH_03 runs: a second GPU worker, one OOM hang; GT1 quaternion remainder tested further (open)

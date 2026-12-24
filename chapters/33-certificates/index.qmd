@@ -9,7 +9,7 @@ description: "Local minima, chordal initialisation, and certifying a pose graph'
 ## Open checks in this chapter
 
 Checks: {{< var ch33.status >}}. Each failure has a test that found its cause, in `ledger.md` and in
-@sec-certify-disagree. The course owner ruled on them on 20 December 2026. G1 is a finding about GTSAM: its chordal
+@sec-certify-disagree. I decided on them on 20 December 2026. G1 is a finding about GTSAM: its chordal
 initialiser anchors the first rotation softly, which on an inconsistent graph is a different estimator
 (@sec-certify-chordal). K1 was retired: the gap of SE-Sync's rounded estimate on
 the cube depends on how many loop closures the cube has, which the paper does not specify. Since the noise sampler was
@@ -1102,8 +1102,8 @@ cost of {{< var ch33.b_parki_chordal_F >}} against {{< var ch33.b_spher_chordal_
 harmless when every residual is zero, such as a weight. The smallest test that separates "their bug", "our bug" and
 "a different estimator" is a replica: write the other library's linear system in numpy from its source, confirm that
 the replica reproduces the library's output to rounding, then change one setting at a time until it reproduces yours.
-Here the setting was the anchor's unit precision (@sec-certify-chordal). Neither code is wrong: the course owner ruled
-on 20 December 2026 that G1's failure is a finding about GTSAM, and the text names the two estimators.
+Here the setting was the anchor's unit precision (@sec-certify-chordal). Neither code is wrong: I recorded
+G1's failure on 20 December 2026 as a finding about GTSAM, and the text names the two estimators.
 
 ### A published curve, missed and then matched, and neither means much (K1)
 
@@ -1188,7 +1188,7 @@ on garage and intel and the cube at six noise levels before then, and its number
 | H1b (post hoc) | the same, noise σ divided by 10 | the CRLB | $\chi^2$ 99 % band | pass |
 
 : Checks of the chapter 33 lab. The outcome column is that of the full run; the status line above is generated from
-`results.json`. K1 was retired by the course owner on 20 December 2026; K1r was written after that ruling and before
+`results.json`. K1 was retired on 20 December 2026; K1r was written after that ruling and before
 its realisations were drawn. {#tbl-certify-checks}
 
 Three checks fail; @sec-certify-disagree takes each through the test that found its cause, and `ledger.md` has the

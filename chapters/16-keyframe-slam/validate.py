@@ -24,7 +24,7 @@ Checks:
   B0  the base configuration (loop closing, culling and relocalisation off) reproduces chapter 12: smoke, the same
       trajectory as ba.stereo_vo_ba on frames 0 to 299 to 1e-9 m; full, 1217 keyframes and t_err 1.12 % on KITTI 00,
       ATE 0.049 m on EuRoC V2_01 (chapter 12's results.json)
-  B0r (re-baselined 2026-12-21 under the owner's delegation; the old B0 asserted equality with chapter 12's descriptor
+  B0r (re-baselined 2026-12-21; the old B0 asserted equality with chapter 12's descriptor
       policy, which commit a9a7953 changed by design: tracking no longer overwrites a map point's descriptor, a
       representative is chosen at keyframes). Written before its first run. The base configuration with
       descriptor_policy="newest" (the pre-a9a7953 overwrite) gives the same trajectory as ba.stereo_vo_ba (window 10,
@@ -54,7 +54,7 @@ Checks:
   F1  the failure: frames 3545 to 3559 dropped. With relocalisation, frame 3560 is relocalised and its pose relative to
       frame 3544 is within 0.5 m and 1 deg of the ground truth's; without it (chapter 12's behaviour) the same error
       exceeds 2 m
-  F1r (registered after the owner's ruling of 2026-12-20; F1 retired: its 1 deg bound was 1.7 times the tracker's own
+  F1r (registered after the decision of 2026-12-20; F1 retired: its 1 deg bound was 1.7 times the tracker's own
       0.58 deg error over the same frames without a gap, and it rested on one gap). Written before its first run.
       Held-out gaps: in KITTI 00 frames 300 to 4540, the 5 windows of 15 dropped frames a..a+14 whose ground-truth
       rotation between frames a-1 and a+15 is largest, chosen greedily at least 300 frames from each other and from F1's
@@ -638,7 +638,7 @@ R["f1r_loadavg"] = ", ".join(f"{x:.0f}" for x in os.getloadavg())
 rows_ = "; ".join(f"{a}: lost {bool(l)} reloc {bool(r_)} gap {e[0]:.2f} m {e[1]:.2f} deg, bound {b[0]:.2f} m {b[1]:.2f} deg, "
                   f"no-gap {f[0]:.2f} m {f[1]:.2f} deg, no reloc {n[0]:.2f} m {n[1]:.2f} deg"
                   for a, l, r_, e, b, f, n in zip(F1R_A, lost_n, rel_g, eg, bnd, ef, en))
-R.check(f"F1r{' (smoke)' if SMOKE else ''} (registered after the owner's ruling of 2026-12-20) relocalisation across "
+R.check(f"F1r{' (smoke)' if SMOKE else ''} (registered after the decision of 2026-12-20) relocalisation across "
         "held-out gaps in turns, within the no-gap error plus the run-to-run spread", f1r,
         f"margin {M1r[0]:.2f} m, {M1r[1]:.2f} deg; {int(lost_n.sum())} of {len(F1R_A)} gaps lost without "
         f"relocalisation; controls: no-reloc exceeds {ctl_fail}, jitter within {ctl_pass}; {rows_}")

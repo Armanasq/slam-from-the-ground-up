@@ -1,6 +1,6 @@
 # Chapter 29 ledger
 
-One entry per failed check. Status stays open until the course owner closes it.
+One entry per failed check.
 
 ## D2: depth, intrinsics and ground truth, nearest-neighbour distance 1 s apart
 
@@ -151,9 +151,9 @@ One entry per failed check. Status stays open until the course owner closes it.
   unresolved. No other check changed.
 - Status: open (A1)
 
-## Owner's ruling (2026-12-20): D2 and F2 retired and replaced; E1 and X1 findings; A1b, P1, X2, R1b, M1b open
+## Decision of 2026-12-20: D2 and F2 retired and replaced; E1 and X1 findings; A1b, P1, X2, R1b, M1b open
 
-- Ruling (Arman, 2026-12-20): D2 and F2 retired (`decisions.json`), replaced by D2r and F2r; E1 and X1 findings about
+- Decision (2026-12-20): D2 and F2 retired (`decisions.json`), replaced by D2r and F2r; E1 and X1 findings about
   outside references; A1b, P1, X2, R1b and M1b stay open. `results.json` keeps every check as measured.
 - E1 verified before recording it: TUM's `evaluate_rpe.py` (lines 285 to 287) forms
   ominus(ominus(P_j, P_i), ominus(Q_j, Q_i)) with ominus(a, b) = a^-1 b, i.e. (P_j^-1 P_i)^-1 (Q_j^-1 Q_i) from the
@@ -213,11 +213,11 @@ One entry per failed check. Status stays open until the course owner closes it.
   error with the people removed is larger than any effect the comparison could show.
 - Text: the callout, @tbl-dyn-ate's reading and the closing section now say that the instrument is at fault and that more
   starts would not help. R1, M1, R2 and M2 stay as measured and marked void; A1b, R1b and M1b stay open.
-- Proposal for a score without drift, on data on disk: `docs/plan/proposals/29-R3.md`, not run.
+- Proposal for a score without drift, on data on disk: R3, not run.
 
 ## 2026-12-23 R3 registered before arm B was run
 
-- R3 as in `docs/plan/proposals/29-R3.md`, approved in review; full text in `validate.py`, code in `r3.py`. Every pair (k, k + 5)
+- R3: full text in `validate.py`, code in `r3.py`. Every pair (k, k + 5)
   of the four sequences; RANSAC seed 0, random arm seed k, bootstrap seed 29, 10,000 resamples, blocks of 60 frames. Pass:
   95 % interval of B - N below 0 on walking_static and its upper end below 1 mm on sitting_static.
 - The review's condition: the detectable effect is computed from the measured spread of B - N; above 4.6 mm on

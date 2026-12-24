@@ -44,8 +44,8 @@ uniform, rho ~ N(0, 2^2 m^2) per axis, sigma ~ U(-1, 1); 200 random elements per
   U4 at the level whose sigma_r * sqrt(frames) is closest to 0.6 rad: tangent coverage within 0.95 +- 0.02
   U5 same level: Cartesian coverage differs from 0.95 by at least 0.03
   U6 no NaN or inf in any Monte Carlo pose
-Registered after the owner's ruling of 2026-12-20 (G3 is a finding about GTSAM; P2, U5 and P5 retired):
-  P2r (registered after the owner's ruling of 2026-12-20) with the series threshold set to 1e-8 rad, the error of
+Registered after the decision of 2026-12-20 (G3 is a finding about GTSAM; P2, U5 and P5 retired):
+  P2r (registered after the decision of 2026-12-20) with the series threshold set to 1e-8 rad, the error of
      jr_se3 against the expm reference is the rounding of its closed-form coefficients and nothing else: for every
      angle, J_wrong - J_ref equals sum_k (c_k(float64 closed form) - c_k(series)) M_k, with c_k = B, C, D, E of
      Sola eqs. 145 and 180 written out here and M_k the matrices each multiplies, to 1e-14 absolute (P2 measured the
@@ -53,11 +53,11 @@ Registered after the owner's ruling of 2026-12-20 (G3 is a finding about GTSAM; 
      this is the dropped term itself (B t / 2 dominates near 1e-8 rad, D t^2 / 24 near 1e-4). Held-out data: 80
      angles from 10^-8.95 to 10^-1.05 rad, half a step off P2's grid, below 0.2 so the series is exact to 3e-15, and
      a new direction (seed 31)
-  U5r (registered after the owner's ruling of 2026-12-20) at a fixed 10 mrad per frame, on the whole of KITTI 00 in
+  U5r (registered after the decision of 2026-12-20) at a fixed 10 mrad per frame, on the whole of KITTI 00 in
      both runs, with seed 3000 (P6 used 2000) and the poses at frames 50, 150, ... (P6 scored multiples of 100): the
      lowest Cartesian coverage over the n poses is below 0.95 - z SE, z = Phi^-1(1 - 0.01 / (2 n)) (Bonferroni: under
      a right ellipse, the chance that any of the n poses falls that low is 1 %), and below the lowest tangent coverage
-  P5r (registered after the owner's ruling of 2026-12-20) one claim per noise level, on fixed frame ranges that do
+  P5r (registered after the decision of 2026-12-20) one claim per noise level, on fixed frame ranges that do
      not change between smoke and full run, new seeds 4020 and 4010:
      (a) 20 mrad over frames 0 to 1000 (where P5's cause was found): with the Monte Carlo's own mean and covariance,
          the tangent 95 % region holds less than 0.95 - 3 SE (the shape is not Gaussian)
@@ -290,7 +290,7 @@ R["p2_wrong_at"] = f"{tlist[np.argmax(p2['wrong'])]:.0e}"
 R["p2_gtsam_max"], R["p2_gtsam_at"] = f"{p2['gtsam'].max():.0e}", f"{tlist[np.argmax(p2['gtsam'])]:.0e}"
 R["p2_wrong_1e5"] = f"{p2['wrong'][np.argmin(np.abs(tlist - 1e-5))]:.0e}"
 
-# ---- P2r (registered after the owner's ruling of 2026-12-20): the error is the coefficients' rounding ----
+# ---- P2r (registered after the decision of 2026-12-20): the error is the coefficients' rounding ----
 closed = dict(B=lambda t: (1 - np.cos(t)) / t**2, C=lambda t: (t - np.sin(t)) / t**3,
               D=lambda t: (1 - t**2 / 2 - np.cos(t)) / t**4, E=lambda t: (t - np.sin(t) - t**3 / 6) / t**5)
 series = dict(B=lie._B, C=lie._C, D=lie._D, E=lie._E)       # Taylor series below 0.2 rad (the course threshold)
@@ -327,7 +327,7 @@ with np.errstate(all="ignore"):
         p2r_dom.append(max(parts, key=lambda k: np.abs(parts[k]).max()))
 p2r_res, p2r_err = np.array(p2r_res), np.array(p2r_err)
 kx = int(np.argmax(p2r_err))
-R.check("P2r (registered after the owner's ruling of 2026-12-20) the 1e-8 threshold's error is the coefficients' rounding",
+R.check("P2r (registered after the decision of 2026-12-20) the 1e-8 threshold's error is the coefficients' rounding",
         np.isfinite(p2r_res).all() and p2r_res.max() <= 1e-14,
         f"{len(t_r)} angles: largest error {p2r_err.max():.1e} at {t_r[kx]:.1e} rad (largest term {p2r_dom[kx]}); "
         f"measured minus predicted at most {p2r_res.max():.1e}")
@@ -524,7 +524,7 @@ R.check("P5 (post hoc) at the high level the covariance is right and the shape i
         f"covariance: tangent {own_t:.4f}, Cartesian {own_c:.4f}; along-track excess kurtosis {kurt:.2f}")
 R["p5_ratio_min"], R["p5_ratio_max"] = f"{var_ratio.min():.2f}", f"{var_ratio.max():.2f}"
 
-# ---- U5r, P5r (registered after the owner's ruling of 2026-12-20): fixed levels and frame ranges, new seeds ----
+# ---- U5r, P5r (registered after the decision of 2026-12-20): fixed levels and frame ranges, new seeds ----
 T_all = datasets.kitti_poses("00")
 dT_all = pose.inv_T(T_all[:-1]) @ T_all[1:]
 Q10 = Qof(10)
@@ -546,7 +546,7 @@ for k, D in enumerate(dT_all, 1):
 u5r = np.array(u5r)
 z_u = _norm.ppf(1 - 0.01 / (2 * len(u5r)))
 ku = int(np.argmin(u5r[:, 2]))
-R.check("U5r (registered after the owner's ruling of 2026-12-20) at 10 mrad the Cartesian coverage is off somewhere "
+R.check("U5r (registered after the decision of 2026-12-20) at 10 mrad the Cartesian coverage is off somewhere "
         "along the route", u5r[:, 2].min() < 0.95 - z_u * se and u5r[:, 2].min() < u5r[:, 1].min(),
         f"{len(u5r)} poses: lowest Cartesian {u5r[:, 2].min():.3f} at frame {int(u5r[ku, 0])} (bound "
         f"{0.95 - z_u * se:.3f}, z = {z_u:.2f}), lowest tangent {u5r[:, 1].min():.3f}")
@@ -563,7 +563,7 @@ for s_r, nfr, seed in [(20, 1000, 4020), (10, len(dT_all), 4010)]:
 r_hi = 1 + 3 * np.sqrt(2 / (N - 1))
 ok_a = p5r[20][0] < 0.95 - 3 * se
 ok_b = abs(p5r[10][0] - 0.95) <= 3 * se and p5r[10][1].max() > r_hi
-R.check("P5r (registered after the owner's ruling of 2026-12-20) one claim per noise level", ok_a and ok_b,
+R.check("P5r (registered after the decision of 2026-12-20) one claim per noise level", ok_a and ok_b,
         f"(a) 20 mrad, 1000 frames: own-Gaussian tangent coverage {p5r[20][0]:.4f} (bound < {0.95 - 3 * se:.4f}): "
         f"{'pass' if ok_a else 'fail'}; (b) 10 mrad, {len(dT_all)} frames: own coverage {p5r[10][0]:.4f}, variance "
         f"ratios {np.round(p5r[10][1], 3).tolist()} (largest must exceed {r_hi:.3f}): {'pass' if ok_b else 'fail'}")

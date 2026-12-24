@@ -53,7 +53,7 @@ Answerability, computed before building (scratch run, 10 KITTI and 10 EuRoC refe
   pairs per cell and a per-pair spread of about 1 deg in translation direction, a paired difference between two
   estimators smaller than about 0.45 deg (2 sigma / sqrt n) cannot be resolved; for rotation about 0.02 deg.
   EuRoC gap 1 (1.5 cm baseline) gives a translation direction no better than chance: the failure, on real data.
-Registered after the owner's ruling of 2026-12-20 (decisions.json), written before they were run. Held-out data:
+Registered after the decision of 2026-12-20 (decisions.json), written before they were run. Held-out data:
   KITTI reference frames k_ref + 25 and EuRoC reference frames e_ref - 50, the same gaps; none of these pairs was in
   any earlier run (KITTI pairs end at i + 16 < i + 25; EuRoC pairs end at i - 18 and start after the previous
   reference frame's last pair). Every estimate as in job().
@@ -590,8 +590,8 @@ if __name__ == "__main__":
              f"median angle {np.median(pair_ang_p):.0f} deg over 20 permutations")
     R_["w_spread_p"] = f"{np.median(pair_ang_p):.0f}"
 
-    # ================================================================ registered after the owner's ruling of 2026-12-20
-    TAG = "(registered after the owner's ruling of 2026-12-20)"
+    # ================================================================ registered after the decision of 2026-12-20
+    TAG = "(registered after the decision of 2026-12-20)"
     rr = [r for r in res_r if "failed" not in r]
     R_["r_pairs"], R_["r_failed"] = len(rr), len(res_r) - len(rr)
     rng_b = np.random.default_rng(20261220)

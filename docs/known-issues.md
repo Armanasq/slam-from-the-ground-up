@@ -1,0 +1,32 @@
+# Known issues
+
+What is known to be wrong, untested or limited, beyond the failed checks that each chapter names at its top.
+
+## Data
+
+- EuRoC V2_01 to V2_03 do not match their published stereo calibration: rows are 1.8 px apart, where V1 and MH agree. One rotation between the
+  cameras repairs all three. The cause and the effect on odometry are open (`tools/stereo_calib_check.py`). Chapters 10, 11, 12, 16, 20,
+  21 and 32 use these flights
+- Chapter 15 has no loop-closure data from outside KITTI and EuRoC
+- Chapter 26, M4: rests on the sequence it was developed on, and a third of the frames stop at the iteration cap
+
+## Estimators
+
+- Chapters 20 and 32, MSCKF: overconfident in flight, because the accelerometer's white-noise density from the data sheet is too small there
+  (`docs/msckf-diagnosis.md`). The default is still the data sheet's
+- Chapter 20: the covariance of the sliding window is not tested, and the window does not fix its first estimates (FEJ)
+- Chapters 10, 12 and 29: a tracked point keeps its latest descriptor, so it can drift onto another feature. `slamkit.system` uses a
+  representative descriptor instead (chapter 16)
+- Chapter 06: every filter is given the true noise
+- Chapter 07: the cause of stereo depth errors below 5 m is unknown
+- Chapter 11: no semi-direct odometry works, and most losses at low contrast come from starting each frame at zero motion
+- Chapter 29: masking people who sit still costs 2.5 mm per frame pair, and no gain is shown on walking_static
+- Chapter 30: 73 % of the voxels labelled car are cars, and the fused confidence is far too high
+- Chapter 35: the verdict rule rejects a true reproduction about 30 % of the time. Two ORB-SLAM3 configurations have not been run
+
+## Numbers
+
+- Chapter 25: `csm_ms`, `brute_s`, `two_level_s` and `runtime_s` were timed before the NumPy code became faster and are too high. The results are unchanged
+- The OpenBLAS in NumPy 1.26 takes an i9-13980HX for a much older processor and runs matrix products at less than half speed. Published
+  times with large dense products include this. `python -m slamkit` says whether it happens on your machine
+- Chapter 19 gives GTSAM the gyro noise without the half cell before each stamp, 2.1e-3 of the covariance at rest. `slamkit` equals a sum by hand there

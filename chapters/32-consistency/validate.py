@@ -14,7 +14,7 @@ probability 0.8 at lambda_up = chi2.ppf(.975, nd)/chi2.ppf(.2, nd) and lambda_dn
   simulator, 32 independent runs, velocity (d = 3): lambda_up 1.49, lambda_dn 0.66; pose (d = 6): 1.33, 0.75
   EuRoC V2_01, one run of 112 s: samples 5 s apart from 2 s after the start, 22 of them, velocity (d = 3):
   lambda_up 1.61, lambda_dn 0.60. Independence of samples 5 s apart is tested (E1), not assumed
-  The owner's legged-robot EKF (go2-estimator-policy REPORT.md) had mean velocity NEES/3 of 0.33 to 0.56; a variance
+  My legged-robot EKF (go2-estimator-policy REPORT.md) had mean velocity NEES/3 of 0.33 to 0.56; a variance
   factor that small is below lambda_dn on both, so a covariance as conservative as that one would be detected four
   times in five by either test. A factor of 1.2 either way would not be
 
@@ -181,7 +181,7 @@ a_sim = POOL.map_async(job_sim, [(seed, s) for s in SCALES for seed in range(N_M
 a_eu = POOL.apply_async(job_euroc)
 # (post hoc, after smoke run 3) the bias random walks of the model x10, a diagnostic run that no check reads
 a_eu10 = POOL.apply_async(job_euroc, ("V2_01_easy", vio.Noise()._replace(bg=10 * vio.Noise().bg, ba=10 * vio.Noise().ba)))
-# (post hoc, 2026-12-23) only the accelerometer's white noise x10: docs/plan/2026-12-22-msckf-diagnosis.md; no check reads it
+# (post hoc, 2026-12-23) only the accelerometer's white noise x10: docs/msckf-diagnosis.md; no check reads it
 a_eua = POOL.apply_async(job_euroc, ("V2_01_easy", vio.Noise()._replace(a=10 * vio.Noise().a)))
 
 R = Results(__file__)

@@ -1,6 +1,6 @@
 # The same two kernels in C, C++, Rust and Go
 
-Which language should a compiled kernel of slamkit be written in? The rule is in `docs/plan/2026-12-24-native-kernels.md`: for each kernel the fastest one, where a language other than C++ has to be at least 1.2 times faster than C++. This folder holds the measurement for two kernels: the Jacobians of bundle adjustment (`ba.bal_blocks`) and Hamming distances.
+Which language should a compiled kernel of slamkit be written in? The rule is in `docs/native-kernels.md`: for each kernel the fastest one, where a language other than C++ has to be at least 1.2 times faster than C++. This folder holds the measurement for two kernels: the Jacobians of bundle adjustment (`ba.bal_blocks`) and Hamming distances.
 
 Run `taskset -c 6 python tools/language_trial/compare.py 41` on an idle core. It needs gcc, g++, rustc and go, compiles into a temporary folder, checks every version against NumPy, GTSAM and OpenCV, and then times them in turn.
 

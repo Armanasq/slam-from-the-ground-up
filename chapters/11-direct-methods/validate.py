@@ -78,7 +78,7 @@ Checks (thresholds fixed here; independent answer in brackets):
   Added after smoke run 3 (post hoc, ledger.md):
   L2b (post hoc) L2 with ECC's Gaussian prefilter switched off (gaussFiltSize 1): same criterion as L2
   Fix, 2026-12-20 (ledger.md): L2 now calls ECC with gaussFiltSize 1, as L2b does; its criterion is unchanged.
-  Registered after the owner's ruling of 2026-12-20 (L3, X2, X2b retired; written before their first run):
+  Registered after the decision of 2026-12-20 (L3, X2, X2b retired; written before their first run):
   L3r replaces L3. Claim (Baker and Matthews 3.2.5): the FA and IC steps agree to first order, so their relative
      difference is rel(eps) = a + b eps, where b eps is the second-order term and a a floor from the second image not
      being the template exactly resampled (cubic warpAffine against Scharr gradients plus bilinear sampling; L3 met
@@ -284,7 +284,7 @@ for e, x, y in zip(EPS, REL, RELB):
 R["l3_slope"] = f"{np.polyfit(np.log(EPS), np.log(REL), 1)[0]:.2f}"
 
 
-# L3r (registered after the owner's ruling of 2026-12-20): slope of the relative step difference in eps
+# L3r (registered after the decision of 2026-12-20): slope of the relative step difference in eps
 def l3r_job(arg):
     img, c, blur = arg
     T = cv2.GaussianBlur(img.astype(float), (0, 0), 2) if blur else img.astype(float)
@@ -314,7 +314,7 @@ n3 = len(HO)
 L3R = {k: np.median(np.stack(v), axis=(0, 2)) for k, v in
        (("bl", RJ[:n3]), ("sharp", RJ[n3:2 * n3]), ("smooth", RJ[2 * n3:]))}
 SLOPE = {k: float(np.log(v[EPS == 4][0] / v[EPS == 1][0]) / np.log(4)) for k, v in L3R.items()}
-R.check("L3r (registered after the owner's ruling of 2026-12-20) FA and IC step difference grows with eps above its "
+R.check("L3r (registered after the decision of 2026-12-20) FA and IC step difference grows with eps above its "
         "floor, held-out band-limited templates",
         SLOPE["bl"] >= 0.5 and L3R["bl"][-1] > L3R["bl"][0] and SLOPE["smooth"] >= 0.5 and SLOPE["sharp"] < 0.5,
         f"slope 1 to 4 px: band-limited {SLOPE['bl']:.2f}, known pass (analytic) {SLOPE['smooth']:.2f}, known fail "
@@ -546,7 +546,7 @@ for s, a, b in zip(CONTR, *con_rate.values()):
     R[f"x_con{key}_dir"], R[f"x_con{key}_feat"] = f"{100 * a:.0f}", f"{100 * b:.0f}"
 
 
-# X2r, X2br (registered after the owner's ruling of 2026-12-20): paired McNemar on 200 held-out pairs
+# X2r, X2br (registered after the decision of 2026-12-20): paired McNemar on 200 held-out pairs
 def mcnemar_mde(n, psi, z_a=1.645, z_b=0.842):
     """Smallest deficit a one-sided 5 % McNemar test finds with 80 % power: n d^2 = (z_a sqrt(psi) + z_b sqrt(psi -
     d^2))^2, solved by bisection."""
@@ -595,7 +595,7 @@ for name, lv, tag in (("X2r", 4, "X2"), ("X2br", 2, "X2b")):
     p_x, b_x, c_x = mcnemar(ok[lv], ok["feat"])
     psi = (b_x + c_x) / len(XJ)
     mde_x = mcnemar_mde(len(XJ), max(psi, 1 / len(XJ)))
-    R.check(f"{name} (registered after the owner's ruling of 2026-12-20) low contrast, pyramid from level {lv}: "
+    R.check(f"{name} (registered after the decision of 2026-12-20) low contrast, pyramid from level {lv}: "
             "direct not worse than features, paired McNemar on 200 held-out pairs",
             p_x >= 0.05 and mde_x <= 0.1 and p_ctl < 0.05 and p_self == 1.0,
             f"direct {ok[lv].mean():.3f}, features {ok['feat'].mean():.3f}; discordant {b_x} (features only) and {c_x} "

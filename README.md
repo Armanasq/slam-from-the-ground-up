@@ -133,7 +133,7 @@ python setup.py build_ext --inplace
 
 The C++ kernels are used when they are there; `SLAMKIT_NATIVE=0` turns them off, and the labs run without them. The CUDA
 kernels run only with `SLAMKIT_CUDA=1`, and it is an error to ask for one that was not built. Tests hold each kernel to the NumPy code, either bit for bit or within a stated rounding
-error. [The kernel notes](docs/plan/2026-12-24-native-kernels.md) give the measured gains, held-out data included, and the
+error. [The kernel notes](docs/native-kernels.md) give the measured gains, held-out data included, and the
 kernels that were dropped because they did not pay.
 
 ## Data
@@ -180,7 +180,8 @@ Checks that fail stay in the book. On 23 December 2026 the labs held 644 checks:
 | pass | the rest | |
 
 The [preface](https://armanasq.github.io/slam-from-the-ground-up/) carries the current numbers, and [LEDGER.md](LEDGER.md)
-records each failure with the test that found its cause, where one has been found.
+leads to each failure and the test that found its cause, where one has been found. [Known issues](docs/known-issues.md) lists what is
+wrong, untested or limited beyond that.
 
 ## The library
 
@@ -211,9 +212,9 @@ workshop/           seven sessions, the system they build (myslam/) and its test
 slamkit/            the library
 tests/              slamkit against SciPy, GTSAM, evo, hand values and finite differences
 tools/              data download, result collection, citation, snippet and prose checks
-docs/plan/          design notes, proposals for new checks, chapter reviews
-AUTHORING.md        the standard a chapter is written to
-LEDGER.md           every failure and what was learned from it
+docs/               known issues, the rules and gains of the compiled kernels, a diagnosis log
+CONTRIBUTING.md     how a change is tested, and how a check is written
+LEDGER.md           index of every failure and what was learned from it
 ```
 
 ## Building the book
@@ -233,7 +234,7 @@ layout and theme come from [Coursebook](https://github.com/Armanasq/coursebook).
 
 [Open an issue](https://github.com/Armanasq/slam-from-the-ground-up/issues). For a number that does not match, include the
 chapter, the check's name, the line `validate.py` printed and your package versions. For an error in the text, name the
-section and, if you have one, the source and page. `AUTHORING.md` describes how chapters and checks are written.
+section and, if you have one, the source and page. [CONTRIBUTING.md](CONTRIBUTING.md) describes how a change is tested and how a check is written.
 
 ## How to cite
 

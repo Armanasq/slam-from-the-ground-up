@@ -452,7 +452,7 @@ def to_core(prob, s, kernel=L2, fixed=()):
     """A BA problem and its state as (solve.Problem, values) with the points eliminated; fixed as in free_mask.
     solve() above keeps slamkit 1's numbers; the core finds the same minimum with other rounding. Against solve()'s
     NumPy code it is about 4 times faster where many cameras see every point and equal on a sparse problem
-    (tools/phase2_ba.py); solve() with its compiled kernels is the faster of the two on both."""
+    (tools/compare_ba.py); solve() with its compiled kernels is the faster of the two on both."""
     noise = factors.Noise.sigmas(prob.s[:, None])
     held = ~free_mask(len(s.T), prob.cdim, fixed).reshape(-1, prob.cdim)
     if prob.K is None:

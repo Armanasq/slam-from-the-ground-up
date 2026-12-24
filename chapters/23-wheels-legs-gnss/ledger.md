@@ -50,7 +50,7 @@
 - Full run: real time 0.960 against 0.891 m, smoother 0.551 against 0.495 m (ratio 1.11), inside the bounds. On the
   full sequence the orientation is better determined (more fixes, longer lever arms), so the excess is smaller; the
   check passes for that reason, not because the closed form covers the orientation term.
-- Open: the owner decides whether to waive O1's smoke failure or ask for a closed form that includes the orientation uncertainty.
+- Open: O1 needs a closed form that includes the orientation uncertainty.
 
 ## 2026-12-17 PM1 (post hoc) pinned orientation: smoke FAIL, full run PASS, open
 
@@ -63,9 +63,9 @@
 - Full run: 1.0182, 1.0182 and 1.0187, inside the bound.
 - Cost: about 5 minutes.
 
-## 2026-12-20 owner's ruling: M1 retired and replaced by M1r
+## 2026-12-20 decision: M1 retired and replaced by M1r
 
-- Ruling (Arman, 2026-12-20), recorded in `decisions.json`; `results.json` keeps M1 as measured. The closed form
+- Decision (2026-12-20), recorded in `decisions.json`; `results.json` keeps M1 as measured. The closed form
   assumes the absolute orientation known and the graph estimates it (tests 2 and 3 above).
 - M1r, written in the docstring before its first run: the graph given the closed form's assumptions (orientation of
   pose 0 pinned at 1e-8 rad, relative rotation sigma 1e-7 rad, PM2's construction), a noise draw with seed 777000 that

@@ -1,4 +1,4 @@
-"""Chapter 15, V1r follow-up (owner's direction of 2026-12-21): the convention of OpenCV's essential matrix, and why
+"""Chapter 15, V1r follow-up (2026-12-21): the convention of OpenCV's essential matrix, and why
 OpenCV's five-point RANSAC accepts unrelated KITTI 00 pairs that slamkit's eight-point RANSAC rejects.
 
 Part 1, the convention (independent of the run). slamkit (twoview.py, chapter 01): T_12 maps camera 2 into camera 1,

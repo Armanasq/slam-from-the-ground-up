@@ -36,9 +36,9 @@ Criteria, written before the first run (2026-12-17):
      NEES is below 9.35, and within 5 s the NEES exceeds 100 at a time when the smallest standard deviation of the
      attitude block has fallen below sigma0 / 10
   F2 the same with 5 deg and sigma0 = 5 deg: the NEES stays below 100 over the first 5 s
-Registered after the owner's ruling of 2026-12-20 (F1 retired: it paired the bad start with tuning B's weak
+Registered after the decision of 2026-12-20 (F1 retired: it paired the bad start with tuning B's weak
 measurement, whose first update leaves the tilt sigma at 22 deg, so P never collapsed and the NEES could not blow up):
-  F1r (registered after the owner's ruling of 2026-12-20) on EuRoC V2_02_medium and V2_03_difficult (this chapter
+  F1r (registered after the decision of 2026-12-20) on EuRoC V2_02_medium and V2_03_difficult (this chapter
      used V2_01 only), first 20 s of each, start 120 deg from the truth about the world y axis (F1 used x), sigma0 =
      120 deg per axis, tuning B's gyro noise from V2_01 and a strong measurement sigma_f = 0.5 m/s^2. Hand value first:
      the first update is linear in the error state, with H = [R^T g]x on the attitude and I on the accelerometer bias
@@ -357,7 +357,7 @@ R["pf_ground_nees120_min"] = f"{g1_['nees'][g3][1:].min():.0f}"
 R["pf_ground_nees5_max"] = f"{g2_['nees'][g3].max():.1f}"
 R["pf2_err_20s"], R["pf2_nees_20s"] = f"{g2_['err'][-1]:.1f}", f"{g2_['nees'][-1]:.0f}"
 
-# ---- F1r (registered after the owner's ruling of 2026-12-20): strong measurement, held-out sequences ----
+# ---- F1r (registered after the decision of 2026-12-20): strong measurement, held-out sequences ----
 s0r, sfr = np.radians(120.0), 0.5
 s_hand = (1 / s0r**2 + 9.81**2 / (sfr**2 + 0.2**2)) ** -0.5
 f1r_ok, f1r_txt = s_hand < s0r / 10, []
@@ -380,7 +380,7 @@ for seq in ("V2_02_medium", "V2_03_difficult"):
     f1r_txt.append(f"{seq[:5]}: sigma after one update {np.degrees(s1):.4f} deg (hand {np.degrees(s_hand):.4f}), "
                    f"max NEES in 5 s {ne2[w5r].max():.0f}, {hit2.sum()} samples with NEES > 100 and sigma < 12 deg")
     R[f"f1r_{seq[:5].lower()}_nees_max"], R[f"f1r_{seq[:5].lower()}_hits"] = f"{ne2[w5r].max():.0f}", int(hit2.sum())
-R.check("F1r (registered after the owner's ruling of 2026-12-20) strong measurement, 120 deg start: overconfident "
+R.check("F1r (registered after the decision of 2026-12-20) strong measurement, 120 deg start: overconfident "
         "while P shrinks", f1r_ok, "; ".join(f1r_txt))
 R["f1r_sig_hand_deg"] = f"{np.degrees(s_hand):.2f}"
 

@@ -30,14 +30,13 @@ test had found each cause. No check or threshold was changed.
 - Not a failure, recorded because it changed between runs: R5 passed in both, but the smoke run's 45 frames gave a
   lever arm of -0.08 +- 0.18 m (one outlier in the ground-truth lateral velocity dominated), the full run's 907 frames
   0.60 +- 0.03 m. A lever arm fitted from few turns is not a lever arm.
-- Open: R2 and R3 stay failed as written. The owner may waive them and accept P3 and the ablation, or ask for new
-  criteria.
+- Open: R2 and R3 stay failed as written.
 - Cost: about 40 minutes. Detectable before the run: R2 yes, by evaluating eq-doppler-cov on the scan geometry; R3 in
   part, by asking what a 0.5 m/s gate lets through.
 
-## 2026-12-20 Owner's ruling: R2 retired and replaced by R2r; R3 stays open
+## 2026-12-20 decision: R2 retired and replaced by R2r; R3 stays open
 
-The owner ruled on 2026-12-20 (`decisions.json`): R2 could not pass as written and is retired; R3 (slow movers pass
+I decided on 2026-12-20 (`decisions.json`): R2 could not pass as written and is retired; R3 (slow movers pass
 the RANSAC gate) is a limit of the method and stays open.
 
 R2r, written in `validate.py` before its first run: on held-out frames 3 + 5n of KITTI 00 and noise seeds

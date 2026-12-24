@@ -85,9 +85,9 @@ Cost: smoke runs about 1 min each (4 runs), full runs 3 min (crash) and 6.5 min,
 single-core tests. Earliest detection: L1/M3 and W1, I2, F1 at smoke run 1; M1 at full run 1 (not reachable by the
 smoke subset); M3 V2_02 at full run 2.
 
-## 2026-12-20 Owner's ruling: I2, W1 and M3 retired; replacements registered
+## 2026-12-20 decision: I2, W1 and M3 retired; replacements registered
 
-The owner ruled on 2026-12-20 that I2, W1 and M3 could not pass as written. Their replacements were written in
+I decided on 2026-12-20 that I2, W1 and M3 could not pass as written. Their replacements were written in
 `validate.py` before their first run (designs at the code).
 
 I2r: constant velocity, R_B = I, t_BC = 0, camera positions in closed form, 20 IMU samples per interval of the
@@ -102,7 +102,7 @@ window lower on 10 of 16. Seeds 502 and 504 have the window 17 and 28 mm worse; 
 7.7 mm. No code fault: at 15 s the two estimators do not differ by more than the seed-to-seed spread. The full run
 uses 60 s flights. Its result predates the slamkit IMU hold fix (below), like every estimator number in this chapter.
 
-M3r (milestone M3; the owner kept the factor 4 and changed only the reference protocol and the run count): ORB-SLAM3
+M3r (milestone M3; I kept the factor 4 and changed only the reference protocol and the run count): ORB-SLAM3
 stereo-inertial with loop closing off (the authors' EuRoC.yaml plus `loopClosing: 0`, written to
 $SLAM_EXTRA/orbslam3_runs/ch20_noloop/settings/, source untouched), at least 10 runs per sequence (12 started), each
 started only when the 1-minute load is below the 32 cores and run serially (`--jobs 1 --quiet 32`); statistic: window
@@ -116,12 +116,12 @@ is recorded in `decisions.json` until M3r has a result, so M3 stays listed as op
 
 The reference runs. The first 12 smoke and 16 full no-loop runs (2026-12-20, 4 in parallel) started at 1-minute loads
 of 176 to 365 on 32 cores; the example paces itself to real time and its local mapping falls behind under contention
-(chapter 35's confound, AUTHORING rule 9), so they are not valid and are kept apart in ch20_noloop/under_load/ (none
+(chapter 35's confound, CONTRIBUTING.md rule 9), so they are not valid and are kept apart in ch20_noloop/under_load/ (none
 reported a loop or merge). Serial quiet-machine runs are queued (`--jobs 1 --quiet 32`, smoke then full);
 `score_noloop.py` writes each run's ATE, loads and validity to ch20_noloop/[smoke/]ates.json for reuse (checked
 against the five ch20_si V2_01 ATEs in results.json: identical to 0.1 mm).
 
-Separate finding for the owner (not fixed; slamkit/vio.py, `Window.marginalize`, lines 588 to 595): after the oldest
+Separate finding (not fixed; slamkit/vio.py, `Window.marginalize`, lines 588 to 595): after the oldest
 keyframe is marginalised, a track that the remaining keyframes still see continues as a new landmark with its later
 observations, which are then counted twice, once inside the prior and once as factors (entry D3). The prior is
 therefore over-confident; W1 and M3's window numbers carry this approximation.
@@ -172,7 +172,7 @@ measured (status recorded in results.json); M3 itself stays FAIL on V2_02 and op
 - Prose: callout, W1/W1r, M3/M3r, I2, the marginalisation paragraph (exact policy now), exercise 3 (now: put the
   double counting back), "When your numbers disagree" and table rows updated.
 
-- 2026-12-20, after the IMU hold fix: W1 passes on its original criterion, so the owner's ruling retiring it no longer
+- 2026-12-20, after the IMU hold fix: W1 passes on its original criterion, so the decision retiring it no longer
   applies and is removed from decisions.json (a ruling applies only to a failing check). W1r stays registered beside it.
 
 ## 2026-12-22 review: corrections in the text (no code, check or result changed)

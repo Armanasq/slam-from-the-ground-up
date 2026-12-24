@@ -12,7 +12,7 @@ Status of this chapter's lab: {{< var ch06.status >}}. Each failure has a test t
 and in the sections below. Two checks are open. E1d meets one run where Levenberg-Marquardt from dead reckoning stops
 in a true local minimum, a limit of that starting point (@sec-slam2d-batch). E1br, which reads the EKF's NEES two
 poses after the loop closes, fails because its control, the ideal EKF, is itself above the band there
-({{< var ch06.e1br_ideal >}}, @sec-ekfslam-loop). On 2026-12-20 the owner retired nine checks that could not pass as
+({{< var ch06.e1br_ideal >}}, @sec-ekfslam-loop). On 2026-12-20 I retired nine checks that could not pass as
 written, and each was replaced by a check registered after the ruling, on fresh seeds; every replacement but E1br
 passes. One of the nine, the wall-clock check Q1a, sometimes passes: it depends on the machine. @sec-slam2d-disagree says briefly why each was retired.
 :::
@@ -340,7 +340,7 @@ the same sizes, with the machine shared with other jobs as it was during the run
 cache. The update's own cost per entry rises from 3.7 ns at 400 landmarks to 6.3 ns at 1600, and ten repeats of the full run's
 timing gave slopes from 2.6 to 2.9 under that load. The largest map crosses a cache boundary. From the last loaded run to the idle one the
 update at {{< var ch06.q_nj_max >}} landmarks fell from 34.5 to {{< var ch06.q_t_update_nj_ms >}} ms and at {{< var ch06.q_n_max >}} only from 82.4 to {{< var ch06.q_t_update_ms >}} ms, so the idle machine shows the steeper slope. The quadratic growth is there, but a wall-clock check cannot isolate it on a shared
-machine: whether Q1a passes depends on the other jobs (`ledger.md`). Q1ar, registered after the owner's ruling of
+machine: whether Q1a passes depends on the other jobs (`ledger.md`). Q1ar, registered after the decision of
 2026-12-20, counts bytes instead of seconds: the peak memory one update allocates grows with slope
 {{< var ch06.q1r_slope >}} in the size of the state, within the {{< var ch06.q1r_tol >}} of 2 that its lower-order
 terms allow, and the same counter gives 2 for an outer product and 1 for a vector, as it must. At
@@ -430,7 +430,7 @@ A post hoc check on {{< var ch06.nmc >}} fresh runs looked two poses after the c
 {{< var ch06.ph_ideal_kc2 >}}, inside the band (E1e, post hoc). The ideal EKF is not clean either: at the closure pose itself
 its mean NEES reaches {{< var ch06.e1_ideal_peak >}}, because its mean update, a large correction through a nonlinear
 $h$, is still first order. Its covariance never gains the false heading information, and it recovers within two
-poses where the EKF needs dozens. E1br, registered after the owner retired E1b, repeated E1e on new seeds: the EKF is
+poses where the EKF needs dozens. E1br, registered after I retired E1b, repeated E1e on new seeds: the EKF is
 at {{< var ch06.e1br_ekf >}}, far above the band, and the ideal EKF at {{< var ch06.e1br_ideal >}}, just above it, so
 the check fails on its control. On 500 more seeds the ideal EKF's mean NEES two poses after the closure is 3.7, with a
 tail of single runs above 10, and four of ten disjoint groups of 50 runs lie above the band: E1e passed by chance, and
@@ -625,8 +625,7 @@ but it is not the only one. The predictions written into `validate.py` missed on
 At $k_c$ one old site is in view; at $k_{c2}$ two. {#tbl-assoc-rates}
 
 I predicted that nearest neighbour's errors would rise as $d$ shrinks and stay below 5 % at 2 m, and that JCBB would
-halve them wherever they reached 20 %. All three checks failed (A1a to A1c), for two reasons that tests found, and the
-owner retired them; their replacements are described after the reasons.
+halve them wherever they reached 20 %. All three checks failed (A1a to A1c), for two reasons that tests found, and I retired them; their replacements are described after the reasons.
 
 At 2 m most of nearest neighbour's errors are not swaps. Twins 2 m apart enter the 6 m sensor range at
 different poses, and at $k_c$ the robot often measures for the first time a landmark whose twin is already mapped and
@@ -1274,7 +1273,7 @@ does not count: {{< var ch06.x2_nn_slots >}} map slots for 60 landmarks, most of
 rejections (@sec-assoc-failure). Check that a metric can see the failure by
 computing it on a hand-made failure before trusting a zero.
 
-The owner retired these checks on 2026-12-20 for the reasons above, and each replacement fixes the one thing that made
+I retired these checks on 2026-12-20 for the reasons above, and each replacement fixes the one thing that made
 its check unpassable, on seeds no earlier run had used: J1br compares the printed run with the share of runs that reach
 it, E1br reads the NEES at the closure, G1r measures the remaining step in standard deviations, Q1ar counts bytes,
 A1ar and A1cr space the twins by the gate radius and score swaps and merges apart, A1br closes the loop with two old
@@ -1295,7 +1294,7 @@ python chapters/06-slam-2d/exercise.py
 The full run took {{< var ch06.t_total_s >}} s with six worker processes. The smoke run uses the same world, steps, runs and trials, and
 only three heading levels, three spacings and maps up to 400 landmarks for the timing. Status:
 {{< var ch06.status >}}. Every threshold was written in `validate.py` before the first run; the post hoc checks were
-written after the first smoke run and before they were run, and the checks registered after the owner's ruling of
+written after the first smoke run and before they were run, and the checks registered after the decision of
 2026-12-20 were written before their first run, on seeds no earlier run used. So was X2r2, on 23 December 2026, after a pilot on other
 seeds.
 

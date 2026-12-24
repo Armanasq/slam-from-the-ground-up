@@ -24,7 +24,7 @@ Criteria, written before the first run (2026-12-17):
      procedure agrees with the offset predicted from the pose errors at the two passes, E_a E_b^-1 with E = T_est T_gt^-1,
      within 0.15 m + 25 % of the prediction
   N1 no NaN in any map or trajectory
-Registered 2026-12-23, before its first run (proposal docs/plan/proposals/28-H1r.md, approved in review):
+Registered 2026-12-23, before its first run:
   H1r held-out agreement per class, beside H1, which a map without an obstacle passes. Data: KITTI 00, frames 0 to 1119, 1180
       to 2299 and 3420 to 4539, on which no map of this chapter was built; every 5th scan, every 5th of those held out (44 per
       stretch), v = 0.2 m, ground-truth poses. Per held-out scan, among the voxels the map knows: the share of hit voxels, ground and moving

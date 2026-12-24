@@ -4,14 +4,14 @@ build_ch35.sh) and the authors' example binaries and settings. Outputs: $SLAM_EX
 [_smoke]/<seq>/run_NN/ with f_traj.txt, kf_traj.txt, log.txt and meta.json. Runs that exited 0 are kept.
   python chapters/20-visual-inertial/run_orbslam3.py --mode si --runs 5 [--smoke]
 --smoke: the first 600 frames (30 s) of V2_01 (--runs runs; the si and mi smoke folders hold one run each).
-Mode si_noloop (milestone M3r, after the owner's ruling of 2026-12-20): stereo-inertial with loop closing off, the
+Mode si_noloop (milestone M3r, after the decision of 2026-12-20): stereo-inertial with loop closing off, the
 authors' Stereo-Inertial/EuRoC.yaml copied to $SLAM_EXTRA/orbslam3_runs/ch20_noloop/settings/ with one line added,
 loopClosing: 0 (read by System.cc), as chapter 10 does; the source tree is not modified. Outputs under ch20_noloop/
 [smoke/]<seq>/run_NN.
   python chapters/20-visual-inertial/run_orbslam3.py --mode si_noloop --runs 12 --jobs 1 --quiet 32 [--smoke]
 --quiet L (as chapter 35's runner): wait before each run until the 1-minute load average is below L; meta.json records
 the load before and after. The example paces itself to real time, so under contention its local mapping falls behind
-(chapter 35, AUTHORING rule 9); M3r counts only runs that started below the core count. The first no-loop runs of
+(chapter 35, CONTRIBUTING.md rule 9); M3r counts only runs that started below the core count. The first no-loop runs of
 2026-12-20 started at loads of 176 to 365 on 32 cores and are kept, not used, in ch20_noloop/under_load/.
 """
 import argparse

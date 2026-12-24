@@ -9,7 +9,7 @@ description: "Essential and fundamental matrices, RANSAC and triangulation, agai
 ## Open checks in this chapter
 
 Status of this chapter's lab: {{< var ch09.status >}}. See the lab section and `ledger.md`. P2 is a finding about
-OpenCV 4.10: `findEssentialMat` ignores the global random seed. The owner retired four checks on 2026-12-20 that could
+OpenCV 4.10: `findEssentialMat` ignores the global random seed. I retired four checks on 2026-12-20 that could
 not pass as written: C1 compared two estimators that do not compute the same thing (OpenCV returns a five-match model
 without refitting it), C2 let a pair with a 1 mm baseline into a median of twenty, and T3 and T3c measured the error of
 KITTI's ground-truth poses more than the triangulation. Their replacements ran on held-out frames. C2r passes. C1r
@@ -1301,7 +1301,7 @@ different inlier set, or a different quantity would all do it. The separating te
 every pair exactly five distinct matches have a Sampson residual below $10^{-9}$ px (check C1b), so OpenCV returns the
 model of its best minimal sample and never refits it to the inliers. The two answers differ by the error of a
 five-match solution, and neither is wrong. Before comparing with a reference library, find out what it returns, then
-compare both with an answer neither produced, here the ground truth. The owner retired C1 for this reason, and C1r
+compare both with an answer neither produced, here the ground truth. I retired C1 for this reason, and C1r
 compares the two errors against ground truth pair by pair on held-out frames, so that the ground truth's own error
 cancels. On KITTI the course is the more accurate by {{< var ch09.c1r_rot_kitti >}}° in rotation (median of
 {{< var ch09.c1r_n_kitti >}} pairs). On EuRoC the median difference is {{< var ch09.c1r_rot_euroc >}}°, but its 95 %
@@ -1314,7 +1314,7 @@ C2 failed at one cell, EuRoC gap 16, with a direction error of {{< var ch09.et_c
 errors run from under a degree to tens of degrees, and one of the twenty pairs is the MAV at rest, where no direction
 exists. Refitting the eight-point solver to OpenCV's own inliers gave the same median, so the gap to OpenCV is in the
 refit and not in the consensus set. Twenty pairs this spread cannot separate a median of {{< var ch09.et_c_euroc_16 >}}°
-from 3°. Read a near miss against the spread of the sample before reading it against the method. The owner retired C2
+from 3°. Read a near miss against the spread of the sample before reading it against the method. I retired C2
 on 2026-12-20; C2r keeps its limits, drops pairs with a baseline under 0.15 m and fails a cell only when the bootstrap
 interval of its median lies wholly above the limit. On held-out frames every cell passes; EuRoC gap 16 gives medians of
 {{< var ch09.c2r_euroc_16 >}}.
@@ -1329,7 +1329,7 @@ The per-pair median of triangulated over lidar depth then differs from 1 by a di
 what an error in the length of the ground-truth baseline does. Chapter 08's trust test does not catch it (T3c still
 fails, {{< var ch09.t3c_ratio >}}), because it measures the pose's error across the epipolar lines and a baseline-length
 error lies along them. Swap one input at a time and hold the code fixed; and a reference that passes one test is cleared
-only along the direction that test looks. The owner retired T3 and T3c. On held-out frames the stereo version, T3r,
+only along the direction that test looks. I retired T3 and T3c. On held-out frames the stereo version, T3r,
 gives ratios {{< var ch09.t3r_ratio >}} (slope {{< var ch09.t3r_slope >}}): every bin inside the band except the one of
 smallest predicted spread, where the prediction is a few centimetres and the lidar's own range noise, which the
 formula leaves out, is a suspect not yet tested. T3cr keeps only trusted pairs whose median depth ratio is within the
@@ -1418,7 +1418,7 @@ triangulates against the Velodyne and runs PnP. The checks were written before t
 | T3cr (registered after the ruling) | T3c, held-out, depth-ratio filter | Velodyne | as T3 | fail: {{< var ch09.t3cr_ratio >}}, slope {{< var ch09.t3cr_slope >}} |
 
 : Checks of `validate.py`, written before the first run except those marked post hoc, which were added after a
-failure to record the test that found its cause, and those registered after the owner's ruling of 2026-12-20, written
+failure to record the test that found its cause, and those registered after the decision of 2026-12-20, written
 before their first run on held-out frames (KITTI reference frames 25 later, EuRoC 50 earlier). {#tbl-twoview-checks}
 
 C1 compared two estimators that do not compute the same thing, C2 missed by less than twenty pairs can resolve, T3 and

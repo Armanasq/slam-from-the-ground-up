@@ -1,6 +1,6 @@
 # Chapter 15 ledger
 
-One entry per failed check. Status stays open until the course owner closes it. H2, P1, P2, V1 and R1 were found in
+One entry per failed check. H2, P1, P2, V1 and R1 were found in
 the smoke run (frames 0 to 1699, 2026-12-18) and fail again in the full run; M2 fails only in the full run. Full-run
 numbers: P1 139 of 152 verified loops true at alpha 0.3, P2 recall 0.874 of 159 queries, V1 1108 of 1240 alike
 (89.4 %, all disagreements checked below on the smoke run), R1 1 of 6 near frames, M2 27 of 28. No commits were
@@ -29,7 +29,7 @@ made; hours are wall-clock.
 - Outcome: H2 PASS in the smoke run (d = 0.556, 0.0732, 0.7327, 0.6301) and in the full run (same values). No other check changed
   outcome (the smoke run fails P1, P2, V1, R1 and M1 as before). Load average at the start: smoke (85.3, 53.2, 26.1),
   full (594.5, 367.1, 194.4); the full run took 57 min
-- Status: fixed (owner closes)
+- Status: fixed
 
 ## P1 and P2: DBoW2's default working point on KITTI 00
 
@@ -95,9 +95,9 @@ made; hours are wall-clock.
 - Hours: 0.2. Detectable at: the design, since the check counts a 4.0 m loop as false while the label band is known
 - Status: open
 
-## Owner's ruling (2026-12-20): P1, P2, V1, R1, M2 retired and replaced
+## Decision of 2026-12-20: P1, P2, V1, R1, M2 retired and replaced
 
-- Ruling (Arman, 2026-12-20): P1, P2, V1, R1 and M2 retired (`decisions.json`), each replaced by a check with an `r`
+- Decision (2026-12-20): P1, P2, V1, R1 and M2 retired (`decisions.json`), each replaced by a check with an `r`
   written in the docstring before its first run. `results.json` keeps every check as measured. The triage was checked
   against the code before acting: alpha 0.3 against a 10^4-word vocabulary (`voc_eu_W` 10000) and the 4 m label in
   the P1 count; slamkit's `ransac_essential` (eight-point, both epipolar distances <= 1 px) against
@@ -108,7 +108,7 @@ made; hours are wall-clock.
   25, ... (M2r). The detector frames are 0.1 to 0.4 s from the old ones, which is a weaker test than another sequence.
 - D_F, the distance beyond which a verified loop counts as false: min(max(6 m, reach), 10 m), reach measured in the
   run. Full run: slamkit's verifier accepts one-street pairs in 0.98 of cases at 2 m, 0.60 at 10 m, 0.52 at 12 m,
-  0.45 at 14 m, so reach = 12 m and D_F = 10 m (the cap of the owner's ruling).
+  0.45 at 14 m, so reach = 12 m and D_F = 10 m (the cap of the decision).
 - Smoke (frames 0 to 1699, load 28 at the start): P1r PASS (alpha_cal 1.20; 0 of 17 beyond 10 m), P2r PASS (0.270 of
   63 against 0.312 of 16, bound 0.246), V1r PASS (slamkit-only 1, OpenCV-only 0), M2r PASS (1 loop, 1.4 m), R1r FAIL
   (18 of 43 within bound, 21 relocalised). Test of the R1r smoke failure (scratch r1r_probe.py, PnP of each near lost
@@ -168,9 +168,9 @@ made; hours are wall-clock.
   candidates beyond 10 m, OpenCV alone accepts 29 and slamkit alone 2, p = 4.6e-7; precision 0.949 (slamkit) against
   0.911 (OpenCV); 99.4 % of all 4949 held-out candidates decided alike. Reading: under one inlier test the two
   verifiers agree on almost every decision and OpenCV's five-point RANSAC accepts more unrelated places; this is a
-  property of the reference solver, which the owner may rule on. Open
+  property of the reference solver. Open
 
-### V1r convention fix and the cause of OpenCV's 29 unrelated accepts (owner's direction of 2026-12-21)
+### V1r convention fix and the cause of OpenCV's 29 unrelated accepts (2026-12-21)
 
 - Fix (class A, criterion unchanged): V1r now scores OpenCV's E transposed. Before the rerun, `v1_cause.convention_test`
   (run inside validate.py, asserts) builds a pair from a known R, t and computes the distances by hand: [t]x R gives

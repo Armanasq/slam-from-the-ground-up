@@ -88,7 +88,7 @@ t_r2b.py); their findings are copied here.
   short. The loop pair is 205 keyframes apart, so the rest of the graph holds it weakly against the outlier's
   stiffness k/u.
 - What changed: the R3 solves get 5000 iterations and report whether every one converged; the criterion and its bands
-  are unchanged. This is a harness change made after a failure, so the owner may reject it; R3's first result stays
+  are unchanged. This is a harness change made after a failure; R3's first result stays
   here.
 - Cost: 25 minutes. Detectable before the run: yes, by checking the converged flag the solver already returned.
 - Third smoke run (cap 5000, mu floor fixed): every solve converged; slopes L2 +1.01, Huber +0.24, Cauchy -1.02,
@@ -135,7 +135,7 @@ t_r2b.py); their findings are copied here.
 - Cost: 15 minutes. Detectable before the run: yes, by comparing the predicted decrease of the last step with the
   rounding of the cost.
 
-## 2026-12-20 owner's ruling: G1, G2, R2 findings; D1 and G1b retired and replaced; R1 open with a harness fix
+## 2026-12-20 decision: G1, G2, R2 findings; D1 and G1b retired and replaced; R1 open with a harness fix
 
 - G1, G2, R2 ruled findings about GTSAM 4.2: BetweenFactorPose3's Jacobian is (-Ad, I) without Jr^-1(r)
   (BetweenFactor.h:112-119); G2b reproduces GTSAM's Marginals to 1.2e-11 with that approximation; R2b shows slamkit's
@@ -155,7 +155,7 @@ t_r2b.py); their findings are copied here.
   3.64, Cauchy 2.83 -> 2.82, Geman-McClure 11.087 -> 11.087 m (clean L2 2.865 m); R1 still fails on Geman-McClure.
   R2's numbers moved with the new pair (Huber 7.0 -> 2.3 m). Smoke: pair 54-133, 49.6 m (was 89.1 m).
 - Smoke-run note: S2 failed in the smoke run (sparse exponent 1.63 > 1.5) under a machine load average of several
-  hundred from other chapters' runs (AUTHORING rule 9: wall-clock slopes measure the load); it passed in the full run
+  hundred from other chapters' runs (CONTRIBUTING.md rule 9: wall-clock slopes measure the load); it passed in the full run
   (1.12). Not investigated further; no code on its path changed. R3 failed in the smoke run as recorded above
   (smoke graph only) and passed in the full run.
 

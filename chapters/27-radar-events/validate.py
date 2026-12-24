@@ -21,7 +21,7 @@ Criteria, written before the first run (2026-12-17):
      variation of a piecewise-linear path cannot grow when samples are dropped)
   E4 (consistency) the interactive figure's formula, floor(|dL| / C) with dL stored to 1e-3, gives the generator's
      count for its frame pair within 1 % at every C on its grid
-Registered after the owner's ruling of 2026-12-20 (R2 retired; derivation at the code):
+Registered after the decision of 2026-12-20 (R2 retired; derivation at the code):
   R2r on frames 3 + 5 n of KITTI 00 with noise seeds [k, 20261220]: median |v_rs - v_gt| at most the 99th percentile
       of 2000 Monte Carlo medians drawn from each frame's eq-doppler-cov covariance
 Added after the smoke run failed (labelled post hoc in the output, see ledger.md):
@@ -142,7 +142,7 @@ if ex_sel.any():
     R["ex_err_rs_med_ms"] = f"{np.median(e_rs[ex_sel]):.6f}"
     R["ex_err_ls_med_ms"] = f"{np.median(e_ls[ex_sel]):.6f}"
 
-# ---- R2r (registered after the owner's ruling of 2026-12-20) ----
+# ---- R2r (registered after the decision of 2026-12-20) ----
 # R2 was retired: its 0.05 m/s bound was a guess below the 0.068 m/s vertical floor the returns' geometry allows.
 # Claim: the RANSAC velocity is as accurate as the scan geometry allows. Bound, derived from eq-doppler-cov: for each
 # frame, P_k = doppler_cov on that frame's consensus set is the first-order covariance of its error. The statistic is
@@ -183,7 +183,7 @@ _ok = model_errors()
 assert np.median(_ok) <= p99, "R2r self-test: errors drawn from the model must pass"
 assert np.median(1.5 * _ok) > p99, "R2r self-test: errors 1.5 times the model must fail"
 R.check("R2r Doppler velocity error within the geometric floor of eq-doppler-cov, held-out frames and seeds "
-        "(registered after the owner's ruling of 2026-12-20)", np.median(e2) <= p99,
+        "(registered after the decision of 2026-12-20)", np.median(e2) <= p99,
         f"median error {np.median(e2):.4f} m/s over {len(e2)} frames; model median {np.median(med_mc):.4f} m/s, "
         f"99th percentile {p99:.4f} m/s")
 R["r2r_med_ms"], R["r2r_model_ms"], R["r2r_p99_ms"] = f"{np.median(e2):.4f}", f"{np.median(med_mc):.4f}", f"{p99:.4f}"

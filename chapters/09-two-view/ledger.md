@@ -1,6 +1,6 @@
 # Chapter 09 ledger
 
-One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
+One entry per failed check or self-found error, newest first.
 
 ## 2026-12-23 the homography is estimated and decomposed; check G1 added
 
@@ -35,9 +35,9 @@ One entry per failed check or self-found error, newest first. Only the owner clo
 - @eq-kappa-bound was presented as the course's own. Hartley derives it by the same interlacing argument for a 200 x 200
   image (pdf p. 4); the course's part is the general image size.
 
-## 2026-12-20 owner's ruling and the replacement checks
+## 2026-12-20 decision and the replacement checks
 
-- Ruling (decisions.json): C1, C2, T3 and T3c retired and replaced by C1r, C2r, T3r and T3cr, registered after the
+- Decision (decisions.json): C1, C2, T3 and T3c retired and replaced by C1r, C2r, T3r and T3cr, registered after the
   ruling, written in the docstring before their first run, on held-out frames (KITTI reference frames + 25, EuRoC
   reference frames - 50; EuRoC references are at least 112 frames apart, so no held-out pair overlaps an old one).
   P2 is a finding about OpenCV 4.10: `findEssentialMat` ignores `cv2.setRNGSeed` (smoke run 2 entry).

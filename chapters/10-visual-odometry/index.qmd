@@ -12,7 +12,7 @@ Status of this chapter's lab: {{< var ch10.status >}}. See the lab section and `
 failed in the full run: the course's KITTI rotation error and the devkit's output file differ by
 {{< var ch10.v3_rel_r >}} of their mean against a limit of 1e-4. The cause is in the devkit's output, which writes each
 rotation error (of order 1e-4 rad/m) with six decimals; against the means the devkit computes before writing, the
-difference is {{< var ch10.v3b_rel_r >}} (V3b, post hoc). The owner ruled on 2026-12-20 that V3 records a fact about
+difference is {{< var ch10.v3b_rel_r >}} (V3b, post hoc). I decided on 2026-12-20 that V3 records a fact about
 the devkit's file, not a fault in the course's metric, so it is listed as a finding. The smoke run also failed D1 and S2, because its 300 frames hold no answer
 to them; both pass in the full run. Nothing in the odometry was changed to pass a check.
 :::
@@ -901,7 +901,7 @@ or the way the devkit reports. The test compared each with the means the devkit 
 driver with nine decimals. The course's metric is {{< var ch10.v3b_rel_r >}} from them (V3b), while the devkit's own
 file is {{< var ch10.v3_file_rel_r >}} from them: it writes each segment's rotation error, of order $10^{-4}$ rad/m,
 with six decimals, which keeps two or three significant digits. The cause is the file. V3's threshold was finer than
-the file can carry, and V3 is recorded as a finding about the devkit (owner's ruling of 2026-12-20), not as an open
+the file can carry, and V3 is recorded as a finding about the devkit (20 December 2026), not as an open
 failure. Compare at the deepest point two programs share, not at what one of
 them prints. Chapter 02's S3 reads the same file and passes, because its errors are larger and its drift is constant
 (@sec-scoring explains both effects with each chapter's numbers). Chapter 26's comparison of the same
@@ -915,7 +915,7 @@ D1, the ordering of the depth caps, and S2, the slope of the monocular scale, bo
 the same configuration gave identical poses, so run-to-run noise was ruled out. The smoke set's held-out part is a
 single stretch about one segment long, on which the 40 m cap really is better, and it holds no monocular segment of
 100 m, so S2's median was taken over nothing. Neither check could be answered by those 300 frames, and the path
-length of the ground truth alone would have said so before the first run. The ledger records this as a penalty entry,
+length of the ground truth alone would have said so before the first run. The ledger records this as
 an error of the check's design rather than of the odometry; the checks were not changed, and the full run answered
 both. Before writing a check for a smoke subset, compute from the ground truth whether the subset contains its answer.
 

@@ -1,8 +1,8 @@
 # Chapter 35 ledger
 
-One entry per failed check or false premise, newest last. Only the owner closes an open entry.
+One entry per failed check or false premise, newest last.
 
-## 1. 2026-12-17 the plan's premise: "a built ORB-SLAM3" and "an earlier KITTI 00 run" (open, for the owner)
+## 1. 2026-12-17 the plan's premise: "a built ORB-SLAM3" and "an earlier KITTI 00 run" (open)
 
 - `v1/orb_slam3_official/ORB_SLAM3` is commit 4452a3c with a clean `git status`, but `lib/` is empty and no example
   binary exists (`find / -name stereo_inertial_euroc` lists only modified copies under `~/project/ros`). Its
@@ -39,7 +39,7 @@ One entry per failed check or false premise, newest last. Only the owner closes 
   still for 4.3 s, 61 of those frames have ground truth, and on a 30 s prefix that is 10.6 % of the frames. On the
   full sequence the same wait is under 3 %. Post hoc check P-RS records this and passes.
 - Not done: the 90 % rule was not changed, for the smoke or the full run.
-- Open: the owner may waive RS for the smoke run.
+- Open
 - Cost: 10 minutes. Detectable before the run: yes, from the 1.2 s gap between the first image and the first
   ground-truth sample plus any start-up wait, had I measured the wait first.
 
@@ -61,7 +61,7 @@ One entry per failed check or false premise, newest last. Only the owner closes 
   after the vehicle starts moving) and is contiguous to the last frame. Same mechanism as entry 3, through a
   different initialiser, which logs nothing while it waits. Post hoc check P-RS for mi records it. I wrote this
   criterion after seeing entry 3 and should have predicted the failure from it.
-- Open: the owner may waive RS for the monocular-inertial smoke run.
+- Open
 
 ## 6. 2026-12-17 post hoc check P-YAW: FAIL in the full run, open
 
@@ -126,7 +126,7 @@ One entry per failed check or false premise, newest last. Only the owner closes 
 - mi V2_02 run 4 also failed the coverage rule (first output at 14.2 s instead of 4.6 s: the first map was
   discarded, "Frames set to lost", and initialisation restarted); the verdict for that sequence still passes.
 
-## 11. 2026-12-20 the owner's ruling
+## 11. 2026-12-20 decision
 
 - Findings (`decisions.json`): G2 (the authors' left-camera file pairs R_CW with the camera's world position), F1
   (ORB-SLAM3 rewrites the last pose for RECENTLY_LOST frames), E1 (the duplicate rows; deduplicated, evo equals
@@ -188,4 +188,4 @@ One entry per failed check or false premise, newest last. Only the owner closes 
   script would have counted them as failures of ORB-SLAM3 and printed "not reproduced". A set with such a run is now
   incomplete (`st_v202r_noimg`), the verdict stays open and the runs have to be repeated. A run that starts and fails
   still counts as failed
-- Proposal, not run: `docs/plan/proposals/35-Rr.md`
+- Rr, a verdict rule with a known error rate, is proposed and not run

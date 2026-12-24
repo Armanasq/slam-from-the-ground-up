@@ -9,7 +9,7 @@ description: "Gaussians, the Kalman filter and its extensions, and NEES as a tes
 ## Checks in this chapter
 
 Status of this chapter's lab: {{< var ch04.status >}}. The bad-start test F1 paired the bad start with a measurement too
-weak to show the failure (@sec-bad-start). The course owner retired it on 20 December 2026; its replacement F1r, with
+weak to show the failure (@sec-bad-start). I retired it on 20 December 2026; its replacement F1r, with
 a strong measurement and the update's σ computed by hand first, was run on two sequences the chapter had not used.
 :::
 
@@ -609,7 +609,7 @@ as the identity [@sola2017quaternion, pdf p. 65], and `att_update` does too. Put
 leaves the failure as it was on all three EuRoC sequences (`ledger.md`, 22 December 2026), so the linearisation point is
 the cause and the reset is not.
 
-The course owner retired F1 on 20 December 2026. Its replacement F1r was written before it ran and starts from the
+I retired F1 on 20 December 2026. Its replacement F1r was written before it ran and starts from the
 hand calculation: with $\sigma_f$ = 0.5 m/s² and the accelerometer-bias prior of 0.2 m/s², one update must leave a tilt
 σ of {{< var ch04.f1r_sig_hand_deg >}}°, well below a tenth of the start's 120°. It ran on EuRoC V2_02 and V2_03,
 with the start rotated about the world $y$ axis instead of $x$. The filter's σ after the first update matched the hand
@@ -1147,7 +1147,7 @@ python chapters/04-probability/exercise.py
 ```
 
 Checks: {{< var ch04.status >}}. All thresholds were written in `validate.py` before its first run; PF1 and PF2 were
-added after F1 failed, and are labelled post hoc in `results.json`. F1r was registered after the owner's ruling of
+added after F1 failed, and are labelled post hoc in `results.json`. F1r was registered after the decision of
 20 December 2026.
 
 | check | compared | independent answer | threshold | outcome |

@@ -1,8 +1,8 @@
 """Design row 2.4: slamkit.solve on a BAL problem against GTSAM 4.2's LM, and the time of a Schur step against v1's.
 
-    python tools/phase2_ba.py problem-21-11315 problem-16-22106      # development
-    python tools/phase2_ba.py problem-49-7776                        # held out: the acceptance run
-    python tools/phase2_ba.py time                                   # v1 against the core at 80 cameras
+    python tools/compare_ba.py problem-21-11315 problem-16-22106      # development
+    python tools/compare_ba.py problem-49-7776                        # held out: the acceptance run
+    python tools/compare_ba.py time                                   # v1 against the core at 80 cameras
 
 Criteria (C.6, written before the first run): final cost within 1e-6 (relative) of GTSAM's LM on
 GeneralSFMFactorCal3Bundler from the same start, tolerance 1e-12; time per LM iteration at 80 cameras, 1000 points at

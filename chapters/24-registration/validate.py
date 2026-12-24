@@ -19,7 +19,7 @@ A pair "converged" when its error against ground truth is below 0.5 m and 2 deg.
      Gauss-Newton prediction sigma / sqrt(lambda_min) of eq-crlb
   R7 skew detector power: adding one sweep of constant-velocity skew to both scans (alpha = -1) moves the
      residual-minimising alpha of the seam-180 family by +1 +- 0.3
-Registered after the owner's ruling of 2026-12-20 (R6 retired; derivation at the code):
+Registered after the decision of 2026-12-20 (R6 retired; derivation at the code):
   R6r with the associations held fixed at the converged pose, 300 noise draws (sigma = 0.05 m, seeds 20261220 + k)
       on the held-out pairs (2005, 2006), (3005, 3006), (4005, 4006): spread along the weakest direction within
       1 +- 3 / sqrt(2 * 299) of sigma / sqrt(lambda_min)
@@ -315,7 +315,7 @@ R.check("P6b (post hoc) with associations held fixed, the spread matches sigma/s
         0.67 <= spread_fix / pred <= 1.5, f"measured {1000 * spread_fix:.2f} mm, predicted {1000 * pred:.2f} mm, ratio {spread_fix / pred:.2f}")
 R["p6b_ratio"], R["p6b_mm"] = f"{spread_fix / pred:.2f}", f"{1000 * spread_fix:.2f}"
 
-# ---- R6r (registered after the owner's ruling of 2026-12-20) ----
+# ---- R6r (registered after the decision of 2026-12-20) ----
 # R6 was retired: its prediction sigma / sqrt(lambda_min) (eq-crlb) is the spread of the Gauss-Newton estimate with the
 # associations held fixed, and full ICP re-associates (ledger.md). Claim: with the associations fixed at the converged
 # pose, the Monte Carlo spread along the weakest translation direction equals sigma / sqrt(lambda_min).
@@ -357,7 +357,7 @@ bad_ratio = r6r[-1][0] / r6r[-1][1]
 assert abs(bad_ratio - 1) > TOL6, f"R6r self-test: 2 sigma noise against the sigma prediction must fail (ratio {bad_ratio:.2f})"
 rat6 = [m / p_ for m, p_, _ in r6r[:-1]]
 R.check("R6r with associations fixed, the spread along the weakest direction matches sigma/sqrt(lambda_min), held-out "
-        "pairs (registered after the owner's ruling of 2026-12-20)", all(abs(x - 1) <= TOL6 for x in rat6),
+        "pairs (registered after the decision of 2026-12-20)", all(abs(x - 1) <= TOL6 for x in rat6),
         "; ".join(f"pair {f}: measured {1000 * m:.2f} mm, predicted {1000 * p_:.2f} mm, ratio {m / p_:.3f}"
                   for f, (m, p_, _) in zip(R6R_PAIRS, r6r)) + f"; bound 1 +- {TOL6:.3f}; 2-sigma control ratio {bad_ratio:.2f}")
 R["r6r_ratios"] = ", ".join(f"{x:.2f}" for x in rat6)

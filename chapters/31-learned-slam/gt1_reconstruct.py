@@ -1,5 +1,5 @@
 """GT1 (open): rebuild the authors' ground-truth files from EuRoC's, by every candidate transformation.
-Written 2026-12-21, after the owner's direction ("establish sufficiency, not plausibility"), before it was run.
+Written 2026-12-21, before it was run.
 
 Facts measured first (asserted below): every row of DPVO's datasets/euroc_groundtruth/V2_0x.txt is stamped at a cam0
 image time (cam0/data.csv), not at a ground-truth time; the file holds exactly the cam0 images inside the ground

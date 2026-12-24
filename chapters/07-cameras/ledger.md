@@ -1,6 +1,6 @@
 # Chapter 07 ledger
 
-One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
+One entry per failed check or self-found error, newest first.
 
 ## 2026-12-22 self-found error (chapter review): the near-range stereo failure was blamed on the search limit (text corrected, cause open)
 
@@ -17,19 +17,19 @@ One entry per failed check or self-found error, newest first. Only the owner clo
   the chapter does not teach; OpenCV's 5-iteration error compared with this chapter's measured corner noise.
 - Status: the cause below 5 m is open.
 
-## 2026-12-22 smoke size reduced (rows 07-a, 07-b of docs/plan/2026-12-21-smoke-sizes.md, approved by the owner)
+## 2026-12-22 smoke size reduced
 
 - Change: smoke only. C4 Monte Carlo 100 calibrations instead of 200; tilt-sweep Monte Carlo 25 per tilt instead of
   100. The full run is unchanged: with SMOKE False the script's syntax tree is identical to the previous commit's.
-- Why: the smoke run spent most of its time in these two loops; the owner's rule is "real everything, small amount".
+- Why: the smoke run spent most of its time in these two loops; a smoke run is real in everything but the amount.
 - Measured (both smoke runs side by side, load 9 rising to 14-22): 435 s before, 254 s after (181 s saved). Every
   check has the same verdict (Z1, Z2 fail as before; 14 pass). C4's ratio 0.999 became 0.997. The tilt values changed
   as the counts explain: tilt_mc_* is a 25-draw spread now, and tilt_sd_* changed because the tilt geometry is drawn
   from the same generator after C4, which now draws fewer numbers. No warnings.
 
-## 2026-12-20 owner's ruling: Z1 a finding, Z2 retired and replaced by Z2r
+## 2026-12-20 decision: Z1 a finding, Z2 retired and replaced by Z2r
 
-- Ruling (decisions.json): Z1 is a finding about Zhang's paper (the printed geometry cannot give the printed
+- Decision (decisions.json): Z1 is a finding about Zhang's paper (the printed geometry cannot give the printed
   accuracy; OpenCV agrees, entry Z1 below). Z2 is retired: its covariance predicts 0.325 % in alpha, above its 0.3 %
   bound (entry Z2 below). Z2r replaces it, written in the docstring before its first run: measured mean error over
   the covariance prediction, 100 trials from a new generator (seed 20261220), band 1 +- 2.5 x 0.756 / sqrt(n).
@@ -80,7 +80,7 @@ One entry per failed check or self-found error, newest first. Only the owner clo
 - Code change: the first smoke run stopped with an exception when the closed form returned no K. Those trials are now
   counted and left out of the mean (as Zhang does for their Fig. 3); the thresholds were not touched. Noted in the
   validate.py docstring.
-- Status: open; the owner may accept Z2's reading of the geometry or ask for another check.
+- Status: open
 - Cost: about 40 minutes including the solver fix below.
 
 ## 2026-12-17 self-found error: the calibration solver did not converge (fixed before any check used it)

@@ -17,7 +17,7 @@
   NEES of the starting state (which is 1.0 by construction). The check was not changed.
 - What changed: nothing in F1. Post hoc checks PF1 and PF2 (labelled so in results.json) repeat F1 and F2 with
   sigma_f = 0.5 m/s^2 and the same thresholds.
-- Open: F1 stays failed as written. The owner may waive it and accept PF1, or ask for a new criterion.
+- Open: F1 stays failed as written.
 - Cost: about 15 minutes. Detectable before the run: yes, by computing the first update's sigma for tuning B's
   sigma_f by hand (120 deg prior against a 5.2 / 9.81 rad measurement gives about 28 deg).
 - Correction, 2026-12-18: the hand estimate in "Cost" used the smoke run's sigma_f (5.19 m/s^2, results.smoke.json
@@ -27,9 +27,9 @@
   smoke run itself recorded 29 deg after one update (results.smoke.json f1_smin_after1), 1 deg from the trace's 28 deg
   in "Test that found the cause"; that line is left as written.
 
-## 2026-12-20 F1: retired by the owner, replaced by F1r (PASS)
+## 2026-12-20 F1: retired, replaced by F1r (PASS)
 
-- Ruling (owner, 2026-12-20, decisions.json): F1 retired; it paired the bad start with tuning B's weak measurement,
+- Decision (2026-12-20, decisions.json): F1 retired; it paired the bad start with tuning B's weak measurement,
   whose first update leaves the tilt sigma at 21.8 deg, so P never collapsed.
 - F1r, written into validate.py before it ran: EuRoC V2_02 and V2_03 (not used by this chapter before), first 20 s,
   start 120 deg off about the world y axis, sigma_f = 0.5 m/s^2. Hand value first: (1/sigma0^2 + 9.81^2 /

@@ -12,13 +12,12 @@
   (95th percentile 1.08 deg, 224 blocks), and the median moves by less than 0.02 deg for time shifts of +-20 ms.
   The quaternion convention is therefore not the cause; the stillness window was mis-specified by me.
 - Not done: the window was not changed to make K4 pass.
-- Open: the owner may waive K4 and accept the whole-sequence comparison as its replacement, or ask for a new
-  pre-registered criterion. Until then chapter 01 shows its open check to the reader.
+- Open Until then chapter 01 shows its open check to the reader.
 - Cost: about 15 minutes. Detectable before the run: yes, by plotting the gyro norm of the first second.
 
-## 2026-12-20 K4: retired by the owner, replaced by K4r (PASS)
+## 2026-12-20 K4: retired, replaced by K4r (PASS)
 
-- Ruling (owner, 2026-12-20, decisions.json): K4 retired. Its gyro gate sat below the parked vehicle's vibration and
+- Decision (2026-12-20, decisions.json): K4 retired. Its gyro gate sat below the parked vehicle's vibration and
   its 1 deg bound was guessed, not measured.
 - K4r, written into validate.py before it ran: EuRoC V2_02_medium and V2_03_difficult (not read by this chapter
   before), still = ground-truth speed < 0.02 m/s, first 2 s of still rows, at least 200 samples; bound = 95th

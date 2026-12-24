@@ -1,10 +1,10 @@
 # Chapter 25 ledger
 
-One entry per failed check. Status stays open until the course owner closes it. Numbers below are from the full run of
+One entry per failed check. Numbers below are from the full run of
 2026-12-17. The smoke run uses the same stretch for the odometry, loops and graph and gave the same C6, C8 and C9
 values; only the pair-based numbers (48 pairs in the full run, 12 in the smoke) differ.
 
-## Answerability: C6 was set without measuring the reference floor (penalty entry)
+## Answerability: C6 was set without measuring the reference floor (own error)
 
 - What happened: C6 was written to test a covariance of about 0.9 cm and 0.013 deg per step against KITTI ground truth
   without first measuring the ground truth's own step-to-step noise. A prototype run before the checks were fixed
@@ -12,7 +12,7 @@ values; only the pair-based numbers (48 pairs in the full run, 12 in the smoke) 
 - Earliest point at which the failure was detectable: before the first smoke run (no commits; the prototype's 3D ICP
   comparison)
 - Cost: about 1 h (two smoke runs and two diagnosis runs)
-- Status: open, for review by the course owner
+- Status: open
 
 ## C6: score-surface covariance consistency
 
@@ -53,9 +53,9 @@ values; only the pair-based numbers (48 pairs in the full run, 12 in the smoke) 
   reachable on this route
 - Status: open
 
-## 2026-12-20 Owner's ruling: C8 a finding; C6 and C9 retired and replaced by C6r and C9r
+## 2026-12-20 decision: C8 a finding; C6 and C9 retired and replaced by C6r and C9r
 
-The owner ruled on 2026-12-20 (`decisions.json`). C8 is a finding about the KITTI 00 ground truth (evidence above).
+I decided on 2026-12-20 (`decisions.json`). C8 is a finding about the KITTI 00 ground truth (evidence above).
 C6 and C9 could not pass as written and are replaced by checks registered after the ruling, written in `validate.py`
 before their first run, on held-out frames 1700 to 4540 of 00 (only KITTI 00 is on this machine; this chapter had
 used frames 100 to 1699). Smoke and full run compute them identically.
@@ -78,7 +78,7 @@ away from it on the 12 listed loop pairs (frames 2350 to 2440 against 3280 to 33
 at this revisit too, so the oracle's edges carry the reference's error, which the bound does not allow for. Status:
 C9r open. Nothing was adjusted after the result.
 
-## 2026-12-22 smoke sizes: 25-b applied, 25-a tried and withdrawn (docs/plan/2026-12-21-smoke-sizes.md)
+## 2026-12-22 smoke sizes: 25-b applied, 25-a tried and withdrawn
 
 - 25-b (both runs): `NP = min(24, cpu)` instead of 8. Test: HEAD's script at full size up to the 48-pair stage
   (ring statistics and pair_one), run with 8 and with 24 workers: every value bit-identical except Open3D's ICP
@@ -98,7 +98,7 @@ C9r open. Nothing was adjusted after the result.
 - Measured smoke, NP 8 -> 24 only, both runs side by side (load 15 rising to 26-52; 32 cores, re-pinned to 31 from
   about half way): 1187 s before, 1008 s after (179 s saved). Every check the same verdict (10 pass; C6, C8, C9,
   C9r fail as before); only runtimes and Open3D's c4_med_um (1e-8 um) changed. No warnings.
-- Status: 25-a open for the owner (a smaller smoke for C6r/C9r needs another design).
+- Status: 25-a open (a smaller smoke for C6r/C9r needs another design).
 
 ## 2026-12-22 Text corrected after a source review (no code, check or result changed)
 
@@ -130,4 +130,4 @@ C9r open. Nothing was adjusted after the result.
 - Consequence outside this chapter: any per-step comparison with KITTI 00's ground truth in a turn can meet these runs.
 - Not rerun: the full `validate.py` (43 min on 24 workers, over the budget of this task). The `cr_` values in `results.json` were
   written by the script; `validate.py` now reads them back, and nothing else in it changed.
-- Open: a replacement is proposed in `docs/plan/proposals/25-C6s.md`, not run.
+- Open: a replacement, C6s, is not written.

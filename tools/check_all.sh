@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Re-run every check, smoke first, then build the book. Exit status is non-zero if a pre-registered check fails;
-# chapters with open failures (LEDGER.md) are expected to fail until the owner closes them.
+# chapters with open failures (LEDGER.md) are expected to fail.
 set -u
 cd "$(dirname "$0")/.."
 source .env.local

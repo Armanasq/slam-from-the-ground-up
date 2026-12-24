@@ -85,9 +85,9 @@ R3 harness change after the first smoke run (ledger.md): the solves had a 300-it
 IRLS still creeping (contraction about 0.99 per iteration) when it hit the cap, so the shift was not the shift at the
 solution the criterion names. The cap is now 5000 and R3 also reports whether every solve converged; the criterion
 and its bands are unchanged.
-Registered after the owner's ruling of 2026-12-20 (G1, G2, R2 are findings about GTSAM's BetweenFactor Jacobian;
+Registered after the decision of 2026-12-20 (G1, G2, R2 are findings about GTSAM's BetweenFactor Jacobian;
 D1 and G1b retired; R1 stays open):
-  D1r (registered after the owner's ruling of 2026-12-20) the comparison the source makes: Madsen et al. 2004, pdf
+  D1r (registered after the decision of 2026-12-20) the comparison the source makes: Madsen et al. 2004, pdf
      p. 8 (book pp. 13 to 14), say Nielsen's update (2.21) "in general outperforms" Marquardt's rule (2.20) (x2 when
      the gain ratio is below 0.25, divide by 3 above 0.75), not the x10 rule D1 used. Both rules run inside the same
      LM, Madsen's Algorithm 3.16 written out here (D = I, mu_0 = 1e-3 max a_ii, eps1 = 1e-10, eps2 = 1e-12, kmax
@@ -95,14 +95,14 @@ D1 and G1b retired; R1 stays open):
      that fit's value, and 40 x 40 starts half a cell off D1's grid (a from -8.75 to 10.75, b from -7.75 to 11.75).
      Pass if Nielsen converges (within 1e-6 of the minimiser) from at least as many starts as (2.20), and its median
      iteration count over the starts where both converge is not larger
-  G1br (registered after the owner's ruling of 2026-12-20) on the pose graph redrawn with noise seed 1 (G1b used seed
+  G1br (registered after the decision of 2026-12-20) on the pose graph redrawn with noise seed 1 (G1b used seed
      0): GTSAM's LM answer has an exact gradient above 1e-5 and a cost above slamkit's by more than 1e-12 relative,
      and slamkit LM started from GTSAM's answer stops with an exact gradient below 1e-5 and a cost within 1e-12
      relative of slamkit's answer from dead reckoning. Derivation: slamkit LM stops by rounding with gradients up to
      3.4e-6 (ledger, t_g1b.py), so 1e-5 is above that floor; the last step it cannot take predicts a decrease of
      about 1e-13 on a cost of 28.5 (3e-15 relative), so 1e-12 relative is above the cost's rounding. Positions are
      not compared, because the cost is flat to rounding over about 1e-6 m
-R1 harness fix after the owner's ruling (2026-12-20): the code took keyframe N/2 and the earlier keyframe closest to
+R1 harness fix after the decision (2026-12-20): the code took keyframe N/2 and the earlier keyframe closest to
 50 m from it, which on the full graph is 126 m away (no keyframe 50 or more earlier comes within 126 m of keyframe
 227). It now takes the first keyframe from N/2 on that has a keyframe at least 50 earlier within 1 m of 50 m, as the
 criterion says. R1's thresholds are unchanged.
@@ -249,7 +249,7 @@ R["d_med_nielsen"], R["d_med_x10"] = f"{med_n:.0f}", f"{med_10:.0f}"
 R["d_med_gn"] = f"{np.median(grid['gn'][1][grid['gn'][0]]):.0f}"
 
 
-# ---- D1r (registered after the owner's ruling of 2026-12-20): Nielsen (2.21) against Marquardt's (2.20) ----
+# ---- D1r (registered after the decision of 2026-12-20): Nielsen (2.21) against Marquardt's (2.20) ----
 def lm_madsen(prob, x, rule, tau=1e-3, e1=1e-10, e2=1e-12, kmax=200):
     """Madsen et al. 2004, Algorithm 3.16 (pdf p. 14), with the damping update (2.21) 'nielsen' or (2.20) 'marquardt'."""
     def state(x):
@@ -299,7 +299,7 @@ for rule in ("nielsen", "marquardt"):
     d1r[rule] = (np.array(ok_), np.array(it_))
 both_r = d1r["nielsen"][0] & d1r["marquardt"][0]
 mn_r, mm_r = np.median(d1r["nielsen"][1][both_r]), np.median(d1r["marquardt"][1][both_r])
-R.check("D1r (registered after the owner's ruling of 2026-12-20) Nielsen's update against Marquardt's (2.20)",
+R.check("D1r (registered after the decision of 2026-12-20) Nielsen's update against Marquardt's (2.20)",
         d1r["nielsen"][0].sum() >= d1r["marquardt"][0].sum() and mn_r <= mm_r,
         f"{len(both_r)} starts: converged Nielsen {d1r['nielsen'][0].sum()}, (2.20) {d1r['marquardt'][0].sum()}; "
         f"median iterations {mn_r:.0f} and {mm_r:.0f}")
@@ -412,7 +412,7 @@ R.check("G2b (post hoc) GTSAM Marginals equal the inverse Hessian built with GTS
         f"largest relative difference {g2b:.1e}")
 R["g2b_max"] = f"{g2b:.0e}"
 
-# ---- G1br (registered after the owner's ruling of 2026-12-20): stationarity and cost, on the seed-1 graph ----
+# ---- G1br (registered after the decision of 2026-12-20): stationarity and cost, on the seed-1 graph ----
 G1s = opt.kitti_pose_graph(T, seed=1)
 g_pri1 = opt.PoseGraph(N, G1s["factors"], priors=[(0, Xt[0], Lp)])
 X_pri1, _ = opt.solve(g_pri1, G1s["X0"], method="lm", g_tol=1e-12)
@@ -423,7 +423,7 @@ X_gt1 = gtsam_lm(gr1, G1s["X0"])
 X_b1, _ = opt.solve(g_pri1, X_gt1, method="lm", g_tol=1e-12)
 gG1, gB1 = exact_grad(g_pri1, X_gt1), exact_grad(g_pri1, X_b1)
 cs1, cg1, cb1 = gr1.error(values(X_pri1)), gr1.error(values(X_gt1)), gr1.error(values(X_b1))
-R.check("G1br (registered after the owner's ruling of 2026-12-20) GTSAM's answer is not stationary; slamkit from it "
+R.check("G1br (registered after the decision of 2026-12-20) GTSAM's answer is not stationary; slamkit from it "
         "reaches slamkit's cost", gG1 > 1e-5 and cg1 > cs1 * (1 + 1e-12) and gB1 < 1e-5 and abs(cb1 - cs1) <= 1e-12 * cs1,
         f"seed 1: exact gradient at GTSAM's answer {gG1:.1e}, after slamkit LM from there {gB1:.1e}; cost GTSAM "
         f"{cg1:.9f}, slamkit {cs1:.12f}, slamkit from GTSAM {cb1:.12f} (relative {abs(cb1 / cs1 - 1):.1e})")

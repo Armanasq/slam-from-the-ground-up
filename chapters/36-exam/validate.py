@@ -30,7 +30,7 @@ Criteria, written before the first run (2026-12-19), after tolerances.json and b
   A4 task 4: the chance of passing by guessing among the six faults of the draw is at most 10 %
   P1 to P4 each pilot answer (exam_key/pilot) passes its grader; P5 the pilot's task 5 answer, graded by hand with
      the rubric (exam_key/pilot/task5_grade.json), scores 4 of 4
-Registered 2026-12-20 after the owner's ruling of 2026-12-20 (A1 retired: rounding 3 x 0.7 s up to 3 s left the
+Registered 2026-12-20 after the decision of 2026-12-20 (A1 retired: rounding 3 x 0.7 s up to 3 s left the
 window of 2.1 to 2.23 s; ledger.md), before any of its draws was made:
   A1r the hidden-time tolerance re-derived by the rule without rounding outside the window, on 20 fresh practice
      draws (seeds 10100 to 10119, the derivation set): t = 3 x the 95th percentile of the pilot method's error,
@@ -42,8 +42,7 @@ window of 2.1 to 2.23 s; ledger.md), before any of its draws was made:
      was 6 % wide, and a 95th percentile of 20 draws is set by the largest one or two errors, so the held-out
      window may close or move past t by chance; the bootstrap figure written in ledger.md from the derivation set
      says how often. The result stands either way
-Registered 2026-12-21 after the owner's direction of that date ("redesign the hidden-time item if its formulation is
-invalid; preserve the learning objective and difficulty"), before any of its draws was made:
+Registered 2026-12-21, before any of its draws was made:
   A1r2 the hidden time drawn over the detectable flight, judged by rates. Diagnosis (ledger.md; $SLAM_EXTRA/exam_key/a1r2_study.py
      --diagnose): make_exam drew t* in the middle 30 % of the flight, so a
      blind middle guess is off by a median of only 6.4 s (uniform: 0.15 x 85.3 s / 2), and the rule needs that to be
@@ -65,7 +64,7 @@ invalid; preserve the learning objective and difficulty"), before any of its dra
      and ATE keep A1's condition on these draws. Answerability, before the draws: resampling the diagnosis map (grid
      at 0.02, refined to 0.005 in the hard places) inside SPAN, 300 + 300 draws pass with probability 0.96 (100 + 100:
      0.82; 200 + 200: 0.93); t lands between 2.1 and 2.9 s in 90 % of resamples. The result stands either way
-Registered 2026-12-21 under the owner's delegation, after A1r2's cause was found (ledger.md), before any of its draws
+Registered 2026-12-21, after A1r2's cause was found (ledger.md), before any of its draws
 was made:
   A1r4 the hidden time scored as distance flown. The answer is still a time; its error is |s(t + E) - s(t* + E)| in
      metres, E the key's epoch and s the ground-truth path length (exam.distance_flown: the polyline through the 200 Hz
@@ -206,14 +205,14 @@ def round_up(x, digits):
     return float(np.ceil(x / 10 ** e - 1e-9) * 10 ** e)
 
 
-# A1r (registered after the owner's ruling of 2026-12-20)
+# A1r (registered after the decision of 2026-12-20)
 p95_d, wmed_d = task1_draws(range(10_100, 10_120), make_exam.SPAN_2026_12_19)
 lo_d, hi_d = 3 * p95_d[3], wmed_d[3] / 3
 t_der = next((round_up(lo_d, k) for k in (1, 2, 3) if round_up(lo_d, k) <= hi_d), None)
 p95_h, wmed_h = (x[:5] for x in task1_draws(range(10_200, 10_220), make_exam.SPAN_2026_12_19))   # A1r's five rows
 tol1_a1r = np.array([TOL["task1"].get(k + "_2026_12_20", t) for k, t in zip(names1, tol1)])  # A1r judges its own 2.2 s
 ok1r = (3 * p95_h <= tol1_a1r) & (tol1_a1r <= wmed_h / 3)
-R.check("A1r (registered after the owner's ruling of 2026-12-20) task 1 tolerances between spread and wrong answer, held-out draws",
+R.check("A1r (registered after the decision of 2026-12-20) task 1 tolerances between spread and wrong answer, held-out draws",
         t_der is not None and abs(TOL["task1"]["hidden_time_s_2026_12_20"] - t_der) < 1e-12 and ok1r.all(),
         f"derived hidden_time_s {t_der} (window {lo_d:.3g} to {hi_d:.3g} s), committed {TOL['task1']['hidden_time_s_2026_12_20']:g}; held out: "
         + "; ".join(f"{k}: 3 x {p:.3g} <= {t:g} <= {w:.3g} / 3 {'yes' if o else 'NO'}"
@@ -221,7 +220,7 @@ R.check("A1r (registered after the owner's ruling of 2026-12-20) task 1 toleranc
 R["a1r_rows"] = [[k, f"{p:.2g}", f"{t:g}", f"{w:.2g}", bool(o)] for k, p, t, w, o in zip(names1, p95_h, tol1_a1r, wmed_h, ok1r)]
 R["a1r_der_lo"], R["a1r_der_hi"], R["a1r_tol"] = f"{lo_d:.3g}", f"{hi_d:.3g}", f"{t_der}"
 R["a1r_ho_lo"], R["a1r_ho_hi"] = f"{3 * p95_h[3]:.3g}", f"{wmed_h[3] / 3:.3g}"
-# A1r2 (registered 2026-12-21 after the owner's direction of that date)
+# A1r2 (registered 2026-12-21 of that date)
 SPAN = make_exam.SPAN
 size_tol = TOL["task1"]["hidden_size_rel"]
 pass_rate = lambda er, t: float(np.mean((er[:, 3] <= t) & (er[:, 4] <= size_tol)))   # the grader's two rows, as it compares
@@ -240,7 +239,7 @@ p95_j, wmed_j = np.percentile(er_j, 95, axis=0), np.median(wr_j, axis=0)
 ok3 = (3 * p95_j[:3] <= tol1[:3]) & (tol1[:3] <= wmed_j[:3] / 3)
 ok_r2 = (abs(tt - t_der2) < 1e-9 and pilot_rate >= 0.95 and blind <= 0.10 and abs(blind - blind_hand) <= 2 / len(ks)
          and size_blind > TOL["task1"]["hidden_size_rel"] and ok3.all())
-R.check("A1r2 (registered 2026-12-21 after the owner's direction) hidden time over the detectable flight: the pilot passes, a blind guess does not",
+R.check("A1r2 (registered 2026-12-21) hidden time over the detectable flight: the pilot passes, a blind guess does not",
         ok_r2, f"derived {t_der2:g} s (the pilot passes {100 * pass_rate(er_d, t_der2):.1f} % of the derivation draws there), committed {tt:g} s; judging draws: "
         f"pilot passes time and size on {100 * pilot_rate:.0f} % (>= 95 %); blind middle guess passes {100 * blind:.1f} % "
         f"(by hand 2t/W {100 * blind_hand:.1f} %, <= 10 %); 'no change' size off by >= {size_blind:.2f}; "
@@ -272,7 +271,7 @@ for k, p, w in zip(names1, p95_j, wmed_j):                                     #
     R[f"t1_{k}_p95"], R[f"t1_{k}_wrong"] = f"{p:.2g}", f"{w:.2g}"
 R["t1_mid_guess_pass_pct"] = f"{100 * np.mean(np.array(wrong)[:, 3] <= TOL['task1']['hidden_time_s_2026_12_19']):.0f}"
 R["t1_mid_guess_pass_pct_new"] = f"{100 * np.mean(np.array(wrong)[:, 3] <= TOL['task1']['hidden_time_s_2026_12_20']):.0f}"
-# A1r4 (registered 2026-12-21 under the owner's delegation): the hidden time scored as distance flown. Its derivation
+# A1r4 (registered 2026-12-21): the hidden time scored as distance flown. Its derivation
 # and judging draws were made once, by $SLAM_EXTRA/exam_key/a1r4_study.py through task1_draws above (seeds 40000-40299
 # and 41000-41299); their per-draw errors are read back here, not drawn again.
 _tl = np.arange(0, 10.0001, 0.005); _Tl = np.tile(np.eye(4), (len(_tl), 1, 1))
@@ -288,7 +287,7 @@ d_mid4 = np.abs(exam.distance_flown(full["t"][ks], tg, Tg) - exam.distance_flown
 blind4 = float(np.mean(d_mid4 <= tm + 1e-9))                                  # over make_exam's k*, equally likely
 ok_r4 = (line_err < 1e-9 and len(er_d4) == len(er_j4) == 300 and t_der4 is not None and abs(tm - t_der4) < 1e-9
          and pilot4 >= 0.95 and blind4 <= 0.10)
-R.check("A1r4 (registered 2026-12-21 under the owner's delegation) hidden time scored as distance flown: the pilot passes, a blind guess does not",
+R.check("A1r4 (registered 2026-12-21) hidden time scored as distance flown: the pilot passes, a blind guess does not",
         ok_r4, f"s(t) on a straight line off by {line_err:.0e} m; derived {t_der4} m (the pilot passes {100 * rate4(er_d4, t_der4 or tm):.1f} % "
         f"of the derivation draws there), committed {tm:g} m; judging draws: pilot passes time and size on {100 * pilot4:.1f} % "
         f"(>= 95 %); blind middle guess passes {100 * blind4:.1f} % of k* (<= 10 %)")

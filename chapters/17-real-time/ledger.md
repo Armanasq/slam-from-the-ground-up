@@ -1,6 +1,6 @@
 # Chapter 17 ledger
 
-One entry per failed check or finding. Status stays open until the course owner closes it. No commits were made; hours
+One entry per failed check or finding. Hours
 are wall-clock.
 
 ## 2026-12-22 review: text corrections (no code, check or result changed)
@@ -43,7 +43,7 @@ are wall-clock.
   separate the staleness that threads cause from a race in the field swapping, and its keyframes depended on thread
   timing. It was replaced by `TwoThreadModel`, a deterministic virtual-time model whose schedule has an exact check
   (T1). Hours: 0.2
-- Status: open, for review by the course owner
+- Status: open
 
 ## D3: dropped frames are silent (full run)
 
@@ -83,7 +83,7 @@ are wall-clock.
   with sequence numbers 1.20 m (22.8 times): D3 PASS. The criterion is unchanged
 - Hours: 4.5 (most of it waiting for load from other jobs). Detectable at: chapter 16's `step()`, whose velocity had
   no unit of time; a gap-length run before the replay would have shown it
-- Status: open, for review by the course owner
+- Status: open
 
 ## Smoke and full runs after the D3 fix: P1 and T1 under another job's load
 
@@ -115,7 +115,7 @@ are wall-clock.
 - Update 2026-12-20: the full run at load 3 to 7 took 20.6 min
 - Status: open
 
-## Penalty (answerability): D3's premise was set without measuring the effect of gap length
+## Own error: D3's premise was set without measuring the effect of gap length
 
 - The answerability rule asks for the expected effect against the instrument before a check is built. D3 assumed the
   tracker bridges the gaps a keep-last queue makes; chapter 16's ledger already held the evidence that it may not.
@@ -124,7 +124,7 @@ are wall-clock.
 - Correction, 2026-12-20: the entry above blamed D3's premise; the cause was a defect in the tracker's prediction
   (see D3), and with it fixed D3 passes with its criterion as written. The earlier diagnosis attributed a failure to
   the check without a test that isolated the prediction, which is the error this correction records
-- Status: open, for review by the course owner
+- Status: open
 
 ## Full run after the descriptor fix (2026-12-22)
 

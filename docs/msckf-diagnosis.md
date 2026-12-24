@@ -1,6 +1,8 @@
-# MSCKF diagnosis log (branch msckf-diagnosis, started 2026-12-22)
+# Why the MSCKF of chapter 20 is overconfident: the diagnosis
 
-Scripts: `docs/plan/msckf_diag/`. V1_02 is never read; V1_03 is read once, only to confirm a final result.
+Started 2026-12-22.
+
+Scripts: `docs/msckf_diag/`. V1_02 is never read; V1_03 is read once, only to confirm a final result.
 
 ## Decision tree, written before the runs
 

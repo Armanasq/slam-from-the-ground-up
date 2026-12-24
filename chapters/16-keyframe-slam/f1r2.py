@@ -1,4 +1,4 @@
-"""Chapter 16, F1r2 (registered 2026-12-21 after the owner's direction: "Investigate 16 F1r using data containing
+"""Chapter 16, F1r2 (registered 2026-12-21: "Investigate 16 F1r using data containing
 actual revisits. Verify dataset suitability before designing or executing the replacement experiment."). This is the
 registered design, after the review of 2026-12-21 and before any full run; its history (two 07 smokes
 and two amendments) is in ledger.md. F1 (retired 2026-12-20) and F1r (failed) stand in results.json.
@@ -219,7 +219,7 @@ def bit_identity():
     return float(np.abs(sl.trajectory()[:, :3, 3] - T1[:, :3, 3]).max())
 
 
-def main(tag="F1r2", reg="registered 2026-12-21 after the owner's direction", out_name="f1r2.json"):
+def main(tag="F1r2", reg="registered 2026-12-21", out_name="f1r2.json"):
     """The registered run and its checks; f1r3.py calls it with KITTI 00, its own L and N, and its own name."""
     t_start = time.time()
     checks, R = [], {"d_star": DSTAR, "a_star": ASTAR, "L": L, "N": N}

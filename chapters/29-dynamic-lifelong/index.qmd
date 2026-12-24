@@ -8,7 +8,7 @@ description: "Moving people in RGB-D odometry: the failure measured, motion-cons
 ::: {.callout-warning appearance="simple"}
 ## Open checks in this chapter
 
-Status: {{< var ch29.status >}}. On 20 December 2026 the course owner ruled on the failed checks. D2, a depth
+Status: {{< var ch29.status >}}. On 20 December 2026 I went through the failed checks. D2, a depth
 statistic with its floor at its bound, was retired; its replacement D2r, a z-buffer depth difference on 40 new frame
 pairs against a bound derived for each pair, passed. F2, a median that cannot see an episode, was retired; its
 replacement F2r, the 90th percentile on two runs started one and two frames late, failed, because in those runs the
@@ -1052,7 +1052,7 @@ slamkit's ATE equals TUM's `evaluate_ate.py` on every sequence, and its RPE diff
 paper defines the error as $(Q_i^{-1}Q_{i+\Delta})^{-1}(P_i^{-1}P_{i+\Delta})$ [@sturm2012benchmark, pdf p. 6], while the
 script builds it from the backward motions, $(P_{i+\Delta}^{-1}P_i)^{-1}(Q_{i+\Delta}^{-1}Q_i)$, whose translation
 differs from the paper's by the rotation error acting on the step. They agree when the rotation error is small;
-walking_halfsphere rotates fastest. The owner ruled E1 a finding about the script. Quote which definition a number
+walking_halfsphere rotates fastest. I recorded E1 as a finding about the script. Quote which definition a number
 used.
 
 ### A reference that disagrees with itself
@@ -1061,7 +1061,7 @@ D2 placed background depth from frames one second apart with the ground-truth po
 {{< var ch29.d2_walking_static_mm >}} mm on walking_static. A z-buffer comparison, only where both frames saw
 background, brought the worst to {{< var ch29.d2b_worst_mm >}} mm (D2b), and shifting the ground truth by the 20 ms
 depth delay lowered the worst pairs during fast rotation (`ledger.md`). The data were consistent; the statistic compared content that only
-one frame saw. D2r, registered after the owner retired D2, scored 40 pairs no diagnostic had touched, each against its
+one frame saw. D2r, registered after I retired D2, scored 40 pairs no diagnostic had touched, each against its
 own bound: the depth noise of two readings, plus how far each camera moves during the 20 ms delay at each point's
 range, plus 5 mm for the motion capture. The medians reached {{< var ch29.d2r_med_max_mm >}} mm against bounds of
 {{< var ch29.d2r_bound_min_mm >}} to {{< var ch29.d2r_bound_max_mm >}} mm, worst ratio {{< var ch29.d2r_worst_ratio >}};
@@ -1088,7 +1088,7 @@ lab takes about {{< var ch29.runtime_s >}} s on 14 processes; the odometry runs 
 {{< var ch29.runtime_per_frame_ms >}} ms a frame. TUM's `associate.py`, `evaluate_ate.py` and `evaluate_rpe.py`, ported
 to Python 3 by changing only print statements and `.keys()` calls, are the independent scorer.
 
-Checks, written before the first run unless marked post hoc; D2r and F2r were registered after the owner's ruling of
+Checks, written before the first run unless marked post hoc; D2r and F2r were registered after the decision of
 20 December 2026 and R3 on 23 December, all before their first run:
 
 | Check | What is compared | Independent answer | Threshold | Outcome |

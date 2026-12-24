@@ -1,4 +1,4 @@
-"""Chapter 16, F1r2 answerability (2026-12-21, after the owner's direction to test relocalisation at real revisits).
+"""Chapter 16, F1r2 answerability (2026-12-21, relocalisation at real revisits).
 Written before its first run. Nothing here reads a held-out sequence's images; on 05, 06 and 07 only poses.txt.
 
 1. Working range of slamkit's relocaliser, measured on KITTI 00 (the development sequence, already used by F1/F1r):

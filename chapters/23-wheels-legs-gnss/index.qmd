@@ -11,7 +11,7 @@ description: "Wheel and leg odometry, GNSS fixes as factors, and a long outage o
 Checks: {{< var ch23.status >}}. See the lab section and `ledger.md`. M1 compared GTSAM's marginal covariances with a
 closed form that assumes the orientation of the whole trajectory is known. A graph with only odometry and position
 fixes has to estimate that orientation, and its marginals come out larger than the closed form (@sec-wlg-m1). On
-20 December 2026 the course owner retired M1. Its replacement M1r gives the graph the closed form's assumptions, uses
+20 December 2026 I retired M1. Its replacement M1r gives the graph the closed form's assumptions, uses
 a noise draw and nodes no earlier check had used, and passes.
 :::
 
@@ -748,7 +748,7 @@ The Monte Carlo checks F1 and O1 pass despite the same effect because their boun
 and an excess of {{< var ch23.m1_ratio_max_pct >}} % in variance is about half that in sigma. M1's 2 % bound on a variance was the tightest in the lab, and
 the only one that could see this. It was set without first asking what the closed form assumes that the graph does
 not know; that question would have found the problem before the run. PM1 and PM2 are post hoc checks, labelled so.
-The course owner retired M1, and its replacement M1r was written before its first run. It builds the graph PM2's way,
+I retired M1, and its replacement M1r was written before its first run. It builds the graph PM2's way,
 orientation of the first pose pinned and relative rotation sigma $10^{-7}$ rad, so that the graph holds what the closed
 form holds, and compares at nodes {{< var ch23.m1r_nodes >}}, a quarter and three quarters through the steady region,
 on a noise draw no other run used. Its bound is not M1's 2 % but the edge effect the answerability note already
@@ -890,7 +890,7 @@ python chapters/23-wheels-legs-gnss/validate.py          # all frames
 ```
 
 Checks: {{< var ch23.status >}}. Every threshold below was written in `validate.py` before the first run, except PM1
-and PM2, M1r, written on 20 December 2026 after the owner retired M1 and before M1r's first run, and F3, written on
+and PM2, M1r, written on 20 December 2026 after I retired M1 and before M1r's first run, and F3, written on
 23 December 2026 after a pilot had shown its numbers. The smoke run failed M1, O1 and PM1; `ledger.md` records the tests that found the cause.
 
 | check | compared | independent answer | threshold | outcome |

@@ -15,16 +15,16 @@ Criteria, written before the first run (2026-12-17):
      (a) with no alignment, the median position difference is within 0.01 m of |t_BS| from vicon0/sensor.yaml
      (b) after correcting with T_RB = T_RS T_BS^-1 and SE(3) alignment, ATE RMSE < 0.01 m and below a third of the
          uncorrected SE(3)-aligned ATE RMSE
-Registered after the owner's ruling of 2026-12-20 (S1 retired: its 100 m bound was guessed, and the ATE equals half
+Registered after the decision of 2026-12-20 (S1 retired: its 100 m bound was guessed, and the ATE equals half
 the RMS radius; S4 retired: the estimate was ground truth shifted on the frame grid, so association with max_dt =
 0.03 s gave an ATE plateau of 0 and the search returned its edge). Both use EuRoC V2_02_medium's body ground truth, a
 trajectory this chapter had not used when S1 and S4 failed (they used KITTI 00), declared before the run:
-  S1r (registered after the owner's ruling of 2026-12-20) the same Sim(3) (s = 0.5, same rotation and translation)
+  S1r (registered after the decision of 2026-12-20) the same Sim(3) (s = 0.5, same rotation and translation)
      applied to V2_02: Sim(3) alignment recovers c = 1/s within 1e-9 and leaves ATE < 1e-6 m; SE(3) alignment leaves
      ATE equal to the hand value |1 - s| sqrt(mean |p_i - mean p|^2), computed in code, within 1e-6 relative.
      Derivation: SE(3) alignment of s R P + t back onto P rotates by R^T and cannot undo the scale, so every centred
      point keeps a residual (1 - s) p_i; 1e-6 relative is far above float64 rounding of the SVD (about 1e-12)
-  S4r (registered after the owner's ruling of 2026-12-20) V2_02 ground truth (200 Hz) is the reference, read by linear
+  S4r (registered after the decision of 2026-12-20) V2_02 ground truth (200 Hz) is the reference, read by linear
      interpolation; the estimate is the reference at t_k + delta for estimate times t_k every 10th row (20 Hz), with
      delta = +0.1234 s (off the 0.001 s search grid) and N(0, 0.01^2 m^2) noise per axis (seed 7). The offset o
      minimising the position RMS between the estimate and the reference interpolated at t_k + o, searched over -0.5 to
@@ -154,7 +154,7 @@ for o in offs6:
     c6.append(ev.ate(Tg[ii], ev.align(Tg[ii], TvB[jj], "se3")[0])[1])
 c6 = np.array(c6)
 
-# ---- S1r, S4r (registered after the owner's ruling of 2026-12-20): EuRoC V2_02 ground truth ----
+# ---- S1r, S4r (registered after the decision of 2026-12-20): EuRoC V2_02 ground truth ----
 tq, Tq, rawq = datasets.euroc_groundtruth("V2_02_medium")
 if SMOKE:
     keep = tq < tq[0] + 30
@@ -167,7 +167,7 @@ _, ateq_sim = ev.ate(Tq, Aq_sim)
 _, ateq_se3 = ev.ate(Tq, ev.align(Tq, Eq, "se3")[0])
 Pq = Tq[:, :3, 3] - Tq[:, :3, 3].mean(0)
 handq = abs(1 - s0) * np.sqrt((Pq ** 2).sum(1).mean())
-R.check("S1r (registered after the owner's ruling of 2026-12-20) Sim(3) recovered, SE(3) residual equals the hand value",
+R.check("S1r (registered after the decision of 2026-12-20) Sim(3) recovered, SE(3) residual equals the hand value",
         abs(cq - 1 / s0) < 1e-9 and ateq_sim < 1e-6 and abs(ateq_se3 / handq - 1) <= 1e-6,
         f"V2_02, {len(Tq)} poses: c = {cq:.12f}, ATE sim3 {ateq_sim:.2e} m, ATE se3 {ateq_se3:.6f} m against hand "
         f"{handq:.6f} m (relative {abs(ateq_se3 / handq - 1):.1e})")
@@ -196,7 +196,7 @@ o_clean, _ = best_offset(pe0)
 vq = np.stack([np.interp(te + DELTA, tq, rawq[:, 8 + k]) for k in range(3)], 1)
 sig_o = SIG4 / np.sqrt((vq ** 2).sum())
 bound4 = 0.0005 + 4 * sig_o
-R.check("S4r (registered after the owner's ruling of 2026-12-20) time offset recovered by interpolation",
+R.check("S4r (registered after the decision of 2026-12-20) time offset recovered by interpolation",
         abs(o_hat - DELTA) <= bound4 and abs(o_clean - DELTA) <= 0.0005 + 1e-12,
         f"V2_02, {len(te)} estimate poses: best offset {o_hat:+.3f} s against {DELTA:+.4f} s (bound {bound4 * 1000:.2f} ms, "
         f"sigma_o {sig_o * 1000:.3f} ms); without noise {o_clean:+.3f} s")

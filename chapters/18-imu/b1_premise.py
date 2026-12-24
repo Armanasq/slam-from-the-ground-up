@@ -1,5 +1,5 @@
 # Run: set -a; source .env.local; set +a; python chapters/18-imu/b1_premise.py [--smoke]   (--smoke: V1_01 only)
-"""Premise check for a B1 replacement (owner's direction 2026-12-21, AUTHORING rule 5): do V1_01_easy and
+"""Premise check for a B1 replacement (2026-12-21, CONTRIBUTING.md rule 5): do V1_01_easy and
 V1_03_difficult hold genuinely still windows, long enough for B1's bias bound to see the gyro bias?
 Written before the first run (2026-12-21). The gyroscope mean minus the ground-truth bias is NOT computed here (it
 is what a replacement would test); only the Vicon poses, the gyro scatter, the accelerometer norm and the
@@ -13,7 +13,7 @@ noise per axis from second differences, sigma = 1.4826 MAD(d2) / sqrt(6), positi
 Still window: the segments tiled into 1 s blocks; consecutive blocks merged while the merged window passes; a
 window passes if, per axis, the change between its first and last 0.1 s means (10 samples each) is within
 3 sigma sqrt(2 / 10) in position and in rotation (the Vicon floor).
-Bound a replacement would use (B1's, with the owner's 2026-12-20 additions): per axis 3 u (1 + 3 e) + 3 s_th / T +
+Bound a replacement would use (B1's, with the additions of 2026-12-20): per axis 3 u (1 + 3 e) + 3 s_th / T +
 Omega_earth, u = AD(T/9) / 3 from the window's own gyro Allan deviation, e = 1 / sqrt(2 (9 - 1)) = 0.25 its relative
 error, s_th = sigma_rot sqrt(2/10) the rotation the Vicon cannot rule out over the window.
 Required length: for white gyro noise of per-sample std s, u = s sqrt(dt / T), so T_req solves

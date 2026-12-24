@@ -1,6 +1,6 @@
 # Chapter 19 ledger
 
-G2 and G3 FAIL since the centred hold of 2026-12-20; retired 2026-12-21 under the owner's direction and replaced by
+G2 and G3 FAIL since the centred hold of 2026-12-20; retired 2026-12-21 and replaced by
 G2r and G3r (entries at the end). Before that, no
 check had failed, in the smoke run (2026-12-17, first 10 s of the V2_01 flight) or in the full run (2026-12-17,
 515 intervals). Nothing is open.
@@ -37,7 +37,7 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
   share. With the course rewritten to GTSAM's convention (sigma^2/H per cell): G2 gap/bound 0.26 (would pass) and N1
   mean NEES at T = 0.1 s 8.47 (fails 9 +- 0.28). As committed: G2 gap/bound 11.5 (fails), N1 8.82 (passes). One of G2/G3
   or N1 must fail under the centred hold; the Monte Carlo draws one value per sample, so the course convention was kept
-  and G2/G3 are left FAIL for the owner. G2's bound (10 max|w| dt) did not allow for an end-sample convention.
+  and G2/G3 are left FAIL. G2's bound (10 max|w| dt) did not allow for an end-sample convention.
 - Full run (2026-12-20, 515 intervals; load about 50 from other runs, not recorded at the start), before ->
   after: G2 3.9e-5 (median 2.3e-6) PASS -> 7.9e-2 (median 2.5e-2), gap/bound 16.8, halving ratio 2.00 -> 2.05, FAIL;
   G3 the same, FAIL. G1 rotation 3.6e-6 -> 1.8e-6 rad (bound 8.7e-6 -> 4.4e-6), velocity 4.1e-6 -> 2.1e-6 m/s,
@@ -53,12 +53,12 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
 - Prose: G2/G3 paragraph, "Open checks" callout, table rows and the "When your numbers disagree" advice updated; the
   claim that J_r "makes G2 tight" withdrawn.
 
-## 2026-12-21 G2/G3 retired under the owner's direction; G2r, G3r registered; which convention the truth supports
+## 2026-12-21 G2/G3 retired; G2r, G3r registered; which convention the truth supports
 
-- Owner's direction (2026-12-21): investigate the discrepancy under equivalent conventions, feed both an identical
+- Decision (2026-12-21): investigate the discrepancy under equivalent conventions, feed both an identical
   sample sequence under one stated convention, decide which convention the truth supports with the Monte Carlo and an
-  analytic continuous-time trajectory, retire only on demonstrated invalidity; decision delegated on that standard.
-- `g2_like.py` (criteria in its docstring before the first run; C4 added in review before its first run).
+  analytic continuous-time trajectory, retire only on demonstrated invalidity.
+- `g2_like.py` (criteria in its docstring before the first run; C4 added before its first run).
   Full run (load 99/46/34, -W error, no warnings; log g2_like.log): A hand values 7.2e-16 PASS (course and GTSAM-like
   sg^2 (T - dt/2), GTSAM-half sg^2 T); B on the already-seen smoke intervals GTSAM-like gap / bound 0.31 (9x9 and
   15x15) against 11.50 for the half-step feed; C0 the noise-free estimate's NEES against quadrature 1.4e-3 / 2.5e-4;
@@ -71,7 +71,7 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
   (A). G2 and G3 retired (decisions.json), results kept. Which convention is true depends on use: for one interval the
   course's (C2, C3); for a chain sharing end samples GTSAM's is nearer (C4: the course loses sg^2 dt / 2 per keyframe,
   GTSAM over-counts sg^2 dt / 2 once). Neither models the cross-factor correlation. Not a slamkit bug; a slamkit
-  option (e.g. give end samples sigma^2 dt / 2, or model the shared sample) is the owner's call, and slamkit was not
+  option (e.g. give end samples sigma^2 dt / 2, or model the shared sample) stays open, and slamkit was not
   edited (it is being refactored separately).
 - G2r, G3r: GTSAM fed the course's convention (one step per cell, end-step covariances halved), G2's bound and halving
   test unchanged, on 515 held-out intervals starting 0.5 s after G2's. Caveat: the review found the G2r/G3r
@@ -93,7 +93,7 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
   earlier run of a validate.py containing G2r exists in any work log since 2026-12-20. The later edit (10:22 UTC)
   changed only the label. Verdict: the criterion was fixed before any G2r/G3r result was seen. What was known at
   registration: the same statistic on the seen smoke intervals (0.31), with the criterion G2 already had, so nothing
-  was tuned; the held-out intervals had not been looked at. No penalty entry: nothing about the order is unknown.
+  was tuned; the held-out intervals had not been looked at.
 - G2r2 on other EuRoC flights not registered: with the order established it adds no integrity, and G2r already runs on
   515 held-out intervals with gap / bound 0.34.
 - The retirement of G2 and G3 rests on g2_like.py part A (hand values, relative error 7.2e-16), not on G2r's result;
@@ -106,7 +106,7 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
   2.4e-3, gap / bound 0.34 over 515 intervals, halving ratio 1.99 to 2.00, PASS. Timings t_re_ms 79.6, t_corr_us 183,
   ratio 436, at load 20 to 30 on 32 cores (one BLAS thread per process). exercise.py --reference: all agree.
 - Prose: the convention paragraph rewritten shorter; the measured NEES values typed into the text (8.99, 8.63, 3.38,
-  2.96) removed (`AUTHORING.md`: numbers only through results.json) and replaced by what they show, with the part of
+  2.96) removed (`CONTRIBUTING.md`: numbers only through results.json) and replaced by what they show, with the part of
   g2_like.py that shows it.
 
 ## 2026-12-22 review: three stale statements corrected in the text (no code, check or result changed)

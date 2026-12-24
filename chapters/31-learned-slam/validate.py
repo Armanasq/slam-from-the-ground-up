@@ -41,7 +41,7 @@ Criteria, written 2026-12-19 before the first run of this script and before any 
   Smoke (--smoke): H1, G1-G4, M1, S1, A1 as above; DPVO on the whole of V2_01 (the paper's number is the known
   answer), 10 runs, F1, GT1, E1 and R on V2_01; KITTI 00's first 400 images, 5 runs, F1 only.
 
-Replacements registered after the owner's ruling of 2026-12-20 (G3, E1, K1, R-V2_01, R-V2_02 retired; P-GT1 a
+Replacements registered after the decision of 2026-12-20 (G3, E1, K1, R-V2_01, R-V2_02 retired; P-GT1 a
 finding), written here before any of them ran and before the K1r runs existed:
   G3r the same two claims as G3 with the linear upper loss U2 = c^T x, c = (1, 2), whose gradient is not zero at the
      truth, on held-out draws: noise and weight seeds 32 to 36 (G3 and P-G3 used seed 31), same beacons and sigma.
@@ -69,13 +69,13 @@ finding), written here before any of them ran and before the K1r runs existed:
      (must pass) and 1.05 x 113.21 m = 118.9 m must be outside (must fail; 5.7 m > 2.3 m). Smoke: the same 10 seeds
      on the first 400 images; the controls only, as the paper has no number for that cut.
   R-V2_01r, R-V2_02r chapter 35's rule (repro.verdict) on the camera's ground truth T_WB T_BC, the reference DPVO's
-     authors used (ledger entry 5). Data: the existing runs, rescored, as the owner's instruction of 2026-12-20 asked
+     authors used (ledger entry 5). Data: the existing runs, rescored
      (no new EuRoC runs); these are the runs P-R-V2_01 and P-R-V2_02 already scored, so they are not held out.
      Answerability: if the paper's value is the median of our run distribution, all n runs fall on one side with
      probability 2 x 0.5^n, 0.002 (n = 10) and 0.06 (n = 5).
-  R-V2_01r and R-V2_02r are rescoring of runs already scored, not held-out evaluation (owner, 2026-12-21).
+  R-V2_01r and R-V2_02r are rescoring of runs already scored, not held-out evaluation.
 
-Held-out evaluation, registered 2026-12-21 after the owner's direction, before any DPVO run on these flights existed:
+Held-out evaluation, registered 2026-12-21, before any DPVO run on these flights existed:
   R-MH_01, R-MH_03 EuRoC MH_01_easy and MH_03_medium ($SLAM_EXTRA/euroc, sha256 in SOURCE.yaml, reserved for this
      chapter, never seen by any earlier check). Paper: DPVO Table 2, pdf p. 7, "Ours (Default)": MH01 0.087,
      MH03 0.158 m, "the median of 5 runs". Reference: camera ground truth T_WB T_BC (cam0/sensor.yaml), as P-R; Sim(3),
@@ -187,7 +187,7 @@ e_pg3 = float((torch.cat(learned.implicit_grad(res, xs0, Z_CLEAN, W, c2, "gn")) 
 R["pg3_rel"] = f"{e_pg3:.1e}"
 R.check("P-G3 (post hoc) J^T W J at zero residual, U2 = c^T x", e_pg3 < 1e-8, f"relative error {e_pg3:.1e} (< 1e-8)")
 
-# G3r (registered after the owner's ruling of 2026-12-20; docstring): U2 on held-out draws, seeds 32 to 36
+# G3r (registered after the decision of 2026-12-20; docstring): U2 on held-out draws, seeds 32 to 36
 g3r_a, g3r_ctl, g3r_ratio, g3r_bound, g3r_gn_noisy = [], [], [], [], []
 for sd in range(32, 37):
     g_ = torch.Generator().manual_seed(sd)
@@ -208,7 +208,7 @@ g3r_ok = max(g3r_a) < 1 and max(g3r_ctl) < 1 and min(g3r_ratio) > 100 and min(g3
 R["g3r_bound"] = f"{max(g3r_bound):.0e}"
 R["g3r_a_max"] = f"{max(a * b for a, b in zip(g3r_a, g3r_bound)):.1e}"
 R["g3r_ratio_min"] = f"{min(g3r_ratio):.0e}"
-R.check("G3r (registered after the owner's ruling of 2026-12-20) J^T W J, U2 = c^T x, seeds 32 to 36", g3r_ok,
+R.check("G3r (registered after the decision of 2026-12-20) J^T W J, U2 = c^T x, seeds 32 to 36", g3r_ok,
         f"(a) zero residual: largest error / bound {max(g3r_a):.2f} (bound 10 x fd rounding floor, up to "
         f"{max(g3r_bound):.1e}); known-pass exact H {max(g3r_ctl):.2f}; (b) noisy: J^T W J / exact H at least "
         f"{min(g3r_ratio):.1e} (> 100); known-fail: noisy J^T W J error at least {min(g3r_gn_noisy):.1e} > bound")
@@ -471,7 +471,7 @@ R.check("E1 evo against slamkit", e1_worst < 1e-6 and e1_pairs_ok and f1_n > 0,
         f"largest ATE difference {e1_worst:.1e} m over {sum(len(v) for v in scores.values())} runs; same pairs {e1_pairs_ok}")
 
 
-# E1r (registered after the owner's ruling of 2026-12-20; docstring): both tools get the same reference arrays
+# E1r (registered after the decision of 2026-12-20; docstring): both tools get the same reference arrays
 def evo_ate(t_ref, T_ref, t_est, T_est):
     ref_ = PoseTrajectory3D(poses_se3=list(T_ref), timestamps=t_ref)
     est_ = PoseTrajectory3D(poses_se3=list(T_est), timestamps=t_est)
@@ -502,7 +502,7 @@ e1r_ctl = abs(evo_ate(t_gt, T_body @ datasets._yaml_T(datasets.euroc_dir(EUROC[0
               - repro.score(t_gt, T_body, x0["t"], x0["T"], mode="sim3", max_dt=0.01)["ate"])
 R["e1r_diff"], R["e1r_ctl_mm"] = f"{e1r_diff:.0e}", f"{1e3 * e1r_ctl:.0f}"
 R["e1r_n_orb"], R["e1r_n_dpvo"] = e1r_n["orb"], e1r_n["dpvo"]
-R.check("E1r (registered after the owner's ruling of 2026-12-20) evo against slamkit on the same reference",
+R.check("E1r (registered after the decision of 2026-12-20) evo against slamkit on the same reference",
         e1r_diff < 1e-6 and e1r_pairs and e1r_n["orb"] > 0 and e1r_ctl > 1e-6,
         f"largest ATE difference {e1r_diff:.1e} m over {e1r_n['orb']} ORB-SLAM3 SI runs (held out, body) and "
         f"{e1r_n['dpvo']} DPVO runs (camera); same pairs {e1r_pairs}; known-fail control (mixed references) {e1r_ctl:.1e} m")
@@ -554,7 +554,7 @@ for s in EUROC:
     R.check(f"R-{s[:5]} against DPVO Table 2", bool(v and v["reproduced"]),
             f"paper {PAPER[s]:.3f} m; ours median {v['median']:.3f}, range {v['min']:.3f} to {v['max']:.3f}" if v else "no runs")
     if s in ("V2_01_easy", "V2_02_medium"):                    # docstring: rescored runs, not held out
-        R.check(f"R-{s[:5]}r (registered after the owner's ruling of 2026-12-20) against DPVO Table 2, camera ground "
+        R.check(f"R-{s[:5]}r (registered after the decision of 2026-12-20) against DPVO Table 2, camera ground "
                 "truth", bool(vc and vc["reproduced"]),
                 f"paper {PAPER[s]:.3f} m; ours median {vc['median']:.3f}, range {vc['min']:.3f} to {vc['max']:.3f}, "
                 f"{len(main)} runs" if vc else "no runs")
@@ -652,7 +652,7 @@ def k1r_rule(paper, ates):
             "mean": a.mean(), "half": half, "median": float(np.median(a))}
 
 
-# K1r (registered after the owner's ruling of 2026-12-20): 10 new runs, seeds 10 to 19
+# K1r (registered after the decision of 2026-12-20): 10 new runs, seeds 10 to 19
 k1r_ates = [kitti_eval(r["t"], r["T"])["ate"] for r in k1r_runs]
 k1r_seeds = sorted(r["seed"] for r in k1r_runs)
 if len(k1r_ates) >= 2:
@@ -665,13 +665,13 @@ if len(k1r_ates) >= 2:
     R["k1r_sd_m"] = f"{np.std(k1r_ates, ddof=1):.2f}"
     R["k1r_n"] = len(k1r_ates)
     ok_k1r = controls_ok and k1r_seeds == list(range(10, 20)) and (SMOKE or (v1["inside"] and v1["close"]))
-    R.check("K1r (registered after the owner's ruling of 2026-12-20) KITTI 00, 10 new seeds, prediction interval"
+    R.check("K1r (registered after the decision of 2026-12-20) KITTI 00, 10 new seeds, prediction interval"
             + (" (smoke: controls only)" if SMOKE else ""), ok_k1r,
             f"seeds {k1r_seeds}; ours {R.values['k1r_runs_m']} m; mean {v1['mean']:.2f} +- {v1['half']:.2f} (99 % "
             f"prediction, one run); paper {KITTI_PAPER} inside {v1['inside']}, median within 1.5x {v1['close']}; "
             f"controls: own median inside {ctl_pass['inside']}, 1.05 x paper outside {not ctl_fail['inside']}")
 else:
-    R.check("K1r (registered after the owner's ruling of 2026-12-20) KITTI 00, 10 new seeds, prediction interval", False,
+    R.check("K1r (registered after the decision of 2026-12-20) KITTI 00, 10 new seeds, prediction interval", False,
             f"{len(k1r_ates)} runs")
 
 # ---- figures and OJS data for EuRoC ----
@@ -739,7 +739,7 @@ if scores[EUROC[0]]:
     ax.set_aspect("equal"); ax.set_xlabel("x (m)"); ax.set_ylabel("y (m)"); ax.legend(fontsize=8)
     R.fig(f, "dpvo-v201")
 
-# ---- R-MH_01, R-MH_03: held-out flights (registered 2026-12-21 after the owner's direction; docstring) ----
+# ---- R-MH_01, R-MH_03: held-out flights (registered 2026-12-21; docstring) ----
 MH_PAPER = {"MH_01_easy": 0.087, "MH_03_medium": 0.158}          # DPVO Table 2, pdf p. 7, median of 5
 MH_SEEDS = [90] if SMOKE else list(range(20, 40))
 

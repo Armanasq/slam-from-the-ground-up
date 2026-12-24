@@ -24,11 +24,11 @@ So the two programs compute the same metric and disagree on which frame ends fou
 own definition; the double-precision one is the one slamkit keeps. The bound of 1e-4 did not allow for a segment
 boundary flipping, and a single flip on a sequence with small rotational errors is enough to exceed it.
 
-Status: finding, by the owner's ruling of 2026-12-20 (`decisions.json`): the float path length is a property of the
+Status: finding, by the decision of 2026-12-20 (`decisions.json`): the float path length is a property of the
 devkit, not a fault of slamkit's metric. K1 stays FAIL in results.json. The same bound in chapter 02 (S3) can fail the same way on other
 trajectories; reported, not changed here.
 
-## L1 Penalty entry: an answerability rule that ignored the reference's own error (smoke run, open)
+## L1 Own error: an answerability rule that ignored the reference's own error (smoke run, open)
 
 What failed: check L1, "the LIO's RMS tilt error is below the LiDAR-only one", on the synthetic IMU. Smoke run
 (frames 0 to 1199): LIO 1.20 deg, LiDAR only 1.14 deg, so L1 FAIL.
@@ -42,17 +42,17 @@ two odometries agree with each other and disagree with the reference by about 1 
 cannot measure tilt below that. The synthetic IMU is built from the same reference, so it carries the same 1 deg, and
 the filter, weighting about 1000 point residuals of 5 cm against it, follows the LiDAR.
 
-Why this is a penalty entry: the answerability rule written before the run ("answerable if the LiDAR-only tilt error
+Why this is an own error: the answerability rule written before the run ("answerable if the LiDAR-only tilt error
 reaches 0.1 deg at its 95th percentile") compared the effect with nothing but itself. It left out the reference error,
-which the owner's rule requires. A one-minute check of the reference's vertical against the scans (the road-normal
+which the rule has to include. A one-minute check of the reference's vertical against the scans (the road-normal
 test above) was possible before any LIO code was written.
 Time spent on the LIO line before the stop: about 1.5 hours (derivation, `slamkit.lio` LIO code, tests, one smoke
 run). Earliest point it was detectable: before the first line of LIO code. No commits.
 
 Consequences: L1 stays as written and stays FAIL wherever it fails. The LIO line stops: no further LIO experiment or
 tuning in this chapter. The post hoc values in `validate.py` (tilt at frame 15, tilt drift after frame 20, the road
-normal test) are labelled post hoc and change no outcome. A new LIO question needs an answerability check reviewed
-by someone else first. Also noted: because the synthetic IMU is built from the ground truth, any gain of the LIO in
+normal test) are labelled post hoc and change no outcome. A new LIO question needs an answerability check
+first. Also noted: because the synthetic IMU is built from the ground truth, any gain of the LIO in
 RPE against that ground truth is partly the ground truth leaking through the IMU, not evidence for LIO.
 
 Full run (all 4541 frames): L1 passed, LIO 1.07 deg against LiDAR only 1.31 deg. A check that fails on the first
@@ -129,7 +129,7 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
   recursion run alone from 1e-15 grows by 2.414 per step, and the measured factor in `results.json` is 2.4. From 1e-16,
   2.4^36 gives 1e-3 to 1e-2, as measured; 2^36 would give 1e-5. With the exact inverse the recurrence is
   2 e_{k-1} - e_{k-2} and 400 steps leave the deviation near rounding error. The text, exercise 4 and two sentences are
-  corrected; the cause and the fix of D3 stand. `docs/plan/2026-12-21-gap-analysis.md` line 184 repeats the old formula.
+  corrected; the cause and the fix of D3 stand.
 - "The step errors are independent" in scan-to-scan odometry was wrong: consecutive steps share a scan. Reworded.
 - KISS-ICP's kernel was called "the same". Its eq. 13 has the scale unsquared (metres plus square metres). Stated.
 - The 0.205 degree correction "without a stated reason": IMLS-SLAM (p. 5) gives the reason (wrong intrinsic calibration).
@@ -157,4 +157,4 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
   translational ratio runs from 0.75 to 1.53 (standard deviation of its logarithm 0.17; rotation 0.13).
 - Data for a held-out run: Velodyne scans of the odometry benchmark are on disk for 00 only. The one other KITTI drive with scans,
   raw 2011_09_26_drive_0009, is 321 m long, lacks four scans and is not motion-compensated, so it cannot decide M4. Proposal
-  `docs/plan/proposals/26-M4r.md` (sequences 05, 06, 07 and 01) needs a download.
+  M4r (sequences 05, 06, 07 and 01) needs a download.

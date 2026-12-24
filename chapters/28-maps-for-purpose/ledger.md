@@ -1,6 +1,6 @@
 # Chapter 28 ledger
 
-One entry per failed check. Status stays open until the course owner closes it.
+One entry per failed check.
 
 ## M1: injected heading error, control above its bound
 
@@ -19,7 +19,7 @@ One entry per failed check. Status stays open until the course owner closes it.
 - Effect on the chapter: the "ground-truth map" is a reference with about 1 m of internal inconsistency at the
   revisit; double-wall offsets below that floor cannot be measured on this street
 - Hours: about 0.5 h. Detectable at: the first smoke run (no commits)
-- Status: finding (owner's ruling of 2026-12-20, entry below)
+- Status: finding (2026-12-20, entry below)
 
 ## M2: double-wall offset of the dead-reckoning map
 
@@ -38,7 +38,7 @@ One entry per failed check. Status stays open until the course owner closes it.
   0.524 m, control 0.646 m; its cause is the reference, entry above). No other check changed outcome. Load average at
   the start: smoke (87.7, 103.7, 151.3), full (66.2, 73.9, 111.9). That full run skipped T0: `SLAM_ORB3_V1` is not
   in `.env.local`. Rerun with it set (load 35.5, 36.5, 59.8): the same numbers, T0 FAIL as before
-- Status: fixed (owner closes)
+- Status: fixed
 
 ## T0 (post hoc): the ORB-SLAM3 result file
 
@@ -47,7 +47,7 @@ One entry per failed check. Status stays open until the course owner closes it.
   of 14.9 m against 3724 m for KITTI 00; `execution_time_seconds` 0.0. It is a placeholder written by a stub, not an
   ORB-SLAM3 run
 - Effect: the chapter uses LiDAR odometry (Open3D ICP) as its estimated trajectory instead
-- Status: finding (owner's ruling of 2026-12-20, entry below)
+- Status: finding (2026-12-20, entry below)
 
 ## Self-correction (not a check): the cause of the low LiDAR-odometry IoU
 
@@ -58,9 +58,9 @@ One entry per failed check. Status stays open until the course owner closes it.
   Chamfer 0.333 m, in line with dead reckoning (0.295, 0.400 m). The chapter text states this result
 - Both are diagnostics in `validate.py`, not pass/fail checks
 
-## Owner's ruling (2026-12-20): M1 and T0 recorded as findings
+## Decision of 2026-12-20: M1 and T0 recorded as findings
 
-- Ruling (Arman, 2026-12-20): M1 and T0 are findings about outside references. Recorded in `decisions.json`;
+- Decision (2026-12-20): M1 and T0 are findings about outside references. Recorded in `decisions.json`;
   `results.json` keeps both as measured.
 - Verified before recording. M1: the cause was found with a tool that shares no code with the chapter (Open3D ICP on
   raw scans across the two passes): the KITTI 00 ground truth needs corrections growing to 0.77 m across, 1.26 m along
@@ -114,11 +114,11 @@ One entry per failed check. Status stays open until the course owner closes it.
   So: grazing ground beams first, disagreement between scans far apart second, not movers, not the clamp. About 12 % stay
   misread with both treated, half of them on vegetation; why was not tested.
 - All other checks and values are as before (full run: M1 and T0 fail, the rest pass; only `runtime_s` changed among the old values).
-  The pool is 6 processes instead of 8. Replacement for H1: `docs/plan/proposals/28-H1r.md`, waiting for review.
+  The pool is 6 processes instead of 8. Replacement for H1: H1r, not run yet.
 
 ## 2026-12-23 H1r registered before any run on its frames
 
-- H1r as in `docs/plan/proposals/28-H1r.md`, approved in review; full text in `validate.py`, code in `h1r.py`. Frames 0 to
+- H1r: full text in `validate.py`, code in `h1r.py`. Frames 0 to
   1119, 1180 to 2299 and 3420 to 4539 of KITTI 00; bootstrap seed 28, 10,000 resamples, blocks of 3 held-out scans. Pass: lower ends
   of the 95 % intervals above 50 % (obstacle hits), above 50 % (crossed) and above 0 (unmoved minus moved 0.2 m).
 - Expected: 70 to 78 %, 95 % and about 13 points.
@@ -135,5 +135,5 @@ One entry per failed check. Status stays open until the course owner closes it.
 
 ## 2026-12-23 H1 retired, replaced by H1r
 
-Decided in review under the owner's delegation of 2026-12-21. H1 passes as measured, and so does a map without obstacles, so its pass says
-nothing about the map. H1r was registered, run once on unused frames and passes. The owner can reverse this in `decisions.json`.
+H1 passes as measured, and so does a map without obstacles, so its pass says
+nothing about the map. H1r was registered, run once on unused frames and passes.

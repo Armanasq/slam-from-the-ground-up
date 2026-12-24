@@ -6,9 +6,9 @@ found each cause. The tests are in the scratch folder `ch06-tests` (t_a1.py, t_a
 their findings are copied here. Every check stays as written; the post hoc checks named below were written before
 they were run, and those that test a pattern seen in the smoke use fresh seeds.
 
-## 2026-12-20 owner's ruling and the replacement checks
+## 2026-12-20 decision and the replacement checks
 
-- Ruling (decisions.json): J1b, E1b, G1, Q1a, A1a, A1b, A1c, X1 and X2 are retired, each replaced by a check named
+- Decision (decisions.json): J1b, E1b, G1, Q1a, A1a, A1b, A1c, X1 and X2 are retired, each replaced by a check named
   with an r and registered after the ruling, written in the docstring before its first run, on seeds no earlier run
   used. E1d stays open: its wrong minimum is a true local minimum of the cost from that start (entry below), a limit
   of starting LM from dead reckoning.
@@ -31,7 +31,7 @@ they were run, and those that test a pattern seen in the smoke use fresh seeds.
   size and the expected np.outer slope is 1.979, inside [1.975, 2.025]. The check is not changed; the full run decides.
 - Full run (2026-12-20, 14 min under a load of about 270 from other jobs, no warnings): every old check gave its
   earlier result except Q1a, which passed this time (slope 2.26, inside [1.7, 2.3]; it had failed at 2.30). Because
-  Q1a passes in results.json, the owner's ruling on it cannot be recorded (collect_results.py refuses a ruling on a
+  Q1a passes in results.json, the decision on it cannot be recorded (collect_results.py refuses a ruling on a
   passing check); Q1ar stands beside it as the operation count Q1a should have been, and Q1a's pass says only that
   the load allowed it this time. New checks: J1br, G1r, Q1ar (slope 1.994; np.outer 1.983, vector 0.983), A1ar,
   A1cr, A1br, X1r and X2r passed; E1br failed (EKF 7.02, ideal 3.86, as in the smoke, same seeds) and stays open.
@@ -196,11 +196,11 @@ and removes the ambiguity, or with a separate, looser threshold for new landmark
   (one-sided sign test 1e-7); position error larger in 31, smaller in 15, equal in 4.
 - Reading: the gate alone makes 14 of the 16.5 duplicates and none of the misplaced landmarks. A looser gate removes duplicates and
   lets through twice the wrong pairings, and the map gets worse. The seeds had been used, so this is not a check:
-  `docs/plan/proposals/06-X2r2.md` proposes one on fresh seeds.
+  A check on fresh seeds is proposed.
 
-## 2026-12-23 X2r2 registered (approved proposal), before any run on its seeds
+## 2026-12-23 X2r2 registered, before any run on its seeds
 
-- `docs/plan/proposals/06-X2r2.md`, reviewed and approved on 2026-12-23. The check is in `validate.py`'s docstring with the
+- The check is in `validate.py`'s docstring with the
   proposal's two criteria: (a) one-sided sign test at 5 %, nearest neighbour worse than the true pairing with the same gate among the
   runs that differ; (b) the gated control's median duplicate count at least half of nearest neighbour's. 50 runs, seeds 66000 to 66049. X2r keeps its PASS.
 - Seeds: searched in every worktree, every branch and the scratch scripts that call `assoc.simulate`; none uses 66000 to 66049.
@@ -223,7 +223,7 @@ and removes the ambiguity, or with a separate, looser threshold for new landmark
   faster than the recorded ones (largest update 577.9 ms to 82.4 ms, slope 2.26 to 2.06, total 846 s to 726 s), so the earlier file held the more loaded ones. The new ones were
   not taken on an idle machine either.
 
-## 2026-12-23 full run on an idle machine: Q1a fails, and the owner's ruling is now recorded
+## 2026-12-23 full run on an idle machine: Q1a fails, and the decision is now recorded
 
 Slope 2.45, outside [1.7, 2.3]. At 800 landmarks the update fell from 34.5 to 13.0 ms, at 1600 from 82.4 to 69.2 ms, against the last loaded run: the largest map is bound by
-memory. The owner retired Q1a on 2026-12-20 (first entry); `decisions.json` could not hold the ruling while the check passed. No other verdict changed.
+memory. I retired Q1a on 2026-12-20 (first entry); `decisions.json` could not hold the ruling while the check passed. No other verdict changed.

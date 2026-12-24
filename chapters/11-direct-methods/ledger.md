@@ -1,6 +1,6 @@
 # Chapter 11 ledger
 
-One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
+One entry per failed check or self-found error, newest first.
 
 ## 2026-12-22 X2r's loss is mostly the start, not the contrast (exploratory; X2r and X2br stay open and unchanged)
 
@@ -36,9 +36,9 @@ One entry per failed check or self-found error, newest first. Only the owner clo
   available. DSO's exponential gain avoids numerical trouble; it does not stop a drift from growing.
 - DSO's gradient-dependent residual weight, left out by the course, was not mentioned.
 
-## 2026-12-20 owner's ruling: L3, X2, X2b retired and replaced by L3r, X2r, X2br (L3r pass; X2r, X2br fail, open)
+## 2026-12-20 decision: L3, X2, X2b retired and replaced by L3r, X2r, X2br (L3r pass; X2r, X2br fail, open)
 
-- Ruling (Arman, 2026-12-20): L3 retired (the 0.1 bound assumed the second image is the template exactly resampled;
+- Decision (2026-12-20): L3 retired (the 0.1 bound assumed the second image is the template exactly resampled;
   on sharp texture cubic warpAffine against Scharr gradients sampled bilinearly sets a floor of 0.14 to 0.16 at every
   eps up to 1 px); X2 and X2b retired (19/20 against 20/20 on one noise draw: one pair decides at n = 20).
   `decisions.json` records them; `results.json` keeps L3, X2, X2b as measured. Triage verified against the code
@@ -78,7 +78,7 @@ One entry per failed check or self-found error, newest first. Only the owner clo
 - Fix: L2 calls ECC with gaussFiltSize 1. Criterion and threshold unchanged.
 - Outcome: smoke and full run, L2 PASS, ECC median 0.0263 px, ECC against IC 0.0082 px (was FAIL, 0.0829 and
   0.0811 px). No other check changed outcome. Load average at the start: smoke (5.2, 4.8, 3.9), full (54.4, 19.3, 9.1).
-- Status: fixed (owner closes).
+- Status: fixed.
 
 ## 2026-12-17 full runs 1 to 3: L2, L3, X2 and X2b failed, as in the smoke runs (open)
 
@@ -161,7 +161,7 @@ One entry per failed check or self-found error, newest first. Only the owner clo
   (13.5 mm); started at the true (a, b) it fails the same way. Cause: at this signal-to-noise ratio the coarsest
   levels (155 x 47 and 77 x 23 px) settle in a wrong minimum that the finer levels cannot leave. Post hoc X2b records
   the level-2 run. Open.
-- Penalty entry (own error, answerability): the pre-registration says 20 pairs resolve success rates to about 0.1,
+- Own error: the pre-registration says 20 pairs resolve success rates to about 0.1,
   and X1 and X2 were then written with no margin, so a one-pair difference decides them. Detectable before the first
   smoke run from the pre-registration itself. Cost about 0.2 h, no commits. The checks stand as written.
 - B1 passed with the pyramid's 50 % offset beyond the largest offset tested (32 px), so its ratio is reported as

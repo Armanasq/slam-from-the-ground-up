@@ -11,9 +11,9 @@ Criteria, written before the first run (2026-12-17):
      quaternion convention)
   K5 the same test with two wrong conventions (the conjugate quaternion, and the quaternion read as x, y, z, w)
      misses by more than 20 deg, so K4 can tell conventions apart
-Registered after the owner's ruling of 2026-12-20 (K4 retired: its gyro gate < 0.05 rad/s sat below the parked
+Registered after the decision of 2026-12-20 (K4 retired: its gyro gate < 0.05 rad/s sat below the parked
 vehicle's vibration, so it kept 3 samples, and its 1 deg bound was a guess at the noise floor):
-  K4r (registered after the owner's ruling of 2026-12-20) on EuRoC V2_02_medium and V2_03_difficult, sequences this
+  K4r (registered after the decision of 2026-12-20) on EuRoC V2_02_medium and V2_03_difficult, sequences this
      chapter had not read when K4 failed (K4 and its diagnosis used V2_01 only), declared before the run. Still means
      ground-truth speed < 0.02 m/s, with no gyro gate; the window is the first 2 s of still ground-truth rows, and it
      must hold at least 200 samples (one second at 200 Hz, so the mean of the vibration averages down; fewer is a
@@ -122,7 +122,7 @@ R["g_conj_deg"], R["g_xyzw_deg"] = f"{e_conj:.0f}", f"{e_xyzw:.0f}"
 R["still_n"] = len(idx)
 R["acc_body"] = ", ".join(f"{x:.2f}" for x in a)
 
-# ---- K4r (registered after the owner's ruling of 2026-12-20): held-out sequences, speed gate, measured floor ----
+# ---- K4r (registered after the decision of 2026-12-20): held-out sequences, speed gate, measured floor ----
 k4r_ok, k4r_txt = True, []
 for seq in ("V2_02_medium", "V2_03_difficult"):
     tg2, Tg2, raw2 = datasets.euroc_groundtruth(seq)
@@ -145,7 +145,7 @@ for seq in ("V2_02_medium", "V2_03_difficult"):
     R[f"k4r_{key}_n"], R[f"k4r_{key}_deg"], R[f"k4r_{key}_bound_deg"] = len(st), f"{e2:.2f}", f"{b_ang:.2f}"
     R[f"k4r_{key}_norm"], R[f"k4r_{key}_norm_bound"] = f"{n2:.3f}", f"{b_norm:.3f}"
     R[f"k4r_{key}_conj_deg"] = f"{e2c:.0f}"
-R.check("K4r (registered after the owner's ruling of 2026-12-20) gravity on held-out sequences, speed gate, "
+R.check("K4r (registered after the decision of 2026-12-20) gravity on held-out sequences, speed gate, "
         "bound from the measured floor", k4r_ok, "; ".join(k4r_txt))
 
 # ---- figure: Velodyne scan projected into the left image ----

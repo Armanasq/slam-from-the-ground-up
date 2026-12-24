@@ -1,6 +1,6 @@
 """Flag the writing-rule violations a script can see in chapter text. Usage: python tools/lint_prose.py [files...]
 Exit 1 if anything is found. It checks prose only: code cells, math and raw HTML are skipped. Passing it is necessary,
-not sufficient; the \"Writing\" section of AUTHORING.md still applies to everything it cannot see."""
+not sufficient; the \"Writing\" section of CONTRIBUTING.md still applies to everything it cannot see."""
 import re, sys
 from pathlib import Path
 

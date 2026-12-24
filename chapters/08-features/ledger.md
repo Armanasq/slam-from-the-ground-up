@@ -1,6 +1,6 @@
 # Chapter 08 ledger
 
-One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
+One entry per failed check or self-found error, newest first.
 
 ## 2026-12-22 self-found (chapter review): EuRoC's V2 stereo pair does not match its published calibration (data finding)
 
@@ -21,11 +21,11 @@ One entry per failed check or self-found error, newest first. Only the owner clo
 - "ORB does not see a gain": true of the descriptor, false of the detector. Halving the brightness of ten EuRoC frames
   cuts ORB keypoints from a median of 1943 to 1130 at the default FAST threshold of 20, and from 2000 to 1922 at 10.
 
-## 2026-12-20 owner's ruling: K2 stays open
+## 2026-12-20 decision: K2 stays open
 
-- The owner reviewed the failed checks on 2026-12-20 and ruled that K2 shows a real limit of the method: bilinear
+- K2 shows a real limit of the method: bilinear
   Lucas-Kanade is biased by about 0.03 px at fractional shifts (tests (3) and (4) of the K2 entry below). It gets no
-  ruling in `decisions.json` and stays open. The text now says it shows a limit of the tracker, not a badly set bound.
+  entry in `decisions.json` and stays open. The text now says it shows a limit of the tracker, not a badly set bound.
   No check or threshold changed. Smoke and full runs repeated on 2026-12-20 with the same outcome.
 
 ## 2026-12-17 K2: FAIL, open

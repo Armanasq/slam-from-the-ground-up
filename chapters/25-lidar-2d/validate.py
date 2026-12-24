@@ -39,7 +39,7 @@ Checks, each with an answer independent of this code:
   C9 pose-graph ATE RMSE below a third of the odometry's (after the same 2D alignment)
   C10 occupied-cell IoU with the ground-truth grid: pose graph above odometry
   N1 no NaN in any trajectory, covariance or grid (RuntimeWarnings are raised as errors)
-Registered after the owner's ruling of 2026-12-20 (C6 and C9 retired; derivations at the code), on held-out frames
+Registered after the decision of 2026-12-20 (C6 and C9 retired; derivations at the code), on held-out frames
 1700 to 4540 of KITTI 00, which this chapter had not used:
   C6r mean NEES within [1.5, 6] with the ground truth's per-step error, measured by a three-cornered hat on 100 other
       steps, added to the covariance under test
@@ -610,7 +610,7 @@ R["smear_end_cm"] = f"{100 * np.hypot(*(local_odo[-1, :2] - local_fix[-1, :2])):
 R["smear_30m_cm"] = f"{100 * (terr[kw] + 30 * abs(ERR[kw, 2])):.0f}"
 print("smear done", time.time() - t_start)
 
-# ---------------- C6r, C9r (registered after the owner's ruling of 2026-12-20) ----------------
+# ---------------- C6r, C9r (registered after the decision of 2026-12-20) ----------------
 # Held-out data, declared before the first run of this section: frames 1700 to 4540 of KITTI 00 (H0, H1). Neither the
 # odometry, the loops nor the graph of this chapter touched them before; the replacements' author had not looked at them.
 # The same matcher, loop rule and graph settings as above; loop candidates only within the held-out stretch. Smoke and
@@ -663,7 +663,7 @@ Qv = hat_var(GTREL_H[S6][A6], REL_H[S6][A6], I6[A6])           # the ground trut
 okB = ~np.isnan(COV_H[S6[B6], 0, 0])
 nees6 = nees_mean(e_c[B6][okB], COV_H[S6[B6]][okB] + np.diag(np.maximum(Qv, 0))) if okB.any() else np.inf
 R.check("C6r score-surface covariance is consistent against ground truth with its measured floor, held-out frames "
-        "(registered after the owner's ruling of 2026-12-20)", bool((Qv > 0).all()) and 1.5 <= nees6 <= 6,
+        "(registered after the decision of 2026-12-20)", bool((Qv > 0).all()) and 1.5 <= nees6 <= 6,
         f"floor sd {100 * np.sqrt(max(Qv[0], 0)):.2f} cm, {100 * np.sqrt(max(Qv[1], 0)):.2f} cm, "
         f"{1000 * np.degrees(np.sqrt(max(Qv[2], 0))):.1f} mdeg (set A); mean NEES {nees6:.2f} over {okB.sum()} steps (set B)")
 R["c6r_q_x_cm"], R["c6r_q_y_cm"] = f"{100 * np.sqrt(max(Qv[0], 0)):.2f}", f"{100 * np.sqrt(max(Qv[1], 0)):.2f}"
@@ -741,7 +741,7 @@ if loops_h:
 else:
     p95, a_pg = np.nan, np.nan
 R.check("C9r pose-graph ATE within the oracle graph's Monte Carlo 95th percentile, held-out frames "
-        "(registered after the owner's ruling of 2026-12-20)", bool(loops_h) and a_pg <= p95,
+        "(registered after the decision of 2026-12-20)", bool(loops_h) and a_pg <= p95,
         f"{len(loops_h)} loops accepted of {len(cand_h)} candidates; ATE pose graph {a_pg:.2f} m, oracle draws p95 "
         f"{p95:.2f} m, odometry {ate_h(ODO_H):.2f} m")
 print("C9r done", time.time() - t_start)

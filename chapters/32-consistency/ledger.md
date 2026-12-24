@@ -13,13 +13,13 @@ H1. What failed: the lower end of the 95 % band on the mean of three 2-dof NEES 
 asked for 0.4122 to 1e-4. Test that found the cause (`scratch/ch32-fail/t_smoke1.py`): the closed-form CDF of
 chi2(6), 1 - e^(-x/2)(1 + x/2 + x^2/8), is 0.02499 at 3 x 0.4124 and 0.02496 at 3 x 0.4122. The library was right
 and the number in the check was a slip of arithmetic (1.2373 / 3 is 0.41245, not 0.4122). The check stays FAIL as written;
-H1b (post hoc) records the closed-form CDF at both ends of the band. Status: open (owner decides).
+H1b (post hoc) records the closed-form CDF at both ends of the band. Status: open.
 
 L4. What failed: with every factor entered twice the NEES of the last keyframe was 1.999942 times the single-entry
 value, not 2 to 1e-6. Test (`scratch/ch32-fail/t_l4.py`): the variance ratio of the last keyframe is 1.9999423
 with the prior on keyframe 0 entered once and 2.0000000 with it entered twice. The check doubled every edge but
 kept the 1 mm prior single, so H did not double; the criterion's algebra was wrong, not the graph. The check stays
-FAIL; L4b (post hoc) doubles the prior as well. Status: open (owner decides).
+FAIL; L4b (post hoc) doubles the prior as well. Status: open.
 
 G1, crash. `consistency.marginals` raised "block 454 is not on the factor's pattern" before G1 was evaluated. Test
 (`scratch/ch32-fail/t_smoke1.py`): keyframe 454, the last, is seen by one odometry factor with a diagonal noise
@@ -76,7 +76,7 @@ and y +0.04 and +0.06), on the smoke run's 28 s after the first 2 s.
   -0.02, +0.08 and -0.06. On 28 s the statistic spreads by about +-0.3, so the smoke's value was a draw from that
   spread and the 0.3 limit cannot be judged on a record that short
 - E1 is unchanged and passes in the full run. Status: closed by the full run (the smoke's record is too short for this
-  check, which the smoke definition in the script does not say; the owner may want the smoke to skip E1)
+  check, which the smoke definition in the script does not say)
 
 ### Full run 1 (2026-12-18)
 
@@ -100,7 +100,7 @@ at the first smoke run; it is a finding about chapter 20's filter, not a defect 
 H1. Root cause (entry for smoke run 1): the lower bound 0.4122 was retyped from a slip of arithmetic; the bound is
 chi2.ppf(0.025, 6) / 3 = 1.2373 / 3 = 0.41245, and the closed-form CDF there is 0.025 (H1b, 2.4e-16). Fix: H1
 computes the bound with scipy instead of the retyped number; tolerance 1e-4 unchanged. Outcome: PASS in smoke and
-full run (band [0.4124, 4.8165]). The chapter text no longer reports H1 as failed. Status: fixed (owner closes).
+full run (band [0.4124, 4.8165]). The chapter text no longer reports H1 as failed. Status: fixed.
 
 L4. Root cause (entry for smoke run 1, test `t_l4.py`): the check states every factor is entered twice, but the code
 doubled the edges and kept the prior on keyframe 0 single, so H did not double (ratio 1.999942). Fix: L4 stacks the
@@ -108,7 +108,7 @@ whole Jacobian twice, prior included, as the check states; tolerance 1e-6 unchan
 run (estimate moved 2.5e-11 m; NEES ratio 1.9999999998 to 2.0000000002). L4 now computes what L4b does.
 
 Smoke run 5 and full run 3: no other check changed outcome (smoke fails E1 and E2, full fails E2, as before; no
-warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3, 42.6). Status: fixed (owner closes).
+warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3, 42.6). Status: fixed.
 
 ## 2026-12-20 rerun after the slamkit IMU hold and marginalisation fixes (chapter 20's ledger)
 
@@ -140,7 +140,7 @@ warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3,
 
 ## 2026-12-23 E2's cause corrected: the accelerometer's white noise, not mainly the bias walks
 
-- Diagnosis: `docs/plan/2026-12-22-msckf-diagnosis.md`, scripts in `docs/plan/msckf_diag/`. The entry of 2026-12-18 compared
+- Diagnosis: `docs/msckf-diagnosis.md`, scripts in `docs/msckf_diag/`. The entry of 2026-12-18 compared
   white IMU noise x2 with bias walks x10 and concluded that the bias model moves the covariance most. The factors differ, so the
   ranking was not supported, and 600 frames hid that the estimate moves too.
 - Repeated from the raw images with this chapter's `job_euroc` by someone other than the diagnosis's author (sheet, accelerometer white

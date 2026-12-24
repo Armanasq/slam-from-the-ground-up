@@ -274,7 +274,7 @@ def test_newest_policy_is_the_code_before_a9a7953(tmp_path):
     T, D, kf = out["newest"]
     assert np.array_equal(kf, ref["kf"]) and np.array_equal(D, ref["D"]) and np.array_equal(T, ref["T"])
     # The compiled kernels round differently: the same decisions, and positions within the 1e-6 m that
-    # docs/plan/2026-12-24-native-kernels.md allows a kernel
+    # docs/native-kernels.md allows a kernel
     Tk, Dk, kfk = run("newest")
     assert np.array_equal(kfk, kf) and np.array_equal(Dk, D) and np.abs(Tk - T)[:, :3, 3].max() <= 1e-6
     assert not np.array_equal(out["representative"][1], D[:len(out["representative"][1])])   # the run tells them apart

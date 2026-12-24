@@ -72,7 +72,7 @@ Added after the first smoke run (post hoc; K2, K3 and K5 failed there, causes in
   K3b the drift of K3 measured from the copy of the gauge-fixed map nearest the start (similarity fit to the start's
       points) instead of from the gauge-fixed map itself: Marquardt's is larger than Levenberg's
   K5b K5's map comparison without the points that have fewer than 3 rows in the window: RMS 1 mm after the SE(3) fit
-Replacements (registered after the owner's ruling of 2026-12-20, written 2026-12-20 before their first run; K2, K3,
+Replacements (registered after the decision of 2026-12-20, written 2026-12-20 before their first run; K2, K3,
 K4 and K5 were retired by that ruling and stay in results.json as measured). Held-out data, declared here: synthetic
 monocular scenes with seeds 1000 to 1009 (the script's other scenes use seeds 0, 1, 3, 7, 100 to 149 and the T1 sizes),
 BAL problem-21-11315 (Trafalgar, fetched 2026-12-20 and not opened before this was written), and a KITTI 00 window
@@ -236,7 +236,7 @@ JOBS = {
     "bal_free": ("bal", "free"),
     "bal_gtsam": ("bal", "gtsam"),
     "bal49": ("bal49", None),                  # reported, not checked: what the prototype showed, measured here
-    "k4r": ("k4r", None),                      # registered after the owner's ruling of 2026-12-20 (docstring)
+    "k4r": ("k4r", None),                      # registered after the decision of 2026-12-20 (docstring)
     "kitti_k5r": ("kitti_k5r", dict(window=WIN, iters=ITERS, snap=K5R_SNAP)),
 }
 
@@ -593,7 +593,7 @@ R["k3_cost"], R["k3_fit"] = f"{max(km['cost'], kl['cost']):.0e}", f"{max(km['fit
 R["k3_iters_m"], R["k3_iters_l"], R["k3_iters_fix"] = km["iters"], kl["iters"], len(hFx["cost"]) - 1
 
 
-# ---------------------------------------------------------------- K2r, K3r (registered after the owner's ruling of 2026-12-20)
+# ---------------------------------------------------------------- K2r, K3r (registered after the decision of 2026-12-20)
 def gauge_floor(p, s_, step, D, mu):
     """K2r: mu |G^T D dx| over its rounding floor eps |G|_F (m + N) (|g_abs| + tr(H + mu D) |dx|) (docstring)."""
     G = ba.gauge_basis(p, s_, scale=p.b is None)
@@ -635,14 +635,14 @@ for sd in K2R_SEEDS:
                    np.sqrt(((sFr.X - Xn) ** 2).sum(1).mean()))
     k3r.append(row)
 k2r = np.array(k2r)
-R.check("K2r (registered after the owner's ruling of 2026-12-20) the step's gauge part is at its rounding floor",
+R.check("K2r (registered after the decision of 2026-12-20) the step's gauge part is at its rounding floor",
         k2r.max() <= 1, f"largest mu |G^T D dx| / floor {k2r.max():.2g} over {len(k2r)} steps, seeds "
         f"{K2R_SEEDS[0]} to {K2R_SEEDS[-1]}; own test: {k2r_self[0]:.1g} (must pass), {k2r_self[1]:.1g} (must fail)")
 R["k2r_worst"], R["k2r_steps"], R["k2r_median"] = f"{k2r.max():.1g}", len(k2r), f"{np.median(k2r):.0e}"
 k3r_cost = max(v[s][0] for v in k3r for s in v)
 k3r_fit = max(v[s][1] for v in k3r for s in v)
 k3r_wins = sum(v["marquardt"][2] > v["levenberg"][2] for v in k3r)
-R.check("K3r (registered after the owner's ruling of 2026-12-20) drift from the nearest copy: Marquardt > Levenberg",
+R.check("K3r (registered after the decision of 2026-12-20) drift from the nearest copy: Marquardt > Levenberg",
         k3r_cost <= 1e-9 and k3r_fit <= 1e-5 and k3r_wins >= 9,
         f"cost {k3r_cost:.0e}, fit RMS {k3r_fit:.0e} m; Marquardt drifts further in {k3r_wins} of {len(k3r)} scenes "
         f"(median {1000 * np.median([v['marquardt'][2] for v in k3r]):.0f} mm against "
@@ -720,7 +720,7 @@ R["b49_overfix"], R["b49_gaugefix"] = f"{B49['overfix']:.1f}", f"{B49['gaugefix'
 R["k4_mu"], R["k4_cost"] = f"{Gf['hist']['mu'][-1]:.0e}", f"{Gf['hist']['cost'][-1]:.3f}"
 K4 = RES["k4r"]
 assert K4["self_free"] == 7 and K4["self_held"] == 0, f"K4r's own test: {K4['self_free']}, {K4['self_held']}"
-R.check("K4r (registered after the owner's ruling of 2026-12-20) mu = 0, nothing held: 7 eigenvalues at rounding level",
+R.check("K4r (registered after the decision of 2026-12-20) mu = 0, nothing held: 7 eigenvalues at rounding level",
         K4["count"] == 7, f"problem-21-11315: {K4['count']} of {K4['n']} at or below the floor {K4['floor']:.1e}; "
         f"8 smallest / largest {', '.join(f'{x:.0e}' for x in K4['eig'][:8])}; Gauss-Newton failed to factorise: "
         f"{K4['gn_singular']} (reported); own test on problem-49: {K4['self_free']} free, {K4['self_held']} held")
@@ -823,7 +823,7 @@ R.check("K5b (post hoc) the same, without the points seen in fewer than 3 rows",
 R["k5_weak"], R["k5_pts"], R["k5b_fit_mm"] = int(weak.sum()), len(weak), f"{1000 * k5bfit:.0e}"
 R["k5_iters_free"], R["k5_iters_held"] = len(hN["cost"]) - 1, len(hH["cost"]) - 1
 
-# K5r (registered after the owner's ruling of 2026-12-20): K5 on the held-out window, points of 3 rows or more and
+# K5r (registered after the decision of 2026-12-20): K5 on the held-out window, points of 3 rows or more and
 # camera centres, against a tenth of the smallest standard deviation any of those points can have (docstring)
 kfT, Xs, ob = RES["kitti_k5r"]["st"]["snap"]
 pf, sf, _, _, _, _ = ba.local_problem(kfT, Xs, ob, K, B_M, window=WIN, fix_gauge=False)
@@ -842,7 +842,7 @@ cN = np.array([pose.inv_T(T)[:3, 3] for T in sN.T]) @ Rk.T + tk
 cH = np.array([pose.inv_T(T)[:3, 3] for T in sH.T])
 k5r_cam = np.linalg.norm(cN - cH, axis=1).max()
 k5r_c = abs(hN["cost"][-1] / hH["cost"][-1] - 1)
-R.check("K5r (registered after the owner's ruling of 2026-12-20) a held-out KITTI window with nothing held",
+R.check("K5r (registered after the decision of 2026-12-20) a held-out KITTI window with nothing held",
         k5r_c <= 1e-6 and max(k5r_pts, k5r_cam) <= k5r_bound,
         f"frames {K5R_FRAMES[0]} to {K5R_FRAMES[1] - 1}, keyframe {K5R_SNAP}: cost {k5r_c:.0e}; {ok.sum()} of {len(ok)} "
         f"points with 3 rows or more, RMS {1000 * k5r_pts:.1e} mm, camera centres {1000 * k5r_cam:.1e} mm, bound "

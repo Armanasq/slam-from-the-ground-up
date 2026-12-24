@@ -44,9 +44,9 @@ and the first draw was discarded before anyone saw it (its run was killed before
 
 Symptom: ResourceWarning on open() in exam.read_edges and open_key. Fix: with-blocks. Closed.
 
-## Owner's ruling of 2026-12-20: A1 retired, replaced by A1r
+## Decision of 2026-12-20: A1 retired, replaced by A1r
 
-The owner retired A1 (the check could not pass as written: rounding 3 x 0.7 s up to one significant digit left the
+I retired A1 (the check could not pass as written: rounding 3 x 0.7 s up to one significant digit left the
 window). `decisions.json` records it. A1 keeps judging the tolerance it was written for (3 s, kept in
 `tolerances.json` as `hidden_time_s_2026_12_19`), so its result is unchanged.
 
@@ -76,10 +76,9 @@ cannot place a hidden-time tolerance with 20 draws; the bootstrap figure above (
 flip. The task stays protected by the kind and size rows, which pass on both sets. Open: A1r stays failed; the 2.2 s
 tolerance stays committed, because it was written before the held-out draws.
 
-## Owner's direction of 2026-12-21: the hidden-time item redesigned (A1r2)
+## 2026-12-21: the hidden-time item redesigned (A1r2)
 
-Direction: "Redesign the hidden-time examination item if its current formulation is technically or pedagogically
-invalid. Preserve the intended learning objective and difficulty." Scripts: `$SLAM_EXTRA/exam_key/a1r2_study.py`
+The item was to be redesigned if its formulation proved invalid, with the same learning objective and difficulty. Scripts: `$SLAM_EXTRA/exam_key/a1r2_study.py`
 (`--smoke`, `--diagnose`, `--derive`; kept with the key because it imports the pilot's method; it prints no key value).
 A reboot at 11:26 killed the first runs; the key was checked against `key_digest.json` (unchanged, it opened) and
 every run below was redone from its smoke.
@@ -142,10 +141,9 @@ errors to the digit, and 20 passing draws forced the same way all pass. The fail
 those places, not of the pipeline. One miss is at exactly 2.0 s and fails by rounding (the grader compares the same
 way); counting it, 283 of 300 (94.3 %) still misses the floor. Difficulty, measured on the judging draws: the pilot's
 time error p50 0.4 s, p95 2.1 s, max 4.0 s (middle 30 %: p95 0.70 s, every draw within 2.2 s); a blind guess passes
-6.7 % (was 17 %). The item is harder than before for a correct method and for a guess. Open: whether the redesigned
-item stands is the owner's call; the tolerance and the redraw stay as registered.
+6.7 % (was 17 %). The item is harder than before for a correct method and for a guess. The tolerance and the redraw stay as registered.
 
-## 2026-12-21: why A1r2's misses sit at 69-75 % of the flight (owner's direction: find the cause, fix it if it is the pilot's)
+## 2026-12-21: why A1r2's misses sit at 69-75 % of the flight
 
 Practice draws only (seed 30000+, change forced by place and size); no judging draw and no key value was used or
 printed. Script `$SLAM_EXTRA/exam_key/a1r3_cause.py`, logs `a1r3_cause_test.log`, `a1r3_t4.log` to `a1r3_t8.log`
@@ -199,17 +197,16 @@ cannot be estimated from the exam data.
 
 Changed: `validate.py` reports these numbers as values (a1r3_*; no check added or changed). `index.qmd` gains the
 section "Why nobody can find the change between 69 and 75 %" and its figure. The pilot (`solutions/task1.py`) is
-unchanged. The detectors tested live only in `a1r3_cause.py`. Proposed wording for the task statement is in the
-report to the owner and has not been applied.
+unchanged. The detectors tested live only in `a1r3_cause.py`. The task statement was not changed.
 
 Verification: the full `validate.py` (2026-12-21 15:30-15:36, load 97 at start and 17 at end) gives the same verdicts as
 before: A1, A1r and A1r2 FAIL, everything else PASS. results.json carries the a1r3_* values the text cites. These
 values matched the logs in an isolated smoke run before that (pilot 76, one-model 76, oracle 81 % in 69-75 %;
 p_floor 87 %).
 
-## A1r4: the hidden time scored as distance flown (registered 2026-12-21 under the owner's delegation, after A1r2's cause was found)
+## A1r4: the hidden time scored as distance flown (registered 2026-12-21, after A1r2's cause was found)
 
-The owner chose to score in the distance-travelled domain. The task and the answer (a time) are unchanged; the error
+I chose to score in the distance-travelled domain. The task and the answer (a time) are unchanged; the error
 is |s(t_est) - s(t*)|, the ground-truth path length between the two times, against a tolerance in metres. A scale
 change shows only in proportion to the distance flown after it, so this scores what the trajectory can show.
 

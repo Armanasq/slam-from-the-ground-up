@@ -40,13 +40,13 @@ Criteria, written before the first run of this script (2026-12-17). Independent 
      is at most 4 times the median ATE of ORB-SLAM3 stereo-inertial (5 runs, same alignment) on V2_01 and V2_02.
      The factor: Geneva et al. 2020 Table II puts open stereo VIO without loop closure at 1.4 to 3.4 times
      ORB-SLAM3's numbers on these two sequences (OpenVINS) and up to 12 times (S-MSCKF)
-Registered after the owner's ruling of 2026-12-20 (I2, W1 and M3 retired; derivations at the code):
+Registered after the decision of 2026-12-20 (I2, W1 and M3 retired; derivations at the code):
   I2r a constant-velocity flight with no rotation and t_BC = 0, its truth written in closed form (no integration):
       the smallest singular value of the column-scaled alignment system is at most the float-rounding bound
       ||E||_F + max(m, n) eps sigma_max, E bounded entry by entry from the operations that built it
   W1r 16 simulated flights on seeds 500 to 515 (W1 used seed 7): the 95 % t-interval of the paired difference
       window RMSE minus MSCKF RMSE lies below zero
-  M3r milestone M3 with the reference protocol changed by the owner: ORB-SLAM3 stereo-inertial with loop closing off
+  M3r milestone M3 with the reference protocol changed: ORB-SLAM3 stereo-inertial with loop closing off
       (loopClosing: 0, run_orbslam3.py --mode si_noloop), at least 10 runs; the window's ATE over the median of those
       runs, with the median's distribution-free 95 % interval, must have its upper end at most 4 (the factor and its
       derivation unchanged); no run may report a loop or a merge; only runs that started with the 1-minute load below
@@ -346,7 +346,7 @@ R["i2_acc_const_mm"] = f"{SINIT[('const', False)]['acc_rms'] * 1000:.1f}"
 R["i2_acc_fig8"] = f"{SINIT[('figure8', False)]['acc_rms']:.2f}"
 R["i2_sv_const_nolever"] = f"{SINIT[('const', False)]['sv_nolever']:.0e}"
 
-# ---- I2r (registered after the owner's ruling of 2026-12-20) ----
+# ---- I2r (registered after the decision of 2026-12-20) ----
 # I2 was retired: its "constant velocity" simulation held a 5 cm lever arm and rotation, and Euler-integrated truth
 # with 1.2 mm/s^2 of acceleration (ledger.md), each of which carries scale information. Claim: with exactly zero
 # acceleration, no rotation and t_BC = 0 the alignment system (eq-align) is singular, so its smallest singular value
@@ -382,7 +382,7 @@ al_cv, bound_i2 = i2r_system(0.0)
 al_acc, _ = i2r_system(0.5)
 assert al_acc["sv"][-1] > bound_i2, "I2r self-test: an accelerating flight must exceed the rounding bound"
 R.check("I2r zero acceleration, no rotation, no lever arm: alignment singular to rounding "
-        "(registered after the owner's ruling of 2026-12-20)", al_cv["sv"][-1] <= bound_i2,
+        "(registered after the decision of 2026-12-20)", al_cv["sv"][-1] <= bound_i2,
         f"smallest singular value {al_cv['sv'][-1]:.1e}, rounding bound {bound_i2:.1e}; with 0.5 m/s^2 "
         f"{al_acc['sv'][-1]:.1e}")
 R["i2r_sv"], R["i2r_bound"], R["i2r_sv_acc"] = f"{al_cv['sv'][-1]:.0e}", f"{bound_i2:.0e}", f"{al_acc['sv'][-1]:.0e}"
@@ -431,7 +431,7 @@ R["w_win20_mm"] = f"{CMP['win20_rmse'] * 1000:.1f}"     # (post hoc) diagnostic 
 R["w_win_ms"] = f"{1000 * CMP['win_s'] / CMP['n_kf']:.0f}"
 R["w_msckf_ms"] = f"{1000 * CMP['msckf_s'] / CMP['n_kf']:.0f}"
 
-# ---- W1r (registered after the owner's ruling of 2026-12-20) ----
+# ---- W1r (registered after the decision of 2026-12-20) ----
 # W1 was retired: one seed cannot separate 39 from 32 mm. Claim: on the same simulated flight the window's position
 # RMSE is below the FEJ MSCKF's. Data: seeds 500 to 515 (W1 used 7, the NEES runs 100 to 115), declared before the
 # run. Statistic: the paired difference d = window - MSCKF per seed; pass if the two-sided 95 % t-interval of its mean
@@ -448,7 +448,7 @@ assert w1r_ci(_rw.normal(-5e-3, 2e-3, 16))[1] < 0, "W1r self-test: a clear impro
 assert not w1r_ci(_rw.normal(5e-3, 2e-3, 16))[1] < 0, "W1r self-test: a clear loss must fail"
 d_w1 = W1R[:, 0] - W1R[:, 1]
 lo_w1, hi_w1 = w1r_ci(d_w1)
-R.check("W1r window below MSCKF, paired over 16 held-out seeds (registered after the owner's ruling of 2026-12-20)",
+R.check("W1r window below MSCKF, paired over 16 held-out seeds (registered after the decision of 2026-12-20)",
         hi_w1 < 0, f"mean window - MSCKF {1000 * d_w1.mean():+.1f} mm, 95 % interval [{1000 * lo_w1:+.1f}, "
         f"{1000 * hi_w1:+.1f}] mm; window {1000 * np.median(W1R[:, 0]):.1f} mm, MSCKF {1000 * np.median(W1R[:, 1]):.1f} "
         f"mm (medians); window lower on {(d_w1 < 0).sum()} of {len(d_w1)} seeds")
@@ -564,9 +564,9 @@ for s in SEQS:
     R.check(f"M3 {s} window within {FACTOR:.0f}x ORB-SLAM3 stereo-inertial", ratio <= FACTOR,
             f"{SC[(s, 'tight')]['ate'] * 1000:.1f} mm against {np.median(orb_ate) * 1000:.1f} mm, ratio {ratio:.2f}")
     R[f"{k}_m3_ratio"] = f"{ratio:.2f}"
-    # ---- M3r (registered after the owner's ruling of 2026-12-20) ----
+    # ---- M3r (registered after the decision of 2026-12-20) ----
     # M3 was retired: ORB-SLAM3 closed a loop on V2_02 in every run, the window cannot, and 5 runs put the ratio
-    # anywhere in 2.8 to 6.1. The milestone and its factor 4 are the owner's and stay; the owner changed the reference
+    # anywhere in 2.8 to 6.1. The milestone and its factor 4 stay; what changed is the reference
     # protocol (loop closing off, run_orbslam3.py --mode si_noloop) and the run count (at least 10; 12 were started).
     # The window's run is the one M3 scored (deterministic, not new data); the new data are the ORB-SLAM3 runs.
     # Interval: for the median of n runs, the order statistics (x_(r), x_(n+1-r)) with the largest r such that
@@ -609,7 +609,7 @@ for s in SEQS:
     else:
       R[f"{k}_m3r_status"] = "measured"
       R.check(f"M3r {s} window within {FACTOR:.0f}x ORB-SLAM3 stereo-inertial without loop closing, "
-            f"95 % interval (registered after the owner's ruling of 2026-12-20)", ok_m3r,
+            f"95 % interval (registered after the decision of 2026-12-20)", ok_m3r,
             f"{win_ate * 1000:.1f} mm against median {np.median(nl) * 1000 if n_nl else np.nan:.1f} mm of {n_nl} runs; ratio "
             f"{win_ate / np.median(nl) if n_nl else np.nan:.2f}, interval [{lo_r:.2f}, {hi_r:.2f}] "
             f"(coverage {cover:.3f}); loops or merges in logs: {nloop}")

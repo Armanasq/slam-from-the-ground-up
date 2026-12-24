@@ -1,4 +1,4 @@
-"""Check H1r of validate.py (proposal docs/plan/proposals/28-H1r.md; criterion in validate.py's docstring).
+"""Check H1r of validate.py (criterion in validate.py's docstring).
 
 For each stretch: H1's map (every 5th scan, minus every 5th of those, 0.2 m voxels, ground-truth poses), then per held-out scan the
 share of hit voxels that read occupied and of crossed voxels that read free, among those the map knows, with the scan where

@@ -83,7 +83,7 @@ pattern seen in the smoke, and leave every check above as written:
       created it: median at least 0.25 for NN, and at least the known-association median + 0.2. JCBB in the loop is
       reported without a criterion
 
-Checks registered after the owner's ruling of 2026-12-20 (decisions.json), written before they were run. Each
+Checks registered after the decision of 2026-12-20 (decisions.json), written before they were run. Each
 replaces a retired check, named with an r, and uses seeds no earlier run of this script has used:
   J1br (replaces J1b) Julier and Uhlmann printed one run that ended "less than 6%"; one run is one draw from the
        distribution of final ratios, so what it can be compared with is the share of runs that end below 0.06, not a
@@ -133,7 +133,7 @@ replaces a retired check, named with an r, and uses seeds no earlier run of this
        has no duplicate or merge in any run (by construction, the control); NN's median of duplicates plus merges
        per run is at least 1; and the fraction of true landmarks whose best slot lies outside its 99 % ellipse is
        larger with NN than with known association in more runs than a one-sided sign test at 5 % allows by chance
-Registered 2026-12-23, before any run on its seeds (docs/plan/proposals/06-X2r2.md, reviewed and approved that day). X2r keeps its
+Registered 2026-12-23, before any run on its seeds. X2r keeps its
 PASS. X2r's control has neither the gate nor the wrong pairings, so it cannot tell them apart:
   X2r2 X2r's world, trajectory and noise, 50 runs on fresh seeds 66000 + r. Two filters on the same measurements: nearest
        neighbour with the 99 % gate, a refused measurement opens a new slot; and the true pairing with the same gate and
@@ -498,7 +498,7 @@ def gated_run(r, base):
     return out
 
 
-# ---------- checks registered after the owner's ruling of 2026-12-20 ----------
+# ---------- checks registered after the decision of 2026-12-20 ----------
 
 def g_run(task):
     """G1r: LM from dead reckoning and from the truth on fresh seeds; Newton decrement at the answer."""
@@ -578,7 +578,7 @@ with Pool(min(32, os.cpu_count())) as pool:
     clos = pool.map(closure_run, range(NMC))
     trials2 = pool.map(assoc_trial2, [(d, r) for d in SPACINGS for r in range(NA)])
     loops = pool.map(loop_run, range(NMC))
-    # registered after the owner's ruling of 2026-12-20: fresh seeds, declared in the docstring before the run
+    # registered after the decision of 2026-12-20: fresh seeds, declared in the docstring before the run
     jul_r = pool.starmap(julier_run, [(r, ideal, 2000, 8000) for ideal in (False, True) for r in range(NJ_R)])
     clos_r = pool.map(partial(closure_run, base=5500), range(NMC))
     g_r = pool.map(g_run, [(li, r, s) for li, s in enumerate(LEVELS) for r in range(NMC)])
@@ -817,8 +817,8 @@ R["j1_n_below"] = int(np.sum(var_e[:, -1] / v0 < 0.06))
 R["ex_nees"] = f"{tab[MID]['ekf']:.6f}"
 R["mid"] = MID
 
-# ---------- registered after the owner's ruling of 2026-12-20 (docstring: derivations and data) ----------
-TAG = "(registered after the owner's ruling of 2026-12-20)"
+# ---------- registered after the decision of 2026-12-20 (docstring: derivations and data) ----------
+TAG = "(registered after the decision of 2026-12-20)"
 fr_r = np.array([v[-1] for v, _ in jul_r[:NJ_R]]) / v0
 fr_ri = np.array([v[-1] for v, _ in jul_r[NJ_R:]]) / v0
 k_r, k_ri = int(np.sum(fr_r < 0.06)), int(np.sum(fr_ri < 0.06))

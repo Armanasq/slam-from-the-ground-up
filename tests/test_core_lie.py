@@ -1,7 +1,7 @@
 """slamkit.core.lie against an independent reference (tests/lie_reference.py: definitions in mpmath at 50 digits),
 on fresh seeds and at every branch point, plus the convention it states and the batching promise.
 
-Bound 1e-13 relative is the design's pre-registered row 1.1 (docs/plan/2026-12-21-slamkit2-design.md, C.6); the
+Bound 1e-13 relative was set before the first run; the
 reference floor is ~1e-45 and float64 rounding of one element is ~1e-16, so the bound sits three decades above what a
 correct implementation reaches and seven below what a lost branch gives (the must-fail cases below measure both)."""
 import numpy as np
@@ -112,7 +112,7 @@ def test_interpolation_follows_the_geodesic(G):
 
 
 def test_the_reference_test_catches_what_it_must():
-    """The check on cases with a known outcome (AUTHORING 'Before writing a check', rule 8):
+    """The check on cases with a known outcome (CONTRIBUTING.md 'Before writing a check', rule 8):
     (a) every closed form used down to 0 (SERIES_BELOW = 0): the SE(3) Jacobian at 1e-6 rad loses ~1e-9 (D's eps/theta^4
     rounding, damped by the theta^2 it multiplies);
     (b) left and right Jacobians swapped: an O(theta) error;

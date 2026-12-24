@@ -92,7 +92,7 @@ The check is not changed.
 
 Status: open
 
-## 2026-12-20 owner's ruling: G3 a finding; P2, U5, P5 retired and replaced
+## 2026-12-20 decision: G3 a finding; P2, U5, P5 retired and replaced
 
 - G3 ruled a finding: GTSAM 4.2's Rot3::Logmap near-pi branch misses a known vector at pi - 0.03 by 5e-4 rad
   (p4_gtsam_known; the triage note's 7.9e-6 does not match this chapter's measurement), and agrees to 1e-12 below

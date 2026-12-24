@@ -1,6 +1,6 @@
 # Run: set -a; source .env.local; set +a; python chapters/19-preintegration/g2_like.py [--smoke]
 """Like-for-like comparison of GTSAM and slamkit.preint under one stated convention, and which convention the truth
-supports (owner's direction of 2026-12-21 on G2/G3). Written before the first run, 2026-12-21.
+supports (2026-12-21 on G2/G3). Written before the first run, 2026-12-21.
 
 Convention C (the course's, stated): n + 1 samples at t_0 ... t_n = t_0 + T, spacing dt = 5 ms; sample k is the rate and
 specific force at its stamp, held over the cell centred on it ([t_k - dt/2, t_k + dt/2] clipped to [t_0, t_n], so the

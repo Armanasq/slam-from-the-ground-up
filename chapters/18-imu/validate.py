@@ -36,7 +36,7 @@ ground-truth sample; windows shorter than 1 s are skipped and reported.
      windows, grows with a log-log slope in [2.7, 3.3] over t = 0.25 to 4 s, and at t = 2 s is within [0.5, 1.5] of
      g |b_g,tilt| t^3 / 6 (eq-drift-gyro), with b_g,tilt the horizontal part of R_WB b_g at the window start
   D2 uncompensated accelerometer bias: the same with slope in [1.8, 2.2] and ratio at 2 s in [0.5, 1.5] of |b_a| t^2 / 2
-Replacement registered after the owner's ruling of 2026-12-20 (written that day before its first run; S1 retired by that
+Replacement registered after the decision of 2026-12-20 (written that day before its first run; S1 retired by that
 ruling and kept in results.json as measured).
   S1r the rotation gap between slamkit.imu.strapdown and GTSAM's PreintegratedImuMeasurements is a first-order
      discretisation difference: slamkit's product of exponentials is exact for a rate held constant over a sample,
@@ -47,10 +47,9 @@ ruling and kept in results.json as measured).
      the rotation of one sample, so (d/c) h ~ w_max h; tolerance on every segment |e(h)/e(h/2) - 2| <= 2 w_max h and
      |e(h/2)/e(h/4) - 2| <= w_max h, w_max the segment's largest bias-corrected rate, h = 5 ms (a factor 2 margin on
      the order estimate)
-  B1 was ruled retired as well (2026-12-20); no replacement was registered then, because no data held could answer it
+  B1 was retired as well (2026-12-20); no replacement was registered then, because no data held could answer it
      (on every V2 flight window whose ground-truth rate is below its noise the bound was 1.1 to 22 times the bias).
-Replacement registered 2026-12-21 after the owner's direction of that day (B1 retired by the ruling of 2026-12-20; the
-owner named the data on 2026-12-21; written that day before its first run; B1 stays in results.json as measured).
+Replacement registered 2026-12-21 (B1 retired on 2026-12-20; written before its first run; B1 stays in results.json as measured).
   B1r the gyro mean on a still window equals the ground-truth gyro bias. Data: EuRoC V1_01_easy and V1_03_difficult,
      which no check of this chapter has read. Windows: b1_premise.still_windows, chosen from the raw Vicon poses and
      the gyro scatter only (the gyro mean minus the bias was not computed): the ground segments tiled into 1 s blocks,
@@ -238,7 +237,7 @@ R["b1_n"] = 3 * len(rows_b1)
 R["b1_over"] = sum(int(np.sum(r[4] > r[5])) for r in rows_b1)
 print("DIAG B1 residual after the ground-truth rotation (mrad/s):", [np.round(1e3 * x, 2).tolist() for x in res])
 
-# ---- B1r (registered 2026-12-21 after the owner's direction; docstring) ----
+# ---- B1r (registered 2026-12-21; docstring) ----
 from b1_premise import still_windows
 
 
@@ -266,7 +265,7 @@ for seq in (["V1_01_easy"] if SMOKE else ["V1_01_easy", "V1_03_difficult"]):
         diff, bound = b1r_test(w, bg, wd["sth"], wd["T"])
         rows_b1r.append((seq, wd["t_rel"], diff, bound, np.linalg.norm(bg)))
 b1r_ratio = max((r[2] / r[3]).max() for r in rows_b1r)
-R.check("B1r (registered 2026-12-21 after the owner's direction) gyro mean on still V1 windows equals the ground-truth bias",
+R.check("B1r (registered 2026-12-21) gyro mean on still V1 windows equals the ground-truth bias",
         b1r_self and all(np.all(r[2] <= r[3]) for r in rows_b1r),
         "; ".join(f"{r[0][:5]} {r[1][0]:.1f}-{r[1][1]:.1f} s: |diff| {', '.join(f'{1e3 * x:.2f}' for x in r[2])} against "
                   f"{', '.join(f'{1e3 * x:.2f}' for x in r[3])} mrad/s (|b_g| {1e3 * r[4]:.1f})" for r in rows_b1r)
@@ -386,7 +385,7 @@ R.check("PS1 (post hoc) the S1 gap is first order in dt, and slamkit equals scip
 R["ps1_ratio"] = f"{np.median(gaps):.3f}"
 R["ps1_scipy_rad"] = f"{sc:.0e}"
 
-# ---- S1r (registered after the owner's ruling of 2026-12-20; docstring): held-out 1 s segments, 2.5 s after each of
+# ---- S1r (registered after the decision of 2026-12-20; docstring): held-out 1 s segments, 2.5 s after each of
 # S1's, the rotation gap to GTSAM at dt, dt/2 and dt/4 ----
 def rot_gap(s, rep):
     Rm, _, _ = imu.strapdown(s["R0"], s["v0"], s["p0"], s["gyro"], s["acc"], DT, bg=s["bg"], ba=s["ba"])
@@ -413,7 +412,7 @@ for seq in SEQS:
         s1r.append((g1 / g2, g2 / g4, tol, g1))
 s1r = np.array(s1r)
 s1r_ok = np.all(np.abs(s1r[:, 0] - 2) <= s1r[:, 2]) and np.all(np.abs(s1r[:, 1] - 2) <= s1r[:, 2] / 2)
-R.check("S1r (registered after the owner's ruling of 2026-12-20) the rotation gap to GTSAM is first order in dt",
+R.check("S1r (registered after the decision of 2026-12-20) the rotation gap to GTSAM is first order in dt",
         s1r_ok, f"{len(s1r)} held-out segments: gap ratio dt : dt/2 {s1r[:, 0].min():.4f} to {s1r[:, 0].max():.4f}, "
         f"dt/2 : dt/4 {s1r[:, 1].min():.4f} to {s1r[:, 1].max():.4f}; tolerance 2 w_max dt {s1r[:, 2].min():.4f} to "
         f"{s1r[:, 2].max():.4f} (half of it for the second ratio); gap at dt up to {s1r[:, 3].max():.1e} rad")

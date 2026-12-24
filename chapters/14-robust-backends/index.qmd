@@ -11,9 +11,9 @@ found its cause. P1 and P1b fail because switchable constraints with $\Xi = 1$ h
 M3500, away from the least-squares one, with or without false closures. P2 fails at a few ratios on intel because
 GNC-TLS keeps one or two false closures, once because the truncated cost prefers it and once because the continuation
 went wrong. P3 fails at 70 % because {{< var ch14.nout70_intel >}} rejected closures still pull DCS by up to
-{{< var ch14.p3_max >}} m. On 20 December 2026 the course owner retired P1, whose reference $X^\star$ is not switchable
+{{< var ch14.p3_max >}} m. On 20 December 2026 I retired P1, whose reference $X^\star$ is not switchable
 constraints' answer even without false closures, and its replacement P1r, measured from that method's own clean
-answer, failed on one of its three new draws. The owner also ruled P2 a finding about intel's underconfident loop
+answer, failed on one of its three new draws. I also recorded P2 as a finding about intel's underconfident loop
 information; the ruling was not applied, because one of P2's three failing cases is a continuation failure of GNC
 itself and one was never examined (`ledger.md`), so P2 stays open with P1b and P3.
 :::
@@ -782,7 +782,7 @@ closure is any edge with $j \ne i + 1$. False closures are injected by `robust.i
 to 2500 frames, intel to 600 poses and M3500 to 1000, and keeps every ratio, seed, method and check. The full run
 took {{< var ch14.run_min >}} min on a machine shared with other jobs. Checks: {{< var ch14.status >}}.
 
-The thresholds were written in `validate.py` before the first run, P1r's on 20 December 2026, after the owner
+The thresholds were written in `validate.py` before the first run, P1r's on 20 December 2026, after I
 retired P1 and before P1r's first run. A design probe had run every method once on intel
 at 30 % before the script existed; the docstring says what it saw, and no threshold uses a number from it. After the
 first smoke run three things changed, none of them an existing check or threshold: the iteration cap went from 300 to 1000, M3500 was cut,

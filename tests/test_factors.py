@@ -83,7 +83,7 @@ def rel(a, b):
 def test_se3_factors_against_gtsam(where):
     """Stock GTSAM leaves Jr^-1 out (exact=False); a reference Jr^-1(r) puts it back (exact=True). For random angles
     that reference is GTSAM's Pose3.LogmapDerivative. At small angles and near pi GTSAM 4.2's is itself wrong by up to
-    1e-9 and 6e-5 (tools/phase2_cause_2_1.py, against mpmath), above this bound, so there it is mpmath's."""
+    1e-9 and 6e-5 (tools/compare_logmap.py, against mpmath), above this bound, so there it is mpmath's."""
     rng = np.random.default_rng([2102, len(where)])
     fs, v = pose_cases(cl.SE3, where, rng)
     unit6, worst = gtsam.noiseModel.Unit.Create(6), dict(stock=0.0, exact=0.0, position=0.0)

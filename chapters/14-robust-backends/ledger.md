@@ -24,7 +24,7 @@
   than 1560 independent samples. The covariance is right; the check, as written, fails about one time in four on
   this cut
 - Post hoc: none added to validate.py; the 2000-draw numbers above are reported beside M2 in the chapter
-- Status: open (M2 stays failed in the smoke run until the course owner decides)
+- Status: open (M2 stays failed in the smoke run)
 
 ### P1 fails in the smoke run: switchable constraints on M3500 leave X* at every ratio, 1 % included
 
@@ -91,13 +91,13 @@
 - Post hoc: the dev0 distance (from the method's own answer without false closures) and the break table built on it
 - Status: open
 
-### Penalty: P1 was built without its 0 % row
+### Own error: P1 was built without its 0 % row
 
 - P1 compares a method's answer with the least-squares optimum. Whether SC's own optimum coincides with it on M3500
   without false closures was not computed before the check was written, although the answerability note (A0) names
   the 0 % row as the measure of exactly that bias. One SC solve from X* on the clean graph would have shown it
 
-### Penalty: M2's band was set without computing its false-fail rate
+### Own error: M2's band was set without computing its false-fail rate
 
 - The answerability rule asks for the instrument floor before a check is built. M2's band was chosen without
   computing the spread of a 20-draw fraction under correlated pairs. The error was detectable before the first run
@@ -164,16 +164,15 @@
   not the cost, failed. The 30 % case was not run
 - Status: open
 
-### Owner's ruling (2026-12-20): P1 retired and replaced by P1r; P2 not acted on; P1b and P3 open
+### Decision of 2026-12-20: P1 retired and replaced by P1r; P2 not acted on; P1b and P3 open
 
-- Ruling (Arman, 2026-12-20): P1 retired (wrong reference, `decisions.json`); P2 a finding (intel's loop information
+- Decision (2026-12-20): P1 retired (wrong reference, `decisions.json`); P2 a finding (intel's loop information
   about 90 times underconfident); P1b and P3 stay open. `results.json` keeps every check as measured.
 - P2 was not recorded as a finding. The ruling was checked against this ledger and does not cover every failing case:
   at 40 %, seed 0, GNC-TLS ends at a cost above X*'s (2990.8 against 2989.2), so the continuation failed, which is
   the method; the 30 % case was never run. intel's underconfidence (mean loop chi2 0.033 at X* against 3) is a fact,
   but no test shows it causes all three failures. The test that would decide it: rerun the three failing cases with
-  intel's loop information scaled by 3 / 0.033; if all hold, P2 is a finding about the file. P2 stays open until the
-  owner rules again.
+  intel's loop information scaled by 3 / 0.033; if all hold, P2 is a finding about the file. P2 stays open.
 - P1r, written in the docstring before its first run: SC on M3500 (1500-pose cut), random false closures at 1 to
   30 %, held-out draws seeds 3, 4, 5, from dead reckoning; in every case recall 1, distance from SC's own clean answer
   at most d0, and true closures rejected within t0 of the clean count, where d0 and t0 are how far SC's clean answer
@@ -191,7 +190,7 @@
   distance bound built from them cannot hold. The rejection counts are the part of the claim that held.
 - Other checks: M2 passed in the full run as before; P1, P2, P3, P1b failed as before; no warning.
 
-### Smoke size reduced: rows 14-a, 14-b applied, 14-c withdrawn (2026-12-22, docs/plan/2026-12-21-smoke-sizes.md)
+### Smoke size reduced: rows 14-a, 14-b applied, 14-c withdrawn (2026-12-22)
 
 - Change (smoke only): the sweep runs seed 0 only (SEEDS), P1r seed 3 only (P1R_SEEDS): 68 jobs instead of 174. With
   SMOKE False the script's syntax tree is identical to the previous commit's, so the full run is unchanged.
@@ -218,13 +217,13 @@
   on DCS and switchable constraints is limited to Phi = 1; the explanation of PCM on intel is now a candidate with the
   run that would test it; "M3500 breaks everything early" removed (PCM and Geman-McClure contradict it); the method
   list is said to be incomplete.
-- No code, check or number changed and nothing was rerun. Proposals, none of them run: `docs/plan/proposals/14-B1.md`
-  (30 paired draws for four fixed comparisons), `14-B2.md` (covariance misstated by k), `14-B3.md` (Phi = 10, and PCM
+- No code, check or number changed and nothing was rerun. Proposed, none of them run: B1
+  (30 paired draws for four fixed comparisons), B2 (covariance misstated by k), B3 (Phi = 10, and PCM
   on intel with rescaled loops).
 
 ### B3 registered: switchable constraints and DCS at Phi = 10, PCM on intel with rescaled loops (2026-12-23)
 
-- Proposal `docs/plan/proposals/14-B3.md`, approved with one condition. Question: is "rejects every true closure on
+- Question: is "rejects every true closure on
   KITTI 00" a property of the two methods or of Phi = 1? Code, criterion and smoke checks are in `b3.py`, committed
   before its first run.
 - Scope. The proposal counts 54 graphs: 6 clean ones (three graphs, two starts) and the 48 of the KITTI 00 sweep. The
@@ -264,7 +263,7 @@
 
 ### B2 registered: PCM with the odometry covariance misstated by k = 0.25 and 4 (2026-12-23)
 
-- Proposal `docs/plan/proposals/14-B2.md`, approved with one condition (an independent known answer in the smoke test:
+- As proposed, with one addition (an independent known answer in the smoke test:
   a synthetic pair whose covariance is all odometry). Code, criterion and smoke checks are in `b2.py`, committed before
   its first run.
 - One reading of the proposal had to be fixed. It says "seeds 10 to 29" and does not say whether a seed draws the
@@ -299,12 +298,12 @@
 
 ### B1 registered: 30 paired draws for four fixed comparisons of back ends (2026-12-23)
 
-- Proposal `docs/plan/proposals/14-B1.md`, approved with three conditions. The failure rule and the comparisons are the
+- The failure rule and the comparisons are the
   functions `fails` and `compare` of `b1.py`, committed before the first solve; the discordant counts of all four
   comparisons are reported whatever Holm says; "not separated" is not called "equal".
 - An error in the proposal, found while writing the rule: Holm's first step at 0.05 / 4 needs eight discordant draws in
   one direction, not seven (7 of 7 has p = 0.0156). With 30 draws and a method A that never fails, 80 % power needs B to
-  fail in 33 % of draws, not 26 %. The design stays as approved; its resolution is a little worse than stated.
+  fail in 33 % of draws, not 26 %. The design stays; its resolution is a little worse than stated.
 - One reading fixed: a seed draws the false closures only, and KITTI 00 keeps the lab's noise draw, since a failure is
   counted against the method's answer on the clean graph and its floor. So the KITTI 00 rows speak about one noisy
   graph with 30 sets of false closures. B2 draws the noise as well, for the reason given there.

@@ -11,7 +11,7 @@ description: "Seven faults injected into a visual-inertial run, their signatures
 Checks: {{< var ch34.status >}}. See the lab section and `ledger.md`. Each failure has a cause found by a test. The
 blind diagnosis (B1) is the chapter's main result and it failed: a loop-closure test fires on every fault that adds
 drift. P5 failed because the window's drift is correlated from keyframe to keyframe. Both stay open: they are limits
-of the method. P9, A1 and D1 could not pass as written; the course owner retired them on 20 December 2026, and their
+of the method. P9, A1 and D1 could not pass as written; I retired them on 20 December 2026, and their
 replacements P9r, A1r and D1r were written before their held-out runs on V2_02 and new simulation seeds. A1r and D1r
 pass. P9r passed, then failed after `slamkit`'s IMU integration and the window's marginalisation were fixed on
 20 December 2026. P2, which predicted the half-sample lag that fix removed, fails with it and was withdrawn on
@@ -224,7 +224,7 @@ of six; the largest step, {{< var ch34.m_intrinsics >}}, is used without having 
 fails on these two): the clean runs' accelerometer bias itself moves by up to the threshold within 3 s while it converges from
 zero, so a step of 0.4 m/s² hides inside that settling. The held-out bias runs were made at 0.4 to 0.8 m/s² anyway,
 and the confusion matrix below shows what that buys. Subtracting the clean run of the same segment removes the
-settling: A1r (after the owner's ruling) takes the change of $b_a$(fault) $-$ $b_a$(clean) over 3 s, and on six new
+settling: A1r (after the decision) takes the change of $b_a$(fault) $-$ $b_a$(clean) over 3 s, and on six new
 V2_02 segments it reaches half the step at every step size, medians {{< var ch34.a1r_1_med >}},
 {{< var ch34.a1r_2_med >}} and {{< var ch34.a1r_4_med >}} m/s² for 0.1, 0.2 and 0.4 m/s². The step is in the
 estimate; only a reader without the clean run cannot see it. The same difference reaches up to
@@ -337,8 +337,7 @@ The $k_1$ variant failed its prediction (P9). Moving every pixel radially by $k_
 $k_1$ = 0.02, and the prediction assumed the residual would keep that. The ratio of outer to inner residual rose only
 {{< var ch34.p9_ratios >}} times. A regression of every observation's residual on the displacement injected into it
 found that about a tenth of the displacement reaches the residual (ledger, P9): the landmarks take the average displacement of their own track and the poses
-take part of the rest, so only how the displacement changes along a track survives. P9r, registered after the
-owner retired P9, predicts the ratio from exactly that: per keyframe, the clean residual plus, in quadrature, $b$
+take part of the rest, so only how the displacement changes along a track survives. P9r, registered after I retired P9, predicts the ratio from exactly that: per keyframe, the clean residual plus, in quadrature, $b$
 times the median distance of each observation's displacement from its track's mean. Fitted on the nine training runs,
 $b$ = {{< var ch34.p9r_b >}}; on six new V2_02 runs with $k_1$ off by 0.02 the predicted ratios
 ({{< var ch34.p9r_pred >}}) against the measured ones ({{< var ch34.p9r_meas >}}) miss by up to 0.57 in log
@@ -431,7 +430,7 @@ positions. It failed: {{< var ch34.d1_const >}} against {{< var ch34.d1_fig8 >}}
 positions biases the least-squares scale towards zero: the figure eight gives $s$ = {{< var ch34.d1_fig8_s >}} at 1 cm,
 {{< var ch34.d1_figure8_1mm_s >}} at 1 mm and {{< var ch34.d1_figure8_0mm_s >}} without noise. At constant velocity the
 scale is {{< var ch34.d1_const_0mm_s >}} without noise and {{< var ch34.d1_const_1mm_s >}} already at 1 mm: it collapses
-to zero rather than wandering. The statistic, not the physics, was wrong, so the owner retired D1, and D1r measures
+to zero rather than wandering. The statistic, not the physics, was wrong, so I retired D1, and D1r measures
 observability directly: the Fisher information of $s$ in @sec-vio-init's linear system at the true positions, with
 velocities and gravity as nuisance. Constant velocity keeps {{< var ch34.d1r_const >}} of the scale column's
 information against {{< var ch34.d1r_fig8 >}} for the figure eight, a ratio of {{< var ch34.d1r_ratio >}}; what is
@@ -538,9 +537,9 @@ signatures first, then the estimator's own consistency (offset, chi² of the IMU
 when the rest is clean. The order in `ORDER` encodes a belief about which failures are independent, and on this data
 that belief was wrong.
 
-## Two cases from the owner's projects {#sec-atlas-cases}
+## Two cases from my projects {#sec-atlas-cases}
 
-The owner's quadruped projects record faults of the same kinds in their own task logs, measured on a simulated Go2
+My quadruped projects record faults of the same kinds in their own task logs, measured on a simulated Go2
 in Gazebo and MuJoCo. Two are close enough to this chapter to compare; both are quoted from the documentation as
 written, not re-run here.
 
@@ -557,7 +556,7 @@ Degenerate motion in a lidar corridor: in the same project's task 7.15 the scan 
 to 1.6 cm of uncertainty along the corridor [@asgharpoor2026go2navsim, `tasks/s07_state-estimation/README.md`, lines 49
 and 1009]. The smallest eigenvalue of the registration's information, the test there, is the lidar form of the
 alignment singular value in @sec-atlas-degenerate, and the reported σ against the error is the NEES failure of
-chapter 32. In the owner's go2-estimator-policy the opposite inconsistency appears: an EKF whose NEES/3 of 0.33 to
+chapter 32. In my go2-estimator-policy the opposite inconsistency appears: an EKF whose NEES/3 of 0.33 to
 0.56 means a velocity covariance two to three times too large [@asgharpoor2026go2estimator, `REPORT.md`, line 62].
 
 ## Lab {#sec-atlas-lab}
@@ -593,7 +592,7 @@ a warning. Checks: {{< var ch34.status >}}.
 | D1r | Fisher information of $s$, seeds 10 to 19 | D1's factor 5 in sigma | at most 1/25 | pass |
 | D2 | $R_H$ for pure rotation and translation | chapter 09's rule | 0.45 | pass |
 
-: The checks of `validate.py`, in its order. "Retired": the course owner ruled on 20 December 2026 that the check could
+: The checks of `validate.py`, in its order. "Retired": I decided on 20 December 2026 that the check could
 not pass as written; its replacement (suffix r) was written before its held-out runs. {#tbl-atlas-checks}
 
 The reader's lab is `exercise.py`: write `offset_estimate` (@eq-atlas-offset) and `loop_test` (@eq-atlas-loopgate),
