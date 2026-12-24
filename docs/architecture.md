@@ -1,0 +1,94 @@
+# How slamkit is put together
+
+For someone who wants to change or extend the library. What a function computes is explained in its chapter, how it is tested in
+[CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## The layers
+
+Every module lives in one layer and imports only from its own layer or the ones above it in this table. There are no exceptions, and
+`tests/test_layers.py` reads every import, those inside functions too.
+
+| Layer | Modules | What it may assume | Uses |
+|---|---|---|---|
+| `core` | `pose`, `lie`, `lie_single`, `types`, `time`, `frames`, `spline` | arrays; one convention for poses, tangents and stamps | nothing |
+| `io` | `datasets`, `euroc`, `kitti`, `tum` | files on disk, at the paths in the environment | `core` |
+| `sensors` | `camera`, `imu`, `preint`, `exotic` | one sensor and its noise; no map, no trajectory estimate | `core`, `io` |
+| `optim` | `factors`, `solve`, `opt`, `graph`, `robust`, `certify` | residuals and Jacobians; it does not know which sensor they come from | `core` |
+| `frontend` | `features`, `twoview`, `direct`, `registration`, `place`, `vo`, `learned` | images or scans; it gives matches, relative poses and tracks | up to `optim` |
+| `estimation` | `filters`, `assoc`, `ba`, `vio`, `lio`, `fusion`, `calib` | tracks and inertial data; it gives a state and its covariance | up to `frontend` |
+| `mapping` | `maps`, `grid`, `semantic`, `dynamic` | poses are given | `core`, `frontend` |
+| `pipeline` | `system`, `profile` | all of the above | up to `estimation` |
+| `evaluation` | `eval`, `repro`, `exam` | a finished trajectory and a reference; it never feeds a result back | `core` |
+| `diagnostics` | `consistency`, `faults` | whole runs, with or without a reference | up to `evaluation` |
+
+`_native` holds the compiled kernels. Any layer may call it, and it imports nothing from slamkit.
+
+Some places are less obvious:
+
+- `ba` holds the solver of bundle adjustment and also chapter 12's odometry, which is `vo` with an adjustment after each keyframe. That
+  puts the whole module above `frontend`
+- `umeyama` lives in `core.pose`, because scoring a trajectory and registering point clouds both need it. `eval.umeyama` is the same function
+- `lie_single` is `slamkit.lie`, the functions the chapters use. Most take one element at a time. `core.lie` takes stacks and rounds its
+  logarithm differently, so the two are not interchangeable
+
+## Names
+
+The public name of a module is flat: `slamkit.vio` is `slamkit.estimation.vio`, one object under two names. Replacing a function in
+one replaces it in the other, and a pickle that names `slamkit.vio.State` still loads. Chapters, tools and tests use the flat names. Code inside the library
+imports the real place, `from ..frontend import vo`, so that the layers can be read and checked.
+
+The table of flat names, `_LAYERS`, and the few lines that resolve them are in `slamkit/__init__.py`. `import slamkit` loads no module. SciPy comes
+with the first module that needs it, and OpenCV, PyTorch, GTSAM and Numba with the first function that needs them (`core/_lazy.py`).
+
+An editor or a type checker that does not run the code cannot follow a flat name. It can follow the real one.
+
+## Adding something
+
+A module:
+
+1. Choose the lowest layer that has everything it needs. If it needs something from a higher one, move that small function down, or the module up
+2. Add its name to `_LAYERS` in `slamkit/__init__.py`
+3. Write `tests/test_<name>.py` with an answer that does not come from slamkit
+
+A factor:
+
+1. Subclass `Factor` from `optim/factors.py` and write `error`, which returns the raw residuals and one Jacobian per variable for all measurements at
+   once. Noise and robust kernel are arguments and stay out of `error`
+2. If it only concerns poses, it belongs in `optim/factors.py`; if it needs the geometry of an estimator, beside that estimator, as `Reprojection` in `estimation/ba.py`
+3. Test it with `check_factor`, which compares with central differences, near the special cases as well: no rotation, a rotation near pi, a small depth. Then compare
+   with GTSAM if it has the same factor (`tests/test_factors.py` does both)
+
+A sensor:
+
+1. The reader goes to `io` and returns `Measurement` or `Trajectory` from `core/types.py`, with integer nanoseconds and the name of the frame
+2. The model goes to `sensors`: the prediction, its Jacobian and the noise, with units in the docstring
+3. What joins it with other sensors goes to `estimation`
+
+A kernel: write the NumPy function first. It stays, as the reference and as the fallback. Then `_native/<name>.cpp`, its name in `CPU` in `_native/__init__.py`, and a call through
+`_native.load` inside the NumPy function. [The rules](native-kernels.md) say how equal and how much faster it has to be; under the bar it is deleted.
+
+## Classical and learned parts
+
+They meet in plain NumPy arrays, never in tensors of a network:
+
+- `semantic.Segmenter` turns an image into class probabilities, and `semantic` fuses these in the voxels of the map. The fusion does not know the network
+- `dynamic.person_masks` gives one mask per image, and `dynamic.rgbd_vo` takes any mask
+- `learned` goes the other way: it differentiates a Gauss-Newton solution with respect to its weights and measurements, which is how a network learns through a solver. It is PyTorch
+  from end to end, made for one small problem, and calls no solver of `optim`
+
+To use another network, return the same arrays from it. No module trains a network. DPVO in chapter 31 runs outside slamkit.
+
+## What has been checked, and what has not
+
+slamkit has no label such as "stable" or "experimental" on a module. The evidence is in four places:
+
+- the test of the module names its independent answer in the first lines: SciPy, GTSAM, OpenCV, evo, a value worked out by hand or a finite difference
+- the chapter says how it does on real data, with failed checks named at the top
+- [known issues](known-issues.md) lists what is wrong, untested or limited
+- [the kernel notes](native-kernels.md) give the state of each kernel
+
+A setting that is not confirmed is off by default. Two examples are `equal_exposure=False` in `vio.klt_tracks`, and accelerometer noise found from the innovations of
+the MSCKF. The CUDA kernels are off as well, because starting CUDA costs time and memory.
+
+`factors`, `solve`, `types`, `core.time`, `core.frames` and the readers `io.euroc`, `io.kitti` and `io.tum` have tests, but no chapter or pipeline uses them yet. `ba`, `vio` and `system`
+still run their own solvers or `opt`.

@@ -9,6 +9,7 @@ error in the text, name the section and, if you have one, the source and its pag
   evo, or data with a known truth
 - the published numbers come from the NumPy code. A change that moves one of them needs a rerun of the chapter
 - compiled kernels follow [their own rules](docs/native-kernels.md)
+- a module imports only from its own layer or a lower one ([architecture](docs/architecture.md))
 
 ```bash
 python -m pytest -q

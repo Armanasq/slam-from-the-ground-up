@@ -200,6 +200,9 @@ between versions.
 | Evaluation and diagnosis | `eval`, `consistency`, `faults`, `repro`, `exam` |
 | Readers | `datasets`, `io` (KITTI, EuRoC, TUM) |
 
+The files sit in layers, each of which uses only the ones below it: `slamkit.vio` is `slamkit/estimation/vio.py`. [The architecture](docs/architecture.md) lists
+them and says how to add a module, a factor, a sensor or a kernel.
+
 $T_{AB}$ maps coordinates in frame B to frame A, quaternions are Hamilton and scalar first, and SE(3) tangent vectors
 are ordered translation first, with perturbations on the right.
 
@@ -209,10 +212,10 @@ are ordered translation first, with perturbations on the right.
 chapters/NN-slug/   index.qmd (text), scratch.py (the method from an empty file), validate.py (lab),
                     exercise.py, results.json, figures/, ledger.md
 workshop/           seven sessions, the system they build (myslam/) and its tests
-slamkit/            the library
+slamkit/            the library, one folder per layer
 tests/              slamkit against SciPy, GTSAM, evo, hand values and finite differences
 tools/              data download, result collection, citation, snippet and prose checks
-docs/               known issues, the rules and gains of the compiled kernels, a diagnosis log
+docs/               the architecture of slamkit, known issues, the rules and gains of the compiled kernels, a diagnosis log
 CONTRIBUTING.md     how a change is tested, and how a check is written
 LEDGER.md           index of every failure and what was learned from it
 ```
