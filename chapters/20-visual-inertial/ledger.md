@@ -1,6 +1,41 @@
 # Chapter 20 ledger
 
-## 2026-12-24 The covariance of the sliding window, tested for the first time: honest with Huber weights, not without
+## 2026-12-25 L1/M3, the kilometre divergence: the prior was not the cause
+
+- The entry of smoke run 1 closed it with "the b_a sigma is the cause". Test: the same 600 frames of V2_01 with sigma_ba 0.05, 0.1, 0.2 and 0.5 give 19 to 20 mm
+  today (`bias_prior.py`), and the damping repaired on 24 December makes no difference to that
+- Replay of the versions in the history, each with its own start: c93d7a7, the first one with this chapter, gives 26.3, 26.9 and 25.4 mm for 0.05,
+  0.1 and 0.2, and 18.4 mm for the pair (0.001, 0.1) that had given 548 m. 57e8d69, a day older, gives 82 to 89 mm. No committed version diverges
+- So the run of 2323 m came from a version that was never committed, and a bug in it was removed by one of the repairs D1 to D4 or M1. Which one is lost. Withdrawn: the prior as
+  the cause. The text now shows the sensitivity instead
+- L1 and M3 no longer rest on a setting chosen after a failure: four settings over a factor of ten change the ATE by about 1 mm
+- Lesson: after a repair, put the setting back that failed
+
+## 2026-12-24 The window's damping forgot the landmarks. C1 and C2 of the entry below pass after the repair
+
+- Cause: `Window.optimize` raised the damping of the keyframes' states after a refused step and left the landmarks' blocks undamped. One
+  landmark whose full step overshoots made all eight tries fail, and the whole window stayed where it was. The flaw is as old as the
+  window. Repair in `_reduced` and its compiled twin: lam goes on the landmarks' blocks before they are eliminated
+- Correction of the entry below: "it is linearisation, not the solver's stopping" was wrong. 20 iterations changed nothing
+  because every one of them began with the same refused step. The test could not tell the two apart, and I took it as if it could
+- Suspects tested and refuted first (`tools/window_fej.py`, 64 flights, velocity NEES 5.76 before): marginalising at the true states and
+  landmarks 5.34, first estimates 5.79, no landmark below 10 px of disparity 9.41, a landmark behind a camera that blocks every step
+  (0 of 9536 solves had one). What led to the cause was looking at the worst flights: landmarks 1 to 6 m off after 11 observations,
+  with residuals of up to 97 px
+- Criterion, written before the run: fewer than 1 % unconverged solves and both means inside their bands; then the same on 64 fresh
+  flights with a position error that is not larger. Result: unconverged 768 to 0 of 9536, velocity 5.76 to 3.22, pose 6.83 to 5.15.
+  Fresh flights: 866 to 0, 5.94 to 3.22, 7.95 to 6.17, position RMS 2.6 mm smaller (99 % interval 0.7 to 4.6)
+- `tools/window_nees.py` with unchanged limits: C1 PASS (5.15, 3.22). C2 PASS: the Huber weights change the NEES by 0.982 (pose) and
+  0.985 (velocity), theory 0.922 to 1. The theory was right and the solver was not
+- Without marginalisation (50 keyframes, 5 s), left open in the entry below: largest velocity NEES 6508 to 11, mean 709 to 2.74, position 43.2 to
+  9.6 mm. The same cause
+- Full runs of chapters 20, 21, 32 and 34 with the repaired window: no check changes its outcome. The tightly coupled results stay within 0.1 mm. The stereo-only window on V2_01 goes
+  from 234.1 to 158.1 mm, its tilt from 2.06 to 3.58 degrees; V2_02 207.7 to 206.1 mm. One flight each, so no claim that it is better in general
+- Test: `test_one_landmark_that_overshoots_does_not_stop_the_window`, fails with the old damping in NumPy and in the kernel
+- Cost: under an hour for this entry; the wrong conclusion below stood for half a day. Detectable since the first version of the
+  window (c93d7a7, 18 December): the decrease that a full step still promises was never looked at
+
+## 2026-12-24 The covariance of the sliding window, tested for the first time: honest with Huber weights, not without (cause found, entry above)
 
 - `Window` could not return a covariance, so nothing had tested it. `Window.covariance` does now. `tools/window_nees.py`, criteria written
   before the first run: 64 simulated flights of 15 s, start drawn from the prior, scored once at the last frame. It finds a variance

@@ -88,8 +88,7 @@ N_INIT = 21                          # keyframes in an initialisation window: 2 
 FACTOR = 4.0
 M3R_JUDGE = True                     # the slamkit IMU hold fix is in (ledger.md, 2026-12-20); False skipped M3r
 P0_SD = np.r_[np.full(3, 1e-3), np.full(3, 1e-3), np.full(3, 1e-2), np.full(3, 1e-3), np.full(3, 1e-2)]
-# first-keyframe prior on EuRoC. sigma_ba was 0.1 in the first smoke run, which diverged (ledger.md, entry L1/M3): at
-# the stationary start tilt and accelerometer bias are one direction, and a loose b_a prior lets it run away
+# first-keyframe prior on EuRoC. sigma_ba from 0.05 to 0.5 changes the ATE by about 1 mm (bias_prior.py; ledger.md, 2026-12-25)
 SIG_EU = [0.01] * 3 + [1e-3] * 3 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3
 CH = {c: json.loads((HERE.parent / c / "results.json").read_text())["values"]
       for c in ("02-scoring", "10-visual-odometry", "22-continuous-time", "35-reproducing-a-paper")}
@@ -724,4 +723,7 @@ al = vio.align(np.array(ex["init"]["R_B"]), np.array(ex["init"]["pc"]), pims, np
 R["ex_s"], R["ex_g_z"] = f"{al['s']:.4f}", f"{al['g'][2]:.4f}"
 al0 = vio.align(np.array(ex["init"]["R_B"]), np.array(ex["init"]["pc"]), pims, np.array(ex["init"]["t_BC"]), refine=False)
 R["ex_s_lin"], R["ex_g_lin_norm"] = f"{al0['s']:.4f}", f"{np.linalg.norm(al0['g']):.4f}"
+if not SMOKE:
+    R.add_diagnostic("window_damping")             # the two dampings of the window (window_damping.py, not a check here)
+    R.add_diagnostic("bias_prior")                 # the prior on the first bias (bias_prior.py, not a check here)
 R.write()
