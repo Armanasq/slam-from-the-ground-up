@@ -4,12 +4,14 @@ Run on an idle core: OPENBLAS_NUM_THREADS=1 taskset -c 2 python tools/native_spe
 The two are timed in turn (best of 7), so that a change of load hits both. Bars, set before any kernel was timed: kernel
 at least 5 times faster, job at least 1.5 times. A kernel under either bar is deleted. The outputs are compared here
 too, on the same real input."""
+import copy
+import os
 import sys
 import time
 
 import numpy as np
 
-from slamkit import _native, datasets, features
+from slamkit import _native, ba, datasets, features
 
 
 def race(f, n=7):
@@ -47,7 +49,106 @@ def run_features():
     return row("features", "job: match two images (ratio, mutual)", 1.5, a, b, np.array_equal(x, y)) and ok
 
 
-RUNS = {"features": run_features}
+def _gtsam_normal_equations(p, s):
+    """H and g of a BAL problem from GTSAM's own factor, in the coordinates of slamkit.ba (cameras first).
+    GTSAM's camera looks along +z, so its pose is the inverse of F T_CW with F = diag(1, -1, -1, 1), and the measured y
+    changes sign. A step d = (rho, theta) of T_CW moves that inverse by -Ad(F T_CW) d, rotation first in GTSAM."""
+    import gtsam
+    F, C, P = np.diag([1.0, -1, -1, 1]), len(s.T), len(s.X)
+    g, v, order = gtsam.NonlinearFactorGraph(), gtsam.Values(), gtsam.Ordering()
+    A = np.zeros((9 * C + 3 * P,) * 2)
+    A[9 * C:, 9 * C:] = np.eye(3 * P)
+    for i, (T, c) in enumerate(zip(F @ s.T, s.c)):
+        v.insert(i, gtsam.PinholeCameraCal3Bundler(gtsam.Pose3(np.linalg.inv(T)), gtsam.Cal3Bundler(*c, 0, 0)))
+        order.push_back(i)
+        swap = np.eye(6)[[3, 4, 5, 0, 1, 2]]
+        A[9 * i:9 * i + 6, 9 * i:9 * i + 6] = -gtsam.Pose3(T).AdjointMap() @ swap
+        A[9 * i + 6:9 * i + 9, 9 * i + 6:9 * i + 9] = np.eye(3)
+    for j, X in enumerate(s.X):
+        v.insert(C + j, X)
+        order.push_back(C + j)
+    unit = gtsam.noiseModel.Unit.Create(2)
+    for i, j, z in zip(p.ci, p.pj, p.z):
+        g.add(gtsam.GeneralSFMFactorCal3Bundler(np.array([z[0], -z[1]]), unit, int(i), C + int(j)))
+    H, b = g.linearize(v).hessian(order)
+    return A.T @ H @ A, -A.T @ b
+
+
+def _damped_step(p, s, mu=1e-3):
+    """The first Levenberg-Marquardt step of ba.solve with camera 0 held, and the damped blocks it solves."""
+    U, V, W, gc, gp = ba.normal_blocks(p, s)
+    U, V = (B + mu * np.einsum("nii->ni", B)[:, :, None] * np.eye(B.shape[1]) for B in (U, V))
+    free = ba.free_mask(len(U), U.shape[1], [0])
+    return np.concatenate(ba.schur_solve(U, V, W, p.ci, p.pj, gc, gp, free)), (U, V, W, gc, gp), free
+
+
+def _apart(x, y, D):
+    """Relative difference of two steps, in units where the diagonal D of H is 1."""
+    q = np.sqrt(D)
+    return np.linalg.norm(q * (x - y)) / np.linalg.norm(q * y)
+
+
+def run_ba(name="problem-21-11315", n_small=300):
+    from scipy.sparse.linalg import spsolve
+    p, s = ba.read_bal(os.path.join(os.environ["SLAM_EXTRA"], f"bal/{name}-pre.txt.bz2"))
+    diag = lambda U, V: np.r_[np.einsum("nii->ni", U).ravel(), np.einsum("nii->ni", V).ravel()]
+
+    # Known answer on a small part of the data, bars set before the first run: the step from GTSAM's normal equations,
+    # solved dense, to 1e-8. GTSAM gives an observation behind its camera zero error, so those points are out.
+    depth = np.einsum("nj,nj->n", s.T[p.ci, 2, :3], s.X[p.pj]) + s.T[p.ci, 2, 3]
+    points = np.setdiff1d(np.arange(len(s.X)), p.pj[depth >= 0])
+    points = points[::len(points) // n_small]                                # spread out, so that every camera sees some
+    k = np.flatnonzero(np.isin(p.pj, points))
+    small, s_small = ba.BA(p.ci[k], np.searchsorted(points, p.pj[k]), p.z[k]), ba.State(s.T, s.X[points], s.c)
+    x, (U, V, *_), free = _damped_step(small, s_small)
+    H, g = _gtsam_normal_equations(small, s_small)
+    D = np.diag(H).copy()
+    f = np.r_[free, np.ones(3 * len(points), bool)]
+    y, q = np.zeros(len(D)), 1 / np.sqrt(D[f])
+    y[f] = q * np.linalg.solve((H + 1e-3 * np.diag(D))[np.ix_(f, f)] * q[:, None] * q, -q * g[f])
+    e = _apart(x, y, diag(U, V))
+    print(f"ba        {name}, {len(points)} points: the step is {e:.1e} from GTSAM's (bar 1e-8)")
+    ok = e <= 1e-8
+
+    # The same on all the data against SciPy's sparse solve of the whole system, no elimination
+    x, (U, V, W, gc, gp), free = _damped_step(p, s)
+    f = np.r_[free, np.ones(gp.size, bool)]
+    D, H = diag(U, V), ba.full_hessian(U, V, W, p.ci, p.pj)[f][:, f]
+    q, y = 1 / np.sqrt(D[f]), np.zeros(len(D))
+    y[f] = q * spsolve(H.multiply(q[:, None]).multiply(q).tocsc(), -q * np.r_[gc.ravel(), gp.ravel()][f])
+    e = _apart(x, y, D)
+    print(f"ba        {name}, all points: the step is {e:.1e} from the full sparse solve's (bar 1e-8)")
+    ok &= e <= 1e-8
+
+    given = copy.copy(p)                                                     # the Jacobians are not part of the kernel
+    out = p.blocks(s)
+    given.blocks = lambda s: out
+    a, b, x, y = race(lambda: ba.normal_blocks(given, s))
+    dU, dV = np.sqrt(np.einsum("nii->ni", y[0])), np.sqrt(np.einsum("nii->ni", y[1]))
+    r = np.linalg.norm(out[0])
+    scales = (dU[:, :, None] * dU[:, None], dV[:, :, None] * dV[:, None], dU[p.ci][:, :, None] * dV[p.pj][:, None],
+              dU * r, dV * r)
+    e = max(float((np.abs(i - j) / k).max()) for i, j, k in zip(x, y, scales))
+    print(f"ba        largest difference in the normal equations: {e:.1e} of sqrt(H_ii H_jj) or sqrt(H_ii) |r|")
+    ok &= row("ba", f"sum of {len(p.ci)} observations", 5, a, b, e <= 1e-12)
+
+    S0 = ba.reduced_camera_matrix(U, V, W, p.ci, p.pj)[0]
+    S, _ = _native.load("ba").schur(U, np.linalg.inv(V), W, p.ci, p.pj, gc, gp)
+    q = 1 / np.sqrt(np.diag(S0))
+    e = float((np.abs(S - S0) * q[:, None] * q).max())
+    a, b, x, y = race(lambda: np.concatenate(ba.schur_solve(U, V, W, p.ci, p.pj, gc, gp, free)))
+    print(f"ba        largest difference in the reduced matrix: {e:.1e} of sqrt(S_ii S_jj), in the step "
+          f"{_apart(x, y, D):.1e}")
+    ok &= row("ba", f"schur_solve, {len(U)} cameras, {len(V)} points", 5, a, b, e <= 1e-12)
+
+    a, b, (sx, x), (sy, y) = race(lambda: ba.solve(p, s, max_iter=10), 3)
+    e = max(abs(i / j - 1) for i, j in zip(x["cost"], y["cost"]))
+    print(f"ba        largest relative difference of a cost in 10 iterations {e:.1e}, final reprojection error "
+          f"{np.sqrt(2 * x['cost'][-1] / len(p.ci)):.9f} and {np.sqrt(2 * y['cost'][-1] / len(p.ci)):.9f} px")
+    return row("ba", "job: ba.solve, 10 iterations", 1.5, a, b, e <= 1e-9 and len(x["cost"]) == len(y["cost"])) and ok
+
+
+RUNS = {"features": run_features, "ba": run_ba}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)

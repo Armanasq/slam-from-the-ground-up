@@ -1,0 +1,207 @@
+"""The kernels of slamkit/_native/ba.cpp against slamkit.ba's NumPy code, an exact solution in rational arithmetic, and
+a dense solve of the whole system.
+
+Sums are compared to 1e-12 of a stated scale, because an entry can be small by cancellation: an entry (i, j) of J^T J or
+of the reduced matrix S to sqrt(H_ii H_jj) or sqrt(S_ii S_jj), the bound that holds for any positive definite matrix,
+and an entry of J^T r to sqrt(H_ii) |r|. A step goes through a solve, so it is compared to 1e-10, in units where every
+diagonal entry of H is 1."""
+from fractions import Fraction
+
+import numpy as np
+import pytest
+
+from slamkit import _native, ba, opt
+
+kernel = _native.load("ba")
+pytestmark = pytest.mark.skipif(kernel is None, reason="slamkit._native.ba is not built or is switched off")
+
+
+class Blocks:
+    """A stand-in for ba.BA with given residuals and Jacobians, so that only the accumulation is compared."""
+
+    def __init__(self, ci, pj, r, Jc, Jp):
+        self.ci, self.pj, self.cdim, self.out = ci, pj, Jc.shape[2], (r, Jc, Jp)
+
+    def blocks(self, s):
+        return self.out
+
+
+def random_problem(c=6, d=2, C=5, P=40, m=300, seed=0):
+    """m observations of random (camera, point) pairs: many pairs repeat; camera 1 and point 3 are never seen."""
+    rng = np.random.default_rng(seed)
+    ci, pj = rng.integers(0, C, m), rng.integers(0, P, m)
+    ci[ci == 1], pj[pj == 3] = 0, 4
+    units = 10.0 ** rng.integers(-3, 4, c)                                # unlike units, as in a BAL camera
+    return Blocks(ci, pj, rng.normal(size=(m, d)), rng.normal(size=(m, d, c)) * units, rng.normal(size=(m, d, 3))), C, P
+
+
+def both(f):
+    a = f()
+    with _native.off():
+        return a, f()
+
+
+def damped(U, V, mu=1e-2):
+    """H + mu diag(H), with 1 where a variable is not seen at all."""
+    out = []
+    for B in (U, V):
+        D = np.einsum("nii->ni", B)
+        out.append(B + np.where(D > 0, mu * D, 1.0)[:, :, None] * np.eye(B.shape[1]))
+    return out
+
+
+def assert_same_step(a, b, U, V, tol=1e-10):
+    q = np.sqrt(np.r_[np.einsum("nii->ni", U).ravel(), np.einsum("nii->ni", V).ravel()])
+    a, b = q * np.concatenate(a), q * np.concatenate(b)
+    assert a.shape == b.shape and np.linalg.norm(a - b) <= tol * np.linalg.norm(b)
+
+
+CASES = [(6, 2), (6, 3), (9, 2), (4, 2)]                                   # camera size, rows; 4 takes the general path
+
+
+@pytest.mark.parametrize("c, d", CASES)
+def test_normal_blocks_equal_numpy(c, d):
+    p, C, P = random_problem(c, d)
+    a, b = both(lambda: ba.normal_blocks(p, None, opt.huber(1.0), C, P))
+    dU, dV = np.sqrt(np.einsum("nii->ni", b[0])), np.sqrt(np.einsum("nii->ni", b[1]))
+    size = np.linalg.norm(p.out[0])
+    scales = (dU[:, :, None] * dU[:, None], dV[:, :, None] * dV[:, None], dU[p.ci][:, :, None] * dV[p.pj][:, None],
+              dU * size, dV * size)
+    for x, y, scale in zip(a, b, scales):
+        assert x.shape == y.shape and x.dtype == y.dtype and (np.abs(x - y) <= 1e-12 * scale).all()
+    assert np.array_equal(a[0], np.swapaxes(a[0], 1, 2)) and np.array_equal(a[1], np.swapaxes(a[1], 1, 2))
+    assert not a[0][1].any() and not a[1][3].any()                           # the camera and the point nobody saw
+
+
+@pytest.mark.parametrize("c, d", CASES)
+def test_schur_and_step_equal_numpy_and_the_full_solve(c, d):
+    p, C, P = random_problem(c, d, seed=1)
+    U, V, W, gc, gp = ba.normal_blocks(p, None, opt.L2, C, P)
+    U, V = damped(U, V)
+    S, rhs = kernel.schur(U, np.linalg.inv(V), W, p.ci, p.pj, gc, gp)
+    S0, Y, *_ = ba.reduced_camera_matrix(U, V, W, p.ci, p.pj)
+    q = np.sqrt(np.diag(S0))
+    assert (np.abs(S - S0) <= 1e-12 * q[:, None] * q).all() and np.array_equal(S, S.T)
+    size = np.linalg.norm(p.out[0])
+    scale = np.sqrt(np.einsum("nii->ni", U)).ravel() * size
+    assert (np.abs(rhs - (Y @ gp.ravel() - gc.ravel())) <= 1e-12 * scale).all()
+
+    free = ba.free_mask(C, c, [0])
+    a, b = both(lambda: ba.schur_solve(U, V, W, p.ci, p.pj, gc, gp, free))
+    assert_same_step(a, b, U, V)
+    f = np.r_[free, np.ones(3 * P, bool)]
+    x = np.zeros(len(f))
+    x[f] = np.linalg.solve(ba.full_hessian(U, V, W, p.ci, p.pj).toarray()[np.ix_(f, f)], -np.r_[gc.ravel(), gp.ravel()][f])
+    assert_same_step(a, (x,), U, V)
+
+
+def test_step_equals_the_exact_rational_solution():
+    """Two cameras, two points, small integer Jacobians: H + 40 I and g are integers, formed and solved without
+    rounding by Gaussian elimination on fractions. No slamkit code takes part in the reference."""
+    rng = np.random.default_rng(5)
+    ci, pj = np.array([0, 0, 1, 1, 1]), np.array([0, 1, 0, 1, 1])            # camera 1 sees point 1 twice
+    r, Jc, Jp = rng.integers(-3, 4, (5, 2)), rng.integers(-3, 4, (5, 2, 6)), rng.integers(-3, 4, (5, 2, 3))
+    J = np.zeros((10, 18), int)
+    for k in range(5):
+        J[2 * k:2 * k + 2, 6 * ci[k]:6 * ci[k] + 6] = Jc[k]
+        J[2 * k:2 * k + 2, 12 + 3 * pj[k]:15 + 3 * pj[k]] = Jp[k]
+    H, g = J.T @ J, J.T @ r.ravel()
+    U, V, W, gc, gp = ba.normal_blocks(Blocks(ci, pj, *(x.astype(float) for x in (r, Jc, Jp))), None, opt.L2, 2, 2)
+    for i in range(2):
+        assert np.array_equal(U[i], H[6 * i:6 * i + 6, 6 * i:6 * i + 6])
+        assert np.array_equal(V[i], H[12 + 3 * i:15 + 3 * i, 12 + 3 * i:15 + 3 * i])
+    assert np.array_equal(W[2], H[6:12, 12:15]) and np.array_equal(W[3] + W[4], H[6:12, 15:18])
+    assert np.array_equal(np.r_[gc.ravel(), gp.ravel()], g)
+
+    A = [[Fraction(int(H[i, j]) + 40 * (i == j)) for j in range(18)] + [Fraction(-int(g[i]))] for i in range(18)]
+    for i in range(18):                                                       # Gauss-Jordan; the pivots are positive
+        A[i] = [x / A[i][i] for x in A[i]]
+        for j in range(18):
+            if j != i:
+                A[j] = [x - A[j][i] * y for x, y in zip(A[j], A[i])]
+    exact = np.array([float(row[-1]) for row in A])
+    x = np.concatenate(ba.schur_solve(U + 40 * np.eye(6), V + 40 * np.eye(3), W, ci, pj, gc, gp, np.ones(12, bool)))
+    assert np.abs(x - exact).max() <= 1e-14 * np.abs(exact).max()
+
+
+def test_solve_takes_the_same_path():
+    """The whole solver on a stereo scene with outliers, a Huber kernel, missing right-image pixels and a held camera:
+    the costs of 8 iterations agree to 1e-9 (relative), the answers to 1e-8 m. From about the tenth on the cost falls by
+    its own rounding error only, 1e-15 of it, and whether such a step is accepted is chance."""
+    sc = ba.synthetic_scene(n_cams=6, n_pts=80, stereo=True, outliers=0.05, seed=3)
+    p = sc["prob"]
+    p.z[::5, 2] = np.nan
+    (s1, h1), (s2, h2) = both(lambda: ba.solve(p, sc["init"], opt.huber(2.8), [0], max_iter=8))
+    assert len(h1["cost"]) == len(h2["cost"]) and np.allclose(h1["cost"], h2["cost"], rtol=1e-9, atol=0)
+    assert np.abs(s1.X - s2.X).max() < 1e-8 and np.abs(s1.T - s2.T).max() < 1e-8
+
+
+def test_strided_and_other_layouts_give_the_same_numbers():
+    p, C, P = random_problem()
+    r, Jc, Jp = p.out
+    ref = ba.normal_blocks(p, None, opt.L2, C, P)
+    twice = lambda x: np.repeat(x, 2, 0)[::2]
+    q = Blocks(twice(p.ci), p.pj.astype(np.int32), np.asfortranarray(r), twice(Jc), Jp[::-1][::-1])
+    for x, y in zip(ref, ba.normal_blocks(q, None, opt.L2, C, P)):
+        assert np.array_equal(x, y)
+    U, V, W, gc, gp = ref
+    U, V = damped(U, V)
+    args = (V, W, p.ci, p.pj, gc, gp)
+    before = [x.copy() for x in args]
+    ref = ba.schur_solve(U, *args, ba.free_mask(C, 6))
+    got = ba.schur_solve(np.asfortranarray(U), *(twice(x) for x in args), ba.free_mask(C, 6))
+    assert all(np.array_equal(x, y) for x, y in zip(ref, got))
+    assert all(np.array_equal(x, y) for x, y in zip(args, before))            # the input is not written to
+
+
+def test_no_observations_and_no_points():
+    none = np.zeros(0, int)
+    for P in (0, 3):
+        p = Blocks(none, none, np.zeros((0, 2)), np.zeros((0, 2, 6)), np.zeros((0, 2, 3)))
+        a, b = both(lambda: ba.normal_blocks(p, ba.State(np.zeros((2, 4, 4)), np.zeros((P, 3)))))
+        assert all(x.shape == y.shape and np.array_equal(x, y) for x, y in zip(a, b))
+        U, V = np.tile(2 * np.eye(6), (2, 1, 1)), np.tile(4 * np.eye(3), (P, 1, 1))
+        gc, gp = np.ones((2, 6)), np.ones((P, 3))
+        dc, dp = ba.schur_solve(U, V, a[2], none, none, gc, gp, np.ones(12, bool))
+        assert np.allclose(dc, -0.5, atol=1e-15) and np.array_equal(dp, np.full(3 * P, -0.25))       # -g / H
+    S, rhs = kernel.schur(np.zeros((0, 6, 6)), np.zeros((0, 3, 3)), np.zeros((0, 6, 3)), none, none, np.zeros((0, 6)),
+                          np.zeros((0, 3)))
+    assert S.shape == (0, 0) and rhs.shape == (0,)
+
+
+def test_errors_are_those_of_numpy():
+    p, C, P = random_problem()
+    U, V, W, gc, gp = ba.normal_blocks(p, None, opt.L2, C, P)
+    free = ba.free_mask(C, 6)
+    Ud, Vd = damped(U, V)
+    for u, v, why in ((Ud, V, "point 3 has no observation, so its block is singular"),
+                      (Ud - 1e9 * np.eye(6), Vd, "the reduced matrix is not positive definite"),
+                      (Ud * np.nan, Vd, "a NaN is not positive either")):
+        for info in both(lambda: pytest.raises(Exception, ba.schur_solve, u, v, W, p.ci, p.pj, gc, gp, free)):
+            assert info.type is np.linalg.LinAlgError, why
+
+
+def test_wrong_shapes_and_indices_are_refused():
+    p, C, P = random_problem()
+    r, Jc, Jp = p.out
+    U, V, W, gc, gp = ba.normal_blocks(p, None, opt.L2, C, P)
+    good = {
+        "normal_blocks": dict(r=r, Jc=Jc, Jp=Jp, sw=np.ones(len(r)), ci=p.ci, pj=p.pj, C=C, P=P),
+        "schur": dict(U=U, Vi=V, W=W, ci=p.ci, pj=p.pj, gc=gc, gp=gp),
+        "back_substitute": dict(Vi=V, W=W, ci=p.ci, pj=p.pj, gp=gp, dc=gc.ravel())}
+    for name, args in good.items():
+        f = getattr(kernel, name)
+        f(**args)
+        for key, x in args.items():
+            if key in "CP":
+                bad = [x - 1, -1]                                             # an index is then out of range
+            elif key in ("ci", "pj"):
+                bad = [x[:-1], x[:, None], np.r_[x[:-1], -1], np.r_[x[:-1], 10 ** 6]]
+            else:
+                bad = [x[:-1], x[..., None], x.ravel()[:0]]
+                bad += [x[..., :-1]] if key != "Jc" else []                   # five camera parameters are allowed
+            for b in bad:
+                with pytest.raises(ValueError):
+                    f(**{**args, key: b})
+        with pytest.raises(TypeError):
+            f(**{**args, "ci": p.ci + 0.5})

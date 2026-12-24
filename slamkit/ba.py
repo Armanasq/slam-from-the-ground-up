@@ -15,7 +15,7 @@ import bz2
 import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve
-from . import factors, lie, solve as core, vo
+from . import _native, factors, lie, solve as core, vo
 from .camera import project, project_jacobian
 from .opt import L2, at_minimum, huber
 from .pose import inv_T
@@ -122,8 +122,11 @@ def normal_blocks(prob, s, kernel=L2, n_cams=None, n_pts=None):
     observation, gc (C, c), gp (P, 3), with the IRLS weight of each observation (eq-ba-normal)."""
     r, Jc, Jp = prob.blocks(s)
     sw = np.sqrt(kernel.weight(np.linalg.norm(r, axis=1)))
-    r, Jc, Jp = r * sw[:, None], Jc * sw[:, None, None], Jp * sw[:, None, None]
     C, P, c = n_cams or len(s.T), n_pts or len(s.X), prob.cdim
+    kernels = _native.load("ba")
+    if kernels is not None:
+        return kernels.normal_blocks(r, Jc, Jp, sw, prob.ci, prob.pj, C, P)
+    r, Jc, Jp = r * sw[:, None], Jc * sw[:, None, None], Jp * sw[:, None, None]
     U, V, gc, gp = np.zeros((C, c, c)), np.zeros((P, 3, 3)), np.zeros((C, c)), np.zeros((P, 3))
     JcT = np.swapaxes(Jc, 1, 2)
     np.add.at(U, prob.ci, JcT @ Jc)
@@ -160,14 +163,21 @@ def schur_solve(U, V, W, ci, pj, gc, gp, free):
     The reduced matrix is scaled to a unit diagonal before the factorisation (the same solution; BAL's focal length
     and distortion differ in scale by many orders). U, V must already carry any damping. Raises LinAlgError when
     the reduced matrix is not positive definite."""
-    S, Y, E, Vi = reduced_camera_matrix(U, V, W, ci, pj)
-    rhs = -gc.ravel() + Y @ gp.ravel()                                         # -g_c + H_cp H_pp^-1 g_p
+    kernels = _native.load("ba")
+    if kernels is not None:
+        Vi = np.linalg.inv(V)                                                  # raises on a singular block, as below
+        S, rhs = kernels.schur(U, Vi, W, ci, pj, gc, gp)
+    else:
+        S, Y, E, Vi = reduced_camera_matrix(U, V, W, ci, pj)
+        rhs = -gc.ravel() + Y @ gp.ravel()                                     # -g_c + H_cp H_pp^-1 g_p
     dc = np.zeros(len(rhs))
     Sf = S[np.ix_(free, free)]
     if not np.all(np.diag(Sf) > 0):
         raise np.linalg.LinAlgError("reduced camera matrix has a non-positive diagonal")
     q = 1.0 / np.sqrt(np.diag(Sf))
     dc[free] = q * cho_solve(cho_factor(Sf * q[:, None] * q[None, :]), q * rhs[free])
+    if kernels is not None:
+        return dc, kernels.back_substitute(Vi, W, ci, pj, gp, dc)
     dp = np.einsum("pij,pj->pi", Vi, -gp - (E.T @ dc).reshape(-1, 3))
     return dc, dp.ravel()
 
@@ -338,8 +348,9 @@ class BalReprojection(factors.Factor):
 
 def to_core(prob, s, kernel=L2, fixed=()):
     """A BA problem and its state as (solve.Problem, values) with the points eliminated; fixed as in free_mask.
-    solve() above keeps slamkit 1's numbers; the core finds the same minimum with other rounding. It is about 4 times
-    faster where many cameras see every point and equal on a sparse problem (tools/phase2_ba.py)."""
+    solve() above keeps slamkit 1's numbers; the core finds the same minimum with other rounding. Against solve()'s
+    NumPy code it is about 4 times faster where many cameras see every point and equal on a sparse problem
+    (tools/phase2_ba.py); solve() with its compiled kernels is the faster of the two on both."""
     noise = factors.Noise.sigmas(prob.s[:, None])
     held = ~free_mask(len(s.T), prob.cdim, fixed).reshape(-1, prob.cdim)
     if prob.K is None:
