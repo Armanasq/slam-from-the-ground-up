@@ -304,6 +304,19 @@ instead of marginalising removed the prior's pose block and made the system sing
         self.prior = (0.5 * (Hp + Hp.T), gp, list(self.X[1:]))
 ```
 
+Is the covariance that the window ends up with honest? `Window.covariance` returns it for the newest keyframe, and `tools/window_nees.py`
+compares it with the truth at the end of 64 simulated flights of 15 s (@fig-vio-window-nees). Two checks were registered before that run, and
+both failed. The first asked that plain least squares gives a mean NEES inside the band. The pose does and the velocity does not. The
+orange velocity curve has a long tail, flights on which the window was much surer of its velocity than it should have been. With a tenth
+of the noise both means are inside, so the cause is linearisation at 1 px of noise. How much of that comes from marginalising at a rough estimate was not
+separated. The second check asked that the Huber weights hardly change the NEES, as linear theory says for Gaussian noise. They
+lower it much more than that. With these weights, which are the default, both means lie inside their bands. That was seen in the
+results and not predicted, so it is an observation on this simulation and not a passed test.
+
+![Top: for each NEES value, the share of the 64 flights that stay below it, against the $\chi^2$ distribution of an honest covariance.
+A curve to the right of the black one means the window claims to know too much. One flight of the dashed velocity curve lies beyond the
+right edge. Bottom: the means, with the 99.5 % band for the mean of 64 honest flights.](figures/window-consistency.png){#fig-vio-window-nees}
+
 The prior on the very first keyframe is a choice, and on EuRoC a wrong one makes the window diverge. The first smoke run
 used $\sigma_{b_a}$ = 0.1 m/s² and the window drifted by kilometres. Holding the window fixed and changing one prior
 block at a time separated the causes: tightening the attitude prior tenfold with the loose bias prior still drifted
