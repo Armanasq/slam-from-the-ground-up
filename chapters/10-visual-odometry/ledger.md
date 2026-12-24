@@ -167,3 +167,10 @@ One entry per failed check or self-found error, newest first.
 - Changing it would also remove the reference of chapter 16's check B0r, which asks the system to reproduce chapter 12's
   odometry to 1e-9 m
 - The text now tells the reader where the rule is met and where it stops being harmless
+
+## 2026-12-25 Two views of a camera with fx not equal to fy were normalised wrongly (library fault, no number here changes)
+
+- `two_view_init` and `triangulate_pair` divided both coordinates of image 1 by fx and both of image 2 by fy. With exact pixels and TUM fr3's focal
+  lengths (535.4 and 539.2 px) the direction of motion was up to 5 deg off, and points 4 to 12 m away moved by 12 cm in the median
+- Not seen because every use in the book has fx = fy: KITTI, and synthetic cameras made like it. The tests used KITTI's matrix too
+- Repaired, with a test on fr3's matrix and exact pixels. For fx = fy the arithmetic is the same to the last bit

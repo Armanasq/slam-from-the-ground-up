@@ -331,7 +331,7 @@ def two_view_init(u1, u2, K, rh_max=0.45):
     (OpenCV's five-point E and its homography); ORB-SLAM's score R_H = S_H / (S_H + S_F) (eq-rh, chapter 09) chooses:
     H when R_H > rh_max, else E. The pose is T_12 (frame 2 into frame 1) with |t| = 1. Returns T_12, the inlier mask
     of the chosen model, R_H and the model's name. T_12 is None when no homography decomposition is a clear winner."""
-    x1, x2 = (u1 - K[:2, 2]) / K[0, 0], (u2 - K[:2, 2]) / K[1, 1]
+    x1, x2 = ((u - K[:2, 2]) / [K[0, 0], K[1, 1]] for u in (u1, u2))
     E, mE = cv2.findEssentialMat(x2, x1, np.eye(3), cv2.RANSAC, 0.999, 1.0 / K[0, 0])
     H, mH = cv2.findHomography(u1, u2, cv2.RANSAC, 2.0)
     if E is None or E.shape != (3, 3) or H is None:
@@ -369,7 +369,7 @@ def triangulate_pair(T_w1, T_w2, u1, u2, K, min_parallax_deg=1.0, max_err=2.0):
     parallax angle of at least min_parallax_deg and a reprojection error below max_err px in both. World points
     and the mask of kept matches."""
     T12 = inv_T(T_w1) @ T_w2
-    x1, x2 = (u1 - K[:2, 2]) / K[0, 0], (u2 - K[:2, 2]) / K[1, 1]
+    x1, x2 = ((u - K[:2, 2]) / [K[0, 0], K[1, 1]] for u in (u1, u2))
     X1 = tv.triangulate_linear(T12, x1, x2)
     z1, z2 = tv.depths(T12, X1)
     r1, r2 = X1, X1 - T12[:3, 3]

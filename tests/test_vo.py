@@ -90,3 +90,22 @@ def test_parallax_gate_bias_matches_the_truncated_normal():
     u2 = X2[:, :2] / X2[:, 2:] * K[0, 0] + K[:2, 2] + rng.normal(0, sig_px, (n, 2))
     Xw, kept = vo.triangulate_pair(np.eye(4), T2, u1, u2, K, 1.0, max_err=10.0)
     assert 0.3 < kept.mean() < 0.7 and abs(np.median(Xw[:, 2] / X[kept, 2]) - pred) < 0.01
+
+
+def test_two_views_from_a_camera_whose_pixels_are_not_square():
+    """TUM fr3's focal lengths, 535.4 and 539.2 px. Exact pixels must give the exact pose and the exact points."""
+    from slamkit.pose import inv_T, make_T, rotvec_to_R
+    K = np.array([[535.4, 0, 320.1], [0, 539.2, 247.6], [0, 0, 1]])
+    rng = np.random.default_rng(0)
+    X = np.c_[rng.uniform(-3, 3, 400), rng.uniform(-2, 2, 400), rng.uniform(4, 12, 400)]
+    t = np.array([0.8, 0.1, 0.59]) / np.linalg.norm([0.8, 0.1, 0.59])
+    T = make_T(rotvec_to_R(np.array([0.02, -0.05, 0.03])), t)
+
+    def pix(T_wc):
+        P = (np.c_[X, np.ones(400)] @ inv_T(T_wc).T)[:, :3] @ K.T
+        return P[:, :2] / P[:, 2:]
+    u1, u2 = pix(np.eye(4)), pix(T)
+    T12, _, _, model = vo.two_view_init(u1, u2, K)
+    assert model == "E" and np.degrees(np.arccos(min(1.0, T12[:3, 3] @ t))) < 0.05
+    Xw, ok = vo.triangulate_pair(np.eye(4), T, u1, u2, K)
+    assert ok.mean() > 0.9 and np.abs(Xw - X[ok]).max() < 1e-6
