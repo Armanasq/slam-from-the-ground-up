@@ -1,9 +1,17 @@
 name: Publish
 
+# A push publishes the web pages. The PDF takes three times as long, so it is made only when asked for:
+#   gh workflow run publish.yml -f pdf=true
 on:
   workflow_dispatch:
+    inputs:
+      pdf:
+        description: Make the PDF again
+        type: boolean
+        default: false
   push:
     branches: main
+    paths: ["**.qmd", "chapters/*/figures/**", "chapters/*/media/**", "chapters/*/data/**", "assets/**", "_extensions/**", "_*.yml", "references.bib", "tools/build.py", ".github/workflows/publish.yml"]
 
 permissions:
   contents: write
@@ -27,10 +35,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}  # without it the TinyTeX lookup hits the anonymous rate limit
         with:
           version: ${{ steps.quarto.outputs.version }}
-          tinytex: true
-      - run: python3 tools/build.py pdf
+          tinytex: ${{ inputs.pdf == true }}
       - run: python3 tools/build.py html
-      - run: cp _pdf/SLAM-from-the-Ground-Up.pdf _book/
+      - if: inputs.pdf
+        run: python3 tools/build.py pdf && cp _pdf/SLAM-from-the-Ground-Up.pdf _book/
+      - if: ${{ !inputs.pdf }}  # keep the PDF that is online
+        run: git fetch --depth 1 origin gh-pages && git show FETCH_HEAD:SLAM-from-the-Ground-Up.pdf > _book/SLAM-from-the-Ground-Up.pdf
       - run: |
           git config user.name "$GITHUB_ACTOR"
           git config user.email "$GITHUB_ACTOR_ID+$GITHUB_ACTOR@users.noreply.github.com"

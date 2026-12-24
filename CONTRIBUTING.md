@@ -17,6 +17,9 @@ python tools/lint_prose.py
 python tools/check_snippets.py       # the code on the page is the code in slamkit
 ```
 
+Run these before a push. GitHub only checks that a clean install works and that the main tests pass, and publishes the web pages. The PDF
+takes much longer and is made on request: `gh workflow run publish.yml -f pdf=true`.
+
 ## A chapter
 
 `chapters/NN-slug/` holds the text (`index.qmd`), the method from an empty file (`scratch.py`), the lab (`validate.py`),
