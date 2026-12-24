@@ -39,6 +39,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Timings to repeat on an idle machine: `m2_baseline` only; ch05, 06, 12, 13, 17, 19 and 34 were repeated on 2026-12-23 at load 2
 - Chapters 15 and 29 lack independent data: TUM was unreachable
 - Chapter 35: MI ORB-SLAM3 serial runs, R-st_v202r and R-mi_v201r not run
+- Chapter 19: the way it feeds GTSAM leaves out the gyro noise of the half cell before each stamp, 2.1e-3 of the covariance at rest. slamkit is right there (equal to a hand sum); the check's bound, 10 max|w| dt, hides the gap in flight and would fail at rest
 - Chapter 14: three seeds cannot rank the robust methods; PCM gets the exact covariance (`review/14.md`)
 - Chapter 15: the image verifier accepts duplicated matches and points behind the camera (`review/15.md`)
 - Chapter 17: the budget condition that decides the sweep is about four times too strict (`review/17.md`)
