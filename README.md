@@ -43,10 +43,11 @@ By the end you should be able to
 | Range sensors | 24–27 | ICP, GICP and NDT, 2D LiDAR SLAM, 3D LiDAR-inertial odometry, radar and event cameras |
 | Maps and the world in them | 28–31 | occupancy and semantic maps, dynamic scenes, learned front ends |
 | Trust and independence | 32–36 | consistency tests, certified optimality, a failure atlas, a reproduced paper, a final exam with graders |
+| Speed | 37 | programming a GPU in CUDA: when it pays, honest timing, sums that repeat |
 | Workshop | 7 sessions | a complete stereo SLAM system in under 900 lines, from an empty folder and without `slamkit` |
 
-Every chapter from 00 to 35 has a section "Write it yourself": you write its method from an empty file with NumPy, SciPy and
-OpenCV, test it against an answer you know, watch it fail, and repair it. The result is a `scratch.py` of 190 to 350 lines
+Every chapter from 00 to 35, and 37, has a section "Write it yourself": you write its method from an empty file with NumPy, SciPy and
+OpenCV, test it against an answer you know, watch it fail, and repair it. The result is a `scratch.py` of 140 to 350 lines
 that never imports `slamkit`. In the
 [workshop](https://armanasq.github.io/slam-from-the-ground-up/workshop/) you write the whole system yourself: each function with
 its test first, then the reasons for the code, then ten planted bugs to learn debugging on.
@@ -114,6 +115,21 @@ Chapter 13 builds this solver, and chapter 14 shows what one false loop closure 
 | `learned` | PyTorch | chapter 31 |
 
 Chapters 10, 16, 20, 29, 31 and 35 also compare with ORB-SLAM3 or DPVO, which you build yourself.
+
+### Compiled kernels
+
+`slamkit` is written in NumPy, so that you can read it. The slowest loops also exist in C++, and four whole jobs in CUDA:
+matching descriptors, matching 2D scans, building an occupancy map, and bundle adjustment. The C++ kernels are built during
+the installation if there is a compiler, the CUDA ones if there is also `nvcc`. To build them again:
+
+```bash
+python setup.py build_ext --inplace
+```
+
+The C++ kernels are used when they are there; `SLAMKIT_NATIVE=0` turns them off, and the labs run without them. The CUDA
+kernels run only with `SLAMKIT_CUDA=1`. Tests hold each kernel to the NumPy code, either bit for bit or within a stated rounding
+error. [The kernel notes](docs/plan/2026-12-24-native-kernels.md) give the measured gains, held-out data included, and the
+kernels that were dropped because they did not pay.
 
 ## Data
 
