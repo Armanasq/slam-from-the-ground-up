@@ -308,3 +308,29 @@ Method: the likelihood of all features the filter tries, rejected ones included,
   [0.59, 1.51], so the likelihood is sound. The search still scatters by 0.64 in log a, downwards most: two flights fall to the lower end of the search, the highest is 1.86 times the truth. A flight holds
   little about a noise this small, because 1 px of pixel noise covers it. L2 asked for more than the data hold; it stays failed.
 - What it can do in simulation: tell a = 10 from a = 1 on every flight. What is not known: whether it holds on real flights, where the pixel errors are 0.2 to 0.45 px and correlated, not 1 px and white.
+
+## Step 11, 2026-12-24: the same method on real flights (`likelihood.py real`, `fresh`)
+
+The rule was to stop after L2's failure. The author waived the stop, not the check. R1 to R3 stand as written before any run. Smoke PASS: V2_01 gives the published 174.0 mm and 139.27, and 46.4 mm and 2.22 at a = 10.
+No ground truth enters the choice of a. NEES of the velocity, 3 is right; sheet's density -> density found:
+
+| flight | a found | NEES | ATE (mm) |
+|---|---|---|---|
+| V2_01 | 14.7 | 185.6 -> 1.31 | 174.0 -> 46.7 |
+| V2_02 | 17.4 | 85.9 -> 2.40 | 79.5 -> 55.4 |
+| V1_01 | 9.6 | 58.1 -> 3.42 | 41.9 -> 45.7 |
+| MH_01 | 11.6 | 70.7 -> 2.71 | 104.8 -> 71.1 |
+| MH_03 | 14.2 | 97.5 -> 4.38 | 175.9 -> 99.2 |
+
+- R1 PASS on all five: a maximum inside the grid, NEES at least 10 times lower. V2_01 ends below its band (2.08 to 4.08) and MH_03 above its own (2.15 to 3.99): the size is right, not every value.
+- R2 PASS: largest over smallest 1.81. Geometric mean 13.24, fixed before V2_03 was opened.
+- **R3 FAIL** on V2_03, new to this diagnosis: NEES 12053 -> 9.50 (limit 6), ATE 29.8 m -> 1.65 m. The filter is lost on this flight with either density.
+
+## Step 12: why V2_03 fails
+
+- First suspicion, wrong pixels, refuted (`v203.py`): ideal pixels on the same tracks still give 1.27 m (limit 0.15) and a NEES of 14.
+- The tracks are missing, not wrong: 38 % of its frames have fewer than 6 usable points, once for 12.4 s, against 1 % on V2_02 and V1_01. In 29 % the left-to-right match finds nothing.
+- Cause: in those frames the right image is 0.54 times as bright as the left (median; 0.95 in its other frames), and Lucas-Kanade assumes equal brightness. With both images histogram-equalised the same frames go from 0 to 41 matches.
+- Cure tried on the whole filter (`equalize.py`, a = 13.24, conditions written first): **FAIL**. V2_03 falls from 1654 to 144.7 mm (limit 150) but its NEES is 7.47 (limit 6), and V2_01 gets 44 % worse
+  (46.6 to 67.3 mm, limit 20 %). V2_02, V1_01 and MH_01 get 4 to 15 % worse, MH_03 33 % better. One run each. So equalising every image is not a default. Open: equalising only when the two images differ in
+  brightness, and why V2_01 loses.

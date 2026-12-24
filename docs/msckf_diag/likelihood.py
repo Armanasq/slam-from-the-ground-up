@@ -1,6 +1,6 @@
 """Can the accelerometer noise of a flight be found from the filter's own innovations, without ground truth?
 
-    python likelihood.py smoke | sim | width | width2 | ratio
+    python likelihood.py smoke | sim | width | width2 | ratio | real_smoke | real | fresh
 
 The log-likelihood of a flight is summed over every feature the filter tries, so that all noise settings explain the
 same data although the gate rejects different features. In a frame, with P the covariance before the update:
@@ -23,6 +23,7 @@ Real flights, only if both pass; no ground truth enters the fit. Velocity NEES a
   R2 the five values agree within a factor 3 (largest over smallest)
   R3 V2_03, never used here before: with the geometric mean of the five, its NEES is at least 10 times below the
      sheet's and between 1.5 and 6
+Outcome: L0, L1, R1 and R2 pass, L2 and R3 fail. The author waived the stop after L2 on 2026-12-24 (docs/msckf-diagnosis.md, steps 10 to 12).
 Answerability: on real flights the sheet's NEES is 58 to 186 and 23 samples detect a factor 1.61, so R1 and R3 can
 fail and can pass. If a maximum lies at the edge of the grid or R2 fails, the method is reported as not usable for this.
 """
@@ -188,5 +189,77 @@ def ratio():
           f"(1.8 expected)\nlog(found / true): mean {r[:, 0].mean():.3f}, scatter {r[:, 0].std(ddof=1):.3f}\n{np.sort(r[:, 0]).round(2).tolist()}")
 
 
+FIVE = ("V2_01_easy", "V2_02_medium", "V1_01_easy", "MH_01_easy", "MH_03_medium")
+KEEP = CACHE / "likelihood.json"                                 # one entry per flight and a
+
+
+def real_job(q):
+    s, a = q
+    fe, imu = frontend(s), datasets.euroc_imu(s)
+    cam = vio.Cam(fe["K"], fe["b"], fe["T_BC"], 1.0)
+    ts, xs, Ps, f = fly(fe["tracks"], cam, init(fe, imu), np.diag(SIG_EU**2), imu, a)
+    r = score(s, ts, xs, Ps)
+    return dict(seq=s, a=float(a), ll=float(f.ll), ate=r["ate_se3"], nees=r["nees_se3"], nees32=r["nees_ch32"], speed=r["nees_speed"],
+                n=r["n_samp"], rej=f.n_rej / (f.n_acc + f.n_rej), out=f.n_out / (f.n_acc + f.n_rej))
+
+
+def fly_all(J):
+    """Runs the (flight, a) of J that are not stored yet; returns all stored ones."""
+    D = json.loads(KEEP.read_text()) if KEEP.exists() else []
+    J = [q for q in J if not any(d["seq"] == q[0] and abs(d["a"] - q[1]) < 1e-9 for d in D)]
+    with get_context("fork").Pool(12) as P:
+        for d in P.imap_unordered(real_job, J, chunksize=1):
+            D.append(d)
+            KEEP.write_text(json.dumps(D))
+    return D
+
+
+def table(D, s):
+    d = sorted((q for q in D if q["seq"] == s), key=lambda q: q["a"])
+    m = max(q["ll"] for q in d)
+    print(s)
+    for q in d:
+        print(f"  a {q['a']:6.2f}  ll - max {q['ll'] - m:9.1f}  velocity NEES {q['nees']:7.2f} (speed {q['speed']:.2f})  ATE {q['ate']:.1f} mm  rejected {q['rej']:.3f}, outliers {q['out']:.3f}")
+    return d
+
+
+def real_smoke():
+    D = fly_all([("V2_01_easy", 1.0), ("V2_01_easy", 10.0)])
+    d = {q["a"]: q for q in D if q["seq"] == "V2_01_easy"}
+    ok = d[1]["ate"] == 174.0 and abs(d[1]["nees32"] - 139.27) < 0.02 and d[10]["ate"] == 46.4 and abs(d[10]["nees"] - 2.22) < 0.02
+    print("real smoke", "PASS" if ok else "FAIL", "V2_01 against the published 174.0 mm, 139.27 and the recorded 46.4 mm, 2.22"); table(D, "V2_01_easy")
+
+
+def real():
+    """R1 and R2. The stop after L2's failure was waived by the author on 2026-12-24; L2 stays failed."""
+    D = fly_all([(s, a) for s in FIVE for a in GRID])
+    fit = {}
+    for s in FIVE:
+        d = [q for q in table(D, s) if q["a"] in GRID]
+        fit[s] = peak(GRID, np.array([q["ll"] for q in d]))
+    D = fly_all([(s, a) for s, a in fit.items() if np.isfinite(a)])
+    ok = True
+    for s, a in fit.items():
+        base = next(q for q in D if q["seq"] == s and q["a"] == 1)
+        q = next((q for q in D if q["seq"] == s and abs(q["a"] - a) < 1e-9), None)
+        good = q is not None and q["nees"] <= base["nees"] / 10
+        ok &= good
+        print(f"R1 {'PASS' if good else 'FAIL'} {s}: a = {a:.2f}, velocity NEES {base['nees']:.1f} -> {q['nees'] if q else float('nan'):.2f}, "
+              f"ATE {base['ate']:.1f} -> {q['ate'] if q else float('nan'):.1f} mm, band {np.round(cs.band(base['n'], 3), 2)}")
+    v = np.array(list(fit.values()))
+    print(f"R1 {'PASS' if ok else 'FAIL'}; R2 {'PASS' if np.isfinite(v).all() and v.max() / v.min() <= 3 else 'FAIL'} largest over smallest {v.max() / v.min():.2f}, "
+          f"geometric mean {np.exp(np.log(v).mean()):.3f}")
+    return float(np.exp(np.log(v).mean()))
+
+
+def fresh():
+    """R3 on V2_03, with the geometric mean of the five; its own likelihood is run afterwards and only reported."""
+    a, s = real(), "V2_03_difficult"
+    D = fly_all([(s, 1.0), (s, a)])
+    b, q = (next(q for q in D if q["seq"] == s and abs(q["a"] - x) < 1e-9) for x in (1.0, a))
+    print(f"R3 {'PASS' if q['nees'] <= b['nees'] / 10 and 1.5 <= q['nees'] <= 6 else 'FAIL'} {s}: a = {a:.2f}, velocity NEES {b['nees']:.1f} -> {q['nees']:.2f}, "
+          f"ATE {b['ate']:.1f} -> {q['ate']:.1f} mm")
+
+
 if __name__ == "__main__":
-    dict(smoke=smoke, sim=sim, width=width, width2=lambda: width(9200, 36, (1,)), ratio=ratio)[sys.argv[1]]()
+    dict(smoke=smoke, sim=sim, width=width, width2=lambda: width(9200, 36, (1,)), ratio=ratio, real_smoke=real_smoke, real=real, fresh=fresh)[sys.argv[1]]()
