@@ -476,25 +476,29 @@ R["loads"] = "; ".join(f"{k} {v[0]}" for k, v in LOADS.items())
 R["run_min"] = f"{(time.time() - t_start) / 60:.0f}"
 
 # ================================================================ figures and data
-f, ax = plt.subplots(figsize=(7.5, 3.2))
+f, ax = plt.subplots(figsize=(7.5, 4.6))
 order = sorted(stages, key=lambda s: -shares[s])
 x = np.arange(len(order))
-ax.bar(x - 0.2, [1000 * tab.get(s, 0 * wall)[~isk].mean() for s in order], 0.4, color=C[0], label="frames without a keyframe")
-ax.bar(x + 0.2, [1000 * tab.get(s, 0 * wall)[isk].mean() for s in order], 0.4, color=C[1], hatch="//", label="keyframe frames")
-ax.set_xticks(x, order, rotation=30, ha="right")
-ax.set_ylabel("exclusive time per frame (ms)")
-ax.legend()
+for dy, sel, col, h_, lab in ((-0.2, ~isk, C[0], None, "frames without a keyframe"), (0.2, isk, C[1], "//", "keyframe frames")):
+    v_ = [1000 * tab.get(s, 0 * wall)[sel].mean() for s in order]
+    ax.barh(x + dy, v_, 0.4, color=col, hatch=h_, edgecolor="white", lw=0, label=lab)
+    for y_, val in zip(x + dy, v_):
+        ax.text(val + 0.8, y_, "0" if val < 0.05 else f"{val:.1f}", va="center", fontsize=8, color=REF)
+name_ = {"local_ba": "local BA", "features": "ORB features", "track": "tracking", "stereo": "stereo matching", "bow": "bag of words",
+         "loop": "loop detection", "relocalise": "relocalisation"}
+ax.set_yticks(x, [name_.get(s, s) for s in order]); ax.invert_yaxis(); ax.grid(axis="y", visible=False)
+ax.set_xlabel("exclusive time per frame (ms)")
+ax.legend(loc="lower right")
 R.fig(f, "stages")
 
 f, ax = plt.subplots(figsize=(7.5, 3.0))
 kk = np.arange(min(N_P, 400))
 ax.plot(kk, 1000 * wall[kk], color=REF, lw=0.8, label="time per frame")
 ax.plot(kk[isk[kk]], 1000 * wall[kk][isk[kk]], "o", ms=3, color=C[1], label="keyframe")
-ax.axhline(1000 * period, color=C[0], ls="--", lw=1)
-ax.text(kk[-1], 1000 * period + 5, "one frame period", ha="right", color=C[0])
+ax.axhline(1000 * period, color=C[0], ls="--", lw=1.6, zorder=3, label="one frame period")
 ax.set_xlabel("KITTI 00 frame")
-ax.set_ylabel("ms")
-ax.legend(loc="upper left")
+ax.set_ylabel("time (ms)")
+ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3)
 R.fig(f, "frames")
 
 f, axs = plt.subplots(1, 2, figsize=(8, 3.0), sharey=True)
@@ -508,14 +512,17 @@ axs[0].set_ylabel("ms")
 axs[0].legend(loc="upper left")
 R.fig(f, "replay")
 
-f, ax = plt.subplots(figsize=(6.5, 3.6))
-for i, n in enumerate(SWEEP):
-    if n == "jitter":
-        continue
-    ax.plot(1000 * sw[n]["p99"], sw[n]["ate"], "o", color=C[0] if sw[n]["meets"] else REF)
-    ax.annotate(n, (1000 * sw[n]["p99"], sw[n]["ate"]), xytext=(4, 3), textcoords="offset points")
-ax.axvline(100, color=C[1], ls="--", lw=1)
-ax.text(101, ax.get_ylim()[1], "budget: 99th percentile 100 ms", va="top", color=C[1])
+f, ax = plt.subplots(figsize=(7, 3.8))
+name_ = {"base": ("base", (-8, -13), "right"), "n1000": ("1000 features", (7, 3), "left"), "n500": ("500 features", (-1, -15), "center"),
+         "win5": ("window 5", (-7, 5), "right"), "win3": ("window 3", (-7, -4), "right"), "rule05": ("keyframe ratio 0.5", (7, 3), "left")}
+for n, (lab, at, ha) in name_.items():
+    q = (1000 * sw[n]["p99"], sw[n]["ate"])
+    ax.plot(*q, "o" if sw[n]["meets"] else "s", color=C[0] if sw[n]["meets"] else REF, ms=7)
+    ax.annotate(lab, q, xytext=at, textcoords="offset points", ha=ha)
+ax.axvspan(0, 100, color=C[0], alpha=0.08, lw=0)
+ax.axvline(100, color=C[1], ls="--", lw=1.4)
+ax.text(102, 5.15, "limit: 100 ms", va="center", color=REF)
+ax.set(xlim=(40, 215), ylim=(1.3, 5.4))
 ax.set_xlabel("99th percentile of time per frame (ms)")
 ax.set_ylabel("ATE (m)")
 R.fig(f, "budget")
@@ -523,10 +530,11 @@ R.fig(f, "budget")
 f, ax = plt.subplots(figsize=(6.5, 3.2))
 for i, s in enumerate(SLOW):
     o = RUNS[f"slow{int(s)}"]
-    ax.plot(o["arrive"], o["finish"] - o["arrive"], ["-", "--", ":"][i], color=C[i], label=f"mapping {s:.0f}x slower")
+    ax.plot(o["arrive"], o["finish"] - o["arrive"], ["-", "--", ":"][i], color=C[i], lw=1.8,
+            label="mapping as measured" if s == 1 else f"mapping {s:.0f} times slower")
 ax.set_xlabel("time a keyframe is offered (s, virtual)")
 ax.set_ylabel("keyframe latency (s)")
-ax.legend()
+ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3)
 R.fig(f, "twothread")
 
 f, ax = plt.subplots(figsize=(5.5, 3.4))
@@ -568,6 +576,6 @@ R["ex_drop_s3"] = int(dre.sum())
 _, _, dre = profile.simulate_queue(arr / 3, svc, 2, "drop_newest")
 R["ex_drop_s3_newest2"] = int(dre.sum())
 log(f"done in {(time.time() - t_start) / 60:.1f} min")
-if (HERE / "diag_spread.json").exists():
+if (R.dir / "diag_spread.json").exists():
     R.add_diagnostic("diag_spread")
 R.write()

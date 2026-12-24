@@ -830,11 +830,11 @@ f, ax = plt.subplots(figsize=(6, 3.2))
 ax.semilogy(np.arange(1, 21), sA[::-1][:20], "o-", color=C[0], ms=4, label="SE(3), KITTI 00, nothing fixed")
 ax.semilogy(np.arange(1, 21), sI[::-1][:20], "s--", color=C[1], ms=4, label="SE(2), intel (500 poses)")
 ax.axhline(1e-8, color="#999999", lw=0.8, ls=":")
-ax.text(20, 2e-8, "1e-8 of the largest", ha="right", fontsize=8, color="#666666")
+ax.text(20, 2e-8, "$10^{-8}$ of the largest", ha="right", color=REF)
 ax.set_xlabel("singular value, counted from the smallest")
-ax.set_ylabel("sigma / sigma_max")
+ax.set_ylabel(r"$\sigma_i\,/\,\sigma_{\max}$")
 ax.set_xticks([1, 3, 6, 10, 15, 20])
-ax.legend(fontsize=8)
+ax.legend()
 R.fig(f, "gauge")
 
 # iSAM2 per step
@@ -854,24 +854,22 @@ axs[1].set_ylabel("variables re-eliminated")
 R.fig(f, "isam2")
 
 # fixed lag
-f, axs = plt.subplots(1, 2, figsize=(11, 3.4))
+f, axs = plt.subplots(1, 2, figsize=(11, 4), layout="constrained")
 err = lambda P_: np.linalg.norm(P_ - XtB[:, :3, 3], axis=1)
-axs[0].plot(err(X0B[:, :3, 3]), color="#999999", lw=0.8, ls=":", label="dead reckoning")
-axs[0].plot(err(fl[100]["online"]), color=C[1], lw=0.9, ls="--", label="fixed lag, 100 frames")
-axs[0].plot(err(fl[1000]["online"]), color=C[2], lw=0.9, ls="-.", label="fixed lag, 1000 frames")
-axs[0].plot(err(ra["online"]), color=C[0], lw=0.9, label="iSAM2 (full smoother)")
-for j in sorted(loop_at):
-    axs[0].axvline(j, color="#dddddd", lw=0.4, zorder=0)
-axs[0].set_xlabel("frame")
+axs[0].plot(err(X0B[:, :3, 3]), color="#bbbbbb", lw=5, label="dead reckoning")
+axs[0].plot(err(ra["online"]), color=C[0], lw=1.6, label="iSAM2, the full smoother")
+axs[0].plot(err(fl[1000]["online"]), color=C[2], lw=1.6, ls="-.", label="fixed lag, 1000 frames")
+axs[0].plot(err(fl[100]["online"]), color=C[1], lw=1.4, ls="--", label="fixed lag, 100 frames")
 axs[0].set_ylabel("online position error (m)")
-axs[0].legend(fontsize=7)
 kc = sorted(cov_at)
-for lab, src, col, ls in (("fixed lag, 100", fl[100]["cov"], C[1], "--"), ("fixed lag, 1000", fl[1000]["cov"], C[2], "-."),
-                          ("iSAM2", ra["cov"], C[0], "-")):
-    axs[1].plot(kc, [sig(src[k]) for k in kc], color=col, ls=ls, lw=1.0, label=lab)
-axs[1].set_xlabel("frame")
-axs[1].set_ylabel("position sigma of the newest pose (m)")
-axs[1].legend(fontsize=7)
+for src, col, ls, lw in ((ra["cov"], C[0], "-", 1.6), (fl[1000]["cov"], C[2], "-.", 1.6), (fl[100]["cov"], C[1], "--", 1.4)):
+    axs[1].plot(kc, [sig(src[k]) for k in kc], color=col, ls=ls, lw=lw)
+axs[1].set_ylabel(r"position $\sigma$ of the newest pose (m)")
+for ax in axs:
+    ax.plot(sorted(loop_at), np.full(len(loop_at), -0.035), "|", color=REF, ms=7, clip_on=False, transform=ax.get_xaxis_transform(),
+            label="loop closures")
+    ax.set_xlabel("frame", labelpad=2); ax.set_ylim(0, None); ax.tick_params(axis="x", pad=9)
+f.legend(*axs[0].get_legend_handles_labels(), loc="outside upper center", ncol=5)
 R.fig(f, "fixedlag")
 
 # interactive data: the factor of intel's information matrix in each order, 12 poses per cell

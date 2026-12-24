@@ -273,10 +273,10 @@ either. In flight the curves sit at least {{< var ch18.a3_gyro_min >}} times (gy
 {{< var ch18.a3_acc_min >}} times (accelerometer) above the `sensor.yaml` model at $\tau$ = 1 s (check A3): an Allan
 deviation of a moving vehicle describes the motion, not the sensor.
 
-![Allan deviation of the V2_01 IMU. Solid and dotted blue: the windows before take-off and after landing (x axis
-bold); dashed orange: the flight. The black lines are the `sensor.yaml` models. Every measured curve lies above the
-white-noise line, so that line is consistent with the data but not measured by it. The grey band is beyond nine
-clusters of the whole sequence.](figures/allan.png){#fig-allan}
+![Allan deviation of the V2_01 IMU on the ground, before take-off and after landing, and in flight. The black lines are the
+`sensor.yaml` models. Every measured curve lies above the
+white-noise line, so that line is consistent with the data but not measured by it. In the grey band the flight gives fewer than nine
+clusters.](figures/allan.png){#fig-allan}
 
 Check A1 tests the implementation where the answer is known: on synthetic white noise at the `sensor.yaml` densities,
 as long as V2_01, every point with at least nine clusters lies within {{< var ch18.a1_worst_sigma >}} standard errors of $N/\sqrt\tau$
@@ -476,15 +476,16 @@ On EuRoC the horizontal part of the gyroscope bias is {{< var ch18.bg_tilt_med_m
 so @eq-drift predicts {{< var ch18.d1_pred_2s_m >}} m after 2 s. The lab integrates each window three times: with both
 biases removed, without the gyroscope correction, and without the accelerometer correction. The differences isolate
 each bias. Leaving the gyroscope bias in adds {{< var ch18.d1_1s_m >}} m after 1 s, {{< var ch18.d1_2s_m >}} m after
-2 s and {{< var ch18.d1_4s_m >}} m after 4 s. The fitted log-log slope is {{< var ch18.d1_slope >}}, and the
+2 s and {{< var ch18.d1_4s_m >}} m after 4 s (@fig-drift). The fitted log-log slope is {{< var ch18.d1_slope >}}, and the
 measured-to-predicted ratio at 2 s is {{< var ch18.d1_ratio >}}, from {{< var ch18.d1_ratio_p10 >}} to
 {{< var ch18.d1_ratio_p90 >}} between the 10th and 90th percentile of windows (check D1). The accelerometer bias of
 {{< var ch18.ba_med >}} m/s² adds {{< var ch18.d2_1s_cm >}} cm after 1 s, with slope {{< var ch18.d2_slope >}} and
 ratio {{< var ch18.d2_ratio >}} (check D2). The vehicle rotates too slowly over 2 s to break the third condition.
 
 ![Position error against integration time, median over {{< var ch18.n_windows >}} windows. Dots: extra error from
-leaving the gyroscope bias in, with @eq-drift as the line. Squares: the same for the accelerometer bias. Triangles:
-error against the ground truth with both biases removed.](figures/drift.png){#fig-drift}
+leaving the gyroscope bias in, with @eq-drift as the line. Squares: the same for the accelerometer bias. Open triangles:
+error against the ground truth with both biases removed. The triangles lie close to the squares: the error that stays after the correction
+is about as large as the effect of the accelerometer bias.](figures/drift.png){#fig-drift}
 
 The cube changes which bias matters at which horizon. From @eq-drift the two terms are equal at
 $t_\times = 3b_a/(g\,b_g)$: a gyroscope bias of 1 mrad/s catches up with an accelerometer bias of 0.05 m/s² after

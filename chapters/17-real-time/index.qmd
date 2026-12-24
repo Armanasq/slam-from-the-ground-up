@@ -211,7 +211,7 @@ words, culling, local bundle adjustment and loop detection.](figures/stages.png)
 
 : Exclusive time per stage of chapter 16's system on KITTI 00, one core. {#tbl-rt-stages}
 
-Two stages set the budget, for different reasons. The largest share of all time is {{< var ch17.top_stage >}},
+Two stages set the budget, for different reasons (@fig-rt-stages). The largest share of all time is {{< var ch17.top_stage >}},
 {{< var ch17.top_stage_pct >}} %, although it runs only on keyframe frames, because there it takes
 {{< var ch17.st_local_ba_kf_ms >}} ms; it is also the largest stage of a keyframe frame, and it is what pushes those
 frames past the period. ORB extraction comes next, {{< var ch17.st_features_pct >}} %, spread over every frame. Loop
@@ -223,8 +223,7 @@ outside the profiler, which also counts the profiler's own entry and exit, was l
 {{< var ch17.p1_outer_med_us >}} µs and never earlier.
 
 ![Time per frame over KITTI 00 frames 0 to 399, keyframe frames marked with circles. The dashed line is one frame
-period. Almost every frame above it made a keyframe, and the cost of a keyframe frame grows over the first 100
-keyframes.](figures/frames.png){#fig-rt-frames width=85%}
+period. Every frame above it made a keyframe, and the cost of a keyframe frame grows over about the first hundred frames.](figures/frames.png){#fig-rt-frames width=85%}
 
 ## A bounded queue, modelled {#sec-rt-queue}
 
@@ -382,7 +381,7 @@ was not separated by a test; the load averages are stored with each run, and the
 thread of the same process. Fed the replays' own send times and
 service times, the model reproduces the threads' dropped frames exactly at speed 1 and differs in one frame of 600 at speed 3 (check D2, at most 1 %), and in both the
 tracked and dropped frames add up to the 600 sent, with the gaps in the tracked frame numbers counting exactly the
-frames the producer dropped (check D1).
+frames the producer dropped (check D1). @fig-rt-replay shows both replays.
 
 ![Latency of each tracked frame (line) and the frames the keep-last queue dropped (ticks at zero), KITTI 00 frames 0
 to 599 replayed at KITTI's rate (left) and three times faster (right).](figures/replay.png){#fig-rt-replay width=95%}
@@ -505,7 +504,7 @@ answer within one period. At twice the mapping time the utilisation was {{< var 
 {{< var ch17.m_slow2_refused >}} keyframes were refused: the three places of the queue absorbed the bursts in which
 keyframes come (@fig-rt-frames). At four times, with mapping busy almost all the time, {{< var ch17.m_slow4_refused >}}
 were refused and the latency stayed under the bound of
-@eq-rt-bound instead of growing without limit. The ATEs in @tbl-rt-twothread differ by less than chapter 16's 1 m
+@eq-rt-bound instead of growing without limit (@fig-rt-twothread). The ATEs in @tbl-rt-twothread differ by less than chapter 16's 1 m
 floor, so one run of 600 frames cannot say whether the refused keyframes cost accuracy. Check T1 recomputes every schedule with
 @eq-rt-lindley, checks that offered keyframes equal made plus refused, and that no latency exceeds the bound.
 
@@ -568,7 +567,7 @@ halving the bundle adjustment window, or a keyframe rule that fires less often (
 : One change at a time against the budget. Times alone on frames 0 to 599; keyframes, ATE and segment error over all
 of KITTI 00, changes against the base configuration. {#tbl-rt-sweep}
 
-One change met the whole budget: 500 features, at {{< var ch17.sw_n500_ms >}} ms on average and
+One change met the whole budget (@fig-rt-budget): 500 features, at {{< var ch17.sw_n500_ms >}} ms on average and
 {{< var ch17.sw_n500_p99 >}} ms at the 99th percentile. 1000 features ({{< var ch17.sw_n1000_ms >}} ms) and the
 keyframe ratio 0.5 ({{< var ch17.sw_rule05_ms >}} ms) also cut the mean below 50 ms but left the 99th percentile
 above the period. For drops alone every change is enough: by @eq-rt-nodrop on the measured times the base configuration loses
@@ -592,7 +591,8 @@ count is missing from the table; `validate.py` now records it (`sw_*_drop`) for 
 passed" is a statement about the budget, not about the queue.
 
 ![Each configuration's 99th-percentile time per frame against its ATE over KITTI 00. A point that met the whole budget
-(mean and 99th percentile) is drawn in blue; only 500 features did. The dashed line is the 99th-percentile limit.](figures/budget.png){#fig-rt-budget width=70%}
+(mean and 99th percentile) is a blue dot; only 500 features did. The squares did not. The blue area is below the limit for the 99th
+percentile.](figures/budget.png){#fig-rt-budget width=70%}
 
 The times in @tbl-rt-sweep are one run each on a shared machine; the load average while they ran is stored with each
 (`sw_*_load` in `results.json`). They can move by tens of percent between runs, so the table shows which changes meet
@@ -623,7 +623,7 @@ size. At {{< var ch17.s1_n >}} poses the dense matrix takes {{< var ch17.s1_mb_d
 {{< var ch17.s1_mb_sparse >}} MB; one dense solve takes {{< var ch17.s1_ms_dense >}} ms and one sparse solve
 {{< var ch17.s1_ms_sparse >}} ms, {{< var ch17.s1_ratio >}} times less. The log-log slopes are
 {{< var ch17.s1_slope_dense >}} for the dense solve, near the 3 of a Cholesky factorisation once it dominates, and
-{{< var ch17.s1_slope_sparse >}} for the sparse one, near the 1 of a chain whose fill stays local.
+{{< var ch17.s1_slope_sparse >}} for the sparse one, near the 1 of a chain whose fill stays local (@fig-rt-sparse).
 
 ![One linear solve of the KITTI 00 pose graph against the number of poses, dense Cholesky (dashed) and sparse
 factorisation (solid), log-log.](figures/sparse.png){#fig-rt-sparse width=60%}

@@ -487,29 +487,24 @@ for j_, m_ in enumerate([1, 5, 20, 200]):
     R[f"ex_ad_m{m_}"] = f"{adx[0, 0]:.4e}"
 
 # ---- figures ----
-f, ax = plt.subplots(1, 2, figsize=(10, 3.8))
+f, ax = plt.subplots(1, 2, figsize=(10, 4.6), layout="constrained")
 for j, (lab, N, K, unit) in enumerate([("gyroscope", YAML["N_g"], YAML["K_g"], "rad/s"), ("accelerometer", YAML["N_a"], YAML["K_a"], "m/s²")]):
     a_ = ax[j]
-    for name, ls in [("start", "-"), ("end", ":")]:
+    for name, col, ls, what in [("flight", C[1], "-", "in flight"), ("start", C[0], "-", "on the ground, before take-off"),
+                                ("end", C[2], "--", "on the ground, after landing")]:
         if name in ad_plot:
             tau, ad, _ = ad_plot[name][j]
-            a_.loglog(tau, ad[:, 0], color=C[0], ls=ls, lw=1.2)
-            a_.loglog(tau, ad[:, 1:], color=C[0], ls=ls, lw=0.6, alpha=0.6)
-            a_.text(tau[-1] * 1.15, ad[-1, 0] * (2.2 if name == "start" else 0.45), f"on the ground\n({name})",
-                    color=C[0], fontsize=8, va="center")
-    tau, ad, _ = ad_plot["flight"][j]
-    a_.loglog(tau, ad, color=C[1], lw=1.0, ls="--")
-    a_.text(tau[-1] * 1.1, ad[-1].max(), "in flight", color=C[1], fontsize=8, va="center")
+            a_.loglog(tau, ad[:, 1:], color=col, ls=ls, lw=0.7, alpha=0.6)
+            a_.loglog(tau, ad[:, 0], color=col, ls=ls, lw=1.8, label=what)
     tt = np.logspace(np.log10(0.005), np.log10(100), 50)
-    a_.loglog(tt, N / np.sqrt(tt), color=REF, lw=1.0, ls="-.")
-    a_.loglog(tt, K * np.sqrt(tt / 3), color=REF, lw=1.0, ls=(0, (1, 2)))
-    a_.text(0.006, N / np.sqrt(0.006) * 0.45, "sensor.yaml\nwhite noise", color=REF, fontsize=8)
-    a_.text(40, K * np.sqrt(40 / 3) * 0.12, "sensor.yaml\nrandom walk", color=REF, fontsize=8, ha="center")
-    a_.axvspan(ad_plot["flight_T"] / 9, 100, color="#e5e5e5", alpha=0.6, lw=0)
+    a_.loglog(tt, N / np.sqrt(tt), color=REF, lw=1.2, ls="-.", label="sensor.yaml, white noise")
+    a_.loglog(tt, K * np.sqrt(tt / 3), color=REF, lw=1.2, ls=(0, (1, 2)), label="sensor.yaml, random walk")
+    a_.axvspan(ad_plot["flight_T"] / 9, 200, color="#e5e5e5", alpha=0.6, lw=0, label="fewer than nine clusters")
     a_.set_xlabel("averaging time τ (s)")
     a_.set_ylabel(f"Allan deviation ({unit})")
-    a_.set_title(f"{lab}, V2_01 (x axis bold)")
+    a_.set_title(f"{lab}, V2_01 (thick: x axis, thin: y and z)")
     a_.set_xlim(0.004, 200)
+f.legend(*ax[0].get_legend_handles_labels(), loc="outside lower center", ncol=3)
 R.fig(f, "allan")
 
 f, ax = plt.subplots(figsize=(6.5, 3.4))
@@ -527,17 +522,17 @@ ax.text(0.02, 0.04, "circles: before take-off\nsquares: after landing\nbars: pre
         transform=ax.transAxes, ha="left", va="bottom", fontsize=8, color=REF)
 R.fig(f, "gyro-bias")
 
-f, ax = plt.subplots(figsize=(6.8, 3.8))
-tt = np.linspace(0.2, 4.2, 50)
-ax.loglog(Hh, out["D1"][0], "o", color=C[0], ms=5)
-ax.loglog(tt, imu.drift_prediction(tt, np.median(bg_tilt), 0)[0], color=C[0], lw=1.2)
-ax.text(4.3, out["D1"][0][-1], "gyro bias left in\n(t³)", color=C[0], fontsize=8, va="center")
-ax.loglog(Hh, out["D2"][0], "s", color=C[1], ms=5)
-ax.loglog(tt, imu.drift_prediction(tt, 0, np.median(ba_n))[1], color=C[1], lw=1.2, ls="--")
-ax.text(4.3, out["D2"][0][-1] * 0.45, "accelerometer bias\nleft in (t²)", color=C[1], fontsize=8, va="center")
-ax.loglog(Hh, np.median(e_base[:, hidx], axis=0), "^", color=REF, ms=5)
-ax.text(4.3, np.median(e_base[:, -1]) * 1.9, "both biases removed\n(error against ground truth)", color=REF, fontsize=8, va="center")
-ax.set_xlim(0.2, 12)
+f, ax = plt.subplots(figsize=(6.8, 4.2))
+tt = np.linspace(0.2, 5, 50)
+ax.loglog(tt, imu.drift_prediction(tt, np.median(bg_tilt), 0)[0], color=C[0], lw=1.4)
+ax.loglog(tt, imu.drift_prediction(tt, 0, np.median(ba_n))[1], color=C[1], lw=1.4, ls="--")
+ax.loglog(Hh, out["D1"][0], "o", color=C[0], ms=7, label="added by the gyroscope bias (line: $t^3$)")
+ax.loglog(Hh, out["D2"][0], "s", color=C[1], ms=6, label="added by the accelerometer bias (line: $t^2$)")
+ax.loglog(Hh, np.median(e_base[:, hidx], axis=0), "^", mfc="none", mec=REF, mew=1.3, ms=13, label="error with both biases removed")
+ax.set_xlim(0.2, 5)
+ax.set_xticks(Hh, [f"{h:g}" for h in Hh])
+ax.set_xticks([], minor=True)
+ax.legend(loc="upper left")
 ax.set_xlabel("integration time t (s)")
 ax.set_ylabel("position error (m)")
 R.fig(f, "drift")
@@ -554,12 +549,14 @@ ax.set_xlabel("time from window start (s)")
 ax.set_ylabel("height z (m)")
 R.fig(f, "gravity-sign")
 
-f, ax = plt.subplots(figsize=(6.5, 3.4))           # static version of the interactive figure, for the PDF
+f, ax = plt.subplots(figsize=(6.5, 3.6))           # static version of the interactive figure, for the PDF
 for bgv, bav, ls in [(np.median(bg_tilt), np.median(ba_n), "-"), (0.01, 0.05, "--"), (0.001, 0.01, ":")]:
     gp, ap = imu.drift_prediction(tt, bgv, bav)
-    ax.loglog(tt, gp + ap, color=C[0], ls=ls, lw=1.2)
-    ax.text(4.3, gp[-1] + ap[-1], f"b_g {1e3 * bgv:.0f} mrad/s, b_a {bav:.2f} m/s²", fontsize=8, va="center")
-ax.set_xlim(0.2, 20)
+    ax.loglog(tt, gp + ap, color=C[0], ls=ls, lw=1.6, label=f"$b_g$ = {1e3 * bgv:.0f} mrad/s, $b_a$ = {bav:.2f} m/s²")
+ax.set_xlim(0.2, 5)
+ax.set_xticks(Hh, [f"{h:g}" for h in Hh])
+ax.set_xticks([], minor=True)
+ax.legend(loc="upper left")
 ax.set_xlabel("integration time t (s)")
 ax.set_ylabel("predicted position error (m)")
 R.fig(f, "drift-static")

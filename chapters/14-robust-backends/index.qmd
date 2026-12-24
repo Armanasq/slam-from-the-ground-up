@@ -117,13 +117,14 @@ keeps them.
 GNC with either kernel and PCM reject the false closure and keep almost every true one. They end
 {{< var ch14.fold_dev_gncgm >}}, {{< var ch14.fold_dev_gnctls >}} and {{< var ch14.fold_dev_pcm >}} m from
 $X^\star$, and the false closure is not the cause: each rejects a few true closures ({{< var ch14.fold_trej_gnctls >}}
-for GNC-TLS), and a graph held together by {{< var ch14.kitti_loops >}} loop closures moves when a few go. Even at
+for GNC-TLS), and a graph held together by {{< var ch14.kitti_loops >}} loop closures moves when a few go. @fig-robust-fold draws the nine answers. Even at
 $X^\star$, {{< var ch14.kitti_chi2_loop_gate >}} % of the true closures exceed $\chi^2_6(0.99)$, as a 99 % gate must
 let a few correct measurements fail, and a rejection rule at that gate throws them away whatever the method. The
 sweep below therefore reports two distances: from $X^\star$, and from the answer the same method gives without false
 closures.
 
-![One false loop closure (red) on KITTI 00, nine back ends from dead reckoning; grey is the ground truth. Least squares
+![One false loop closure (red) on KITTI 00, nine back ends from dead reckoning; dashed when its
+$\chi^2$ at the answer is above the gate; grey is the ground truth. Least squares
 folds the map onto the false closure. Geman-McClure, DCS and switchable constraints do not fold it, but they reject the
 true closures as well and are left with the drift of dead reckoning. The two GNC variants and PCM end within
 {{< var ch14.fold_dev_pcm >}} m of $X^\star$, the share of the few true closures they drop.](figures/fold.png){#fig-robust-fold}
@@ -227,7 +228,7 @@ $4\Phi^2(\Phi - \chi^2)/(\Phi + \chi^2)^3$ as the weight (RainerKuemmerle/g2o, c
 $\chi^2 > \Phi$, so a closure just outside the cap enters $H$ with negative information; the older g2o bundled with
 ORB-SLAM3 uses $s^2$ (`Thirdparty/g2o/g2o/core/robust_kernel_impl.cpp:160`). "DCS" in a results table therefore needs a
 library and a version beside it. `tests/test_robust.py` records the GTSAM case. Check G2 in the lab shows that it does not move GTSAM away from
-slamkit's DCS answer on KITTI 00, where both stop on the weight.
+slamkit's DCS answer on KITTI 00, where both stop on the weight. @fig-robust-kernels compares the kernels of this section.
 
 ![Left and middle: cost $\rho(u)$ and IRLS weight $w(u)$ against the Mahalanobis norm $u$ of a 3-dof block (intel,
 M3500), with Huber and Cauchy at $\sqrt{\chi^2_3(0.95)}$, Geman-McClure with $c = 1$ (the switch-eliminated SC cost)
@@ -338,6 +339,8 @@ GNC at mu = 1: TLS 0.8814, GM 0.4083
 To run a whole back end, `robust.gnc` takes a `graph.PoseGraph`, a start, a mask of the loop-closure blocks and the
 gate, and `robust.pcm` takes the dead-reckoned poses, the odometry covariances and the loop-closure factors. Both
 appear with their real arguments in `exercise.py` and in `solve_method` of `validate.py`.
+
+@fig-robust-gnc shows one run of GNC, with the control parameter and the closures it keeps.
 
 ::: {.content-visible when-format="html"}
 {{< video media/gnc.mp4 >}}
@@ -734,13 +737,16 @@ Plot.plot({
 :::
 
 ::: {.content-visible when-format="pdf"}
-@fig-robust-curves-random and @fig-robust-curves-group show the same results for every method and all three graphs;
+The figures below show the same results for every method and all three graphs;
 the web version of this page lets the reader step through the KITTI 00 trajectories.
 :::
 
-![Random false loop closures: distance from $X^\star$ (top, median of three seeds, log scale, the dotted line at 0.1),
-rejection precision (middle) and recall (bottom) against the share of false closures, for KITTI 00, intel and the
-M3500 subset. Precision is the share of rejected closures that were false, recall the share of false closures that
+@fig-robust-curves-random and @fig-robust-curves-group give the numbers behind the two tables. Read a row from left to right: a method
+that breaks changes colour at the share where it breaks, and a method that is wrong from the start has the same dark colour all along.
+
+![Random false loop closures, median of three seeds, for KITTI 00, intel and the M3500 subset. Top: distance from $X^\star$, in metres
+on KITTI 00 and in the file's units on the other two; blue is within 0.1, and the three oranges start at 0.1, 1 and 10. Middle: rejection precision. Bottom:
+recall. Precision is the share of rejected closures that were false, recall the share of false closures that
 were rejected.](figures/curves_random.png){#fig-robust-curves-random}
 
 ![The same with the false closures in consistent groups of 20.](figures/curves_group.png){#fig-robust-curves-group}
@@ -778,7 +784,7 @@ $X^\star$, where every true closure fits, how many will they reject? Write a num
 and the number of true loop closures it rejects from dead reckoning and from $X^\star$. Geman-McClure, DCS and
 switchable constraints use $\Phi = 1$ except in the two rows that say 10. {#tbl-robust-zero}
 
-Starting at $X^\star$ does not save the kernels with $\Phi = 1$ on KITTI 00. Switchable constraints still reject
+Starting at $X^\star$ does not save the kernels with $\Phi = 1$ on KITTI 00 (@fig-robust-init). Switchable constraints still reject
 {{< var ch14.zo_trej_kitti_sc >}} of {{< var ch14.kitti_loops >}} true closures and DCS
 {{< var ch14.zo_trej_kitti_dcs >}}, because KITTI's true closures have a mean $\chi^2$ of
 {{< var ch14.kitti_chi2_loop >}} at $X^\star$, well above $\Phi$ (@sec-robust-hand), and once they are down-weighted the

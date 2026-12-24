@@ -506,7 +506,7 @@ Its score is {{< var ch15.fail_s >}} ($\eta$ = {{< var ch15.fail_eta >}}). It ra
 the best matches of all queries, below {{< var ch15.fail_tp_above >}} correct ones, so a threshold loose enough to
 accept it accepts most revisits too; that is where precision starts to fall in @fig-place-pr.
 
-![The most confident far false retrieval of the bag of words. Left: query frame {{< var ch15.fail_i >}}. Middle: the
+![The most confident far false retrieval of the bag of words. Top left: query frame {{< var ch15.fail_i >}}. Below it: the
 frame it retrieved. Right: where the two lie on KITTI 00 (ground truth).](figures/failure.png){#fig-place-failure}
 
 Verification stops it. The two images share {{< var ch15.fail_gv_m >}} ratio-test matches, the eight-point RANSAC
@@ -589,8 +589,8 @@ in the image and no longer matches, distant points fix the rotation and leave th
 The bag of words adds the second failure: after five frames the nearest keyframe drops out of the top three.
 
 ![Relocalisation of the 30 frames after an induced loss at frame 1000: position error against distance from the last
-map keyframe; crosses were not relocalised (at least 30 PnP inliers). Dotted: the 0.5 m and 10 m of check
-R1.](figures/reloc.png){#fig-place-reloc}
+map keyframe. The crosses in the upper strip are the frames that got no pose (fewer than 30 PnP inliers). The green area is what check R1 asked
+of 90 % of the frames within 10 m, together with 1° of rotation.](figures/reloc.png){#fig-place-reloc}
 
 A map keyframe that faces the current view from in front, as on a revisit, avoids the first failure. The lab placed
 the loss on a single pass because at a revisit the ground truth's own 1 to 2 m inconsistency would hide errors of the
@@ -632,7 +632,7 @@ $$ {#eq-place-anchor}
 puts all of B into A's frame. The anchor is {{< var ch15.anchor_et >}} m and {{< var ch15.anchor_er >}}° off at B's
 first keyframe, because B's drift up to the shared place is carried back to its start. With every loop in one graph
 and GNC-TLS on the loops (@sec-robust-gnc), the merged trajectory is {{< var ch15.m_ate >}} m RMS from ground truth
-with no alignment, against {{< var ch15.m_ate_init >}} m for the anchored dead reckoning (check M1, 3 m). GNC rejects
+with no alignment, against {{< var ch15.m_ate_init >}} m for the anchored dead reckoning (check M1, 3 m; @fig-place-merge). GNC rejects
 {{< var ch15.m_rej >}} loops, {{< var ch15.m_rej_true >}} of them true. The same graph with every detected loop
 replaced by its ground-truth relative pose reaches {{< var ch15.m_ate_oracle >}} m, so the ICP measurements cost
 nothing measurable here; chapter 14's single-session graph with ground-truth loops at every revisit is

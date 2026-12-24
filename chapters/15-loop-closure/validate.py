@@ -944,14 +944,15 @@ ax[1].set(xlabel="recall", xlim=(0, 1), ylim=(0, 1.02), title="DBoW2's detector,
 ax[1].legend(loc="lower left")
 R.fig(fig, "pr")
 
-fig, ax = plt.subplots(1, 3, figsize=(11, 3.2), gridspec_kw=dict(width_ratios=[1, 1, 0.8]))
-for a_, fr, t in ((ax[0], fi, "query"), (ax[1], fj, "retrieved")):
+fig, ax = plt.subplot_mosaic([["q", "map"], ["r", "map"]], figsize=(10, 4.2), width_ratios=[1.45, 1], layout="constrained")
+for a_, fr, t in ((ax["q"], fi, "query"), (ax["r"], fj, "retrieved")):
     a_.imshow(cv2.imread(str(datasets.kitti_dir() / "image_0" / f"{fr:06d}.png"), 0), cmap="gray")
     a_.set_title(f"{t}: frame {fr}"); a_.axis("off")
-ax[2].plot(T_ALL[:, 0, 3], T_ALL[:, 2, 3], color="#aaaaaa", lw=1)
-ax[2].plot(*p[fi, [0, 2]], "o", color=C[1]); ax[2].annotate(f"{fi}", p[fi, [0, 2]], xytext=(4, 4), textcoords="offset points")
-ax[2].plot(*p[fj, [0, 2]], "s", color=C[0]); ax[2].annotate(f"{fj}", p[fj, [0, 2]], xytext=(4, -10), textcoords="offset points")
-ax[2].set(aspect="equal", xlabel="x (m)", ylabel="z (m)", title=f"{gt_dist(fi, fj):.0f} m apart")
+ax["map"].plot(T_ALL[:, 0, 3], T_ALL[:, 2, 3], color="#aaaaaa", lw=1)
+for fr, t, m_, c_, at in ((fi, "query", "o", C[1], (10, -4)), (fj, "retrieved", "s", C[0], (-2, -16))):
+    ax["map"].plot(*p[fr, [0, 2]], m_, color=c_, ms=8)
+    ax["map"].annotate(f"{t}, {fr}", p[fr, [0, 2]], xytext=at, textcoords="offset points")
+ax["map"].set(aspect="equal", xlabel="x (m)", ylabel="z (m)", title=f"{gt_dist(fi, fj):.0f} m apart")
 R.fig(fig, "failure")
 
 if merged_ok:
@@ -969,13 +970,14 @@ if merged_ok:
     ax[1].legend(loc="best")
     R.fig(fig, "merge")
 
-fig, ax = plt.subplots(figsize=(6, 3.2))
-dd = np.array([r["d"] for r in reloc]); et = np.array([r["et"] for r in reloc])
-ax.semilogy(dd[np.isfinite(et)], np.maximum(et[np.isfinite(et)], 1e-3), "o", color=C[0], label="relocalised")
-ax.plot(dd[~np.isfinite(et)], np.full((~np.isfinite(et)).sum(), 1e-3), "x", color=C[1], label="not relocalised")
-ax.axhline(0.5, color=REF, ls=":", lw=1); ax.axvline(10, color=REF, ls=":", lw=1)
-ax.set(xlabel="distance from the last map keyframe (m)", ylabel="position error (m)")
-ax.legend(loc="upper left")
+fig, (top, ax) = plt.subplots(2, 1, figsize=(6.6, 3.9), sharex=True, height_ratios=[1, 6], layout="constrained")
+dd = np.array([r["d"] for r in reloc]); et = np.array([r["et"] for r in reloc]); bad = ~np.isfinite(et)
+top.plot(dd[bad], 0 * dd[bad], "x", color=C[1], ms=6)          # no pose, so no error to plot: a row of their own
+top.set_yticks([0], ["no pose"]); top.set_ylim(-1, 1); top.grid(False); top.tick_params(length=0); top.spines["bottom"].set_visible(False)
+ax.plot(dd[~bad], et[~bad], "o", color=C[0])
+ax.fill_between([0, 10], 0, 0.5, color=C[2], alpha=0.25, lw=0)
+ax.text(10.3, 0.25, "asked of every frame within 10 m", va="center", color=REF)
+ax.set(xlabel="distance from the last map keyframe (m)", ylabel="position error (m)", ylim=(0, None), xlim=(4, None))
 R.fig(fig, "reloc")
 
 SUB = 15

@@ -489,76 +489,82 @@ kern = [("L2", opt.L2), ("Huber", opt.huber(k3)), ("Cauchy", opt.cauchy(k3)), ("
                                                      lambda x: (x * x <= c3) * 1.0))]
 lab_rho = {"L2": (3.6, 9.3), "Huber": (5.0, 8.6), "Cauchy": (6.05, None), "GM": (6.05, None), "DCS": (6.05, None),
            "TLS": (6.05, None)}
-lab_w = {"L2": (5.0, 1.04), "Huber": (4.6, 0.66), "Cauchy": (3.6, 0.43), "GM": (0.68, 0.5), "DCS": (1.5, 0.5),
-         "TLS": (3.45, 0.85)}
+lab_w = {"L2": (5.5, 1.04), "Huber": (4.6, 0.66), "Cauchy": (3.6, 0.43), "GM": (0.12, 0.3), "DCS": (1.5, 0.5),
+         "TLS": (3.45, 0.93)}
 for nm, K in kern:
     col, ls, _ = STY.get(nm, STY["GNC-TLS"])
-    axs[0].plot(uu, K.rho(uu), color=col, ls=ls, lw=1.4)
-    axs[1].plot(uu, K.weight(uu), color=col, ls=ls, lw=1.4)
+    axs[0].plot(uu, K.rho(uu), color=col, ls=ls, lw=1.6)
+    axs[1].plot(uu, K.weight(uu), color=col, ls=ls, lw=1.6)
     x, y = lab_rho[nm]
-    axs[0].text(x, float(K.rho(6.0)) if y is None else y, nm, fontsize=8, va="center", color=col)
-    axs[1].text(*lab_w[nm], nm, fontsize=8, color=col)
-axs[0].set_ylim(0, 10); axs[0].set_xlim(0, 7)
-axs[0].set_xlabel("u, Mahalanobis norm of the residual"); axs[0].set_ylabel("rho(u)")
-axs[1].set_xlabel("u"); axs[1].set_ylabel("IRLS weight w(u)")
-axs[1].set_title(f"k = c = {k3:.2f}; GM c = 1; DCS Phi = 1", fontsize=9)
-for mu, ls in ((0.1, ":"), (1.0, "--"), (10.0, "-")):
-    axs[2].plot(uu, robust.gnc_weights(uu ** 2, mu, c3, "tls"), color=STY["GNC-TLS"][0], ls=ls, lw=1.4)
-    axs[2].text(*{0.1: (1.25, 0.62), 1.0: (4.1, 0.45), 10.0: (3.65, 0.85)}[mu], f"TLS, mu = {mu:g}", fontsize=8,
-                color=STY["GNC-TLS"][0])
-for mu, ls in ((100.0, ":"), (1.0, "-")):
-    axs[2].plot(uu, robust.gnc_weights(uu ** 2, mu, c3, "gm"), color="#888888", ls=ls, lw=1.0)
-axs[2].text(0.3, 0.12, "GM, mu = 1", fontsize=8, color="#666666")
-axs[2].text(4.2, 1.02, "GM, mu = 100", fontsize=8, color="#666666")
-axs[2].set_xlabel("u"); axs[2].set_ylabel("GNC weight")
-axs[2].set_title(f"GNC weights, c^2 = chi2_3(0.99) = {c3:.1f}", fontsize=9)
+    axs[0].text(x, float(K.rho(6.0)) if y is None else y, nm, fontsize=9, va="center", color=REF)
+    axs[1].text(*lab_w[nm], nm, fontsize=9, color=REF)
+axs[0].set_ylim(0, 10); axs[0].set_xlim(0, 7.2)
+axs[0].set_xlabel("$u$, Mahalanobis norm of the residual"); axs[0].set_ylabel(r"cost $\rho(u)$")
+axs[1].set_xlabel("$u$"); axs[1].set_ylabel("IRLS weight $w(u)$")
+axs[1].set_title(rf"Huber and Cauchy at {k3:.2f}, GM $c = 1$, DCS $\Phi = 1$")
+for loss, col, stages in (("tls", STY["GNC-TLS"][0], ((0.1, ":", (4.75, 0.17)), (1.0, "--", (1.6, 1.04)), (10.0, "-", (3.65, 0.8)))),
+                          ("gm", "#888888", ((100.0, ":", (4.5, 1.02)), (1.0, "-", (0.1, 0.42))))):
+    for mu, ls, at in stages:
+        axs[2].plot(uu, robust.gnc_weights(uu ** 2, mu, c3, loss), color=col, ls=ls, lw=1.6)
+        axs[2].text(*at, rf"{loss.upper()}, $\mu = {mu:g}$", fontsize=9, color=REF)
+axs[2].set_xlabel("$u$"); axs[2].set_ylabel("GNC weight")
+axs[2].set_title(rf"GNC, $c^2 = \chi^2_3(0.99) = {c3:.1f}$")
 for ax in axs[1:]:
-    ax.axvline(np.sqrt(c3), color="#999999", lw=0.8, ls=":")
+    ax.axvline(np.sqrt(c3), color="#999999", lw=0.8, ls=":"); ax.set_ylim(-0.05, 1.12)
+f.tight_layout()
 R.fig(f, "kernels")
 
 # the fold
-f, axs = plt.subplots(3, 3, figsize=(10.5, 10))
+f, axs = plt.subplots(3, 3, figsize=(10, 9.6), sharex=True, sharey=True, layout="constrained")
 gt = dk["Xref"]
 for ax, m in zip(axs.ravel(), METHODS):
     X = fold[m]["X"]
-    ax.plot(gt[:, 0, 3], gt[:, 2, 3], color="#bbbbbb", lw=2.5, label="ground truth")
-    ax.plot(X[:, 0, 3], X[:, 2, 3], color=STY[m][0], lw=1.0, label=m)
+    ax.plot(gt[:, 0, 3], gt[:, 2, 3], color="#bbbbbb", lw=3)
+    ax.plot(X[:, 0, 3], X[:, 2, 3], color=C[0], lw=1.2)
     ax.plot(X[[fi, fj], 0, 3], X[[fi, fj], 2, 3], color="#d62728", lw=2.2, ls="--" if fold[m]["rej"][-1] else "-")
-    ax.set_title(f"{m}: {fold[m]['dev']:.2g} m from X*\n{fold[m]['true_rej']} of {len(dk['loops'])} true closures "
-                 f"above the gate", fontsize=8)
-    ax.set_aspect("equal", "datalim"); ax.tick_params(labelsize=7)
-axs[0, 0].legend(fontsize=7, loc="lower left")
+    d_ = float(f"{fold[m]['dev']:.2g}")
+    ax.set_title(rf"{m}: {d_:g} m from $X^\star$" + f"\n{fold[m]['true_rej']} of {len(dk['loops'])} true closures rejected")
+    ax.set_aspect("equal")
+f.legend(handles=[plt.Line2D([], [], color=c_, lw=w_, ls=l_, label=t_) for c_, w_, l_, t_ in
+                  (("#bbbbbb", 3, "-", "ground truth"), (C[0], 1.2, "-", "answer"), ("#d62728", 2.2, "--", "the false closure, rejected"))],
+         loc="outside lower center", ncol=3)
 for ax in axs[2]:
-    ax.set_xlabel("x (m)", fontsize=8)
+    ax.set_xlabel("x (m)")
 for ax in axs[:, 0]:
-    ax.set_ylabel("z (m)", fontsize=8)
+    ax.set_ylabel("z (m)")
 R.fig(f, "fold")
 
-# the curves, one figure per policy
+# the sweep, one figure per policy: a table of cells for each graph (columns) and each measure (rows)
+def cells(ax, M, text, cmap, norm, dark):
+    ax.imshow(M, cmap=cmap, norm=norm, aspect="auto")
+    for i, row in enumerate(M):
+        for j, x in enumerate(row):
+            ax.text(j, i, text(x), ha="center", va="center", fontsize=7.5, color="white" if dark(x) else REF)
+    ax.set_xticks(range(len(RATIOS)), [f"{100 * r:g}" for r in RATIOS]); ax.set_yticks(range(len(METHODS)), METHODS)
+    ax.grid(False); ax.tick_params(length=0); ax.spines[:].set_visible(False)
+
+
+from matplotlib.colors import BoundaryNorm, ListedColormap, Normalize
+metres = lambda x: "<.001" if x < 1e-3 else f"{x:.3f}"[1:] if x < 0.0995 else f"{x:.2f}"[1:] if x < 0.995 else f"{x:.1f}" if x < 9.95 else f"{x:.0f}"
+unit = lambda x: "" if np.isnan(x) else f"{x:.0f}" if x in (0, 1) else f"{min(x, 0.99):.2f}"[1:]
 summary = {}
 for pol in POLICIES:
-    f, axs = plt.subplots(3, 3, figsize=(12, 9), sharex=True)
+    f, axs = plt.subplots(3, 3, figsize=(12, 9.6), layout="constrained")
     for c_, nm in enumerate(NAMES):
         for m in METHODS:
-            col, ls, mk = STY[m]
             dv = [np.median([get(nm, pol, r, s, "dr", m, "dev") for s in SEEDS]) for r in RATIOS]
             pr = [nanmed([get(nm, pol, r, s, "dr", m, "prec") for s in SEEDS]) for r in RATIOS]
             rc = [nanmed([get(nm, pol, r, s, "dr", m, "rec") for s in SEEDS]) for r in RATIOS]
             summary.setdefault(nm, {}).setdefault(pol, {})[m] = dict(dev=dv, prec=pr, rec=rc)
-            x = 100 * np.array(RATIOS)
-            axs[0, c_].semilogy(x, np.maximum(dv, 1e-6), color=col, ls=ls, marker=mk, ms=4, lw=1.1, label=m)
-            axs[1, c_].plot(x, pr, color=col, ls=ls, marker=mk, ms=4, lw=1.1)
-            axs[2, c_].plot(x, rc, color=col, ls=ls, marker=mk, ms=4, lw=1.1)
-        axs[0, c_].axhline(OK_DEV, color="#999999", lw=0.8, ls=":")
-        axs[0, c_].set_title({"kitti": "KITTI 00", "intel": "intel", "manhattan": "M3500"}[nm])
+        M = {k: np.array([summary[nm][pol][m][k] for m in METHODS], float) for k in ("dev", "prec", "rec")}
+        cells(axs[0, c_], M["dev"], metres, ListedColormap(["#cfe2f8", "#fdeee6", "#f9b694", "#c4500f"]),
+              BoundaryNorm([0, OK_DEV, 1, 10, 1e9], 4), lambda x: x >= 10)
+        for row, k in ((1, "prec"), (2, "rec")):
+            cells(axs[row, c_], M[k], unit, "Blues", Normalize(0, 1.3), lambda x: x > 0.75)
+        axs[0, c_].set_title({"kitti": "KITTI 00", "intel": "intel", "manhattan": "M3500"}[nm], fontsize=12)
         axs[2, c_].set_xlabel("false loop closures (% of all loop closures)")
-        axs[2, c_].set_xscale("log"); axs[2, c_].set_xticks([1, 5, 10, 20, 50, 70]); axs[2, c_].set_xticklabels(["1", "5", "10", "20", "50", "70"])
-    axs[0, 0].set_ylabel("deviation from X* (RMS, m)"); axs[1, 0].set_ylabel("rejection precision")
-    axs[2, 0].set_ylabel("rejection recall")
-    for ax in axs[1:].ravel():
-        ax.set_ylim(-0.03, 1.03)
-    h_, l_ = axs[0, 0].get_legend_handles_labels()
-    f.legend(h_, l_, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=9, fontsize=8, frameon=False)
+    for ax, t in zip(axs[:, 0], (r"distance from $X^\star$", "rejection precision", "rejection recall")):
+        ax.set_ylabel(t, fontsize=12)
     R.fig(f, f"curves_{pol}")
 
 # initialisation

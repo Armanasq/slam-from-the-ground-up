@@ -190,7 +190,7 @@ is $\tfrac12 \sum \lVert L r \rVert^2$. {#tbl-graph-bench}
 is drawn in its x-z plane and parking-garage from above. All four converge from the file's start, and on sphere2500
 and parking-garage a local solve of SE-Sync's objective from the answer reaches SE-Sync's certified optimum (B2).](figures/benchmarks.png){#fig-graph-benchmarks}
 
-A converged gradient says the answer is a stationary point, not that it is the global minimum. SE-Sync settles that:
+@fig-graph-benchmarks shows the four graphs before and after the solve. A converged gradient says the answer is a stationary point, not that it is the global minimum. SE-Sync settles that:
 it solves a convex relaxation, certifies when the relaxation is tight, and published the optimal value of its own
 objective for sphere2500 and parking-garage [@rosen2019sesync, pdf p. 24, Table 1]. Its objective weighs rotations by the chordal
 distance $\lVert R_j - R_i \tilde R_{ij}\rVert_F^2$ with isotropic weights taken from the file, so it is a different
@@ -251,7 +251,7 @@ direction.
 
 On KITTI 00 graph A with nothing held, $J$ has six singular values at or below $10^{-8}\sigma_{\max}$; the sixth
 smallest is {{< var ch13.k1_s6 >}} and the seventh {{< var ch13.k1_s7 >}} of $\sigma_{\max}$, a gap of
-{{< var ch13.k1_gap >}}. The span of the six right singular vectors and the span of the rigid motions meet at a
+{{< var ch13.k1_gap >}} (@fig-graph-gauge). The span of the six right singular vectors and the span of the rigid motions meet at a
 largest principal angle of {{< var ch13.k1_ang >}} rad (K1). On the first 500 poses of intel
 ({{< var ch13.k2_m >}} factors), SE(2) gives three, with a gap of {{< var ch13.k2_gap >}} and an angle of
 {{< var ch13.k2_ang >}} rad (K2).
@@ -530,7 +530,7 @@ closures reach: {{< var ch13.ms_before >}} blocks before, {{< var ch13.ms_after 
 ({{< var ch13.ms_pct >}} %). On manhattan, keeping the last {{< var ch13.mm_nk >}} poses turns {{< var ch13.mm_before >}} blocks into
 {{< var ch13.mm_after >}} ({{< var ch13.mm_pct >}} %). The window already holds most of its own loops, and only the
 few kept poses with a factor into the dropped past are joined. What decides the fill is how many kept poses touch
-the marginalised part, not how many poses are marginalised. Gao describes the same
+the marginalised part, not how many poses are marginalised (@fig-graph-schur). Gao describes the same
 effect for a keyframe window: marginalising an old keyframe couples the landmarks and keyframes it was linked to
 [@gao2021slam, pdf pp. 244 to 245].
 
@@ -663,7 +663,7 @@ at the last frame its pose equals the composed odometry within {{< var ch13.f2_d
 first-order propagation of the odometry noise along the chain, `lie.propagate_cov` from @sec-lie, within
 {{< var ch13.f2_dc >}} relative (F2). The position σ of the last pose is {{< var ch13.f_sig_end_lag100_m >}} m with the
 window against {{< var ch13.f_sig_end_isam_m >}} m for the full smoother, {{< var ch13.f_sig_end_ratio >}} times
-larger. A lag of 1000 frames reaches only the loop closures that span fewer than 1000 frames; on KITTI 00 most of
+larger (@fig-graph-fixedlag). A lag of 1000 frames reaches only the loop closures that span fewer than 1000 frames; on KITTI 00 most of
 them span more, so it ends at {{< var ch13.f_sig_end_lag1000_m >}} m with
 {{< var ch13.f_dropped_lag1000 >}} loop closures dropped.
 
@@ -679,10 +679,10 @@ them span more, so it ends at {{< var ch13.f_sig_end_lag1000_m >}} m with
 newest pose as each estimator reported it on arrival; the last row is the whole trajectory after the last update.
 {#tbl-graph-fixedlag}
 
-![Left: online position error of the newest pose on graph B; grey lines mark loop closures. Right: position σ of the
-newest pose. The 100-frame window cannot use any loop closure and coincides with dead reckoning, its σ growing
-without bound; the full smoother's
-drops whenever a loop closes.](figures/fixedlag.png){#fig-graph-fixedlag}
+![Left: online position error of the newest pose on graph B; the ticks below the axis mark loop closures. Right: position σ of the
+newest pose. The 100-frame window cannot use any loop closure and lies on dead reckoning (the wide grey line). Its σ rises and falls with
+the shape of the route and never drops at a loop; the full smoother's
+drops when a stretch of loops begins.](figures/fixedlag.png){#fig-graph-fixedlag}
 
 The table is one noise draw, seed 0, and on it the full smoother's online estimate is worse than dead reckoning while
 its smoothed trajectory is better. Seed 0 is the exception. Over 20 more seeds of the same graph the mean RMS error is
