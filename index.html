@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Arman Asgharpoor">
-<meta name="dcterms.date" content="2026-12-23">
+<meta name="dcterms.date" content="2026-12-24">
 
 <title>SLAM from the Ground Up</title>
 <style>
@@ -692,9 +692,23 @@ window.Quarto = {
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-8-label">Workshop</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Speed</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/37-gpu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Programming a GPU</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Workshop</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./workshop/index.html" class="sidebar-item-text sidebar-link">
@@ -797,7 +811,7 @@ window.Quarto = {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">23 December 2026</p>
+      <p class="date">24 December 2026</p>
     </div>
   </div>
   
@@ -823,8 +837,8 @@ window.Quarto = {
 </div>
 <div class="cb-facts">
 <ul>
-<li><strong>46</strong> chapters in 8 parts, each with a lab; every lab but chapter 06’s uses recorded data</li>
-<li><strong>644</strong> checks, each with its threshold in the script; those written after a result was seen are marked</li>
+<li><strong>47</strong> chapters in 9 parts, each with a lab; every lab but chapter 06’s uses recorded data</li>
+<li><strong>650</strong> checks, each with its threshold in the script; those written after a result was seen are marked</li>
 <li><strong>45</strong> failures still open, <strong>63</strong> checks retired and replaced, all still on the page</li>
 <li><strong>3724 m</strong> of KITTI 00 driving, the first dataset you load</li>
 </ul>
@@ -851,7 +865,7 @@ window.Quarto = {
 <li>exercises; most ask you to predict a number before you run the code that measures it</li>
 </ul>
 </div>
-<p>Most checks were written before the run they judge. The others are marked. “Post hoc” means the check was added after a result had been seen, usually to record what caused a failure, so its pass is weaker evidence. “Registered after the owner’s ruling” means the check replaced one that could not pass as written: its threshold was fixed after that failure and before its own first run. The course has 644 checks. 45 have failed and are open, 25 failed because of a fact about the outside reference, 63 were retired and replaced, and 1 was withdrawn.</p>
+<p>Most checks were written before the run they judge. The others are marked. “Post hoc” means the check was added after a result had been seen, usually to record what caused a failure, so its pass is weaker evidence. “Registered after the owner’s ruling” means the check replaced one that could not pass as written: its threshold was fixed after that failure and before its own first run. The course has 650 checks. 45 have failed and are open, 25 failed because of a fact about the outside reference, 63 were retired and replaced, and 1 was withdrawn.</p>
 <p>Measured numbers in the text are read from <code>results.json</code> when the book is built. Printed output blocks and worked examples are typed, so if one disagrees with what you run, trust your run and look for the cause. A chapter with a failed check shows a notice at its top naming the check, and <code>LEDGER.md</code> in the repository records each failure.</p>
 </section>
 <section id="data" class="level2 page-columns page-full">
@@ -873,7 +887,7 @@ Table&nbsp;1: The recorded data each lab reads. <code>fetch_data.py</code> is <c
 </thead>
 <tbody>
 <tr class="odd">
-<td>KITTI odometry 00: a car driving 3.7 km, stereo images, Velodyne scans, ground-truth poses <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[84]</a></span></td>
+<td>KITTI odometry 00: a car driving 3.7 km, stereo images, Velodyne scans, ground-truth poses <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[85]</a></span></td>
 <td>00 to 03, 05, 07 to 17, 23 to 28, 30 to 32</td>
 <td>KITTI site, by hand</td>
 </tr>
@@ -932,9 +946,9 @@ Table&nbsp;1: The recorded data each lab reads. <code>fetch_data.py</code> is <c
 <section id="licences" class="level2 page-columns page-full">
 <h2 class="anchored" data-anchor-id="licences">Licences</h2>
 <p>The code is under the MIT licence and the text under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Figures made from a dataset keep that dataset’s terms; <code>LICENSE-docs.md</code> in the repository lists every case.</p>
-<p>The figures drawn from KITTI data (trajectories from its ground-truth poses, and scans drawn on its images) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and Urtasun <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[84]</a></span>, which is published under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 licence. Those figures are shared under the same licence and for non-commercial use only. The EuRoC data <span class="citation" data-cites="burri2016euroc"><a href="references.html#ref-burri2016euroc" role="doc-biblioref">[34]</a></span> is registered as “In Copyright, Non-Commercial Use Permitted” (<a href="https://doi.org/10.3929/ethz-b-000690084">dataset record</a>). Chapter 07 reproduces one of its images and chapter 27 part of another, for non-commercial use only; the other EuRoC figures plot numbers computed from the data. No dataset is redistributed here.</p>
+<p>The figures drawn from KITTI data (trajectories from its ground-truth poses, and scans drawn on its images) are adaptations of the KITTI Vision Benchmark Suite by Geiger, Lenz and Urtasun <span class="citation" data-cites="geiger2012kitti"><a href="references.html#ref-geiger2012kitti" role="doc-biblioref">[85]</a></span>, which is published under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 licence. Those figures are shared under the same licence and for non-commercial use only. The EuRoC data <span class="citation" data-cites="burri2016euroc"><a href="references.html#ref-burri2016euroc" role="doc-biblioref">[34]</a></span> is registered as “In Copyright, Non-Commercial Use Permitted” (<a href="https://doi.org/10.3929/ethz-b-000690084">dataset record</a>). Chapter 07 reproduces one of its images and chapter 27 part of another, for non-commercial use only; the other EuRoC figures plot numbers computed from the data. No dataset is redistributed here.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-geiger2012kitti" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[84] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘Are we ready for autonomous driving? The <span>KITTI</span> vision benchmark suite’</span>, in <em>IEEE conference on computer vision and pattern recognition (CVPR)</em>, 2012, pp. 3354–3361. doi: <a href="https://doi.org/10.1109/CVPR.2012.6248074">10.1109/CVPR.2012.6248074</a>.</div>
+<div class="csl-left-margin">[85] </div><div class="csl-right-inline">A. Geiger, P. Lenz, and R. Urtasun, <span>‘Are we ready for autonomous driving? The <span>KITTI</span> vision benchmark suite’</span>, in <em>IEEE conference on computer vision and pattern recognition (CVPR)</em>, 2012, pp. 3354–3361. doi: <a href="https://doi.org/10.1109/CVPR.2012.6248074">10.1109/CVPR.2012.6248074</a>.</div>
 </div><div id="ref-burri2016euroc" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[34] </div><div class="csl-right-inline">M. Burri <em>et al.</em>, <span>‘The <span>EuRoC</span> micro aerial vehicle datasets’</span>, <em>The International Journal of Robotics Research</em>, vol. 35, no. 10, pp. 1157–1163, 2016, doi: <a href="https://doi.org/10.1177/0278364915620033">10.1177/0278364915620033</a>.</div>
 </div></div></section>

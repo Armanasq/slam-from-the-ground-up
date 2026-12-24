@@ -692,9 +692,23 @@ window.Quarto = {
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-8-label">Workshop</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Speed</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/37-gpu/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Programming a GPU</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Workshop</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../workshop/index.html" class="sidebar-item-text sidebar-link">
@@ -883,7 +897,7 @@ window.Quarto = {
 </tr>
 <tr class="even">
 <td>Metric and alignment</td>
-<td>RMS ATE as in [81], which is Sturm et al. <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[38]</a>, pdf pp.&nbsp;11, 17</span>, where ATE is defined <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[188]</a>, pdf p.&nbsp;7</span>; SE(3) alignment in every configuration except pure monocular, which uses Sim(3); scale error as the distance of the Sim(3) scale from 1 (pdf p.&nbsp;11); all frames, against the processed ground truth (pdf p.&nbsp;12)</td>
+<td>RMS ATE as in [81], which is Sturm et al. <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[38]</a>, pdf pp.&nbsp;11, 17</span>, where ATE is defined <span class="citation" data-cites="sturm2012benchmark"><a href="../../references.html#ref-sturm2012benchmark" role="doc-biblioref">[189]</a>, pdf p.&nbsp;7</span>; SE(3) alignment in every configuration except pure monocular, which uses Sim(3); scale error as the distance of the Sim(3) scale from 1 (pdf p.&nbsp;11); all frames, against the processed ground truth (pdf p.&nbsp;12)</td>
 <td>The maximum time difference for pairing; how lost frames count</td>
 </tr>
 <tr class="odd">
@@ -914,10 +928,10 @@ window.Quarto = {
 </tbody>
 </table>
 <div class="no-row-height column-margin column-container"><div id="ref-sturm2012benchmark" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[188] </div><div class="csl-right-inline">J. Sturm, N. Engelhard, F. Endres, W. Burgard, and D. Cremers, <span>‘A benchmark for the evaluation of <span>RGB-D</span> <span>SLAM</span> systems’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2012, pp. 573–580. doi: <a href="https://doi.org/10.1109/IROS.2012.6385773">10.1109/IROS.2012.6385773</a>.</div>
+<div class="csl-left-margin">[189] </div><div class="csl-right-inline">J. Sturm, N. Engelhard, F. Endres, W. Burgard, and D. Cremers, <span>‘A benchmark for the evaluation of <span>RGB-D</span> <span>SLAM</span> systems’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2012, pp. 573–580. doi: <a href="https://doi.org/10.1109/IROS.2012.6385773">10.1109/IROS.2012.6385773</a>.</div>
 </div><div id="ref-zhang2018tutorial" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[214] </div><div class="csl-right-inline">Z. Zhang and D. Scaramuzza, <span>‘A tutorial on quantitative trajectory evaluation for visual(-inertial) odometry’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2018, pp. 7244–7251. doi: <a href="https://doi.org/10.1109/IROS.2018.8593941">10.1109/IROS.2018.8593941</a>.</div>
-</div></div><p>The alignment is SE(3) for the visual-inertial runs. <a href="../../chapters/02-scoring/index.html">Chapter 02</a> argued that a camera with an IMU observes roll and pitch, so only yaw and translation should be removed. SE(3) removes two more degrees of freedom and can only lower the error; Zhang and Scaramuzza’s tutorial gives the yaw-only alignment for this sensor set <span class="citation" data-cites="zhang2018tutorial"><a href="../../references.html#ref-zhang2018tutorial" role="doc-biblioref">[214]</a>, pdf p.&nbsp;3</span>. The paper’s choice is stated plainly, so the reproduction uses it, and the lab also reports the 4-DoF number to show what the choice is worth.</p>
+<div class="csl-left-margin">[215] </div><div class="csl-right-inline">Z. Zhang and D. Scaramuzza, <span>‘A tutorial on quantitative trajectory evaluation for visual(-inertial) odometry’</span>, in <em>IEEE/RSJ international conference on intelligent robots and systems (IROS)</em>, 2018, pp. 7244–7251. doi: <a href="https://doi.org/10.1109/IROS.2018.8593941">10.1109/IROS.2018.8593941</a>.</div>
+</div></div><p>The alignment is SE(3) for the visual-inertial runs. <a href="../../chapters/02-scoring/index.html">Chapter 02</a> argued that a camera with an IMU observes roll and pitch, so only yaw and translation should be removed. SE(3) removes two more degrees of freedom and can only lower the error; Zhang and Scaramuzza’s tutorial gives the yaw-only alignment for this sensor set <span class="citation" data-cites="zhang2018tutorial"><a href="../../references.html#ref-zhang2018tutorial" role="doc-biblioref">[215]</a>, pdf p.&nbsp;3</span>. The paper’s choice is stated plainly, so the reproduction uses it, and the lab also reports the 4-DoF number to show what the choice is worth.</p>
 <p>The code that produced Table II is not the code one downloads. The arXiv version of the paper is dated 23 April 2021; the repository’s first stable release, V1.0, is dated 22 December 2021, and its changelog lists a new calibration file format, a switch from OpenCV to Eigen matrices that made tracking 16 % faster “w.r.t. times reported in the ORB-SLAM3 paper”, and “several bugs” fixed <span class="citation" data-cites="orbslam3code"><a href="../../references.html#ref-orbslam3code" role="doc-biblioref">[37]</a></span>. A reproduction with V1.0 tests a close relative of the published system.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-orbslam3code" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[37] </div><div class="csl-right-inline">C. Campos, R. Elvira, J. J. Gómez Rodríguez, J. M. M. Montiel, and J. D. Tardós, <span>‘<span>ORB-SLAM3</span> V1.0 source code, commit 4452a3c’</span>. 2021. Available: <a href="https://github.com/UZ-SLAMLab/ORB_SLAM3">https://github.com/UZ-SLAMLab/ORB_SLAM3</a></div>
@@ -933,9 +947,9 @@ window.Quarto = {
 <section id="getting-the-code-to-run" class="level2 page-columns page-full" data-number="35.4">
 <h2 data-number="35.4" class="anchored" data-anchor-id="getting-the-code-to-run"><span class="header-section-number">35.4</span> Getting the code to run</h2>
 <p>The authors’ build did not work on this machine, whose g++ 11 compiles C++17 unless told otherwise, and any compiler with that default fails the same way. The copy of the repository on disk had never been built: its <code>lib/</code> was empty. Run unchanged on a copy, the authors’ <code>build.sh</code> stopped in a Pangolin 0.9.3 header that needs C++14, because ORB-SLAM3’s <code>CMakeLists.txt</code> forces C++11. Compiling as C++17 failed in <code>LoopClosing.cc</code>, which increments a <code>bool</code>. Compiling ORB-SLAM3 as C++14 built, and every run then aborted at the first map with “double free or corruption”.</p>
-<p>A backtrace put the abort in g2o, freeing an edge inside <code>Optimizer::PoseOptimization</code>. The cause was in the build flags: g2o’s own CMake file sets no language standard, so g++ 11 compiled it as C++17, its default, while ORB-SLAM3 was C++14. Eigen leaves the allocation of its aligned objects to the compiler from C++17 on and supplies its own <code>operator new</code> before that <span class="citation" data-cites="eigenalign"><a href="../../references.html#ref-eigenalign" role="doc-biblioref">[62]</a>, sec.&nbsp;1</span>, so an object allocated by one library was freed by the other. On the authors’ Ubuntu 18.04 the compiler’s default was C++14 and the two sides agreed. With every part built as C++14 the runs complete. No source file was changed; the build script with the history of each attempt is in <code>$SLAM_EXTRA/orbslam3_runs/src/build_ch35.sh</code>, and <code>ledger.md</code> keeps the record.</p>
+<p>A backtrace put the abort in g2o, freeing an edge inside <code>Optimizer::PoseOptimization</code>. The cause was in the build flags: g2o’s own CMake file sets no language standard, so g++ 11 compiled it as C++17, its default, while ORB-SLAM3 was C++14. Eigen leaves the allocation of its aligned objects to the compiler from C++17 on and supplies its own <code>operator new</code> before that <span class="citation" data-cites="eigenalign"><a href="../../references.html#ref-eigenalign" role="doc-biblioref">[63]</a>, sec.&nbsp;1</span>, so an object allocated by one library was freed by the other. On the authors’ Ubuntu 18.04 the compiler’s default was C++14 and the two sides agreed. With every part built as C++14 the runs complete. No source file was changed; the build script with the history of each attempt is in <code>$SLAM_EXTRA/orbslam3_runs/src/build_ch35.sh</code>, and <code>ledger.md</code> keeps the record.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-eigenalign" class="csl-entry" role="listitem">
-<div class="csl-left-margin">[62] </div><div class="csl-right-inline">Eigen developers, <span>‘Structures having eigen members, <span>Eigen</span> documentation’</span>. 2026. Available: <a href="https://eigen.tuxfamily.org/dox/group__TopicStructHavingEigenMembers.html">https://eigen.tuxfamily.org/dox/group__TopicStructHavingEigenMembers.html</a></div>
+<div class="csl-left-margin">[63] </div><div class="csl-right-inline">Eigen developers, <span>‘Structures having eigen members, <span>Eigen</span> documentation’</span>. 2026. Available: <a href="https://eigen.tuxfamily.org/dox/group__TopicStructHavingEigenMembers.html">https://eigen.tuxfamily.org/dox/group__TopicStructHavingEigenMembers.html</a></div>
 </div></div><div class="callout callout-style-default callout-warning callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
