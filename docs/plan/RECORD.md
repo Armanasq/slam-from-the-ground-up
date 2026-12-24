@@ -43,6 +43,7 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapter 25's timings (`csm_ms`, `brute_s`, `two_level_s`, `runtime_s`) were measured before the NumPy code of `grid` became faster; every result is unchanged, but these four are now too high. Measure them again on an idle machine
 - Chapter 25's C4 prints a difference from Open3D near 1e-14 m that changes from run to run: Open3D adds in several threads. With one thread it is the same every time
 - `ba.pinhole_blocks`, stereo: when the right pixel is valid but the point is degenerate (NaN projection), the residual is 0 without Jacobians and NaN with them, so cost and step can disagree. The compiled kernel copies this
+- NumPy 1.26's OpenBLAS (0.3.23) does not recognise the i9-13980HX and runs its Prescott code, about 20 instead of 45 to 55 billion operations a second in a matrix product. Every published time with dense NumPy products includes this. `OPENBLAS_CORETYPE=Haswell` corrects it and changes last bits, so it needs a rerun of what it touches; SciPy's own copy (0.3.28) is not affected
 - Chapter 14: three seeds cannot rank the robust methods; PCM gets the exact covariance (`review/14.md`)
 - Chapter 15: the image verifier accepts duplicated matches and points behind the camera (`review/15.md`)
 - Chapter 17: the budget condition that decides the sweep is about four times too strict (`review/17.md`)

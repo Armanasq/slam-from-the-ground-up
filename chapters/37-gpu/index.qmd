@@ -47,6 +47,21 @@ The version that `slamkit` has now moves the whole match: the points go over onc
 the scan to every angle, searches, and sends one pose back. That takes {{< var ch37.job_gpu_ms >}} ms, a factor of
 {{< var ch37.job_gain >}}. The arithmetic on the card is no cleverer than before. What changed is $p$.
 
+Two more jobs were moved the same way, the occupancy map of chapter 28 and the bundle adjustment of chapter 12. In all three the data goes over once and
+the answer comes back once, or nearly:
+
+| whole job | one core, compiled | card | gain |
+|---|---|---|---|
+| scan match (chapter 25) | {{< var ch37.job_cpu_ms >}} ms | {{< var ch37.job_gpu_ms >}} ms | {{< var ch37.job_gain >}} |
+| map from 10 scans, 0.2 m voxels (chapter 28) | {{< var ch37.map_fine_cpu >}} ms | {{< var ch37.map_fine_gpu >}} ms | {{< var ch37.map_fine_gain >}} |
+| the same with 0.8 m voxels | {{< var ch37.map_coarse_cpu >}} ms | {{< var ch37.map_coarse_gpu >}} ms | {{< var ch37.map_coarse_gain >}} |
+| bundle adjustment, 10 iterations, 21 cameras (chapter 12) | {{< var ch37.ba_cpu >}} ms | {{< var ch37.ba_gpu >}} ms | {{< var ch37.ba_gain >}} |
+
+: Whole jobs with the copies included, after one call to warm up. The results on both sides are compared in checks G5 and G6. {#tbl-gpu-jobs}
+
+The coarse map shows @eq-gpu-amdahl from its unpleasant side. Cutting the scans to their range and moving them into the map frame stays on the processor in both versions. With small voxels
+that is a small share of the work. With large ones little else is left, and the card has nothing to speed up.
+
 ::: {.content-visible when-format="html"}
 Move the sliders. Start from the search alone, $p = 0.33$, and try to reach a gain of 5 with $s$ only. Then try it with $p$.
 
@@ -195,6 +210,11 @@ suspicion too. Its distances alone take {{< var ch37.ham_cpu_ms >}} ms, and the 
 compiled loop that did both at once could at best get near that, and the card's lead would shrink from
 {{< var ch37.lib_gain >}} times to about {{< var ch37.lib_gain_least >}}. Both statements are true, and only the second one says what the GPU is worth.
 
+The libraries on the CPU side can be slow without telling you. On this machine the OpenBLAS inside NumPy 1.26 does not recognise the
+processor and falls back to code for one from 2004. A matrix product then runs at {{< var ch37.core_as_is >}} billion operations a second. With `OPENBLAS_CORETYPE=Haswell` set before Python starts it is
+{{< var ch37.core_best >}} billion. The package `threadpoolctl` prints which code is in use. The kernels of @tbl-gpu-jobs keep their lead with either, but a comparison that did not look
+could have credited the card with a factor that belongs to an old library.
+
 Small jobs gain nothing. From {{< var ch37.break_even >}} descriptors in each image the card is ahead at every size tried (@fig-gpu-size, right). Below that the
 copies and the launch cost as much as the whole job does on the processor.
 
@@ -241,6 +261,11 @@ The scan matcher gets this for free. Its table holds `float` values with a commo
 Its scores equal those of the CPU to the last bit, which is why check G5 can ask for the same pose, covariance and score, and not
 for similar ones.
 
+Fixed point needs a bound, and the entries of $J^\top J$ in bundle adjustment differ by many powers of ten. There is a second way. Fix the order instead
+of removing the rounding: cut the list into chunks of 64 terms, let one thread add up one chunk from first to last, then add the chunks in their order. No two
+threads write to the same number, so it does not matter which one finishes first. The sum is rounded, but in the same way every time. It
+will not equal a sum made in another order, so the comparison with the CPU needs a tolerance, while two runs on the card agree in every bit (check G6).
+
 ## What a double costs {#sec-gpu-double}
 
 Gaming cards are built for `float`. This one does {{< var ch37.spec_ratio >}} times fewer operations per second in `double`
@@ -248,9 +273,12 @@ Gaming cards are built for `float`. This one does {{< var ch37.spec_ratio >}} ti
 {{< var ch37.double_many >}} times slower. With a thousand it is {{< var ch37.double_few >}} times slower, probably because so few
 threads leave even the few `double` units partly idle.
 
-This matters for SLAM, whose solvers are written in `double` for good reasons (@sec-ba-schur). Three ways out, in the order to try them:
-keep the few operations that need it in `double`, as the matcher does when it turns the scan; use integers, as above; or leave
-the job on the processor. Switching a solver to `float` because it is faster changes its answers, and then it is a different
+This matters for SLAM, whose solvers are written in `double` for good reasons (@sec-ba-schur). It is tempting to conclude that they belong on the
+processor. Work it out first. With a million threads this card still makes {{< var ch37.card_flops >}} billion `double` operations a second, and one core, in a matrix
+product with the best code, makes {{< var ch37.core_best >}} billion. A small share of a lot is still a lot. Bundle adjustment on the card is
+in `double` from end to end, and it is {{< var ch37.ba_gain >}} times faster than one core (@tbl-gpu-jobs).
+
+So keep `double` where the method needs it, and use integers, as above, where they do the job. Switching a solver to `float` because it is faster changes its answers, and then it is a different
 method that needs its own evidence.
 
 ## The write that nobody reports {#sec-gpu-silent}
@@ -318,6 +346,7 @@ G2 checks a ratio that can be worked out by hand.
 | G3 | the fixed-point sum, {{< var ch37.g3_runs >}} runs | Python's `math.fsum` | one value, @eq-gpu-fixed | pass |
 | G4 | threads that write past the end | by hand, threads 2 and 3 of block 2 | exact | pass |
 | G5 | ten scan matches | the CPU code | every bit | pass |
+| G6 | two maps; bundle adjustment | the CPU code | every bit; costs to $10^{-9}$ | pass |
 
 : Checks of the chapter 37 lab. {#tbl-gpu-checks}
 
@@ -772,14 +801,14 @@ injection library, you have an incomplete installation: the one from the Linux d
 
 ## Where this stops {#sec-gpu-stops}
 
-The assumption that breaks first is that the work divides into equal, independent pieces. Descriptors do. The rays of a lidar scan have
-different lengths, and the factorisation inside bundle adjustment has steps that wait for each other, so there the
-threads run out of work long before the card does. The second is that the card is free. On a robot it is shared with a detector or a planner, and
+The assumption that breaks first is that the work divides into equal, independent pieces. Descriptors do. The Cholesky
+factorisation inside bundle adjustment does not, since each column waits for the ones before it, and `slamkit` leaves it on the processor. With 21 cameras that is a small matrix. Its cost grows with the cube of
+the number of cameras, so with many cameras and few points it becomes the $1 - p$ of @eq-gpu-amdahl, and most of the gain is gone. The second is that the card is free. On a robot it is shared with a detector or a planner, and
 the best time of thirty says nothing about the worst one, which is what a deadline cares about (@sec-rt-budget).
 
 The closest source read for this chapter is NVIDIA's programming guide [@nvidia2026cuda], which explains the machine far beyond what is used here.
-It does not say when to leave the card alone. This chapter measures that on SLAM jobs: one where moving the obvious part could not pay, and
-the same one again where moving all of it did.
+It does not say when to leave the card alone. This chapter measures that on SLAM jobs: one where moving the obvious part could not pay,
+the same one again where moving all of it did, and a map where it depends on the size of a voxel.
 
 ## Exercises
 

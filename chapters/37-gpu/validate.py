@@ -21,6 +21,10 @@ which gave the spread used in G2; no run on the data below had been made with sc
   G5 ten pairs of consecutive KITTI 00 scans (3000, 3015, ..., 3135 and the next one; no scan of this range was used while
      the kernel was written) matched by grid.match, on the CPU and on the card: the same pose, covariance and score, bit
      for bit. The scores are integers on the card and exact sums on the CPU, so there is nothing to round
+  G6 (added on 2026-12-24 with the kernels for maps and bundle adjustment, before its first run here; both had passed the
+     same comparison on other scans and on this BAL problem) maps.build on scans 3000 to 3009 of KITTI 00 with voxels of
+     0.2 and 0.8 m: the same keys and log-odds bit for bit. ba.solve, 10 iterations on BAL 21-11315: every cost within 1e-9
+     of the CPU's, relative, the limit in tests/test_native_ba.py, and the same bits in two runs on the card
 Measured, not checked: times, the number of descriptors from which the card wins, double against float, and how many
 different results the floating-point sum gives.
 Run: python chapters/37-gpu/validate.py [--smoke]
@@ -38,14 +42,15 @@ import time
 from pathlib import Path
 
 os.environ["SLAMKIT_NATIVE"], os.environ["SLAMKIT_CUDA"] = "1", "1"
+os.environ["OPENBLAS_NUM_THREADS"] = os.environ["OMP_NUM_THREADS"] = "1"        # the CPU side is one core throughout
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from _common import C, REF, SMOKE, Results, plt
 import cv2
 import numpy as np
-from slamkit import _native, ba, datasets, features, grid, vo
+from slamkit import _native, ba, datasets, features, grid, maps, vo
 
-assert _native.cuda("features") and _native.cuda("grid") and _native.load("features"), "build the kernels: python setup.py build_ext --inplace"
+assert all(_native.cuda(k) and _native.load(k) for k in ("features", "grid", "maps", "ba")), "build the kernels: python setup.py build_ext --inplace"
 R = Results(__file__)
 
 # the reader's own files, built in a folder of their own
@@ -171,6 +176,13 @@ R["first_s"] = f"{float(first.stdout):.1f}"
 for n, key in ((1000, "few"), (1000000, "many")):
     f, d = (min(g(n, 5000) for _ in range(REPS)) for g in (S.lib.spin_float, S.lib.spin_double))
     R[f"double_{key}"] = f"{d / f:.0f}"
+R["card_flops"] = f"{2e-6 * n * 5000 / d:.0f}"                          # 1e9 double operations a second, two per step of the loop
+# the same for NumPy's matrix product on one core: with the code its OpenBLAS chooses here, and with the code for AVX2
+for key, kind in (("as_is", None), ("best", "Haswell")):
+    env = {k: v for k, v in os.environ.items() if k != "OPENBLAS_CORETYPE"} | ({"OPENBLAS_CORETYPE": kind} if kind else {})
+    t = subprocess.run([sys.executable, "-c", "import timeit, numpy as np; A = np.random.default_rng(0).normal(size=(500, 500))\n"
+                        "print(min(timeit.repeat(lambda: A @ A, number=1, repeat=30)))"], env=env, capture_output=True, text=True, check=True)
+    R[f"core_{key}"] = f"{2e-9 * 500 ** 3 / float(t.stdout):.0f}"
 
 # ---------------- G5: a whole job ----------------
 scans = [(grid.thin(grid.scan_2d(datasets.kitti_velodyne(i))[0], 0.1), grid.thin(grid.scan_2d(datasets.kitti_velodyne(i + 1))[0], 0.25))
@@ -208,8 +220,37 @@ R["job_cpu_ms"], R["job_search_ms"], R["job_gpu_ms"] = f"{cpu_ms:.1f}", f"{searc
 R["job_share"], R["job_ceiling"] = f"{100 * search_ms / cpu_ms:.0f}", f"{cpu_ms / (cpu_ms - search_ms):.1f}"
 R["job_gain"] = f"{cpu_ms / card_ms:.0f}"
 
-# ---------------- G3: a sum that repeats ----------------
 prob, s0 = ba.read_bal(Path(os.environ["SLAM_EXTRA"]) / "bal/problem-21-11315-pre.txt.bz2")
+
+# ---------------- G6: two more whole jobs ----------------
+T = datasets.kitti_poses("00")[3000:3010] @ datasets.kitti_calib("00")["T_cam0_velo"]
+clouds = [datasets.kitti_velodyne(i)[:, :3].astype(float) for i in range(3000, 3010)]
+
+
+def both(f, reps=5):
+    """Results and best times in ms on the card and on the CPU, after one call to warm up."""
+    out = []
+    for _native._cuda in (True, False):
+        out += [f(), best(f, reps)]
+    _native._cuda = True
+    return out
+
+
+ok, says = True, []
+for v, key in ((0.2, "fine"), (0.8, "coarse")):
+    a, ta, b, tb = both(lambda: maps.build(T, clouds, v, 3.0, 50.0))
+    ok &= a.keys.tobytes() == b.keys.tobytes() and a.l.tobytes() == b.l.tobytes()
+    says.append(f"map of {len(a.keys)} voxels {tb:.0f} to {ta:.0f} ms")
+    R[f"map_{key}_n"], R[f"map_{key}_cpu"], R[f"map_{key}_gpu"], R[f"map_{key}_gain"] = len(a.keys), f"{tb:.0f}", f"{ta:.0f}", f"{tb / ta:.1f}"
+(sa, a), ta, (_, b), tb = both(lambda: ba.solve(prob, s0, max_iter=10))
+sc, c = ba.solve(prob, s0, max_iter=10)
+off = max(abs(i / j - 1) for i, j in zip(a["cost"], b["cost"], strict=True))
+ok &= off <= 1e-9 and a == c and all(np.array_equal(i, j) for i, j in zip(sa, sc))
+R["ba_cpu"], R["ba_gpu"], R["ba_gain"], R["ba_off"] = f"{tb:.0f}", f"{ta:.0f}", f"{tb / ta:.1f}", f"{off:.0e}"
+R.check("G6 a map and a bundle adjustment on the card equal the CPU's", ok,
+        f"{'; '.join(says)}, equal: {ok}; bundle adjustment {tb:.0f} to {ta:.0f} ms, costs within {off:.1e}")
+
+# ---------------- G3: a sum that repeats ----------------
 x = np.square(prob.residual(s0)).astype(np.float32).ravel()
 shift = max(0, math.ceil(math.log2(float(x.max()) * len(x))) - 30)      # a power of two, so scaling rounds nothing
 y = np.ldexp(x, -shift).astype(np.float32)
