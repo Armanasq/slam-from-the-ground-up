@@ -5,7 +5,7 @@ Status: proposal, 2026-12-23, waiting for the owner's decision. If accepted, it 
 
 ## Summary
 
-slamkit should answer one question that the tools we looked at leave to the reader: **is SLAM system A really better
+slamkit should answer one question that evo and the other common scoring tools leave to the reader: **is SLAM system A really better
 than system B on this data, or can the data not tell?**
 
 The first feature is one command, `slamkit compare`. It reads trajectory files, checks the reference, and answers "A is
@@ -118,6 +118,25 @@ One-sentence difference: these works study the problem or improve one reference,
 your files in one command. The search was short, and a tool we missed may exist. It has to be repeated before any claim
 of novelty.
 
+### Second search, 2026-12-24: the test itself is not new
+
+We looked again, this time in source code. Nothing we found does the whole job, but each statistical part exists:
+
+| Where | What it already does | What it lacks |
+|---|---|---|
+| [kornia-slam, `verdict.py`](https://github.com/kornia/kornia-slam/blob/main/scripts/eval/verdict.py) | Medians of repeated runs per sequence, judged "better", "worse" or "inside band", where the band is the measured spread between runs. A failed run fails the comparison | Works on that project's own score files; no test across sequences, no detectable size, no check of the reference |
+| [Desc++](https://arxiv.org/abs/2607.11099), Sec. IV-D4 | Five runs, Welch's test per sequence, Wilcoxon's paired test across sequences | A paper, not a tool |
+| [OpenSLAM, `statistical_analysis.py`](https://github.com/Armanasq/OpenSLAM/blob/main/core/statistical_analysis.py), our own | Wilcoxon, paired t, Friedman, bootstrap interval, statistics over runs | No verdict, no detectable size, no check of the reference. The first version of this plan forgot it |
+| [autorank](https://github.com/sherbold/autorank) | Ranks methods from any table of scores, with "inconclusive" in its Bayesian mode | Knows nothing of trajectories; needs at least 5 rows |
+
+So question 1 above can be answered today with a table of errors and autorank, or with a permutation test of a few lines.
+A tool whose only merit is that test should not be built. We found no tool that answers question 2, checks the
+reference against another sensor, or states the smallest difference a set of trajectory errors could show. The search
+for these was in web pages and code only, and none of the tools was run, so this is weak evidence of absence.
+
+Consequence: the reference check (step 3) is the reason to build anything, so it moves before the difference test
+(step 2). Step 1 has not been decided by this: no single tool already does the job, and the 30 tables are not read.
+
 ## Goals
 
 1. A user with trajectory files gets a verdict in one command, without ROS and without writing code
@@ -204,8 +223,8 @@ Question: how often does a published "A is better than B" fail this test?
 |---|---|---|---|
 | 0 | Somebody else reviews this plan and the rule for choosing papers | Their objections are answered in writing | No reviewer: no claim about need or novelty is made |
 | 1 | Read the 30 tables. Search again for existing tools | The count is published with the list | Fewer than 7 unsupported, or a tool that already does this |
-| 2 | Smallest version: pairing, runs, difference test, verdict. Smoke test first | It gives chapter 35's stored medians, and "cannot tell" for identical sets | A failed smoke test, until a test finds the cause |
 | 3 | Reference check and sensitivity | It finds the known faults: 11 ms on V1_01, 0.215 s on V2_01, camera against lidar poses on KITTI | It names a fault on more than 5 % of untouched data |
+| 2, after 3 | Smallest version: pairing, runs, difference test, verdict. Smoke test first | It gives chapter 35's stored medians, and "cannot tell" for identical sets | A failed smoke test, until a test finds the cause |
 | 4 | Test on data never used before | At most 5 % false verdicts when a system meets itself, on systems other than ORB-SLAM3 | More than that |
 | 5 | Outside use: 20 comparisons from at least five people | At least 2 verdicts that changed what the person would have said | Fewer than 2 |
 
@@ -225,7 +244,7 @@ that it generalises.
 
 - The experiment on naming wrong assumptions. At most 7 past faults fit its budget and it needs 30
 - `assume` and `examine` as a library feature. `examine` stays teaching material for chapter 34
-- Phases 4 to 8 of the slamkit 2 design, until step 1 is decided
+- Phases 4 to 7 of the slamkit 2 design, until step 1 is decided
 
 ## Weak points
 
