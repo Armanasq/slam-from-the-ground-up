@@ -104,6 +104,9 @@ class BA:
         return r * w[:, None], Jc * w[:, None, None], Jp * w[:, None, None]
 
     def residual(self, s):
+        kernels = _native.load("ba")
+        if kernels is not None and self.K is None:
+            return kernels.bal_residual(s.T, s.X, s.c, self.z, self.s, self.ci, self.pj)
         if self.K is None:
             r = bal_blocks(s.T[self.ci], s.X[self.pj], s.c[self.ci], self.z, jac=False)
         else:
@@ -182,7 +185,7 @@ def schur_solve(U, V, W, ci, pj, gc, gp, free):
     the reduced matrix is not positive definite."""
     kernels = _native.load("ba")
     if kernels is not None:                                                    # the lines below, compiled
-        Vi = np.linalg.inv(V)
+        Vi = kernels.inverse(V)
         S, rhs = kernels.schur(U, Vi, W, ci, pj, gc, gp)
         dc = _solve_cameras(S, rhs, free)
         return dc, kernels.back_substitute(Vi, W, ci, pj, gp, dc)
@@ -213,6 +216,108 @@ def free_mask(n_cams, cdim, fixed=()):
 
 # ---------------------------------------------------------------- the solver
 
+class _Linear:
+    """What solve needs of a problem at its current state s, whose cost is F: linearise builds the normal equations and
+    step solves them for one damping mu and tries the step. The arithmetic is that of the functions above."""
+
+    def __init__(self, prob, s, kernel, free, scaling):
+        self.prob, self.s, self.kernel, self.free, self.scaling = prob, s, kernel, free, scaling
+        self.F = cost(prob, s, kernel)
+
+    def linearise(self):
+        """Returns the largest entry of the gradient, and of the diagonal of H."""
+        kernels = _native.load("ba")
+        p, s = self.prob, self.s
+        if kernels is not None and type(p) is BA and p.K is None:             # normal_blocks in one loop
+            w = 1.0 if self.kernel is L2 else np.sqrt(self.kernel.weight(np.linalg.norm(p.residual(s), axis=1)))
+            self.H = kernels.bal_normal(s.T, s.X, s.c, p.z, w / p.s, p.ci, p.pj)
+        else:
+            self.H = normal_blocks(p, s, self.kernel, len(s.T), len(s.X))
+        U, V, _, gc, gp = self.H
+        self.g = np.r_[gc.ravel()[self.free], gp.ravel()]
+        hU, hV = np.einsum("cii->ci", U), np.einsum("pii->pi", V)
+        self.dU, self.dV = (hU, hV) if self.scaling == "marquardt" else (np.ones_like(hU), np.ones_like(hV))
+        self.d = np.r_[self.dU.ravel()[self.free], self.dV.ravel()]
+        return np.abs(self.g).max(), np.r_[hU.ravel()[self.free], hV.ravel()].max()
+
+    def solve(self, mu):
+        """dc, dp of (H + mu D) dx = -g."""
+        U, V, W, gc, gp = self.H
+        if mu:
+            U, V = U.copy(), V.copy()
+            for B, D in ((U, self.dU), (V, self.dV)):
+                i = np.arange(B.shape[1])
+                B[:, i, i] += mu * D
+        return schur_solve(U, V, W, self.prob.ci, self.prob.pj, gc, gp, self.free)
+
+    def step(self, mu):
+        """Returns the cost after the step, the decrease the model predicts, L(0) - L(dx) (eq-gain), and |dx|."""
+        dc, dp = self.solve(mu)
+        self.last, self.s_new = (dc, dp), self.prob.retract(self.s, dc, dp)
+        self.F_new = cost(self.prob, self.s_new, self.kernel)
+        dx = np.r_[dc[self.free], dp]
+        return self.F_new, 0.5 * dx @ (mu * self.d * dx - self.g), np.linalg.norm(dx)
+
+    def accept(self):
+        """Moves to the state of the last step."""
+        self.s, self.F = self.s_new, self.F_new
+
+    def arrived(self, g_tol, dx_tol):
+        def undamped(mu):
+            dc, dp = self.solve(mu)
+            return np.r_[dc[self.free], dp]
+        return at_minimum(self.g, self.d, self.F, undamped, g_tol, dx_tol)
+
+
+class _LinearCuda:
+    """_Linear on the GPU, for a BAL problem with the L2 kernel. The points, the observations and the normal equations stay
+    there; only the cameras and their reduced system come here."""
+
+    def __init__(self, cuda, prob, s, free, scaling):
+        self.prob, self.free, self.cams, self.scaled = prob, free, State(s.T, np.zeros((0, 3)), s.c), scaling == "marquardt"
+        self.card = cuda.Bal(s.T, s.X, s.c, prob.z, prob.s, prob.ci, prob.pj)
+        self.F = self.card.cost()
+
+    def linearise(self):
+        U, gc, g_max, h_max = self.card.linearise()
+        self.gc, hU = gc.ravel(), np.einsum("cii->ci", U).ravel()
+        self.dU = hU if self.scaled else np.ones_like(hU)
+        return np.r_[np.abs(self.gc[self.free]), g_max].max(), np.r_[hU[self.free], h_max].max()
+
+    def step(self, mu):
+        S, rhs = self.card.reduce(mu, self.scaled)
+        self.dc = _solve_cameras(S, rhs, self.free)
+        self.cams_new = self.prob.retract(self.cams, self.dc, np.zeros(0))
+        self.F_new, model, sq = self.card.step(self.dc, self.cams_new.T, self.cams_new.c, mu, self.scaled)
+        dc = self.dc[self.free]
+        model += dc @ (mu * self.dU[self.free] * dc - self.gc[self.free])
+        return self.F_new, 0.5 * model, np.sqrt(dc @ dc + sq)
+
+    def accept(self):
+        self.card.accept()
+        self.cams, self.F = self.cams_new, self.F_new
+
+    @property
+    def s(self):
+        return self.cams._replace(X=self.card.points()[0])
+
+    def arrived(self, g_tol, dx_tol):
+        _, gp, hV, _ = self.card.points()
+
+        def undamped(mu):
+            self.step(mu)
+            return np.r_[self.dc[self.free], self.card.points()[3].ravel()]
+        dV = hV if self.scaled else np.ones_like(hV)
+        return at_minimum(np.r_[self.gc[self.free], gp.ravel()], np.r_[self.dU[self.free], dV.ravel()], self.F, undamped,
+                          g_tol, dx_tol)
+
+
+# Observations from which the GPU is the faster one. On simulated problems the two are equal at 1000 to 2000; with many
+# cameras the gain stays small above that too, because the Cholesky factorisation stays on the CPU. The first call of a
+# process also starts CUDA, 0.15 to 0.25 s, so a single short solve of a problem like BAL 21-11315 does not gain.
+_CUDA_MIN = 3000
+
+
 def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, update="nielsen", scaling="marquardt",
           g_tol=1e-10, dx_tol=1e-10, keep_steps=False):
     """Levenberg-Marquardt (or Gauss-Newton, method='gn') with the points eliminated by the Schur complement.
@@ -220,78 +325,64 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
     (marquardt) or tau max diag(H), gain ratio eq-gain, Nielsen's update, the same stopping tests. Only the linear
     solve differs. fixed: see free_mask. Returns the state and a history like opt.solve's; with keep_steps the
     accepted steps (dc, dp, D, mu) are kept, for the gauge identity of eq-ba-gauge-step."""
-    C, P, c = len(s.T), len(s.X), prob.cdim
-    free = free_mask(C, c, fixed)
-    r = prob.residual(s)
-    F = float(np.sum(kernel.rho(np.linalg.norm(r, axis=1))))
-    hist = dict(cost=[F], mu=[], accepted=0, factorisations=0, converged=False, singular=False,
+    free, cuda = free_mask(len(s.T), prob.cdim, fixed), _native.cuda("ba")
+    if cuda and type(prob) is BA and prob.K is None and kernel is L2 and not keep_steps and len(prob.ci) >= _CUDA_MIN:
+        at = _LinearCuda(cuda, prob, s, free, scaling)
+    else:
+        at = _Linear(prob, s, kernel, free, scaling)
+    hist = dict(cost=[at.F], mu=[], accepted=0, factorisations=0, converged=False, singular=False,
                 steps=[] if keep_steps else None)
-    mu, nu, dx = None, 2.0, np.full(1, np.inf)        # dx is read after a failed first factorisation
+    mu, nu, size = None, 2.0, np.inf                  # size, |dx|, is read after a failed first factorisation
     for _ in range(max_iter):
-        U, V, W, gc, gp = normal_blocks(prob, s, kernel, C, P)
-        g = np.r_[gc.ravel()[free], gp.ravel()]
-        if np.abs(g).max() <= g_tol:
+        g_max, h_max = at.linearise()
+        if g_max <= g_tol:
             hist["converged"] = True
             break
-        hU, hV = np.einsum("cii->ci", U), np.einsum("pii->pi", V)
-        dU, dV = (hU, hV) if scaling == "marquardt" else (np.ones_like(hU), np.ones_like(hV))
-        d = np.r_[dU.ravel()[free], dV.ravel()]
         if method == "gn":
             try:
-                dc, dp = schur_solve(U, V, W, prob.ci, prob.pj, gc, gp, free)
+                F, _, size = at.step(0.0)
             except np.linalg.LinAlgError:
                 hist["singular"] = True
                 break
+            at.accept()
             hist["factorisations"] += 1
-            s = prob.retract(s, dc, dp)
-            F = cost(prob, s, kernel)
             hist["cost"].append(F)
             hist["accepted"] += 1
             if keep_steps:
-                hist["steps"].append((dc, dp, None, 0.0))
-            if not np.isfinite(F) or np.linalg.norm(np.r_[dc, dp]) <= dx_tol:
+                hist["steps"].append((*at.last, None, 0.0))
+            if not np.isfinite(F) or size <= dx_tol:
                 hist["converged"] = bool(np.isfinite(F))
                 break
             continue
         if mu is None:
-            mu = tau if scaling == "marquardt" else tau * np.r_[hU.ravel()[free], hV.ravel()].max()   # eq-mu0
+            mu = tau if scaling == "marquardt" else tau * h_max                                       # eq-mu0
             mu_min = 1e-20 * mu
         while True:
-            Ud = U + mu * dU[:, :, None] * np.eye(c)
-            Vd = V + mu * dV[:, :, None] * np.eye(3)
             try:
-                dc, dp = schur_solve(Ud, Vd, W, prob.ci, prob.pj, gc, gp, free)
+                F_new, pred, size = at.step(mu)
             except np.linalg.LinAlgError:
                 hist["singular"] = True
                 rho = -1.0
                 break
             hist["factorisations"] += 1
-            dx = np.r_[dc[free], dp]
-            s_new = prob.retract(s, dc, dp)
-            F_new = cost(prob, s_new, kernel)
-            pred = 0.5 * dx @ (mu * d * dx - g)                                 # L(0) - L(dx), eq-gain
-            rho = (F - F_new) / pred if np.isfinite(F_new) else -1.0
+            rho = (at.F - F_new) / pred if np.isfinite(F_new) else -1.0
             if rho > 0:
-                s, F = s_new, F_new
+                at.accept()
                 if keep_steps:
-                    hist["steps"].append((dc, dp, np.r_[dU.ravel(), dV.ravel()], mu))
+                    hist["steps"].append((*at.last, np.r_[at.dU.ravel(), at.dV.ravel()], mu))
                 mu = max(mu * max(1 / 3, 1 - (2 * rho - 1) ** 3) if update == "nielsen" else mu / 10, mu_min)
                 nu = 2.0
                 hist["accepted"] += 1
                 break
             mu, nu = (mu * nu, 2 * nu) if update == "nielsen" else (mu * 10, nu)
-            if mu > 1e30 or np.linalg.norm(dx) <= dx_tol:
+            if mu > 1e30 or size <= dx_tol:
                 break
-        hist["cost"].append(F)
+        hist["cost"].append(at.F)
         hist["mu"].append(mu)
-        if hist["singular"] or rho <= 0 or np.linalg.norm(dx) <= dx_tol:
-            def undamped(m):
-                dc, dp = schur_solve(U + m * dU[:, :, None] * np.eye(c), V + m * dV[:, :, None] * np.eye(3), W, prob.ci,
-                                     prob.pj, gc, gp, free)
-                return np.r_[dc[free], dp]
-            hist["converged"] = not hist["singular"] and at_minimum(g, d, F, undamped, g_tol, dx_tol)
+        if hist["singular"] or rho <= 0 or size <= dx_tol:
+            hist["converged"] = not hist["singular"] and at.arrived(g_tol, dx_tol)
             break
-    return s, hist
+    return at.s, hist
 
 
 class FullProblem:

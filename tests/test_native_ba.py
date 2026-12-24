@@ -193,6 +193,53 @@ def test_schur_and_step_equal_numpy_and_the_full_solve(c, d):
     assert_same_step(a, (x,), U, V)
 
 
+def bal_problem(m=300, seed=0):
+    """Random BAL cameras, each point in front of all of them, with pairs that repeat and a point nobody saw."""
+    rng = np.random.default_rng(seed)
+    T = lie.exp_se3(np.c_[rng.normal(0, 1, (5, 3)), rng.normal(0, 0.1, (5, 3))])
+    X, c = np.c_[rng.normal(0, 4, (40, 2)), rng.uniform(-30, -9, 40)], np.c_[rng.uniform(300, 3000, 5), rng.normal(0, 0.1, (5, 2))]
+    ci, pj = rng.integers(0, 5, m), rng.integers(0, 39, m)
+    return ba.BA(ci, pj, rng.normal(0, 300, (m, 2)), rng.uniform(0.5, 2, m)), ba.State(T, X, c)
+
+
+@pytest.mark.parametrize("rho", [opt.L2, opt.huber(50.0)], ids=lambda k: k.name)
+def test_bal_in_one_loop_equals_the_steps_of_numpy(rho):
+    p, s = bal_problem()
+    a, b = both(lambda: p.residual(s))
+    assert (np.abs(a - b) <= 1e-12 * (1 + np.abs(p.z)) / p.s[:, None]).all()
+    (H, g_max, h_max), (H0, g0, h0) = both(lambda: (lambda at: (at.H, *at.linearise()))(linear(p, s, rho)))
+    dU, dV = np.sqrt(np.einsum("nii->ni", H0[0])), np.sqrt(np.einsum("nii->ni", H0[1]))
+    size = np.linalg.norm(b)
+    for x, y, scale in zip(H, H0, (dU[:, :, None] * dU[:, None], dV[:, :, None] * dV[:, None],
+                                   dU[p.ci][:, :, None] * dV[p.pj][:, None], dU * size, dV * size)):
+        assert x.shape == y.shape and (np.abs(x - y) <= 1e-12 * scale).all()
+    assert abs(g_max / g0 - 1) <= 1e-9 and abs(h_max / h0 - 1) <= 1e-12
+
+
+def linear(p, s, rho):
+    at = ba._Linear(p, s, rho, ba.free_mask(len(s.T), 9), "marquardt")
+    at.linearise()
+    return at
+
+
+def test_inverse_of_a_block_equals_the_exact_one():
+    """On integer matrices, whose inverse is known in fractions, and to the accuracy the condition number allows."""
+    rng = np.random.default_rng(0)
+    A = rng.integers(-9, 10, (50, 4, 3))
+    V = np.swapaxes(A, 1, 2) @ A
+    for v, got in zip(V, kernel.inverse(V.astype(float))):
+        a, b, c, d, e, f = (Fraction(int(v[i])) for i in ((0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)))
+        adj = [[d * f - e * e, c * e - b * f, b * e - c * d], [c * e - b * f, a * f - c * c, b * c - a * e],
+               [b * e - c * d, b * c - a * e, a * d - b * b]]
+        exact = np.array([[float(x / (a * adj[0][0] + b * adj[0][1] + c * adj[0][2])) for x in row] for row in adj])
+        assert np.abs(got - exact).max() <= 1e-15 * np.linalg.cond(v) * np.abs(exact).max()
+        assert np.array_equal(got, got.T)
+    for bad in (np.zeros((1, 3, 3)), np.ones((1, 3, 3)), np.full((1, 3, 3), np.nan), -np.eye(3)[None]):
+        with pytest.raises(np.linalg.LinAlgError):
+            kernel.inverse(np.r_[V[:2], bad])
+    assert kernel.inverse(np.zeros((0, 3, 3))).shape == (0, 3, 3)
+
+
 def test_step_equals_the_exact_rational_solution():
     """Two cameras, two points, small integer Jacobians: H + 40 I and g are integers, formed and solved without
     rounding by Gaussian elimination on fractions. No slamkit code takes part in the reference."""
@@ -283,7 +330,10 @@ def test_wrong_shapes_and_indices_are_refused():
     p, C, P = random_problem()
     r, Jc, Jp = p.out
     U, V, W, gc, gp = ba.normal_blocks(p, None, opt.L2, C, P)
+    b, st = bal_problem()
+    bal = dict(T=st.T, X=st.X, c=st.c, z=b.z, ci=b.ci, pj=b.pj)
     good = {
+        "bal_residual": dict(**bal, s=b.s), "bal_normal": dict(**bal, w=b.s), "inverse": dict(V=np.tile(np.eye(3), (4, 1, 1))),
         "normal_blocks": dict(r=r, Jc=Jc, Jp=Jp, sw=np.ones(len(r)), ci=p.ci, pj=p.pj, C=C, P=P),
         "schur": dict(U=U, Vi=V, W=W, ci=p.ci, pj=p.pj, gc=gc, gp=gp),
         "back_substitute": dict(Vi=V, W=W, ci=p.ci, pj=p.pj, gp=gp, dc=gc.ravel())}
@@ -296,10 +346,12 @@ def test_wrong_shapes_and_indices_are_refused():
             elif key in ("ci", "pj"):
                 bad = [x[:-1], x[:, None], np.r_[x[:-1], -1], np.r_[x[:-1], 10 ** 6]]
             else:
-                bad = [x[:-1], x[..., None], x.ravel()[:0]]
+                bad = [x[..., None], x.ravel()[:0]]
+                bad += [x[:-1]] if name != "inverse" and key != "X" else []       # X gives P
                 bad += [x[..., :-1]] if key != "Jc" else []                   # five camera parameters are allowed
             for b in bad:
                 with pytest.raises(ValueError):
                     f(**{**args, key: b})
-        with pytest.raises(TypeError):
-            f(**{**args, "ci": p.ci + 0.5})
+        if "ci" in args:
+            with pytest.raises(TypeError):
+                f(**{**args, "ci": args["ci"] + 0.5})

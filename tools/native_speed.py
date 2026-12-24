@@ -12,7 +12,7 @@ import timeit
 
 import numpy as np
 
-from slamkit import _native, ba, datasets, features, lio, vio
+from slamkit import _native, ba, datasets, features, lie, lio, vio
 
 
 def race(f, n=7):
@@ -79,7 +79,7 @@ def run_features_cuda():
 
 
 def _gtsam_normal_equations(p, s):
-    """H and g of a BAL problem from GTSAM's own factor, in the coordinates of slamkit.ba (cameras first).
+    """H, g and the cost of a BAL problem from GTSAM's own factor, in the coordinates of slamkit.ba (cameras first).
     GTSAM's camera looks along +z, so its pose is the inverse of F T_CW with F = diag(1, -1, -1, 1), and the measured y
     changes sign. A step d = (rho, theta) of T_CW moves that inverse by -Ad(F T_CW) d, rotation first in GTSAM."""
     import gtsam
@@ -100,7 +100,7 @@ def _gtsam_normal_equations(p, s):
     for i, j, z in zip(p.ci, p.pj, p.z):
         g.add(gtsam.GeneralSFMFactorCal3Bundler(np.array([z[0], -z[1]]), unit, int(i), C + int(j)))
     H, b = g.linearize(v).hessian(order)
-    return A.T @ H @ A, -A.T @ b
+    return A.T @ H @ A, -A.T @ b, g.error(v)
 
 
 def _damped_step(p, s, mu=1e-3):
@@ -128,37 +128,58 @@ def _jacobians_apart(got, ref, X):
     return max(float(x.max(initial=0.0)) for x in parts)
 
 
-def run_ba(name="problem-21-11315", n_small=300):
-    from scipy.sparse.linalg import spsolve
-    p, s = ba.read_bal(os.path.join(os.environ["SLAM_EXTRA"], f"bal/{name}-pre.txt.bz2"))
+def _damped_step_cuda(p, s, mu=1e-3):
+    """_damped_step on the GPU. The blocks, which the caller builds its own answer from, are the CPU's."""
+    _, H, free = _damped_step(p, s, mu)
+    at = ba._LinearCuda(_native.load("ba_cuda"), p, s, free, "marquardt")
+    at.linearise()
+    at.step(mu)
+    return np.r_[at.dc, at.card.points()[3].ravel()], H, free
+
+
+def _bal(name):
+    return ba.read_bal(os.path.join(os.environ["SLAM_EXTRA"], f"bal/{name}-pre.txt.bz2"))
+
+
+def _known_steps(label, name, p, s, step, n_small=300):
+    """Whether step(p, s), the first damped step, is that of two other solvers. Bars set before the first run."""
     diag = lambda U, V: np.r_[np.einsum("nii->ni", U).ravel(), np.einsum("nii->ni", V).ravel()]
 
-    # Known answer on a small part of the data, bars set before the first run: the step from GTSAM's normal equations,
-    # solved dense, to 1e-8. GTSAM gives an observation behind its camera zero error, so those points are out.
+    # Known answer on a small part of the data: the step from GTSAM's normal equations, solved dense, to 1e-8. GTSAM
+    # gives an observation behind its camera zero error, so those points are out.
     depth = np.einsum("nj,nj->n", s.T[p.ci, 2, :3], s.X[p.pj]) + s.T[p.ci, 2, 3]
     points = np.setdiff1d(np.arange(len(s.X)), p.pj[depth >= 0])
     points = points[::len(points) // n_small]                                # spread out, so that every camera sees some
     k = np.flatnonzero(np.isin(p.pj, points))
     small, s_small = ba.BA(p.ci[k], np.searchsorted(points, p.pj[k]), p.z[k]), ba.State(s.T, s.X[points], s.c)
-    x, (U, V, *_), free = _damped_step(small, s_small)
-    H, g = _gtsam_normal_equations(small, s_small)
+    x, (U, V, *_), free = step(small, s_small)
+    H, g, F = _gtsam_normal_equations(small, s_small)
     D = np.diag(H).copy()
     f = np.r_[free, np.ones(3 * len(points), bool)]
     y, q = np.zeros(len(D)), 1 / np.sqrt(D[f])
     y[f] = q * np.linalg.solve((H + 1e-3 * np.diag(D))[np.ix_(f, f)] * q[:, None] * q, -q * g[f])
-    e = _apart(x, y, diag(U, V))
-    print(f"ba        {name}, {len(points)} points: the step is {e:.1e} from GTSAM's (bar 1e-8)")
-    ok = e <= 1e-8
+    e, e_cost = _apart(x, y, diag(U, V)), abs(ba.solve(small, s_small, max_iter=0)[1]["cost"][0] / F - 1)
+    print(f"{label:9s} {name}, {len(points)} points: the step is {e:.1e} from GTSAM's (bar 1e-8), the cost {e_cost:.1e} "
+          "(bar 1e-12)")
+    ok = e <= 1e-8 and e_cost <= 1e-12
 
     # The same on all the data against SciPy's sparse solve of the whole system, no elimination
-    x, (U, V, W, gc, gp), free = _damped_step(p, s)
+    from scipy.sparse.linalg import spsolve
+    x, (U, V, W, gc, gp), free = step(p, s)
     f = np.r_[free, np.ones(gp.size, bool)]
     D, H = diag(U, V), ba.full_hessian(U, V, W, p.ci, p.pj)[f][:, f]
     q, y = 1 / np.sqrt(D[f]), np.zeros(len(D))
     y[f] = q * spsolve(H.multiply(q[:, None]).multiply(q).tocsc(), -q * np.r_[gc.ravel(), gp.ravel()][f])
     e = _apart(x, y, D)
-    print(f"ba        {name}, all points: the step is {e:.1e} from the full sparse solve's (bar 1e-8)")
-    ok &= e <= 1e-8
+    print(f"{label:9s} {name}, all points: the step is {e:.1e} from the full sparse solve's (bar 1e-8)")
+    return ok and e <= 1e-8
+
+
+def run_ba(name="problem-21-11315"):
+    p, s = _bal(name)
+    ok = _known_steps("ba", name, p, s, _damped_step)
+    x, (U, V, W, gc, gp), free = _damped_step(p, s)
+    D = np.r_[np.einsum("nii->ni", U).ravel(), np.einsum("nii->ni", V).ravel()]
 
     # Jacobians and residuals. Scale of an entry: the norm of its row of d r / d X, for a rotation times |X|, for an
     # intrinsic the norm of its column (tests/test_native_ba.py)
@@ -186,8 +207,21 @@ def run_ba(name="problem-21-11315", n_small=300):
     print(f"ba        largest difference in the normal equations: {e:.1e} of sqrt(H_ii H_jj) or sqrt(H_ii) |r|")
     ok &= row("ba", f"sum of {len(p.ci)} observations", 5, a, b, e <= 1e-12)
 
+    at = ba._Linear(p, s, ba.L2, ba.free_mask(len(s.T), 9), "marquardt")
+    a, b, x, y = race(lambda: (at.linearise(), at.H)[1])
+    e = max(float((np.abs(i - j) / k).max()) for i, j, k in zip(x, y, scales))
+    print(f"ba        the same in one loop with the Jacobians: {e:.1e}")
+    ok &= row("ba", f"normal equations of {len(p.ci)} observations", 5, a, b, e <= 1e-12)
+    a, b, x, y = race(lambda: p.residual(s))
+    ok &= row("ba", "whitened residuals", 5, a, b, float((np.abs(x - y) / (1 + np.abs(p.z))).max()) <= 1e-12)
+
+    k = _native.load("ba")
+    a, b, x, y = race(lambda: (_native.load("ba").inverse if _native.load("ba") else np.linalg.inv)(V))
+    print("ba        the inverse is judged by the reduced matrix below, which it goes into")
+    ok &= row("ba", f"inverse of {len(V)} point blocks", 5, a, b, True)
+
     S0 = ba.reduced_camera_matrix(U, V, W, p.ci, p.pj)[0]
-    S, _ = _native.load("ba").schur(U, np.linalg.inv(V), W, p.ci, p.pj, gc, gp)
+    S, _ = k.schur(U, k.inverse(V), W, p.ci, p.pj, gc, gp)
     q = 1 / np.sqrt(np.diag(S0))
     e = float((np.abs(S - S0) * q[:, None] * q).max())
     a, b, x, y = race(lambda: np.concatenate(ba.schur_solve(U, V, W, p.ci, p.pj, gc, gp, free)))
@@ -200,6 +234,72 @@ def run_ba(name="problem-21-11315", n_small=300):
     print(f"ba        largest relative difference of a cost in 10 iterations {e:.1e}, final reprojection error "
           f"{np.sqrt(2 * x['cost'][-1] / len(p.ci)):.9f} and {np.sqrt(2 * y['cost'][-1] / len(p.ci)):.9f} px")
     return row("ba", "job: ba.solve, 10 iterations", 1.5, a, b, e <= 1e-9 and len(x["cost"]) == len(y["cost"])) and ok
+
+
+def _bal_sim(C, P, seen, seed=0):
+    """A BAL problem of C cameras 1 m apart in a row and P points, each seen by `seen` neighbouring cameras, and a start
+    some centimetres away."""
+    rng = np.random.default_rng(seed)
+    first = rng.integers(0, C - seen + 1, P)
+    ci, pj = (first[:, None] + np.arange(seen)).ravel(), np.repeat(np.arange(P), seen)
+    T = lie.exp_se3(np.c_[-np.arange(C), rng.normal(0, 0.3, (C, 2)), rng.normal(0, 0.03, (C, 3))])
+    X = np.c_[first + seen / 2 + rng.uniform(-4, 4, P), rng.uniform(-4, 4, P), rng.uniform(-30, -10, P)]
+    c = np.tile([800.0, -0.05, 0.01], (C, 1))
+    z = ba.bal_blocks(T[ci], X[pj], c[ci], 0.0, jac=False) + rng.normal(0, 0.5, (len(ci), 2))
+    return ba.BA(ci, pj, z), ba.State(T @ lie.exp_se3(rng.normal(0, 0.003, (C, 6))), X + rng.normal(0, 0.05, X.shape), c)
+
+
+def run_ba_cuda(name="problem-21-11315"):
+    """The whole of ba.solve on a BAL problem, against the C++ kernels; the sums and the costs against NumPy."""
+    p, s = _bal(name)
+    C, P, m, card = len(s.T), len(s.X), len(p.ci), _native.load("ba_cuda")
+    _native._cuda = True
+    ok = _known_steps("ba_cuda", name, p, s, _damped_step_cuda)
+
+    def sums(mu=1e-3):
+        b = card.Bal(s.T, s.X, s.c, p.z, p.s, p.ci, p.pj)
+        U, gc, g_max, h_max = b.linearise()
+        return U, gc, b.points()[1], b.points()[2], np.array([g_max, h_max]), *b.reduce(mu, True)
+    got = sums()
+    with _native.off():
+        U, V, W, gc, gp = ba.normal_blocks(p, s)
+        hU, hV = np.einsum("nii->ni", U), np.einsum("nii->ni", V)
+        S, Y, *_ = ba.reduced_camera_matrix(*(B + 1e-3 * h[:, :, None] * np.eye(B.shape[1]) for B, h in ((U, hU), (V, hV))),
+                                            W, p.ci, p.pj)
+        ref = U, gc, gp, hV, np.array([np.abs(gp).max(), hV.max()]), S, Y @ gp.ravel() - gc.ravel()
+        size = np.sqrt(2 * ba.cost(p, s))
+    dU, dV, dS = np.sqrt(hU), np.sqrt(hV), np.sqrt(np.diag(S))
+    scales = dU[:, :, None] * dU[:, None], dU * size, dV * size, hV, ref[4], dS[:, None] * dS, dU.ravel() * size
+    e = [float((np.abs(x - y) / k).max()) for x, y, k in zip(got, ref, scales)]
+    same = all(np.array_equal(x, y) for x, y in zip(got, sums()))
+    print(f"ba_cuda   largest difference from NumPy (bar 1e-12): U {e[0]:.1e}, gradient {max(e[1:3]):.1e}, reduced matrix "
+          f"{e[5]:.1e}, its right-hand side {e[6]:.1e}; two runs {'equal in bits' if same else 'DIFFERENT'}")
+    ok &= max(e) <= 1e-12 and same
+
+    a, b, (sx, x), (sy, y) = race_cuda(lambda: ba.solve(p, s, max_iter=10))
+    _native._cuda = True
+    again = ba.solve(p, s, max_iter=10)
+    same = x == again[1] and all(np.array_equal(i, j) for i, j in zip(sx, again[0]))
+    with _native.off():
+        sz, z = ba.solve(p, s, max_iter=10)
+    e = max(abs(i / j - 1) for i, j in zip(x["cost"], z["cost"]))
+    rms = [np.sqrt(2 * h["cost"][-1] / m) for h in (x, y, z)]
+    print(f"ba_cuda   largest relative difference of a cost from NumPy in 10 iterations {e:.1e} (bar 1e-9), final "
+          f"reprojection error {rms[0]:.9f}, C++ {rms[1]:.9f}, NumPy {rms[2]:.9f} px; two runs "
+          f"{'equal in bits' if same else 'DIFFERENT'}; load {os.getloadavg()[0]:.0f}")
+    good = e <= 1e-9 and len(x["cost"]) == len(z["cost"]) and same
+    ok &= row("ba_cuda", f"job: ba.solve, 10 iterations, {C} x {P}, {m}", 1.5, a, b, good)
+
+    smallest, ba._CUDA_MIN = ba._CUDA_MIN, 0
+    for size in ((6, 100, 5), (8, 200, 5), (20, 400, 5), (20, 600, 5), (20, 1000, 5), (50, 20000, 10)):
+        q, s1 = _bal_sim(*size)
+        a, b, (_, x), (_, y) = race_cuda(lambda: ba.solve(q, s1, max_iter=10), 5)
+        e = max(abs(i / j - 1) for i, j in zip(x["cost"], y["cost"]))
+        print(f"ba_cuda   simulated, {size[0]} x {size[1]}, {len(q.ci)} observations: {1e3 * b:.1f} -> {1e3 * a:.1f} ms, "
+              f"{b / a:.1f} x, costs {e:.0e} from C++")
+        ok &= e <= 1e-9
+    ba._CUDA_MIN, _native._cuda = smallest, False
+    return ok
 
 
 def landmarks_over(calls, got, ref):
@@ -570,7 +670,8 @@ def run_grid_cuda(first=100, n=10):
 
 RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
         "preint": run_preint, "maps": run_maps, "grid": run_grid}
-CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cuda": run_maps_cuda}
+CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cuda": run_maps_cuda,
+        "ba_cuda": run_ba_cuda}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)          # the CUDA ones only by name

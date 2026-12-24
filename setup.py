@@ -32,11 +32,10 @@ class Build(build_ext):
             raise CompileError(f"nvcc could not build {ext.name}")
 
 
-ext = [Pybind11Extension(f"slamkit._native.{p.stem}", [str(p)], cxx_std=17, optional=True,
-                         extra_compile_args=["-O3", "-ffp-contract=off"], depends=[str(HERE / "tiles.h")])
-       for p in sorted(HERE.glob("*.cpp"))]
+headers = [str(p) for p in HERE.glob("*.h")]
+ext = [Pybind11Extension(f"slamkit._native.{p.stem}", [str(p)], cxx_std=17, optional=True, depends=headers,
+                         extra_compile_args=["-O3", "-ffp-contract=off"]) for p in sorted(HERE.glob("*.cpp"))]
 if shutil.which("nvcc"):
-    ext += [Extension(f"slamkit._native.{p.stem}", [str(p)], optional=True,
-                      depends=[str(HERE / "cuda.h"), str(HERE / "tiles.h")])
+    ext += [Extension(f"slamkit._native.{p.stem}", [str(p)], optional=True, depends=headers)
             for p in sorted(HERE.glob("*_cuda.cu"))]
 setup(ext_modules=ext, cmdclass={"build_ext": Build})

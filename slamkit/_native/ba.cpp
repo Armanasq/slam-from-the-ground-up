@@ -1,36 +1,16 @@
 // The inner loops of bundle adjustment: the residuals and Jacobians of slamkit.ba.bal_blocks and pinhole_blocks, the
-// normal equations of normal_blocks, and the elimination of the points with its back-substitution, which
-// reduced_camera_matrix and schur_solve do with sparse matrices.
+// normal equations of normal_blocks, both in one loop for a BAL problem, and the elimination of the points with its
+// back-substitution, which reduced_camera_matrix and schur_solve do with sparse matrices.
 //
 // Notation of slamkit.ba: observation k is of point pj[k] by camera ci[k]; H = J^T J has blocks U (C, c, c) per camera,
 // V (P, 3, 3) per point and W (m, c, 3) per observation; g = J^T r is gc (C, c) and gp (P, 3).
+#include "ba.h"
 #include <algorithm>
 #include <cmath>
-#include <cstdint>
-#include <initializer_list>
 #include <optional>
-#include <string>
 #include <type_traits>
 #include <vector>
-#include <pybind11/numpy.h>
-#include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
-namespace py = pybind11;
-using Size = py::ssize_t;
-using Doubles = py::array_t<double, py::array::c_style | py::array::forcecast>;
-using Ints = py::array_t<int64_t, py::array::c_style>;       // no forcecast: a float index is refused, not cut
-
-static void need(const py::array &a, std::initializer_list<Size> shape, const char *name) {
-    if (a.ndim() != Size(shape.size()) || !std::equal(shape.begin(), shape.end(), a.shape()))
-        throw py::value_error(std::string("slamkit._native.ba: wrong shape of ") + name);
-}
-
-static void need_range(const Ints &a, Size n, const char *name) {
-    const int64_t *p = a.data();
-    for (Size k = 0; k < a.shape(0); ++k)
-        if (p[k] < 0 || p[k] >= n)
-            throw py::value_error(std::string("slamkit._native.ba: index out of range in ") + name);
-}
 
 static py::array_t<double> zeros(std::vector<Size> shape) {
     py::array_t<double> a(std::move(shape));
@@ -46,22 +26,6 @@ template <class F> static void with_camera_size(Size c, F f) {
     else f(c);
 }
 
-// The camera point R x + t. The order of the sum is the one of NumPy's einsum, so that residuals agree to the last bit.
-static inline void to_camera(const double *T, const double *x, double *p) {
-    for (int i = 0; i < 3; ++i) p[i] = T[4 * i] * x[0] + T[4 * i + 2] * x[2] + T[4 * i + 1] * x[1] + T[4 * i + 3];
-}
-
-// One row of the Jacobians from a, the derivative of that residual by the camera point (eq-pnp-jac): b = a R for the
-// point and for rho, and -b x^ = x cross b for theta.
-static inline void chain(const double *a, const double *T, const double *x, double *Jc, double *Jp) {
-    double b[3];
-    for (int j = 0; j < 3; ++j) b[j] = a[0] * T[j] + a[1] * T[4 + j] + a[2] * T[8 + j];
-    for (int j = 0; j < 3; ++j) Jc[j] = Jp[j] = b[j];
-    Jc[3] = b[2] * x[1] - b[1] * x[2];
-    Jc[4] = b[0] * x[2] - b[2] * x[0];
-    Jc[5] = b[1] * x[0] - b[0] * x[1];
-}
-
 // The twin of slamkit.ba.bal_blocks: r (m, 2), Jc (m, 2, 9), Jp (m, 2, 3), or r alone without jac.
 static py::object bal_blocks(const Doubles &T, const Doubles &X, const Doubles &c, const Doubles &z, bool jac) {
     const Size m = X.ndim() == 2 ? X.shape(0) : 0;
@@ -72,23 +36,9 @@ static py::object bal_blocks(const Doubles &T, const Doubles &X, const Doubles &
     double *r_ = r.mutable_data(), *Jc_ = Jc.mutable_data(), *Jp_ = Jp.mutable_data();
     {
         py::gil_scoped_release nogil;
-        for (Size k = 0; k < m; ++k) {
-            const double *t = T_ + 16 * k, *x = X_ + 3 * k, f = c_[3 * k], k1 = c_[3 * k + 1], k2 = c_[3 * k + 2];
-            double P[3];
-            to_camera(t, x, P);
-            const double iz = 1.0 / P[2], p[2] = {-P[0] * iz, -P[1] * iz}, r2 = p[0] * p[0] + p[1] * p[1];
-            const double rad = 1 + k1 * r2 + k2 * r2 * r2;
-            for (int i = 0; i < 2; ++i) r_[2 * k + i] = f * rad * p[i] - z_[2 * k + i];
-            if (!jac) continue;
-            const double g = 2 * (k1 + 2 * k2 * r2), off = f * (g * p[0] * p[1]);
-            const double D[2][2] = {{f * (rad + g * p[0] * p[0]), off}, {off, f * (rad + g * p[1] * p[1])}};
-            for (int i = 0; i < 2; ++i) {                                  // D = d prediction / d p, p = -P_xy / P_z
-                const double a[3] = {-D[i][0] * iz, -D[i][1] * iz, -(D[i][0] * p[0] + D[i][1] * p[1]) * iz};
-                double *J = Jc_ + 18 * k + 9 * i;
-                chain(a, t, x, J, Jp_ + 6 * k + 3 * i);
-                J[6] = rad * p[i]; J[7] = f * r2 * p[i]; J[8] = f * r2 * r2 * p[i];
-            }
-        }
+        for (Size k = 0; k < m; ++k)
+            bal_observation(T_ + 16 * k, X_ + 3 * k, c_ + 3 * k, z_ + 2 * k, r_ + 2 * k, jac ? Jc_ + 18 * k : nullptr,
+                            Jp_ + 6 * k);
     }
     if (!jac) return r;
     return py::make_tuple(r, Jc, Jp);
@@ -137,8 +87,30 @@ static py::object pinhole_blocks(const Doubles &T, const Doubles &X, const Doubl
     return py::make_tuple(r, Jc, Jp);
 }
 
-// U, V, W, gc, gp from residuals r (m, d) and Jacobians Jc (m, d, c), Jp (m, d, 3), all scaled by sw (m,), the square
-// root of each observation's weight. Scaling J first, as the NumPy code does, keeps U and V symmetric to the last bit.
+// Adds one observation to the normal equations: residual r (d), Jacobians A (d, c) and B (d, 3), all scaled by sw, the
+// square root of its weight. Scaling J first, as the NumPy code does, keeps U and V symmetric to the last bit.
+template <class N>
+static inline void accumulate(N c, Size d, double sw, const double *r, const double *A, const double *B, double *a,
+                              double *u, double *v, double *w, double *gu, double *gv) {
+    for (Size i = 0; i < d; ++i) {                                         // one row of the residual at a time
+        const double e = sw * r[i];
+        double b[3];
+        for (Size x = 0; x < c; ++x) a[x] = sw * A[i * c + x];
+        for (Size x = 0; x < 3; ++x) b[x] = sw * B[i * 3 + x];
+        for (Size x = 0; x < c; ++x) {
+            for (Size y = 0; y < c; ++y) u[x * c + y] += a[x] * a[y];
+            for (Size y = 0; y < 3; ++y) w[x * 3 + y] += a[x] * b[y];
+            gu[x] += a[x] * e;
+        }
+        for (Size x = 0; x < 3; ++x) {
+            for (Size y = 0; y < 3; ++y) v[x * 3 + y] += b[x] * b[y];
+            gv[x] += b[x] * e;
+        }
+    }
+}
+
+// U, V, W, gc, gp from residuals r (m, d) and Jacobians Jc (m, d, c), Jp (m, d, 3), and the square roots sw (m,) of the
+// weights.
 static py::tuple normal_blocks(const Doubles &r, const Doubles &Jc, const Doubles &Jp, const Doubles &sw,
                                const Ints &ci, const Ints &pj, Size C, Size P) {
     if (Jc.ndim() != 3 || C < 0 || P < 0) throw py::value_error("slamkit._native.ba: wrong shape of Jc, C or P");
@@ -156,28 +128,81 @@ static py::tuple normal_blocks(const Doubles &r, const Doubles &Jc, const Double
     {
         py::gil_scoped_release nogil;
         with_camera_size(cdim, [&](auto c) {
-            for (Size k = 0; k < m; ++k) {
-                double *u = u0 + cam[k] * c * c, *v = v0 + pt[k] * 9, *w = w0 + k * c * 3;
-                double *gu = gc0 + cam[k] * c, *gv = gp0 + pt[k] * 3;
-                for (Size i = 0; i < d; ++i) {                         // one row of the residual at a time
-                    const double e = s[k] * r_[k * d + i];
-                    double b[3];
-                    for (Size x = 0; x < c; ++x) a[x] = s[k] * A[(k * d + i) * c + x];
-                    for (Size x = 0; x < 3; ++x) b[x] = s[k] * B[(k * d + i) * 3 + x];
-                    for (Size x = 0; x < c; ++x) {
-                        for (Size y = 0; y < c; ++y) u[x * c + y] += a[x] * a[y];
-                        for (Size y = 0; y < 3; ++y) w[x * 3 + y] += a[x] * b[y];
-                        gu[x] += a[x] * e;
-                    }
-                    for (Size x = 0; x < 3; ++x) {
-                        for (Size y = 0; y < 3; ++y) v[x * 3 + y] += b[x] * b[y];
-                        gv[x] += b[x] * e;
-                    }
-                }
-            }
+            for (Size k = 0; k < m; ++k)
+                accumulate(c, d, s[k], r_ + k * d, A + k * d * c, B + k * d * 3, a, u0 + cam[k] * c * c, v0 + pt[k] * 9,
+                           w0 + k * c * 3, gc0 + cam[k] * c, gp0 + pt[k] * 3);
         });
     }
     return py::make_tuple(U, V, W, gc, gp);
+}
+
+static void check_state(const Doubles &T, const Doubles &X, const Doubles &c, const Doubles &z, const Doubles &w,
+                        const Ints &ci, const Ints &pj) {
+    if (T.ndim() != 3 || X.ndim() != 2 || z.ndim() != 2) throw py::value_error("slamkit._native.ba: wrong shape of T, X or z");
+    const Size C = T.shape(0), P = X.shape(0), m = z.shape(0);
+    need(T, {C, 4, 4}, "T"); need(X, {P, 3}, "X"); need(c, {C, 3}, "c"); need(z, {m, 2}, "z"); need(w, {m}, "w or s");
+    need(ci, {m}, "ci"); need(pj, {m}, "pj"); need_range(ci, C, "ci"); need_range(pj, P, "pj");
+}
+
+// The residuals (m, 2) of a BAL problem, divided by s: BA.residual without an array of poses per observation.
+static py::array_t<double> bal_residual(const Doubles &T, const Doubles &X, const Doubles &c, const Doubles &z,
+                                        const Doubles &s, const Ints &ci, const Ints &pj) {
+    check_state(T, X, c, z, s, ci, pj);
+    const Size m = z.shape(0);
+    py::array_t<double> r({m, Size(2)});
+    const double *T_ = T.data(), *X_ = X.data(), *c_ = c.data(), *z_ = z.data(), *s_ = s.data();
+    const int64_t *cam = ci.data(), *pt = pj.data();
+    double *r_ = r.mutable_data();
+    py::gil_scoped_release nogil;
+    for (Size k = 0; k < m; ++k) {
+        bal_observation(T_ + 16 * cam[k], X_ + 3 * pt[k], c_ + 3 * cam[k], z_ + 2 * k, r_ + 2 * k, nullptr, nullptr);
+        for (int i = 0; i < 2; ++i) r_[2 * k + i] /= s_[k];
+    }
+    return r;
+}
+
+// bal_blocks and normal_blocks in one loop: U, V, W, gc, gp of a BAL problem at the state (T, X, c), each observation
+// scaled by w (m,).
+static py::tuple bal_normal(const Doubles &T, const Doubles &X, const Doubles &c, const Doubles &z, const Doubles &w,
+                            const Ints &ci, const Ints &pj) {
+    check_state(T, X, c, z, w, ci, pj);
+    const Size C = T.shape(0), P = X.shape(0), m = z.shape(0), n = 9;
+    auto U = zeros({C, n, n}), V = zeros({P, 3, 3}), W = zeros({m, n, 3}), gc = zeros({C, n}), gp = zeros({P, 3});
+    const double *T_ = T.data(), *X_ = X.data(), *c_ = c.data(), *z_ = z.data(), *s = w.data();
+    const int64_t *cam = ci.data(), *pt = pj.data();
+    double *u0 = U.mutable_data(), *v0 = V.mutable_data(), *w0 = W.mutable_data(), *gc0 = gc.mutable_data(),
+           *gp0 = gp.mutable_data();
+    {
+        py::gil_scoped_release nogil;
+        for (Size k = 0; k < m; ++k) {
+            const Size i = cam[k], p = pt[k];
+            double r[2], A[18], B[6], a[9];
+            bal_observation(T_ + 16 * i, X_ + 3 * p, c_ + 3 * i, z_ + 2 * k, r, A, B);
+            accumulate(std::integral_constant<Size, 9>(), 2, s[k], r, A, B, a, u0 + 81 * i, v0 + 9 * p, w0 + 27 * k,
+                       gc0 + 9 * i, gp0 + 3 * p);
+        }
+    }
+    return py::make_tuple(U, V, W, gc, gp);
+}
+
+// np.linalg.inv for the blocks V (P, 3, 3) of the points, which are symmetric and positive definite.
+static py::array_t<double> inverse_blocks(const Doubles &V) {
+    const Size P = V.ndim() == 3 ? V.shape(0) : 0;
+    need(V, {P, 3, 3}, "V");
+    py::array_t<double> R({P, Size(3), Size(3)});
+    const double *v = V.data();
+    double *r = R.mutable_data();
+    bool ok = true;
+    {
+        py::gil_scoped_release nogil;
+        for (Size p = 0; p < P; ++p) ok &= inverse(v + 9 * p, r + 9 * p);
+    }
+    if (!ok) {
+        PyErr_SetString(py::module_::import("numpy.linalg").attr("LinAlgError").ptr(),
+                        "a point's block is not positive definite");
+        throw py::error_already_set();
+    }
+    return R;
 }
 
 // The observations of each point, in order of camera: those of point p are order[start[p]] .. order[start[p + 1] - 1].
@@ -302,6 +327,11 @@ PYBIND11_MODULE(ba, mod) {
             py::arg("jac"));
     mod.def("normal_blocks", &normal_blocks, py::arg("r"), py::arg("Jc"), py::arg("Jp"), py::arg("sw"), py::arg("ci"),
             py::arg("pj"), py::arg("C"), py::arg("P"));
+    mod.def("bal_residual", &bal_residual, py::arg("T"), py::arg("X"), py::arg("c"), py::arg("z"), py::arg("s"),
+            py::arg("ci"), py::arg("pj"));
+    mod.def("bal_normal", &bal_normal, py::arg("T"), py::arg("X"), py::arg("c"), py::arg("z"), py::arg("w"),
+            py::arg("ci"), py::arg("pj"));
+    mod.def("inverse", &inverse_blocks, py::arg("V"));
     mod.def("schur", &schur, py::arg("U"), py::arg("Vi"), py::arg("W"), py::arg("ci"), py::arg("pj"), py::arg("gc"),
             py::arg("gp"));
     mod.def("back_substitute", &back_substitute, py::arg("Vi"), py::arg("W"), py::arg("ci"), py::arg("pj"),
