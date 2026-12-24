@@ -964,9 +964,9 @@ Figure&nbsp;19.2: A simulated turn with a changing rate (black), six samples 0.1
 </div>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/preint.py</strong></pre>
+<pre><strong>slamkit/sensors/preint.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/preint.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>        <span class="co"># eq-preint: the measurements themselves</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/sensors/preint.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>        <span class="co"># eq-preint: the measurements themselves</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>        dp <span class="op">=</span> dp <span class="op">+</span> dv <span class="op">*</span> H <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> _mv(Rc, a) <span class="op">*</span> H <span class="op">**</span> <span class="dv">2</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>        dv <span class="op">=</span> dv <span class="op">+</span> _mv(Rc, a) <span class="op">*</span> H</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>        dR <span class="op">=</span> dR <span class="op">@</span> E</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1116,9 +1116,9 @@ Figure&nbsp;19.3: NEES of the 2000 draws at T = 0.5 s against the <span class="m
 \Delta t^2\big]\)</span> <span class="citation" data-cites="forster2017preintegration"><a href="../../references.html#ref-forster2017preintegration" role="doc-biblioref">[72]</a>, pdf p.&nbsp;17</span>. All five are sums over samples and grow one sample at a time, in the same loop as <a href="#eq-preint" class="quarto-xref">Equation&nbsp;<span>19.3</span></a>:</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/preint.py</strong></pre>
+<pre><strong>slamkit/sensors/preint.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/preint.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>        <span class="co"># eq-bias-jac, incrementally; position first, because it uses the values before this sample</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/sensors/preint.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>        <span class="co"># eq-bias-jac, incrementally; position first, because it uses the values before this sample</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>        dRc_dbg <span class="op">=</span> EmT <span class="op">@</span> dR_dbg <span class="op">-</span> Jc</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>        dp_dba <span class="op">=</span> dp_dba <span class="op">+</span> dv_dba <span class="op">*</span> H <span class="op">-</span> <span class="fl">0.5</span> <span class="op">*</span> Rc <span class="op">*</span> H <span class="op">**</span> <span class="dv">2</span></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        dp_dbg <span class="op">=</span> dp_dbg <span class="op">+</span> dv_dbg <span class="op">*</span> H <span class="op">-</span> <span class="fl">0.5</span> <span class="op">*</span> Rca <span class="op">@</span> dRc_dbg <span class="op">*</span> H <span class="op">**</span> <span class="dv">2</span></span>
@@ -1134,9 +1134,9 @@ Figure&nbsp;19.3: NEES of the 2000 draws at T = 0.5 s against the <span class="m
 <p>and the same for position <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf p.&nbsp;331, eq. 11.30</span>.</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/preint.py</strong></pre>
+<pre><strong>slamkit/sensors/preint.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/preint.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> correct(pim, bg, ba):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/sensors/preint.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> correct(pim, bg, ba):</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""First-order bias correction (eq-bias-update): the preintegrated (dR, dv, dp) at new biases, without</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co">    integrating again."""</span></span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    dbg, dba <span class="op">=</span> np.asarray(bg, <span class="bu">float</span>) <span class="op">-</span> pim.bg, np.asarray(ba, <span class="bu">float</span>) <span class="op">-</span> pim.ba</span>
@@ -1490,9 +1490,9 @@ r_{\Delta p} = R_i^\top(p_j - p_i - v_i\Delta t_{ij} - \tfrac12 g_W\Delta t_{ij}
 <p>with <span class="math inline">\(\Delta\tilde v_{ij}(b)\)</span> and <span class="math inline">\(\Delta\tilde p_{ij}(b)\)</span> from <a href="#eq-bias-update" class="quarto-xref">Equation&nbsp;<span>19.9</span></a>. It is zero when the states agree with the measurements, and the factor’s cost is <span class="math inline">\(\|r\|^2_{\Sigma_{ij}}\)</span>.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/preint.py</strong></pre>
+<pre><strong>slamkit/sensors/preint.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="slamkit/preint.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>    dR, dv, dp <span class="op">=</span> correct(pim, bg, ba)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="slamkit/sensors/preint.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>    dR, dv, dp <span class="op">=</span> correct(pim, bg, ba)</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    gW, T <span class="op">=</span> np.array([<span class="fl">0.0</span>, <span class="fl">0.0</span>, <span class="op">-</span>g]), pim.dt</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    RiT <span class="op">=</span> np.swapaxes(Ri, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>)</span>
 <span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    E <span class="op">=</span> np.swapaxes(dR, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>) <span class="op">@</span> RiT <span class="op">@</span> Rj</span>
@@ -1624,9 +1624,9 @@ Figure&nbsp;19.7: Residual of the IMU factor on the ground truth against the key
 <p>For a body that does not turn, the added velocity and position part is <span class="math inline">\(\sigma_\delta^2\)</span> times <span class="math inline">\(\begin{bmatrix}T^2 &amp; T^3/2\\ T^3/2 &amp; T^4/4\end{bmatrix}\)</span> on each axis. With <span class="math inline">\(\sigma_\delta = 0.07\)</span> m/s² and <span class="math inline">\(T = 0.5\)</span> s that is 35 mm/s of velocity and 8.75 mm of position, fully correlated. The white part of <a href="#tbl-residual" class="quarto-xref">Table&nbsp;<span>19.5</span></a> is a few mm/s.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/preint.py</strong></pre>
+<pre><strong>slamkit/sensors/preint.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="slamkit/preint.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.concatenate([np.concatenate([pim.dR_dbg, np.zeros_like(pim.dR_dbg)], <span class="op">-</span><span class="dv">1</span>),</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="slamkit/sensors/preint.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.concatenate([np.concatenate([pim.dR_dbg, np.zeros_like(pim.dR_dbg)], <span class="op">-</span><span class="dv">1</span>),</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>                        np.concatenate([pim.dv_dbg, pim.dv_dba], <span class="op">-</span><span class="dv">1</span>),</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>                        np.concatenate([pim.dp_dbg, pim.dp_dba], <span class="op">-</span><span class="dv">1</span>)], <span class="op">-</span><span class="dv">2</span>)</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pim.cov <span class="op">+</span> (J <span class="op">*</span> np.repeat([s_rate <span class="op">**</span> <span class="dv">2</span>, s_acc <span class="op">**</span> <span class="dv">2</span>], <span class="dv">3</span>)) <span class="op">@</span> np.swapaxes(J, <span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>

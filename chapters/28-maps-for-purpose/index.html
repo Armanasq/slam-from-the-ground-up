@@ -987,9 +987,9 @@ l(m \mid z_{1:t}) = l(m \mid z_{1:t-1}) + l(m \mid z_t) - l(m) .
 <p>The clamp decides how fast the map can change its mind. From the upper bound, a voxel needs <span class="math inline">\(\lceil 3.5/0.4 \rceil = 9\)</span> crossing beams before it reads free; from the lower bound, <span class="math inline">\(\lceil 2/0.85 \rceil = 3\)</span> hits before it reads occupied. Without the clamp, the time a voxel needs to change state grows with the number of times it was observed the other way <span class="citation" data-cites="hornung2013octomap"><a href="../../references.html#ref-hornung2013octomap" role="doc-biblioref">[104]</a>, pdf p.&nbsp;5</span>: with these values a voxel hit <span class="math inline">\(k\)</span> times needs about <span class="math inline">\(0.85k/0.4 \approx 2.1k\)</span> crossing beams, so a car parked through a long recording would take more than twice as long to leave the map. <code>tests/test_maps.py</code> checks these counts by hand.</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/maps.py</strong></pre>
+<pre><strong>slamkit/mapping/maps.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/maps.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> integrate(<span class="va">self</span>, hit, free):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/mapping/maps.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> integrate(<span class="va">self</span>, hit, free):</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""eq-logodds: l &lt;- clamp(l + L_OCC) for hit voxels, clamp(l + L_FREE) for crossed voxels."""</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>        keys <span class="op">=</span> np.concatenate([hit, free])</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>        dl <span class="op">=</span> np.concatenate([np.full(<span class="bu">len</span>(hit), L_OCC), np.full(<span class="bu">len</span>(free), L_FREE)]).astype(np.float32)</span>
@@ -1029,9 +1029,9 @@ Figure&nbsp;28.2: One beam in 2D. The grey voxels are crossed and updated as fre
 <p>A Python loop over every beam and every voxel is slow, so <code>slamkit</code> advances all beams of a scan together, one array operation per boundary crossing. The guard <code>cur == e</code> stops a beam stepping past its end voxel on an axis it has finished, which floating-point ties could otherwise cause.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/maps.py</strong></pre>
+<pre><strong>slamkit/mapping/maps.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/maps.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="bu">len</span>(n):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/mapping/maps.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="bu">len</span>(n):</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>        out.append(pack(cur))</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>        tm <span class="op">=</span> np.where(cur <span class="op">==</span> e, np.inf, t_max)  <span class="co"># never step past the end voxel</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        ax <span class="op">=</span> np.argmin(tm, <span class="dv">1</span>)</span>

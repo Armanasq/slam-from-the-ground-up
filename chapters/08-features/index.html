@@ -889,9 +889,9 @@ Figure&nbsp;8.1: Three small synthetic images with an 11 × 11 window (top), and
 <p>The ellipse and the first level line agree near the middle, where the Taylor expansion holds. Farther out the true surface bends away from the quadratic one, and a tracker that starts there follows the wrong slope. On the edge the ellipse is a long sliver: a window can be moved along it by several pixels and look the same.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/features.py</strong></pre>
+<pre><strong>slamkit/frontend/features.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/features.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> min_eig(A, B, C):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/frontend/features.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> min_eig(A, B, C):</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-min-eig: the smaller eigenvalue of [[A, B], [B, C]] (Shi and Tomasi's criterion)."""</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (A <span class="op">+</span> C) <span class="op">/</span> <span class="dv">2</span> <span class="op">-</span> np.sqrt(((A <span class="op">-</span> C) <span class="op">/</span> <span class="dv">2</span>) <span class="op">**</span> <span class="dv">2</span> <span class="op">+</span> B <span class="op">*</span> B)</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
@@ -991,9 +991,9 @@ m_{01} &amp;= -2(228) - 827 + 1112 + 2(525) = 879, \\
 <p>The bright pixels sit below the keypoint and slightly to its left, and an angle a little past 90° (clockwise from <span class="math inline">\(+u\)</span>) points there. slamkit’s <code>ic_angle(img, [(924, 121)], r=2)</code> returns 106.30° as well, and at ORB’s radius of 15 it returns 104.74°, within 0.01° of OpenCV’s angle for this keypoint. The moments are two dot products:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/features.py</strong></pre>
+<pre><strong>slamkit/frontend/features.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/features.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    m10, m01 <span class="op">=</span> vals <span class="op">@</span> du, vals <span class="op">@</span> dv</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/frontend/features.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    m10, m01 <span class="op">=</span> vals <span class="op">@</span> du, vals <span class="op">@</span> dv</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> swap:</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>        m10, m01 <span class="op">=</span> m01, m10</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.degrees(np.arctan2(m01, m10)) <span class="op">%</span> <span class="dv">360</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1070,9 +1070,9 @@ Figure&nbsp;8.6: ORB keypoints on KITTI 00 frame 1000: the 2000 strongest (top),
 \tag{8.8}\]</span></span></p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/features.py</strong></pre>
+<pre><strong>slamkit/frontend/features.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/features.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ratio_test(dist, r<span class="op">=</span><span class="fl">0.8</span>):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/frontend/features.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ratio_test(dist, r<span class="op">=</span><span class="fl">0.8</span>):</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-ratio: keep a match when its nearest distance is below r times the second nearest (Lowe 2004)."""</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> dist[:, <span class="dv">0</span>] <span class="op">&lt;</span> r <span class="op">*</span> dist[:, <span class="dv">1</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
@@ -1119,9 +1119,9 @@ Figure&nbsp;8.6: ORB keypoints on KITTI 00 frame 1000: the 2000 strongest (top),
 <div class="csl-left-margin">[134] </div><div class="csl-right-inline">B. D. Lucas and T. Kanade, <span>‘An iterative image registration technique with an application to stereo vision’</span>, in <em>International joint conference on artificial intelligence (IJCAI)</em>, 1981, pp. 674–679. Available: <a href="https://www.ri.cmu.edu/pub_files/pub3/lucas_bruce_d_1981_1/lucas_bruce_d_1981_1.pdf">https://www.ri.cmu.edu/pub_files/pub3/lucas_bruce_d_1981_1/lucas_bruce_d_1981_1.pdf</a></div>
 </div></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/features.py</strong></pre>
+<pre><strong>slamkit/frontend/features.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="slamkit/features.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>            r <span class="op">=</span> _bilinear(P2[L], X[a] <span class="op">+</span> d[a, :<span class="dv">1</span>], Y[a] <span class="op">+</span> d[a, <span class="dv">1</span>:]) <span class="op">-</span> T[a]       <span class="co"># residual I2(x + d) - I1(x)</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="slamkit/frontend/features.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>            r <span class="op">=</span> _bilinear(P2[L], X[a] <span class="op">+</span> d[a, :<span class="dv">1</span>], Y[a] <span class="op">+</span> d[a, <span class="dv">1</span>:]) <span class="op">-</span> T[a]       <span class="co"># residual I2(x + d) - I1(x)</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>            b <span class="op">=</span> np.stack([(r <span class="op">*</span> Gx[a]).<span class="bu">sum</span>(<span class="dv">1</span>), (r <span class="op">*</span> Gy[a]).<span class="bu">sum</span>(<span class="dv">1</span>)], <span class="op">-</span><span class="dv">1</span>)</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>            step <span class="op">=</span> <span class="op">-</span>np.einsum(<span class="st">"nij,nj-&gt;ni"</span>, Hinv[a], b)                        <span class="co"># Gauss-Newton: H step = -J^T r</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
@@ -1147,9 +1147,9 @@ e = \max\Big(\frac{|\tilde u_1^\top F \tilde u_2|}{\|(F \tilde u_2)_{1:2}\|},\;
 \tag{8.11}\]</span></span></p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/features.py</strong></pre>
+<pre><strong>slamkit/frontend/features.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="slamkit/features.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> epipolar_distance(F, u1, u2):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="slamkit/frontend/features.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> epipolar_distance(F, u1, u2):</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-epi-dist: the larger of the two point-to-epipolar-line distances, in pixels, for (N, 2) pixel pairs."""</span></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    h1, h2 <span class="op">=</span> np.c_[u1, np.ones(<span class="bu">len</span>(u1))], np.c_[u2, np.ones(<span class="bu">len</span>(u2))]</span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    l1, l2 <span class="op">=</span> h2 <span class="op">@</span> F.T, h1 <span class="op">@</span> F                                            <span class="co"># line in image 1, line in image 2</span></span>
@@ -1334,9 +1334,9 @@ Figure&nbsp;8.9: Left: corners matched within 0.1 px of a known shift, against t
 <p>The obvious repair gives the second image the mean and the spread of the first. It gets the matches back, but only 89% of them within 0.1 px, even where nothing was darkened. The mean of an image depends on what is in view, and the two cameras do not see quite the same things. The comparison has to be made on the same scene points, and to know these you need matches. So match twice:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/vio.py</strong></pre>
+<pre><strong>slamkit/estimation/vio.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="slamkit/vio.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>    q, ok <span class="op">=</span> _lk_both_ways(I, first, pts, fb_thr, lk)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="slamkit/estimation/vio.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>    q, ok <span class="op">=</span> _lk_both_ways(I, first, pts, fb_thr, lk)</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> ok.<span class="bu">sum</span>() <span class="op">&lt;</span> <span class="dv">8</span>:</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> first</span>
 <span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>

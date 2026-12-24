@@ -958,9 +958,9 @@ Figure&nbsp;11.2: The step worked by hand. Left: the row of the image (black), a
 <p>The code reproduces the step: <code>direct.ic_step(J[:, None], r, np.array([[331.25]]))</code> with these five values returns <span class="math inline">\(-0.9208\)</span>, and <code>direct.ic_update</code> with the shift in <span class="math inline">\(p_5\)</span> returns <span class="math inline">\(p_5 = 0.9208\)</span>. In the library the update is written with 3 × 3 matrices, <span class="math inline">\(A(\mathbf{p}) \leftarrow A(\mathbf{p})\,A(\Delta\mathbf{p})^{-1}\)</span>:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/direct.py</strong></pre>
+<pre><strong>slamkit/frontend/direct.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/direct.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ic_update(p, dp):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/frontend/direct.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ic_update(p, dp):</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-lk-ic-update: the warp W(x; p) o W(x; dp)^-1, composed as matrices: first undo dp, then apply p."""</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> affine_params(affine_matrix(p) <span class="op">@</span> np.linalg.inv(affine_matrix(dp)))</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
@@ -1088,18 +1088,18 @@ e^{a}\,\nabla I_1(\mathbf{u})\;\frac{\partial \pi}{\partial \mathbf{X}}\;
 <p>The pose part is fixed for a pyramid level; only the factor <span class="math inline">\(e^a\)</span> changes. Because the inverse of <span class="math inline">\(\mathrm{Exp}(\boldsymbol{\xi})\)</span> is <span class="math inline">\(\mathrm{Exp}(-\boldsymbol{\xi})\)</span>, the course writes the Jacobian with the opposite sign and keeps the same right update as the forwards form. A row <span class="math inline">\(\mathbf{g}^\top[\,I\;\;-\mathbf{X}^\wedge]\)</span> is <span class="math inline">\([\,\mathbf{g}^\top\;\;(\mathbf{X}\times\mathbf{g})^\top]\)</span>:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/direct.py</strong></pre>
+<pre><strong>slamkit/frontend/direct.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/direct.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pose_rows(g, X):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/frontend/direct.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pose_rows(g, X):</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Rows g^T [I, -hat(X)] for (N, 3) row vectors g: the derivative of a scalar through the point Exp(xi) X,</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">    xi = (rho, theta) at 0, since -g^T hat(X) = (X x g)^T."""</span></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.c_[g, np.cross(X, g)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/direct.py</strong></pre>
+<pre><strong>slamkit/frontend/direct.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/direct.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> method <span class="op">==</span> <span class="st">"ic"</span>:</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/frontend/direct.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> method <span class="op">==</span> <span class="st">"ic"</span>:</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>            gr <span class="op">=</span> np.stack([bilinear(g1x, uL[:, <span class="dv">0</span>], uL[:, <span class="dv">1</span>]), bilinear(g1y, uL[:, <span class="dv">0</span>], uL[:, <span class="dv">1</span>])], <span class="dv">1</span>)</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>            J_ic <span class="op">=</span> pose_rows(np.einsum(<span class="st">"ni,nij-&gt;nj"</span>, gr, project_jacobian(X, KL)), X)   <span class="co"># eq-direct-jac-ic</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
@@ -1147,9 +1147,9 @@ r = I_2(\mathbf{u}') - e^{a} I_1(\mathbf{u}) - b,
 \tag{11.8}\]</span></span></p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/direct.py</strong></pre>
+<pre><strong>slamkit/frontend/direct.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="slamkit/direct.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> brightness_terms(ref, a, b):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="slamkit/frontend/direct.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> brightness_terms(ref, a, b):</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-direct-affine: the reference intensities as the current frame should see them, e^a I1 + b, and the</span></span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">    derivatives of the residual r = I2(u') - e^a I1 - b with respect to a and b."""</span></span>
 <span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.exp(a) <span class="op">*</span> ref <span class="op">+</span> b, <span class="op">-</span>np.exp(a) <span class="op">*</span> ref, <span class="op">-</span>np.ones_like(ref)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1223,9 +1223,9 @@ Figure&nbsp;11.7: Left: rotation change of the KITTI alignment when the grey lev
 <p>A frame-to-frame direct odometry is the alignment above in a loop: each frame selects its points and stereo depths, and the next frame is aligned to it, started from the previous relative motion and the previous brightness.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/direct.py</strong></pre>
+<pre><strong>slamkit/frontend/direct.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="slamkit/direct.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> prev <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="slamkit/frontend/direct.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> prev <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>            T21, ab, info <span class="op">=</span> align_se3(<span class="va">None</span>, <span class="va">None</span>, prev[<span class="dv">1</span>], prev[<span class="dv">2</span>], K, T21, ab <span class="cf">if</span> brightness <span class="cf">else</span> (<span class="fl">0.0</span>, <span class="fl">0.0</span>), levels,</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>                                      method, brightness, pyr1<span class="op">=</span>prev[<span class="dv">0</span>], pyr2<span class="op">=</span>P)</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>            poses.append(poses[<span class="op">-</span><span class="dv">1</span>] <span class="op">@</span> inv_T(T21))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>

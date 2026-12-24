@@ -996,9 +996,9 @@ window.Quarto = {
 <p><code>slamkit.repro</code> adds three small functions to the chapter 02 scorer: a reader for the file ORB-SLAM3 writes, a per-run score, and the verdict rule.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/repro.py</strong></pre>
+<pre><strong>slamkit/evaluation/repro.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/repro.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> score(t_gt, T_gt, t_est, T_est, mode<span class="op">=</span><span class="st">"se3"</span>, max_dt<span class="op">=</span><span class="fl">0.01</span>, offset<span class="op">=</span><span class="fl">0.0</span>):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/evaluation/repro.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> score(t_gt, T_gt, t_est, T_est, mode<span class="op">=</span><span class="st">"se3"</span>, max_dt<span class="op">=</span><span class="fl">0.01</span>, offset<span class="op">=</span><span class="fl">0.0</span>):</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""ATE RMSE of one run after pairing by time and aligning with `mode` (see slamkit.eval.align).</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns a dict: ate (m), pairs, scale (the Sim(3) scale c, also when mode is not sim3), errors, indices."""</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    i, j <span class="op">=</span> ev.associate(t_gt, t_est, max_dt, offset)</span>
@@ -1222,9 +1222,9 @@ Figure&nbsp;35.4: How often the rule says “reproduced” when our method is re
 <p>The first version of <code>repro.compare</code> was just that, and on smooth distributions it kept its promise of 5% errors. On the real runs of V2_03 it was wrong three times as often. They come in two groups, five at 20 to 24 mm and five at 34 to 55 mm, and a median that can jump the gap scatters far more than a normal one. So the function also draws both medians from our own runs, again and again, and uses the wider bounds:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/repro.py</strong></pre>
+<pre><strong>slamkit/evaluation/repro.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/repro.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>    n, y, g <span class="op">=</span> <span class="bu">len</span>(x), np.log(x), np.random.default_rng(<span class="dv">0</span>)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/evaluation/repro.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>    n, y, g <span class="op">=</span> <span class="bu">len</span>(x), np.log(x), np.random.default_rng(<span class="dv">0</span>)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    t_n <span class="op">=</span> t.ppf(<span class="dv">1</span> <span class="op">-</span> level, n <span class="op">-</span> <span class="dv">1</span>)</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> median_variance(n) <span class="op">+</span> median_variance(n_paper)</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    half <span class="op">=</span> t_n <span class="op">*</span> np.std(y, ddof<span class="op">=</span><span class="dv">1</span>) <span class="op">*</span> np.sqrt(v)         <span class="co"># eq-repro-q</span></span>

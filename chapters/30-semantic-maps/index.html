@@ -1154,9 +1154,9 @@ Figure&nbsp;30.3: The hand example, frame by frame. Above zero the voxel is a ca
 </div>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/semantic.py</strong></pre>
+<pre><strong>slamkit/mapping/semantic.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/semantic.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fuse_logprob(vox, logp, n_vox):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/mapping/semantic.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fuse_logprob(vox, logp, n_vox):</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Per-voxel sum of log-probabilities (eq-fuse-logprob): (n_vox, K).</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Argmax: the label if views are independent, softmax = likelihood."""</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    L <span class="op">=</span> np.zeros((n_vox, logp.shape[<span class="dv">1</span>]))</span>

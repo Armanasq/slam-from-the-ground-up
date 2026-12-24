@@ -861,9 +861,9 @@ Figure&nbsp;1: The hidden-time item between 55 and 85 % of the flight, practice 
 <p>The residual computed by hand in <a href="index.html#sec-exam-hand" class="quarto-xref"><span>Task 2’s residual by hand</span></a> is checked against GTSAM’s <code>BetweenFactorPose2</code> on random poses to <span class="math inline">\(10^{-12}\)</span>:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/exam.py</strong></pre>
+<pre><strong>slamkit/evaluation/exam.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/exam.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> spec_residual(x, e):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/evaluation/exam.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> spec_residual(x, e):</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The specification's residual of every edge, e_ij = (dx, dy, wrap(dtheta)) of Z_ij^-1 X_i^-1 X_j, where X is a</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    pose (x, y, theta). It is the error g2o's EDGE_SE2 and GTSAM's BetweenFactorPose2 compute."""</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    xi, xj, z <span class="op">=</span> x[e[<span class="st">"i"</span>]], x[e[<span class="st">"j"</span>]], e[<span class="st">"z"</span>]</span>

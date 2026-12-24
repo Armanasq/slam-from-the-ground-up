@@ -918,9 +918,9 @@ u = 458.654 \times 0.35338 + 367.215 = 529.294, \qquad v = 457.296 \times 0.0123
 <p>A pinhole with the same <span class="math inline">\(K\)</span> would put the point at <span class="math inline">\((535.491, 254.207)\)</span>: the lens moved it 6.2 px toward the centre, almost all of it through <span class="math inline">\(k_1\)</span>. <code>distort</code> and <code>project</code> below reproduce both pixels to <span class="math inline">\(10^{-9}\)</span> px, and OpenCV’s <code>projectPoints</code> gives the same EuRoC pixel to <span class="math inline">\(10^{-6}\)</span> px.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/camera.py</strong></pre>
+<pre><strong>slamkit/sensors/camera.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> distort(xn, dist, model<span class="op">=</span><span class="st">"radtan"</span>):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/sensors/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> distort(xn, dist, model<span class="op">=</span><span class="st">"radtan"</span>):</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Undistorted normalised coordinates (N, 2) to distorted normalised coordinates (N, 2)."""</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    x, y <span class="op">=</span> xn[:, <span class="dv">0</span>], xn[:, <span class="dv">1</span>]</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    r2 <span class="op">=</span> x <span class="op">*</span> x <span class="op">+</span> y <span class="op">*</span> y</span>
@@ -1076,9 +1076,9 @@ Figure&nbsp;7.1: Left: rays at 20° to 100° from the axis, with the point where
 <p>The lens block for <a href="#eq-radtan" class="quarto-xref">Equation&nbsp;<span>7.2</span></a> follows by differentiating each term; with <span class="math inline">\(\rho = 1 + k_1 r^2 + k_2 r^4 + k_3 r^6\)</span> and <span class="math inline">\(\rho' = \mathrm{d}\rho/\mathrm{d}(r^2)\)</span>, its first entry is <span class="math inline">\(\rho + 2x^2\rho' + 2p_1 y + 6p_2 x\)</span>.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/camera.py</strong></pre>
+<pre><strong>slamkit/sensors/camera.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> model <span class="op">==</span> <span class="st">"radtan"</span>:</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/sensors/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> model <span class="op">==</span> <span class="st">"radtan"</span>:</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>        dn <span class="op">=</span> np.zeros((<span class="bu">len</span>(X), <span class="dv">2</span>, <span class="dv">3</span>))                              <span class="co"># d normalised / d point</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>        dn[:, <span class="dv">0</span>, <span class="dv">0</span>] <span class="op">=</span> dn[:, <span class="dv">1</span>, <span class="dv">1</span>] <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> z</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        dn[:, <span class="dv">0</span>, <span class="dv">2</span>], dn[:, <span class="dv">1</span>, <span class="dv">2</span>] <span class="op">=</span> <span class="op">-</span>x <span class="op">/</span> z<span class="op">**</span><span class="dv">2</span>, <span class="op">-</span>y <span class="op">/</span> z<span class="op">**</span><span class="dv">2</span></span>
@@ -1097,9 +1097,9 @@ x^{(i+1)} = x^{(i)} - \left[\frac{\partial\, \text{distort}}{\partial x}\big(x^{
 <p>which reuses the 2×2 lens Jacobian from <a href="#eq-proj-jac" class="quarto-xref">Equation&nbsp;<span>7.4</span></a>.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/camera.py</strong></pre>
+<pre><strong>slamkit/sensors/camera.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>    xn <span class="op">=</span> xd.copy()</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/sensors/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>    xn <span class="op">=</span> xd.copy()</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(iters):</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> distort(xn, dist) <span class="op">-</span> xd</span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        xn <span class="op">=</span> xn <span class="op">-</span> np.linalg.solve(distort_jacobian(xn, dist), r[:, :, <span class="va">None</span>])[:, :, <span class="dv">0</span>]</span>
@@ -1318,9 +1318,9 @@ R_1 R = R_0, \qquad R_1 t = (-b,\, 0,\, 0)^\top .
 <p>These conditions fix two of the three degrees of freedom of the common orientation. The third is a rotation of both cameras about the baseline. It changes <span class="math inline">\(Y'\)</span> and <span class="math inline">\(Z'\)</span> of both cameras together, so the rows stay equal whatever it is. It is a free choice, and a sensible one keeps the new images close to the old ones. The course makes the choice that reproduces OpenCV’s output. The relative rotation is shared: each camera takes half of <span class="math inline">\(R\)</span>, after which they are parallel, and then both make the smallest turn that brings the baseline onto <span class="math inline">\(x\)</span>. In code, with the half taken in the rotation vector:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/camera.py</strong></pre>
+<pre><strong>slamkit/sensors/camera.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="slamkit/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>    half <span class="op">=</span> rotvec_to_R(R_to_rotvec(R10) <span class="op">/</span> <span class="dv">2</span>)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="slamkit/sensors/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>    half <span class="op">=</span> rotvec_to_R(R_to_rotvec(R10) <span class="op">/</span> <span class="dv">2</span>)</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> half.T <span class="op">@</span> t10                                              <span class="co"># both cameras now share the mean orientation</span></span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">abs</span>(t[<span class="dv">0</span>]) <span class="op">&lt;=</span> <span class="bu">abs</span>(t[<span class="dv">1</span>]):</span>
 <span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">"the baseline is closer to the y axis than to x: not a side-by-side pair"</span>)</span>
@@ -1366,9 +1366,9 @@ X_0' = R_0 X_0 = (0.5970,\ 0.3,\ 1.9503), \qquad X_1' = X_0' - (0.5025,\ 0,\ 0) 
 <p>To fill the new image, start from each of its pixels and ask where to look in the raw one. The new pixel gives a ray <span class="math inline">\(K_n^{-1}\tilde u'\)</span>, the transpose <span class="math inline">\(R_i^\top\)</span> turns it back into the raw camera, and the projection of this chapter, lens included, gives the raw pixel:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/camera.py</strong></pre>
+<pre><strong>slamkit/sensors/camera.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="slamkit/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>    xn <span class="op">=</span> pixel_to_normalised(np.c_[u.ravel(), v.ravel()], K_new)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="slamkit/sensors/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>    xn <span class="op">=</span> pixel_to_normalised(np.c_[u.ravel(), v.ravel()], K_new)</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    uv <span class="op">=</span> project(np.c_[xn, np.ones(<span class="bu">len</span>(xn))] <span class="op">@</span> R, K, dist, model)      <span class="co"># a row times R is R^T times the column</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p><code>undistort_map</code> is this function with <span class="math inline">\(R = I\)</span> and <span class="math inline">\(K_n = K\)</span>. <span class="math inline">\(K_n\)</span> does not enter <a href="#eq-rectify-condition" class="quarto-xref">Equation&nbsp;<span>7.11</span></a> except in having to be the same for both cameras. It decides how much of each view survives and how many black pixels appear at the border. OpenCV’s <code>alpha = 0</code> picks a focal length and centre for which every output pixel has a source. For EuRoC that gives <span class="math inline">\(f =\)</span> 436.2 px and <span class="math inline">\(b =\)</span> 0.1101 m. Camera 0 turns by 0.62° and camera 1 by 0.64°.</p>
@@ -1399,9 +1399,9 @@ Figure&nbsp;7.7: How the pixels of a 752 × 480 image with <span class="math inl
 <div class="csl-left-margin">[84] </div><div class="csl-right-inline">A. Geiger, P. Lenz, C. Stiller, and R. Urtasun, <span>‘Vision meets robotics: The <span>KITTI</span> dataset’</span>, <em>The International Journal of Robotics Research</em>, vol. 32, no. 11, pp. 1231–1237, 2013, doi: <a href="https://doi.org/10.1177/0278364913491297">10.1177/0278364913491297</a>.</div>
 </div></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/camera.py</strong></pre>
+<pre><strong>slamkit/sensors/camera.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="slamkit/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>    f <span class="op">=</span> P_left[<span class="dv">0</span>, <span class="dv">0</span>]</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="slamkit/sensors/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>    f <span class="op">=</span> P_left[<span class="dv">0</span>, <span class="dv">0</span>]</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> f, (P_left[<span class="dv">0</span>, <span class="dv">3</span>] <span class="op">-</span> P_right[<span class="dv">0</span>, <span class="dv">3</span>]) <span class="op">/</span> f</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>For KITTI 00 this gives <span class="math inline">\(f =\)</span> 718.856 px and <span class="math inline">\(b =\)</span> 0.5372 m between the grey cameras 0 and 1, and 0.5323 m between the colour cameras 2 and 3. Solving <span class="math inline">\(P_2 = K[I \mid t_2]\)</span> for <span class="math inline">\(t_2\)</span> puts camera 2 at 0.060 m from camera 0. Geiger et al.&nbsp;give “roughly 54 cm” between cameras of the same type and 6 cm between colour and grey <span class="citation" data-cites="geiger2012kitti"><a href="../../references.html#ref-geiger2012kitti" role="doc-biblioref">[85]</a>, pdf p.&nbsp;2</span>, which is check K1.</p>

@@ -887,9 +887,9 @@ x = 0.979974 \cos 0.0125 = 0.979898 \text{ m}, \qquad y = 0.979974 \sin 0.0125 =
 <p>Now let the right encoder read 0.5 % long, the <span class="math inline">\(\varepsilon\)</span> of the lab, so it reports <span class="math inline">\(s_R\)</span> = 1.005 m for the same motion. Then <span class="math inline">\(s\)</span> = 0.9825 m and <span class="math inline">\(\Delta\theta\)</span> = 0.045 / 1.6 = 0.028125 rad: the heading is wrong by 0.003125 rad, which is <span class="math inline">\(\varepsilon s_R / b = 0.005 \cdot 1.000 / 1.6\)</span> exactly. The same arithmetic puts the axle centre at (0.982370, 0.013815) m, 2.9 mm from where it is. The position error of the step is small; the heading error is not, because every later step is turned by it, and a new 0.003125 rad is added on every metre the right wheel rolls. Over 100 m that is <span class="math inline">\(0.005 \cdot 100 / 1.6\)</span> = 0.3125 rad, the 17.9° of <a href="#eq-slip-unequal" class="quarto-xref">Equation&nbsp;<span>23.2</span></a> below.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/fusion.py</strong></pre>
+<pre><strong>slamkit/estimation/fusion.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> diff_drive(s_right, s_left, b, theta0<span class="op">=</span><span class="fl">0.0</span>):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/estimation/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> diff_drive(s_right, s_left, b, theta0<span class="op">=</span><span class="fl">0.0</span>):</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Planar poses (x, y, theta) from the travel of each wheel per step (m), track width b (m).</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    eq-diff-drive: s = (s_R + s_L) / 2, dtheta = (s_R - s_L) / b; each step is an arc, so the position moves by the</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co">    chord s sin(dtheta/2) / (dtheta/2) at the mean heading of the step."""</span></span>
@@ -961,9 +961,9 @@ v_B = R^\top \dot p = -\,\omega \times p_f - J\dot q ,
 <p>the base velocity in the base frame from one stance foot, the gyroscope and the joint rates <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf p.&nbsp;361, eq. 12.21</span>. Every term is measured on the robot; no map and no camera are needed.</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/fusion.py</strong></pre>
+<pre><strong>slamkit/estimation/fusion.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> leg_body_velocity(omega, p_foot, J, qdot):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/estimation/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> leg_body_velocity(omega, p_foot, J, qdot):</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-leg-velocity (SLAM Handbook eq. 12.21): base velocity in the base frame from one stance foot that does not</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">    slip. omega: base angular rate (gyro), p_foot: foot position in the base frame from forward kinematics,</span></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">    J: d p_foot / d q of that leg, qdot: its joint rates."""</span></span>
@@ -1042,9 +1042,9 @@ e_k = t_k - z_k, \qquad \lVert e_k \rVert^2_{\Sigma} = e_k^\top \Sigma^{-1} e_k,
 <p>with the perturbation <span class="math inline">\(T_k \exp(\delta)\)</span> applied on the right, as GTSAM does for <code>Pose3</code>. The rotation block of the Jacobian is zero: no single fix can change the estimated orientation. Orientation comes from several fixes linked by odometry, as the next section shows. The Handbook lists GNSS among the unary factors that anchor a graph globally <span class="citation" data-cites="carlone2026handbook carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf p.&nbsp;203, <a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf p.&nbsp;237</span>.</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/fusion.py</strong></pre>
+<pre><strong>slamkit/estimation/fusion.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gnss_factor(key, z, sigma):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/estimation/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gnss_factor(key, z, sigma):</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-gnss-factor: a unary factor on the translation of one Pose3, residual t - z, isotropic sigma (m).</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co">    It says nothing about orientation: its Jacobian with respect to the rotation part is zero."""</span></span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> gtsam.GPSFactor(key, gtsam.Point3(<span class="op">*</span>z), gtsam.noiseModel.Isotropic.Sigma(<span class="dv">3</span>, sigma))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1083,9 +1083,9 @@ Figure&nbsp;23.3: One simulated trajectory in the ground plane (black), seen fro
 <p>for <span class="math inline">\(K\)</span> poses. The rank is decided by <code>numpy.linalg.matrix_rank</code>, with its default tolerance, the largest singular value times the matrix size times the machine epsilon.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/fusion.py</strong></pre>
+<pre><strong>slamkit/estimation/fusion.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="slamkit/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> nullity(graph, values):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="slamkit/estimation/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> nullity(graph, values):</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Dimension of the null space of the whitened Jacobian at `values`: the directions no factor can see.</span></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Rank by numpy.linalg.matrix_rank's default tolerance (largest singular value x max(M, N) x eps)."""</span></span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    A, _ <span class="op">=</span> graph.linearize(values).jacobian()</span>
@@ -1117,9 +1117,9 @@ Figure&nbsp;23.4: The smallest singular values of the whitened Jacobian for the 
 <p>The odometry noise is applied in GTSAM’s own <code>Pose3</code> tangent order, rotation first, so a <code>BetweenFactorPose3</code> with the same sigmas is the exact model of how the data were made. Roll, pitch and, in scenario T, yaw get a sigma of <span class="math inline">\(10^{-5}\)</span> rad rather than zero, so the factor’s covariance can be inverted. The fixes need no prior: three or more of them anchor the graph, and its initial values are dead reckoning from the first fix with the identity rotation.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/fusion.py</strong></pre>
+<pre><strong>slamkit/estimation/fusion.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="slamkit/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>    cur <span class="op">=</span> start</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="slamkit/estimation/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>    cur <span class="op">=</span> start</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    v.insert(<span class="dv">0</span>, cur)</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n <span class="op">-</span> <span class="dv">1</span>):</span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>        g.add(gtsam.BetweenFactorPose3(k, k <span class="op">+</span> <span class="dv">1</span>, odo[k], nm))</span>
@@ -1220,9 +1220,9 @@ Figure&nbsp;23.6: Left: a road after the last fix (black) and the same road dead
 </div>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/fusion.py</strong></pre>
+<pre><strong>slamkit/estimation/fusion.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="slamkit/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(q)):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-filename="slamkit/estimation/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(q)):</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>        c <span class="op">=</span> vertical_cross(q[j])</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>        rw <span class="op">=</span> np.<span class="bu">sum</span>(np.linalg.norm(vertical_cross(q[j] <span class="op">-</span> q[<span class="dv">1</span>:j <span class="op">+</span> <span class="dv">1</span>]), axis<span class="op">=</span><span class="dv">1</span>) <span class="op">**</span> <span class="dv">2</span>) <span class="cf">if</span> j <span class="op">&gt;</span> <span class="dv">1</span> <span class="cf">else</span> <span class="fl">0.0</span></span>
 <span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>        out[j] <span class="op">=</span> (<span class="dv">2</span> <span class="op">*</span> a1 <span class="op">+</span> lat[<span class="st">"p11"</span>] <span class="op">+</span> lat[<span class="st">"p22"</span>] <span class="op">/</span> vbar <span class="op">**</span> <span class="dv">2</span> <span class="op">*</span> c <span class="op">@</span> c <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> lat[<span class="st">"p12"</span>] <span class="op">/</span> vbar <span class="op">*</span> (n0 <span class="op">@</span> c)</span>
@@ -1603,9 +1603,9 @@ d &amp;= H p + n, &amp; H &amp;= -\begin{bmatrix} (u_1 - u_0)^\top \\ (u_2 - u_0
 <p>The covariance has the <span class="math inline">\(\mathbf 1\mathbf 1^\top\)</span> term because both differences share the first satellite’s noise. <span class="math inline">\(\Lambda\)</span> has rank 2: it constrains the position along the street and vertically, and says nothing across the street. The factor is a <code>GPSFactor</code> whose noise model is the information <span class="math inline">\(\Lambda\)</span> plus <span class="math inline">\(10^{-6}\)</span> on the diagonal, so that it can be factorised.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/fusion.py</strong></pre>
+<pre><strong>slamkit/estimation/fusion.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="slamkit/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> np.asarray(los, <span class="bu">float</span>)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14" data-filename="slamkit/estimation/fusion.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> np.asarray(los, <span class="bu">float</span>)</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> <span class="op">-</span>(u[<span class="dv">1</span>:] <span class="op">-</span> u[<span class="dv">0</span>])</span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    C <span class="op">=</span> sigma_rho <span class="op">**</span> <span class="dv">2</span> <span class="op">*</span> (np.eye(<span class="bu">len</span>(H)) <span class="op">+</span> np.ones((<span class="bu">len</span>(H), <span class="bu">len</span>(H))))</span>
 <span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> rng.multivariate_normal(np.zeros(<span class="bu">len</span>(H)), C)</span>

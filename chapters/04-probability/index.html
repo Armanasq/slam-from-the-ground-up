@@ -922,9 +922,9 @@ Figure&nbsp;4.1: The two updates of the example. Orange: before the measurement.
 <p><code>slamkit.filters.kf_update</code> implements <a href="#eq-kf-gain" class="quarto-xref">Equation&nbsp;<span>4.2</span></a> and <a href="#eq-kf-update" class="quarto-xref">Equation&nbsp;<span>4.3</span></a>. It solves for the gain instead of inverting <span class="math inline">\(S\)</span>, and by default it uses the Joseph form of the covariance update, for the reason measured in <a href="#sec-joseph" class="quarto-xref"><span>Section 4.4</span></a>:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/filters.py</strong></pre>
+<pre><strong>slamkit/estimation/filters.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/filters.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> kf_update(x, P, z, H, R, form<span class="op">=</span><span class="st">"joseph"</span>):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/estimation/filters.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> kf_update(x, P, z, H, R, form<span class="op">=</span><span class="st">"joseph"</span>):</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-kf-gain, eq-kf-update. form='joseph' (eq-joseph) or 'short' ((I - K H) P).</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Computes in the dtype of P, so float32 inputs show float32 round-off."""</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> H <span class="op">@</span> P <span class="op">@</span> H.T <span class="op">+</span> R</span>
@@ -1067,9 +1067,9 @@ N_{\text{eff}} = \Big(\sum_i w_i^2\Big)^{-1}, \qquad \sum_i w_i = 1,
 <div class="csl-left-margin">[94] </div><div class="csl-right-inline">G. Grisetti, C. Stachniss, and W. Burgard, <span>‘Improved techniques for grid mapping with <span>Rao-Blackwellized</span> particle filters’</span>, <em>IEEE Transactions on Robotics</em>, vol. 23, no. 1, pp. 34–46, 2007, doi: <a href="https://doi.org/10.1109/tro.2006.889486">10.1109/tro.2006.889486</a>.</div>
 </div></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/filters.py</strong></pre>
+<pre><strong>slamkit/estimation/filters.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/filters.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> systematic_resample(w, rng):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/estimation/filters.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> systematic_resample(w, rng):</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Madow's systematic resampling (Barfoot, section 4.2.8): one uniform draw, M equally spaced pointers.</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns the indices of the chosen particles. A particle of weight w gets floor(M w) or ceil(M w) copies."""</span></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    M <span class="op">=</span> <span class="bu">len</span>(w)</span>
@@ -1137,9 +1137,9 @@ H = \begin{bmatrix} [R^\top g]_\times &amp; 0 &amp; I \end{bmatrix}.
 <p>Gravity fixes roll and pitch but says nothing about rotation about the vertical; the Handbook’s static alignment leaves yaw free for the same reason <span class="citation" data-cites="carlone2026handbook"><a href="../../references.html#ref-carlone2026handbook" role="doc-biblioref">[41]</a>, pdf p.&nbsp;323</span>. In this filter yaw comes from gyro integration, and its variance can only grow.</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/filters.py</strong></pre>
+<pre><strong>slamkit/estimation/filters.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/filters.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> att_update(R, bg, ba, P, f_meas, sigma_f, g<span class="op">=</span><span class="fl">9.81</span>):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/estimation/filters.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> att_update(R, bg, ba, P, f_meas, sigma_f, g<span class="op">=</span><span class="fl">9.81</span>):</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Accelerometer as a gravity sensor: f = R^T (0, 0, g) + b_a + n (eq-gravity-meas). Returns the corrected nominal</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co">    state, the covariance, and the normalised innovation squared."""</span></span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    gb <span class="op">=</span> R.T <span class="op">@</span> np.array([<span class="fl">0.0</span>, <span class="fl">0.0</span>, g])</span>

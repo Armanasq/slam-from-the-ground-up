@@ -862,9 +862,9 @@ window.Quarto = {
 <div class="no-row-height column-margin column-container"></div><p>The <code>.bin</code> files store one laser after another. Each laser’s revolution starts near straight ahead and turns counter-clockwise, which puts the ±180° wrap in the middle of every ring, so counting wraps of the raw azimuth splits each ring in two. Unwrapping the azimuth from the first point and cutting every full turn gives exactly 64 rings on every scan the lab sampled (check G1).</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/grid.py</strong></pre>
+<pre><strong>slamkit/mapping/grid.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/grid.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>    az <span class="op">=</span> np.arctan2(X[:, <span class="dv">1</span>], X[:, <span class="dv">0</span>])</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/mapping/grid.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>    az <span class="op">=</span> np.arctan2(X[:, <span class="dv">1</span>], X[:, <span class="dv">0</span>])</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    cand <span class="op">=</span> np.nonzero(np.diff(az) <span class="op">&lt;</span> <span class="op">-</span>np.pi)[<span class="dv">0</span>] <span class="op">+</span> <span class="dv">1</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    starts, last <span class="op">=</span> [], <span class="op">-</span>min_gap</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> c <span class="kw">in</span> cand:</span>
@@ -1005,9 +1005,9 @@ p 0.7858349950801953</code></pre>
 <p>The code reproduces the three log-odds and the probability of the hand calculation; the trailing digits are the grid’s single precision. The update in <code>slamkit</code> reuses chapter 28’s beam traversal in the plane <span class="math inline">\(z = 0\)</span>:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/grid.py</strong></pre>
+<pre><strong>slamkit/mapping/grid.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/grid.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> integrate(<span class="va">self</span>, pose, P):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/mapping/grid.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> integrate(<span class="va">self</span>, pose, P):</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""eq-logodds-2d with the inverse sensor model eq-ism: l &lt;- clamp(l + l_occ) where a beam ended,</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">        clamp(l + l_free) where it passed. Each cell appears once per scan, so plain indexing is enough."""</span></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        hit, free <span class="op">=</span> <span class="va">self</span>.cells(pose, P)</span>
@@ -1031,9 +1031,9 @@ L(q) = -\frac{\min(d(q), d_{\max})^2}{2\sigma^2},
 <p>where <span class="math inline">\(d(q)\)</span> is the distance from <span class="math inline">\(q\)</span> to the nearest reference point. Scoring by distance ignores what the beam passed through on its way, a simplification Olson states and shares with earlier work <span class="citation" data-cites="olson2009correlative"><a href="../../references.html#ref-olson2009correlative" role="doc-biblioref">[155, p. 3]</a></span>. <span class="math inline">\(L\)</span> is computed once on a raster, a lookup table, so scoring a pose costs one memory read per point. The floor at <span class="math inline">\(d_{\max}\)</span> keeps a point with no counterpart, a car that moved or a wall seen only now, from dominating the sum. The lab uses 0.1 m cells, <span class="math inline">\(\sigma = 0.2\)</span> m and <span class="math inline">\(d_{\max} = 0.6\)</span> m, so a point contributes between <span class="math inline">\(-4.5\)</span> and 0.</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/grid.py</strong></pre>
+<pre><strong>slamkit/mapping/grid.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/grid.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> ndimage.distance_transform_edt(<span class="op">~</span>hit) <span class="op">*</span> res</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="slamkit/mapping/grid.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>        d <span class="op">=</span> ndimage.distance_transform_edt(<span class="op">~</span>hit) <span class="op">*</span> res</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.floor <span class="op">=</span> <span class="op">-</span>d_max <span class="op">**</span> <span class="dv">2</span> <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> sigma <span class="op">**</span> <span class="dv">2</span>)</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.L <span class="op">=</span> np.maximum(<span class="op">-</span>d <span class="op">**</span> <span class="dv">2</span> <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> sigma <span class="op">**</span> <span class="dv">2</span>), <span class="va">self</span>.floor).astype(np.float32)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
@@ -1066,9 +1066,9 @@ Figure&nbsp;25.2: One row of the score table, blocks of eight cells. Top: the sc
 </div>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/grid.py</strong></pre>
+<pre><strong>slamkit/mapping/grid.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="slamkit/grid.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> aligned:</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="slamkit/mapping/grid.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> aligned:</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>        n0, n1 <span class="op">=</span> (<span class="op">-</span>(<span class="op">-</span>np.array(L.shape) <span class="op">//</span> f)) <span class="op">*</span> f</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>        P <span class="op">=</span> np.full((n0, n1), L.<span class="bu">min</span>(), L.dtype)</span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>        P[:L.shape[<span class="dv">0</span>], :L.shape[<span class="dv">1</span>]] <span class="op">=</span> L</span>
@@ -1257,9 +1257,9 @@ Figure&nbsp;25.2: One row of the score table, blocks of eight cells. Top: the sc
 <p><code>laplace_fit</code> fits the ten coefficients by least squares to the 27 scores of the 3 × 3 × 3 lattice around the peak. The stationary point refines the pose below one cell, and <span class="math inline">\(H^{-1}\)</span> is the covariance:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/grid.py</strong></pre>
+<pre><strong>slamkit/mapping/grid.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="slamkit/grid.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.c_[np.ones(<span class="bu">len</span>(d)), d, (d[:, :, <span class="va">None</span>] <span class="op">*</span> d[:, <span class="va">None</span>, :])[:, iu[<span class="dv">0</span>], iu[<span class="dv">1</span>]]]</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="slamkit/mapping/grid.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.c_[np.ones(<span class="bu">len</span>(d)), d, (d[:, :, <span class="va">None</span>] <span class="op">*</span> d[:, <span class="va">None</span>, :])[:, iu[<span class="dv">0</span>], iu[<span class="dv">1</span>]]]</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    coef <span class="op">=</span> np.linalg.lstsq(A, S.ravel(), rcond<span class="op">=</span><span class="va">None</span>)[<span class="dv">0</span>]</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    Q <span class="op">=</span> np.zeros((<span class="dv">3</span>, <span class="dv">3</span>))</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    Q[iu] <span class="op">=</span> coef[<span class="dv">4</span>:]</span>
@@ -1542,9 +1542,9 @@ Figure&nbsp;25.5: Heading error of the odometry along the stretch with the first
 <p>Odometry matches every scan to the previous one from the identity, with no motion prior. A keyframe every tenth scan looks for an earlier keyframe at least 300 frames back and within 15 m of it on the odometry; that pair is matched with a ±8 m, ±8° window around the odometry’s guess. A match is accepted when its mean log-likelihood per point is above <span class="math inline">\(-2.0\)</span> (the floor is <span class="math inline">\(-4.5\)</span>) and the best pose is not on the window’s edge. Every edge carries its Laplace covariance plus the variance of one lattice cell, and loop edges get a Huber kernel. The covariance is in the reference frame’s axes, while GTSAM’s <code>Pose2</code> perturbs on the right, in the frame of the second pose, so the translation block is rotated by <span class="math inline">\(R(\theta)^\top\)</span> first:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/grid.py</strong></pre>
+<pre><strong>slamkit/mapping/grid.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="slamkit/grid.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.eye(<span class="dv">3</span>)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="slamkit/mapping/grid.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>    J <span class="op">=</span> np.eye(<span class="dv">3</span>)</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(rel[<span class="dv">2</span>]), np.sin(rel[<span class="dv">2</span>])</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    J[:<span class="dv">2</span>, :<span class="dv">2</span>] <span class="op">=</span> [[c, s], [<span class="op">-</span>s, c]]</span>
 <span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> J <span class="op">@</span> cov <span class="op">@</span> J.T</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>

@@ -942,9 +942,9 @@ H = \frac{\partial g}{\partial x} = J^\top W J + \sum_i w_i\, r_i\, \nabla^2 r_i
 <p>Raising the weight of the measurement at 1 pulls the mean towards 1, and the measurement with three times the weight moves the mean three times as much. <code>slamkit.learned</code> implements <a href="#eq-learned-gn-step" class="quarto-xref">Equation&nbsp;<span>31.2</span></a> and <a href="#eq-learned-ift" class="quarto-xref">Equation&nbsp;<span>31.3</span></a> for any residual function:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/learned.py</strong></pre>
+<pre><strong>slamkit/optim/learned.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/learned.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> x_star.detach().clone().requires_grad_(<span class="va">True</span>)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/optim/learned.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> x_star.detach().clone().requires_grad_(<span class="va">True</span>)</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> z.detach().clone().requires_grad_(<span class="va">True</span>)</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> w.detach().clone().requires_grad_(<span class="va">True</span>)</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> res(x, z)</span>

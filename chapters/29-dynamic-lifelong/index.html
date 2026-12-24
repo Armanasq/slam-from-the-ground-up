@@ -1013,9 +1013,9 @@ d^2 = \mathbf{r}^\top \Sigma^{-1}\mathbf{r}.
 <p>20.3 is above 9.21, so the point is flagged. At 2 m, 6.4 px is 2.4 cm in one frame, a walking speed of about 0.7 m/s. The code reproduces it: the lab prints <span class="math inline">\(\hat u\)</span> = 386.62, <span class="math inline">\(|\mathbf{r}|\)</span> = 6.38 px and <span class="math inline">\(d^2\)</span> = 20.3.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/dynamic.py</strong></pre>
+<pre><strong>slamkit/mapping/dynamic.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/dynamic.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mc_test(u0, z0, s0, u1, s1, T10, K, alpha<span class="op">=</span><span class="fl">0.01</span>):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/mapping/dynamic.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mc_test(u0, z0, s0, u1, s1, T10, K, alpha<span class="op">=</span><span class="fl">0.01</span>):</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-dyn-d2: the squared Mahalanobis norm of the motion-consistency residual under the static hypothesis,</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Sigma = (s0^2 + s1^2) I + sigma_z^2 j j^T with s the keypoint's pixel sigma (1.2^level for ORB), sigma_z =</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">    DEPTH_C z0^2 and j = d u_pred / d z0. Returns d2 (N,) and the mask of points consistent with the ego-motion</span></span>

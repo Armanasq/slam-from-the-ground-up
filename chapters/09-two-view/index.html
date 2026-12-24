@@ -943,9 +943,9 @@ T = \begin{pmatrix} s &amp; 0 &amp; -s c_u\\ 0 &amp; s &amp; -s c_v\\ 0 &amp; 0 
 <p>solve for <span class="math inline">\(\hat F\)</span> on the transformed points, then undo it with <span class="math inline">\(F = T_1^\top \hat F\, T_2\)</span>.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/twoview.py</strong></pre>
+<pre><strong>slamkit/frontend/twoview.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> eight_point(x1, x2, normalise<span class="op">=</span><span class="va">True</span>, essential<span class="op">=</span><span class="va">False</span>):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/frontend/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> eight_point(x1, x2, normalise<span class="op">=</span><span class="va">True</span>, essential<span class="op">=</span><span class="va">False</span>):</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-eight-point: F (or E for normalised coordinates with essential=True) with x1~^T F x2~ = 0 from N &gt;= 8</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">    matches. normalise applies hartley_T to each image first. The smallest singular value is set to zero (rank 2);</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co">    for E the two others are then set equal (eq-e-project). Returned with unit Frobenius norm."""</span></span>
@@ -1014,9 +1014,9 @@ k = \frac{\log(1-p)}{\log(1-w^s)} .
 <div class="csl-left-margin">[70] </div><div class="csl-right-inline">M. A. Fischler and R. C. Bolles, <span>‘Random sample consensus: A paradigm for model fitting with applications to image analysis and automated cartography’</span>, <em>Communications of the <span>ACM</span></em>, vol. 24, no. 6, pp. 381–395, 1981, doi: <a href="https://doi.org/10.1145/358669.358692">10.1145/358669.358692</a>.</div>
 </div></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/twoview.py</strong></pre>
+<pre><strong>slamkit/frontend/twoview.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>    ws <span class="op">=</span> w <span class="op">**</span> s</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/frontend/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>    ws <span class="op">=</span> w <span class="op">**</span> s</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> ws <span class="op">&gt;=</span> <span class="dv">1</span>:</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="fl">1.0</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> ws <span class="op">&lt;=</span> <span class="dv">0</span>:</span>
@@ -1119,9 +1119,9 @@ Figure&nbsp;9.4: The four poses of one <span class="math inline">\(E\)</span> fr
 </div>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/twoview.py</strong></pre>
+<pre><strong>slamkit/frontend/twoview.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> decompose_essential(E):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/frontend/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> decompose_essential(E):</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-e-decomp: the four (R, t) with E ~ [t]x R, |t| = 1: R in {U W V^T, U W^T V^T}, t = +-u3."""</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    U, _, Vt <span class="op">=</span> np.linalg.svd(E)</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    U, Vt <span class="op">=</span> U <span class="op">*</span> np.linalg.det(U), Vt <span class="op">*</span> np.linalg.det(Vt)                 <span class="co"># proper rotations; E is defined up to sign</span></span>
@@ -1166,9 +1166,9 @@ x_2 P_2^{3\top} - P_2^{1\top}\\ y_2 P_2^{3\top} - P_2^{2\top}\end{pmatrix} \tild
 \tag{9.13}\]</span></span></p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/twoview.py</strong></pre>
+<pre><strong>slamkit/frontend/twoview.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> triangulate_linear(T12, x1, x2):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="slamkit/frontend/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> triangulate_linear(T12, x1, x2):</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""eq-tri-linear: points in camera 1 from normalised coordinates, by the null vector of the 4 x 4 DLT system</span></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co">    of P1 = [I | 0] and P2 = [R^T | -R^T t] (camera 2 sees X_2 = R^T (X_1 - t))."""</span></span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    R, t <span class="op">=</span> T12[:<span class="dv">3</span>, :<span class="dv">3</span>], T12[:<span class="dv">3</span>, <span class="dv">3</span>]</span>
@@ -1217,9 +1217,9 @@ u_1 = \frac{h_1^\top \tilde u_2}{h_3^\top \tilde u_2}, \quad v_1 = \frac{h_2^\to
 <p>Compare <a href="#eq-eight-row" class="quarto-xref">Equation&nbsp;<span>9.4</span></a>. There a match gave one equation, because a point on a line is free to slide along it. Here a match gives two, because <span class="math inline">\(H\)</span> says where the point lands. Four matches, no three on a line, fix <span class="math inline">\(H\)</span>, and with more the answer is again the singular vector of the smallest singular value. Gao calls this the direct linear transform <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[83]</a>, pdf p.&nbsp;163</span>. The entries of a row in pixels range from 1 to <span class="math inline">\(10^6\)</span>, as they did for <span class="math inline">\(F\)</span>, so Hartley’s normalisation of <a href="#eq-hartley-T" class="quarto-xref">Equation&nbsp;<span>9.7</span></a> is applied to both images and undone at the end. Chapter 07 needed the same function for calibration boards, so it lives there:</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/camera.py</strong></pre>
+<pre><strong>slamkit/sensors/camera.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="slamkit/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.zeros((<span class="dv">2</span> <span class="op">*</span> <span class="bu">len</span>(P), <span class="dv">9</span>))</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="slamkit/sensors/camera.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>    A <span class="op">=</span> np.zeros((<span class="dv">2</span> <span class="op">*</span> <span class="bu">len</span>(P), <span class="dv">9</span>))</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    A[<span class="dv">0</span>::<span class="dv">2</span>, <span class="dv">0</span>:<span class="dv">3</span>], A[<span class="dv">0</span>::<span class="dv">2</span>, <span class="dv">6</span>:<span class="dv">9</span>] <span class="op">=</span> a, <span class="op">-</span>b[:, :<span class="dv">1</span>] <span class="op">*</span> a</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    A[<span class="dv">1</span>::<span class="dv">2</span>, <span class="dv">3</span>:<span class="dv">6</span>], A[<span class="dv">1</span>::<span class="dv">2</span>, <span class="dv">6</span>:<span class="dv">9</span>] <span class="op">=</span> a, <span class="op">-</span>b[:, <span class="dv">1</span>:<span class="dv">2</span>] <span class="op">*</span> a</span>
 <span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    H <span class="op">=</span> np.linalg.svd(A)[<span class="dv">2</span>][<span class="op">-</span><span class="dv">1</span>].reshape(<span class="dv">3</span>, <span class="dv">3</span>)</span>
@@ -1261,9 +1261,9 @@ R = \big[\,Hv_2\;\; Hw\;\; Hv_2 \times Hw\,\big]\,\big[\,v_2\;\; w\;\; n\,\big]^
 \tag{9.18}\]</span></span></p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/twoview.py</strong></pre>
+<pre><strong>slamkit/frontend/twoview.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>        w <span class="op">=</span> (a <span class="op">*</span> Vt[<span class="dv">0</span>] <span class="op">+</span> sg <span class="op">*</span> c <span class="op">*</span> Vt[<span class="dv">2</span>]) <span class="op">/</span> np.hypot(a, c)      <span class="co"># with Vt[1], spans a plane that H maps without stretch</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="slamkit/frontend/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>        w <span class="op">=</span> (a <span class="op">*</span> Vt[<span class="dv">0</span>] <span class="op">+</span> sg <span class="op">*</span> c <span class="op">*</span> Vt[<span class="dv">2</span>]) <span class="op">/</span> np.hypot(a, c)      <span class="co"># with Vt[1], spans a plane that H maps without stretch</span></span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>        n <span class="op">=</span> np.cross(Vt[<span class="dv">1</span>], w)</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>        Hv, Hw <span class="op">=</span> H <span class="op">@</span> Vt[<span class="dv">1</span>], H <span class="op">@</span> w</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> np.stack([Hv, Hw, np.cross(Hv, Hw)], <span class="dv">1</span>) <span class="op">@</span> np.stack([Vt[<span class="dv">1</span>], w, n], <span class="dv">1</span>).T</span>
@@ -1351,9 +1351,9 @@ Figure&nbsp;9.7: Simulated: 300 points 5 to 50 m ahead, the KITTI camera, 0.5 px
 <p>Two flags do respond. ORB-SLAM’s <span class="math inline">\(R_H\)</span> was derived above. The other is the derotated parallax: remove the estimated rotation from each match and measure how far the points still move, which is the motion a translation has to explain. On the warped pair its median is 0.35 px.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/twoview.py</strong></pre>
+<pre><strong>slamkit/frontend/twoview.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> derotated_parallax(R, x1, x2, K):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13" data-filename="slamkit/frontend/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> derotated_parallax(R, x1, x2, K):</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Pixel distance between each u1 and where u2 lands after the rotation alone is removed (x2 rotated into camera</span></span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="co">    1): the part of the image motion a translation has to explain."""</span></span>
 <span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> _h(x2) <span class="op">@</span> R.T</span>
@@ -1499,10 +1499,10 @@ Figure&nbsp;9.8: Translation-direction error against two degeneracy flags, one m
 \tag{9.21}\]</span></span></p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/twoview.py</strong></pre>
+<pre><strong>slamkit/frontend/twoview.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="slamkit/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> jacobian(<span class="va">self</span>, T):</span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>        <span class="im">from</span> .camera <span class="im">import</span> project_jacobian</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17" data-filename="slamkit/frontend/twoview.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> jacobian(<span class="va">self</span>, T):</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>        <span class="im">from</span> ..sensors.camera <span class="im">import</span> project_jacobian</span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>        R <span class="op">=</span> T[:<span class="dv">3</span>, :<span class="dv">3</span>]</span>
 <span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>        Jp <span class="op">=</span> project_jacobian(<span class="va">self</span>.X <span class="op">@</span> R.T <span class="op">+</span> T[:<span class="dv">3</span>, <span class="dv">3</span>], <span class="va">self</span>.K)                  <span class="co"># (N, 2, 3)</span></span>
 <span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>        dX <span class="op">=</span> np.concatenate([np.broadcast_to(R, (<span class="bu">len</span>(<span class="va">self</span>.X), <span class="dv">3</span>, <span class="dv">3</span>)),</span>
