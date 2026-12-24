@@ -23,7 +23,7 @@ The shares come from cProfile, which charges small Python functions too much, so
 3. On real input the kernel is at least 5 times faster than its twin, and the job around it at least 1.5 times (`tools/native_speed.py`). Under either bar it is deleted
 4. The pipeline still lands on its known answer, and its result moves by at most 1e-6 m (1e-9 relative in the cost for bundle adjustment)
 5. A kernel checks shapes and index ranges before it touches memory, releases the interpreter lock, uses one thread and no fused multiply-add, so a result does not depend on the machine
-6. C++17 and pybind11 only. No new run-time dependency
+6. C++17 and pybind11, unless another language wins the comparison below. No new run-time dependency
 
 Rule 2 was narrowed on 2026-12-24, with the owner's approval and after the MSCKF kernel had failed it: 8 of 7857 landmarks on V2_01 differed by up to 8e-9. These are tracks of wrong matches, most of them triangulated tens to hundreds of kilometres away, and the gate rejects all of them. Where a last-bit change of the input moves NumPy's own answer by more than 1e-12, the kernel may differ by at most 10 times that movement. Everywhere else 1e-12 stays, and so does rule 4 (`landmarks_over` in `tools/native_speed.py`).
 
@@ -39,7 +39,7 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 | `ba.cpp` | `ba.normal_blocks` and the elimination in `ba.schur_solve` | on BAL 21-11315, normal equations 45.9 to 4.4 ms (10 times), Schur solve 107 to 11.2 ms (9.5 times), 10 iterations of `ba.solve` 1785 to 459 ms (3.9 times); on the held-out 49-7776 9.7, 8.4 and 4.1 times. At most 3.5e-13 from NumPy, relative to the diagonal; the final cost does not move by more than 1.1e-12. The Jacobians are still NumPy and now take about half of an iteration |
 | `window.cpp` | linearisation and cost in `vio.Window` | started |
 | `msckf.cpp` | triangulation, feature rows and propagation in `vio.Filter` | on V2_01, 1169 triangulations 1941 to 11 ms (176 times), feature rows 23 times, propagation 7 times, the filter 4.4 times; on the held-out V1_03 the filter 5.5 times with the same error, 0.050 m |
-| `lidar.cpp` | nearest neighbours, map upkeep and the registration loop in `lio` | started |
+| `lidar.cpp` | nearest neighbours, map upkeep and the normal equations in `lio` | on KITTI 00, map update 5.9 times, registration 6.2 times, odometry 4.3 times; on the held-out scans 1000 to 1149 77.7 to 16.0 ms per scan. Poses are equal bit for bit. The shell search alone was 2.7 to 3.1 times faster and missed the bar; keeping nine candidates per point between iterations, with a distance bound that proves the answer unchanged, passed it. `keep_first_per_voxel` stays in NumPy: compiled it was about 3 times faster |
 
 Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149.
 
@@ -48,3 +48,12 @@ Held-out data for the final check of each kernel, not used while writing it: BAL
 With the bundle adjustment kernel on, `test_solve_matches_opt_and_recovers_the_truth` failed. It compared the costs of two solvers on noise-free data to 1e-9 relative, down to costs of 3e-14, where the residuals are only rounding. Cause, by test: over 20 scenes (seeds 0 to 19) the NumPy code failed it 14 times and the kernel 17; the test used the one scene on which NumPy passed. Both recovered the true points every time.
 
 The owner approved a new tolerance on 2026-12-24. It adds the most that rounding every pixel value once can move the cost, sqrt(2 F n) eps max|z|. Rule set before the run: 20 new scenes (seeds 100 to 119) pass with both codes, and a step wrong by one part in a million still fails. Both hold.
+
+## Which language
+
+The owner asked on 2026-12-24 for C, C++, Rust, Go or any other language that makes things faster. Each language is one more toolchain a user needs to build slamkit, so it has to earn its place. Rules, written before any of it was timed:
+
+- The job is the next hot spot, the residuals and Jacobians of bundle adjustment (`ba.bal_blocks`, about half of an iteration now), and Hamming distances as a second case
+- The same algorithm in C, C++, Rust and Go, called through a C interface on the same real arrays, with optimisation on and no fused multiply-add, one thread. Every version must equal the NumPy twin to 1e-12 (Hamming: exactly)
+- A language is added to the build if it is at least 1.2 times faster than C++ on the Jacobians, more than the spread between repeated runs. Otherwise C++ stays the only one
+- Threads are a separate question, in C++ and Rust, on four cores: they are used if the result stays equal bit for bit and `ba.solve` as a whole gets at least 1.3 times faster than with one thread
