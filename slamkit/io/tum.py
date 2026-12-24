@@ -11,6 +11,8 @@ def read_trajectory(path, frame="world", child="body"):
     rows = [l.replace(",", " ").split() for l in Path(path).read_text().splitlines() if l.strip() and l[0] != "#"]
     if any(len(r) != 8 for r in rows):
         raise ValueError(f"{path}: a TUM trajectory line has 8 fields")
+    if not rows:
+        raise ValueError(f"{path}: no poses")
     a = np.array([r[1:] for r in rows], float)
     T = np.tile(np.eye(4), (len(a), 1, 1))
     T[:, :3, 3] = a[:, :3]

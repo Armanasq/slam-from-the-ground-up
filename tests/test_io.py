@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import numpy as np
 import pytest
-from slamkit import datasets, exam
+from slamkit import datasets, exam, graph
 from slamkit.io import euroc, kitti, tum
 from slamkit.types import Trajectory, Measurement
 
@@ -104,3 +104,66 @@ def test_trajectory_validates_its_input():
         Measurement("imu0", 0.5, "imu0", None)
     tr = Trajectory(np.array([0, 10, 20]), T)
     assert len(tr[::2]) == 2 and tr.seconds()[-1] == 2e-8
+
+
+# ---- files that are damaged, or hold something the reader does not know ----
+
+SE2_EDGE = "EDGE_SE2 {} {} 1 0 0.1 2 0 0 2 0 3\n"
+
+
+@pytest.mark.filterwarnings("ignore:invalid value")
+@pytest.mark.parametrize("line, says", [("1 nan 2 3 0 0 0 1", "pose 1"), ("1 1 2 3 0 0 0 0", "pose 1"), ("1 1 2 3 0 0 1", "8 fields")])
+def test_a_trajectory_with_a_bad_pose_is_refused(tmp_path, line, says):
+    p = tmp_path / "t.txt"
+    p.write_text(f"0 1 2 3 0 0 0 1\n{line}\n")
+    with pytest.raises(ValueError, match=says):
+        tum.read_trajectory(p)
+
+
+def test_an_empty_trajectory_file_is_refused(tmp_path):
+    p = tmp_path / "t.txt"
+    p.write_text("# time tx ty tz qx qy qz qw\n")
+    with pytest.raises(ValueError, match="no poses"):
+        tum.read_trajectory(p)
+
+
+@pytest.mark.parametrize("text, says", [
+    ("", "no EDGE_SE2 or EDGE_SE3:QUAT"), (SE2_EDGE.format(0, 1) + "EDGE_SE2 1 2 1 0 0.1\n", "line 2: EDGE_SE2 with 3 numbers"),
+    (SE2_EDGE.format(0, 1) + "LANDMARK2 0 7 1 1 1 0 1\n", "line 2: LANDMARK2"),
+    (SE2_EDGE.format(0, 1) + "EDGE_PRIOR_SE2 0 0 0 0 1 0 0 1 0 1\n", "line 2: EDGE_PRIOR_SE2"),
+    (SE2_EDGE.format(0, 1) + "VERTEX_SE3:QUAT 0 0 0 0 0 0 0 1\n", "2D and 3D"),
+    ("VERTEX_SE2 0 0 0 0\n" + SE2_EDGE.format(0, 1), "1 of 2 poses")])
+def test_a_g2o_file_that_would_be_misread_is_refused(tmp_path, text, says):
+    """A landmark or a prior that is skipped changes the problem, and the optimiser then solves the wrong one."""
+    p = tmp_path / "g.g2o"
+    p.write_text(text)
+    with pytest.raises(ValueError, match=says):
+        graph.read_g2o(p)
+
+
+def test_g2o_ids_with_gaps_are_renumbered(tmp_path):
+    """After keyframes were removed a map's ids have gaps. The same graph with ids 0, 1, 2 is the reference."""
+    out = []
+    for ids in ((0, 1, 2), (4, 10, 11)):
+        p = tmp_path / f"{ids[0]}.g2o"
+        p.write_text("PARAMS_SE2OFFSET 0 0 0 0\n" + "".join(f"VERTEX_SE2 {i} {k} 0 0.1\n" for k, i in enumerate(ids))
+                     + SE2_EDGE.format(ids[0], ids[1]) + SE2_EDGE.format(ids[2], ids[1]) + f"FIX {ids[0]}\n")
+        out.append(graph.read_g2o(p))
+    a, b = out
+    assert a["ids"] == [0, 1, 2] and b["ids"] == [4, 10, 11] and a["n"] == b["n"] == 3
+    assert [f[:2] for f in b["factors"]] == [(0, 1), (2, 1)] == [f[:2] for f in a["factors"]]
+    assert np.array_equal(a["X0"], b["X0"]) and np.array_equal(a["info"], b["info"])
+
+
+def test_a_truncated_kitti_or_euroc_table_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setenv("SLAM_KITTI", str(tmp_path))
+    monkeypatch.setenv("SLAM_EUROC", str(tmp_path))
+    (tmp_path / "00/velodyne").mkdir(parents=True)
+    (tmp_path / "00/poses.txt").write_text("1 0 0 0 0 1 0 0 0 0 1\n" * 2)
+    (tmp_path / "00/velodyne/000000.bin").write_bytes(b"\0" * 20)
+    (tmp_path / "s/mav0/imu0").mkdir(parents=True)
+    (tmp_path / "s/mav0/imu0/data.csv").write_text("#t\n1,2,3,4,5,6\n2,2,3,4,5,6\n")
+    for f, says in ((lambda: datasets.kitti_poses(), "12 numbers"), (lambda: datasets.kitti_velodyne(0), "16 bytes"),
+                    (lambda: datasets.euroc_imu("s"), "7 columns")):
+        with pytest.raises(ValueError, match=says):
+            f()

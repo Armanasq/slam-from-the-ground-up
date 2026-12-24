@@ -83,7 +83,8 @@ def tum_sequence(seq, max_dt=0.02):
     i, j = tum_associate(tr, td, max_dt)
     rgb, dep = [d / fr[k][0] for k in i], [d / fd[k][0] for k in j]
     missing = [p for p in rgb + dep if not p.exists()]
-    assert not missing, f"{len(missing)} listed files missing, first {missing[0]}"
+    if missing:
+        raise FileNotFoundError(f"{len(missing)} listed files missing, first {missing[0]}")
     return {"t": tr[i], "t_depth": td[j], "rgb": rgb, "depth": dep, "t_gt": tg, "T_gt": tum_poses(g),
             "n_rgb": len(tr), "n_depth": len(td), "dir": d, "seq": seq}
 
@@ -92,7 +93,8 @@ def tum_frame(S, k):
     """Frame k of tum_sequence S: grey image (uint8), colour image (H, W, 3 uint8, RGB) and depth in metres (0 = none)."""
     bgr = cv2.imread(str(S["rgb"][k]), cv2.IMREAD_COLOR)
     dep = cv2.imread(str(S["depth"][k]), cv2.IMREAD_UNCHANGED)
-    assert dep.dtype == np.uint16, dep.dtype
+    if dep.dtype != np.uint16:
+        raise ValueError(f"{S['depth'][k]}: depth is stored as uint16, not {dep.dtype}")
     return cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), bgr[:, :, ::-1], dep.astype(np.float32) / DEPTH_SCALE
 
 

@@ -64,7 +64,8 @@ class _HTTPFile(io.RawIOBase):
         req = urllib.request.Request(self.url, headers={"Range": f"bytes={start}-{end - 1}"})
         with urllib.request.urlopen(req) as r:
             self.block = (start, r.read())
-        assert len(self.block[1]) == end - start, "short range read"
+        if len(self.block[1]) != end - start:
+            raise OSError(f"{self.url}: {len(self.block[1])} bytes instead of {end - start}")
 
     def readinto(self, b):
         n = min(len(b), self.size - self.pos)

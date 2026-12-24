@@ -135,15 +135,16 @@ def read_g2o(path, rot_info="log"):
     the rotation vector to first order (g2o edge_se3.cpp:63, isometry3d_mappings.cpp:97). Read as "log", rotation weighs
     four times what g2o gives it. rot_info="quaternion" converts the information to that of Log, exact for small
     residuals. The default stays "log", so results compare with GTSAM's and SE-Sync's. Planar files hold an angle and are
-    the same either way. Returns a dict: G, n, X0 (the file's
-    vertices, or None when it has none), factors (i, j, Z, L) with L^T L = information, and info (m, k, k)."""
+    the same either way. A line that would change the problem and is not read here (a landmark, a prior) raises; FIX and
+    PARAMS lines are skipped. Returns a dict: G, n, X0 (the file's vertices, or None when it has none), factors
+    (i, j, Z, L) with L^T L = information, info (m, k, k), and ids: pose k of the graph is the file's ids[k]."""
     if rot_info not in ("log", "quaternion"):
         raise ValueError(f"rot_info is 'log' or 'quaternion', not {rot_info!r}")
     X0, fac, info = {}, [], []
     with open(path) as f:
-        for line in f:
+        for n, line in enumerate(f, 1):
             w = line.split()
-            if not w:
+            if not w or w[0] == "FIX" or w[0].startswith(("#", "PARAMS")):
                 continue
             if w[0] == "VERTEX_SE2":
                 X0[int(w[1])] = exp_se2_params(*map(float, w[2:5]))
@@ -153,7 +154,8 @@ def read_g2o(path, rot_info="log"):
                 three = w[0] == "EDGE_SE2"
                 k, m = (3, 3) if three else (6, 7)
                 v = np.array(w[3:], float)
-                assert len(v) == m + k * (k + 1) // 2, f"{path}: {w[0]} with {len(v)} numbers"
+                if len(v) != m + k * (k + 1) // 2:
+                    raise ValueError(f"{path}, line {n}: {w[0]} with {len(v)} numbers after its ids")
                 Z = exp_se2_params(*v[:3]) if three else _pose3(v[:7])
                 I = np.zeros((k, k))
                 I[np.triu_indices(k)] = v[m:]
@@ -163,11 +165,18 @@ def read_g2o(path, rot_info="log"):
                     I = half[:, None] * I * half
                 fac.append((int(w[1]), int(w[2]), Z, np.linalg.cholesky(I).T))
                 info.append(I)
-    ids = sorted({i for i, j, *_ in fac} | {j for i, j, *_ in fac} | set(X0))
-    assert ids == list(range(len(ids))), f"{path}: pose ids are not 0..n-1"
-    G = SE2 if fac[0][2].shape == (3, 3) else lie.SE3
-    X = np.array([X0[k] for k in ids]) if X0 else None
-    return dict(G=G, n=len(ids), X0=X, factors=fac, info=np.array(info))
+            else:
+                raise ValueError(f"{path}, line {n}: {w[0]} is not read here, and without it this is another problem")
+    if not fac:
+        raise ValueError(f"{path}: no EDGE_SE2 or EDGE_SE3:QUAT")
+    if len({Z.shape for _, _, Z, _ in fac} | {x.shape for x in X0.values()}) > 1:
+        raise ValueError(f"{path}: 2D and 3D poses in one graph")
+    ids = sorted({i for i, *_ in fac} | {j for _, j, *_ in fac} | set(X0))
+    if X0 and len(X0) < len(ids):
+        raise ValueError(f"{path}: a vertex for only {len(X0)} of {len(ids)} poses")
+    at = {i: k for k, i in enumerate(ids)}
+    return dict(G=SE2 if fac[0][2].shape == (3, 3) else lie.SE3, n=len(ids), info=np.array(info), ids=ids,
+                X0=np.array([X0[i] for i in ids]) if X0 else None, factors=[(at[i], at[j], Z, L) for i, j, Z, L in fac])
 
 
 def exp_se2_params(x, y, th):

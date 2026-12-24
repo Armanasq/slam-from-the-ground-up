@@ -158,7 +158,8 @@ class KeyframeSLAM:
 
     def __init__(self, K, b, voc, cfg=Settings(), max_depth=None, row_offset=None, log=None):
         self.K, self.b, self.voc, self.cfg, self.log = K, b, voc, cfg, log
-        assert cfg.descriptor_policy in ("representative", "newest"), cfg.descriptor_policy
+        if cfg.descriptor_policy not in ("representative", "newest"):
+            raise ValueError(f"descriptor_policy is 'representative' or 'newest', not {cfg.descriptor_policy!r}")
         self.f = K[0, 0]
         self.max_depth = self.f * b if max_depth is None else max_depth
         self.row_offset = row_offset

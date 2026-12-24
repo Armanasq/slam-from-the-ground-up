@@ -221,7 +221,8 @@ def euroc_camera(seq="V2_01_easy", cam="cam0"):
         return np.array(re.search(key + r":\s*\[([^\]]*)\]", text).group(1).split(","), float)
     fu, fv, cu, cv = vec("intrinsics")
     model = re.search(r"distortion_model:\s*(\S+)", text).group(1)
-    assert model == "radial-tangential", model
+    if model != "radial-tangential":
+        raise ValueError(f"{seq}/{cam}: distortion model {model!r}, only 'radial-tangential' is read")
     K = np.array([[fu, 0, cu], [0, fv, cv], [0, 0, 1.0]])
     return K, vec("distortion_coefficients"), tuple(int(x) for x in vec("resolution")), model
 

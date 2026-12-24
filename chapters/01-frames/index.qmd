@@ -289,8 +289,7 @@ The reader turns each row into $T_{RB}$, reading the quaternion scalar first:
 def euroc_groundtruth(seq="V2_01_easy"):
     """Body (IMU) frame poses T_RB in the Vicon world frame R, from state_groundtruth_estimate0.
     Returns t in seconds, T (N, 4, 4), and the raw table (velocity and biases in columns 8 to 16)."""
-    d = _csv(euroc_dir(seq) / "state_groundtruth_estimate0" / "data.csv")
-    assert d.shape[1] == 17, d.shape
+    d = _csv(euroc_dir(seq) / "state_groundtruth_estimate0" / "data.csv", 17)
     T = np.tile(np.eye(4), (len(d), 1, 1))
     T[:, :3, 3] = d[:, 1:4]
     T[:, :3, :3] = [quat_to_R(q) for q in d[:, 4:8]]

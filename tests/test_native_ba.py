@@ -355,3 +355,13 @@ def test_wrong_shapes_and_indices_are_refused():
         if "ci" in args:
             with pytest.raises(TypeError):
                 f(**{**args, "ci": args["ci"] + 0.5})
+
+
+@pytest.mark.filterwarnings("ignore:divide by zero", "ignore:invalid value")
+def test_a_stereo_residual_is_the_same_with_and_without_jacobians():
+    """A right pixel that was measured never counts as a perfect match, also where its projection is 0 / 0 (a point in
+    the plane of the right camera): the step and the cost it is judged by have to see the same residual."""
+    a = list(cameras("stereo", 4))
+    a[0][1], a[1][1] = np.eye(4), [a[4], 2.0, 0.0]
+    for r, r_only in zip(both(lambda: ba.pinhole_blocks(*a)[0]), both(lambda: ba.pinhole_blocks(*a, jac=False))):
+        assert np.array_equal(r, r_only, equal_nan=True) and np.isnan(r[1, 2]) and r[0, 2] == 0

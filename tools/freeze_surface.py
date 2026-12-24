@@ -146,6 +146,8 @@ def golden(sk):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 2 or not (pathlib.Path(sys.argv[1]) / "chapters").is_dir():      # anything else would empty the reference
+        sys.exit(__doc__)
     ref = pathlib.Path(sys.argv[1]).resolve()
     sys.path.insert(0, str(ref))
     names = surface(ref)

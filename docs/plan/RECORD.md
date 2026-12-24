@@ -36,50 +36,35 @@ data. Success is what the reader can do alone, not the number of chapters, check
 ## Known defects
 
 - Descriptor overwrite during tracking, fixed in `system.py`, still in `vo.py`, `ba.py` and `dynamic.py`
-- Chapter 25, C6r: NEES is 18.8 in frames 2300 to 3499 and 1.97 outside; cause unknown
 - Timings to repeat on an idle machine: `m2_baseline` only; ch05, 06, 12, 13, 17, 19 and 34 were repeated on 2026-12-23 at load 2
 - Chapters 15 and 29 lack independent data: TUM was unreachable
 - Chapter 35: MI ORB-SLAM3 serial runs, R-st_v202r and R-mi_v201r not run
 - Chapter 19: the way it feeds GTSAM leaves out the gyro noise of the half cell before each stamp, 2.1e-3 of the covariance at rest. slamkit is right there (equal to a hand sum); the check's bound, 10 max|w| dt, hides the gap in flight and would fail at rest
 - Chapter 25's timings (`csm_ms`, `brute_s`, `two_level_s`, `runtime_s`) were measured before the NumPy code of `grid` became faster; every result is unchanged, but these four are now too high. Measure them again on an idle machine
 - Chapter 25's C4 prints a difference from Open3D near 1e-14 m that changes from run to run: Open3D adds in several threads. With one thread it is the same every time
-- `ba.pinhole_blocks`, stereo: when the right pixel is valid but the point is degenerate (NaN projection), the residual is 0 without Jacobians and NaN with them, so cost and step can disagree. The compiled kernel copies this
 - NumPy 1.26's OpenBLAS (0.3.23) does not recognise the i9-13980HX and runs its Prescott code, about 20 instead of 45 to 55 billion operations a second in a matrix product. Every published time with dense NumPy products includes this. `OPENBLAS_CORETYPE=Haswell` corrects it and changes last bits, so it needs a rerun of what it touches; SciPy's own copy (0.3.28) is not affected. `python -m slamkit` reports it. The OpenBLAS in NumPy 2.5 knows the processor
-- Chapter 14: three seeds cannot rank the robust methods; PCM gets the exact covariance (`review/14.md`)
-- Chapter 15: the image verifier accepts duplicated matches and points behind the camera (`review/15.md`)
-- Chapter 17: the budget condition that decides the sweep is about four times too strict (`review/17.md`)
-- Chapter 16: the theta table is printed at a closure with nothing to correct (`review/16.md`)
-- Chapter 28: the last 12 % of hit voxels read free without a known cause; nothing tests whether the map is good enough to plan with
 - Chapter 29, R3 FAIL: masking people who sit still costs 2.5 mm per frame pair; no gain shown on walking_static (-1.7 mm, interval -4.3 to 0.7)
 - Chapter 30: 73 % of voxels labelled car are cars; fused confidence is badly overconfident
-- Chapter 25, C6r: its pass pools two regimes, the same split as the NEES defect above
 - Chapter 26, M4: rests on the one sequence it was developed on; a third of the frames stop at the iteration cap
 - Chapter 20: the explanation of the kilometre divergence does not follow; window covariance untested, no FEJ in the window
-- Chapter 23: correlated GNSS noise is never tested (review run: same reported covariance, 1.33 m against 0.31 m)
-- Chapter 19: real-data NEES above 1000 leads the reader to no procedure for the covariance
-- Chapter 22: L7's remainder is slow, and a fixed 0.54 degree tilt removes about half its variance; not "no cause"
-- `faults.loop_stage` gates on the residual after the solve, which is not chi-square with 6 degrees of freedom. To do:
-  test before the solve against the loop and odometry covariance together, with a new check registered first
 - Chapter 35: the verdict rule rejects a true reproduction about 30 % of the time; stereo V2_02 is unexplained
 - Chapters 20 and 32, MSCKF: cause found (accelerometer white-noise density of the sheet too small in flight). Not decided: whether the course's
   default noise should change; it would move results in chapters 20, 21, 31, 32, 34 and 36. V1_03 has been opened once for this
-- Chapter 36: page split, own-module and design parts added (2026-12-22). To do before the next push: draw tasks 1 and 4 again
-  after the loop gate of `slamkit.faults` is merged. Unknown: how far the pilot's 0.93 on task 3 moves between runs
-- Front page: "checks written before the code first ran" and "two public datasets" are not true
 - The sources of the go2 projects cited in chapters 32 and 34 are not on this machine
-- Chapter 02: the interactive figure's RPE text is wrong for Sim(3) alignment
-- Chapter 05: a common bias of 5 % of the odometry variance takes 95 % coverage to 0.80; no check covers it
 - Chapter 06: every filter gets the true noise
 - EuRoC V2_01 to V2_03 do not match their published stereo calibration: rows 1.8 px apart, controls fit. One rotation
   repairs the rows of all three. The cause is open (H2, H2r fail), and so is the effect on odometry (H4 fails with its control). Stopped, with a
   penalty entry in chapter 10's ledger.
   `tools/stereo_calib_check.py`, `tools/stereo_calib_odometry.py`. Chapters 10, 11, 12, 16, 20, 21 and 32 use the pair
-- Chapter 07: rectification is used and never derived; the cause of stereo errors below 5 m is unknown
-- Chapter 09: the homography is never estimated, so a reader cannot compute R_H
+- Chapter 07: the cause of stereo errors below 5 m is unknown
 - Chapter 11: X2r's low-contrast loss is mostly the zero-motion start; no semi-direct odometry works
 
 ## Defects closed
 
+- 2026-12-24 `tools/freeze_surface.py` with a wrong argument replaced the frozen reference by an empty one. Found by the test of its size; it prints its help now
+- 2026-12-24 Damaged or unknown input was read without a word. `graph.read_g2o` skipped landmark and prior lines: of 34 published g2o files on this machine it read 4 as another problem than the file holds. It names the line and stops now; ids with gaps, which stopped it before, are renumbered (2 more files read, 16 identical). `Trajectory` accepted poses with NaN, because no comparison with NaN is true. Eleven input checks were `assert`, which `python -O` removes; they raise `ValueError` or the matching file error now
+- 2026-12-24 `ba.pinhole_blocks`, stereo: a measured right pixel whose projection is 0 / 0 counted as a perfect match in the cost and as NaN in the step. It is NaN in both now, in NumPy and C++; no other value changes
+- 2026-12-24 This list compared with the history. Seventeen entries above were repaired between 2026-12-22 and 2026-12-24 and had stayed on it: chapter 02 (8288d01), 05 (4a9d8d4), 07 rectification (9319f42), 09 (de42d95), 14 (31b0612), 15 (198ffc0), 16 (24b1538), 17 (aae0b00), 19 (142b0c1), 22 (4d93a29), 23 (f15d496), 25 C6r (2d2de09), 28 (203d383, e985642), 34's loop gate, 36 (56382b0) and the front page (d4d8cc0)
 - 2026-12-24 A new reader's first command, `tools/smoke_install.py`, stopped without KITTI, and the tests could not start because two packages were not declared. Found by following the README in an empty environment; `.github/workflows/test.yml` now does that on every push
 - 2026-12-24 `SLAMKIT_CUDA=1` without built CUDA kernels ran on the processor without a word. It is an error now
 - 2026-12-24 In the PDF 286 words, nearly all in code listings, lay past the edge of the paper on 147 pages. Long lines are broken now; `tools/check_pdf.py` counts what is lost

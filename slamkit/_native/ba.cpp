@@ -71,11 +71,7 @@ static py::object pinhole_blocks(const Doubles &T, const Doubles &X, const Doubl
             };
             e[0] = u(P[0]) - uv[0];
             e[1] = fy * y + cy - uv[1];
-            // As in NumPy: a residual without Jacobians is zero wherever the difference is NaN, with them where z is
-            if (b) {
-                e[2] = u(P[0] - base) - uv[2];
-                if (std::isnan(jac ? uv[2] : e[2])) e[2] = 0.0;
-            }
+            if (b) e[2] = std::isnan(uv[2]) ? 0.0 : u(P[0] - base) - uv[2];         // NaN: no right pixel
             if (!jac) continue;
             double a[3][3] = {{}, {0.0, fy / P[2], -(fy * y) / P[2]}, {}};
             du(P[0], a[0]);

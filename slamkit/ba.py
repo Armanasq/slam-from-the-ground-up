@@ -45,7 +45,7 @@ def pinhole_blocks(T, X, K, z, b=None, jac=True):
         if b is None:
             return r
         uR = project(Xc - np.array([b, 0.0, 0.0]), K)[:, 0] - z[:, 2]
-        return np.c_[r, np.where(np.isnan(uR), 0.0, uR)]
+        return np.c_[r, np.where(np.isnan(z[:, 2]), 0.0, uR)]
     dXc = np.concatenate([R, -R @ lie.hat(X)], 2)                              # (N, 3, 6), eq-pnp-jac
     rows, P = [project(Xc, K) - z[:, :2]], [project_jacobian(Xc, K)]
     if b is not None:
