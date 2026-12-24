@@ -107,3 +107,28 @@ def test_octree_counts_by_hand():
     # the same block with one different value cannot prune: 8 leaves under 16 inner nodes
     l = np.full(8, -2.0); l[0] = 3.5
     assert maps.octree_nodes(maps.pack(ijk), l) == (16, 8)
+
+
+@pytest.mark.parametrize("dtype", [np.float64, np.float32, int])
+def test_build_equals_the_plain_loop(dtype):
+    # what chapter 28 prints, step by step: the same keys and the same log-odds, bit for bit
+    rng = np.random.default_rng(4)
+    T = np.tile(np.eye(4), (9, 1, 1))
+    T[:, :3, 3] = rng.normal(size=(9, 3)) * 4
+    scans = [(rng.normal(size=(300 * (k != 3), 3)) * [9, 9, 2]).astype(dtype) for k in range(9)]     # one scan is empty
+    want = maps.OccupancyMap(0.4)
+    for S, X in zip(T, scans):
+        r = np.linalg.norm(X, axis=1)
+        P = X[(r > 2.0) & (r < 20.0)] @ S[:3, :3].T + S[:3, 3]
+        assert P.tobytes() == maps._in_map(S, X, 2.0, 20.0).tobytes()
+        want.integrate(*maps.scan_update(S[:3, 3], P, 0.4))
+    got = maps.build(T, scans, 0.4, 2.0, 20.0)
+    assert got.keys.tobytes() == want.keys.tobytes() and got.l.tobytes() == want.l.tobytes() and got.l.dtype == want.l.dtype
+    rows = maps._Rows()                                          # a map taken over halfway
+    rows.put(got.keys, got.l)
+    hit, free = maps.scan_update(T[0, :3, 3], T[1:, :3, 3], 0.4)
+    rows.integrate(hit, free)
+    want.integrate(hit, free)
+    assert np.array_equal(rows.arrays()[0], want.keys) and np.array_equal(rows.arrays()[1], want.l)
+    with pytest.raises(ValueError, match="too small"):           # what pack gives beyond 2^20
+        rows.integrate(maps.pack([[2 ** 20, 0, 0]]), hit[:0])

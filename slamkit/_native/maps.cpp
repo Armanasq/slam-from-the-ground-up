@@ -1,28 +1,31 @@
-// One scan's evidence for an occupancy map: the twin of slamkit.maps.scan_update. Every beam walks through the voxels as
-// in maps._walk, with the same additions in the same order, so both choose the same voxels where rounding decides.
-#include <algorithm>
+// Occupancy maps: the twins of slamkit.maps.scan_update, one scan's evidence, and of maps._Rows, the map while maps.build
+// adds to it. Every beam walks through the voxels as in maps._walk, with the same additions in the same order, so both
+// choose the same voxels where rounding decides.
+#include "tiles.h"
 #include <cmath>
-#include <cstdint>
-#include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
-#include <vector>
 namespace py = pybind11;
 using Points = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using Keys = py::array_t<int64_t, py::array::c_style | py::array::forcecast>;
+using Values = py::array_t<float, py::array::c_style | py::array::forcecast>;
 
-constexpr int64_t OFF = 1 << 20;        // maps.pack: 21 bits per axis
-constexpr double MAX_WORDS = 1 << 25;   // of 64 voxels each, in the box that holds a scan: 256 MB
-
-// A box of voxels, one bit each. A row along the last axis starts on a new word, so the bits in order are the keys in order.
+// A box of voxels, one bit each; a word holds 64 of them along the last axis, so the bits in order are the keys in order.
+// It starts at multiples of 4, 4 and 64 voxels, and has a multiple of 4 rows and slabs: whole tiles (tiles.h).
 struct Box {
     int64_t lo[3], rows, words;         // rows along the second axis, words along the last
     std::vector<uint64_t> hit, crossed;
 
+    int64_t key(int64_t w) const {      // of the first voxel of word w
+        const int64_t row = w / words;
+        return ((row / rows + lo[0] + OFF) << 42) | ((row % rows + lo[1] + OFF) << 21) | (w % words * 64 + lo[2] + OFF);
+    }
+
     void keys(const std::vector<uint64_t> &bits, int64_t *out) const {
-        for (size_t w = 0; w < bits.size(); ++w)
-            for (uint64_t b = bits[w]; b; b &= b - 1) {
-                int64_t row = w / words, k = (w % words) * 64 + __builtin_ctzll(b);
-                *out++ = ((row / rows + lo[0] + OFF) << 42) | ((row % rows + lo[1] + OFF) << 21) | (k + lo[2] + OFF);
-            }
+        for (size_t w = 0; w < bits.size(); ++w) {
+            if (!bits[w]) continue;
+            const int64_t first = key(w);
+            for (uint64_t b = bits[w]; b; b &= b - 1) *out++ = first | __builtin_ctzll(b);
+        }
     }
 };
 
@@ -76,60 +79,160 @@ static void walk(Box &box, const double *o, const int64_t *c0, const double *p, 
     }
 }
 
+// Fills the box with one scan: the voxels hit, and those crossed and not hit. False: the scan does not fit (a number that is
+// not finite, a key out of range, too large a box).
+static bool cast(Box &box, const double *origin, const double *P, py::ssize_t n, double v) {
+    double o[3], lo[3], hi[3];
+    int64_t c0[3], top[3];
+    bool fits = true;
+    for (int a = 0; a < 3; ++a) {
+        lo[a] = hi[a] = o[a] = origin[a] / v;
+        fits &= std::fabs(o[a]) < OFF;                                    // false for NaN
+    }
+    for (py::ssize_t i = 0; i < n; ++i)
+        for (int a = 0; a < 3; ++a) {
+            const double q = P[3 * i + a] / v;
+            fits &= std::fabs(q) < OFF;
+            lo[a] = q < lo[a] ? q : lo[a];
+            hi[a] = q > hi[a] ? q : hi[a];
+        }
+    if (!fits) return false;
+    for (int a = 0; a < 3; ++a) c0[a] = whole(o[a]), box.lo[a] = whole(lo[a]), top[a] = whole(hi[a]);
+    box.lo[0] &= ~int64_t(3), box.lo[1] &= ~int64_t(3), box.lo[2] &= ~int64_t(63);
+    box.rows = (top[1] - box.lo[1] + 4) & ~int64_t(3);
+    box.words = (top[2] - box.lo[2] + 64) / 64;
+    const int64_t slabs = (top[0] - box.lo[0] + 4) & ~int64_t(3);
+    if (double(slabs) * double(box.rows) * double(box.words) > MAX_WORDS) return false;
+    box.hit.assign(slabs * box.rows * box.words, 0);
+    box.crossed.assign(box.hit.size(), 0);
+    for (py::ssize_t i = 0; i < n; ++i) {
+        double p[3];
+        int64_t e[3];
+        for (int a = 0; a < 3; ++a) {
+            p[a] = P[3 * i + a] / v;
+            e[a] = whole(p[a]);
+        }
+        int64_t k = e[2] - box.lo[2];
+        uint64_t &word = box.hit[((e[0] - box.lo[0]) * box.rows + e[1] - box.lo[1]) * box.words + (k >> 6)];
+        const uint64_t bit = uint64_t(1) << (k & 63);
+        if (word & bit) continue;                                         // one beam per voxel, to its first point
+        word |= bit;
+        walk(box, o, c0, p, e);
+    }
+    for (size_t w = 0; w < box.hit.size(); ++w) box.crossed[w] &= ~box.hit[w];
+    return true;
+}
+
+static void need_scan(const Points &origin, const Points &points) {
+    if (origin.ndim() != 1 || origin.shape(0) != 3 || points.ndim() != 2 || points.shape(1) != 3)
+        throw py::value_error("an origin (3,) and points (N, 3) are needed");
+}
+
+// The map while it is built, its tiles in a hash table.
+class Tiles {
+    struct Slot { int64_t id; int64_t at; };                              // id -1: free
+    const double v;
+    const Odds odds;
+    std::atomic_flag busy = ATOMIC_FLAG_INIT;
+    Box box;
+    std::vector<Slot> table = std::vector<Slot>(1024, Slot{-1, 0});       // a power of 2, at most half full
+    std::vector<int64_t> ids;                                             // of the tiles, in the order they were made
+    std::vector<float> l;                                                 // NaN: never seen
+
+    size_t slot(int64_t id) const {
+        const size_t mask = table.size() - 1;
+        size_t s = (uint64_t(id) * 0x9E3779B97F4A7C15u >> 32) & mask;
+        while (table[s].id != id && table[s].id != -1) s = (s + 1) & mask;
+        return s;
+    }
+    float *tile(int64_t id) {
+        const size_t s = slot(id);
+        if (table[s].id == id) return &l[64 * table[s].at];
+        l.resize(l.size() + 64, NAN);
+        ids.push_back(id);
+        table[s] = {id, int64_t(ids.size()) - 1};
+        if (2 * ids.size() > table.size()) {
+            table.assign(2 * table.size(), Slot{-1, 0});
+            for (size_t t = 0; t < ids.size(); ++t) table[slot(ids[t])] = {ids[t], int64_t(t)};
+        }
+        return &l[l.size() - 64];
+    }
+    float &voxel(int64_t key) {
+        return tile(key & ~LOW)[(key >> 42 & 3) << 4 | (key >> 21 & 3) << 2 | (key & 3)];
+    }
+    // Adds the voxels of 16 neighbouring words, 4 x 4 rows of the box: a column of 16 tiles.
+    void column(int64_t w) {
+        uint64_t hit[16], crossed[16], any = 0;
+        for (int j = 0; j < 16; ++j) {
+            const int64_t u = w + ((j >> 2) * box.rows + (j & 3)) * box.words;
+            hit[j] = box.hit[u], crossed[j] = box.crossed[u];
+            any |= hit[j] | crossed[j];
+        }
+        for (; any; any &= ~(uint64_t(15) << (__builtin_ctzll(any) & ~3))) {
+            const int z = __builtin_ctzll(any) & ~3;
+            float *x = tile(box.key(w) + z);
+            for (int j = 0; j < 16; ++j, x += 4) {
+                for (uint64_t b = hit[j] >> z & 15; b; b &= b - 1) odds.step(x[__builtin_ctzll(b)], odds.occ);
+                for (uint64_t b = crossed[j] >> z & 15; b; b &= b - 1) odds.step(x[__builtin_ctzll(b)], odds.free);
+            }
+        }
+    }
+    static void need_keys(const Keys &keys) {
+        if (keys.ndim() != 1) throw py::value_error("an array of keys is needed");
+        for (py::ssize_t i = 0; i < keys.size(); ++i)
+            if (keys.data()[i] < 0) throw py::value_error("a voxel index is not below 2^20: the voxels are too small for this scene");
+    }
+
+  public:
+    Tiles(double v, float occ, float free, float lowest, float highest)
+        : v(v), odds{occ, free, lowest, highest} {}
+
+    bool add(const Points &origin, const Points &points) {
+        need_scan(origin, points);
+        const double *o = origin.data(), *P = points.data();
+        const py::ssize_t n = points.shape(0);
+        py::gil_scoped_release nogil;
+        Use use(busy);
+        if (!cast(box, o, P, n, v)) return false;
+        const int64_t slab = box.rows * box.words, end = box.hit.size();
+        for (int64_t x = 0; x < end; x += 4 * slab)
+            for (int64_t y = x; y < x + slab; y += 4 * box.words)
+                for (int64_t w = y; w < y + box.words; ++w) column(w);
+        return true;
+    }
+    void integrate(const Keys &hit, const Keys &crossed) {
+        need_keys(hit), need_keys(crossed);
+        Use use(busy);
+        for (py::ssize_t i = 0; i < hit.size(); ++i) odds.step(voxel(hit.data()[i]), odds.occ);
+        for (py::ssize_t i = 0; i < crossed.size(); ++i) odds.step(voxel(crossed.data()[i]), odds.free);
+    }
+    void put(const Keys &keys, const Values &values) {
+        need_keys(keys);
+        if (values.ndim() != 1 || values.size() != keys.size()) throw py::value_error("one value per key is needed");
+        Use use(busy);
+        for (py::ssize_t i = 0; i < keys.size(); ++i) voxel(keys.data()[i]) = values.data()[i];
+    }
+    py::tuple arrays() {
+        Use use(busy);
+        std::vector<Tile> order(ids.size());
+        for (size_t t = 0; t < ids.size(); ++t) order[t] = {ids[t], &l[64 * t]};
+        return sorted_voxels(order);
+    }
+};
+
 PYBIND11_MODULE(maps, mod) {
-    // None: the scan does not fit (a number that is not finite, a key out of range, too large a box); use the NumPy code
+    // None: the scan does not fit; use the NumPy code
     mod.def("scan_update", [](const Points &origin, const Points &points, double v) -> py::object {
-        if (origin.ndim() != 1 || origin.shape(0) != 3 || points.ndim() != 2 || points.shape(1) != 3)
-            throw py::value_error("scan_update: an origin (3,) and points (N, 3) are needed");
-        const double *o0 = origin.data(), *P = points.data();
+        need_scan(origin, points);
+        const double *o = origin.data(), *P = points.data();
         const py::ssize_t n = points.shape(0);
         Box box;
         size_t n_hit = 0, n_free = 0;
-        bool fits = true;
+        bool fits;
         {
             py::gil_scoped_release nogil;
-            double o[3], lo[3], hi[3];
-            int64_t c0[3], slabs = 0;
-            for (int a = 0; a < 3; ++a) {
-                lo[a] = hi[a] = o[a] = o0[a] / v;
-                fits &= std::fabs(o[a]) < OFF;                            // false for NaN
-            }
-            for (py::ssize_t i = 0; i < n; ++i)
-                for (int a = 0; a < 3; ++a) {
-                    const double q = P[3 * i + a] / v;
-                    fits &= std::fabs(q) < OFF;
-                    lo[a] = q < lo[a] ? q : lo[a];
-                    hi[a] = q > hi[a] ? q : hi[a];
-                }
-            if (fits) {
-                int64_t top[3];
-                for (int a = 0; a < 3; ++a) c0[a] = whole(o[a]), box.lo[a] = whole(lo[a]), top[a] = whole(hi[a]);
-                box.rows = top[1] - box.lo[1] + 1;
-                box.words = (top[2] - box.lo[2] + 64) / 64;
-                slabs = top[0] - box.lo[0] + 1;
-                fits = double(slabs) * double(box.rows) * double(box.words) <= MAX_WORDS;
-            }
-            if (fits) {
-                box.hit.assign(slabs * box.rows * box.words, 0);
-                box.crossed.assign(box.hit.size(), 0);
-                for (py::ssize_t i = 0; i < n; ++i) {
-                    double p[3];
-                    int64_t e[3];
-                    for (int a = 0; a < 3; ++a) {
-                        p[a] = P[3 * i + a] / v;
-                        e[a] = whole(p[a]);
-                    }
-                    int64_t k = e[2] - box.lo[2];
-                    uint64_t &word = box.hit[((e[0] - box.lo[0]) * box.rows + e[1] - box.lo[1]) * box.words + (k >> 6)];
-                    const uint64_t bit = uint64_t(1) << (k & 63);
-                    if (word & bit) continue;                             // one beam per voxel, to its first point
-                    word |= bit;
-                    walk(box, o, c0, p, e);
-                }
-                for (size_t w = 0; w < box.hit.size(); ++w) box.crossed[w] &= ~box.hit[w];
-                n_hit = count(box.hit);
-                n_free = count(box.crossed);
-            }
+            fits = cast(box, o, P, n, v);
+            if (fits) n_hit = count(box.hit), n_free = count(box.crossed);
         }
         if (!fits) return py::none();
         py::array_t<int64_t> hit(n_hit), crossed(n_free);
@@ -141,4 +244,11 @@ PYBIND11_MODULE(maps, mod) {
         }
         return py::make_tuple(hit, crossed);
     }, py::arg("origin"), py::arg("points"), py::arg("v"));
+
+    py::class_<Tiles>(mod, "Tiles")
+        .def(py::init<double, float, float, float, float>())
+        .def("add", &Tiles::add)              // false, and the map as it was: the scan does not fit
+        .def("integrate", &Tiles::integrate)
+        .def("put", &Tiles::put)
+        .def("arrays", &Tiles::arrays);
 }

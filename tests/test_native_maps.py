@@ -7,6 +7,7 @@ from slamkit import _native, maps
 
 kernel = _native.load("maps")
 pytestmark = pytest.mark.skipif(kernel is None, reason="slamkit._native.maps is not built or is switched off")
+ODDS = maps.L_OCC, maps.L_FREE, maps.L_MIN, maps.L_MAX
 
 
 def both(o, P, v):
@@ -86,6 +87,33 @@ def test_the_large_box_path_of_numpy(monkeypatch):
     P = np.random.default_rng(8).normal(size=(300, 3)) * 5
     monkeypatch.setattr(maps, "_BOX", 0)                         # sorts the keys of maps.traverse, the plain traversal
     assert len(both(np.ones(3), P, 0.4)[1]) > 1000
+
+
+def test_tiles_equal_the_plain_map():
+    # OccupancyMap.integrate is the reference; keys of every kind of place, a map that grows, and one that is taken over
+    rng = np.random.default_rng(3)
+    m, a, b = maps.OccupancyMap(1.0), kernel.Tiles(1.0, *ODDS), kernel.Tiles(1.0, *ODDS)
+    for k in range(12):
+        keys = np.unique(maps.pack(rng.integers(-2 ** 20, 2 ** 20, (50, 3)) if k % 3 == 0 else rng.integers(-9, 9, (900, 3))))
+        hit = rng.random(len(keys)) < 0.3
+        for x in (m, a, b):
+            x.integrate(keys[hit], keys[~hit])
+        if k == 5:
+            b = kernel.Tiles(1.0, *ODDS)
+            b.put(m.keys, m.l)
+    for x in (a, b):
+        keys, l = x.arrays()
+        assert np.array_equal(keys, m.keys) and l.tobytes() == m.l.tobytes()
+
+
+def test_tiles_refuse_wrong_input():
+    m, none = kernel.Tiles(1.0, *ODDS), np.zeros(0, int)
+    for f in (lambda: m.integrate(np.array([-1]), none), lambda: m.integrate(none, np.zeros((2, 2), int)),
+              lambda: m.put(np.array([3, 4]), np.zeros(1)), lambda: m.put(np.array([-3]), np.zeros(1)),
+              lambda: m.add(np.zeros(2), np.zeros((4, 3))), lambda: m.add(np.zeros(3), np.zeros((4, 2)))):
+        with pytest.raises(ValueError):
+            f()
+    assert not m.add(np.zeros(3), np.full((1, 3), np.nan)) and [len(x) for x in m.arrays()] == [0, 0]
 
 
 def test_the_map_is_the_same():

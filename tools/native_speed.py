@@ -501,6 +501,25 @@ def _same_matches(x, y):
                and all(np.array_equal(p[2][k], q[2][k]) for k in q[2]) for p, q in zip(x, y, strict=True))
 
 
+def run_maps_cuda(first=2300, n=10):
+    """Chapter 28's map with the whole map on the device, against the C++ code. The answer that is not ours: as in run_maps."""
+    from slamkit import maps
+    import slamkit_pipelines as sp
+    T, scans = _kitti_map(first, n)
+    ok = True
+    for v, bar in ((0.8, None), (0.4, None), (0.2, 1.5)):
+        a, b, x, y = race_cuda(lambda: maps.build(T, scans, v, 3.0, 50.0), 5)
+        same = x.keys.tobytes() == y.keys.tobytes() and x.l.tobytes() == y.l.tobytes()
+        what = f"job: build, {n} scans, {v} m, {len(x.keys)} voxels"
+        ok &= row("maps_cuda", what, bar, a, b, same) if bar else same
+        if not bar:
+            print(f"maps_cuda {what}: {1e3 * b:.1f} -> {1e3 * a:.1f} ms, {b / a:.1f} x, {'equal' if same else 'DIFFERENT'}")
+    W = [maps._in_map(S, X, 3.0, 50.0) for S, X in zip(T, scans)]
+    miss = sp._unknown(T[:, :3, 3], W, v, lambda c: x.state(maps.pack(c)) != 0)
+    print(f"maps_cuda places on a beam that the map does not know: {miss:.1e} (at most 1e-4)")
+    return ok and miss <= 1e-4
+
+
 def run_grid(first=100, n=10):
     """Scan matching as chapter 25 does it: consecutive scans from n places, and its loop closures. The answer that is not
     ours: the ground truth, median error at most 0.05 m for consecutive scans."""
@@ -551,7 +570,7 @@ def run_grid_cuda(first=100, n=10):
 
 RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
         "preint": run_preint, "maps": run_maps, "grid": run_grid}
-CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda}
+CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cuda": run_maps_cuda}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)          # the CUDA ones only by name

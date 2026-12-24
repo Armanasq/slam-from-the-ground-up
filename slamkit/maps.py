@@ -19,6 +19,7 @@ L_MIN, L_MAX = -2.0, 3.5
 
 _OFF, _BITS = 1 << 20, 21
 _BOX = 1 << 28            # voxels in the largest box that a scan is marked in, one byte each
+_GPU_FROM = 5000          # points in the first scan, per metre of voxel size, from which build runs on the GPU if asked to
 
 
 def pack(ijk):
@@ -158,13 +159,84 @@ class OccupancyMap:
         return np.where(found, np.sign(self.l[i]), 0).astype(int)
 
 
+class _Rows:
+    """OccupancyMap while it is built: integrate gives the same log-odds bit for bit, without a sort and without moving the
+    whole map to insert a voxel. Voxels are stored in rows of 16 along the last axis, those whose keys differ in the last 4
+    bits only. A new row goes to the end; only the short sorted list of rows is inserted into. NaN: never seen."""
+
+    def __init__(self):
+        self.ids, self.at = np.empty(0, np.int64), np.empty(0, np.int64)       # key >> 4 of each row, sorted, and its place
+        self.l = np.empty(0, np.float32)
+
+    def _places(self, keys):
+        """Where in l the voxels of these sorted keys are. Makes the rows that are missing."""
+        if len(keys) and keys[0] < 0:
+            raise ValueError("a voxel index is not below 2^20: the voxels are too small for this scene")
+        ids = keys >> 4
+        first = np.flatnonzero(np.diff(ids, prepend=-1))
+        ids, n = ids[first], len(self.ids)
+        i = np.searchsorted(self.ids, ids)
+        new = np.append(self.ids, -1)[i] != ids
+        if new.any():
+            k = int(new.sum())
+            self.ids, self.at = np.insert(self.ids, i[new], ids[new]), np.insert(self.at, i[new], np.arange(n, n + k))
+            if 16 * (n + k) > len(self.l):
+                more = np.full(16 * (n + k) + len(self.l) // 2, np.nan, np.float32)
+                more[:len(self.l)] = self.l
+                self.l = more
+            i += np.cumsum(new) - new
+        return np.repeat(16 * self.at[i], np.diff(first, append=len(keys))) + (keys & 15)
+
+    def integrate(self, hit, free):
+        for keys, dl in ((hit, np.float32(L_OCC)), (free, np.float32(L_FREE))):
+            i = self._places(keys)
+            old = self.l[i]
+            self.l[i] = np.clip(np.where(np.isnan(old), np.float32(0), old) + dl, L_MIN, L_MAX)
+
+    def put(self, keys, l):
+        i = self._places(keys)                                 # first: it may replace self.l
+        self.l[i] = l
+
+    def arrays(self):
+        l = self.l[:16 * len(self.ids)].reshape(-1, 16)[self.at].ravel()
+        i = np.flatnonzero(~np.isnan(l))
+        return (self.ids[i >> 4] << 4) | (i & 15), l[i]
+
+
+def _in_map(T, X, min_range, max_range):
+    """The points of a scan within the range, in the map frame."""
+    x, y, z = (X if np.issubdtype(X.dtype, np.inexact) else X.astype(float)).T
+    r = x * x                                                  # np.linalg.norm, without its temporary arrays
+    r += y * y
+    r += z * z
+    r = np.sqrt(r, out=r)
+    P = X.take(np.flatnonzero((r > min_range) & (r < max_range)), 0) @ T[:3, :3].T
+    P += T[:3, 3]
+    return P
+
+
 def build(poses, scans, v, min_range=0.0, max_range=np.inf):
-    """Occupancy map from sensor poses T_MS (N, 4, 4) and scans in the sensor frame (list of (n, 3))."""
+    """Occupancy map from sensor poses T_MS (N, 4, 4) and scans in the sensor frame (list of (n, 3)): for each scan,
+    OccupancyMap.integrate(*scan_update(...)) of its points within the range."""
+    kernel, cuda, odds = _native.load("maps"), _native.cuda("maps"), (L_OCC, L_FREE, L_MIN, L_MAX)
     m = OccupancyMap(v)
+    rows = None
     for T, X in zip(poses, scans):
-        r = np.linalg.norm(X, axis=1)
-        X = X[(r > min_range) & (r < max_range)]
-        m.integrate(*scan_update(T[:3, 3], X @ T[:3, :3].T + T[:3, 3], v))
+        o, P = T[:3, 3], _in_map(T, X, min_range, max_range)
+        compiled = P.dtype == np.float64
+        if rows is None:
+            cuda = cuda if len(P) >= _GPU_FROM * v else None
+            rows = (cuda or kernel).Tiles(v, *odds) if cuda or kernel else _Rows()
+        if cuda:
+            if compiled and rows.add(o, P):
+                continue
+            so_far, cuda = rows.arrays(), None                 # this scan or the map does not fit on the GPU: go on without it
+            rows = kernel.Tiles(v, *odds) if kernel else _Rows()
+            rows.put(*so_far)
+        if not (kernel and compiled and rows.add(o, P)):
+            rows.integrate(*scan_update(o, P, v))
+    if rows is not None:
+        m.keys, m.l = rows.arrays()
     return m
 
 
