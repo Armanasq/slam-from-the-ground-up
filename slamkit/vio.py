@@ -649,11 +649,11 @@ class Window:
             c += self._prior_terms()[2]
         return c
 
-    def _reduced(self):
+    def _reduced(self, lam=0.0):
         """The normal equations of the window with the landmarks eliminated by the Schur complement (eq-ba-schur): S, b,
-        the cost, and what _moved needs to find the landmarks' step."""
+        the cost, and what _moved needs to find the landmarks' step. lam damps the landmarks' blocks before that."""
         Hcc, gc, Hll, gl, Hcl, cost, keys = self._system()
-        Hll_i = _inv3(Hll)
+        Hll_i = _inv3(Hll * (1 + lam * np.eye(3)))
         HclD = np.einsum("cli,lij->clj", Hcl.reshape(len(gc), -1, 3), Hll_i).reshape(len(gc), -1)
         return Hcc - HclD @ Hcl.T, gc - HclD @ gl.ravel(), cost, (keys, Hll_i, gl, Hcl)
 
@@ -663,13 +663,15 @@ class Window:
         return self._retract(dx, keys, -np.einsum("lij,lj->li", Hll_i, gl + (Hcl.T @ dx).reshape(-1, 3)))
 
     def optimize(self):
-        """Levenberg-Marquardt on the window with the landmarks eliminated by the Schur complement (eq-ba-schur)."""
+        """Levenberg-Marquardt on the window with the landmarks eliminated by the Schur complement (eq-ba-schur). The
+        damping goes on the landmarks too: with it on the states alone, one landmark whose full step overshoots makes
+        every try fail, and the whole window stays where it is (tools/window_fej.py)."""
         kernel = _native.load("window")
         w = self if kernel is None else _Flat(self, kernel)
         lam = 1e-4
         for _ in range(self.iters):
-            S, b, cost, el = w._reduced()
             for _try in range(8):
+                S, b, cost, el = w._reduced(lam)
                 A = S + lam * np.diag(np.diag(S)) + 1e-9 * np.eye(len(S))
                 try:
                     dx = -cho_solve(cho_factor(A), b)
@@ -786,8 +788,8 @@ class _Flat:
         Hd = H @ d
         return g + Hd, H, 0.5 * d @ Hd + g @ d
 
-    def _reduced(self):
-        S, b, cost, l0, Y = self.kernel.reduce(*self.args())
+    def _reduced(self, lam=0.0):
+        S, b, cost, l0, Y = self.kernel.reduce(*self.args(), lam)
         if self.xl is not None:
             g, H, c = self._prior_terms()
             m = len(g)

@@ -172,7 +172,8 @@ struct Window {
 
     // S (15n, 15n), b (15n): the normal equations with the landmarks eliminated. The step of the landmarks for a step
     // dx of the poses is -(l0 + Y dx), l0 (m, 3), Y (m, 3, 6n) over (phi, p) of each keyframe. All four start at zero.
-    double reduce(double *S, double *b, double *l0, double *Y) const {
+    // lam damps the landmarks' blocks, lam times their diagonal, before they are eliminated.
+    double reduce(double lam, double *S, double *b, double *l0, double *Y) const {
         const idx N = 15 * n, Q = 6 * n;
         std::vector<double> G(9 * n), Hll(9 * m, 0.0), Hlc(18 * n * m, 0.0);            // Hlc[l][k]: 3 x 6
         std::vector<char> seen(n * m, 0);
@@ -218,6 +219,7 @@ struct Window {
             double *H = &Hll[9 * j], *g = l0 + 3 * j, *Yj = Y + 3 * Q * j, I[9], h[3];
             const double *Cj = &Hlc[18 * n * j];
             const char *sj = &seen[n * j];
+            for (int d = 0; d < 9; d += 4) H[d] *= 1 + lam;
             const double ridge = 1e-9 + 1e-9 * (H[0] + H[4] + H[8]);                    // as vio._inv3
             for (int d = 0; d < 9; d += 4) H[d] += ridge;
             inverse(H, I);
@@ -323,17 +325,18 @@ static py::array_t<double> zeros(std::vector<idx> shape) {
 PYBIND11_MODULE(window, mod) {
     mod.def("reduce", [](const Doubles &x, const Doubles &l, const Index &kf, const Index &lm, const Doubles &z,
                          const Index &at, const Doubles &pim, const Doubles &walk, const Doubles &K, const Doubles &T_BC,
-                         double base, double sigma, double huber) {
+                         double base, double sigma, double huber, double lam) {
+        need(lam >= 0, "lam must not be negative");
         const Window w = view(x, l, kf, lm, z, at, pim, walk, K, T_BC, base, sigma, huber);
         auto S = zeros({15 * w.n, 15 * w.n}), b = zeros({15 * w.n}), l0 = zeros({w.m, 3}), Y = zeros({w.m, 3, 6 * w.n});
         double *s = S.mutable_data(), *g = b.mutable_data(), *t = l0.mutable_data(), *y = Y.mutable_data(), c;
         {
             py::gil_scoped_release nogil;
-            c = w.reduce(s, g, t, y);
+            c = w.reduce(lam, s, g, t, y);
         }
         return py::make_tuple(S, b, c, l0, Y);
     }, py::arg("x"), py::arg("l"), py::arg("kf"), py::arg("lm"), py::arg("z"), py::arg("at"), py::arg("pim"), py::arg("walk"),
-       py::arg("K"), py::arg("T_BC"), py::arg("b"), py::arg("sigma"), py::arg("huber"));
+       py::arg("K"), py::arg("T_BC"), py::arg("b"), py::arg("sigma"), py::arg("huber"), py::arg("lam") = 0.0);
     mod.def("cost", [](const Doubles &x, const Doubles &l, const Index &kf, const Index &lm, const Doubles &z,
                        const Index &at, const Doubles &pim, const Doubles &walk, const Doubles &K, const Doubles &T_BC,
                        double base, double sigma, double huber) {

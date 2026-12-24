@@ -20,9 +20,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.klt_tracks` assumes images of equal brightness. On V2_03 the right one is half as bright for long stretches, and the MSCKF is off by up to metres. `equal_exposure=False` corrects it (69 to 107 mm over six
   tracking runs), but is not confirmed on a fresh flight, does not cover vignetting, and is off by default
 - One run of the tracker per flight says little about small differences: on MH_01 noise of one grey level in the images moves the MSCKF's ATE by 13.5 % (standard deviation, six runs)
-- Chapter 20: the sliding window does not fix its first estimates (FEJ). Its covariance (`Window.covariance`) fits its errors on 64
-  simulated flights with the default Huber weights: mean NEES 5.06 for the pose (6 is right) and 3.18 for the velocity (3 is right).
-  Without them the velocity variance is 1.9 times what the window says, and two registered checks fail (`tools/window_nees.py`)
+- Chapter 20: the sliding window does not fix its first estimates (FEJ). On simulated flights of 15 s its covariance is honest without
+  it (`tools/window_nees.py`); longer flights and real ones have not been tested for this
 - Chapters 10, 12 and 29: a tracked point keeps its latest descriptor. For odometry this is no loss that one run per dataset shows: chapter 16's
   system without loops has an ATE of 8.74 m with it and 7.04 m with a representative descriptor on KITTI 00, and 0.049 and 0.064 m on EuRoC V2_01.
   It costs matches when the camera comes back to a place, which these odometries never use; `slamkit.system` keeps the representative one

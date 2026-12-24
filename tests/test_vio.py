@@ -377,3 +377,27 @@ def test_tracking_through_a_jump_of_the_exposure():
         _, a, b = np.intersect1d(i0, i1, return_indices=True)
         return np.sum(np.linalg.norm(z1[b, :2] - z0[a, :2] - [3.4, 0], axis=1) < 0.1) / len(i0)
     assert good(equal_exposure=False) > 0.9 and good() < 0.5
+
+
+@pytest.mark.parametrize("native", ["0", "1"])
+def test_one_landmark_that_overshoots_does_not_stop_the_window(monkeypatch, native):
+    """A landmark 4 times too far away needs a damped step. With the damping on the states alone no try succeeded and every
+    other landmark kept its error too."""
+    monkeypatch.setenv("SLAMKIT_NATIVE", native)
+    sim = vio.simulate(1.0, seed=3)
+
+    def solved(spoil):
+        w = vio.Window(sim.cam, huber=1e9, iters=30)
+        for i, (k, ids, z) in enumerate(sim.frames[:5]):
+            pim = None if i == 0 else vio.imu_between(sim.t, sim.gyro, sim.acc, sim.t[sim.frames[i - 1][0]], sim.t[k], w.X[-1].bg, w.X[-1].ba, vio.Noise())
+            w.add(sim.t[k], ids, z, pim, vio.sim_state(sim, 0) if i == 0 else None)
+            if i == 0:
+                w.set_prior([1e-3] * 6 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3)
+        if spoil:
+            for kk in w.L:
+                w.L[kk] = w.L[kk] + 0.02
+            kk = min(w.L)
+            w.L[kk] = w.X[0].p + 4 * (w.L[kk] - w.X[0].p)
+            w.optimize()
+        return w._cost()
+    assert abs(solved(True) - solved(False)) < 1e-3

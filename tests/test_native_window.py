@@ -53,14 +53,15 @@ def window(sim, imu=True, n=8, seed=0):
 CASES = [(True, 8), (True, 2), (False, 8)]
 
 
+@pytest.mark.parametrize("lam", [0.0, 1e-2, 1e3])
 @pytest.mark.parametrize("imu, n", CASES)
-def test_one_linearisation_and_one_step_equal_numpy(sims, monkeypatch, imu, n):
+def test_one_linearisation_and_one_step_equal_numpy(sims, monkeypatch, imu, n, lam):
     monkeypatch.setattr(vio, "_imu_jac", vio._imu_jac_exact)
     w = window(sims["noisy"], imu, max(n, 3))
     if n < 3:                                                                       # drop keyframes, keep the landmarks
         w.X, w.t, w.pims, w.obs = w.X[:n], w.t[:n], w.pims[:n], w.obs[:n]
     f = vio._Flat(w, _native.load("window"))
-    (S, b, c, el), (S0, b0, c0, el0) = f._reduced(), w._reduced()
+    (S, b, c, el), (S0, b0, c0, el0) = f._reduced(lam), w._reduced(lam)
     assert rel(S, S0) < 1e-12 and rel(b, b0) < 1e-12 and abs(c - c0) < 1e-12 * c0
     d = np.sqrt(np.diag(S0))                                                         # each entry on its own scale
     assert (np.abs(S - S0) / np.outer(d, d)).max() < 1e-12 and rel(b / d, b0 / d) < 1e-12
