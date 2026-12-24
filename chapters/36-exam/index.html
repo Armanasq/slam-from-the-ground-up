@@ -1113,6 +1113,17 @@ e_{xy} = \begin{bmatrix} 0.621610 &amp; 0.783327 \\ -0.783327 &amp; 0.621610 \en
 \begin{bmatrix} 0.530237 \\ -0.076613 \end{bmatrix} = \begin{bmatrix} 0.269588 \\ -0.462972 \end{bmatrix},
 \qquad e_\theta = 1.1 - 0.9 = 0.2 .
 \]</span></p>
+<p><a href="#fig-exam-hand" class="quarto-xref">Figure&nbsp;<span>36.2</span></a> draws the same numbers. The orange frame is where the edge puts pose <span class="math inline">\(j\)</span> when it starts from <span class="math inline">\(X_i\)</span>, and the blue frame is where pose <span class="math inline">\(j\)</span> is. The residual is the way from orange to blue, read along the orange axes and not along the axes of the world. The angle is the turn from the orange x axis to the blue one.</p>
+<div id="fig-exam-hand" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-exam-hand-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/hand-residual.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;36.2: The hand example. The black frame is X_i, the orange one is X_i composed with Z_{ij}, and the blue one is X_j. The thick green path is the residual’s x and then its y, in the orange frame."><img src="figures/hand-residual.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-exam-hand-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;36.2: The hand example. The black frame is <span class="math inline">\(X_i\)</span>, the orange one is <span class="math inline">\(X_i\)</span> composed with <span class="math inline">\(Z_{ij}\)</span>, and the blue one is <span class="math inline">\(X_j\)</span>. The thick green path is the residual’s x and then its y, in the orange frame.
+</figcaption>
+</figure>
+</div>
 <p><code>exam.spec_residual</code> prints <code>[0.26958756 -0.46297281 0.2]</code> for these poses, and <code>tests/test_exam.py</code> checks it against an independent library on random poses to <span class="math inline">\(10^{-12}\)</span>. Use the numbers to test your own residual before you build a solver on it.</p>
 </section>
 </section>
@@ -1239,6 +1250,17 @@ Table&nbsp;36.4: The rubric for the parts a script cannot grade. Any architectur
 <section id="sec-exam-cannot" class="level2" data-number="36.8">
 <h2 data-number="36.8" class="anchored" data-anchor-id="sec-exam-cannot"><span class="header-section-number">36.8</span> What the exam cannot show</h2>
 <p>With a handful of pilot readers, only very large effects on learning are detectable. The exam shows that the tasks are solvable and gradable; it does not show that the course makes better engineers than slambook or the SLAM Handbook, and nothing here compares them. Pilot readers are for finding where people get stuck, and the hours they write into their answers are the most useful data the exam will produce.</p>
+<p><a href="#fig-exam-group" class="quarto-xref">Figure&nbsp;<span>36.3</span></a> shows how large “very large” is. Suppose two groups take the exam, one after this course and one after another. With five readers in each, a test finds the difference reliably only when a typical reader of one group beats almost everyone in the other, as in the middle panel. A more ordinary difference, like the one on the right, needs 64 readers in each group.</p>
+<div id="fig-exam-group" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-exam-group-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/small-group.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;36.3: Left: the smallest difference between two groups that a two-sided t test at 5 % finds in 80 % of repetitions, against the size of each group. Middle and right: the scores of the two groups at the difference found with 5 and with 64 readers in each. Computed for normal scores; no reader’s scores are shown."><img src="figures/small-group.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-exam-group-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;36.3: Left: the smallest difference between two groups that a two-sided <span class="math inline">\(t\)</span> test at 5 % finds in 80 % of repetitions, against the size of each group. Middle and right: the scores of the two groups at the difference found with 5 and with 64 readers in each. Computed for normal scores; no reader’s scores are shown.
+</figcaption>
+</figure>
+</div>
 <p>The pilot so far is one person, the author, who also wrote the key: it shows that the course’s code can pass, not that a reader can. The pilot covers tasks 1 to 5; nobody has taken task 6 or built task 3’s module under exam rules. One flight, one graph, one paper, and four faulted runs make a small sample of each skill; a reader who passes has shown each skill once. And the data stop being unseen once the first readers have them: the next exam needs another flight, another graph and another paper, drawn the same way and committed before anyone starts.</p>
 </section>
 <section id="sec-exam-stops" class="level2 page-columns page-full" data-number="36.9">

@@ -853,7 +853,18 @@ window.Quarto = {
 p_A = T_{AB}\, p_B, \qquad
 T_{AB} = \begin{bmatrix} R_{AB} &amp; t_{AB} \\ 0 &amp; 1 \end{bmatrix}.
 \tag{1.1}\]</span></span></p>
-<p>The translation <span class="math inline">\(t_{AB}\)</span> is the origin of <span class="math inline">\(B\)</span> written in <span class="math inline">\(A\)</span>, and the columns of <span class="math inline">\(R_{AB}\)</span> are the axes of <span class="math inline">\(B\)</span> written in <span class="math inline">\(A\)</span>. Two rules follow, and they are the whole point of the notation:</p>
+<p>The translation <span class="math inline">\(t_{AB}\)</span> is the origin of <span class="math inline">\(B\)</span> written in <span class="math inline">\(A\)</span>, and the columns of <span class="math inline">\(R_{AB}\)</span> are the axes of <span class="math inline">\(B\)</span> written in <span class="math inline">\(A\)</span>. <a href="#fig-one-point-two-frames" class="quarto-xref">Figure&nbsp;<span>1.1</span></a> shows both parts. The point <span class="math inline">\(p\)</span> does not move and has two pairs of coordinates. In <span class="math inline">\(B\)</span> they are (2, 1). To get those in <span class="math inline">\(A\)</span>, go to the origin of <span class="math inline">\(B\)</span>, then 2 along the <span class="math inline">\(x\)</span> axis of <span class="math inline">\(B\)</span> and 1 along its <span class="math inline">\(y\)</span> axis, with all three steps written in <span class="math inline">\(A\)</span>. That is <span class="math inline">\(t_{AB} + R_{AB}\,p_B\)</span>, which is what <a href="#eq-transform" class="quarto-xref">Equation&nbsp;<span>1.1</span></a> says.</p>
+<div id="fig-one-point-two-frames" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-one-point-two-frames-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/one-point-two-frames.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;1.1: One point read off on the axes of two frames. B stands at (3, 1) in A and is turned by 30°. The dashed lines give p_B, the dotted lines p_A."><img src="figures/one-point-two-frames.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-one-point-two-frames-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1.1: One point read off on the axes of two frames. <span class="math inline">\(B\)</span> stands at (3, 1) in <span class="math inline">\(A\)</span> and is turned by 30°. The dashed lines give <span class="math inline">\(p_B\)</span>, the dotted lines <span class="math inline">\(p_A\)</span>.
+</figcaption>
+</figure>
+</div>
+<p>Two rules follow, and they are the whole point of the notation:</p>
 <p><span id="eq-compose"><span class="math display">\[
 T_{AC} = T_{AB}\, T_{BC}, \qquad T_{BA} = T_{AB}^{-1} = \begin{bmatrix} R_{AB}^\top &amp; -R_{AB}^\top t_{AB} \\ 0 &amp; 1 \end{bmatrix}.
 \tag{1.2}\]</span></span></p>
@@ -897,7 +908,18 @@ R = I + \frac{\sin\theta}{\theta}\,[\omega]_\times + \frac{1-\cos\theta}{\theta^
 <div class="csl-left-margin">[83] </div><div class="csl-right-inline">X. Gao and T. Zhang, <em>Introduction to visual <span>SLAM</span>: From theory to practice</em>. Springer Nature Singapore, 2021.</div>
 </div><div id="ref-barfoot2026state" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[20] </div><div class="csl-right-inline">T. D. Barfoot, <em>State estimation for robotics</em>, 2nd edn. Cambridge University Press, 2026.</div>
-</div></div></section>
+</div></div><p>The left half of <a href="#fig-gimbal-lock" class="quarto-xref">Figure&nbsp;<span>1.2</span></a> shows why the angles run out. Pitch carries the roll axis down towards the yaw axis, and at 90° the two lie on one line. The trouble starts before that point. On the right a body turns at a constant rate and its nose only comes near the vertical. Yaw and roll then swing through most of a half turn within a few degrees, by almost the same amount, although the body does nothing special. A filter or an interpolation that works on these numbers sees a violent motion that is not there.</p>
+<div id="fig-gimbal-lock" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-gimbal-lock-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/gimbal-lock.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;1.2: Left: the axis that yaw turns about, black, and the axis that roll turns about at three pitch angles. Right: the three Euler angles of a body that turns steadily about one fixed axis, and whose nose passes the vertical at a distance of 2°."><img src="figures/gimbal-lock.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gimbal-lock-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1.2: Left: the axis that yaw turns about, black, and the axis that roll turns about at three pitch angles. Right: the three Euler angles of a body that turns steadily about one fixed axis, and whose nose passes the vertical at a distance of 2°.
+</figcaption>
+</figure>
+</div>
+</section>
 <section id="quaternions" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="quaternions">Quaternions</h3>
 <p>Quaternions use four numbers with unit norm. They compose cheaply and interpolate well, and they carry more hidden conventions than the other three. Solà lists four independent binary choices behind any quaternion formula: the order of the components, the algebra (<span class="math inline">\(ij = k\)</span> or <span class="math inline">\(ij = -k\)</span>, which fixes the handedness), whether the quaternion acts passively on frames or actively on vectors, and whether it maps local to global or the reverse <span class="citation" data-cites="sola2017quaternion"><a href="../../references.html#ref-sola2017quaternion" role="doc-biblioref">[183]</a>, pdf pp.&nbsp;33 to 34</span>. The two common sets are:</p>
@@ -1030,14 +1052,14 @@ max |R R^T - I| of Tr 9.409707002472345e-08</code></pre>
 </section>
 <section id="the-lidar-to-camera-transform" class="level3">
 <h3 class="anchored" data-anchor-id="the-lidar-to-camera-transform">The LiDAR-to-camera transform</h3>
-<p><a href="#fig-velodyne" class="quarto-xref">Figure&nbsp;<span>1.1</span></a> projects the first Velodyne scan into the first left image with <span class="math inline">\(P_0\, T_{C_0 V}\)</span>. Points land on the outlines of the parked cars and on the kerb. A wrong transform would put them elsewhere, and <a href="#sec-frames-disagree" class="quarto-xref"><span>Section 1.6</span></a> measures where the inverse of <code>Tr</code> puts them.</p>
+<p><a href="#fig-velodyne" class="quarto-xref">Figure&nbsp;<span>1.3</span></a> projects the first Velodyne scan into the first left image with <span class="math inline">\(P_0\, T_{C_0 V}\)</span>. Points land on the outlines of the parked cars and on the kerb. A wrong transform would put them elsewhere, and <a href="#sec-frames-disagree" class="quarto-xref"><span>Section 1.6</span></a> measures where the inverse of <code>Tr</code> puts them.</p>
 <div id="fig-velodyne" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-velodyne-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<a href="figures/velodyne-on-image.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;1.1: The first Velodyne scan of KITTI 00 projected into the left camera, coloured by depth. 19362 points fall inside the image."><img src="figures/velodyne-on-image.png" class="img-fluid figure-img"></a>
+<a href="figures/velodyne-on-image.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;1.3: The first Velodyne scan of KITTI 00 projected into the left camera, coloured by depth. 19362 points fall inside the image."><img src="figures/velodyne-on-image.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-velodyne-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;1.1: The first Velodyne scan of KITTI 00 projected into the left camera, coloured by depth. 19362 points fall inside the image.
+Figure&nbsp;1.3: The first Velodyne scan of KITTI 00 projected into the left camera, coloured by depth. 19362 points fall inside the image.
 </figcaption>
 </figure>
 </div>
@@ -1121,14 +1143,14 @@ f_B \approx R_{RB}^\top \begin{bmatrix} 0 \\ 0 \\ g \end{bmatrix}, \qquad g \app
 \tag{1.4}\]</span></span></p>
 <p>after subtracting the accelerometer bias. This tests how the file is read, not how accurate it is. The ground truth is a batch solution over Vicon and IMU data, and the bias comes from the same solution, so the accelerometer has already helped to set the orientation it is compared with; a small angle here is no measure of the Vicon system’s error. A misread quaternion still misses by more than 140°, which no shared data can hide. The test is also blind to heading, because a rotation about the world’s vertical leaves <span class="math inline">\(R_{RB}^\top e_z\)</span> unchanged. The lab also reads the quaternion in two wrong ways, as its conjugate and as <span class="math inline">\((x, y, z, w)\)</span>, to make sure the test can tell conventions apart.</p>
 <p>The check written before the first run was: over the first second in which the vehicle is still (ground-truth speed below 0.02 m/s and gyroscope norm below 0.05 rad/s), the measured direction must be within 1.0° of <a href="#eq-gravity" class="quarto-xref">Equation&nbsp;<span>1.4</span></a> and its norm within 0.1 m/s² of 9.81. It failed: 1.59° and 9.904 m/s², from only 3 samples.</p>
-<p>The cause was found by a further test, not by argument. The vehicle is not moving at the start, but it vibrates: the gyroscope norm in the first second ranges from 0.04 to 0.19 rad/s, so the 0.05 rad/s threshold kept only the few samples that happened to dip below it, and single samples are too noisy for a 1° bound. Comparing the predicted specific force <span class="math inline">\(R_{RB}^\top(a_R + g\,e_z)\)</span>, with the acceleration <span class="math inline">\(a_R\)</span> taken from the ground-truth velocity, against the accelerometer in 0.5 s blocks over the whole flight gives a median angle of 0.54° (95th percentile 1.08°, 224 blocks), and shifting the timestamps by ±20 ms changes the median by little (0.54 to 0.56°). The wrong conventions miss by 148° and 148° (<a href="#fig-gravity" class="quarto-xref">Figure&nbsp;<span>1.2</span></a>).</p>
+<p>The cause was found by a further test, not by argument. The vehicle is not moving at the start, but it vibrates: the gyroscope norm in the first second ranges from 0.04 to 0.19 rad/s, so the 0.05 rad/s threshold kept only the few samples that happened to dip below it, and single samples are too noisy for a 1° bound. Comparing the predicted specific force <span class="math inline">\(R_{RB}^\top(a_R + g\,e_z)\)</span>, with the acceleration <span class="math inline">\(a_R\)</span> taken from the ground-truth velocity, against the accelerometer in 0.5 s blocks over the whole flight gives a median angle of 0.54° (95th percentile 1.08°, 224 blocks), and shifting the timestamps by ±20 ms changes the median by little (0.54 to 0.56°). The wrong conventions miss by 148° and 148° (<a href="#fig-gravity" class="quarto-xref">Figure&nbsp;<span>1.4</span></a>).</p>
 <div id="fig-gravity" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-gravity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<a href="figures/gravity-convention.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;1.2: Angle between measured and predicted gravity in the first still samples, for the documented quaternion order and two wrong readings. The documented order misses by 1.59°, above the 1.0° bound written before the run; the wrong readings miss by 148°."><img src="figures/gravity-convention.png" class="img-fluid figure-img"></a>
+<a href="figures/gravity-convention.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;1.4: Which way is up, in the body’s x-z plane, as unit vectors from the grey dot (the body), for the first still samples. The accelerometer measures it; the other three are predicted from the ground-truth quaternion, read in three ways. The documented order misses by 1.59°, above the 1.0° bound written before the run; the wrong readings point almost the opposite way along x and miss by 148°."><img src="figures/gravity-convention.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gravity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;1.2: Angle between measured and predicted gravity in the first still samples, for the documented quaternion order and two wrong readings. The documented order misses by 1.59°, above the 1.0° bound written before the run; the wrong readings miss by 148°.
+Figure&nbsp;1.4: Which way is up, in the body’s x-z plane, as unit vectors from the grey dot (the body), for the first still samples. The accelerometer measures it; the other three are predicted from the ground-truth quaternion, read in three ways. The documented order misses by 1.59°, above the 1.0° bound written before the run; the wrong readings point almost the opposite way along x and miss by 148°.
 </figcaption>
 </figure>
 </div>
@@ -1707,10 +1729,31 @@ inverse of Tr   11069 points in the image; behind the car 0.53, right of it 1.00
 <section id="right-on-the-first-straight-wrong-after-every-turn" class="level3">
 <h3 class="anchored" data-anchor-id="right-on-the-first-straight-wrong-after-every-turn">Right on the first straight, wrong after every turn</h3>
 <p>Two mistakes produce this, and the forward test separates them. Rotations stored transposed (a matrix read in the wrong order, or <span class="math inline">\(R_{CW}\)</span> used as <span class="math inline">\(R_{WC}\)</span>) pass the test on the first 100 frames, where every rotation is close to the identity, and fail it over the whole sequence, where the median step points sideways. A step composed on the wrong side, <code>dT @ T</code> instead of <code>T @ dT</code>, leaves the rotations right and moves each step in the world frame instead of the car’s. Its error is under a millimetre at frame 10, more than a metre by frame 44 when the heading has changed by a few degrees, and tens of metres after the first turn. Write the subscripts out: <span class="math inline">\(T_{WB_i}\,T_{B_iB_{i+1}}\)</span> cancels and <span class="math inline">\(T_{B_iB_{i+1}}\,T_{WB_i}\)</span> does not.</p>
+<p><a href="#fig-wrong-after-a-turn" class="quarto-xref">Figure&nbsp;<span>1.5</span></a> shows how different the two look once the car has turned. The wrong side bends the route itself, so a plot of the positions is enough to see it. Transposed rotations leave every position where it was. Only the headings are wrong, mirrored about the direction of the start, and a plot of positions alone looks perfect.</p>
+<div id="fig-wrong-after-a-turn" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-wrong-after-a-turn-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/wrong-after-a-turn.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;1.5: The first 300 frames of KITTI 00, black, with the two mistakes in orange. Left: the route chained with dT @ T. Right: the forward axis of the camera at the black dots, taken from the transposed rotations."><img src="figures/wrong-after-a-turn.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-wrong-after-a-turn-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1.5: The first 300 frames of KITTI 00, black, with the two mistakes in orange. Left: the route chained with <code>dT @ T</code>. Right: the forward axis of the camera at the black dots, taken from the transposed rotations.
+</figcaption>
+</figure>
+</div>
 </section>
 <section id="lidar-points-in-the-image-but-on-nothing" class="level3">
 <h3 class="anchored" data-anchor-id="lidar-points-in-the-image-but-on-nothing">LiDAR points in the image, but on nothing</h3>
-<p>An inverted extrinsic still projects thousands of points (above), so a count does not catch it. The separating test asks where the projected points came from. With <code>Tr</code> they come from in front of the car and split evenly between its left and right; with its inverse every one comes from the right half of the scan and half of them from behind the car. The inverse turns the Velodyne’s <span class="math inline">\(-y\)</span> axis into the camera’s forward axis. Check the direction of any extrinsic by projecting and asking that question, or by reproducing the camera position of <a href="#sec-frames-chain" class="quarto-xref"><span>Section 1.3.3</span></a> from the sensor layout.</p>
+<p>An inverted extrinsic still projects thousands of points (above), so a count does not catch it. The separating test asks where the projected points came from. With <code>Tr</code> they come from in front of the car and split evenly between its left and right; with its inverse every one comes from the right half of the scan and half of them from behind the car (<a href="#fig-which-points" class="quarto-xref">Figure&nbsp;<span>1.6</span></a>). The inverse turns the Velodyne’s <span class="math inline">\(-y\)</span> axis into the camera’s forward axis, so the camera looks out of the car’s right side. Check the direction of any extrinsic by projecting and asking that question, or by reproducing the camera position of <a href="#sec-frames-chain" class="quarto-xref"><span>Section 1.3.3</span></a> from the sensor layout.</p>
+<div id="fig-which-points" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-which-points-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/which-points.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;1.6: The first scan of KITTI 00 from above. The arrow is the direction of driving. Coloured points are those that fall inside the left image, with the right transform and with its inverse."><img src="figures/which-points.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-which-points-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1.6: The first scan of KITTI 00 from above. The arrow is the direction of driving. Coloured points are those that fall inside the left image, with the right transform and with its inverse.
+</figcaption>
+</figure>
+</div>
 </section>
 <section id="gravity-points-the-wrong-way" class="level3">
 <h3 class="anchored" data-anchor-id="gravity-points-the-wrong-way">Gravity points the wrong way</h3>

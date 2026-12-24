@@ -1019,10 +1019,10 @@ t_{\max,a} = \frac{c_a + [d_a &gt; 0] - o_a}{d_a}, \qquad t_{\Delta,a} = \frac{1
 <div id="fig-ray" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-ray-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<a href="figures/ray.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;28.2: One beam in 2D. The grey voxels are crossed and updated as free; the black voxel holds the endpoint and is updated as occupied. Each step crosses exactly one grid line."><img src="figures/ray.png" class="img-fluid figure-img" style="width:60.0%"></a>
+<a href="figures/ray.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;28.2: One beam in 2D. The grey voxels are crossed and updated as free; the black voxel holds the endpoint and is updated as occupied. Each step crosses exactly one grid line, at a blue dot."><img src="figures/ray.png" class="img-fluid figure-img" style="width:60.0%"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ray-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;28.2: One beam in 2D. The grey voxels are crossed and updated as free; the black voxel holds the endpoint and is updated as occupied. Each step crosses exactly one grid line.
+Figure&nbsp;28.2: One beam in 2D. The grey voxels are crossed and updated as free; the black voxel holds the endpoint and is updated as occupied. Each step crosses exactly one grid line, at a blue dot.
 </figcaption>
 </figure>
 </div>
@@ -1056,10 +1056,10 @@ Figure&nbsp;28.2: One beam in 2D. The grey voxels are crossed and updated as fre
 <div id="fig-trajectories" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-trajectories-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<a href="figures/trajectories.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;28.3: The stretch with the three trajectories after SE(3) alignment. The green band marks the second pass through the street first driven at the start of the stretch."><img src="figures/trajectories.png" class="img-fluid figure-img" style="width:70.0%"></a>
+<a href="figures/trajectories.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;28.3: Left: the stretch with the three trajectories after SE(3) alignment. The green band marks the second pass through the street first driven at the start of the stretch. Right: the box around that street, enlarged."><img src="figures/trajectories.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-trajectories-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;28.3: The stretch with the three trajectories after SE(3) alignment. The green band marks the second pass through the street first driven at the start of the stretch.
+Figure&nbsp;28.3: Left: the stretch with the three trajectories after SE(3) alignment. The green band marks the second pass through the street first driven at the start of the stretch. Right: the box around that street, enlarged.
 </figcaption>
 </figure>
 </div>
@@ -1363,6 +1363,17 @@ Figure&nbsp;28.6: Occupied-voxel IoU (left) and Chamfer distance (right) of each
 \delta\psi\, \hat z \times x = 0.017453 \cdot (-8.3,\ 49.3,\ 0) = (-0.145,\ 0.860,\ 0)\ \text{m},
 \]</span></p>
 <p>0.873 m in all, which is <span class="math inline">\(r\,\delta\psi\)</span>; the exact rotation gives the chord <span class="math inline">\(2r\sin 0.5^\circ = 0.8725\)</span> m, a millimetre less. Almost all of it, 0.860 m, points across the façade, because the line of sight runs nearly along the wall. In voxels across the wall that is four layers at 0.2 m (<span class="math inline">\(8.3/0.2 = 41.5\)</span> becomes <span class="math inline">\(9.159/0.2 = 45.8\)</span>, layer 41 to layer 45), two at 0.4 m and one at 0.8 m. A planner that inflates obstacles by one 0.4 m voxel still leaves the true wall outside the inflated copy. A position error does the same only if it is 0.87 m, so at this range 1° of heading is worth 0.87 m of position, and 0.1° is worth 9 cm.</p>
+<p><a href="#fig-turned-wall" class="quarto-xref">Figure&nbsp;<span>28.7</span></a> draws the street to scale. Near the car the two copies of the wall lie on each other, and no one would see the error there. They part in proportion to the distance, and at the return of the example there is already an empty layer of voxels between them.</p>
+<div id="fig-turned-wall" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-turned-wall-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/turned-wall.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;28.7: The street of the example from above, with the right heading (black) and with 1° too much (orange, dashed). Below, the marked window with the voxels of 0.4 m that each wall occupies. The arrow is the displacement worked out by hand."><img src="figures/turned-wall.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-turned-wall-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;28.7: The street of the example from above, with the right heading (black) and with 1° too much (orange, dashed). Below, the marked window with the voxels of 0.4 m that each wall occupies. The arrow is the displacement worked out by hand.
+</figcaption>
+</figure>
+</div>
 <p>The code reproduces it with the library’s voxel addressing, and two passes over the one return leave two occupied voxels, the double wall of <a href="#sec-double-wall" class="quarto-xref"><span>Section 28.5</span></a> in miniature:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> maps</span>
@@ -1413,16 +1424,16 @@ Figure&nbsp;28.6: Occupied-voxel IoU (left) and Chamfer distance (right) of each
 </section>
 <section id="sec-double-wall" class="level2 page-columns page-full" data-number="28.5">
 <h2 data-number="28.5" class="anchored" data-anchor-id="sec-double-wall"><span class="header-section-number">28.5</span> The double wall</h2>
-<p>The car drives the street of frames 2340 to 2465 again at frames 3275 to 3415, after 801 m of driving. With dead reckoning the second pass carries every heading error accumulated on the way round, and every wall of the street appears twice (<a href="#fig-double-wall" class="quarto-xref">Figure&nbsp;<span>28.7</span></a>). Gao and Zhang describe the same effect for a chair seen in two RGB-D frames and call it a ghost shadow <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[83]</a>, pdf pp.&nbsp;307–308</span>.</p>
+<p>The car drives the street of frames 2340 to 2465 again at frames 3275 to 3415, after 801 m of driving. With dead reckoning the second pass carries every heading error accumulated on the way round, and every wall of the street appears twice (<a href="#fig-double-wall" class="quarto-xref">Figure&nbsp;<span>28.8</span></a>). Gao and Zhang describe the same effect for a chair seen in two RGB-D frames and call it a ghost shadow <span class="citation" data-cites="gao2021slam"><a href="../../references.html#ref-gao2021slam" role="doc-biblioref">[83]</a>, pdf pp.&nbsp;307–308</span>.</p>
 <div class="no-row-height column-margin column-container"><div id="ref-gao2021slam" class="csl-entry" role="listitem">
 <div class="csl-left-margin">[83] </div><div class="csl-right-inline">X. Gao and T. Zhang, <em>Introduction to visual <span>SLAM</span>: From theory to practice</em>. Springer Nature Singapore, 2021.</div>
 </div></div><div id="fig-double-wall" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-double-wall-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<a href="figures/double-wall.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;28.7: The revisited street at 0.2 m, occupied voxels in the 0.3 to 2.0 m band. Grey: in both passes; blue: first pass only; orange: second pass only. The cross marks the pivot used for the 30 m circle. Left: ground truth, whose two passes are themselves offset by up to about a metre (sec-gt-revisit). Middle: ground truth with the second pass turned by 1°, which adds about half a metre at 30 m to that offset. Right: dead reckoning, a double wall several metres apart."><img src="figures/double-wall.png" class="img-fluid figure-img"></a>
+<a href="figures/double-wall.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;28.8: The revisited street at 0.2 m, occupied voxels in the 0.3 to 2.0 m band. Grey: in both passes; blue: first pass only; orange: second pass only. The cross marks the pivot used for the 30 m circle. Left: ground truth, whose two passes are themselves offset by up to about a metre (sec-gt-revisit). Middle: ground truth with the second pass turned by 1°, which adds about half a metre at 30 m to that offset. Right: dead reckoning, a double wall several metres apart."><img src="figures/double-wall.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-double-wall-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;28.7: The revisited street at 0.2 m, occupied voxels in the 0.3 to 2.0 m band. Grey: in both passes; blue: first pass only; orange: second pass only. The cross marks the pivot used for the 30 m circle. Left: ground truth, whose two passes are themselves offset by up to about a metre (<a href="#sec-gt-revisit" class="quarto-xref"><span>Section 28.4.3</span></a>). Middle: ground truth with the second pass turned by 1°, which adds about half a metre at 30 m to that offset. Right: dead reckoning, a double wall several metres apart.
+Figure&nbsp;28.8: The revisited street at 0.2 m, occupied voxels in the 0.3 to 2.0 m band. Grey: in both passes; blue: first pass only; orange: second pass only. The cross marks the pivot used for the 30 m circle. Left: ground truth, whose two passes are themselves offset by up to about a metre (<a href="#sec-gt-revisit" class="quarto-xref"><span>Section 28.4.3</span></a>). Middle: ground truth with the second pass turned by 1°, which adds about half a metre at 30 m to that offset. Right: dead reckoning, a double wall several metres apart.
 </figcaption>
 </figure>
 </div>
@@ -1573,6 +1584,17 @@ Table&nbsp;28.3: One suspect removed at a time (post hoc).
 </div>
 <p>Three suspects are cleared. Moving objects are 0.1 % of the misread voxels, so removing them changes nothing. The clamp and the beam elevation move the number by a point or three.</p>
 <p>The largest single cause is geometry. The scanner is 1.7 m above the road, so at 20 m its beam comes down at about 5° and runs through the road’s own layer of voxels for about 2 m before it ends. Every such voxel gets a miss, and the next scans, from a metre further on, do the same to the voxels where this scan ended. Half of the held-out road voxels within 20 m read free (50.7 % right below 10 m, 51.6 % from 10 to 20 m), against 78.4 % right on buildings and fences. When beams that end on the ground stop clearing just above it, the hit score rises from 64.9 to 76.7 %. Smaller voxels make it worse and larger ones better, as a beam that skims a thick layer would. The rest of the grid pays for the change with 95.2 to 92.8 % on crossed voxels.</p>
+<p><a href="#fig-skimmed-road" class="quarto-xref">Figure&nbsp;<span>28.9</span></a> shows the mechanism on a flat road without any error in the poses. In the upper half the later beam crosses the very voxel in which the earlier one ended. In the lower half many such scans are added up. Far ahead of the car a road voxel is crossed much more often than it is hit, and it reads free although every beam that came near it ended on the road. Closer to the car the beams are steeper and the hits win. A piece of road that is only ever seen from far away keeps the wrong answer. When the beams stop clearing above the road, no voxel of the layer is lost.</p>
+<div id="fig-skimmed-road" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-skimmed-road-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/skimmed-road.png" class="lightbox" data-gallery="figures" title="Figure&nbsp;28.9: Side view of a simulated flat road. Top: two beams of the same ring, from two places 1 m apart, with the voxels of 0.2 m they cross (light) and end in (dark). Bottom: the log-odds of the voxels in the road layer after a drive of 40 m with one scan per metre. The triangle is the car."><img src="figures/skimmed-road.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-skimmed-road-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;28.9: Side view of a simulated flat road. Top: two beams of the same ring, from two places 1 m apart, with the voxels of 0.2 m they cross (light) and end in (dark). Bottom: the log-odds of the voxels in the road layer after a drive of 40 m with one scan per metre. The triangle is the car.
+</figcaption>
+</figure>
+</div>
 <p>The second cause is that scans from far along the drive do not land where the near ones do. A map of only the four nearest scans, with the same poses, scores 77.0 %, and registering those four onto the held-out scan raises that to 81.0 %, by moves of 4.3 cm sideways and 2.6 cm in height at 20 m. A fifth of a voxel is enough to matter. Where the street is driven twice the full map scores 61.3 %, elsewhere 66.2 %.</p>
 <p>With both causes treated the score is 87.8 %, and the ground is no longer the problem: 52.1 % of what is still misread is vegetation, where one beam can stop and the next one pass. The scans that built the map do not agree with it either; scored against themselves they reach 77.7 %. So an occupancy grid at 0.2 m with these settings is a poor witness for the road surface and a fair one for walls. A planner should take the ground from a map made for it, such as a height per cell, and read from this grid only the obstacles that stand above it.</p>
 <section id="sec-h1r" class="level3">
@@ -2136,7 +2158,7 @@ truth 0.325, unknown taken as free 1.879, as blocked 0.000</code></pre>
 </tr>
 </tbody>
 </table>
-<div class="no-row-height column-margin column-container"></div><p>The failure shown is the double wall at the revisit (<a href="#fig-double-wall" class="quarto-xref">Figure&nbsp;<span>28.7</span></a>), and the one nobody planted is in the reference itself (<a href="#sec-gt-revisit" class="quarto-xref"><span>Section 28.4.3</span></a>). H1 passed at 93.24 % agreement, with 4.6 % of the held-out voxels unknown to the map and left out, which is how the course reads Hornung et al.’s definition. What that number is worth is the subject of <a href="#sec-h1-classes" class="quarto-xref"><span>Section 28.6</span></a>.</p>
+<div class="no-row-height column-margin column-container"></div><p>The failure shown is the double wall at the revisit (<a href="#fig-double-wall" class="quarto-xref">Figure&nbsp;<span>28.8</span></a>), and the one nobody planted is in the reference itself (<a href="#sec-gt-revisit" class="quarto-xref"><span>Section 28.4.3</span></a>). H1 passed at 93.24 % agreement, with 4.6 % of the held-out voxels unknown to the map and left out, which is how the course reads Hornung et al.’s definition. What that number is worth is the subject of <a href="#sec-h1-classes" class="quarto-xref"><span>Section 28.6</span></a>.</p>
 <section id="the-readers-lab" class="level3">
 <h3 class="anchored" data-anchor-id="the-readers-lab">The reader’s lab</h3>
 <p><code>exercise.py</code> holds <code>update</code>, the clamped form of <a href="#eq-logodds" class="quarto-xref">Equation&nbsp;<span>28.1</span></a> for one voxel, and <code>traverse_ray</code>, <a href="#eq-dda" class="quarto-xref">Equation&nbsp;<span>28.2</span></a> for one beam. Fill them in and run it. It builds the ground-truth and dead-reckoning maps from 14 scans at 0.8 m and prints your numbers beside the book’s: 45392 occupied and 85154 free voxels in the ground-truth map, and an IoU of 0.3945 between the two. With <code>--reference</code> it uses <code>slamkit</code> and prints “all agree”, which is how the harness itself is checked. If your counts differ, compare one beam with <code>maps.traverse</code> and look for a step past the end voxel on an axis the beam has already finished.</p>
