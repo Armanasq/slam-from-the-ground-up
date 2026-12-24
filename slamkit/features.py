@@ -174,6 +174,15 @@ def knn(D, k=2):
     return idx, np.take_along_axis(D, idx, 1)
 
 
+def nearest(d1, d2, k=2):
+    """knn(hamming(d1, d2), k): the k nearest descriptors of d2 for every one of d1, indices and distances (N1, k)."""
+    gpu = _native.cuda("features")
+    if gpu is not None and k <= 2 <= len(d2) and d1.shape[1:] == d2.shape[1:] == (32,):
+        idx, dist = gpu.nearest(d1, d2)
+        return idx[:, :k], dist[:, :k]
+    return knn(hamming(d1, d2), k)
+
+
 def ratio_test(dist, r=0.8):
     """eq-ratio: keep a match when its nearest distance is below r times the second nearest (Lowe 2004)."""
     return dist[:, 0] < r * dist[:, 1]

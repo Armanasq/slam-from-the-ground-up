@@ -60,6 +60,36 @@ For the rays Rust took 1.06 to 1.5 and Go 1.2 to 1.4 times as long as C++, for t
 
 A kernel for the same matching was 7 to 8 times faster than this NumPy code but made the whole system only 1.07 times faster. It FAILS rule 3 (1.5 times) and was not kept. The rest of a frame is mostly OpenCV's ORB and bundle adjustment.
 
+## CUDA
+
+The owner asked on 2026-12-24 for CUDA as well. Written before any CUDA code or timing.
+
+A first trial moved only the search of a scan match to the GPU: 1.7 to 2.0 times faster than C++, and the match 1.1 to 1.2 times. The search is a third of a match, so that had to be the outcome. A CUDA kernel therefore takes a whole job: data goes over once, the result comes back once.
+
+Shares of today's jobs with the C++ kernels on (cProfile, one core, a busy machine, so upper estimates):
+
+| Job | Time | Could move to the GPU | Highest possible gain |
+|---|---|---|---|
+| `grid.match` | 28 ms per match | rotation, table, bounds and search, near 80 % | 5 |
+| `maps.build` | 92 ms per scan | rays, sort and merge, near 85 % | 7 |
+| `ba.solve`, BAL 21-11315 | 33 ms per iteration | all but the Cholesky factorisation of a 189 x 189 matrix, near 85 % | 7 |
+| matching two images, `hamming` and `knn` | 47 ms | all | large |
+
+Rules, on top of the ones for every kernel:
+
+1. Compared with the fastest CPU code there is, transfer included, after one call to warm up. The whole job is at least 1.5 times faster, or the kernel is deleted
+2. The same results: integers and indices exact, sums of floats to 1e-12, pipelines on their known answers
+3. Real CUDA C++ in `slamkit/_native/<name>_cuda.cu`, built only where nvcc is found. No torch, no other new dependency
+4. Off unless `SLAMKIT_CUDA=1`: a process pays for a CUDA context in time and memory, and the chapters run up to 24 at once
+5. An error on the GPU raises, with CUDA's own message. It never returns a wrong or a partial result
+6. The size from which the GPU wins is measured and written down; below it the C++ kernel runs
+
+### CUDA kernels
+
+| File | Replaces | State |
+|---|---|---|
+| `features_cuda.cu` | `features.nearest`, the two nearest of all descriptors | two KITTI images matched both ways, 81 to 0.84 ms on a busy machine (96 times). `features.hamming` alone, which any CPU code needs once, took 10 ms there, so better CPU code could not bring this under about 12 times. Equal to the CPU code, and the distances to OpenCV's. Faster than the CPU from 50 descriptors on, the smallest size tried; the first call takes 0.2 s |
+
 ## The window kernel on held-out data
 
 On V1_03 the gradient b of the reduced system differs from NumPy by more than 1e-12 in 12 of 599 windows, by at most 3.8e-9; the matrix and the cost pass in every window, and the trajectory moves by at most 2.5e-9 m with the same error, 0.0423 m. Cause, by test on the 12 windows: a last-bit change of the landmarks moves NumPy's own b by between 0.8 and 20 times as much as the kernel differs. Near the optimum b is a small sum of large terms, and the worst window holds a landmark block with condition number 1e8.

@@ -49,6 +49,34 @@ def run_features():
     return row("features", "job: match two images (ratio, mutual)", 1.5, a, b, np.array_equal(x, y)) and ok
 
 
+def race_cuda(f, n=7):
+    """race, with the CUDA kernels against the fastest CPU code: best times, transfer included, after a call to warm up."""
+    times = ([], [])
+    for k in range(n + 1):
+        for side in (1, 0):
+            _native._cuda = bool(side)
+            t = time.perf_counter(); out = f(); times[1 - side].append(time.perf_counter() - t)
+            a, b = (out, None) if side else (a, out)
+    return min(times[0][1:]), min(times[1][1:]), a, b
+
+
+def run_features_cuda():
+    """Two images, matched both ways. features.hamming alone is less than any CPU code for this has to do."""
+    import cv2
+    ims = [cv2.imread(str(datasets.kitti_dir("00") / "image_0" / f"{k:06d}.png"), 0) for k in (0, 1)]
+    d1, d2 = (cv2.ORB_create(2000).detectAndCompute(im, None)[1] for im in ims)
+
+    def job():
+        (i12, dist), (i21, _) = features.nearest(d1, d2), features.nearest(d2, d1, 1)
+        return i12, dist, i12[features.ratio_test(dist) & features.mutual(i12[:, 0], i21[:, 0]), 0]
+    a, b, x, y = race_cuda(job)
+    ref = np.array([[m.distance for m in r] for r in cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(d1, d2, k=2)])
+    assert np.array_equal(x[1], ref), "the two nearest distances differ from OpenCV's"
+    t = min(race(lambda: features.hamming(d1, d2), 5)[0] for _ in range(2))
+    print(f"cuda      features.hamming alone, once, in C++: {1e3 * t:.2f} ms")
+    return row("cuda", "job: match two images (ratio, mutual)", 1.5, a, b, all(np.array_equal(p, q) for p, q in zip(x, y)))
+
+
 def _gtsam_normal_equations(p, s):
     """H and g of a BAL problem from GTSAM's own factor, in the coordinates of slamkit.ba (cameras first).
     GTSAM's camera looks along +z, so its pose is the inverse of F T_CW with F = diag(1, -1, -1, 1), and the measured y
@@ -493,10 +521,11 @@ def run_grid(first=100, n=10):
 
 RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
         "preint": run_preint, "maps": run_maps, "grid": run_grid}
+CUDA = {"features_cuda": run_features_cuda}
 
 if __name__ == "__main__":
-    names = sys.argv[1:] or list(RUNS)
+    names = sys.argv[1:] or list(RUNS)          # the CUDA ones only by name
     missing = [n for n in names if _native.load(n) is None]
     if missing:
         sys.exit(f"not built or switched off: {missing}; run python setup.py build_ext --inplace")
-    sys.exit(0 if all([RUNS[n]() for n in names]) else 1)
+    sys.exit(0 if all([{**RUNS, **CUDA}[n]() for n in names]) else 1)

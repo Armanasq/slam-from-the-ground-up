@@ -3,12 +3,16 @@
 A kernel is used when it has been built and is switched on. Off: SLAMKIT_NATIVE=0 in the environment, or `with off():`.
 Rules for adding one (docs/plan/2026-12-24-native-kernels.md): the same inputs give the same outputs as the NumPy twin
 (exactly, or to 1e-12 for sums of floats), it is at least 5 times faster on real input, and tests/test_native.py checks
-the first of these. A kernel checks shapes and index ranges before it touches memory, and raises ValueError."""
+the first of these. A kernel checks shapes and index ranges before it touches memory, and raises ValueError.
+
+Some jobs also have a CUDA kernel (<name>_cuda.cu, built where nvcc is found). It runs only with SLAMKIT_CUDA=1: starting
+CUDA costs each process time and memory. Do not fork a process that has used it; start new ones (spawn)."""
 import contextlib
 import importlib
 import os
 
 _on = os.environ.get("SLAMKIT_NATIVE", "1") != "0"
+_cuda = os.environ.get("SLAMKIT_CUDA", "0") == "1"
 _loaded = {}
 
 
@@ -23,6 +27,11 @@ def load(name):
         except ModuleNotFoundError:
             _loaded[name] = None
     return _loaded[name]
+
+
+def cuda(name):
+    """The CUDA module of kernel `name`, or None when it was not asked for or not built."""
+    return load(f"{name}_cuda") if _cuda else None
 
 
 @contextlib.contextmanager
