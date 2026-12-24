@@ -127,16 +127,24 @@ def undistort(xd, dist, model="radtan", iters=20):
 
 def unproject(uv, K, dist=(), model="radtan"):
     """Pixels (N, 2) to unit bearing vectors (N, 3), the inverse of project() up to depth. Works at any angle
-    the lens covers, including fisheye rays beyond 90 deg."""
+    the lens covers, including fisheye rays beyond 90 deg. With barrel distortion the image radius can have a largest
+    value; a pixel farther out is the image of no ray and comes back as NaN."""
     xd = pixel_to_normalised(np.asarray(uv, float), K)
     if model == "equidistant":
         thd = np.hypot(xd[:, 0], xd[:, 1])
         th = _equidistant_theta(thd, dist)
         a = xd / np.where(thd > 1e-12, thd, 1.0)[:, None]          # unit azimuth direction in the image
-        return np.c_[np.sin(th)[:, None] * a, np.cos(th)]
+        v = np.c_[np.sin(th)[:, None] * a, np.cos(th)]
+        back = th * (1 + sum(k * th ** (2 * i) for i, k in enumerate(dist, 1)))
+        slope = 1 + sum((2 * i + 1) * k * th ** (2 * i) for i, k in enumerate(dist, 1))
+        ok = (np.abs(back - thd) < 1e-9) & (slope > 0) & (th >= 0) & (th <= np.pi)
+        return np.where(ok[:, None], v, np.nan)
     xn, _ = undistort(xd, dist)
+    J = distort_jacobian(xn, dist)
+    ok = np.abs(distort(xn, dist) - xd).max(1) < 1e-9                 # Newton arrived,
+    ok &= (np.linalg.det(J) > 0) & ((xn * xd).sum(1) >= 0)            # and on the branch that holds the optical axis
     v = np.c_[xn, np.ones(len(xn))]
-    return v / np.linalg.norm(v, axis=1, keepdims=True)
+    return np.where(ok[:, None], v / np.linalg.norm(v, axis=1, keepdims=True), np.nan)
 
 
 def pixel_to_normalised(uv, K):

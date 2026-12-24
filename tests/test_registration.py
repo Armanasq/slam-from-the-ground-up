@@ -93,3 +93,24 @@ def test_sweep_fraction():
     P = np.array([[-1.0, -0.0175, 0], [1.0, 0.0, 0], [0.0, 1.0, 0]])     # just past 180 deg, 0 deg, 90 deg
     s = rg.sweep_fraction(P, seam_deg=180.0, ccw=True)
     assert np.allclose(s, [np.degrees(np.arctan(0.0175)) / 360, 0.5, 0.75], atol=1e-9)
+
+
+def test_register_says_how_it_ended_and_which_way_it_can_slide():
+    """A corridor along x without ends: nothing holds x. With an end wall every direction is held."""
+    rng = np.random.default_rng(0)
+
+    def scan(end):
+        n = 3000
+        P = np.c_[rng.uniform(-20, 20, n), rng.uniform(-1.5, 1.5, n), rng.uniform(-1, 1, n)]
+        k = rng.integers(0, 4 + end, n)
+        for w, (a, s) in enumerate(((1, -1.5), (1, 1.5), (2, -1), (2, 1), (0, 20))):
+            P[k == w, a] = s
+        return rg.Cloud(P + rng.normal(0, 0.005, P.shape))
+    _, h = rg.register(scan(0), scan(0))
+    assert h["weakest"][0] < 0.02 and abs(h["weakest"][1][0]) > 0.99
+    _, h = rg.register(scan(1), scan(1))
+    assert h["weakest"][0] > 0.1 and h["stopped"] in ("tol", "max_iter")
+    far = scan(1)
+    _, h = rg.register(rg.Cloud(far.P + 500), far)
+    assert h["stopped"] == "too_few_pairs" and h["weakest"] is None
+    assert rg.register(far, far, max_iter=1, T0=pose.make_T(np.eye(3), [0.1, 0, 0]))[1]["stopped"] == "max_iter"

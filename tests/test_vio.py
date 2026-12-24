@@ -1,6 +1,7 @@
 """Tests of slamkit.vio against independent answers: finite differences, slamkit.lie and slamkit.preint, hand
 calculations, and the exact truth of the simulator."""
 import contextlib
+import warnings
 
 import numpy as np
 import pytest
@@ -361,9 +362,11 @@ def test_stereo_match_of_a_darker_right_image(gain):
         return np.mean(np.abs(z[:, 0] - z[:, 2] - 20.3) < 0.1)                # a failed match is NaN and counts as wrong
     assert good(equal_exposure=False) > 0.9
     if gain == 0.5:
-        assert good() < 0.5
+        with pytest.warns(RuntimeWarning, match="stereo match"):
+            assert good() < 0.5
 
 
+@pytest.mark.filterwarnings("ignore:only 0% of the tracks")            # left and right are the same image here: no disparity
 def test_tracking_through_a_jump_of_the_exposure():
     """The second frame is moved by (3.4, 0) px and 0.6 times as bright: the tracks go through it only with equal_exposure=False."""
     cv2 = pytest.importorskip("cv2")
@@ -401,3 +404,64 @@ def test_one_landmark_that_overshoots_does_not_stop_the_window(monkeypatch, nati
             w.optimize()
         return w._cost()
     assert abs(solved(True) - solved(False)) < 1e-3
+
+
+@pytest.mark.parametrize("native", ["1", "0"])
+def test_a_landmark_too_close_to_see_does_not_freeze_the_window(monkeypatch, native):
+    """An observation nearer than 0.1 m costs the same constant before and after a step. While only the trial cost held
+    it, every step looked 1499 worse than the start and was refused."""
+    monkeypatch.setenv("SLAMKIT_NATIVE", native)
+    sim = vio.simulate(1.0, seed=3)
+    w = vio.Window(sim.cam, huber=3.0, iters=30)
+    for i, (k, ids, z) in enumerate(sim.frames[:5]):
+        pim = None if i == 0 else vio.imu_between(sim.t, sim.gyro, sim.acc, sim.t[sim.frames[i - 1][0]], sim.t[k], w.X[-1].bg, w.X[-1].ba, vio.Noise())
+        w.add(sim.t[k], ids, z, pim, vio.sim_state(sim, 0) if i == 0 else None)
+        if i == 0:
+            w.set_prior([1e-3] * 6 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3)
+    kk = next(k for k in w.obs[-1][0] if k in w.L)
+    w.L[kk] = w.X[-1].p + 0.01 * (w.L[kk] - w.X[-1].p)                    # a few centimetres in front of the newest camera
+    assert abs(w._reduced()[2] - w._cost()) < 1e-6 * w._cost()
+    good = w.X[-1].p.copy()
+    w.X[-1] = w.X[-1]._replace(p=good + 0.05)
+    w.optimize()
+    assert np.linalg.norm(w.X[-1].p - good) < 0.01
+
+
+def test_msckf_warns_when_its_gate_refuses_most_tracks():
+    """Start velocity 3 m/s wrong with a prior of 0.05 m/s: the gate refuses nearly every track and the filter runs on the
+    IMU alone. With the right start it passes about chi2_p of them and says nothing."""
+    sim = vio.simulate(6.0, seed=0)
+    fr, x0 = [(sim.t[k], ids, z) for k, ids, z in sim.frames], vio.sim_state(sim, 0)
+    P0 = np.diag(np.r_[[1e-3] * 6, [0.05] * 3, [5e-3] * 3, [0.05] * 3] ** 2)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        f = vio.run_msckf(fr, sim.cam, x0, P0, (sim.t, sim.gyro, sim.acc))[3]
+    offered, used = np.sum(f.gate, 0)
+    assert len(f.gate) == len(fr) and offered > 100 and used / offered > 0.85
+    with pytest.warns(RuntimeWarning, match="gate"):
+        vio.run_msckf(fr, sim.cam, x0._replace(v=x0.v + [3.0, 0, 0]), P0, (sim.t, sim.gyro, sim.acc))
+
+
+@pytest.mark.parametrize("wrong, hint", [("degrees", "rad/s"), ("in g", "m/s"), ("swapped", "m/s"), ("millimetres", "baseline")])
+def test_input_in_the_wrong_unit_is_said_aloud(wrong, hint):
+    """The right input passes without a word; each wrong one gives a warning that names the unit expected. The simulated
+    flight turns gently, so degrees are tried on a turn five times as fast: below 35 deg/s nothing can be said."""
+    sim = vio.simulate(3.0, seed=0)
+    fr, imu, cam = [(sim.t[k], ids, z) for k, ids, z in sim.frames], (sim.t, sim.gyro, sim.acc), sim.cam
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        vio.check_input(fr, cam, imu)
+    if wrong == "millimetres":
+        cam = cam._replace(b=1000 * cam.b)
+    else:
+        imu = {"degrees": (sim.t, np.degrees(5 * sim.gyro), sim.acc), "in g": (sim.t, sim.gyro, sim.acc / 9.81),
+               "swapped": (sim.t, sim.acc, sim.gyro)}[wrong]
+    with pytest.warns(RuntimeWarning, match=hint):
+        vio.check_input(fr, cam, imu)
+
+
+def test_stamps_in_two_units_are_refused():
+    sim = vio.simulate(1.0, seed=0)
+    fr = [(sim.t[k], ids, z) for k, ids, z in sim.frames]
+    with pytest.raises(ValueError, match="same unit"):
+        vio.run_window(fr, sim.cam, vio.sim_state(sim, 0), imu=(1e9 * sim.t, sim.gyro, sim.acc))

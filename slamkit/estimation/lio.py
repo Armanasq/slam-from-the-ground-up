@@ -227,42 +227,52 @@ def _p2pl_normal_equations(P, Q, c, o):
 def scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=1e-4, kernel=None):
     """Register scan points src (sensor frame) to the local map from the guess T0 = T_WS: each point is matched to
     the plane through its k nearest map points, kept if all k lie within max_dist, and weighted by eq-gm with scale
-    max_dist / 3. Returns T_WS and a dict (iterations, inliers, Hessian)."""
-    T, H, n, it = T0.copy(), None, 0, 0
+    max_dist / 3. Returns T_WS and a dict: iterations, inliers, H (the Hessian), share (inliers over scan points) and
+    stopped: "tol", "max_iter" (ordinary on real scans, a fifth to a third of them) or "too_few_pairs", where T_WS is
+    only as good as T0."""
+    T, H, n, it, stopped = T0.copy(), None, 0, 0, "max_iter"
     c, grid = kernel or max_dist / 3, lmap._grid()
     for it in range(1, max_iter + 1):
         P = transform(T, src)
         if grid:
             matched, *eqs = grid.normal_equations(P, k, max_dist, c, T[:3, 3], PLANAR_GATE, LINE_GATE)
             if matched < 6:
+                n, stopped = 0, "too_few_pairs"
                 break
             H, g, n = eqs
         else:
             d, j = lmap.tree.query(P, k, distance_upper_bound=max_dist)
             ok = np.isfinite(d[:, -1])
             if ok.sum() < 6:
+                n, stopped = 0, "too_few_pairs"
                 break
             H, g, n = _p2pl_normal_equations(P[ok], lmap.P[j[ok]], c, T[:3, 3])
         if n < 6:
+            stopped = "too_few_pairs"
             break
         xi = -np.linalg.solve(H, g)                                   # eq-p2pl-w
         T = apply_about(xi, T)
         if np.linalg.norm(xi[:3]) < tol and np.linalg.norm(xi[3:]) < tol:
+            stopped = "tol"
             break
-    return T, {"iterations": it, "inliers": n, "H": H}
+    return T, {"iterations": it, "inliers": n, "H": H, "share": n / max(len(src), 1), "stopped": stopped}
 
 
 class Odometry:
     """Scan-to-map LiDAR odometry: constant-velocity prediction, optional de-skew, registration, map update.
-    window=1 turns it into scan-to-scan (the map holds only the previous scan)."""
+    window=1 turns it into scan-to-scan (the map holds only the previous scan).
+    share holds the matched fraction of every scan and lost whether it fell below min_share. A lost scan's pose is not
+    to be trusted. When nothing could be registered at all, the pose is the prediction and the scan stays out of the
+    map. The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and
+    less) with the settings below; other sensors and settings need their own."""
 
     def __init__(self, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0,
-                 lmap=None, window=None):
+                 lmap=None, window=None, min_share=0.49):
         self.voxel_src, self.voxel_merge = voxel_src, voxel_merge
         self.max_dist, self.first_max_dist, self.deskew = max_dist, first_max_dist, deskew
         self.lmap = lmap if lmap is not None else LocalMap()
-        self.window = window
-        self.poses, self.delta, self.iters = [], np.eye(4), []
+        self.window, self.min_share = window, min_share
+        self.poses, self.delta, self.iters, self.share, self.lost = [], np.eye(4), [], [], []
 
     def step(self, P, s=None, src=None):
         """P: one scan (N, 3) in the sensor frame; s: sweep fraction of each point (needed only to de-skew); src:
@@ -272,6 +282,7 @@ class Odometry:
         merge = P[keep_first_per_voxel(P, self.voxel_merge)]
         if src is None:
             src = merge[keep_first_per_voxel(merge, self.voxel_src)]
+        share, registered = 1.0, True                                # the first scan is the map
         if not self.poses:
             T = np.eye(4)
         else:
@@ -279,10 +290,14 @@ class Odometry:
             md = self.first_max_dist if len(self.poses) == 1 else self.max_dist
             T, info = scan_to_map(src, self.lmap, T0, md)
             self.iters.append(info["iterations"])
+            share, registered = info["share"], info["stopped"] != "too_few_pairs"
             self.delta = np.linalg.inv(self.poses[-1]) @ T
-        if self.window == 1:
-            self.lmap.P = np.zeros((0, 3))
-        self.lmap.add(transform(T, merge), T[:3, 3])
+        if registered:
+            if self.window == 1:
+                self.lmap.P = np.zeros((0, 3))
+            self.lmap.add(transform(T, merge), T[:3, 3])
+        self.share.append(share)
+        self.lost.append(share < self.min_share)
         self.poses.append(T)
         return T
 

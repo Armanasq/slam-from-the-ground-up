@@ -13,6 +13,7 @@ import scipy.sparse as sp
 from scipy.sparse.linalg import splu
 from ..core import lie_single as lie
 from ..core.pose import inv_T, quat_to_R
+from .factors import Noise
 
 
 # ---------------- SE(2) and stacked SE(3): slamkit.core.lie, under the names chapters 13 and 33 use ----------------
@@ -78,13 +79,19 @@ def between(G, Ti, Tj, Z, exact=True):
     return r, -Jinv @ G.Ad(G.inv(Tj) @ Ti), Jinv
 
 
+def _whitener(L):
+    return L if not isinstance(L, Noise) else np.diag(L.L) if L.diag else L.L
+
+
 class PoseGraph:
     """Poses X (n, k, k) on group G (SE2 or lie.SE3); factors (i, j, Z, L); priors (i, Z, L) with r = Log(Z^-1 T_i);
-    poses in `fixed` held constant. The problem interface of opt.PoseGraph (residual, jacobian, retract), for either
+    poses in `fixed` held constant. L is the whitener itself or, safer, a factors.Noise made from sigmas, a covariance
+    or an information: a covariance given as L finds nearly the same poses and variances wrong by orders of magnitude. The problem interface of opt.PoseGraph (residual, jacobian, retract), for either
     group; every factor is the `between` above, evaluated for all factors at once."""
 
     def __init__(self, G, n, factors, priors=(), fixed=(), exact=True):
-        self.G, self.n, self.factors, self.priors, self.exact = G, n, list(factors), list(priors), exact
+        self.G, self.n, self.exact = G, n, exact
+        self.factors, self.priors = ([(*f[:-1], _whitener(f[-1])) for f in fs] for fs in (factors, priors))
         self.free = [k for k in range(n) if k not in set(fixed)]
         self.col = np.full(n, -1)
         self.col[self.free] = np.arange(len(self.free))

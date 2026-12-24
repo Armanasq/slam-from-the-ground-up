@@ -150,9 +150,11 @@ def check_factor(f, values, manifolds):
     into its own copy), so all m are moved at once. The error of a column is relative to its own largest entry, or to
     1e-3 of the block's when the column is smaller than that; that floor keeps a true zero column from dividing 0 by
     rounding. The method's own floor is about 1e-8, more where the residual curves within h of the point (depth near
-    0) or jumps (rotation within h of pi)."""
+    0) or jumps (rotation within h of pi). A residual or Jacobian that is not finite gives inf."""
     x = f.gather(values)
-    _, J = f.error(*x)
+    r0, J = f.error(*x)
+    if not all(np.isfinite(a).all() for a in (r0, *J)):      # max(0.0, nan) is 0.0: a broken factor would score perfectly
+        return np.inf
     worst = 0.0
     for k, (name, _) in enumerate(f.keys):
         M, m = manifolds[name], len(x[k])

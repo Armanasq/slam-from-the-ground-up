@@ -51,7 +51,8 @@ class Trajectory:
         return len(self.stamps)
 
     def seconds(self, epoch=None):
-        """Float seconds after epoch (default: the first stamp), at full float64 precision."""
+        """Float seconds after epoch (default: this trajectory's own first stamp), at full float64 precision. Two
+        trajectories compared in seconds need the same epoch; eval.associate takes care of that."""
         return to_sec(self.stamps, self.stamps[0] if epoch is None else epoch)
 
     def at(self, stamps, method="se3", extrapolate="raise", max_gap_ns=None):

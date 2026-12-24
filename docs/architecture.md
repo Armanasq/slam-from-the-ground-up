@@ -1,7 +1,7 @@
 # How slamkit is put together
 
-For someone who wants to change or extend the library. What a function computes is explained in its chapter, how it is tested in
-[CONTRIBUTING.md](../CONTRIBUTING.md).
+For someone who wants to change or extend the library. [Which function do I call?](where-to-look.md) is for using it. What a function computes
+is explained in its chapter, how it is tested in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## The layers
 
@@ -90,5 +90,5 @@ slamkit has no label such as "stable" or "experimental" on a module. The evidenc
 A setting that is not confirmed is off by default. Two examples are `equal_exposure=False` in `vio.klt_tracks`, and accelerometer noise found from the innovations of
 the MSCKF. The CUDA kernels are off as well, because starting CUDA costs time and memory.
 
-`factors`, `solve`, `types`, `core.time`, `core.frames` and the readers `io.euroc`, `io.kitti` and `io.tum` have tests, but no chapter or pipeline uses them yet. `ba`, `vio` and `system`
-still run their own solvers or `opt`.
+`factors`, `solve`, `types`, `core.time`, `core.frames` and the readers `io.euroc`, `io.kitti` and `io.tum` have tests, but no chapter or pipeline runs on them yet: `graph.PoseGraph`
+accepts a `factors.Noise`, and `ba`, `vio` and `system` still use their own solvers or `opt`.

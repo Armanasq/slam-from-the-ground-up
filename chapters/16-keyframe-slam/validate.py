@@ -549,7 +549,7 @@ if sweep_rows:
         def weighted(X0, edges, fixed, iters=20):
             L = np.diag(np.sqrt([1, 1, 1, w_rot, w_rot, w_rot]))          # tangent (rho, theta), translation first
             fac = [(i, j, Z, L * (np.sqrt(w_loop) if m >= len(edges) - nl else 1)) for m, (i, j, Z) in enumerate(edges)]
-            return opt.solve(graph.PoseGraph(lie.SE3, len(X0), fac, fixed=fixed), X0, max_iter=iters)
+            return opt.solve(graph.PoseGraph(lie.SE3, len(X0), fac, fixed=fixed), X0, max_iter=iters, tau=1e-12)
         system.pose_graph = weighted
         try:
             q = c["inputs"]
@@ -864,5 +864,7 @@ for tag, fn in (("dg_old", "diag_reloc_overwrite.json"), ("dg_new", "diag_reloc.
         R[f"{key}_now"], R[f"{key}_created"], R[f"{key}_raw"] = r_["matches_now"], r_["matches_created"], r_["raw"]
 
 R["ex_hand_p1"], R["ex_hand_p3"], R["ex_hand_point"] = f"{X4[1, 0, 3]:.4f}", f"{X4[3, 0, 3]:.4f}", f"{p31:.4f}"
+if not SMOKE:
+    R.add_diagnostic("loop_damping")               # how much damping a loop correction can start with (loop_damping.py, not a check here)
 R["run_min"] = f"{(time.time() - t_start) / 60:.1f}"
 R.write()

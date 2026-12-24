@@ -372,6 +372,40 @@ calibration and corrected the vertical angle of all beams by 0.22°, a value fit
 frame (K2). The course odometry uses it so that both systems see the same points; whether it helps the course
 odometry was not tested.
 
+### Did the scan match at all? {#sec-lidar-lost}
+
+Put a hand over the sensor while the robot stands still. The registration finds no plane near any point and returns the prediction it was
+given. If the last motion was 0.5 m per scan, ten covered scans carry the pose 5 m through a robot that has not moved. Nothing
+in the pose shows it, and if those scans go into the map, the next good scan is matched against them. Until December 2026
+`lio.Odometry` did exactly that.
+
+Too few matches is the easy case. Now replace a scan by one from another street, as a wrong file, a wrong time stamp or a second robot
+would. A street has a road and house fronts like any other street, so many points find a plane, and the registration settles on a
+pose somewhere near the prediction. `foreign_scans.py` does this {{< var ch26.fs_a_n >}} times along KITTI 00 with scans recorded more
+than 100 m away. Not one had too few matches, and the step was wrong by a median of {{< var ch26.fs_a_for_cm >}} cm, against
+{{< var ch26.fs_a_true_cm >}} cm for the right scans.
+
+Which number of the registration tells them apart? Whether it converged does not: {{< var ch26.fs_a_cap >}} of the
+{{< var ch26.fs_a_n >}} right scans also reach the iteration cap. The share of the points that found a plane does. For the right scans it was
+{{< var ch26.fs_a_true_low >}} or more and for the foreign ones {{< var ch26.fs_a_for_high >}} or less. The limit was put in the middle, at {{< var ch26.fs_limit >}},
+and then tried on two stretches that had played no part in choosing it (@fig-foreign-scans). There
+{{< var ch26.fs_b_silent >}} of {{< var ch26.fs_b_n >}} foreign scans passed and {{< var ch26.fs_b_flagged >}} of {{< var ch26.fs_b_n >}} right scans were flagged. With none in
+{{< var ch26.fs_b_n >}}, a true rate of up to 3 % is still possible.
+
+![Every point is one registration. Left: the frames on which the limit (dashed) was chosen. Right: frames it had not
+seen.](figures/foreign-scans.png){#fig-foreign-scans}
+
+`Odometry` keeps the share of every scan in `share` and the verdict in `lost`. What should it do with a lost scan? Refusing it looks
+right and is dangerous. The limit was found on one drive with one sensor. Where it is too strict, good scans would stay out of the map, the map
+would fall behind the robot, and every later scan would match worse. So a low share is only reported, and the pose is the registration's. Only a scan
+that could not be registered at all keeps the prediction and stays out of the map. Even here the flag is sometimes wrong: over
+{{< var ch26.fs_starts >}} fresh starts and {{< var ch26.fs_fresh_n >}} scans it fired {{< var ch26.fs_fresh_flagged >}} times on good scans, both within the first
+{{< var ch26.fs_fresh_last >}} after a start, when the map holds almost nothing.
+
+The share is blind to one failure. In a long corridor every point lies on a wall that is in the map, and the pose can still slide along
+it. That is a property of the geometry and shows in the eigenvalues of $H$. `registration.register` returns the direction it holds least as
+`weakest`.
+
 ## Milestone M4 on KITTI 00 {#sec-lab-m4}
 
 ### What M4 asks

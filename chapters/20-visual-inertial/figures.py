@@ -114,24 +114,22 @@ def projected_residual():
 
 
 def window_consistency():
-    """NEES of the sliding window at the last frame of the 64 flights of tools/window_nees.py, against chi-square."""
-    d = json.loads((Path(__file__).resolve().parents[2] / "tools" / "window_nees.json").read_text())
+    """NEES of the sliding window at the last frame of the 64 flights of window_damping.py, against chi-square."""
+    d = json.loads((Path(__file__).resolve().parent / "data" / "window-damping.json").read_text())
     f, ax = plt.subplots(2, 2, figsize=(8.6, 4.8), sharex="col", gridspec_kw=dict(height_ratios=[3.2, 1]))
     for j, (key, dof, name, hi) in enumerate((("pose", 6, "pose, 6 degrees of freedom", 26), ("vel", 3, "velocity, 3 degrees of freedom", 26))):
         x = np.linspace(0, hi, 300)
         ax[0, j].plot(x, chi2.cdf(x, dof), color=REF, lw=2, label=r"$\chi^2$, an honest covariance")
-        lo, up = consistency.band(d["flights"], dof, 0.995)
+        lo, up = consistency.band(64, dof, 0.995)
         ax[1, j].axvspan(lo, up, color="#d9d9d9", lw=0)
-        for k, (arm, c, ls, m, lab) in enumerate((("plain", C[1], "--", "s", "least squares"), ("huber", C[0], "-", "o", "Huber weights, the default"))):
-            v = np.sort(d["nees"][arm][key])
+        for k, (arm, c, ls, m, lab) in enumerate((("a_states", C[1], "--", "s", "damping on the keyframes"), ("a_both", C[0], "-", "o", "on the landmarks too"))):
+            v = np.sort(d[arm][key])
             assert len(v) == 64
             ax[0, j].step(np.r_[0, v, max(hi, v[-1])], np.r_[0, np.arange(1, 65), 64] / 64, where="post", color=c, ls=ls, label=lab)
             ax[1, j].plot(v.mean(), k, m, color=c, ms=7)
         ax[0, j].set_xlim(0, hi); ax[0, j].set_ylim(0, 1.02); ax[0, j].set_title(name)
-        ax[1, j].set_ylim(1.7, -0.7); ax[1, j].set_yticks([0, 1], ["least squares", "Huber"] if j == 0 else ["", ""]); ax[1, j].grid(axis="y", visible=False)
+        ax[1, j].set_ylim(1.7, -0.7); ax[1, j].set_yticks([0, 1], ["keyframes", "landmarks too"] if j == 0 else ["", ""]); ax[1, j].grid(axis="y", visible=False)
         ax[1, j].set_xlabel("NEES")
-    m = np.mean(d["nees"]["plain"]["pose"]), np.mean(d["nees"]["plain"]["vel"])
-    assert np.allclose(m, (6.83, 5.76), atol=0.005)                 # the means in the ledger's entry
     ax[0, 0].set_ylabel("share of flights below"); ax[1, 0].set_ylabel("mean")
     ax[0, 1].legend(loc="lower right")
     f.align_ylabels(ax[:, 0]); f.tight_layout()

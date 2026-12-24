@@ -15,6 +15,7 @@ Conventions (chapters 01, 03, 19):
   [@huang2014towards, pdf p. 4]. A clone holds (theta, p) of the body at an image time.
 """
 import functools
+import warnings
 import math
 from typing import NamedTuple
 import numpy as np
@@ -47,6 +48,9 @@ class Noise(NamedTuple):
     a: float = 2.0e-3
     bg: float = 1.9393e-5
     ba: float = 3.0e-3
+
+
+BEHIND = 1e3        # whitened error charged for a point less than 0.1 m in front of the camera; the same in window.cpp
 
 
 class State(NamedTuple):
@@ -278,6 +282,26 @@ def _check_cover(t_imu, t0, t1):
         raise ValueError(f"interval ends at {t1:.6f} s, before or at its start {t0:.6f} s")
     if min(t1, t_imu[-1]) - max(t0, t_imu[0]) < 0.5 * (t1 - t0):
         raise ValueError(f"the IMU log covers less than half of the interval {t0:.6f} to {t1:.6f} s")
+
+
+def check_input(frames, cam=None, imu=None):
+    """Look at the input of an estimator before it runs. IMU stamps spaced wider than the images raise: the two clocks
+    are not in the same unit. What a robot seldom does but a wrong unit always does gives a warning: an accelerometer
+    whose median is far from gravity, a gyro beyond the 35 rad/s that such sensors reach, a baseline over 2 m or under
+    5 mm. An inverted extrinsic, or a clock that is late, cannot be seen here."""
+    say = functools.partial(warnings.warn, category=RuntimeWarning, stacklevel=3)
+    if imu is not None and len(frames) > 1 and len(imu[0]) > 1:
+        t_imu, gyro, acc = imu
+        gap, frame = np.median(np.diff(t_imu)), np.median(np.diff([f[0] for f in frames]))
+        if not 0 < gap <= frame:
+            raise ValueError(f"IMU samples {gap:g} apart and images {frame:g} apart: are the stamps in the same unit?")
+        g, w = np.median(np.linalg.norm(acc, axis=1)), np.linalg.norm(gyro, axis=1).max()
+        if not 5 < g < 15:
+            say(f"the accelerometer's median is {g:.3g}; at rest it reads 9.8 m/s^2")
+        if w > 35:
+            say(f"the gyro reaches {w:.3g}; it should be in rad/s")
+    if cam is not None and not 0.005 < abs(cam.b) < 2:
+        say(f"the baseline is {cam.b:g}; it should be in metres")
 
 
 def imu_steps(t_imu, gyro, acc, t0, t1):
@@ -538,8 +562,8 @@ class Window:
             r = (zh - z[m]) / self.cam.sigma
             mono = ~np.isfinite(z[m, 2])
             r[mono, 2] = 0
-            behind = Xc[:, 2] < 0.1                                   # a point behind the camera adds nothing
-            r[behind] = 0
+            behind = Xc[:, 2] < 0.1                                   # a point behind the camera pulls on nothing,
+            r[behind] = BEHIND, 0, 0                                  # but costs what _cost charges for it
             J1 = np.concatenate([Jz @ dphi, np.broadcast_to(Jz @ dp, (len(y), 3, 3))], 2) / self.cam.sigma
             J2 = Jz @ (RCB @ x.R.T) / self.cam.sigma
             J1[mono, 2] = 0; J2[mono, 2] = 0
@@ -635,7 +659,7 @@ class Window:
             r = (zh - z[m]) / self.cam.sigma
             r[~np.isfinite(z[m, 2]), 2] = 0
             e = np.linalg.norm(r, axis=1)
-            e[Xc[:, 2] < 0.1] = 1e3                                # a step that puts a point behind is refused
+            e[Xc[:, 2] < 0.1] = BEHIND                             # a step that puts a point behind is refused
             c += np.where(e <= self.k, 0.5 * e**2, self.k * e - 0.5 * self.k**2).sum()
         if self.imu:
             for i in range(len(self.X) - 1):
@@ -820,6 +844,7 @@ def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=Non
     """Run the window over frames [(t, track ids, z)]; imu = (t, gyro, acc) or None for stereo-only. x0 is the state
     at the first keyframe. Returns times (K,) and States per keyframe (the estimate when the keyframe left the
     window, a fixed-lag smoother's output)."""
+    check_input(frames, cam, imu)
     w = Window(cam, noise, n_win, imu is not None, iters=iters)
     sig = prior_sig if prior_sig is not None else [1e-3] * 3 + [1e-3] * 3 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3
     for n_, (t, ids, z) in enumerate(frames):
@@ -895,6 +920,7 @@ class Filter:
         self.tracks = {}                                             # track id -> list of (frame, z)
         self.step, self.record = 0, record
         self.Phi, self.meas = [], []                                 # records for the observability matrix
+        self.gate = []                                               # per image: tracks offered to the gate, tracks passed
 
     def propagate_interval(self, w0, a0, w1, a1, dt):
         """From the stamp of IMU sample (w0, a0) to the next one's (w1, a1), dt later: each sample held over the
@@ -1046,18 +1072,20 @@ class Filter:
             self.tracks.setdefault(int(i), []).append((frame, zz))
         oldest = self.clones[0][4] if len(self.clones) > self.n_clones else None
         done = [tr for tr, ob in self.tracks.items() if tr not in seen or (oldest is not None and ob[0][0] == oldest)]
-        Hs, rs = [], []
+        Hs, rs, offered = [], [], 0
         for tr in done:
             out = self._feature_rows(self.tracks.pop(tr), keep_meas)
             if out is None:
                 continue
             Ho, ro, X, blocks = out
+            offered += 1
             S = Ho @ self.P @ Ho.T + np.eye(len(ro))
             if ro @ np.linalg.solve(S, ro) > _chi2_ppf(self.chi2_p, len(ro)):
                 continue
             Hs.append(Ho); rs.append(ro)
             if keep_meas:
                 self.meas.append((tr, X, blocks))
+        self.gate.append((offered, len(Hs)))
         if Hs:
             H, r = np.concatenate(Hs), np.concatenate(rs)
             self._update(H, r, np.eye(len(r)))
@@ -1074,7 +1102,10 @@ class Filter:
 
 def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, record_until=None):
     """MSCKF over frames [(t, ids, z)] with imu = (t, gyro, acc). Returns times, States and the 6 x 6 (theta, p)
-    covariance at every frame, and the filter (with its records when record_until, in seconds, is given)."""
+    covariance at every frame, and the filter (with its records when record_until, in seconds, is given). filter.gate has
+    the tracks offered and used at every image. A right filter uses about chi2_p of them (87 % on EuRoC V2_01); below
+    half it warns, because the state is then wrong by more than P says and the poses rest on the IMU."""
+    check_input(frames, cam, imu)
     t_imu, gyro, acc = imu
     f = Filter(x0, P0, noise, cam, n_clones, fej, record=record_until is not None)
     ts, xs, Ps = [], [], []
@@ -1086,11 +1117,16 @@ def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, r
         if record_until is not None and not keep:
             f.record = False
         ts.append(t); xs.append(f.state()); Ps.append(f.P[:6, :6].copy())
+    offered, used = np.sum(f.gate, 0) if f.gate else (0, 0)
+    if offered >= 20 and used < 0.5 * offered:
+        warnings.warn(f"the gate refused {offered - used} of {offered} tracks: the state is wrong by more than its covariance "
+                      "says, often from the start velocity or the extrinsics", RuntimeWarning, stacklevel=2)
     return np.array(ts), xs, np.array(Ps), f
 
 
 def run_loose(poses, x0, P0, imu, noise=Noise(), sig_th=0.01, sig_p=0.02):
     """Loosely coupled EKF: IMU propagation, updated by visual-odometry body poses [(t, R, p)] in the same world."""
+    check_input(poses, imu=imu)
     t_imu, gyro, acc = imu
     f = Filter(x0, P0, noise)
     ts, xs = [], []
@@ -1212,7 +1248,7 @@ def klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, 
     """Feature tracks over rectified stereo frames [(t, left, right)] (uint8): Shi-Tomasi corners kept min_dist
     apart, tracked frame to frame with pyramidal Lucas-Kanade and a forward-backward check, a fundamental-matrix
     RANSAC between keyframes, and a stereo match by Lucas-Kanade from left to right whose row differs from
-    row_offset by less than 1.5 px. Every `every`-th frame is a keyframe. Returns [(t, ids, z (m, 3))], u_R NaN
+    row_offset (vo.stereo_row_offset measures it) by less than 1.5 px. Every `every`-th frame is a keyframe. Returns [(t, ids, z (m, 3))], u_R NaN
     where the stereo match failed. equal_exposure=False corrects the brightness before every match, in time and from left to right
     (match_exposure): use it when the cameras set their exposure separately or change it quickly."""
     import cv2
@@ -1255,6 +1291,10 @@ def klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, 
         kf_pts, kf_ids = pts.copy(), ids.copy()
         if log and len(out) % 200 == 0:
             log(f"front end: keyframe {len(out)}, {len(pts)} tracks, {np.isfinite(z[:, 2]).sum()} stereo")
+    share = np.isfinite(np.concatenate([z[:, 2] for _, _, z in out])).mean() if any(len(z) for _, _, z in out) else 1.0
+    if share < 0.3:
+        warnings.warn(f"only {share:.0%} of the tracks have a stereo match: is row_offset right (vo.stereo_row_offset measures it), and "
+                      "is the left image given first, are both exposed alike (equal_exposure)?", RuntimeWarning, stacklevel=2)
     return out
 
 

@@ -88,3 +88,17 @@ def test_events_keep_the_reference_within_c():
 def test_lin_log_is_continuous_at_the_knee():
     a, b, c = ex.lin_log([19.999999, 20.0, 20.000001])
     assert abs(a - b) < 1e-6 and abs(c - b) < 1e-6
+
+
+def test_ransac_draws_more_samples_when_few_returns_are_static():
+    """30 % static of 100: 100 samples of three miss an all-static one with probability (1 - 0.3^3)^100 = 6.5 %, and
+    21 of 200 scans came out wrong. Enough samples for the consensus found leave at most 1 in 200."""
+    wrong = 0
+    for s in range(200):
+        r = np.random.default_rng(s)
+        u = ex.unit_rays(r.uniform(-1, 1, 100), r.uniform(-0.3, 0.3, 100))
+        vr = -u @ [10.0, 0, 0] + r.normal(0, 0.1, 100)
+        clutter = r.random(100) > 0.3
+        vr[clutter] = r.uniform(-15, 15, clutter.sum())
+        wrong += np.linalg.norm(ex.doppler_ransac(u, vr, rng=r)[0] - [10.0, 0, 0]) > 1
+    assert wrong <= 1, wrong

@@ -386,3 +386,18 @@ are wall-clock.
   Four of 21 closures correct more than 1 m. A4's conclusion holds where it is tested: the spread is 0.07 m against a gain of 1 m
 - Weights at that closure: rotation x 100 gives 1.77 m, x 0.01 gives 2.43 m, loops x 100 gives 1.76 m, identity 1.76 m. Held:
   0.1 to 1 m over the rotation range, less than 0.1 m for the loop weight. The effect is one-sided
+
+## 2026-12-25 A long loop was closed only part of the way (library fault)
+
+- `KeyframeSLAM.close` ran 20 iterations of the pose graph and applied the result without looking at `converged`. On simulated drift over the first lap of KITTI 00
+  (1481 keyframes, 3.6 km) a gap of 0.7 % of the path left 8.2 to 10.2 m of error where the minimum has 0.8 to 1.1 m, and a gap of 1.7 % left 31 to 33 m
+- This was already seen here, in the entry of A4 (30.78 m at one loop, gone with 200 iterations) and in SM1 ("eg_iters = 20 too few after a 119 m jump"). Both were filed under the
+  iteration count, and the merge propagation made SM1 pass without the cause being known
+- Cause, by test: the starting damping. The softest direction of that graph has a stiffness of 2e-10 of the diagonal; from 1e-3, falling at most threefold per
+  step, about 14 of the 20 iterations pass before it can move. From 1e-12 all nine graphs converge in 3 or 4 iterations and agree with GTSAM within 2e-5 m.
+  ORB-SLAM3 sets 1e-16 here (Optimizer.cc line 1514); its 20 iterations had been copied without it
+- First repair 1e-9: H1 then missed its bound, 2e-9 m against 1e-9. Test over five dampings: the error of the first step is proportional to the damping (2e-12 m from 1e-12). Bound unchanged
+- Safety, on 160 simulated loops with rotation gaps of 10 to 170 deg: from 1e-12 the final cost is never above that from 1e-3 with 500 iterations, and below it on 40
+- Two references were wrong before they were right: 500 iterations from 1e-3 ended in another minimum, 97 m away, and GTSAM with its default absolute tolerance
+  (1e-5, half the cost of these graphs) stopped 14 cm short
+- `loop_damping.py` keeps the measurement; the event of every closure now holds `converged`, and the log says when it is false

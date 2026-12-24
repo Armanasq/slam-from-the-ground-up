@@ -64,7 +64,7 @@ Two families do the estimation. A sliding-window smoother keeps a fixed number o
 course) and their landmarks as unknowns, solves the whole nonlinear problem again at every keyframe, and summarises what leaves the window as a
 Gaussian prior [@qin2018vinsmono, pdf p. 8]. The multi-state constraint Kalman filter (MSCKF) keeps the current IMU state and
 a window of past camera poses in its state, and uses a feature track when it ends or when old poses are pruned; it
-triangulates the point only to linearise and never adds it to the state [@mourikis2007msckf, pdf pp. 2 and 4 to 5]. This chapter builds both in `slamkit/vio.py` on the same front end, the same IMU
+triangulates the point only to linearise and never adds it to the state [@mourikis2007msckf, pdf pp. 2 and 4 to 5]. This chapter builds both in `slamkit/estimation/vio.py` on the same front end, the same IMU
 model and the same keyframes, so their differences come from the estimators.
 
 The two systems this chapter would naturally compare with, OpenVINS (an MSCKF) and VINS-Mono (a window), are not
@@ -174,7 +174,7 @@ s = 2.000000, v_x = [-0.0, 1.0, 2.0] m/s
 Check H1 runs the same call in the lab: {{< var ch20.h1_out >}}. The core of `align`, one interval's two block rows
 of @eq-align with $g$ and $s$ unknown:
 
-```{.python filename="slamkit/vio.py"}
+```{.python filename="slamkit/estimation/vio.py"}
             yp = m.dp + RiT @ (R_B[j] - R_B[i]) @ t_BC
             yv = m.dv.copy()
             Ap[:, 3 * i:3 * i + 3] = -RiT * T
@@ -296,7 +296,7 @@ once inside $H_0'$ and once as factors. That shortcut had been kept because dele
 keyframes with too few points (ledger entry D3); with the corrected IMU integration that loss did not recur. Dropping
 instead of marginalising removed the prior's pose block and made the system singular (D3).
 
-```{.python filename="slamkit/vio.py"}
+```{.python filename="slamkit/estimation/vio.py"}
         Hmm, Hmr, Hrr = Hcc[:15, :15], Hcc[:15, 15:], Hcc[15:, 15:]
         Hmm_i = np.linalg.inv(Hmm + 1e-12 * np.eye(15))
         Hp = Hrr - Hmr.T @ Hmm_i @ Hmr
@@ -304,31 +304,95 @@ instead of marginalising removed the prior's pose block and made the system sing
         self.prior = (0.5 * (Hp + Hp.T), gp, list(self.X[1:]))
 ```
 
-Is the covariance that the window ends up with honest? `Window.covariance` returns it for the newest keyframe, and `tools/window_nees.py`
-compares it with the truth at the end of 64 simulated flights of 15 s (@fig-vio-window-nees). Two checks were registered before that run, and
-both failed. The first asked that plain least squares gives a mean NEES inside the band. The pose does and the velocity does not. The
-orange velocity curve has a long tail, flights on which the window was much surer of its velocity than it should have been. With a tenth
-of the noise both means are inside, so the cause is linearisation at 1 px of noise. How much of that comes from marginalising at a rough estimate was not
-separated. The second check asked that the Huber weights hardly change the NEES, as linear theory says for Gaussian noise. They
-lower it much more than that. With these weights, which are the default, both means lie inside their bands. That was seen in the
-results and not predicted, so it is an observation on this simulation and not a passed test.
+### The failure: one landmark that stops the whole window {#sec-vio-window-stuck}
 
-![Top: for each NEES value, the share of the 64 flights that stay below it, against the $\chi^2$ distribution of an honest covariance.
-A curve to the right of the black one means the window claims to know too much. One flight of the dashed velocity curve lies beyond the
-right edge. Bottom: the means, with the 99.5 % band for the mean of 64 honest flights.](figures/window-consistency.png){#fig-vio-window-nees}
+Is the covariance that the window ends up with honest? `Window.covariance` returns it for the newest keyframe, and
+`tools/window_nees.py` compares it with the truth at the end of 64 simulated flights of 15 s. The first version of this
+window failed. With plain least squares the mean NEES of the velocity was {{< var ch20.wd_a_states_vel >}}, where 64 honest
+flights stay between {{< var ch20.wd_vel_lo >}} and {{< var ch20.wd_vel_hi >}}, and on the worst flight it was {{< var ch20.wd_a_states_max >}}.
 
-The prior on the very first keyframe is a choice, and on EuRoC a wrong one makes the window diverge. The first smoke run
-used $\sigma_{b_a}$ = 0.1 m/s² and the window drifted by kilometres. Holding the window fixed and changing one prior
-block at a time separated the causes: tightening the attitude prior tenfold with the loose bias prior still drifted
-by hundreds of metres, while halving the bias prior kept the window within centimetres (the runs are in the ledger,
-entry L1/M3). While the drone sits still, a small tilt and an accelerometer bias produce
+The usual suspect is the prior, which is linearised once and never again. So the first test was the best prior there can be:
+marginalise at the true states and the true landmarks, which only a simulation knows. The velocity stayed outside its band. That ends
+the search in this direction, because no choice of Jacobians can be better than the truth. The next step was to look inside the worst flights. Some
+landmarks were metres away from their true place after eleven observations, with reprojection errors of tens of pixels. Noise
+of 1 px does not leave such errors at a minimum. The solver had stopped somewhere else.
+
+This was the loop. $S$ is the reduced matrix over the keyframes, and `lam` grows until a step lowers the cost:
+
+```python
+S, b, cost, el = w._reduced()          # landmarks eliminated
+for _try in range(8):
+    A = S + lam * np.diag(np.diag(S))  # keyframes damped
+    dx = -cho_solve(cho_factor(A), b)
+    w.X, w.L = w._moved(dx, el)        # the landmarks' own step
+```
+
+With a large `lam` the keyframes do not move. The landmarks still do, by their full Gauss-Newton step, since their blocks were
+inverted before any damping. Take one landmark at the true depth $Z^*$, seen through its disparity $c / Z$ alone, and start it at
+$Z = s Z^*$. The derivative of the disparity is $-c / Z^2$, so the full step leads to
+
+$$
+Z + \Big(\frac{c}{Z} - \frac{c}{Z^*}\Big) \frac{Z^2}{c} = Z \Big(2 - \frac{Z}{Z^*}\Big) = s\,(2 - s)\, Z^* .
+$$ {#eq-window-overshoot}
+
+A landmark that starts 1.2 times too far away lands at $0.96 Z^*$. One that starts more than 1.5 times too far away lands so close to the camera that
+its error is larger than before, and with $s > 2$ it lands behind the camera. The step raises the cost, the loop refuses it, multiplies `lam` by ten
+and tries the same landmark step again. After eight tries it gives up, and every other landmark and every keyframe stays
+where it was. More iterations cannot help, because each one begins with the same refused step.
+
+This also says when it happens. A point with a true disparity of 6 px is placed 1.5 times too far away when its measured disparity is 4 px,
+and the difference of two pixel coordinates with 1 px of noise is too small by 2 px or more in one case in thirteen. With a tenth of the
+noise it practically never is, and in that test the window was honest.
+
+The repair is the rule of @eq-lm: the damping belongs on the diagonal of the whole matrix, so on the landmarks' blocks before
+they are eliminated. @sec-bundle-adjustment does that in `bundle_adjust`, and `Window` does now:
+
+```{.python filename="slamkit/estimation/vio.py"}
+            for _try in range(8):
+                S, b, cost, el = w._reduced(lam)
+                A = S + lam * np.diag(np.diag(S)) + 1e-9 * np.eye(len(S))
+```
+
+| | flights | stuck solves | velocity NEES | pose NEES | position error |
+|---|---|---|---|---|---|
+| damping on the keyframes only | first 64 | {{< var ch20.wd_a_states_stuck >}} of {{< var ch20.wd_solves >}} | {{< var ch20.wd_a_states_vel >}} | {{< var ch20.wd_a_states_pose >}} | {{< var ch20.wd_a_states_mm >}} mm |
+| on the landmarks too | first 64 | {{< var ch20.wd_a_both_stuck >}} | {{< var ch20.wd_a_both_vel >}} | {{< var ch20.wd_a_both_pose >}} | {{< var ch20.wd_a_both_mm >}} mm |
+| damping on the keyframes only | 64 new ones | {{< var ch20.wd_b_states_stuck >}} of {{< var ch20.wd_solves >}} | {{< var ch20.wd_b_states_vel >}} | {{< var ch20.wd_b_states_pose >}} | {{< var ch20.wd_b_states_mm >}} mm |
+| on the landmarks too | 64 new ones | {{< var ch20.wd_b_both_stuck >}} | {{< var ch20.wd_b_both_vel >}} | {{< var ch20.wd_b_both_pose >}} | {{< var ch20.wd_b_both_mm >}} mm |
+
+: The same flights solved with both dampings, least squares, no Huber weights. A solve counts as stuck when a full step still promises to lower the
+cost by more than 1. An honest mean lies between {{< var ch20.wd_vel_lo >}} and {{< var ch20.wd_vel_hi >}} for the velocity and between
+{{< var ch20.wd_pose_lo >}} and {{< var ch20.wd_pose_hi >}} for the pose. {#tbl-window-stuck}
+
+![Top: for each NEES value, the share of the first 64 flights that stay below it, against the $\chi^2$ distribution of an honest covariance.
+A curve to the right of the black one means the window claims to know too much. Bottom: the means, with the 99.5 % band
+for the mean of 64 honest flights.](figures/window-consistency.png){#fig-vio-window-nees}
+
+Two signs could have shown this much earlier. The solver never reported how it ended, and a loop that leaves
+because every try failed is not one that converged. And the failure was hidden by the default: Huber weights make the pull of a landmark with a large
+error weaker, and with them both means were inside their bands from the start. A test with plain least squares on Gaussian noise has no such cushion.
+
+The window without any marginalisation had the same defect. Fifty keyframes solved together, on the first 5 s of the same flights, gave a velocity NEES of up to
+{{< var ch20.wd_w_states_max >}}. With the landmarks damped the largest is {{< var ch20.wd_w_both_max >}}, the mean is {{< var ch20.wd_w_both_vel >}}, and the position error falls from
+{{< var ch20.wd_w_states_mm >}} to {{< var ch20.wd_w_both_mm >}} mm.
+
+### The prior on the first keyframe {#sec-vio-first-prior}
+
+While the drone sits still, a small tilt and an accelerometer bias produce
 the same residual, the degenerate case of no rotation in the Handbook's table [@carlone2026handbook, pdf p. 342,
-Table 11.1], and a loose bias prior lets the solver trade one for the other until gravity leaks into position. The
-lab uses $\sigma_{b_a}$ = 0.05 m/s². The data sheet gives the sensor a bias repeatability of 20 mg, or 0.2 m/s² at one
-standard deviation [@adis16448, pdf p. 4], so this prior claims four times more than the manufacturer does. It works on
-flights whose bias happens to be small (@sec-imu-bias) and would bias the tilt of a unit whose bias is not. That value was chosen after the first smoke run failed, so L1 and M3 pass on a
-configuration set after seeing a failure; treat
-those two passes as provisional.
+Table 11.1]. The prior on the first keyframe has to separate them, and it is a choice. The lab uses
+$\sigma_{b_a}$ = 0.05 m/s². The data sheet gives the sensor a bias repeatability of 20 mg, or 0.2 m/s² at one
+standard deviation [@adis16448, pdf p. 4], so this prior claims four times more than the manufacturer does. How much depends on it? On the first 30 s of V2_01:
+
+| $\sigma_{b_a}$ (m/s²) | 0.05 | 0.1 | 0.2 | 0.5 |
+|---|---|---|---|---|
+| ATE (mm) | {{< var ch20.bp_0p05_mm >}} | {{< var ch20.bp_0p1_mm >}} | {{< var ch20.bp_0p2_mm >}} | {{< var ch20.bp_0p5_mm >}} |
+
+Very little: once the drone moves, the data separates tilt and bias. For a week this page said something else. In the very first run, with 0.1, the window had drifted by
+kilometres, half the value had kept it within centimetres, and I wrote the prior down as the cause. That version of the window was never committed. When I replayed the
+test on the oldest committed one, with that version's own start, all three priors from 0.05 to 0.2 gave 25 to 27 mm. So the change of the prior had made a bug
+invisible, and one of the repairs of those days removed it. Which one can no longer be found out. A setting that makes a failure go away is a lead and not yet a
+cause. The cause is known when the old setting works too, after the repair (ledger, 25 December 2026).
 
 ## Loosely coupled, on the same data {#sec-vio-loose}
 
@@ -386,7 +450,7 @@ course gates them with a $\chi^2$ test at 95 %, where the paper only names a Mah
 wrong positions of the point, about 10 cm off in depth and 3 cm across. Orange dots: the point at its true
 position. Left: as measured. Right: after @eq-nullspace.](figures/projected-residual.png){#fig-vio-nullspace}
 
-```{.python filename="slamkit/vio.py"}
+```{.python filename="slamkit/estimation/vio.py"}
 def nullspace_project(Hx, Hf, r):
     """Project a feature's stacked residual onto the left null space of Hf (eq-nullspace): Q2^T r and Q2^T Hx, with
     Q2 the last rows - 3 columns of the full QR factor of Hf [@mourikis2007msckf, pdf p. 4, eq. 23]."""
@@ -462,7 +526,7 @@ and each clone's measurement Jacobian uses the clone's estimate from the moment 
 estimates these products telescope to the true-state ones and the null space is back, to
 {{< var ch20.o_fej_angle >}} rad.
 
-```{.python filename="slamkit/vio.py"}
+```{.python filename="slamkit/estimation/vio.py"}
         if self.fej:                                                   # eq-fej
             F[6:9, 0:3] = -hat(v1 - self.v_fe - GW * dt)
             F[3:6, 0:3] = -hat(p1 - self.p_fe - self.v_fe * dt - 0.5 * GW * dt**2)
@@ -1125,10 +1189,8 @@ entry of this chapter's ledger is to hold everything fixed but one input, change
 read which number moves.
 
 The trajectory runs away by metres to kilometres within seconds of the start. Rerun with the first-keyframe prior
-changed one block at a time. In the first smoke run halving $\sigma_{b_a}$ took the ATE from kilometres to
-centimetres, while tightening the attitude prior tenfold with the loose bias prior left it at hundreds of metres
-(ledger entry L1/M3). A start at rest cannot separate tilt from accelerometer bias, so the prior has to; then compare
-the tilt of the first second with ground truth.
+changed one block at a time, and compare the tilt of the first second with ground truth. If a tighter prior helps, do not stop there: a correct window
+hardly notices that prior (@sec-vio-first-prior), so look for the bug that it hides.
 
 A filter that ran for 19 s suddenly diverges. Print the asymmetry $\lVert P - P^\top\rVert$ and the smallest
 eigenvalue of the correlation matrix at every step. In the FEJ MSCKF the asymmetry grew exponentially from rounding
@@ -1137,6 +1199,10 @@ level before anything else went wrong; symmetrising $P$ after each propagation a
 An optimiser's cost falls while the estimate gets worse. Look at what the cost rewards. Points that a step pushed
 behind the camera had their residual set to zero, so moving points behind lowered the cost (D2). A cost should never
 fall because data was dropped.
+
+A solver returns after its full number of iterations and more iterations change nothing. That is no proof of convergence. Compute the decrease
+that a full step still promises, $\tfrac12 b^\top S^{-1} b$; at a minimum it is close to zero. In the window it was not, because one landmark's undamped
+step made every try fail (@sec-vio-window-stuck).
 
 `LinAlgError: Singular matrix` far into a sequence. Catch it and print the offending block. In the first full run
 on V2_02 it was a lone mono observation of a point close to the camera: a rank-deficient 3 × 3 block whose entries

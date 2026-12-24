@@ -218,3 +218,26 @@ def test_apply_about_keeps_rotation_orthonormal_under_cv_chaining():
     R = poses[-1][:3, :3]
     assert np.abs(R @ R.T - np.eye(3)).max() < 1e-12
     assert abs(np.linalg.det(R) - 1) < 1e-12
+
+
+def room(n, seed):
+    """Points on the floor and four walls of a 20 x 20 x 4 m room, seen from its middle, 1 cm of noise."""
+    rng = np.random.default_rng(seed)
+    P, k = np.c_[rng.uniform(-10, 10, (n, 2)), rng.uniform(-2, 2, n)], rng.integers(0, 5, n)
+    P[k == 0, 2] = -2
+    for w, (a, s) in enumerate(((0, -10), (0, 10), (1, -10), (1, 10)), 1):
+        P[k == w, a] = s
+    return P + rng.normal(0, 0.01, P.shape)
+
+
+def test_odometry_says_which_scans_it_could_not_register():
+    """The sensor stands still in a room; scans 6 to 8 are blocked (all returns 0.5 m from the lens, matching nothing).
+    Known answer: the pose stays at the origin, the three scans are flagged and none of their points enters the map."""
+    od = lio.Odometry()
+    for i in range(12):
+        blocked = np.random.default_rng(i).normal(size=(4000, 3))
+        P = room(20000, i) if i not in (6, 7, 8) else 0.5 * blocked / np.linalg.norm(blocked, axis=1)[:, None]
+        T = od.step(P)
+        assert np.linalg.norm(T[:3, 3]) < 0.02, i
+    assert [i for i, x in enumerate(od.lost) if x] == [6, 7, 8] and len(od.lost) == len(od.poses) == 12
+    assert np.linalg.norm(od.lmap.P, axis=1).min() > 1.0

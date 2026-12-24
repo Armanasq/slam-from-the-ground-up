@@ -240,7 +240,8 @@ Second, the rest of the map takes up the error through the essential graph. Ever
 keeps the relative pose it had before the correction, $Z_{ij} = T_i^{-1} T_j$, and the loop edge measures
 $Z_{lk} = T_l^{-1} T_k^{\text{new}}$. The poses then minimise the sum over all edges of the residual of
 @eq-graph-between with identity information and the loop keyframe $l$ held fixed [@murartal2015orbslam, pdf p. 17],
-by twenty Levenberg-Marquardt iterations starting from @eq-sys-propagate. ORB-SLAM3 uses the same information and
+by at most twenty Levenberg-Marquardt iterations starting from @eq-sys-propagate, with hardly any damping
+(@sec-sys-correct-damping). ORB-SLAM3 uses the same information and
 iteration count and holds the map's first keyframe instead (`Optimizer.cc` lines 1558, 1573 and 1731). The residuals
 do not change when every pose is multiplied on the left by one transform, so the choice moves the whole map and not
 its shape:
@@ -320,6 +321,48 @@ should matter most.
 
 When $k$'s part of the graph reaches the loop keyframe only through the new loop edge, a merge of two maps
 (@sec-sys-reloc-fail), the whole part moves with $k$.
+
+### Why the damping has to start small {#sec-sys-correct-damping}
+
+A long chain of keyframes is stiff between neighbours and very soft as a whole. Moving one keyframe alone by a metre stretches
+every edge it has by a metre. Bending the whole route a little, each keyframe turned slightly against the last, costs almost nothing in
+any single edge, and that bend is what a loop correction consists of.
+
+Levenberg-Marquardt sees the difference as eigenvalues. Take a direction in which $H$ has the stiffness $\lambda$, measured in units of its diagonal.
+A step with damping $\mu$ (@sec-damping) does not remove the whole error in that direction. It leaves the fraction
+
+$$
+\frac{\mu}{\mu + \lambda}.
+$$ {#eq-sys-damping-left}
+
+With $\mu$ far above $\lambda$ the fraction is 1 and nothing happens. For the first lap of KITTI 00, {{< var ch16.ld_kf >}} keyframes over
+{{< var ch16.ld_path_km >}} km, the smallest $\lambda$ is {{< var ch16.ld_soft >}}. `opt.solve` starts at $\mu = 10^{-3}$ and divides by 3 at most
+after a good step, so about {{< var ch16.ld_wait >}} iterations pass before the softest bend can begin to move, and the loop has only twenty.
+
+@tbl-sys-damping shows what that does. The script `loop_damping.py` gives the odometry of that lap a constant yaw error, closes it with one exact loop edge and solves
+the same graph twice with twenty iterations each. With a small gap both starts arrive. With a gap of
+{{< var ch16.ld_0p004_gap_pct >}} % of the path the usual start leaves most of the error in the map, and with {{< var ch16.ld_0p01_gap_pct >}} % nearly all of it.
+
+| gap at the loop | error before (m) | 20 iterations from $10^{-3}$ (m) | 20 iterations from $10^{-12}$ (m) | iterations needed from $10^{-3}$ | from $10^{-12}$ |
+|:--|--:|--:|--:|--:|--:|
+| {{< var ch16.ld_0p002_gap >}} m ({{< var ch16.ld_0p002_gap_pct >}} %) | {{< var ch16.ld_0p002_before >}} | {{< var ch16.ld_0p002_old >}} | {{< var ch16.ld_0p002_new >}} | {{< var ch16.ld_0p002_old_its >}} | {{< var ch16.ld_0p002_its >}} |
+| {{< var ch16.ld_0p004_gap >}} m ({{< var ch16.ld_0p004_gap_pct >}} %) | {{< var ch16.ld_0p004_before >}} | {{< var ch16.ld_0p004_old >}} | {{< var ch16.ld_0p004_new >}} | {{< var ch16.ld_0p004_old_its >}} | {{< var ch16.ld_0p004_its >}} |
+| {{< var ch16.ld_0p01_gap >}} m ({{< var ch16.ld_0p01_gap_pct >}} %) | {{< var ch16.ld_0p01_before >}} | {{< var ch16.ld_0p01_old >}} | {{< var ch16.ld_0p01_new >}} | {{< var ch16.ld_0p01_old_its >}} | {{< var ch16.ld_0p01_its >}} |
+
+: RMS position error of the keyframes before and after one loop correction, median of three simulated odometries. {#tbl-sys-damping}
+
+![Two of the corrections in @tbl-sys-damping. On the right the orange path covers the green one everywhere but at the end of the route: twenty iterations moved the last keyframes to
+the loop and left the rest of the map where it was.](figures/loop-damping.png){#fig-sys-damping}
+
+This was a fault in `slamkit` until December 2026. The iteration count had been taken from ORB-SLAM3 and the damping had not: its solver
+starts this problem at $10^{-16}$ (`Optimizer.cc` line 1514). The numbers in the two belong together. The solver did report
+that it had not converged, and the loop closing did not look. It does now, and writes it into its log:
+
+```{.python filename="slamkit/pipeline/system.py"}
+    return opt.solve(pg, X0, max_iter=iters, tau=1e-12)
+```
+
+A small start is safe here because a step that raises the cost is still refused and the damping raised.
 
 ## Using the module {#sec-sys-callsite}
 
@@ -597,7 +640,7 @@ grow about five- to sevenfold. ORB-SLAM's own sweep on KITTI 09 found the same: 
 15, with edges from 890 to 6663 [@murartal2015orbslam, pdf p. 15]. In an earlier smoke run, before the merge case of
 @sec-sys-reloc-fail was added, the tree alone did differ by tens of metres at a loop that joined a second map; there
 the sparse graphs had not converged in twenty iterations, and with two hundred they reached the same answer
-(`ledger.md`).
+(`ledger.md`): the damping of @sec-sys-correct-damping, seen before its cause was known.
 
 The interactive figure overlays any of the runs on the ground truth.
 
@@ -1321,10 +1364,11 @@ quantity; that is the floor of the check. Across frames 3544 to 3560 of the turn
 too: a recovery that needs the map to have seen the place can only be tested where it has, and the ground truth says
 where that is before any run. F1r skipped that test and failed at every gap.
 
-Two graphs that should agree differ by tens of metres. Rerun the solve with ten times the iterations. The tree-only
-graph, sparse and with no shortcuts, needs many more iterations to carry a large correction along a chain; at the
-merge of two maps in an earlier smoke run (before the merge case) it stopped at twenty far from the answer and
-reached the dense graphs' answer at two hundred. Before blaming a graph, check that its solver finished.
+Two graphs that should agree differ by tens of metres. Rerun the solve with ten times the iterations, then with less damping at the start. The tree-only
+graph, sparse and with no shortcuts, is the softest; at the
+merge of two maps in an earlier smoke run (before the merge case) it stopped at twenty iterations far from the answer and
+reached the dense graphs' answer at two hundred. Before blaming a graph, check that its solver finished, and before
+raising the iteration count, ask what the iterations are spent on (@sec-sys-correct-damping).
 
 A configuration seems to beat another by a little. Compare the difference with the jitter run, which changes nothing
 but the first frame. Here that spread was {{< var ch16.jit_date >}} m, smaller than the ground truth's own

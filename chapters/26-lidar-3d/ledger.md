@@ -176,3 +176,15 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
 - Outcome (`gt_start.py`), metres per frame over steps 0 to 5: ground truth 0.860, stereo 0.718, LiDAR 0.716. Steps 25 to 30: 0.943,
   0.930, 0.942. The excess of the ground truth over the first 15 steps is 1.2 m against either sensor.
 - The published errors are unchanged. They include this offset, for the course and for KISS-ICP alike.
+
+## 2026-12-25 The odometry said nothing when a scan did not match (library fault, no check changed)
+
+- Found by reading `scan_to_map` and `Odometry.step`: with fewer than 6 matches the prediction came back as the pose, the scan went into the
+  map, and only the iteration count was kept. Ten blocked scans at 0.5 m per scan: 5.27 m of error (5.0 m by hand)
+- First idea, a reason for stopping ("tol", "max_iter", "too_few_pairs"): tried on scans from more than 100 m away before it was
+  relied on, and not enough. None of 108 had too few pairs, and 23 of 108 right scans reach the cap
+- Chosen on frames 0 to 600: the matched share, limit 0.49 (right scans 0.529 and more, foreign 0.450 and less). Judged on frames 2000 to 2300 and 3000 to
+  3300 with the bar written before: 0 of 112 foreign scans silent (bar 0), 0 of 112 right ones flagged (bar 3 %). The nearest foreign scan had 0.479
+- My mistake: the measurement skipped the first 20 frames of every stretch, and an assertion that no right scan is ever flagged failed. Test:
+  every scan of 20 fresh starts. 2 of 1180 are flagged, scans 1 and 2 of the start at frame 1320. The flag only reports, so this costs nothing
+- Limits: one drive, one sensor, one set of voxel sizes; no other LiDAR data here

@@ -28,6 +28,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - Chapter 06, N1: an EKF told odometry 4 times too noisy and measurements 4 times too precise is worse than the linear prediction allows
 - Chapter 07: beside the road, stereo and Velodyne differ by a median of 7 to 8 cm at 3 to 7.5 m, on hedges and parked cars; why is only partly known
 - Chapter 11: no semi-direct odometry works. The direct alignment without a motion prediction loses to features at low contrast (X2r); started from the previous motion, as `direct_vo` does, it does not
+- Chapter 26: `lio.Odometry` flags a scan that matches too little of the map, but still puts it into the map unless nothing matched. The limit, 0.49, comes from one drive
+- `exotic.doppler_ransac`: with one return in ten static, a chance agreement is as large as the true one, and the velocity is wrong in most scans. Only the size of the mask tells
+- `vio.run_msckf` warns when its gate refuses more than half of the tracks. A smaller fault passes unseen: on V2_02 a start velocity wrong by 1 m/s keeps 89 % of the tracks, with an ATE of 0.52 m instead of 0.05
+- `direct.align_affine` does not say whether it converged, and a wrong minimum of `align_se3` shows only in a large RMS
 - Chapter 29: masking people who sit still costs 2.5 mm per frame pair, and no gain is shown on walking_static
 - Chapter 30: 73 % of the voxels labelled car are cars, and the fused confidence is far too high
 - Chapter 35: the declared verdict rule rejects a true reproduction about 30 % of the time and stays, because it was declared. `repro.compare` is the one to use: errors of 5 % by design, up to 8.3 % when the runs
