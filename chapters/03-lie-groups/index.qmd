@@ -78,7 +78,13 @@ R(1) = R(0)\,\operatorname{Exp}(\omega), \qquad \operatorname{Exp}(\omega) = \su
 $$
 
 The exponential of a rotation vector is the rotation you reach by turning at that rate for one second. It needs no
-constraint to keep it orthonormal, because every point on the way satisfied $R^\top R = I$.
+constraint to keep it orthonormal, because every point on the way satisfied $R^\top R = I$. @fig-exp-limit shows what happens
+without it. Add $[\omega]_\times p$ once and the point leaves the circle along the tangent. Take the same turn in $n$ smaller steps
+and it stays closer, but it leaves again at every step. Exp is the limit of that, and it is on the circle.
+
+![A quarter turn of the point (1, 0), black. Left: $n$ straight steps, each along the tangent where the step begins. Every one
+of them ends too far out. Right: the sum of Exp, cut after a power of $K$, at every angle up to 90°. Each further power stays on
+the circle for longer, and none of them stays for good.](figures/exp-as-a-limit.png){#fig-exp-limit}
 
 ### The SO(3) exp
 
@@ -280,6 +286,13 @@ $$
 \mathcal{Y} \ominus \mathcal{X} = \operatorname{Log}(\mathcal{X}^{-1}\mathcal{Y}).
 $$ {#eq-plus}
 
+@fig-which-side applies one $\tau$ both ways. On the right it is a command to the robot: go forward along your own $x$ and turn left.
+On the left it moves the world with the robot attached to it, so the robot goes along the world's $x$ and also swings around the
+world's origin, by more the farther away it stands. The two end with the same heading and at different places.
+
+![One tangent vector, 0.8 m along $x$ and a turn of 30° to the left, applied to the pose X. Right: along the axes of X.
+Left: along the axes of the world, whose own motion is the dotted line at the origin.](figures/which-side.png){#fig-which-side}
+
 ```{.python filename="slamkit/lie.py"}
 def numdiff(f, X, plus, minus, dim, h=1e-6):
     """Central-difference Jacobian of f at X.
@@ -364,6 +377,15 @@ The formal version is three lines. Let $Y(s) = \operatorname{Exp}(-s\omega)\oper
 $Y(1) = \operatorname{Exp}(\omega)^{-1}\operatorname{Exp}(\omega + \delta)$ is what we want. Its derivative is
 $Y' = \operatorname{Exp}(-s\omega)\,[\delta]_\times \operatorname{Exp}(s(\omega+\delta)) = [\operatorname{Exp}(-s\omega)\delta]_\times\,Y$. To first order in
 $\delta$ replace $Y$ on the right by $I$ and integrate from 0 to 1.
+
+In @fig-right-jacobian the integral is a mean of arrows. The extra turns are all the same in the body frame in which they are made.
+Seen from the end they fan out over the angle still to be turned, and their mean is shorter than any of them and points
+halfway. The right half is the test that every Jacobian of this course goes through. Halve $\delta$: an error of second order falls to a quarter, one
+of first order only to a half. The left Jacobian in place of the right one is no better than no Jacobian.
+
+![Left: one small extra turn $\delta$, made at nine moments of a turn of 120° and seen from the final body frame, with the mean over
+the whole turn in orange. Right: the rotation that is left over when $\operatorname{Exp}(\omega + \delta)$ is replaced by a product, for one
+$\omega$ of 1.5 rad. With $J_r$ the error falls with the square of $|\delta|$.](figures/right-jacobian.png){#fig-right-jacobian}
 
 Insert @eq-exp-so3 with angle $-s\theta$ and integrate its two coefficients:
 
@@ -601,9 +623,13 @@ start 36: each turn 37.82 deg, closure residual 18.18 deg, cost 1818
 ```
 
 Both are exact minima of the same cost, and the wrong one is the lower. No solver setting repairs that. The first start, dead reckoning, is
-where a back end begins, and the only sign of trouble in its result is a set of odometry residuals that are all 14.55° and share one
+where a back end begins (@fig-two-closures), and the only sign of trouble in its result is a set of odometry residuals that are all 14.55° and share one
 sign. What decides between the two is information from outside this cost: a gyroscope, or a closure made before the heading drift reaches a
 half turn. The drift in this example is exaggerated so that the numbers stay short. A long route with a small error per step gets there too.
+
+![The robot of ten equal turns. Top: the closure residual that the log reports jumps where the turns add up to 540°. Bottom: the
+cost has a minimum on each side. Dead reckoning starts just past the ridge, so every step downhill leads to the wrong
+one.](figures/two-closures.png){#fig-two-closures}
 
 Four habits follow
 
