@@ -2,7 +2,7 @@
 
 [![Publish](https://github.com/Armanasq/slam-from-the-ground-up/actions/workflows/publish.yml/badge.svg)](https://github.com/Armanasq/slam-from-the-ground-up/actions/workflows/publish.yml)
 
-A course in simultaneous localization and mapping that you follow by building the system. In 37 chapters it goes from
+A course in simultaneous localization and mapping that you follow by building the system. In 38 chapters it goes from
 coordinate frames to visual-inertial and LiDAR odometry, maps, and the question of when to believe an estimate. Most
 chapters add a module to one Python library, `slamkit`, run it on recorded data, and compare the result with an answer
 that `slamkit` did not produce.

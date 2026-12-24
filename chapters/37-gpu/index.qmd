@@ -1,0 +1,797 @@
+---
+description: "CUDA for SLAM: deciding what to move, a kernel written from nothing, honest timing, and sums that repeat"
+---
+
+
+# Programming a GPU {#sec-gpu}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- work out, before writing any CUDA, the most a GPU can gain on a job, and refuse the ones that cannot pay
+- write a kernel, build it with `nvcc`, call it from Python, and prove its answers against code you did not write
+- predict which way round a loop should be split, and check the prediction with one timing
+- time a kernel without being fooled by the launch, the first call or the copies
+- add a million numbers in parallel and get the same bits every time
+- find a write past the end of an array that neither CUDA nor your tests report
+:::
+
+Prerequisites: Hamming distances and the ratio test (@eq-hamming, @eq-ratio), the scan matcher of chapter 25 (@sec-lidar-2d, @eq-csm-score), and
+the exclusive profiler of @sec-rt-profiler. You need to read C: pointers, loops and arrays. If the profiler is shaky, reread
+it first, because the most expensive mistake in this chapter is made before the first line of CUDA.
+
+The code runs on an NVIDIA card with NVIDIA's compiler, `nvcc`. Without one you can still follow everything here except the
+timings: the hand examples need only paper. All times come from one laptop, with an {{< var ch37.card >}} and an
+{{< var ch37.cpu >}}, while other work was running on it. Expect other numbers on yours, and the same shapes.
+
+## What can it gain at most? {#sec-gpu-ceiling}
+
+The scan matcher of chapter 25 spends {{< var ch37.job_share >}} % of its time in one place, the search over positions and
+angles. That is with the search already compiled: {{< var ch37.job_search_ms >}} ms of the {{< var ch37.job_cpu_ms >}} ms that
+a match takes. It looks like the part to give to a GPU, since every candidate pose can be scored independently of the others.
+
+Suppose the GPU did the search in no time at all. The match would still take the other
+{{< var ch37.job_cpu_ms >}} − {{< var ch37.job_search_ms >}} ms, so the whole job would gain a factor of
+{{< var ch37.job_ceiling >}}. No kernel, however good, gets past that. In general, if a share $p$ of the time is moved, runs
+$s$ times faster there, and copying the data back and forth costs a share $c$ of the old time, then the gain is
+
+$$
+G = \frac{1}{(1 - p) + p / s + c} \;<\; \frac{1}{1 - p} .
+$$ {#eq-gpu-amdahl}
+
+With $p = 0.33$ and $s = 10$ it is $1 / (0.67 + 0.033) = 1.42$, before a single byte is copied. This was learnt the slow way.
+The first GPU version of this matcher moved the search alone. It was correct, it was faster than the compiled search, and the
+match as a whole became only 1.1 to 1.2 times faster (`docs/plan/2026-12-24-native-kernels.md`).
+
+The version that `slamkit` has now moves the whole match: the points go over once, and the card builds the lookup table, turns
+the scan to every angle, searches, and sends one pose back. That takes {{< var ch37.job_gpu_ms >}} ms, a factor of
+{{< var ch37.job_gain >}}. The arithmetic on the card is no cleverer than before. What changed is $p$.
+
+::: {.content-visible when-format="html"}
+Move the sliders. Start from the search alone, $p = 0.33$, and try to reach a gain of 5 with $s$ only. Then try it with $p$.
+
+```{ojs}
+//| echo: false
+viewof gpuP = Inputs.range([0, 0.99], {value: 0.33, step: 0.01, label: "share moved, p"})
+viewof gpuS = Inputs.range([1, 200], {value: 10, step: 1, label: "speed-up there, s"})
+viewof gpuC = Inputs.range([0, 0.5], {value: 0, step: 0.01, label: "copies, c"})
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+gpuGain = (p, s, c) => 1 / (1 - p + p / s + c)
+```
+
+```{ojs}
+//| echo: false
+//| label: fig-gpu-ceiling
+//| fig-cap: "The gain of the whole job against the share that was moved, for your s and c. The dashed line is the limit for a part that takes no time and needs no copies."
+Plot.plot({
+  width: 680, height: 300, x: {label: "share moved, p"}, y: {type: "log", label: "gain of the whole job", domain: [0.5, 100]},
+  caption: `gain ${gpuGain(gpuP, gpuS, gpuC).toFixed(2)}, limit ${(1 / (1 - gpuP)).toFixed(2)}`,
+  marks: [
+    Plot.line(d3.range(0, 0.991, 0.005), {x: d => d, y: d => 1 / (1 - d), stroke: "#191919", strokeDasharray: "4 3"}),
+    Plot.line(d3.range(0, 0.991, 0.005), {x: d => d, y: d => gpuGain(d, gpuS, gpuC), stroke: "#257de0", strokeWidth: 2}),
+    Plot.dot([gpuP], {x: d => d, y: d => gpuGain(d, gpuS, gpuC), fill: "#257de0", r: 5}),
+    Plot.ruleY([1], {stroke: "#e5e5e5"})
+  ]
+})
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+| share moved $p$ | $s = 10$ | $s = 100$ | limit |
+|---|---|---|---|
+| 0.33 | 1.42 | 1.49 | 1.49 |
+| 0.80 | 3.57 | 4.81 | 5.00 |
+| 0.95 | 6.90 | 16.8 | 20.0 |
+
+: The gain of @eq-gpu-amdahl without copies. {#tbl-gpu-ceiling}
+:::
+
+So the order of work is: profile the job, write $1/(1-p)$ on paper, and stop there if it is not worth a second language. For
+the front end of chapter 16 it was not. A compiled matcher was 7 to 8 times faster than the NumPy one and the system gained
+7 % (`docs/plan/2026-12-24-native-kernels.md`), because the matching was already a small part of a frame. The kernel was thrown away.
+
+## Many slow threads {#sec-gpu-threads}
+
+A CUDA program is C++ with some functions, called kernels, that run on the card. The processor launches a kernel with a number
+of threads, and every thread runs the same function. What makes them do different work is that each can ask who it is.
+Threads come in blocks, all of the same size, and the blocks form a grid [@nvidia2026cuda, pdf p. 23]. A thread knows the number
+of its block, `blockIdx.x`, its number inside the block, `threadIdx.x`, and the block's size, `blockDim.x`. From these it
+computes which piece of the data is its own:
+
+```c
+int i = blockIdx.x * blockDim.x + threadIdx.x;
+```
+
+Do it once by hand. There are 10 numbers to fill and blocks of 4 threads. Two blocks are too few, so three are launched, and
+12 threads run. Thread 1 of block 2 gets $i = 2 \cdot 4 + 1 = 9$, the last number. Threads 2 and 3 of block 2 get 10 and 11,
+which do not exist. They must notice it themselves and return. Nobody else will, and @sec-gpu-silent shows what happens
+when they do not.
+
+Now a job from a SLAM front end. Image 1 has $n$ ORB descriptors of 256 bits, image 2 has $m$, and for each of the $n$ we want
+the two nearest of the $m$ by Hamming distance, for the ratio test. This is the kernel in `slamkit`:
+
+```{.cpp filename="slamkit/_native/features_cuda.cu"}
+__global__ void nearest(const uint64_t *a, const uint64_t *b, int n, int m, int64_t *out) {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= n) return;
+    const uint64_t a0 = a[WORDS * i], a1 = a[WORDS * i + 1], a2 = a[WORDS * i + 2], a3 = a[WORDS * i + 3];
+    int64_t best = INT64_MAX, second = INT64_MAX;
+    for (int j = 0; j < m; ++j) {
+        const uint64_t *q = b + WORDS * j;
+        const int d = __popcll(a0 ^ q[0]) + __popcll(a1 ^ q[1]) + __popcll(a2 ^ q[2]) + __popcll(a3 ^ q[3]);
+        const int64_t key = (int64_t(d) << 32) | j;
+        if (key < best) second = best, best = key;
+        else if (key < second) second = key;
+    }
+    out[2 * i] = best;
+    out[2 * i + 1] = second;
+}
+```
+
+Each thread owns one descriptor of image 1 and walks through all of image 2. `__popcll` counts the bits that differ, 64 at a
+time. The distance and the index are packed into one integer, distance first, so one comparison orders by distance and settles
+ties by the lower index. That is what a stable sort does on the CPU, and it is the reason the two can be compared exactly. On
+{{< var ch37.g1_pairs >}} pairs of KITTI images all {{< var ch37.g1_n >}} neighbours agree with the CPU code, and their
+distances with OpenCV's matcher (check G1).
+
+::: {.callout-tip}
+## Predict before you run
+
+With $m = 2000$ fixed, one thread and one descriptor take {{< var ch37.ms_1 >}} ms. Write down your guess for 2000 threads and
+for 16,000.
+:::
+
+The answers are {{< var ch37.ms_2000 >}} ms and {{< var ch37.ms_16000 >}} ms. Sixteen thousand descriptors cost about as much
+as one.
+
+A single GPU thread is slow. It needs {{< var ch37.ms_1 >}} ms for 2000 comparisons, {{< var ch37.ns_thread >}} ns each, while
+one core of the processor needs {{< var ch37.ns_core >}} ns with compiled code. Arithmetic is not what takes so long: a multiplication and an
+addition cost the same thread {{< var ch37.ns_step >}} ns (step 3 of @sec-gpu-write). Most of the rest is probably waiting for memory, and the card does not make that wait shorter. It gives the time to other threads: the state of the threads that are under way stays
+on the chip, so switching between them costs nothing [@nvidia2026cuda, pdf p. 170]. This card has {{< var ch37.sm >}} processors
+with up to 2048 threads each [@nvidia2026cuda, pdf p. 539], {{< var ch37.resident >}} in all. Up to some tens of thousands of threads you mostly fill time that
+was being wasted, and at 40,000 the curve in @fig-gpu-size starts to rise.
+
+![Left: the kernel with 2000 descriptors in image 2 and more and more threads (blue), and with 2000 threads that each have more
+to do (orange). At 20,000 on either line the card makes the same 40 million comparisons. Right: the library's call for two images of equal size, copies
+included, against the compiled CPU code.](figures/fig-gpu-size.png){#fig-gpu-size}
+
+::: {.callout-tip}
+## Predict before you run
+
+Match 20,000 descriptors against 2000, then 2000 against 20,000. Both make 40 million comparisons. Which one is faster, and by
+what factor?
+:::
+
+The first takes {{< var ch37.ms_wide >}} ms and the second {{< var ch37.ms_long >}} ms. In the second each thread's loop is ten
+times longer, and a loop inside one thread is the one thing the card cannot spread out. Check G2 puts a number on it: ten times
+the loop takes {{< var ch37.g2_ratio >}} times as long. So give the threads to the longer side of the problem, and keep what
+each of them does one after another short. When both sides are long, split the inner loop as well and combine the parts at the
+end, which is what the scan matcher does with the points of a scan.
+
+## Timing it without fooling yourself {#sec-gpu-time}
+
+Put a clock around the launch of the kernel with 2000 descriptors on each side and it reads {{< var ch37.ms_launch >}} ms. That
+is {{< var ch37.launch_factor >}} times too good. A launch only hands the work over, and the processor goes on without waiting for the kernel to
+finish, or even to start [@nvidia2026cuda, pdf p. 40]. To time the kernel, wait for it with `cudaDeviceSynchronize()` before
+reading the clock again. A copy back to the processor waits as well, so a badly timed program often shows a kernel that takes
+nothing and a copy that takes forever.
+
+Two more traps are on the same path:
+
+- The first call is slow. CUDA has to set itself up, and by default a kernel is only loaded when it is first used, so NVIDIA's
+  own advice is to run once before measuring [@nvidia2026cuda, pdf p. 348]. The first call in a process took {{< var ch37.first_s >}} s here, several
+  hundred times the kernel. Report it on its own: a program that matches one pair of images pays all of it
+- The copies count. Here they take {{< var ch37.ms_in >}} ms on the way in and {{< var ch37.ms_out >}} ms on the way out, little
+  next to the kernel, because the answer is two numbers per descriptor. Sending back the whole $2000 \times 2000$ table of
+  distances, 16 MB of it, to pick the nearest in Python would have been the easy mistake
+
+The number to quote is the one a user sees: from a NumPy array to a NumPy array, after one call to warm up, against the best CPU
+code you have. For 2000 descriptors that is {{< var ch37.lib_gpu_ms >}} ms against {{< var ch37.lib_cpu_ms >}} ms. The CPU side deserves
+suspicion too. Its distances alone take {{< var ch37.ham_cpu_ms >}} ms, and the rest goes into finding the nearest two in NumPy. A
+compiled loop that did both at once could at best get near that, and the card's lead would shrink from
+{{< var ch37.lib_gain >}} times to about {{< var ch37.lib_gain_least >}}. Both statements are true, and only the second one says what the GPU is worth.
+
+Small jobs gain nothing. From {{< var ch37.break_even >}} descriptors in each image the card is ahead at every size tried (@fig-gpu-size, right). Below that the
+copies and the launch cost as much as the whole job does on the processor.
+
+## Adding numbers so that they add up {#sec-gpu-sum}
+
+Bundle adjustment adds up squared residuals, a scan matcher adds up scores, and ICP adds up a 6 × 6 matrix. In parallel, the
+simplest way is an atomic addition: every thread adds its term to one shared number, and the hardware lets them in one at a time. In
+which order is not defined [@nvidia2026cuda, pdf p. 170].
+
+For real numbers the order would not matter. For floating-point numbers it does, because every addition rounds
+[@nvidia2026cuda, pdf p. 708]. A `float` keeps 24 bits, so above $2^{24} = 16{,}777{,}216$ it can only hold even numbers. By hand:
+
+$$
+(2^{24} + 1) + 1 = 2^{24}, \qquad 2^{24} + (1 + 1) = 2^{24} + 2 .
+$$
+
+On the left each 1 falls exactly between two floats and is rounded away. The same three numbers give two different sums.
+
+The lab does it with the {{< var ch37.g3_terms >}} squared residuals of a bundle adjustment problem (BAL 21-11315, chapter 12),
+which add up to {{< var ch37.g3_sum >}} px². In {{< var ch37.g3_runs >}} runs of the same program on the same data, the
+floating-point sum took {{< var ch37.g3_float_results >}} different values, and the worst was {{< var ch37.g3_float_worst >}}
+off (@fig-gpu-sum). Near 8.8 million two neighbouring floats are 1 apart, so by the end a term under half a
+pixel² adds nothing, and {{< var ch37.g3_small >}} % of the terms are that small.
+
+![The error of the same sum, run after run. The orange points are the same program on the same data; the blue line is the
+fixed-point sum.](figures/fig-gpu-sum.png){#fig-gpu-sum}
+
+A solver that stops when the cost no longer falls may stop at a different iteration tomorrow. A test that compares two runs
+fails now and then, and sooner or later someone raises its tolerance.
+
+Integers do not have this problem, since adding them never rounds. So pick a small unit $u$, turn each term into a whole number
+of units, and add those:
+
+$$
+S = u \sum_i \operatorname{round}(x_i / u), \qquad \Bigl| S - \sum_i x_i \Bigr| \le \frac{n u}{2} .
+$$ {#eq-gpu-fixed}
+
+Each term is rounded once, by at most half a unit, and after that everything is exact, in any order. The sum of the lab came out
+as one value in all runs, {{< var ch37.g3_fixed_err >}} from the exact one (check G3). The price is range. A 64-bit integer with a unit of
+$2^{-32}$ holds sums up to $2^{31}$, about two billion, and past that it wraps round to a negative number without a word. So the
+code has to know a bound on the sum before it starts and refuse, or choose a larger unit.
+
+The scan matcher gets this for free. Its table holds `float` values with a common smallest bit, and with that bit as the unit nothing is rounded at all.
+Its scores equal those of the CPU to the last bit, which is why check G5 can ask for the same pose, covariance and score, and not
+for similar ones.
+
+## What a double costs {#sec-gpu-double}
+
+Gaming cards are built for `float`. This one does {{< var ch37.spec_ratio >}} times fewer operations per second in `double`
+[@nvidia2026cuda, pdf p. 539]. The lab runs the same loop in both types. With a million threads `double` is
+{{< var ch37.double_many >}} times slower. With a thousand it is {{< var ch37.double_few >}} times slower, probably because so few
+threads leave even the few `double` units partly idle.
+
+This matters for SLAM, whose solvers are written in `double` for good reasons (@sec-ba-schur). Three ways out, in the order to try them:
+keep the few operations that need it in `double`, as the matcher does when it turns the scan; use integers, as above; or leave
+the job on the processor. Switching a solver to `float` because it is faster changes its answers, and then it is a different
+method that needs its own evidence.
+
+## The write that nobody reports {#sec-gpu-silent}
+
+Take the hand example with 10 numbers and 12 threads, and leave out the test `if (i < n)`. Two threads now write past the end of
+the array. The program runs, returns the ten correct numbers, and reports nothing.
+
+It is luck. The memory right after the array was not in use. In a larger program it belongs to another array, whose values
+change for no reason that its own code can explain. On a processor you would reach for a memory checker, and there is
+one for the card, `compute-sanitizer`, which comes with CUDA:
+
+```text
+$ compute-sanitizer --tool memcheck python call.py
+========= Invalid __global__ write of size 4 bytes
+=========     at 0x80 in who_kernel(int, int *)
+=========     by thread (2,0,0) in block (2,0,0)
+=========     Address 0x7c2153400028 is out of bounds
+=========     and is 1 bytes after the nearest allocation at 0x7c2153400000 of size 40 bytes
+```
+
+Thread 2 of block 2, as worked out by hand. The array has 40 bytes, and the write is at byte `0x28`, which is 40. The lab
+plants this bug and checks that exactly the two expected threads are named, and none when the test is back (check G4). Run
+your tests under it once for every kernel you write. The tests alone will not do: take the same guard out of the descriptor kernel of @sec-gpu-write, and both of its tests
+still pass.
+
+## Using it from slamkit {#sec-gpu-use}
+
+`python setup.py build_ext --inplace` builds the CUDA kernels when it finds `nvcc`, and skips them when it does not. They run only if you ask:
+
+```python
+import cv2
+from slamkit import datasets, features, vo
+
+def orb(k):
+    path = datasets.kitti_dir("00") / "image_0" / f"{k:06d}.png"
+    return vo.orb_features(cv2.imread(str(path), 0))[1]
+
+a, b = orb(0), orb(1)
+idx, dist = features.nearest(a, b)
+keep = features.ratio_test(dist)
+print(idx.shape, dist[:3].tolist(), int(keep.sum()))
+```
+
+```text
+$ SLAMKIT_CUDA=1 python call.py
+(2000, 2) [[17, 46], [35, 55], [26, 29]] 923
+$ SLAMKIT_CUDA=0 python call.py
+(2000, 2) [[17, 46], [35, 55], [26, 29]] 923
+```
+
+It is off by default because every process that uses the card pays for its start in time and memory. Results are the same either way, so a
+published number does not depend on who has a card. Errors do not fall back quietly: with CUDA asked for and no card present,
+the call raises with CUDA's own message.
+
+## Lab {#sec-gpu-lab}
+
+`validate.py` builds the files of @sec-gpu-write, runs them and `slamkit`'s kernels on KITTI 00 and BAL 21-11315, and takes well under a
+minute. Checks: {{< var ch37.status >}}. The thresholds were written before the first run. No time is checked against a limit;
+G2 checks a ratio that can be worked out by hand.
+
+| check | compared | independent answer | threshold | outcome |
+|---|---|---|---|---|
+| G1 | the two nearest of {{< var ch37.g1_n >}} | OpenCV's distances, the CPU code's indices | exact | pass |
+| G2 | time against the length of a thread's loop | by hand, a factor of 10 | 20 % | pass |
+| G3 | the fixed-point sum, {{< var ch37.g3_runs >}} runs | Python's `math.fsum` | one value, @eq-gpu-fixed | pass |
+| G4 | threads that write past the end | by hand, threads 2 and 3 of block 2 | exact | pass |
+| G5 | ten scan matches | the CPU code | every bit | pass |
+
+: Checks of the chapter 37 lab. {#tbl-gpu-checks}
+
+For your own version, open `exercise.cu`. The functions that copy and launch are written, and two kernels are missing: the nearest descriptor, and
+the fixed-point sum. Until you write them the file does not compile, and the compiler's message says what goes there. Then
+`python chapters/37-gpu/exercise.py` compares the sum of your indices, of your distances, and your total in units of the fixed
+point with the book's. All are integers, so they have to agree in every digit. If the distances agree and the indices do not,
+look at how you settle ties.
+
+## Write it yourself {#sec-gpu-write}
+
+Now both sides from an empty file: `scratch.cu`, which `nvcc` compiles, and `scratch.py`, which calls it with `ctypes` from the
+standard library. No binding generator and no `slamkit`. The point of the Python side is that you can test a kernel in three
+lines, against code that somebody else wrote.
+
+### Step 1: a kernel that says who it is
+
+Start with the smallest thing that can go wrong. The kernel gets `n` and an array, and thread `i` writes
+`100 * block + thread` into place `i`. The test is the example you did by hand.
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+"""Chapter 37 from scratch: a CUDA kernel, how to time it, and a sum
+that comes out the same twice. Needs an NVIDIA card and nvcc.
+Run it: python scratch.py, or python scratch.py time"""
+
+import ctypes
+import math
+import subprocess
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+```
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def test_who_by_hand():
+    got = who(10, 4)
+    assert got.tolist() == [0, 1, 2, 3, 100, 101, 102, 103, 200, 201]
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+The part that runs on the card, and the function that launches it:
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+// Chapter 37 from scratch: the part that runs on the card.
+// scratch.py builds this file and calls the extern "C" functions.
+#include <cuda_runtime.h>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+
+using u64 = unsigned long long;
+```
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+void check(cudaError_t e) {
+    if (e == cudaSuccess) return;
+    fprintf(stderr, "CUDA: %s\n", cudaGetErrorString(e));
+    exit(1);
+}
+```
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+__global__ void who_kernel(int n, int *out) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) out[i] = 100 * blockIdx.x + threadIdx.x;
+}
+```
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+extern "C" void who(int n, int per_block, int *out) {
+    int *d;
+    check(cudaMalloc(&d, n * sizeof(int)));
+    int blocks = (n + per_block - 1) / per_block;
+    who_kernel<<<blocks, per_block>>>(n, d);
+    check(cudaMemcpy(out, d, n * sizeof(int), cudaMemcpyDeviceToHost));
+    check(cudaFree(d));
+}
+```
+
+The Python side builds the file, loads it, and passes pointers:
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def build():
+    """Compile scratch.cu for the card in this machine and load it."""
+    out = HERE / "scratch.so"
+    subprocess.run(["nvcc", "-shared", "-O3", "-fmad=false",
+                    "-arch=native", "-Xcompiler=-fPIC",
+                    str(HERE / "scratch.cu"), "-o", str(out)], check=True)
+    lib = ctypes.CDLL(str(out))
+    lib.spin_float.restype = lib.spin_double.restype = ctypes.c_double
+    return lib
+```
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def ptr(a):
+    assert a.flags.c_contiguous
+    return a.ctypes.data_as(ctypes.c_void_p)
+```
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def who(n, per_block):
+    out = np.zeros(n, np.int32)
+    lib.who(n, per_block, ptr(out))
+    return out
+```
+
+Every CUDA call returns an error code, and a program that ignores it goes on with garbage, so `check` is the first function to
+write. An error inside a kernel shows up at the next call that waits. `ptr` insists on a contiguous array: a slice such as
+`a[:, ::2]` has gaps that the C side knows nothing about. `-arch=native` compiles for the card in this machine.
+:::
+
+### Step 2: the nearest descriptor
+
+Write `nearest(a, b)` for `(n, 32)` and `(m, 32)` arrays of bytes. It returns the index and the distance of the nearest row of
+`b` for each row of `a`, and four times, which step 3 needs. Test it on three descriptors you can count on your fingers, then against OpenCV.
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def test_nearest_by_hand():
+    a, b = np.zeros((1, 32), np.uint8), np.zeros((3, 32), np.uint8)
+    b[0, 0], b[1, 31], b[2, 5] = 0b0111, 0b0001, 0b1000
+    i, d, _ = nearest(a, b)
+    assert (i[0], d[0]) == (1, 1)
+```
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def test_nearest_against_opencv():
+    rng = np.random.default_rng(0)
+    a, b = (rng.integers(0, 256, (n, 32), np.uint8) for n in (900, 700))
+    i, d, _ = nearest(a, b)
+    ref = cv2.BFMatcher(cv2.NORM_HAMMING).match(a, b)
+    assert d.tolist() == [m.distance for m in ref]
+    bits = np.unpackbits(a ^ b[i], axis=1).sum(1)
+    assert np.array_equal(bits, d)
+```
+
+The second test compares distances and then counts the bits at the returned index itself. It does not compare
+indices, because two rows can be equally near and either answer is right.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+__global__ void nearest_kernel(const u64 *a, const u64 *b,
+                               int n, int m, int *out) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= n) return;
+    int best = 1 << 30, at = -1;
+    for (int j = 0; j < m; ++j) {
+        int d = 0;
+        for (int w = 0; w < 4; ++w)
+            d += __popcll(a[4 * i + w] ^ b[4 * j + w]);
+        if (d < best) best = d, at = j;
+    }
+    out[2 * i] = at;
+    out[2 * i + 1] = best;
+}
+```
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+double now() {
+    using namespace std::chrono;
+    auto t = steady_clock::now().time_since_epoch();
+    return duration<double, std::milli>(t).count();
+}
+```
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+// ms: copy in, launch alone, launch until finished, copy out
+extern "C" void nearest(const u64 *a, const u64 *b, int n, int m,
+                        int *out, double *ms) {
+    u64 *da, *db;
+    int *dout;
+    size_t na = 32L * n, nb = 32L * m, no = 8L * n;
+    check(cudaMalloc(&da, na));
+    check(cudaMalloc(&db, nb));
+    check(cudaMalloc(&dout, no));
+    double t0 = now();
+    check(cudaMemcpy(da, a, na, cudaMemcpyHostToDevice));
+    check(cudaMemcpy(db, b, nb, cudaMemcpyHostToDevice));
+    check(cudaDeviceSynchronize());
+    double t1 = now();
+    nearest_kernel<<<(n + 127) / 128, 128>>>(da, db, n, m, dout);
+    double t2 = now();
+    check(cudaDeviceSynchronize());
+    double t3 = now();
+    check(cudaMemcpy(out, dout, no, cudaMemcpyDeviceToHost));
+    double t4 = now();
+    ms[0] = t1 - t0, ms[1] = t2 - t1, ms[2] = t3 - t1, ms[3] = t4 - t3;
+    check(cudaFree(da));
+    check(cudaFree(db));
+    check(cudaFree(dout));
+}
+```
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def nearest(a, b):
+    """For each row of a (n, 32) uint8 the nearest row of b (m, 32).
+    Returns its index (n,), its distance (n,) and four times in ms."""
+    for d in (a, b):
+        assert d.dtype == np.uint8 and d.shape[1] == 32 and len(d)
+    a, b = np.ascontiguousarray(a), np.ascontiguousarray(b)
+    out, ms = np.zeros((len(a), 2), np.int32), np.zeros(4)
+    lib.nearest(ptr(a), ptr(b), len(a), len(b), ptr(out), ptr(ms))
+    return out[:, 0], out[:, 1], ms
+```
+
+`(n + 127) / 128` rounds the number of blocks up. Write `n / 128` and the last descriptors are never matched: their places keep
+whatever was in that memory. Here that was zeros, which reads as a perfect match with row 0. Both tests catch it.
+:::
+
+### Step 3: time it, three ways
+
+The kernel's caller already takes four times: the copy in, the launch alone, the launch until the kernel is done, and the copy out. Add
+a loop that does nothing but arithmetic, once in `float` and once in `double`. Before you run `python scratch.py time`, write down
+what you expect for 1, 2000 and 16,000 descriptors, and for the two ways of making 40 million comparisons.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+template <class T>
+__global__ void spin_kernel(int n, int steps, T *out) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= n) return;
+    T x = T(i) / n;
+    for (int k = 0; k < steps; ++k) x = x * T(0.999) + T(0.001);
+    out[i] = x;
+}
+```
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+template <class T>
+double spin(int n, int steps) {
+    T *d;
+    check(cudaMalloc(&d, n * sizeof(T)));
+    double t = now();
+    spin_kernel<T><<<(n + 127) / 128, 128>>>(n, steps, d);
+    check(cudaDeviceSynchronize());
+    t = now() - t;
+    check(cudaFree(d));
+    return t;
+}
+```
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+extern "C" double spin_float(int n, int k) { return spin<float>(n, k); }
+```
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+extern "C" double spin_double(int n, int k) { return spin<double>(n, k); }
+```
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def timing():
+    """The best of 15 runs of everything, in ms."""
+    rng = np.random.default_rng(0)
+    print("    n      m    launch  finished")
+    for n, m in ((1, 2000), (2000, 2000), (16000, 2000),
+                 (20000, 2000), (2000, 20000)):
+        a, b = (rng.integers(0, 256, (k, 32), np.uint8) for k in (n, m))
+        t = np.min([nearest(a, b)[2] for _ in range(15)], axis=0)
+        print(f"{n:6d} {m:6d}  {t[1]:8.3f}  {t[2]:8.3f}")
+    for n in (1000, 1000000):
+        f, d = (min(g(n, 5000) for _ in range(5))
+                for g in (lib.spin_float, lib.spin_double))
+        print(f"{n} threads: double takes {d / f:.0f} x float")
+```
+
+`spin_kernel` is a template, so the two types run the same source. Its result is written out at the end, for otherwise the compiler
+is free to remove a loop whose result nobody reads. The best of several runs is the fair number on a shared machine: other work can only
+make a run slower.
+:::
+
+### Step 4: break the sum
+
+Add a million squared Gaussian numbers with one `atomicAdd` per thread, twenty times. Print whether the results are all equal and how far the worst is from
+`math.fsum`, which rounds only once.
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+__global__ void sum_float_kernel(const float *x, int n, float *s) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) atomicAdd(s, x[i]);
+}
+```
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+extern "C" void sum_float(const float *x, int n, float *out) {
+    float *d, *s;
+    check(cudaMalloc(&d, 4L * n));
+    check(cudaMalloc(&s, 4));
+    check(cudaMemset(s, 0, 4));
+    check(cudaMemcpy(d, x, 4L * n, cudaMemcpyHostToDevice));
+    sum_float_kernel<<<(n + 127) / 128, 128>>>(d, n, s);
+    check(cudaMemcpy(out, s, 4, cudaMemcpyDeviceToHost));
+    check(cudaFree(d));
+    check(cudaFree(s));
+}
+```
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def sum_float(x):
+    out = np.zeros(1, np.float32)
+    lib.sum_float(ptr(x), len(x), ptr(out))
+    return float(out[0])
+```
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def terms(n=1000000):
+    return np.random.default_rng(0).chisquare(1, n).astype(np.float32)
+```
+:::
+
+### Step 5: what a mature system does
+
+It adds integers. Write `sum_fixed`, with a unit of $2^{-32}$, and two tests. The first asks for one single result in twenty runs,
+within the bound of @eq-gpu-fixed. The second gives it numbers whose sum does not fit, which it has to refuse.
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def test_fixed_sum():
+    x = terms()
+    s = {sum_fixed(x) for _ in range(20)}
+    assert len(s) == 1
+    assert abs(s.pop() - math.fsum(x.tolist())) <= len(x) * 2.0 ** -33
+```
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def test_fixed_sum_refuses_overflow():
+    try:
+        sum_fixed(np.full(1000, 1e8, np.float32))
+    except OverflowError:
+        return
+    raise AssertionError("1e11 does not fit and was accepted")
+```
+
+::: {.callout-note collapse="true"}
+## Our version
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+__global__ void sum_fixed_kernel(const float *x, int n, u64 *s) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) atomicAdd(s, u64(llrint(double(x[i]) * 4294967296.0)));
+}
+```
+
+```{.cpp filename="chapters/37-gpu/scratch.cu"}
+extern "C" void sum_fixed(const float *x, int n, long long *out) {
+    float *d;
+    u64 *s;
+    check(cudaMalloc(&d, 4L * n));
+    check(cudaMalloc(&s, 8));
+    check(cudaMemset(s, 0, 8));
+    check(cudaMemcpy(d, x, 4L * n, cudaMemcpyHostToDevice));
+    sum_fixed_kernel<<<(n + 127) / 128, 128>>>(d, n, s);
+    check(cudaMemcpy(out, s, 8, cudaMemcpyDeviceToHost));
+    check(cudaFree(d));
+    check(cudaFree(s));
+}
+```
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def sum_fixed(x):
+    """The sum of x in units of 2^-32, exact but for the rounding of
+    each term. Refuses a sum that might not fit in 63 bits."""
+    if not np.abs(x).max() * len(x) < 2.0 ** 31:
+        raise OverflowError("scale the terms down first")
+    out = np.zeros(1, np.int64)
+    lib.sum_fixed(ptr(x), len(x), ptr(out))
+    return int(out[0]) / 2.0 ** 32
+```
+
+Multiplying by a power of two rounds nothing, so `llrint` makes the only rounding there is. The accumulator is unsigned since that is the 64-bit type `atomicAdd` takes, and negative terms
+still come out right, because unsigned arithmetic wraps.
+:::
+
+Put it together:
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+def main():
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok ", name)
+    print("10 threads in blocks of 4:", *who(10, 4))
+    x = terms()
+    exact = math.fsum(x.tolist())
+    runs = [sum_float(x) for _ in range(20)]
+    print("float: 20 sums, all equal:", len(set(runs)) == 1)
+    worst = max(abs(s - exact) for s in runs)
+    print("float: worst error above 100:", worst > 100)
+    print("fixed: 20 sums, all equal:",
+          len({sum_fixed(x) for _ in range(20)}) == 1)
+    print(f"fixed: error {abs(sum_fixed(x) - exact):.0e}")
+```
+
+```{.python filename="chapters/37-gpu/scratch.py"}
+if __name__ == "__main__":
+    lib = build()
+    timing() if "time" in sys.argv else main()
+```
+
+```{.text filename="python scratch.py"}
+ok  test_who_by_hand
+ok  test_nearest_by_hand
+ok  test_nearest_against_opencv
+ok  test_fixed_sum
+ok  test_fixed_sum_refuses_overflow
+10 threads in blocks of 4: 0 1 2 3 100 101 102 103 200 201
+float: 20 sums, all equal: False
+float: worst error above 100: True
+fixed: 20 sums, all equal: True
+fixed: error 2e-09
+```
+
+What this does not solve is speed. A million threads queue for one number, one at a time. When that shows up in a profile, let each block add its
+own terms first and hand in one subtotal. With integers you can change that freely, and the tests above still demand the same bits.
+
+## When your numbers disagree {#sec-gpu-disagree}
+
+The method is the one of @sec-rt-disagree: change one thing at a time. On a card there are four usual things to change.
+
+The kernel is far too fast, and the copy after it far too slow. The clock was read before the kernel had finished. Add
+`cudaDeviceSynchronize()` before the second reading. If the two times change places, that was it.
+
+Every first number in a table is slow. Call each kernel once before the clock starts. If the effect goes away, it was the
+loading of the kernel. If it stays, look at the size of the data.
+
+Two runs of the same program differ in the last digits. Run it ten times on the same input and count the different results. If there is more
+than one, some floating-point sum depends on the order of the threads. Replace the sum by the one of
+@eq-gpu-fixed. If the differences vanish, the cause is found, and you can keep the repair. This is not only about code you wrote. In
+chapter 25 the last digits of a comparison with Open3D changed from run to run. With one thread they stopped changing, so it
+was Open3D's own parallel sum, on the processor this time.
+
+The card and the processor disagree on a few points out of thousands. Look at where those points are before looking for a bug. A point that
+lies on the edge of a map cell to the last bit can be put in either cell, and a different but equally good order of
+operations is enough to decide it. The matcher tests for this: when a point is that close to an edge, it leaves the match to the CPU.
+
+A worker process fails with `initialization error`. The parent had used the card and was then forked. CUDA does not survive a
+fork. Start the workers with `multiprocessing.get_context("spawn")`; the same call then works.
+
+Values change in an array that nobody touched. Run the program under `compute-sanitizer` (@sec-gpu-silent). If it reports that it cannot find its
+injection library, you have an incomplete installation: the one from the Linux distribution did that here, and NVIDIA's own worked.
+
+## Where this stops {#sec-gpu-stops}
+
+The assumption that breaks first is that the work divides into equal, independent pieces. Descriptors do. The rays of a lidar scan have
+different lengths, and the factorisation inside bundle adjustment has steps that wait for each other, so there the
+threads run out of work long before the card does. The second is that the card is free. On a robot it is shared with a detector or a planner, and
+the best time of thirty says nothing about the worst one, which is what a deadline cares about (@sec-rt-budget).
+
+The closest source read for this chapter is NVIDIA's programming guide [@nvidia2026cuda], which explains the machine far beyond what is used here.
+It does not say when to leave the card alone. This chapter measures that on SLAM jobs: one where moving the obvious part could not pay, and
+the same one again where moving all of it did.
+
+## Exercises
+
+1. A front end spends 40 % of a frame in a detector you cannot change. What is the largest gain any GPU code for the rest can give? Write it
+   down, then compare with the share your own profile of chapter 16's system shows
+2. Predict the time of `nearest` for 200,000 descriptors against 2000 from @fig-gpu-size and the number of threads the card can hold. Then
+   measure it, and explain the difference
+3. Swap the two loops of `nearest_kernel`: one thread per row of `b`. What do the threads now have to agree on, and which instruction does that need?
+   Predict the time for 20,000 against 2000 before you run it
+4. Change the unit in `sum_fixed` to $2^{-20}$. Use @eq-gpu-fixed to predict the largest error for a million terms, and explain why
+   the measured one is so much smaller
+5. Remove the guard `if (i >= n) return;` from `nearest_kernel` and run the tests with 900 descriptors. Do they fail? Then run them under
+   `compute-sanitizer`, and explain what you see
+6. Give each block its own subtotal in `sum_fixed_kernel` with a `__shared__` variable and one `atomicAdd` per block. Predict which test could fail, then
+   compare the times for a million terms

@@ -1,10 +1,10 @@
-"""Every code block shown with a filename (```{.python filename="slamkit/lie.py"}) must appear verbatim in that file,
+"""Every code block shown with a filename (```{.python filename="slamkit/lie.py"}, or .cpp) must appear verbatim in that file,
 so the book cannot show code the library does not run. Usage: python tools/check_snippets.py [qmd files]. Exit 1 on drift."""
 import re, sys, textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BLOCK = re.compile(r'^```+\{\.?python[^}]*filename="([^"]+)"[^}]*\}\n(.*?)^```+\s*$', re.M | re.S)
+BLOCK = re.compile(r'^```+\{\.?(?:python|cpp)[^}]*filename="([^"]+)"[^}]*\}\n(.*?)^```+\s*$', re.M | re.S)
 
 
 def norm(s):

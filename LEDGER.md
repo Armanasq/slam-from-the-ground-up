@@ -152,6 +152,21 @@ All four failed in the smoke run; each cause was found by a test before anything
   single-precision trace. Smallest non-zero angle 4.9e-4 rad by hand; in a simulation of that formula, a true 3e-4 rad
   reads zero and a true 1e-3 rad reads 2.3 % low on average.
 
+## 2026-12-22 `eval.associate` kept the first estimate per reference sample, not the nearest
+
+- Defect: when several estimates fall on one reference sample, the earliest was kept. Test against brute force on random
+  stamps: `tests/test_core_fixes.py`, failing before the change.
+- Effect on the course: none at camera rate. On the six EuRoC sequences read (MH_01, MH_03, V1_01, V2_01, V2_02, V2_03), the camera stamps against the ground
+  truth give the same pairs with `max_dt` of 2.5, 10 and 20 ms under the old and the new rule; at IMU rate one pair in some
+  20000 changes, at Vicon rate at most six. KITTI scores by index. No chapter's result is rerun for it.
+
+## 2026-12-22 the explorer's RPE under Sim(3)
+
+- The figure said the RPE never changes with the alignment, because it drew the RPE of the unaligned estimate under all
+  three choices. `validate.py` now also writes the RPE after the Sim(3) alignment, and the figure draws it. Half scale:
+  rounding error at every gap, where the unscaled value is half the distance driven. No check, threshold or value in
+  `results.json` changed; the checks have the same outcomes as before.
+
 ### Chapter 03 (lie-groups)
 
 # Chapter 03 ledger
@@ -275,6 +290,12 @@ Status: open
   loop closure (Strasdat et al. 2010, pdf p. 6; ORB-SLAM, pdf p. 4).
 - The sentence credited to Barfoot, pdf p. 304, said "without singularities"; that page says "both globally and
   uniquely". The singularity statement is on pdf p. 262, now cited beside it.
+
+## 2026-12-23 review item 4: the log's jump at pi is taught (text and one worked example, no lab code or result changed)
+
+- The jump was stated only in the module docstring, and "Where the numbers go wrong" treated rounding as the main trouble. New section
+  @sec-log-jump: why every single-valued log jumps, what it does to a residual and its gradient, and a ten-step turn whose closure pulls the
+  wrong way. The hand values (70.55 and 37.82 deg) and the printed output come from the block on the page, run with `slamkit.lie`.
 
 ### Chapter 04 (probability)
 
@@ -506,6 +527,30 @@ t_r2b.py); their findings are copied here.
    (lines 112 to 119) has it behind GTSAM_SLOW_BUT_CORRECT_BETWEENFACTOR, off by default; chapter 13 already said so. The
    measured results stand: they are about the default build that `pip install` gives.
 
+## 2026-12-22 a bias common to the run: check V5 (review 05, item 1)
+
+- Confirmed: V1, V2 and the chi-square test draw the noise the solver assumes. With the same standard deviations and 5 % of the
+  odometry variance common to the run the reported covariance is far too small, and no check covered it.
+- V5 added with its criteria in the docstring before its first run (sandwich covariance at the truth against 1000 solves: ratios,
+  coverage, mean cost). At 50 % the values are reported and not checked. The first run was the smoke below.
+- Smoke (250 keyframes, 2 closures): f = 0 is a control, coverage 0.959 and 0.953, both flags 6 %. f = 0.05: coverage 0.591
+  and 0.676 against 0.602 and 0.696 predicted, variance ratios 0.945 to 1.106, twice the cost 26.7 against 27.0 predicted, PASS.
+- Prediction for the full run, written before it: V5 passes; coverage at the less certain keyframe between 0.5 and 0.85 (the
+  review's own graph gave 0.80), twice the cost near 60 for 36 degrees of freedom, the sum of the residuals flags more runs
+  than the cost; every existing value unchanged except timings.
+- Full run (2026-12-23, 455 keyframes, 6 closures): V5 PASS, coverage 0.655 and 0.864 against 0.638 and 0.842 predicted, ratios 0.915 to
+  1.025, twice the cost 70.2 against 66.6 (inside its 3 standard errors), flagged by the cost in 62 % and by the sum in 79 % of the runs. At 50 %:
+  coverage 0.112 and 0.197, twice the cost 368 against 342, unchecked. The control f = 0: 0.953 and 0.948, 36.4 for 36. No existing
+  verdict or value changed except timings. `exercise.py --reference`: all agree.
+- Timings: the machine was shared with other jobs. In that run (load above 100) the dense solve took 238 s against 14.6 s before; the full
+  run was repeated at a load of about 45 and every other value came out the same. `results.json` holds the second run as it was written:
+  dense 92.9 s, sparse 168.6 ms, ratio 551 (before: 14.56 s, 14.9 ms, 976). These timings, and only these, describe the load and not
+  the solver. Open: rerun `validate.py` on an idle machine.
+
+## 2026-12-23 full run on an idle machine
+
+The dense solve takes 14.4 s (92.9 on the loaded machine), the sparse one 11.6 ms, speed-up 1239 (551). Only timings changed.
+
 ### Chapter 06 (slam-2d)
 
 # Ledger, chapter 06
@@ -688,6 +733,56 @@ rate. X2r's control has known association and no gate, so it could not see this.
 (duplicates exist, the map is worse) stands, its attribution does not. Open: rerun X2r with a control that keeps the gate
 and removes the ambiguity, or with a separate, looser threshold for new landmarks.
 
+## 2026-12-23 X2r's control is confounded; a control with the gate separates the two causes (post hoc, no verdict changed)
+
+- Defect confirmed. X2r's control has the true pairings and no gate, so "known association" differs from nearest neighbour
+  in both the gate and the pairings. X2r's verdict stands as written; the text no longer reads a cause into it.
+- Post hoc run on X2r's own 50 runs (world seed 0, twins 0.7 m apart, noise seeds 63000 to 63049): the control "known + gate"
+  has the true pairings, refuses them outside the 99 % gate and then opens a new slot.
+
+| filter | duplicates | wrong pairings | landmarks outside 99 % at their best slot | final position error (m) |
+|---|---:|---:|---:|---:|
+| known, no gate (X2r's control) | 0 | 0 | 0.000 (mean 0.009) | 0.120 (mean 0.139) |
+| known + gate 99 % | 14 | 0 | 0.000 (mean 0.011) | 0.144 (mean 0.160) |
+| nearest neighbour, 99 % | 16.5 | 20 | 0.108 (mean 0.283) | 0.189 (mean 0.300) |
+| nearest neighbour, 99.99 % | 3 | 44 | 0.433 (mean 0.407) | 0.306 (mean 0.571) |
+
+  Medians over the 50 runs. Nearest neighbour against known + gate: more landmarks outside in 30 runs, fewer in 2, equal in 18
+  (one-sided sign test 1e-7); position error larger in 31, smaller in 15, equal in 4.
+- Reading: the gate alone makes 14 of the 16.5 duplicates and none of the misplaced landmarks. A looser gate removes duplicates and
+  lets through twice the wrong pairings, and the map gets worse. The seeds had been used, so this is not a check:
+  `docs/plan/proposals/06-X2r2.md` proposes one on fresh seeds.
+
+## 2026-12-23 X2r2 registered (approved proposal), before any run on its seeds
+
+- `docs/plan/proposals/06-X2r2.md`, reviewed and approved on 2026-12-23. The check is in `validate.py`'s docstring with the
+  proposal's two criteria: (a) one-sided sign test at 5 %, nearest neighbour worse than the true pairing with the same gate among the
+  runs that differ; (b) the gated control's median duplicate count at least half of nearest neighbour's. 50 runs, seeds 66000 to 66049. X2r keeps its PASS.
+- Seeds: searched in every worktree, every branch and the scratch scripts that call `assoc.simulate`; none uses 66000 to 66049.
+- Smoke: the same code on the used seeds 63000 to 63049 must give the pilot's stored numbers: worse in 30 runs, better in 2; median duplicates
+  0, 14, 16.5; median wrong pairings of nearest neighbour 20; median position errors 0.120, 0.144, 0.189 m. Only then the full run, once.
+- Prediction: (a) passes, worse in 25 to 38 runs and better in 0 to 5; (b) passes, 12 to 16 against 14 to 20.
+- What the outcomes mean, from the proposal: if (a) fails, the text says that no damage from wrong pairings was shown in this world; if (b)
+  fails, the gate explanation of the duplicates is withdrawn. It covers one world and one twin spacing.
+- Smoke (seeds 63000 to 63049): every stored pilot number came back, 30 worse and 2 better, medians 0, 14, 16.5 duplicates, 20 wrong pairings, position
+  errors 0.120, 0.144, 0.189 m. The old checks failed as in the smoke of 2026-12-20. No warnings.
+- Full run, once (seeds 66000 to 66049): **(a) PASS**, nearest neighbour worse than the gated control in 25 runs, better in 2, equal in 23, sign test
+  p = 2.8e-6, mean difference of the fraction 0.222 +- 0.041. **(b) PASS**, median duplicates 13 (gated control) against 15 (nearest neighbour).
+  Medians, true pairing without gate / with gate / nearest neighbour: wrong pairings 0 / 0 / 18, fraction outside 0 / 0 / 0.033, position error
+  0.118 / 0.132 / 0.172 m. The gated control's mean fraction is 0.008 above the ungated one, under the 0.02 that would have qualified (a).
+- The effect is smaller than in the pilot: 27 runs differ (32), 0.22 (0.27), and the median fraction is 0.033 (0.108). The pilot's seeds were the ones the
+  question came from.
+- It does not show that the 13 duplicates are the same ones nearest neighbour makes, nor anything about other spacings, other worlds or JCBB. No criterion was
+  written for the position error.
+- Side effects of the full `validate.py` (6 processes, load about 20 from other jobs): no old verdict and no value changed except timings, which are
+  faster than the recorded ones (largest update 577.9 ms to 82.4 ms, slope 2.26 to 2.06, total 846 s to 726 s), so the earlier file held the more loaded ones. The new ones were
+  not taken on an idle machine either.
+
+## 2026-12-23 full run on an idle machine: Q1a fails, and the owner's ruling is now recorded
+
+Slope 2.45, outside [1.7, 2.3]. At 800 landmarks the update fell from 34.5 to 13.0 ms, at 1600 from 82.4 to 69.2 ms, against the last loaded run: the largest map is bound by
+memory. The owner retired Q1a on 2026-12-20 (first entry); `decisions.json` could not hold the ruling while the check passed. No other verdict changed.
+
 ### Chapter 07 (cameras)
 
 # Chapter 07 ledger
@@ -794,6 +889,18 @@ One entry per failed check or self-found error, newest first. Only the owner clo
 - Change: undistort() returns NaN for those pixels, and a new unproject() returns unit rays at any angle. The test now
   checks the NaN pixels exist and that unproject round-trips every pixel to 1e-8 px. Closed.
 
+## 2026-12-22 rectification derived; checks S1 and S2 added
+
+- The chapter used rectified images and never derived the step (review 07, item 3). The text now derives it, and
+  `camera.rectifying_rotations` and `camera.rectify_map` implement it. `undistort_map` is now a call of `rectify_map` with
+  no rotation; its output on EuRoC cam0 is bit-identical to before. `vo.euroc_rectify` is untouched and still wraps OpenCV.
+- Smoke: S1 rotations and baseline 1.3e-15, maps 0 px; S2 rows equal to 1.2e-10 px. Every older check had its known
+  outcome (Z1 and Z2 fail as ruled, the rest pass).
+- Prediction for the full run, written before it: S1 and S2 as in the smoke, since neither uses the KITTI frames; every
+  value that existed before unchanged, since the new code draws from its own generator.
+- Full run (2026-12-23): S1 and S2 pass with the smoke's numbers; no existing value or verdict changed (Z1 and Z2 fail as ruled).
+  `exercise.py --reference`: all agree.
+
 ### Chapter 08 (features)
 
 # Chapter 08 ledger
@@ -879,6 +986,18 @@ One entry per failed check or self-found error, newest first. Only the owner clo
 # Chapter 09 ledger
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
+
+## 2026-12-23 the homography is estimated and decomposed; check G1 added
+
+- Defect confirmed in part: `slamkit/camera.py` already had a normalised DLT (`homography`, used for calibration), but the chapter
+  never derived or named it, took R_H's H from OpenCV, and had no RANSAC and no decomposition. The text now derives all three;
+  `twoview.ransac_homography` and `twoview.decompose_homography` are new. Tests: known H, OpenCV's `decomposeHomographyMat` on
+  20 planes, the hand example of the page.
+- G1's criterion (P3's 0.02 bound on the same quantity) was written in the docstring before its first run.
+- Prediction for smoke and full, written before either finished: G1 passes, since P3 does on the same pair; every existing value
+  unchanged, since G1 uses its own generator and runs after P3.
+- Smoke and full run (2026-12-23): G1 0.499 against 0.499, PASS. The full run changed no existing value or verdict. 97 % of the matches are
+  inliers of H; its error on a pixel grid is 0.06 px, as OpenCV's. `exercise.py --reference`: all agree.
 
 ## 2026-12-22 the open question of full run 2 is answered: why equal singular values cost 1.5 px on stereo pairs
 
@@ -1055,7 +1174,25 @@ scratch scripts are in the session scratch folder and the tests that matter are 
 
 One entry per failed check or self-found error, newest first. Only the owner closes an open entry.
 
-## 2026-12-22 EuRoC: most of the gap to ORB-SLAM3 is the calibration, not the missing bundle adjustment
+## 2026-12-22 Penalty (answerability): the calibration's effect on odometry was tested without computing what the test could see
+
+- Question: does the rotation fitted on V2_01's rows improve stereo odometry on V2_02 and V2_03? Script written and its
+  criteria fixed before running: `tools/stereo_calib_odometry.py`
+- Result: H4 FAIL and P4, the positive control, FAIL. Paired change of the 2 s error, rotation minus published: V2_02 +2.3
+  mm (-12.7 to +10.8), V2_03 +5.3 (-8.0 to +22.0), V2_01 +1.0 (-2.3 to +4.1). V1_01 with the wrong rotation: +0.6 (-1.8
+  to +3.1). ATE, one run each: V2_01 0.118 to 0.040 m, V2_02 0.472 to 0.432, V2_03 3.32 to 2.95, V1_01 0.144 to 0.281
+- The control shows the test cannot see an effect of this size, so H4's FAIL says nothing about the rotation. The ATEs all
+  point the same way and are four single runs: suggestive, not evidence
+- Own error: the script says "the interval's width is the detectable effect and is printed", which is after the run.
+  The interval of the 400-frame smoke, already up to 250 mm wide, was the warning. H2 of `stereo_calib_check.py` had the
+  same fault: its expected gain (0.021 px) was computed after it failed. H2r then failed because the simulation behind
+  it used independent noise and the real residuals vary from frame to frame
+- Spent: about 0.6 h, 3 min of compute, one commit. Earliest detectable: before the first run, by scoring the control alone
+- The line stops here. `vo.euroc_rectify` is unchanged. It reopens only with a detectable effect computed first and
+  reviewed by someone else
+- The entry below overstated its result; its title and the chapter's text are corrected
+
+## 2026-12-22 EuRoC: one run suggests most of the gap to ORB-SLAM3 is the calibration, not the missing bundle adjustment
 
 - Claim tested: "the gap [on both datasets] is the part of a visual SLAM front end the course has not built yet".
 - Cause suspected: `stereo_row_offset` shifts the rows by a constant, but a pitch delta between the cameras also changes
@@ -1181,6 +1318,19 @@ One entry per failed check or self-found error, newest first. Only the owner clo
   number", and after that is fixed, segfaults (exit -11) while printing the settings of a "Rectified" camera
   (`Settings.cc` line 562, `originalCalib2_` null). Worked around by a settings copy in the legacy format
   (`run_orbslam3.py::legacy_rectified`); the ORB-SLAM3 tree was not modified.
+
+## 2026-12-22 the newest-descriptor rule while tracking: kept, and said in the text (no code, check or number changed)
+
+- The rule: a map point takes the descriptor of the last keyframe that tracked it. It loses the descriptor of the first pass,
+  which costs relocalisation and loop search (chapter 16, `descriptor_policy`)
+- Decision: not changed here. Neither this chapter's odometry nor its bundle adjustment ever matches against an old part of the
+  map, which is the only place the rule was shown to do harm. Chapter 16's full run measured both rules in the
+  configuration without loops: KITTI 00 segment error 1.12 % (newest) and 1.14 % (representative), a difference ten times below
+  the resolution floor of 0.2 points; ATE 8.74 and 7.04 m, one run each; EuRoC V2_01 ATE 0.049 and 0.064 m, inside
+  that sequence's spread between runs
+- Changing it would also remove the reference of chapter 16's check B0r, which asks the system to reproduce chapter 12's
+  odometry to 1e-9 m
+- The text now tells the reader where the rule is met and where it stops being harmless
 
 ### Chapter 11 (direct-methods)
 
@@ -1487,6 +1637,24 @@ One entry per failed check or self-found error, newest first. Only the owner clo
   points behind the cameras on problem 49. The comparison builds the graph from our doubles, drops the 31
   behind-camera observations first and checks cheirality (B1).
 
+## 2026-12-22 the newest-descriptor rule while tracking: kept, and said in the text (no code, check or number changed)
+
+- The rule: a map point takes the descriptor of the last keyframe that tracked it. It loses the descriptor of the first pass,
+  which costs relocalisation and loop search (chapter 16, `descriptor_policy`)
+- Decision: not changed here. Neither this chapter's odometry nor its bundle adjustment ever matches against an old part of the
+  map, which is the only place the rule was shown to do harm. Chapter 16's full run measured both rules in the
+  configuration without loops: KITTI 00 segment error 1.12 % (newest) and 1.14 % (representative), a difference ten times below
+  the resolution floor of 0.2 points; ATE 8.74 and 7.04 m, one run each; EuRoC V2_01 ATE 0.049 and 0.064 m, inside
+  that sequence's spread between runs
+- Changing it would also remove the reference of chapter 16's check B0r, which asks the system to reproduce chapter 12's
+  odometry to 1e-9 m
+- The text now tells the reader where the rule is met and where it stops being harmless
+
+## 2026-12-23 full run on an idle machine: T1 passes
+
+Load 2.4 before, 1.9 after, 5.9 min (63.9 min on the loaded machine). Slopes: Schur 0.95 (at most 1.3), dense 2.63 (at least 2), dense over Schur 57. The criterion is unchanged. Only timings
+and T1's verdict differ from the run of 2026-12-20.
+
 ### Chapter 13 (factor-graphs)
 
 ## Chapter 13: factor graphs, pose graphs and incremental smoothing
@@ -1585,6 +1753,22 @@ One entry per failed check or self-found error, newest first. Only the owner clo
 - 2026-12-21, idle re-timing (load 3.7 at start, 3.5 at end, 32 cores): I2 still fails (batch slope +0.59 against
   0.7) on a quiet machine, so load was not its cause; the retirement's reason (warm-started LM does almost no work per
   step, I2b) stands. I2r passes (+1.03). No other outcome changed.
+
+## 2026-12-22 The optimum under g2o's own units (a reported value, no check)
+
+- `graph.read_g2o` gained `rot_info="quaternion"` (default unchanged). Before the chapter's run a scratch script solved
+  both 3D files with it: on sphere2500 the cost goes from 675.70 to 363.64 and the poses move 1.99 m in the median, 3.32 m
+  at most; on parking-garage 0.6342 to 0.6193, 2.09 m and 3.01 m. Starting from the file's poses and from the other
+  optimum gives the same answer (2e-8 m), so this is one minimum moving, not two minima of one cost.
+- Known answer for the conversion: `tests/test_core_fixes.py` computes g2o's residual (t, q_xyz) directly and compares
+  its cost. All checks of the chapter keep the default reading.
+- Expected from the run: the same numbers, and every check's outcome as on 2026-12-21.
+- Full run (2026-12-23): `q_*` as expected; no verdict and no other value changed except rounding residuals and timings. The timings were taken at
+  load 12 to 17 with other jobs running and are 2 to 3 times slower than on 2026-12-21. To repeat on an idle machine.
+
+## 2026-12-23 full run on an idle machine
+
+Load 2 before and after. Timings are 1.5 to 3.5 times shorter; every verdict is the same. Four rounding-level differences (1e-11 to 1e-15) moved as well.
 
 ### Chapter 14 (robust-backends)
 
@@ -1797,6 +1981,137 @@ One entry per failed check or self-found error, newest first. Only the owner clo
   subsets: P1, P2, P1b list exactly the seed-0 cases of the three-seed lists; P4 counts 8 graphs instead of 24, M1
   20 instead of 52; P1r reads seed 3 only (distance 2.3 instead of 6); medians and break ratios over one seed. No
   warnings.
+
+### Review of 22 December, item 6 of the fix list: what three draws and an exact covariance allow (text only)
+
+- Confirmed from the code: a table entry is the first of eight ratios at which one of three seeds passes 0.1
+  (`SEEDS`), and `solve_method` gives PCM `d["Codo"]`, the covariance `opt.kitti_pose_graph` drew the noise from.
+  `PHI = 1.0` is the only value run for DCS and switchable constraints.
+- Text: the comparison after the two tables now says they do not rank; PCM's rows on KITTI 00 are its best case, with
+  the arithmetic for an understated covariance (mean 6 becomes 24 at k = 4 when odometry dominates); the conclusion
+  on DCS and switchable constraints is limited to Phi = 1; the explanation of PCM on intel is now a candidate with the
+  run that would test it; "M3500 breaks everything early" removed (PCM and Geman-McClure contradict it); the method
+  list is said to be incomplete.
+- No code, check or number changed and nothing was rerun. Proposals, none of them run: `docs/plan/proposals/14-B1.md`
+  (30 paired draws for four fixed comparisons), `14-B2.md` (covariance misstated by k), `14-B3.md` (Phi = 10, and PCM
+  on intel with rescaled loops).
+
+### B3 registered: switchable constraints and DCS at Phi = 10, PCM on intel with rescaled loops (2026-12-23)
+
+- Proposal `docs/plan/proposals/14-B3.md`, approved with one condition. Question: is "rejects every true closure on
+  KITTI 00" a property of the two methods or of Phi = 1? Code, criterion and smoke checks are in `b3.py`, committed
+  before its first run.
+- Scope. The proposal counts 54 graphs: 6 clean ones (three graphs, two starts) and the 48 of the KITTI 00 sweep. The
+  intel and M3500 sweeps are not run at Phi = 10, so nothing is claimed about them. Phi = 1 is solved again beside
+  Phi = 10 because the stored results keep no per-draw values for seeds 1 and 2.
+- Criterion, per method, clean KITTI 00 from dead reckoning: at most 6 of 82 true closures rejected means the
+  parameter was the cause, 41 or more means the start is, between them both. Prediction in the proposal: open from
+  dead reckoning; from X* within a few of least squares' 2.
+- Intel: PCM at 10 % random, seeds 0 to 2 (the proposal says "the two runs"; three draws because which of them breaks
+  PCM is not stored). The weak information explains the failure if PCM accepts a false closure before the rescaling
+  and none after.
+- Code moved for this: the graphs, methods and scoring of `validate.py` are now in `bench.py`, imported by both, with
+  Phi and the noise draw as arguments whose defaults are the old constants. A full run of `validate.py` at the end
+  has to give the old values.
+
+### B3 outcome: Phi = 1 was the cause for DCS, both causes for switchable constraints; intel's weak information does not explain PCM (2026-12-23)
+
+- Smoke PASS before the full run. Known answers: 12.35 % of 32,800 calibrated closures above 10 (12.47 % expected) and
+  98.62 % above 1 (98.56 %); Phi = 1 gives the stored counts (82, 82, 49, 25) and distances; Phi = 1e12 gives least
+  squares (2 rejected, poses within 5.4e-10 m, verdict "parameter"), Phi = 1 the verdict "start"; PCM on intel gives
+  the stored median. No warning. Full run 55 s for 227 solves (one core each, 12 processes), no warning, no solve at
+  the cap. The stored times per solve in this chapter are about ten times longer: they were measured under load 44
+  to 100.
+- KITTI 00 clean, from dead reckoning, Phi = 10: DCS rejects 2 of 82 (parameter), SC 31 (both). From X*: 2 and 6. The
+  prediction from X*, "within a few of 2", holds for DCS and is at its edge for SC.
+- KITTI 00 sweep at Phi = 10: neither method accepts a false closure in 48 graphs each. DCS stays at its clean
+  answer throughout. SC keeps its own answer with random closures and leaves it at 40 % grouped, where the count of
+  rejected true closures jumps between 6, 31, 39 and 74 without a false closure accepted; in four of those seven draws
+  the new answer rejects fewer true closures than the clean one.
+- Intel, PCM at 10 % random: 3, 4 and 5 false closures accepted with the stored information, 3, 4 and 4 with it
+  multiplied by 100. The candidate explanation is wrong and its sentence is out of the text; no other cause was tested.
+- Text: new section on Phi with a table, two rows in the clean table, the sentence that Phi = 1 was the only value run
+  removed, "a redescending kernel drops both" limited to a narrow scale in three places, exercise 1 replaced because
+  the table now answers it.
+- Not shown: another value than 10, a noise model that is not exact, the intel and M3500 sweeps. On clean M3500 DCS
+  with Phi = 10 still depends on the start (6.1 from X* against 0.0034).
+
+### B2 registered: PCM with the odometry covariance misstated by k = 0.25 and 4 (2026-12-23)
+
+- Proposal `docs/plan/proposals/14-B2.md`, approved with one condition (an independent known answer in the smoke test:
+  a synthetic pair whose covariance is all odometry). Code, criterion and smoke checks are in `b2.py`, committed before
+  its first run.
+- One reading of the proposal had to be fixed. It says "seeds 10 to 29" and does not say whether a seed draws the
+  graph's noise or only the false closures. Here it draws both. The lab's graph has a single noise draw, so with only
+  the false closures redrawn the 20 clean graphs would be one graph, and the count of rejected true closures would be
+  nearly one number repeated 20 times in the sign test. Seed 0 is then the lab's own graph, as the smoke test needs.
+- Criterion, for each k, 20 graphs at 30 % grouped: the advantage survives if no false closure is accepted in at least
+  17 and at most 8 more true closures than at k = 1 are rejected in at least 15; otherwise it rests on the exact
+  covariance.
+- `robust.pcm_consistency` got an optional second output, the odometry's share of the pair covariance, with a test.
+  Its default return is unchanged.
+
+### B2 outcome: PCM's result does not survive an odometry covariance understated four times; overstated four times it improves (2026-12-23)
+
+- Smoke PASS before the full run. Independent known answer, a synthetic pair whose covariance is all odometry, 10,000
+  draws: 64.94 % above the gate at k = 0.25 (64.92 % expected), 1.06 % at k = 1 (1.00 %), odometry share 1. Seed 0 at
+  30 % grouped gives the lab's stored PCM answer exactly. On the smoke graphs (seeds 0 to 3) the paired change of the
+  rejected true closures spreads by 9.3 at k = 0.25 and 0.8 at k = 4. No warning.
+- Full run, 20 s, 300 solves, no warning, all converged. The odometry's share of the pair covariance is 93 % at the
+  median (10th percentile 49 %).
+- k = 0.25: no false closure accepted, but 30 to 61 of 82 true closures rejected (median 45.5, against 4 at k = 1), 0
+  of 20 graphs within 8 of k = 1. Verdict "rests on the exact covariance". 44 % of the true pairs fail the gate; 65 %
+  was the limit for a covariance that is all odometry.
+- k = 4: no false closure accepted in any of the 80 graphs with false closures, 0 or 1 true closure rejected, fewer
+  than at k = 1 in 19 of 20 (sign test p = 3.8e-6) and more in none. Verdict "survives". The chapter had called the exact
+  covariance PCM's best case; that was wrong and is corrected.
+- PCM rejects the same true closures in all five cells of a draw at each k, so the five cells are not five
+  independent confirmations.
+- The full run was repeated once to add a description of the input to the raw file's header (how far the false
+  closures are from the truth, post hoc); its 300 rows are identical to the first run's.
+- Not shown: what a high guess costs with false closures close to the truth. One draw in twenty has a group within 5 m.
+
+### B1 registered: 30 paired draws for four fixed comparisons of back ends (2026-12-23)
+
+- Proposal `docs/plan/proposals/14-B1.md`, approved with three conditions. The failure rule and the comparisons are the
+  functions `fails` and `compare` of `b1.py`, committed before the first solve; the discordant counts of all four
+  comparisons are reported whatever Holm says; "not separated" is not called "equal".
+- An error in the proposal, found while writing the rule: Holm's first step at 0.05 / 4 needs eight discordant draws in
+  one direction, not seven (7 of 7 has p = 0.0156). With 30 draws and a method A that never fails, 80 % power needs B to
+  fail in 33 % of draws, not 26 %. The design stays as approved; its resolution is a little worse than stated.
+- One reading fixed: a seed draws the false closures only, and KITTI 00 keeps the lab's noise draw, since a failure is
+  counted against the method's answer on the clean graph and its floor. So the KITTI 00 rows speak about one noisy
+  graph with 30 sets of false closures. B2 draws the noise as well, for the reason given there.
+- With Phi = 1, Geman-McClure, DCS and switchable constraints reject all 82 true closures of the clean KITTI 00 graph,
+  so the rule cannot fail them on it. None of the four comparisons uses them there.
+- Smoke: seed 10 on the cut KITTI 00 graph; and the lab's own seeds 0 to 2 at 10 % on the full graphs, whose medians are
+  stored and whose times give the cost of the full run.
+
+### B1 outcome: one of four comparisons separated, DCS fails less than PCM on intel with grouped closures (2026-12-23)
+
+- Smoke PASS before the full run: the rule gives the known answers on made-up tables; seed 10 on the cut KITTI 00 graph,
+  GNC-TLS and PCM accept no random false closure at 10 % (that cell holds a single false closure, so this is a weak
+  test); all 54 stored medians at 10 % (seeds 0 to 2, nine methods) are reproduced. No warning.
+- Full run: 4860 solves and 54 clean ones, 2 h 3 min on 12 processes, no warning, 20 solves at the 1000-iteration cap
+  (least squares and Huber on KITTI 00 7, Huber and PCM on intel 4, Geman-McClure and SC on M3500 9). They are scored
+  like the others.
+- Discordant draws at 30 % (only A fails / only B fails), 30 pairs each: DCS against GNC-TLS on intel, random, 0 / 4,
+  p = 0.12, not separated; PCM against GNC-TLS on KITTI 00, random, 0 / 0, not separated; the same grouped, 0 / 0, not
+  separated; DCS against PCM on intel, grouped, 0 / 29, p = 3.7e-9, DCS fails less.
+- The proposal expected a gap near 33 points between GNC-TLS and DCS on intel. Measured 6 and 2 failures of 30, 13
+  points, below what 30 draws can resolve.
+- Correction to the sweep's reading: "DCS holds on intel up to 70 %" came from three draws. On thirty it accepts a
+  false closure in 2 (random) and 1 (grouped) at 30 % and in 2 and 3 at 50 %. The text now says so.
+- A weakness of the rule, visible only in the descriptive table: the floor is up to 221 closures for Geman-McClure, DCS
+  and SC on M3500 and 0 for GNC and PCM, so its rejection half cannot fail the former and fails the latter on one
+  closure. The four tested comparisons are not touched by it (every floor in them is 0). The rule was not changed.
+- Not shown: anything about noise draws on KITTI 00 (one draw), or about DCS at Phi = 10, which B1 did not run.
+
+### `validate.py` run again after the three experiments (2026-12-23)
+
+- Full run, 12 processes, 44 min, no warning. Every check has the same verdict and the same detail line as before
+  the code moved to `bench.py`; of the old values only the solve times and `run_min` changed. The values of B1 to B3
+  recomputed from `data/` equal those the scripts wrote.
 
 ### Chapter 15 (loop-closure)
 
@@ -2018,6 +2333,32 @@ made; hours are wall-clock.
 - Cause: the 29 are not the five-point solver alone. A minimal solver fits a consensus of 12 from about 8 distinct
   keypoints counted with their duplicates; 12 is inside the null of the matches this pipeline produces. Open; V1r
   unchanged
+
+## 2026-12-22 the image verifier fixed: distinct matches, points in front of both cameras
+
+- Confirmed. The verifier was written twice inside `validate.py` (`verify`, `verify_r`) and shared with nothing:
+  `slamkit/system.py` verifies by PnP on the map's stereo points (50 inliers) with `vo.match`, which already uses each
+  keypoint once. A minimal sample of P3P puts its points in front, so chapters 16 and 17 are not affected
+- Tests, written first (`tests/test_place.py`): nine corners detected three times each counted 27 inliers, 9 expected; 25
+  points in front and 15 mirrored behind the cameras counted 40, 25 expected. Both pass with the new shared function
+  `place.verify_pair` (`vo.match`, chapter 09's RANSAC, `twoview.relative_pose`)
+- The registered checks (P1, P2, P1r, P2r, V1, V1r, V1rb) keep the raw count they were written for. The strict verifier is
+  added as values: a third row of the detector table, and every held-out candidate under both counts
+- Predictions, before the smoke: all checks and all existing values identical; the strict verifier accepts fewer pairs beyond
+  10 m than the raw count, at most 3 of the 29 pairs OpenCV alone accepts, and loses fewer than 1 % of the candidates
+  within 4 m. It will not reach zero: pair 1638/168 (23 m, 17 distinct inliers) is likely a far view both images share
+- Smoke (83 min on four cores of a machine at load 60 to 130): every check and every old value as in the last smoke. New values: at
+  alpha 0.3 the strict verifier accepts 17 loops and the raw count 18, 14 true in both; on held-out candidates beyond 10 m
+  both accept 1 of 1677, within 4 m both accept 53 of 53. The largest count beyond 50 m falls from 8 to 0, while the smallest
+  within 4 m is 49. None of the 17 pairs that only OpenCV accepts passes. Two known RuntimeWarnings from
+  `twoview.hartley_T`, both in the raw verifier (eight matches on one repeated keypoint), which `verify_pair` cannot produce
+- Outcome (full run, 47 min at load 5 to 25): all 21 checks and every old value identical. At alpha 0.3 the strict verifier accepts 150
+  loops against 152, 139 true in both. Beyond 10 m it accepts 28 of 4332 held-out candidates against 33; within 4 m both
+  accept 599 of 599; of the 29 pairs only OpenCV accepts, none. The predictions held (fewer beyond 10 m, at most 3 of
+  29, under 1 % lost near), and the gain is small
+- Not expected: beyond 50 m the largest count is 20 against 19 for the raw count, and the smallest within 4 m is 19 (raw 46). The
+  matching differs (one use per keypoint), so the consensus found differs. With distinct matches the two populations overlap,
+  and the "30" read off the raw counts does not carry over to `verify_pair`
 
 ### Chapter 16 (keyframe-slam)
 
@@ -2374,6 +2715,42 @@ are wall-clock.
 - Lesson: a test on the output of an iterative solver does not test its starting point. Test each function on its own
   output
 
+## Full run on the representative-descriptor policy (2026-12-22): predictions against outcome
+
+- Held: B0 FAIL and B0r PASS (1.3e-12 m KITTI, 6.7e-15 m EuRoC; 1217 and 243 keyframes), k_base 1423 keyframes (about
+  1420 predicted), k_full 1452 keyframes and 1.74 m, A3 and F1r FAIL, every other check PASS, jump runs 0.40 and 58.1 m,
+  jump_c1_rows_m 134, jump_c1_frames_m 0.9
+- Missed: EuRoC ATE was predicted within a few mm. It moved from 0.050 to 0.030 m (full) and 0.049 to 0.064 m (base).
+  EuRoC now closes 2 loops, both real (0.032 m, 0.44 deg). Single runs there spread from 0.030 to 0.128 m, so the
+  text no longer ranks configurations on EuRoC
+- F1 flipped to PASS (1.04 to 0.63 deg), as the prediction allowed. It stays retired: its bound sits less than a factor
+  of two over the tracker's own error. tools/collect_results.py now accepts a retired check that passes, and says so
+- Not predicted: k_gaps ATE 79.3 to 3.00 m, with 4 relocalisations counted in the run (0 before). F1r finds none of them within
+  its bound at a gap. Where they happen was not looked at
+
+## 2026-12-22 the theta table moved to the closure with the largest correction; identity information tested there
+
+- Confirmed: the table `tbl-sys-theta` printed `sweep_rows[-1]`, closure 21 of 21 at frame 4525, keyframe ATE 1.77 m before and
+  1.78 m after. The other rows were computed in the run and not stored, so a rerun is needed to print another one
+- Change (`validate.py`, values only): the row with the largest `jump` (how far the loop measurement moves the current
+  keyframe; it needs no ground truth); every closure's row goes to `data/a4_closures.json`; the same closure solved with
+  rotation weights 100 and 0.01 and with loop weight 100. Known answer, asserted: weights of 1 give the closure's own
+  keyframe ATE within 1e-9 m. A4 and every other check unchanged
+- Read in ORB-SLAM3's source, `LoopClosing.cc` 1141 to 1164 and `Optimizer.cc` 1573 to 1600: fusion first, then one
+  identity edge for every new covisible pair with 100 shared points or more. The text said its loop has one vote; ours has
+- Predictions, before the smoke: the largest correction is a first closure, 9 m or so, keyframe ATE falls by metres; the four
+  graphs agree there within `a4_dmax`, 0.08 m, because A4 already covers every closure. The rotation weight matters more
+  than at the last closure (0.01 m there): I expect 0.1 to 1 m between 0.01 and 100, sign not predicted. Loop weight 100:
+  the loop is one of about a hundred edges or more on the cycle, so its share of the disagreement is already small and
+  the ATE moves by less than 0.1 m. Every check and every value outside `a4_*` as committed, timings aside
+- Outcome (full run, 30 min at load 5 to 23; smoke before it: every check as before). Every check and every value outside `a4_*`
+  is as committed, timings aside. The identity weights reproduce the closure within 1e-9 m
+- The largest correction is closure 19, frame 4457, 9.58 m, the first on the fourth revisit stretch and not the first of the
+  run as I had written. Keyframe ATE 2.79 m before; after it 1.81 (tree), 1.80 (200), 1.76 (100), 1.75 (50), 1.78 m (15).
+  Four of 21 closures correct more than 1 m. A4's conclusion holds where it is tested: the spread is 0.07 m against a gain of 1 m
+- Weights at that closure: rotation x 100 gives 1.77 m, x 0.01 gives 2.43 m, loops x 100 gives 1.76 m, identity 1.76 m. Held:
+  0.1 to 1 m over the rotation range, less than 0.1 m for the loop weight. The effect is one-sided
+
 ### Chapter 17 (real-time)
 
 # Chapter 17 ledger
@@ -2503,6 +2880,53 @@ are wall-clock.
   (see D3), and with it fixed D3 passes with its criterion as written. The earlier diagnosis attributed a failure to
   the check without a test that isolated the prediction, which is the error this correction records
 - Status: open, for review by the course owner
+
+## Full run after the descriptor fix (2026-12-22)
+
+- Every check passes, as predicted. Keyframes 1243 to 1452, loops 18 to 21, ATE 1.77 to 1.74 m
+- The keyframe ratio 0.5 no longer has a resolved accuracy cost (+2.98 to +0.65 m); 1000 features now has one (+0.93 to
+  +2.30 m). Text corrected
+- The machine was shared: load 4.4 at the start, 23 in the sparsity timing. The accuracy values do not depend on that.
+  Every time in this chapter has to be measured again on an idle machine
+
+## 2026-12-22 the budget's second condition: what a keep-last queue needs (text; one added value; no check changed)
+
+- Confirmed. In the last full run 1449 of 4541 frames exceed one period and 360 exceed two, so the condition counts four
+  times the frames that can cost a drop on their own. On frames 0 to 599 of `data/queue.json`: 162 over one period, 58
+  over two, 59 dropped by the model at depth 1
+- Derived and tested: with depth d a frame is dropped if and only if some frame, in an unbounded queue, finishes after the
+  (d + 1)-th arrival behind it (`tests/test_profile.py`, 1000 random queues, both outcomes seen). Lone slow frames may take two
+  periods; 1.6 periods twice in a row may not
+- The budget was registered before the runs and stays; so does "only 500 features meets it". `validate.py` now stores the
+  model's drops and the frames over two periods of each configuration (`sw_*_drop`, `sw_*_over2`), as values. Not rerun in
+  full: the machine was at load 40 to 56 and this chapter's times are waiting for an idle machine anyway
+- Smoke (5 min, load 12 to 26): PASS on every check; the new counts are there for all six timed configurations. The full run waits for
+  an idle machine, with the rest of this chapter's times
+
+## 2026-12-23 D3 fails on an idle machine: one replay is one draw (diagnosis; registered before the paired test)
+
+- Full run at load 2: 25.7 % dropped, ATE 8.13 m with sequence numbers against 29.7 m without, ratio 3.7: D3 FAIL. It passed on 2026-12-22 with 0.79 m.
+- `diag_spread.py`, the same queue in virtual time with the processing time scaled by 0.70 to 1.30: nothing dropped gives 0.85 m (the stored value). With
+  drops, 16 runs give 0.97 to 19.4 m, median 9.5 m, 11 of them above 6 m. All runs with one loss are below 2 m; the bad ones lose tracking two
+  or three times in a row in the turn at frames 202 to 217. So D3's pass of 2026-12-22 was one favourable draw, and "D3 passes" said nothing general.
+- Suspected cause: after a loss or a relocalisation `KeyframeSLAM.step` sets the velocity to zero, so the next frame is predicted as if the car stood still.
+- Test, paired: the 16 recorded drop patterns replayed exactly, velocity reset (now) against kept (`Settings.keep_velocity`), on frames 0 to 599 and on two stretches
+  not looked at, from 600 and from 1200. Rule, fixed now: "kept" becomes the default if on 0 to 599 its median ATE is below 2 m and at least 12 of 16 patterns
+  improve, and on the other two stretches together no more patterns get worse by over 0.5 m than get better by over 0.5 m. Without drops the two must agree wherever no frame is
+  lost. Otherwise the default stays and the cause remains open.
+- D3's criterion is not changed.
+
+Result (2026-12-23, `data/velocity.json`; the smoke run repeated the recorded 0.97 m exactly and the two versions agree without drops).
+
+| frames | median ATE, reset | median ATE, kept | improved | better by > 0.5 m | worse by > 0.5 m |
+|---|---:|---:|---:|---:|---:|
+| 0 to 599 | 9.53 m | 2.86 m | 11 of 16 | 11 | 1 |
+| 600 to 1199 | 1.36 m | 1.25 m | 11 of 16 | 4 | 0 |
+| 1200 to 1799 | 2.19 m | 1.73 m | 12 of 16 | 5 | 0 |
+
+- The rule is not met (median 2.86 m, not below 2 m; 11 improve, not 12), so the default stays. The unseen stretches meet their part.
+- The frames lost in the turn are the same with both: the reset makes a loss cost more and does not cause it. Why the first frame after a gap is lost in the turn is open.
+- D3 stays FAIL and open. The rest of the full run: idle machine, 22 min, mean 74.3 ms per frame; at speed 1 one frame is dropped (33 on the loaded run).
 
 ### Chapter 18 (imu)
 
@@ -2771,6 +3195,26 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
 - "Two-sample example" and its halving sequence 1.0e-7, 2.5e-8, 6.2e-9 m/s were left from the forward hold. The example
   has three samples. Rerun with `slamkit.preint` (bias change 0.01, 0.005, 0.0025 rad/s): 3.00e-7, 7.50e-8, 1.87e-8 m/s.
 - "Tilt uncertainty costs g sigma_phi in velocity" lacked the time: it is per second.
+
+## 2026-12-22 a covariance for the ground-truth residual (review item 7; post hoc values, no check or threshold changed)
+
+- Confirmed: the text ended at "the back end has to decide" with a median NEES above 1000 at 0.5 s. RMS r_v / T per axis is
+  flat from 0.1 to 0.5 s, so the error is constant within an interval, and the c that scales Sigma to a mean NEES of 9
+  doubles over that range.
+- Added `preint.persistent_cov` (bias Jacobians carry a constant error; test against a hand value and against 4000 draws
+  integrated anew) and values `pc_*`. Order of the work: two inputs first; every 3 x 3 block passed and the joint NEES
+  was above 100; the reference's common velocity error was then found in r_p - T r_v / 2 and added. Sizes come from the
+  first half of the flight at 0.5 s, scores from the second half at all T. Both halves had been seen: not a test.
+- Prediction for the full run (from the pilot script): needed c about 73 at 0.1 s to 147 at 0.5 s, joint mean NEES of the
+  two-input covariance 398 to 137, of the three-input one 5.4 to 6.4; every existing value except timings unchanged.
+- Full run (2026-12-23): needed c 73 at 0.1 s to 147 at 0.5 s; two inputs 399 to 137, three 5.4 to 6.4 against 9; the single c fitted at 0.5 s
+  gives 2.6 to 5.3. As predicted. No verdict changed. The smoke (10 intervals, sizes from 5) gave 16 to 18 for the three inputs: five
+  intervals of one second each are too few to set three sizes. Timings were measured at a load above 100 and are slower (t_re_ms 79.6 to 104.4,
+  t_corr_us 183 to 218, ratio 436 to 479). `exercise.py --reference`: all agree.
+
+## 2026-12-23 full run on an idle machine
+
+Correction 33 us, re-integration 15.2 ms, ratio 455 (218 us, 104 ms and 479 on the loaded machine). Only these three values changed.
 
 ### Chapter 20 (visual-inertial)
 
@@ -3134,6 +3578,15 @@ calib.py changed only in its module docstring):
   R' = Exp(e) R Exp(-delta) and a = 0, the predicted specific force is Exp(delta) R^T Exp(-e)(-g), equal to R^T(-g) when
   Exp(e) = R Exp(delta) R^T. SE(3) alignment hides that tilt. The text now names both.
 
+## 2026-12-23 stamps between IMU samples: a library bug this chapter should have caught (`stamps.py`, diagnostic, no check changed)
+
+- `vio.imu_between` integrated only the samples between two stamps; off the 5 ms grid each 100 ms interval lost 5 ms. Found through the exam's practice
+  draws (chapter 36's ledger), fixed in `slamkit/vio.py`. This chapter injects 5, 10, 20, 40 and -10 ms, all on the grid, so its checks could not see it and
+  its numbers do not change (bit-identical on 250 frames of V2_01).
+- `calib.gyro_delta`, written for this chapter, already handled partial intervals; the window did not use it. Two implementations of one idea, one tested.
+- Smoke: first run failed its known answer (equal on the grid) because the copy of the old code used 0.005 s where the library used the median
+  spacing; the copy was corrected, the criterion kept.
+
 ### Chapter 22 (continuous-time)
 
 # Chapter 22 ledger
@@ -3269,9 +3722,36 @@ calib.py changed only in its module docstring):
   Fitted on one half and scored on the other: 0.142 -> 0.103 and 0.108 -> 0.081. The 0.54 deg tilt was already in the L7
   budget (a_tilt_term). What is left is a slow drift, mainly on x and z; still no cause.
 
+## 2026-12-23 the L7 remainder: half of it is a constant tilt (review item 3; values added, no check or threshold changed)
+
+- "No cause found yet" was wrong in the text. The fit of the 2026-12-22 entry is now in `validate.py` as the values `rem_*`: spline with
+  0.05 s knots on every second ground-truth pose, residual below 5 Hz, r = b + R_WB^T delta, constant part removed from every RMS.
+- Smoke (40 s): 0.139 to 0.093 m/s^2, tilt 0.64 deg, but fitted on one half and scored on the other the gain is small (0.104 to 0.101
+  and 0.099 to 0.091): 20 s of this flight do not turn enough to separate b from delta. The transfer has to be read on the full flight.
+- Prediction for the full run, from the review's numbers: 0.121 to 0.088 m/s^2, tilt 0.54 deg, 0.142 to 0.103 and 0.108 to 0.081;
+  every existing value unchanged. If the transfer fails there too, the text has to withdraw "constant".
+- Full run: 0.116 to 0.079 m/s^2, tilt 0.54 deg, 53 % of the variance; first half to second 0.097 to 0.074, second to first 0.129 to
+  0.088. The transfer holds. The sizes are a few per cent below the review's, which had other knots at the ends. No existing value changed.
+- After that run the value for the band below 1 Hz (0.119, above the 0.116 it is a part of) was found to come from `sosfiltfilt` at the
+  two ends of the record: 3 s away from them it is 0.111 of 0.113 m/s^2. It is now a share of the variance, `rem_slow_pct`, without those
+  ends, and the full run was repeated.
+
 ### Chapter 23 (wheels-legs-gnss)
 
 # Chapter 23 ledger
+
+## 2026-12-23 fixes with correlated errors (review item 5): confirmed, taught, check F3 added
+
+- Confirmed with new code: one axis, 1 m fixes correlated over 30 s, 3D RMS 1.31 m against 0.31 m with white fixes, the same
+  reported variance, true over reported 18. The review had 1.33 m from 20 runs. The closed form (eq-coloured-smooth) gives 1.29 m.
+- New: `fusion.coloured_smoother` (closed form), `fusion.rw_smooth` (banded batch solve), a test of both against exact variances with
+  the full fix covariance, no random draws. F3's criteria were written after the pilot had shown these numbers.
+- Seen in the pilot and not expected: twice the cost over its degrees of freedom is 0.38 in the overconfident case, so the usual
+  cost test points the wrong way. The correlation of neighbouring fix residuals, 0.86, shows the fault.
+- Prediction for the smoke and full runs (F3 does not depend on the KITTI frames, so both give the same): white 0.31 m, correlated 1.31 m,
+  matched sigma 7.7 m 0.85 m with a variance ratio near 1. Every existing value unchanged except timings.
+- Smoke and full run: F3 PASS, RMS 0.308, 1.295 and 0.852 m against 0.308, 1.293 and 0.849 m predicted; true over reported variance 1.00, 17.67 and
+  0.99; twice the cost over its degrees of freedom 1.00, 0.37 and 0.02. No other verdict changed (the smoke fails M1, PM1 and O1 as before).
 
 ## 2026-12-17 M1 GTSAM marginals against the closed form: smoke FAIL, full-run FAIL, open
 
@@ -3582,6 +4062,27 @@ C9r open. Nothing was adjusted after the result.
 - "The two systems that made 2D LiDAR SLAM practical" had no source; removed.
 - `references.bib` points thrun2003occupancy at a path that no longer exists; the file is now `kb/papers/THRUN-2003`.
 
+## 2026-12-22 C6r: why the NEES is 18.8 in frames 2300 to 3499 and 1.97 elsewhere (cause found; C6r's pass unchanged)
+
+- Test: `c6r_cause.py`. C6r's own 200 steps, computed again (reproduces 3.12 pooled, 18.84 and 1.97 by stretch), plus
+  the heading change from camera 0 (KLT tracks, essential matrix), which shares no measurement with the scans.
+- Cause: the ground truth interpolates through corners. At frame 1956 it is off by 1.19 deg in one step according to the
+  matcher, 1.21 according to 3D ICP and 1.13 according to the camera; at 2969 by 0.80, 0.79 and 0.74 deg. Both
+  lie in runs where the ground truth repeats its heading step to 0.01 deg (1954 to 1968 and 2965 to 2978). Seven such runs, 76 steps,
+  lie in frames 1700 to 4540; 5 of the 200 steps fall in them. RMS matcher minus ground truth: 651 mdeg on those 5, 24 to 27
+  mdeg on the other 195.
+- Why it looks like two regimes: 1956 is in the half that measures the floor (heading floor 123 mdeg, which hides
+  everything), 2969 in the half that measures the NEES. Inside 2300 to 3499 only 2969 is left, and gives a NEES of 643 by itself.
+- C6r's pass is an accident of the interleave. With the halves exchanged the mean NEES is 7.60, outside [1.5, 6]. Without
+  the interpolated steps it is 5.59 or 3.67 by half, and the two stretches agree (6.4 and 5.0; 4.1 and 3.4). These are
+  diagnostics: C6r, its bound and its recorded result are unchanged, and no step was dropped from it.
+- Earlier explanation corrected: the 25-a entry above put the difference on "the frames outside the short stretch, where the
+  ground truth and 3D ICP disagree in heading by up to 1.2 deg". True, but the culprit is the ground truth, not ICP.
+- Consequence outside this chapter: any per-step comparison with KITTI 00's ground truth in a turn can meet these runs.
+- Not rerun: the full `validate.py` (43 min on 24 workers, over the budget of this task). The `cr_` values in `results.json` were
+  written by the script; `validate.py` now reads them back, and nothing else in it changed.
+- Open: a replacement is proposed in `docs/plan/proposals/25-C6s.md`, not run.
+
 ### Chapter 26 (lidar-3d)
 
 # Chapter 26 ledger
@@ -3720,6 +4221,30 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
 - KISS-ICP's kernel was called "the same". Its eq. 13 has the scale unsquared (metres plus square metres). Stated.
 - The 0.205 degree correction "without a stated reason": IMLS-SLAM (p. 5) gives the reason (wrong intrinsic calibration).
 - LOAM "ten years earlier" than KISS-ICP's de-skew: removed, and the real difference (current motion against last) stated.
+
+## 2026-12-22 What the iteration cap costs, and M4 on frames that development had not seen (values added, no check changed)
+
+- Review finding: 34.3 % of the frames stop at the cap of 50 and nothing measured the cost; M4 rests on the sequence the code was
+  developed on. New `cap_cause.py`, a diagnostic: caps 10, 50 and 200 over the whole sequence, and every fifth capped frame
+  continued from the same start to 200.
+- Predictions before the full run: the cap-50 row repeats M4's own numbers (0.516 %, 0.178, 34.3 %); capped frames are in limit
+  cycles, so they never stop, and their shift between iteration 50 and 200 is under 1 mm in the median; cap 200 changes the
+  translational error by less than 0.01 points. On frames 1200 to 4540 both ratios to KISS-ICP are between 0.7 and 1.3.
+- Two smoke runs were started and stopped before the one that counts: 60 frames are shorter than KITTI's shortest segment, and
+  continuing every capped frame one iteration at a time cost more than an hour for 1200 frames.
+- Outcome (full run, 4541 frames). Known answer reproduced: 0.5165 %, 0.1776, 34.3 % at the cap. Of 311 capped frames continued to 200
+  iterations none stopped; pose at 200 against pose at 50: median 0.00 mm, 95th percentile 0.83 mm and 2.6 mdeg, largest 2.7 mm;
+  the poses of the cycle are 0.59 mm apart in the median. Cap 10 / 50 / 200: 0.510 / 0.516 / 0.516 %, 0.1825 / 0.1776 / 0.1855 deg per
+  100 m, ATE 3.20 / 3.14 / 3.27 m. The cap costs no accuracy that this sequence can show. The predictions held.
+- The smoke run raised a doubt: 27.4 % of frames reached 200 in one chain and 33.0 % reached 50 in the other, yet no continued frame
+  stopped. Test on frames 0 to 299: all 101 frames capped at 50 were still running at 200 from their own start, and in the chain with
+  cap 200 every frame that reached 50 reached 200 (82). The two chains put different frames in a cycle (they agree on 64 % of
+  frames), because their maps differ by fractions of a millimetre. No error in the counting.
+- Frames 1200 to 4540: course 0.501 % and 0.184, KISS-ICP 0.503 % and 0.194, ratios 1.00 and 0.95. Over 11 stretches of 320 m the
+  translational ratio runs from 0.75 to 1.53 (standard deviation of its logarithm 0.17; rotation 0.13).
+- Data for a held-out run: Velodyne scans of the odometry benchmark are on disk for 00 only. The one other KITTI drive with scans,
+  raw 2011_09_26_drive_0009, is 321 m long, lacks four scans and is not motion-compensated, so it cannot decide M4. Proposal
+  `docs/plan/proposals/26-M4r.md` (sequences 05, 06, 07 and 01) needs a download.
 
 ### Chapter 27 (radar-events)
 
@@ -3886,6 +4411,54 @@ One entry per failed check. Status stays open until the course owner closes it.
   bound. H1's pass stands as recorded; the text now says what it does not show. A replacement would bound the agreement on
   hit voxels and on crossed voxels separately. Why a third of the held-out hits read free is not tested (candidates:
   grazing beams clearing the road, one beam per hit voxel, moving objects, pose error).
+
+## 2026-12-22 H1 cannot see the obstacles (review finding; values added, no check or threshold changed)
+
+- Defect confirmed. H1 passes at 93.24 % and a map that calls every known voxel free scores 93.63 %. Per class: 95.17 % of
+  the crossed voxels read free and 64.91 % of the hit voxels read occupied (`h1_cause.py`, whose first row had to give the
+  93.24 % of the lab and the per-class values of the review, and did).
+- Ground-truth floor. The maps are ranked against a reference that disagrees with itself where the street is driven twice.
+  `validate.py` now places the scans of the second pass twice, with their ground-truth poses and registered onto the first pass, and
+  scores one map against the other; control: registered onto their own pass.
+- Predictions for the floor before any run: registration moves the second pass by 0.5 to 1.2 m, the control by under 0.1 m;
+  floor IoU at 0.2 m below 0.35 and Chamfer distance 0.2 to 0.5 m; the LiDAR odometry's score on the same scans is not
+  distinguishable from the floor, dead reckoning's at 0.001° is worse than it.
+- Outcome of the floor (29 scans of the second pass, full run). Registration onto the first pass moves the scans by 0.75 m in the median
+  (1.10 m at most), the control by 0.03 m (0.07 m). Floor against control: IoU 0.224 / 0.405 / 0.586 against 0.734 / 0.865 / 0.925
+  at 0.2 / 0.4 / 0.8 m; Chamfer distance about 0.20 m against 0.03 m. Dead reckoning at 0.0573 deg per frame: 0.207 and
+  0.665 m at 0.4 m; LiDAR odometry: 0.047 and 1.403 m; dead reckoning at 0.0057 deg: 0.519 and 0.132 m, better than the floor.
+- One prediction was wrong: the LiDAR odometry is far worse than the floor, not level with it (its map is off in height, as the
+  tilt test above already showed). The order of the two real trajectories stands; differences below the floor cannot be ranked.
+- Causes of the misread hit voxels (`h1_cause.py`, one input changed at a time; hit / crossed in %):
+  base 64.91 / 95.17; moving objects removed 64.92 / 95.16; no clamp 63.81 / 95.60; beams raised 0.205 deg 67.56 / 95.29; ground beams
+  stop clearing 1.5 voxels above their end 76.66 / 92.84; voxel 0.1 m 42.71 / 98.24, 0.4 m 83.40 / 89.09; only the four nearest scans
+  77.02 / 96.35, those registered by ICP 81.00 / 96.64, and with short ground beams 87.82 / 96.01; in-sample 77.72 / 95.86.
+  So: grazing ground beams first, disagreement between scans far apart second, not movers, not the clamp. About 12 % stay
+  misread with both treated, half of them on vegetation; why was not tested.
+- All other checks and values are as before (full run: M1 and T0 fail, the rest pass; only `runtime_s` changed among the old values).
+  The pool is 6 processes instead of 8. Replacement for H1: `docs/plan/proposals/28-H1r.md`, waiting for review.
+
+## 2026-12-23 H1r registered before any run on its frames
+
+- H1r as in `docs/plan/proposals/28-H1r.md`, approved in review; full text in `validate.py`, code in `h1r.py`. Frames 0 to
+  1119, 1180 to 2299 and 3420 to 4539 of KITTI 00; bootstrap seed 28, 10,000 resamples, blocks of 3 held-out scans. Pass: lower ends
+  of the 95 % intervals above 50 % (obstacle hits), above 50 % (crossed) and above 0 (unmoved minus moved 0.2 m).
+- Expected: 70 to 78 %, 95 % and about 13 points.
+- Smoke: the same code on frames 2300 to 3419 must give 65.5 % (all hits), 72.5 % (obstacle hits), 95.0 % (crossed), 59.9 and 94.5 %
+  moved, a difference of 13.2 points, and H1's counts of 1,006,586 hit and 14,783,041 crossed voxels.
+- H1 stays as measured. The outcome of H1r is kept whatever it is.
+- Smoke: PASS, all eight known answers reproduced to the printed digit. M1 and T0 fail as before.
+- Full run, once: H1r PASS. Obstacle hits 75.8 % [74.2, 77.2], crossed 95.4 % [95.1, 95.6], unmoved minus moved 12.8 points [11.7, 14.1];
+  132 scans, 45 blocks; standard errors 0.76, 0.12 and 0.62. By stretch: 75.8 / 73.4 / 78.1 %, 95.6 / 95.4 / 95.2 %, 13.0 / 12.7 / 12.9 points.
+  All three inside the expected ranges. Ground hits, not tested: 50.8 % [48.7, 52.9], and 50.3 % moved, as a flat road should.
+- The standard errors came out about half of the proposal's (1.4 and 0.9): the scans of these stretches
+  vary less than the lab's. The lab's stretch has a street driven twice and these have none; whether that is the reason was not tested.
+- All eleven earlier checks give the same outcome and detail; among the old values only `runtime_s` changed.
+
+## 2026-12-23 H1 retired, replaced by H1r
+
+Decided in review under the owner's delegation of 2026-12-21. H1 passes as measured, and so does a map without obstacles, so its pass says
+nothing about the map. H1r was registered, run once on unused frames and passes. The owner can reverse this in `decisions.json`.
 
 ### Chapter 29 (dynamic-lifelong)
 
@@ -4097,6 +4670,61 @@ One entry per failed check. Status stays open until the course owner closes it.
 - The Sturm et al. paper does not describe the fr3 walking sequences. Bescos et al. p. 5 does, and says the people also
   sit down, which bears on P1's label. Citation and text corrected. DynaSLAM's 0.4 m was tuned on the same dataset. Stated.
 
+## 2026-12-22 The odometry cannot measure rejection of movers (text; no code, check or result changed)
+
+- Confirmed from `results.json`: ATE on walking_xyz 13.9 cm without rejection, 17.8 with motion consistency, 25.4 with every person
+  masked (seed runs), start-frame ranges 17.9, 88.0 and 13.4 cm. DynaSLAM with masks alone reports 1.5 cm. The residual
+  error with the people removed is larger than any effect the comparison could show.
+- Text: the callout, @tbl-dyn-ate's reading and the closing section now say that the instrument is at fault and that more
+  starts would not help. R1, M1, R2 and M2 stay as measured and marked void; A1b, R1b and M1b stay open.
+- Proposal for a score without drift, on data on disk: `docs/plan/proposals/29-R3.md`, not run.
+
+## 2026-12-23 R3 registered before arm B was run
+
+- R3 as in `docs/plan/proposals/29-R3.md`, approved in review; full text in `validate.py`, code in `r3.py`. Every pair (k, k + 5)
+  of the four sequences; RANSAC seed 0, random arm seed k, bootstrap seed 29, 10,000 resamples, blocks of 60 frames. Pass:
+  95 % interval of B - N below 0 on walking_static and its upper end below 1 mm on sitting_static.
+- The review's condition: the detectable effect is computed from the measured spread of B - N; above 4.6 mm on
+  walking_static the outcome is "undecided", whatever the interval.
+- Expected: walking_static between 0 and -4.6 mm; walking_xyz no effect; walking_halfsphere no prediction.
+- Smoke: arms A and N must repeat 671 / 709 / 759 / 930 pairs, 6.3 / 12.3 / 32.9 / 31.0 mm and N - A of +0.21 / -0.33 / +1.06 / +1.54 mm.
+  Arm B is a second random draw there, so no result with the masks is seen before the full run, and the rule must not pass.
+- The pool of the odometry runs is 6 processes instead of 14; it changes no number.
+- Smoke: arms A and N reproduced all twelve stored numbers. With a second random draw as arm B the rule did not pass, and B - N was
+  within 1.4 mm of zero with every interval across it. The other checks gave their known smoke outcomes.
+- Full run, once: R3 FAIL, on both parts. B - N with 95 % interval, detectable effect, pairs:
+  sitting_static +2.55 mm [+1.77, +3.29], 1.1 mm, 671 (needed an upper end below 1 mm);
+  walking_static -1.67 mm [-4.27, +0.65], 3.5 mm, 709 (needed an upper end below 0);
+  walking_xyz -4.00 mm [-6.25, -1.83], 3.1 mm, 759; walking_halfsphere +4.07 mm [-8.86, +24.34], 24.5 mm, 928 (both reported only).
+- The review's condition: the detectable effect on walking_static, 3.5 mm from the measured spread of B - N, is below 4.6 mm, so
+  the outcome is "fail" and not "undecided". The proposal had assumed 1.3 mm from the spread of N - A; the true standard error is 2.6
+  times larger (1.26 against 0.48 mm). An effect of 1 to 3 mm is therefore not excluded, and the text says so.
+- Wrong predictions: the control was expected to pass, and walking_xyz to show no effect.
+- The proposal's reading of a failed control, "masks remove needed background", does not fit: the masks remove people who sit still and so
+  belong to the static scene. Why their points matter more than random ones (near, accurate depth?) was not tested.
+- All 23 earlier checks give the same outcome and detail; only the two timing values changed. R3 stays open.
+
+## 2026-12-22 does the newest-descriptor rule change this chapter's odometry? (`diag_descriptor.py`)
+
+- Question from the fix list: `dynamic.rgbd_vo` gives a tracked map point its newest descriptor, as chapter 10 does. Kept or
+  changed? Decision rule, written before the run: change it only if the medians over three starts differ by more than the
+  spread between starts, in one direction, on most of the four sequences
+- Smoke (150 frames) ran end to end. Full run: the known answer holds, "newest" from frame 0 gives `results.json`'s static ATE
+  on all four sequences (1.8, 6.6, 13.9, 32.5 cm)
+
+| sequence | newest, starts 0, 1, 2 (cm) | first, starts 0, 1, 2 (cm) | medians |
+|---|---|---|---|
+| sitting_static | 1.8, 1.9, 1.9 | 1.3, 1.3, 1.6 | 1.9 / 1.3 |
+| walking_static | 6.6, 2.2, 2.4 | 2.3, 1.9, 2.4 | 2.4 / 2.3 |
+| walking_xyz | 13.9, 31.0, 31.8 | 16.3, 22.2, 45.9 | 31.0 / 22.2 |
+| walking_halfsphere | 32.5, 22.4, 34.7 | 25.3, 24.7, 27.8 | 32.5 / 25.3 |
+
+- Reading: all four medians are lower with the first descriptor (one chance in eight if there were no effect), and only one
+  gap exceeds the spread. The condition is not met and the chapter is not changed. The first descriptor also makes 10 to 25 %
+  more keyframes. Seen on the way: the static ATE of one sequence moves by a factor of 2 to 3 with the starting
+  frame, more than the text's single run suggests
+- Not tested: ORB-SLAM's representative descriptor in this odometry
+
 ### Chapter 30 (semantic-maps)
 
 # Chapter 30 ledger
@@ -4114,6 +4742,24 @@ Every check of the lab passed on its first full run, so no failed check has an e
 - The Handbook says a piano is "more than 90 objects" to play, not ninety. Corrected.
 - Added: SemanticKITTI was labelled on scans placed by a LiDAR SLAM system, because KITTI's own poses are inconsistent at
   revisits (Behley et al. pp. 3 and 4). This lab fuses with KITTI's poses.
+
+## 2026-12-22 The map scored voxel by voxel (review finding 1 and 2; values added, no check or threshold changed)
+
+- Defect confirmed on the exercise's 200 frames with the library's functions: fused accuracy 98.2 % per point and 94.8 % per
+  voxel; 72.7 % of the voxels labelled car are cars (94.5 % of the points); where the summed log-probabilities state 99 to
+  99.9 %, 90.4 % of voxels are right, and 65.8 % of those with five or more observations.
+- Change: `validate.py` adds the same scores per voxel, one vote each, and the calibration of the fused confidence per point
+  and per voxel, for the sum of log-probabilities and for their mean. The true label of a voxel is the majority of its
+  scored points (the oracle of F2).
+- Predictions before the full run (1000 frames): per-voxel accuracy 94 to 96 %; car precision per voxel 65 to 80 % against
+  over 90 % per point; the sum overconfident in every bin above 0.9; the mean within 1 point of its stated confidence
+  above 0.99. Every existing check and value unchanged.
+- Outcome (1000 frames, 22 min on one core of a busy machine): 95.5 % per voxel (98.0 % per point; all background scores 91.8 %);
+  car precision 69.1 % per voxel, 84.8 % with five or more observations, 93.8 % per point. Where the sum states 99 to 99.9 %,
+  90.7 % are right (64.3 % with five or more observations); the mean, 99.4 %. Expected calibration error 3.3 points for the sum,
+  1.3 for the mean. The predictions held. The nine checks pass as before and no earlier value of `results.json` changed.
+- Removed from the draft before the commit: the sentence that most object nodes which are not cars come from such voxels. It
+  was not measured.
 
 ### Chapter 31 (learned-slam)
 
@@ -4511,6 +5157,25 @@ warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3,
   cause. Aligning over the whole run gives 137.1, yaw only 139.3, and the speed error, which needs no alignment, has a
   1-dof NEES of 40 (error RMS 34 mm/s, speeds above 0.1 m/s).
 
+## 2026-12-23 E2's cause corrected: the accelerometer's white noise, not mainly the bias walks
+
+- Diagnosis: `docs/plan/2026-12-22-msckf-diagnosis.md`, scripts in `docs/plan/msckf_diag/`. The entry of 2026-12-18 compared
+  white IMU noise x2 with bias walks x10 and concluded that the bias model moves the covariance most. The factors differ, so the
+  ranking was not supported, and 600 frames hid that the estimate moves too.
+- Repeated from the raw images with this chapter's `job_euroc` by someone other than the diagnosis's author (sheet, accelerometer white
+  noise x10, bias walks x10): ATE V2_01 174.0, 46.4, 55.8 mm; V2_02 79.5, 54.6, 57.4 mm. Velocity NEES falls from above 100 to 4 or 5 and
+  to about 14 (another sample grid and alignment than E2's, so the values are not E2's).
+- Ruled out by the diagnosis: the filter's equations (32 simulated flights inside the band), the pixels, the V2 stereo calibration, the time
+  offset, gate, window length and start.
+- V1_03_difficult was opened once for it, with three predictions registered first; all held (NEES 85 to 6.5, ATE 76 to 68 mm). It is
+  no longer an unseen flight for questions about IMU noise.
+- Lab: a post hoc run with only the accelerometer density x10 (`ea_*`), and the ATE of both post hoc runs. E2 keeps its criterion and its
+  FAIL; no default of `slamkit` changed. Prediction: `ea_ate_mm` 46.4, `e10_ate_mm` 55.8, every existing value unchanged.
+- Open: the physical source; NEES still 1.3 to 2 times too high on V2_02, MH_03 and V1_03; a first update from chapter 20's loose start
+  that is overconfident even in simulation.
+- Smoke, then full run (2026-12-23): `ea_ate_mm` 46.4 and `e10_ate_mm` 55.8 as predicted; `ea_mean` 2.89, inside E2's band [2.08, 4.08] (I had
+  written "above its band" before the run; corrected). E2 with the sheet's noise 139.27, FAIL as before. Nothing else changed but timings.
+
 ### Chapter 33 (certificates)
 
 ## Chapter 33: initialisation, global optimality and certificates
@@ -4632,6 +5297,58 @@ warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3,
 - 16 degrees: the text said nothing in the cost flags the wrong minimum. It is 548.3 and the correct answers span 336
   to 494, so it lies just above the range. Reworded.
 - H1b tests the small-noise limit; the text presented it beside the large-sample limit as if they were one. Named.
+
+## 2026-12-22 The 3D Langevin sampler corrected; the cube is rerun (written before the run)
+
+- Defect: `certify.langevin` drew the 3D angle without the volume factor 1 - cos(theta), so its noise was sqrt(3) smaller
+  than kappa claims (entry above). Its test compared 3D samples with the 2D second moment and so agreed with the error.
+  Now the unit quaternion is drawn from the exact Bingham density by rejection; tests compare it with the quadrature of
+  the density at kappa 0.3, 5, 100 and 1e5.
+- Level definition: a level is an RMS angle sigma. Under the exact density E theta^2 = 3 / (2 kappa), so
+  kappa = 3 / (2 sigma^2). The angles drawn keep their RMS; the rotation weights are three times larger than before,
+  relative to tau = 75.
+- K1 (retired), K1b, K1r and K2 keep their bands. K1r's reference and held-out sets are both redrawn, so it still
+  compares like with like. SE-Sync's curve (its eq. 58 is the recipe) used rotation weights a third of the correct ones
+  for the same RMS angle; the comparison K1 made is one more step away from the paper than before.
+- New check K0 with its band in `validate.py`.
+- Predictions: the RMS column equals the level within 2 %; K0 passes near 1.00; K2 and K1r pass; all of the toy,
+  benchmark and intel results are unchanged to the last printed digit (2D noise, or no noise drawn). The direction in
+  which tightness moves is not predicted: rotations and translations are now traded at another rate.
+
+### First smoke with the new weights: crash in `min_eigenvalue` (no result; found and fixed 2026-12-23)
+
+- ARPACK error -9999 on one of 20 cubes at 20 degrees (seed 20010, the rank-4 certificate, lambda_min -3.39, shift -10).
+  K0 was not reached, so no prediction has been tested yet.
+- Tests on the saved matrix: finite, symmetric; dense LAPACK fine, inertia counts agree with it; solve residual 2e-13. The
+  default call failed 3 of 3 times (with two different error codes), 8 of 8 other start vectors, 4 of 5 other Krylov sizes, 3 of
+  3 shifts further down. So it is the formulation: the pencil's mass matrix B is singular (0 on translations).
+- Same error as the toy's in the first smoke run of the chapter, where capping ncv at dn was recorded as the cause. That was
+  the trigger for that size. Fix: ARPACK on the rotation block of (S_g - sigma B)^-1, no mass matrix.
+- `tests/test_certify.py::test_min_eigenvalue_with_a_far_shift` fails on the old code, passes on the new. No threshold moved.
+  C3 (LAPACK against `min_eigenvalue`) keeps its bound and is evaluated again by the rerun.
+
+### Smoke run with the fixed eigensolver (2026-12-23), and a surprise in K1
+
+- PASS on everything but H1 (open since 2026-12-17). Predictions: RMS 8.1 and 20.3 degrees against 8 and 20 (within 2 %);
+  K0 1.023 +- 0.008 at 8 degrees, inside its band but three standard errors above 1, to be compared with 4 degrees in the
+  full run; K1r and K2 pass; toy, benchmarks and intel unchanged to rounding.
+- Not predicted: the mean rounded gap at 20 degrees falls from 1.4e-1 to 1.1e-2, and K1, retired as failed, passes on its old
+  bands (SE-Sync's curve reads 9.8e-3). The drawn RMS is the same as before; only the rotation weights changed, by 3.
+- This is not a replication. SE-Sync states kappa = 16.67 for an expected RMS of 10 degrees (pdf p. 20), which is
+  1 / (2 sigma^2) = 16.4 up to its eq. 63: the setting this chapter had before, which gave 1.4e-1. The setting that now matches is
+  not the one the paper describes. K1 stays retired and is reported as "passes now".
+- What it does change: the entry of 2026-12-17 names the number of loop closures as what mostly sets the gap. The weight ratio
+  moves it by a factor of 12 as well, so there are at least two inputs that can put this cube on SE-Sync's curve, and the
+  comparison identifies neither.
+
+### Full run with the corrected sampler (2026-12-23, 24 min)
+
+- K0 0.990 at 4 degrees, spread 0.047 (expected scatter of one realisation: sqrt(2 / 1040) = 0.044), so 1 within one standard
+  error. The 1.023 at 8 degrees is 1.6 standard errors by the expected scatter.
+- FAIL: G1 (finding) and H1 (open), as before. K1 passes and stays retired. K1r smallest p 0.26; K2 80 of 80, largest rank 6.
+- Tight in 10 of 10 up to 12 degrees, 8 at 14, 6 at 16, 0 at 18 and 20. The old weights lost tightness from 8 degrees on.
+- The wrong minimum shown in the text is now at 18 degrees, 2 % above the best, inside the range of correct costs. Text corrected.
+- Toy, benchmarks and intel unchanged to rounding, as predicted. No warnings.
 
 ### Chapter 34 (failure-atlas)
 
@@ -4890,6 +5607,40 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
 - P2 was described as proposed for withdrawal; it was withdrawn on 2026-12-21. The printed output of the hand example was
   stale (before the 2026-12-20 fixes) and was replaced by a rerun of the same snippet.
 
+## 2026-12-22 the loop gate's statistic fixed in `slamkit/faults.py` (code bug); P5, A1 and B1 rerun
+
+- Bug: `loop_stage` returned the loop factor's residual after the solve, whitened by the loop's covariance alone, with
+  "dof 6", and `loop_test` compared it with the 6-dof bound. P5's own sentence needs a statistic with 6 dof.
+- Test, written first: `tests/test_faults.py::test_loop_chi2_has_six_degrees_of_freedom_...`, one true loop per run,
+  odometry noise drawn from the stated model. Before: mean 2.31 over 300 runs (6 expected, standard error 0.20), FAIL.
+  After: within 4 standard errors of 6, and equal within 5 % to the cost of the solved graph (known answer for one loop).
+- Fix: `chi2` is e^T (S_odo + S_loop)^-1 e before the solve, S_odo from `lie.propagate_cov` (chapter 03). The old value
+  stays as `chi2_post`, reported beside it. No threshold, magnitude or criterion changed.
+- Predictions, before the rerun: chi2 is at least chi2_post, so false loops are caught on at least 3, 5 and 6 of 6, and
+  more than 20 % of the 20 true loops exceed the bound: P5 stays FAIL and moves away from passing. A1's false-loop row may
+  reach 5 of 6 at 0.1 m, which lowers its m* and the held-out magnitudes. B1 falls or stays (44 %): more correct loops in
+  drifting runs, and now perhaps in clean ones, are named false loops. Everything that reads no loop is unchanged.
+- Outcome (full run, 57 min at load 50 to 130; smoke before it passed H1, H2, R1, R2). Held: false loops caught 5, 6 and
+  6 of 6 (3, 5, 6 before); P5 FAIL; m* of the false loop 0.1 m (0.3 before) and with it the held-out false loops and the
+  mystery run's (0.109 m, 0.327 before); B1 FAIL, 42 % (44 before): one of the harder 0.1 m loops is missed and one clean run is
+  now called a false loop; every check that reads no loop has the same numbers. No check changed its verdict
+- Missed: I expected more than 20 % of the true loops above the bound. It is 20.0 % (4 of 20) with either statistic; the
+  median rose from 3.30 to 3.82. The four are drifted far past either bound, so P5's failure is the noise model, as the
+  earlier entry said, and not the statistic. The text says so
+- The times (`ms_*`, `myst_ms_*`) were measured under that load and are cached with the runs: 632 ms per keyframe against 72 ms
+  on the quiet machine of 20 December. No check reads them. Remeasure on an idle machine
+- Same defect elsewhere: `slamkit/exam.py` stores each run's loop chi2 from `loop_stage`, so chapter 36's stored files hold the old
+  statistic. Not touched here (chapter 36 belongs to no group)
+- Proposal for the noise model, not run: `docs/plan/proposals/34-P5r.md`
+
+## 2026-12-23 full run after the IMU interval fix (`vio.imu_between`, chapter 21's ledger)
+
+- The training ladder injects 5, 10 and 20 ms, on the 5 ms grid of the IMU, and does not change. The held-out runs draw their offset between m* and 2 m*, off the grid, and every one
+  of them had lost one IMU sample per interval. Their median ATE falls from 185.0 to 101.8 mm, one of six is now named (none before), five of six go to "false loop" (six before);
+  B1 goes from 20 to 21 of 48 and still fails. No verdict changed.
+- The statement in chapter 36's ledger and in RECORD.md that no published number depended on the bug was wrong: the comparison behind it used on-grid offsets only.
+- Text: the time offset no longer costs more than the bias step. Time per keyframe on the whole of V2_01: 51 ms on an idle machine.
+
 ### Chapter 35 (reproducing-a-paper)
 
 # Chapter 35 ledger
@@ -5067,6 +5818,22 @@ One entry per failed check or false premise, newest last. Only the owner closes 
   files joined.
 - A sentence that said every run lies between the smallest and the largest run was replaced by what the runs show: V2_01
   passes narrowly.
+
+## 14. 2026-12-22 fix list, item 7: error rates of the verdict rule (values and text; the rule is unchanged)
+
+- Confirmed by my own resampling of the stored runs (200 000 draws, ten runs a side from the ten serial V2_03 ATEs):
+  a true reproduction is called "not reproduced" 31 % of the time (the review found 30 %), 1.4 % of it through the
+  range; a method 1.5 times worse passes 31 % (the review found 33 %), one 2 times worse 9 %, 3 times worse 0 %. The
+  rates depend on the source: from the ten parallel runs they are 15 % and 51 %, from all 25 runs 23 % and 42 %. The
+  text gives the serial set, the one made under controlled load
+- Pooled: 25 runs, median 34.0 mm, ratio 1.42, 95.7 % interval 21.0 to 37.6 mm. Printed beside the two verdicts
+- New values `rule_*` and `pool_v203_*` in `validate.py`; no check and no threshold changed
+- Found while running it: `ch35_serial/st` has ten `meta.json`, so the script would have judged R-st_v202r for the
+  first time. Seven of those ten runs exited after 3 s with "Failed to load image": the external drive was gone. The
+  script would have counted them as failures of ORB-SLAM3 and printed "not reproduced". A set with such a run is now
+  incomplete (`st_v202r_noimg`), the verdict stays open and the runs have to be repeated. A run that starts and fails
+  still counts as failed
+- Proposal, not run: `docs/plan/proposals/35-Rr.md`
 
 ### Chapter 36 (exam)
 
@@ -5363,4 +6130,110 @@ middle guess 5.0 % of k*. `exercise.py --reference`: all agree (task 1's time ro
 - GTSAM's missing chart Jacobian is the default build; a compile flag restores it (BetweenFactor.h, 4.2). Added.
 - "Two of these deserve a second look" had lost its table; it has a heading now. The ORB-SLAM3 paper's value for
   V1_02 (14 mm, pdf p. 12) is given beside our five runs.
+
+## 2026-12-22 The page is split, task 1's kind is stated, two parts for a person are added; a new draw is due
+
+- Defect: the candidate's page carried the examiner's reasons. The section on the hidden time's tolerance named the kind of
+  defect, described the pilot's method and said where it struggles; the pilot's section said what kind of fault it had missed
+  in task 4. `results.json` printed task 1's reference scale and ATE (check G1's detail, `p1_scale`, `p1_ate_m`), which are
+  two of the graded answers. All of it is in the repository's history.
+- Page: those sections, the checks and the disagreements moved to `examiner.qmd` (@sec-examiner), behind a warning. The
+  rules name the four public files a candidate leaves closed.
+- Task 1: history cannot be unwritten, so the kind is stated and no longer graded (`exam.grade_task1` lost the row). The time and
+  the size stay secret. What is lost: naming the kind from the trajectory. Task 4 still asks for a diagnosis from outputs.
+- `validate.py`: G1's detail gives differences only; the two values are gone.
+- Task 3: one module must be the reader's own, with an independent test, and the command must run again. Task 6: a design
+  with an error budget. Both are graded by a person with a rubric. No script bound was added or changed, so no tolerance is
+  claimed for them; the pilot has done neither.
+- Due before the next push: tasks 1 and 4 drawn again with new secret seeds, once the corrected loop gate of
+  `slamkit.faults` (chapter 34) is merged, because task 4's runs are made with it. A1r4's tolerance is a property of the
+  generator, not of one draw, and stays.
+- Still open: how far the pilot's task 3 result (0.93 of the bound, one run) moves between runs.
+
+## 2026-12-23 T4 registered before its first run: can task 4 be answered on this flight?
+
+Why. Task 4 is to be drawn again, and two of its premises no longer hold. (1) It draws from "the faults chapter 34 found visible, between
+m* and 2 m*". By chapter 34's current results that is five faults, not six: the focal-length error is never visible on its ladder, the moving object
+needs 80 points and not 20, and with the corrected gate the false loop is visible from 0.1 m. (2) With five labels, blind guessing names 2 of 3 runs in 10.4 %
+of cases, above A4's 10 %. And no one had measured whether a solver can name these faults on V1_02_medium; the pilot's 2 of 3 is one draw.
+
+Design (`$SLAM_EXTRA/exam_key/t4_study.py`, kept with the key because it runs the pilot's script).
+- Candidates: time offset 5 ms, moving object 80 points, texture 0.3, dropped stream 0.3 s, false loop 0.1 m; each magnitude uniform in m* to 2 m*,
+  segment, onset and direction drawn as `make_exam.py` draws them.
+- Named by the pilot's script of 2026-12-19, unchanged. Chapter 34's own rule is reported beside it, not judged.
+- Derivation, 24 draws per fault (seeds 50000 to 50423): a fault stays in the pool if the pilot names at least half of its draws. Fewer than four
+  left: stop, task 4 needs another design.
+- The new task: four runs with four different faults from the pool, three named correctly to pass.
+- Judging, 24 other draws per fault (seeds 51000 to 51423). PASS if the pilot passes at least 80 % of exams (mean over the equally
+  likely fault sets, from its rate per fault) and the better of two blind guessers (independent labels, distinct labels) at most 10 %.
+
+Answerability. If every fault is named at rate p, the exam is passed at 95 % for p = 0.9, 82 % for p = 0.8 and 74 % for p = 0.75. With 120 judging
+runs the rate per run has a standard error of 0.03 to 0.04, so p = 0.9 is told from p = 0.75 at about four standard errors. Rates near 0.8 are not
+resolved, and a result there is reported as marginal. The guesser: 4.2 % for five faults, 5.1 % for four.
+
+Smoke (one draw per fault, seeds 59000 to 59400), criteria from outside the code: S1 the gap in the dropped run lies between the drawn gap and one
+keyframe interval more; S2 the time offset is recovered to 1 ms; S3 `pass_rate` and `guess` equal hand counts (5/16 at p = 1/2; 5 of 120
+arrangements).
+
+T4 smoke, first run: FAIL at S2 (0.66 ms read for 8.90 ms injected). Cause found by a test (offsets of 0, 5, 10, 20 ms on five segments of the flight, and
+the failing draw beside its clean twin), before anything else was run:
+- The criterion was wrong. The feature is not a calibration: chapter 34's P1 measured about half of an offset, and on this flight it is a quarter
+  (1.2 to 1.5 ms for 5 ms). In the failing draw the offset also drives the estimator off (ATE 0.55 m against 0.05 m), and what shows is the IMU factor's
+  chi^2, 19.5 against 2.0. S2 becomes: every image in the run is stamped earlier by exactly the drawn offset (1 us).
+- A code bug: at the start of the flight a 10 ms offset stamps the first image before the first IMU sample; its gyro rate was NaN, the high pass spread it to
+  every keyframe, and the offset feature was NaN, which no threshold catches. Fixed in `faults.gyro_at` (nearest sample), with a test. Chapter 34's
+  runs gave no such warning, so its numbers do not depend on it. The study now stops on any signature that is not finite.
+The design, seeds and pass criterion of T4 are unchanged.
+
+T4 result. Smoke PASS (gap 0.500 s for 0.458 s drawn; stamps earlier by 8.8987 ms for 8.8987; hand counts). Each stage run once.
+
+| fault | named, derivation | named, judging | chapter 34's rule, judging | the pilot's misses, judging |
+|---|---:|---:|---:|---|
+| time offset | 0.17 | 0.21 | 0.00 | 19 of 19 as a moving object |
+| moving object | 0.58 | 0.67 | 0.00 | 5 time offset, 3 false loop |
+| texture | 0.96 | 0.96 | 0.96 | 1 false loop |
+| dropped stream | 1.00 | 1.00 | 1.00 | |
+| false loop | 0.71 | 0.83 | 0.92 | 3 time offset, 1 dropped |
+
+- The time offset leaves the pool (0.17 is below one half). PASS: with the other four the pilot passes 92.8 % of exams (85.9 % on the derivation draws; at
+  least 80 % needed), the best blind guess 5.1 % (at most 10 %). Chapter 34's own rule passes 87.8 %.
+- What it does not show: how a reader does. And the old task 4, which included the time offset and the focal-length error, asked for labels that its own
+  pilot could rarely have given: "2 of 3" was partly luck.
+- `tolerances.json`: need 3 of 4, written before the draw. Then tasks 1 and 4 are drawn (`make_exam.py --redraw-tasks-1-and-4`).
+
+## 2026-12-23 Tasks 1 and 4 drawn again; the pilot's task 3 result measured from ten starts
+
+- Drawn once with new secret seeds (`make_exam.py --redraw-tasks-1-and-4`; a second call refuses). The earlier draws stay in the key and their digests in
+  `key_digest.json`. The pilot's scripts of 2026-12-19 and 2026-12-21, unchanged, answered both tasks before any label was looked at: task 1 passes on
+  every row, task 4 with 3 of 4. Full `validate.py`: the three recorded failures (A1, A1r, A1r2) and no other; no key value appears in `results.json`.
+- Task 3: 0.93 of the bound was one run of older code (67.0 mm). Present code, ten starts from 0 to 2.7 s (`t3_spread.py`): 61.1 to 62.6 mm, all within
+  72 mm. The window is deterministic, so this is the spread of the start only, not of front-end seeds or of another reader's module.
+- Tested the same day and then removed: the examiner page's suggestion that the duration of the outliers separates a time offset from a moving object (below).
+
+## 2026-12-23 A library bug behind T4's time offsets; the study is repeated (registered before the repeat)
+
+- Seen while testing the open sentence above on the practice runs: offsets of 5 to 10 ms gave an IMU chi^2 of 14 to 29, where offsets of exactly 5 and 10 ms gave
+  4 and 9. A sweep on one segment: 0 ms, ATE 35 mm; 0.001 ms, 283 mm; 5.0 ms, 59 mm; 5.1 ms, 321 mm. `vio.imu_between` integrated only the samples between the
+  two stamps, so a stamp that is not a sample's lost one sample period in every interval, 5 % of the motion. Fixed in `slamkit/vio.py` (commit before this entry).
+- Published numbers: EuRoC's images fall on IMU samples and every offset injected in chapters 21 and 34 is a multiple of 5 ms. Window, MSCKF and its covariance on V2_01
+  (250 frames, offsets 0, 5, 10 ms) are bit-identical before and after. Only T4's time-offset draws were off the grid. (Corrected later the same day: chapter 34's
+  six held-out time-offset runs were off the grid too; see its ledger.)
+- So the time offset was dropped from the exam on runs made with a bug. Repeat: the same script, seeds and stages. Expected: the other four faults unchanged
+  to the draw (they do not shift stamps). Decided now: the exam as drawn keeps its four faults and T4 is judged on them. If the time offset is now named in at least half of
+  its draws, the pages give design and not detectability as the reason it is left out.
+- The hint for a reader (outliers away from their peak, or the IMU chi^2, separate the two faults) was perfect on the first runs; it is measured again on the repeat.
+
+Repeat, result. As expected the other four faults are the same to the draw in both stages. The time offset is named in 24 of 24 draws in each stage (0.17 and 0.21 with the
+bug). T4 PASS unchanged: the pilot passes 92.8 % of exams, the best guess 5.1 %. The earlier statement that this flight hides a time offset from the pilot's
+script was wrong and is withdrawn; both pages are corrected and the draw stands. The sentence on separating offset and moving object by the
+duration of their outliers was removed with it, since the script needs no such help.
+
+### Chapter 37 (gpu)
+
+No check of this chapter has failed. Three things went wrong while it was made, and the text uses them.
+
+- The first smoke run stopped before G4: the `compute-sanitizer` that the Linux distribution installs could not find its
+  injection library. The lab now takes the first copy that starts, here the one of CUDA 12.2 (@sec-gpu-disagree)
+- The first draft said that most residuals of BAL 21-11315 are too small to change the sum at its end. Counted, it is about a third
+- The first draft expected the tests of the descriptor kernel to fail without its bounds check. They pass; only the memory checker finds it
 <!-- end of chapter ledgers -->

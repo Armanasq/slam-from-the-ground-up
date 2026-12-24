@@ -1,0 +1,82 @@
+{
+ "smoke": false,
+ "pass": true,
+ "checks": [
+  {
+   "name": "G1 the matches equal OpenCV's and the CPU code's",
+   "pass": true,
+   "detail": "80000 neighbours in 20 image pairs: 0 distances and 0 indices differ"
+  },
+  {
+   "name": "G2 the time grows with what one thread has to do",
+   "pass": true,
+   "detail": "m = 1, 2000, 20000: 0.005, 0.272, 2.395 ms; ratio 8.94, by hand 10"
+  },
+  {
+   "name": "G5 a whole scan match on the card equals the CPU's bit for bit",
+   "pass": true,
+   "detail": "10 of 10 matches equal; 21.2 ms on the CPU (7.1 of it the search), 0.84 ms on the card"
+  },
+  {
+   "name": "G3 the fixed-point sum repeats and is exact to its unit",
+   "pass": true,
+   "detail": "72910 terms, sum 8.82648e+06: 1 result(s) in 100 runs, error 3.7e-09, at most 8.5e-06; in float 51 results, worst error 5.4e+02"
+  },
+  {
+   "name": "G4 the memory checker names the two threads that write past the end",
+   "pass": true,
+   "detail": "(thread, block) reported: with the bounds check [], without [('2', '2'), ('3', '2')]"
+  }
+ ],
+ "values": {
+  "card": "RTX 4090 Laptop GPU",
+  "cpu": "Intel Core i9-13980HX",
+  "sm": 76,
+  "resident": 155648,
+  "spec_ratio": 64,
+  "g1_n": 80000,
+  "g1_pairs": 20,
+  "ms_1": "0.24",
+  "ms_2000": "0.27",
+  "ms_16000": "0.28",
+  "ms_40000": "0.37",
+  "ms_wide": "0.29",
+  "ms_long": "2.40",
+  "wide_gain": "8",
+  "ms_launch": "0.001",
+  "launch_factor": "218",
+  "ms_in": "0.022",
+  "ms_out": "0.007",
+  "g2_ratio": "8.9",
+  "break_even": 100,
+  "lib_gpu_ms": "0.26",
+  "lib_cpu_ms": "29",
+  "lib_gain": "109",
+  "ham_cpu_ms": "4.5",
+  "ns_thread": "119",
+  "ns_core": "1.1",
+  "ns_step": "4",
+  "lib_gain_least": "17",
+  "first_s": "0.1",
+  "double_few": "15",
+  "double_many": "67",
+  "job_cpu_ms": "21.2",
+  "job_search_ms": "7.1",
+  "job_gpu_ms": "0.8",
+  "job_share": "34",
+  "job_ceiling": "1.5",
+  "job_gain": "25",
+  "ex_index_sum": 2054538,
+  "ex_distance_sum": 82883,
+  "ex_units": " 37909437035749941",
+  "g3_terms": 72910,
+  "g3_runs": 100,
+  "g3_sum": "8826479",
+  "g3_float_results": 51,
+  "g3_float_worst": "541.6",
+  "g3_small": "32",
+  "g3_float_rel": "6e-05",
+  "g3_fixed_err": "4e-09",
+  "g4_silent": "yes"
+ }
+}

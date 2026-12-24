@@ -18,6 +18,9 @@ which gave the spread used in G2; no run on the data below had been made with sc
   G4 the kernel who() without its bounds check, 10 numbers in blocks of 4: 12 threads run, so by hand threads 2 and 3 of
      block 2 write past the end, at bytes 40 and 44. compute-sanitizer reports exactly those two, and none for the kernel
      with the check
+  G5 ten pairs of consecutive KITTI 00 scans (3000, 3015, ..., 3135 and the next one; no scan of this range was used while
+     the kernel was written) matched by grid.match, on the CPU and on the card: the same pose, covariance and score, bit
+     for bit. The scores are integers on the card and exact sums on the CPU, so there is nothing to round
 Measured, not checked: times, the number of descriptors from which the card wins, double against float, and how many
 different results the floating-point sum gives.
 Run: python chapters/37-gpu/validate.py [--smoke]
@@ -40,9 +43,9 @@ sys.path.insert(0, str(HERE.parent))
 from _common import C, REF, SMOKE, Results, plt
 import cv2
 import numpy as np
-from slamkit import _native, ba, datasets, features, vo
+from slamkit import _native, ba, datasets, features, grid, vo
 
-assert _native.cuda("features") and _native.load("features"), "build the kernels: python setup.py build_ext --inplace"
+assert _native.cuda("features") and _native.cuda("grid") and _native.load("features"), "build the kernels: python setup.py build_ext --inplace"
 R = Results(__file__)
 
 # the reader's own files, built in a folder of their own
@@ -57,6 +60,17 @@ S.lib = S.build()
 smi = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True, text=True, check=True)
 R["card"] = smi.stdout.strip().replace("NVIDIA GeForce ", "")
 R["cpu"] = re.search(r"model name\s*:\s*(.*)", Path("/proc/cpuinfo").read_text())[1].replace("13th Gen Intel(R) Core(TM) ", "Intel Core ")
+(Path(tmp.name) / "card.cpp").write_text("""#include <cuda_runtime.h>
+#include <cstdio>
+int main() {
+    int sm, ratio;
+    cudaDeviceGetAttribute(&sm, cudaDevAttrMultiProcessorCount, 0);
+    cudaDeviceGetAttribute(&ratio, cudaDevAttrSingleToDoublePrecisionPerfRatio, 0);
+    printf("%d %d", sm, ratio);
+}""")
+subprocess.run(["nvcc", "card.cpp", "-o", "card"], cwd=tmp.name, check=True)
+sm, perf = map(int, subprocess.run(["./card"], cwd=tmp.name, capture_output=True, text=True, check=True).stdout.split())
+R["sm"], R["resident"], R["spec_ratio"] = sm, sm * 2048, perf        # 2048 threads per SM: programming guide, table 36
 print(R.values, platform.platform(), "load", os.getloadavg())
 
 # ---------------- G1: the matches of 20 image pairs ----------------
@@ -118,9 +132,11 @@ R["g2_ratio"] = f"{ratio:.1f}"
 
 # the library's call, transfers and Python included, against its CPU code
 sizes = [5, 10, 20, 50, 100, 200, 500, 1000, 2000]
+for _ in range(20 * REPS):      # an idle card runs at a low clock, which made the first size measured look slow
+    features.nearest(every[:2000], every[-2000:])
 gpu = [best(lambda: features.nearest(every[:n], every[-n:])) for n in sizes]
 cpu = [best(lambda: features.knn(features.hamming(every[:n], every[-n:])), 5) for n in sizes]
-R["break_even"] = next((n for n, g, c in zip(sizes, gpu, cpu) if g < c), "none")
+R["break_even"] = next((n for i, n in enumerate(sizes) if all(g < c for g, c in zip(gpu[i:], cpu[i:]))), "none")      # and at every larger size
 R["lib_gpu_ms"], R["lib_cpu_ms"], R["lib_gain"] = f"{gpu[-1]:.2f}", f"{cpu[-1]:.0f}", f"{cpu[-1] / gpu[-1]:.0f}"
 R["ham_cpu_ms"] = f"{best(lambda: features.hamming(every[:2000], every[-2000:]), 5):.1f}"
 
@@ -133,15 +149,64 @@ ax[0].set(xscale="log", yscale="log", xlabel="n or m", ylabel="time of the kerne
 ax[1].plot(sizes, cpu, "s--", c=REF)
 ax[1].plot(sizes, gpu, "o-", c=C[0])
 ax[1].annotate("CPU, compiled", (200, cpu[5]), (25, cpu[5] * 4), color=REF)
-ax[1].annotate("CUDA, with the copies", (500, gpu[6]), (60, gpu[6] / 3), color=C[0])
+ax[1].annotate("CUDA, with the copies", (500, gpu[6]), (130, 0.011), color=C[0])
 ax[1].set(xscale="log", yscale="log", xlabel="descriptors in each image", ylabel="two nearest for each (ms)")
 fig.tight_layout()
 R.fig(fig, "fig-gpu-size")
+
+# by hand in the text: what one comparison costs one thread, and one core
+R["ns_thread"] = f"{1e6 * (at[1][2] - t1[2]) / 2000:.0f}"
+R["ns_core"] = f"{1e6 * float(R.values['ham_cpu_ms']) / 4e6:.1f}"
+
+R["ns_step"] = f"{1e6 * min(S.lib.spin_float(1, 50000) for _ in range(REPS)) / 50000:.0f}"      # a multiplication and an addition
+R["lib_gain_least"] = f"{float(R.values['ham_cpu_ms']) / gpu[-1]:.0f}"     # against a CPU loop that only computes the distances
+
+# the first call of a process, which starts CUDA and loads the kernel
+first = subprocess.run([sys.executable, "-c", "import time, numpy as np\nfrom slamkit import features\nd = np.zeros((2, 32), np.uint8)\n"
+                        "t = time.perf_counter(); features.nearest(d, d); print(time.perf_counter() - t)"],
+                       capture_output=True, text=True, check=True, cwd=HERE.parents[1])
+R["first_s"] = f"{float(first.stdout):.1f}"
 
 # double against float
 for n, key in ((1000, "few"), (1000000, "many")):
     f, d = (min(g(n, 5000) for _ in range(REPS)) for g in (S.lib.spin_float, S.lib.spin_double))
     R[f"double_{key}"] = f"{d / f:.0f}"
+
+# ---------------- G5: a whole job ----------------
+scans = [(grid.thin(grid.scan_2d(datasets.kitti_velodyne(i))[0], 0.1), grid.thin(grid.scan_2d(datasets.kitti_velodyne(i + 1))[0], 0.25))
+         for i in range(3000, 3030 if SMOKE else 3150, 15)]
+
+
+def matches():
+    return [grid.match(ref, Q, np.zeros(3)) for ref, Q in scans]
+
+
+card, card_ms = matches(), best(matches, 5) / len(scans)
+_native._cuda = False
+spent, two = [0.0], grid._two_level
+
+
+def clocked(*a):
+    t0 = time.perf_counter()
+    out = two(*a)
+    spent[0] += time.perf_counter() - t0
+    return out
+
+
+grid._two_level = clocked
+shares = []
+for _ in range(6):
+    spent[0], t0 = 0.0, time.perf_counter()
+    host = matches()
+    shares.append((1e3 * (time.perf_counter() - t0) / len(scans), 1e3 * spent[0] / len(scans)))
+grid._two_level, _native._cuda = two, True
+cpu_ms, search_ms = min(shares[1:])
+same = [np.array_equal(a[0], b[0]) and np.array_equal(a[1], b[1]) and a[2]["score"] == b[2]["score"] for a, b in zip(card, host)]
+R.check("G5 a whole scan match on the card equals the CPU's bit for bit", all(same) and len(same) == len(scans),
+        f"{sum(same)} of {len(same)} matches equal; {cpu_ms:.1f} ms on the CPU ({search_ms:.1f} of it the search), {card_ms:.2f} ms on the card")
+R["job_cpu_ms"], R["job_search_ms"], R["job_gpu_ms"] = f"{cpu_ms:.1f}", f"{search_ms:.1f}", f"{card_ms:.1f}"
+R["job_share"], R["job_ceiling"] = f"{100 * search_ms / cpu_ms:.0f}", f"{cpu_ms / (cpu_ms - search_ms):.1f}"
+R["job_gain"] = f"{cpu_ms / card_ms:.0f}"
 
 # ---------------- G3: a sum that repeats ----------------
 prob, s0 = ba.read_bal(Path(os.environ["SLAM_EXTRA"]) / "bal/problem-21-11315-pre.txt.bz2")
@@ -157,8 +222,13 @@ bound = len(x) * 2.0 ** (shift - 33)
 R.check("G3 the fixed-point sum repeats and is exact to its unit", len(set(fixed)) == 1 and abs(fixed[0] - exact) <= bound,
         f"{len(x)} terms, sum {exact:.6g}: {len(set(fixed))} result(s) in {runs} runs, error {abs(fixed[0] - exact):.1e}, "
         f"at most {bound:.1e}; in float {len(set(flt))} results, worst error {np.abs(flt - exact).max():.1e}")
+units = np.zeros(1, np.int64)
+S.lib.sum_fixed(S.ptr(y), len(y), S.ptr(units))
+i01, d01, _ = S.nearest(D[0], D[1])
+R["ex_index_sum"], R["ex_distance_sum"], R["ex_units"] = int(i01.sum()), int(d01.sum()), f" {units[0]}"
 R["g3_terms"], R["g3_runs"], R["g3_sum"] = len(x), runs, f"{exact:.0f}"
 R["g3_float_results"], R["g3_float_worst"] = len(set(flt)), f"{np.abs(flt - exact).max():.1f}"
+R["g3_small"] = f"{100 * np.mean(x < 0.5):.0f}"
 R["g3_float_rel"], R["g3_fixed_err"] = f"{np.abs(flt - exact).max() / exact:.0e}", f"{abs(fixed[0] - exact):.0e}"
 
 fig, ax = plt.subplots(figsize=(6.4, 2.6))

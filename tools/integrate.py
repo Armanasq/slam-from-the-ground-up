@@ -11,7 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PARTS = [("Foundations", 0, 6), ("Visual front end", 7, 11), ("Back end and full SLAM", 12, 17),
          ("Inertial and proprioceptive sensors", 18, 23), ("Range sensors", 24, 27),
-         ("Maps and the world in them", 28, 31), ("Trust and independence", 32, 36)]
+         ("Maps and the world in them", 28, 31), ("Trust and independence", 32, 36),
+         ("Speed", 37, 37)]
 
 import sys
 q0 = (ROOT / "_quarto.yml").read_text()
