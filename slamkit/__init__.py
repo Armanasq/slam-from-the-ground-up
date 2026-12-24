@@ -24,8 +24,8 @@ _LAYERS = {
     "core": "_lazy lie pose spline types",           # and core.lie, core.time, core.frames, which have no flat name
     "io": "datasets",
     "sensors": "camera exotic imu preint",
-    "optim": "certify factors graph opt robust solve",
-    "frontend": "direct features learned place registration twoview vo",
+    "optim": "certify factors graph learned opt robust solve",
+    "frontend": "direct features place registration twoview vo",
     "estimation": "assoc ba calib filters fusion lio vio",
     "mapping": "dynamic grid maps semantic",
     "pipeline": "profile system",
@@ -37,20 +37,26 @@ _HOME["slamkit.lie"] = "slamkit.core.lie_single"     # slamkit.core.lie is the b
 
 
 class _FlatNames:
-    """Finds slamkit.<name> by importing its home and putting that module under the flat name as well."""
+    """Finds slamkit.<name> by importing its home and handing that very module to the import system, so that no half-filled module ever
+    stands under the flat name. Another thread that imports at the same moment would take names from it."""
     @classmethod
     def find_spec(cls, name, path=None, target=None):
         return type(__spec__)(name, cls) if name in _HOME else None         # ModuleSpec, without importing importlib
 
     @staticmethod
     def create_module(spec):
-        return None
+        __import__(_HOME[spec.name])
+        module = sys.modules[_HOME[spec.name]]
+        spec.loader_state = module.__spec__                             # the import system writes `spec` over it; exec_module puts it back
+        return module
 
     @staticmethod
     def exec_module(module):
-        home = _HOME[module.__name__]
-        __import__(home)
-        sys.modules[module.__name__] = sys.modules[home]                # the import system takes what stands here
+        module.__spec__ = module.__spec__.loader_state
+
+    @staticmethod
+    def get_code(name):                                                 # asked for by python -m slamkit.vio
+        raise ImportError(f"{name} is a library module, not a program. python -m slamkit shows what is installed")
 
 
 sys.meta_path.insert(0, _FlatNames)                  # first: the finder of an editable install would look for slamkit/vio.py itself
@@ -61,3 +67,10 @@ def __getattr__(name):
         __import__(f"slamkit.{name}")
         return sys.modules[f"slamkit.{name}"]
     raise AttributeError(f"module 'slamkit' has no attribute {name!r}")
+
+
+def __dir__():
+    return sorted({n for n in globals() if n.startswith("__")} | {n.split(".")[1] for n in _HOME if "._" not in n} | set(_LAYERS))
+
+
+__doc__ += "\n\nFrom the lowest layer to the highest:\n" + "\n".join(f"  {k:12}{v.replace('_lazy ', '')}" for k, v in _LAYERS.items())

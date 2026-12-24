@@ -5,16 +5,16 @@ is explained in its chapter, how it is tested in [CONTRIBUTING.md](../CONTRIBUTI
 
 ## The layers
 
-Every module lives in one layer and imports only from its own layer or the ones above it in this table. There are no exceptions, and
-`tests/test_layers.py` reads every import, those inside functions too.
+Every module lives in one layer and imports only from its own layer or the ones above it in this table. The last column narrows that further. There are no
+exceptions: `tests/test_layers.py` reads this table and every import, those inside functions too.
 
 | Layer | Modules | What it may assume | Uses |
 |---|---|---|---|
 | `core` | `pose`, `lie`, `lie_single`, `types`, `time`, `frames`, `spline` | arrays; one convention for poses, tangents and stamps | nothing |
 | `io` | `datasets`, `euroc`, `kitti`, `tum` | files on disk, at the paths in the environment | `core` |
 | `sensors` | `camera`, `imu`, `preint`, `exotic` | one sensor and its noise; no map, no trajectory estimate | `core`, `io` |
-| `optim` | `factors`, `solve`, `opt`, `graph`, `robust`, `certify` | residuals and Jacobians; it does not know which sensor they come from | `core` |
-| `frontend` | `features`, `twoview`, `direct`, `registration`, `place`, `vo`, `learned` | images or scans; it gives matches, relative poses and tracks | up to `optim` |
+| `optim` | `factors`, `solve`, `opt`, `graph`, `robust`, `certify`, `learned` | residuals and Jacobians; it does not know which sensor they come from | `core` |
+| `frontend` | `features`, `twoview`, `direct`, `registration`, `place`, `vo` | images or scans; it gives matches, relative poses and tracks | up to `optim` |
 | `estimation` | `filters`, `assoc`, `ba`, `vio`, `lio`, `fusion`, `calib` | tracks and inertial data; it gives a state and its covariance | up to `frontend` |
 | `mapping` | `maps`, `grid`, `semantic`, `dynamic` | poses are given | `core`, `frontend` |
 | `pipeline` | `system`, `profile` | all of the above | up to `estimation` |

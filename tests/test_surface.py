@@ -9,6 +9,7 @@ they guard. Known answers: the reference code's own outputs on inputs that cross
 import importlib, importlib.util, inspect, json, os, pathlib
 import numpy as np
 import pytest
+import slamkit
 
 HERE = pathlib.Path(__file__).parent
 FROZEN = json.loads((HERE / "surface.json").read_text())
@@ -42,6 +43,9 @@ def test_name_imports_with_same_kind_signature_and_value(full):
     m = importlib.import_module("slamkit." + mod)
     assert hasattr(m, name), f"{full} (used by chapters {FROZEN['names'][full]['chapters']}) is gone"
     old, new = FROZEN["names"][full], freeze.describe(getattr(m, name))
+    if new.get("signature"):                             # a class is printed with its module's real place; the frozen text has the flat name
+        for flat, home in slamkit._HOME.items():
+            new["signature"] = new["signature"].replace(f"'{home}.", f"'{flat}.")
     if full in ADDED:
         assert new["signature"].count(ADDED[full]) == 1, f"{full}: the recorded addition is not there"
         new["signature"] = new["signature"].replace(ADDED[full], "")

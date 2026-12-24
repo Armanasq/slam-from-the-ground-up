@@ -525,9 +525,6 @@ class KeyframeSLAM:
         return out
 
 
-KeyframeSLAM.__module__ = "slamkit.system"          # the public name: the signature of profile.instrument shows it (tests/test_surface.py)
-
-
 def run(frames, K, b, voc, cfg=Settings(), log=None, max_depth=None, row_offset=None, snap_every=0):
     """The system over an iterable of rectified stereo pairs. Returns T_WC (N, 4, 4) and statistics; with snap_every
     the keyframe positions every snap_every frames are kept in stats["snaps"] (for a video of the map)."""
