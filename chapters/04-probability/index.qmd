@@ -119,6 +119,15 @@ which is exact here because $K$ is optimal: $\hat P_{11} = (1 - 0.5070) \times 0
 $\hat P_{12} = 0.4930 \times 0.0275 = 0.01356$, and $\hat P_{22} = 0.30 - 0.3390 \times 0.0275 = 0.2907$. One
 position fix halves the position variance and barely touches the velocity variance.
 
+@fig-two-updates draws both updates. The filter's ellipse is cut down to the strip that the measurement allows. At step 0 the prior is
+upright, so cutting it moves the centre sideways and nothing else. The prediction to step 1 has tilted it. Positions on the left now go with
+low velocities, and the same cut moves the centre down as well. The black line is where the centre can go, and its slope is
+$0.0275/0.04113$.
+
+![The two updates of the example. Orange: before the measurement. Blue: after it. Each ellipse holds 68 % of the probability. Grey: the measured
+position with one standard deviation on each side. The black line shows where the mean goes for any measured
+position.](figures/two-updates.png){#fig-two-updates}
+
 `slamkit.filters.kf_update` implements @eq-kf-gain and @eq-kf-update. It solves for the gain instead of inverting $S$,
 and by default it uses the Joseph form of the covariance update, for the reason measured in @sec-joseph:
 
@@ -263,6 +272,14 @@ $E[d^4] = 3\sigma^4$. The EKF reports a posterior standard deviation of {{< var 
 mean NEES of {{< var ch04.u2_nees_ekf_pred >}} instead of 1. Over $10^5$ Monte Carlo draws the lab measures a bias of
 {{< var ch04.u2_bias_ekf >}} and a mean NEES of {{< var ch04.u2_nees_ekf >}}: the filter's standard deviation is
 about a quarter of its actual error.
+
+@fig-tangent-at-the-prior shows one such update, with $z = 9$. The curve gives $x = 3$. The EKF reads the measurement off the tangent at the prior mean and
+lands near 3.4. The slope of the tangent at 5 is also too steep for a point near 3, so the filter takes the measurement for more precise than
+it is. It ends beside the exact posterior and with a narrower curve.
+
+![One measurement of $y = x^2 + n$ with the prior $\mathcal N(5, 1.5^2)$. Left: the true curve and the line that the EKF puts in its place. Right: the
+exact posterior, computed on a grid, and what the EKF and the unscented filter of the next section
+report.](figures/tangent-at-the-prior.png){#fig-tangent-at-the-prior}
 
 ## The unscented filter in one section
 
@@ -486,6 +503,14 @@ between the quantiles of $\chi^2_{3K}$ [@barfoot2026state, pdf p. 195, eq. 5.13]
 does the same with the innovation and $S$, needs no ground truth, and for an EKF uses the prediction before each
 update [@barfoot2026state, pdf pp. 195-196, eqs. 5.14 to 5.19].
 
+In @fig-honest-or-not the dots are errors, and an ellipse is what a filter claims about them. The NEES of an error is its squared distance from the centre, measured
+in units of the ellipse, so the same dots score high against the small ellipse and low against the large one. Nothing about the
+estimates changes between the three. The filter only says something different about them.
+
+![The errors of 400 simulated runs of the chain of @sec-kf-hand after its fifth measurement, and the region in which a filter claims to find 95 % of them:
+with the correct covariance, with half its standard deviations and with twice as large ones. The expected mean NEES is
+2.](figures/honest-or-not.png){#fig-honest-or-not}
+
 ### Five values by hand {#sec-nees-hand}
 
 The chain of @sec-kf-hand has a known truth, $x_0 = (0.1257,\ 0.9339)$, so the error of $\hat x_0 = (0.2441,\ 1)$ is
@@ -498,9 +523,12 @@ printed $\chi^2$ table): inside, near the bottom.
 
 That band is right for five values from five separate runs. These five come from one run, and each filtered error
 inherits part of the one before it, so their sum scatters more than $\chi^2_{10}$. Simulating this chain many times
-with the correct filter puts about one sum in four outside the band instead of one in twenty (`ledger.md`, 22 December
+with the correct filter puts about one sum in four outside the band instead of one in twenty (@fig-five-from-one-run; `ledger.md`, 22 December
 2026). For a real test, compare the NEES at one step across independent runs, or use the innovations, which a correct
 filter leaves uncorrelated from step to step.
+
+![The sum of five NEES values from a correct filter, over 20,000 simulated sums. Blue: each value from its own run. Orange, dashed: the first five steps of one
+run. Grey: the 95 % band of $\chi^2_{10}$, which only the first kind obeys.](figures/five-from-one-run.png){#fig-five-from-one-run}
 
 The mean NEES of the five is 0.78 against 2, which looks underconfident. It is not evidence of anything, because the
 band on the mean of five samples runs from 0.65 to 4.10. A filter whose covariance is twice too large has an expected

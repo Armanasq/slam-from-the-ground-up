@@ -82,6 +82,13 @@ With no correction the scorer still pairs {{< var ch02.s4_matched_no_offset >}} 
 each with a ground-truth frame about three frames later, and reports an ATE of {{< var ch02.s4_ate_no_offset_m >}} m
 for a trajectory that is perfect. Nothing warns you: the pairs are within `max_dt`, just the wrong ones.
 
+@fig-nearest-in-time follows the first frames. Shifted by 0.30 s, each blue square lies almost under a black dot, and the dot
+belongs to another frame. With an offset of −0.25 s every square falls between two dots and nothing pairs at all. At −0.28 s the clocks still
+disagree by 20 ms, and yet every frame finds itself.
+
+![The first frames of KITTI 00 as reference, and the same frames stamped 0.30 s late as the estimate. Each line is a pair made by `associate` with
+`max_dt` of 0.03 s: dashed orange for two different frames, green for the same frame.](figures/nearest-in-time.png){#fig-nearest-in-time}
+
 ![ATE against the offset used for pairing. Left: KITTI 00 with timestamps shifted by 0.30 s; the error is zero over
 a plateau around the injected offset and undefined where no samples pair. Right: EuRoC V2_01, raw Vicon poses against
 the ground-truth body poses (@sec-euroc-clock); note the log scale.](figures/time-offset.png){#fig-time-offset}
@@ -153,7 +160,10 @@ $x$ = $(3, 0.5, 0)$, $(3.5, 1, 0)$, $(3, 1.5, 0)$, $(2.5, 1, 0)$.
 Now forbid the scale, as SE(3) alignment does. $R$ does not depend on $c$ in @eq-umeyama, so it stays the same, and
 $t = \mu_y - R\mu_x = (1, -3, 0)$. Each residual is $y_i - R(x_i - \mu_x) = y_i - 0.5\,y_i$, of length 0.5, so the
 ATE is 0.5: half the RMS distance of the ground-truth points from their mean. The full-sized version of this
-argument gives the SE(3) number for a half-scale KITTI trajectory below.
+argument gives the SE(3) number for a half-scale KITTI trajectory below (@fig-umeyama-by-hand shows the small one).
+
+![The four points of the example, numbered. Black: ground truth. Blue: the estimate. Each dotted line joins a pair, and its length is a
+residual. After SE(3) alignment the two centres coincide and the square is still too small.](figures/umeyama-by-hand.png){#fig-umeyama-by-hand}
 
 ::: {.callout-tip appearance="simple"}
 ## Predict before you run
@@ -286,6 +296,12 @@ ATE says it is 0.3 m off and getting worse. Both are right. RPE scores each step
 the sum of the steps, which inherits every earlier turn. A small, constant error per step is invisible at a short gap
 and dominant in the ATE, and a single bad pose (below) is the reverse. It also matters when an error happens: the same
 turn made early costs more ATE than made late, because more of the path comes after it [@zhang2018tutorial, pdf p. 5].
+
+The orange lines in @fig-five-poses are the errors that each score averages. In the lowest drawing every pair of poses starts again from the
+truth, so the error of one pair cannot reach the next, and all three are the same. In the uppermost one nothing starts again.
+
+![The five poses of the example. Black: ground truth. Blue and green: the estimate. Orange: the errors. In the RPE drawing each of the three
+pairs of poses two steps apart is moved so that its first pose agrees with the truth.](figures/five-poses.png){#fig-five-poses}
 
 ```python
 Q, P = [np.eye(4)], [np.eye(4)]
@@ -423,6 +439,14 @@ exceeds $L$; the error of the relative pose over the segment is divided by $L$, 
 translation error as a fraction of distance and the mean rotation error per metre [@kittidevkit,
 `evaluate_odometry.cpp`].
 `slamkit.eval.kitti_segment_errors` re-implements it.
+
+@fig-eight-segments does this for one start. The estimate is laid on the truth at the black square, position and heading, and the eight orange gaps are the errors at 100 to 800 m.
+Each is divided by its length and becomes one point of the orange curve on the right. For an odometer with a steady heading drift the
+result depends on the length: the percentage first grows with $L$, and falls again for this start when the road turns back. The published number is a mean over all
+lengths and all starts, so read it as the drift over a few hundred metres and not as a constant of the odometer.
+
+![KITTI 00 with a heading drift of 0.01° per frame. Left: the truth, black, and the estimate, blue, from one start frame. Right: the
+translation error as a share of the segment length. Grey: every eighth start frame of the metric.](figures/eight-segments.png){#fig-eight-segments}
 
 To check it, the lab compiles a driver that calls the devkit's own `calcSequenceErrors` and runs both on the drifting
 trajectory. They produce the same {{< var ch02.s3_segments >}} segments, and the means agree to the precision of the

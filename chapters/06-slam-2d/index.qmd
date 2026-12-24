@@ -198,7 +198,15 @@ $$ {#eq-ekfslam-update}
 
 [@durrantwhyte2006slam, pdf p. 5, eqs. 10 and 11]. Because $H$ touches five columns, $PH^\top$ is five columns of $P$ times a
 $5 \times 2$ matrix, $O(n)$; the gain has a row for every state, and $KSK^\top$ changes all of $P$, $O(n^2)$. Every
-landmark moves when one is measured: this is how the correlations of @sec-slam2d-joint act.
+landmark moves when one is measured: this is how the correlations of @sec-slam2d-joint act. @fig-one-measurement shows
+it at a loop closure. The robot measures one landmark from the start of the route. With the full covariance the errors
+on the far side of the map shrink too. With the correlations deleted, the same measurement moves that one landmark and
+the robot, and no other.
+
+![One measurement of an old landmark at the end of a simulated loop. Each line goes from a true landmark to its
+estimate, drawn three times as long as it is, before the measurement (blue, dots) and after it (orange, squares). The
+grey triangle is the true robot. Left, the update with the full covariance. Right, the same update after the
+correlations were deleted.](figures/one-measurement.png){#fig-one-measurement}
 
 ```{.python filename="slamkit/assoc.py"}
 def ekf_update(mu, P, z, j, R, lin=None):
@@ -295,6 +303,15 @@ and $D^2 = 0.25 + 0.93 = 1.18$, well inside the gate. A filter without correlati
 noise could explain, and when it accepts one, it treats the landmark's inherited heading error as new information
 about the robot. That is the overconfidence of @tbl-ekfslam-decorrelate, in one measurement.
 
+@fig-inherited-error draws the example. On the left are possible robots, each with the landmark it would have placed. A
+robot turned to the left puts the landmark to the left, so the two errors come as a pair. On the right are the two
+gates. The second measurement falls just outside the small one and well inside the large one.
+
+![The landmark of the hand example. Left, 40 robots drawn from $P_{xx}$, each joined to the landmark it places at
+$z = (4\ \text{m}, 0)$; orange dots are robots turned to the left, blue crosses robots turned to the right, and the
+ellipses hold 95 %. Right, the 99 % gate for the second measurement with the correlations (solid) and without them
+(dashed).](figures/inherited-error.png){#fig-inherited-error}
+
 `slamkit` reproduces every number above to $10^{-12}$:
 
 ```python
@@ -384,6 +401,15 @@ unobservable subspace of dimension two where the real system has three (global p
 gains information about the heading that does not exist; with Jacobians taken at the true state, the ideal EKF, the
 dimensions agree [@huang2008analysis, pdf pp. 1 and 4]. The ideal EKF cannot be run on a robot, but in a simulator it is
 the control that separates the linearisation point from everything else.
+
+@fig-same-measurements shows why the third direction is there. The whole world, robot and landmarks, has been shifted
+and turned. Every range and every bearing is the same as before, so no measurement can tell the two worlds apart, and
+none can say which way is north. A filter that grows more certain of its global heading got that certainty from its own
+arithmetic.
+
+![A robot and four landmarks (blue, solid), and the same robot and landmarks shifted and turned by 35° together (orange,
+dashed). The lines are the measurements. Their lengths, and their angles to the robot's heading, are equal in the two
+worlds.](figures/same-measurements.png){#fig-same-measurements}
 
 The lab repeats Julier and Uhlmann's setup for 2000 updates in {{< var ch06.nmc >}} runs, with the true vehicle drawn
 from the prior. The ideal EKF changes the heading variance by at most {{< var ch06.j1_ideal_dev >}} relative (J1a), which is
@@ -590,6 +616,15 @@ most once per hypothesis, and among hypotheses with equally many pairings the sm
 computes $D_{\mathcal H}^2$ directly rather than with Neira and Tardós's incremental update (p. 5, eq. 12): with ten
 measurements or fewer at a pose, the direct form is cheap. The test suite checks the search against an exhaustive
 enumeration of every hypothesis.
+
+In @fig-together-or-alone the robot is not where it believes it is, so its whole scan lands to one side of the map by
+the same shift. Nearest neighbour looks at each measurement alone and gives the upper one to the wrong twin, which is
+closer. The other two measurements show the shift, and joint compatibility uses them: the pairing it keeps is the one
+that a single robot error explains.
+
+![One simulated scan of three landmarks in a map with two pairs of twins, 1 m apart. The robot believes it is at the blue
+triangle and is at the grey one. Arrows give the pairing: green and solid is right, orange and dashed is
+wrong.](figures/together-or-alone.png){#fig-together-or-alone}
 
 The Handbook's pairwise consistency maximisation for loop closures applies the same idea to place recognition: accept
 the largest set of measurements that are consistent with each other, found as a maximum clique

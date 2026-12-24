@@ -42,7 +42,14 @@ T_{AB} = \begin{bmatrix} R_{AB} & t_{AB} \\ 0 & 1 \end{bmatrix}.
 $$ {#eq-transform}
 
 The translation $t_{AB}$ is the origin of $B$ written in $A$, and the columns of $R_{AB}$ are the axes of $B$
-written in $A$. Two rules follow, and they are the whole point of the notation:
+written in $A$. @fig-one-point-two-frames shows both parts. The point $p$ does not move and has two pairs of coordinates. In $B$
+they are (2, 1). To get those in $A$, go to the origin of $B$, then 2 along the $x$ axis of $B$ and 1 along its $y$ axis,
+with all three steps written in $A$. That is $t_{AB} + R_{AB}\,p_B$, which is what @eq-transform says.
+
+![One point read off on the axes of two frames. $B$ stands at (3, 1) in $A$ and is turned by 30°. The dashed lines give $p_B$, the dotted lines
+$p_A$.](figures/one-point-two-frames.png){#fig-one-point-two-frames}
+
+Two rules follow, and they are the whole point of the notation:
 
 $$
 T_{AC} = T_{AB}\, T_{BC}, \qquad T_{BA} = T_{AB}^{-1} = \begin{bmatrix} R_{AB}^\top & -R_{AB}^\top t_{AB} \\ 0 & 1 \end{bmatrix}.
@@ -107,6 +114,14 @@ the turns moves the problem and does not remove it: no representation with exact
 singularities [@barfoot2026state, pdf p. 262], which is why @sec-lie updates a rotation with three numbers but never
 stores it that way. `R_to_euler_zyx` returns roll $= 0$ there,
 and the test suite checks that the returned angles still rebuild the same matrix.
+
+The left half of @fig-gimbal-lock shows why the angles run out. Pitch carries the roll axis down towards the yaw axis, and at 90° the
+two lie on one line. The trouble starts before that point. On the right a body turns at a constant rate and its nose only comes near the vertical. Yaw
+and roll then swing through most of a half turn within a few degrees, by almost the same amount, although the body does nothing special. A filter or an
+interpolation that works on these numbers sees a violent motion that is not there.
+
+![Left: the axis that yaw turns about, black, and the axis that roll turns about at three pitch angles. Right: the three Euler angles of a
+body that turns steadily about one fixed axis, and whose nose passes the vertical at a distance of 2°.](figures/gimbal-lock.png){#fig-gimbal-lock}
 
 ### Quaternions
 
@@ -914,14 +929,24 @@ Its error is under a millimetre at frame 10, more than a metre by frame 44 when 
 degrees, and tens of metres after the first turn. Write the subscripts out: $T_{WB_i}\,T_{B_iB_{i+1}}$ cancels and
 $T_{B_iB_{i+1}}\,T_{WB_i}$ does not.
 
+@fig-wrong-after-a-turn shows how different the two look once the car has turned. The wrong side bends the route itself, so a plot of the
+positions is enough to see it. Transposed rotations leave every position where it was. Only the headings are wrong, mirrored about the
+direction of the start, and a plot of positions alone looks perfect.
+
+![The first 300 frames of KITTI 00, black, with the two mistakes in orange. Left: the route chained with `dT @ T`. Right: the forward axis of
+the camera at the black dots, taken from the transposed rotations.](figures/wrong-after-a-turn.png){#fig-wrong-after-a-turn}
+
 ### LiDAR points in the image, but on nothing
 
 An inverted extrinsic still projects thousands of points
 (above), so a count does not catch it. The separating test asks where the projected points came from. With `Tr` they
 come from in front of the car and split evenly between its left and right; with its inverse every one comes from the
-right half of the scan and half of them from behind the car. The inverse turns the Velodyne's $-y$ axis into the
-camera's forward axis. Check the direction of any extrinsic by projecting and asking that question, or by
+right half of the scan and half of them from behind the car (@fig-which-points). The inverse turns the Velodyne's $-y$ axis into the
+camera's forward axis, so the camera looks out of the car's right side. Check the direction of any extrinsic by projecting and asking that question, or by
 reproducing the camera position of @sec-frames-chain from the sensor layout.
+
+![The first scan of KITTI 00 from above. The arrow is the direction of driving. Coloured points are those that fall inside the left image, with
+the right transform and with its inverse.](figures/which-points.png){#fig-which-points}
 
 ### Gravity points the wrong way
 

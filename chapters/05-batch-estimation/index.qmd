@@ -129,6 +129,13 @@ $(21.925 - 64027)/(21.925 - 0.75) \approx -3000$, so Levenberg-Marquardt would r
 one. From $(1, 0)$, where the model is close to linear over the step, the same arithmetic lands at
 $(1.00544, -0.00957)$, within $5 \times 10^{-5}$ of the minimum $(1.00546, -0.00962)$.
 
+@fig-along-the-step follows the cost along the bad step. The two curves leave the start together, because the model has the right slope there.
+A third of the way along, the true cost is lower than the model ever gets. The direction was good and the length was wrong, which is why the next
+section shortens steps before it gives up on them.
+
+![The cost of the example along its first Gauss-Newton step, from the start at 0 to the full step at 1, and the quadratic model of
+the same line. Note the log scale.](figures/along-the-step.png){#fig-along-the-step}
+
 `slamkit.opt.solve` reproduces both: one Gauss-Newton step from $(0, 0)$ ends at $(3.2, -0.5)$ with the cost above,
 and a full solve reaches the minimum, which scipy's `least_squares` confirms to $6 \times 10^{-12}$. A problem is a
 residual function and a Jacobian; `solve` returns the estimate and a history:
@@ -210,6 +217,15 @@ The right-hand form follows from @eq-model and @eq-lm: $L(0) - L(\delta) = -g^\t
 and $H\delta = -g - \mu D\delta$. Both terms are positive for any $\mu > 0$, so a negative $\varrho$ means the cost
 rose. Madsen et al. give the same expression for $D = I$ [@madsen2004methods, pdf p. 14].
 
+For the example of @sec-batch-hand-gn, all the steps that @eq-lm can make form the blue curve of @fig-damped-steps. It begins at the Gauss-Newton step and bends back to the
+start as $\mu$ grows. Only the part between the two green lines lowers the cost. The solver walks along this curve from the wrong end: it starts
+with little damping, sees the cost rise, raises $\mu$ and tries again, five times. The step it takes in the end is a very short one,
+because Nielsen's rule, below, doubles its factor at every failure and jumps over the best part of the curve.
+
+![The first iteration of Levenberg-Marquardt from $(0, 0)$ on the three points. Left: the possible steps, blue, over contours of the cost; on the green
+lines the cost equals that of the start. Crosses are the trials that were rejected, the dot is the one accepted. Right: the
+gain ratio of every step, with the same trials.](figures/damped-steps.png){#fig-damped-steps}
+
 The update of $\mu$ after each trial is a heuristic, and the sources give different ones:
 
 | source | gain ratio | after a good step | after a bad step |
@@ -234,7 +250,11 @@ denominator @eq-gain can be computed from quantities the solver already has.
 Nielsen's rule, the default in `slamkit.opt`, replaces Marquardt's jumps at 0.25 and 0.75 by a smooth curve, and
 doubles the factor $\nu$ after each consecutive failure so that a run of bad steps raises $\mu$ quickly. Madsen et al.
 report that the jumps can make $\mu$ flutter and that the smooth rule generally does better than eq. 2.20
-[@madsen2004methods, pdf p. 8]. The Handbook's $\times 10$ rule is coarser still.
+[@madsen2004methods, pdf p. 8]. The Handbook's $\times 10$ rule is coarser still. @fig-damping-rules shows the three side by side. They agree on
+the direction and differ in how much a single good step is worth.
+
+![The factor applied to $\mu$ after a trial with gain ratio $\varrho$. Nielsen's curve on the rejected side is for a first
+failure; each further one doubles it.](figures/damping-rules.png){#fig-damping-rules}
 
 ```{.python filename="slamkit/opt.py"}
         if mu is None:
@@ -565,6 +585,11 @@ $$ {#eq-common-bias}
 
 With $f = 0.05$ and $n = 100$ that is $595\sigma^2$ against a reported $100\sigma^2$, a standard deviation 2.4 times too small.
 Nobody would notice the bias in one step: it is $\sqrt{0.05} = 0.22$ of $\sigma$. It matters because it never averages out.
+In @fig-shared-bias single steps look alike on both sides. On the right each run keeps its own direction, and the grey band that the solver would
+report holds fewer and fewer of them.
+
+![Forty simulated chains of 100 steps, all with the same standard deviation $\sigma$ per step. Grey: two standard deviations as the solver
+reports them. Dashed: two standard deviations from @eq-common-bias.](figures/shared-bias.png){#fig-shared-bias}
 
 In a graph the same calculation needs one line of matrix algebra. Near the truth the estimate's error is
 $-H^{-1}J^\top r$, with $r$ the whitened residuals at the truth. If their covariance is $\Sigma_r$, not the identity
@@ -712,9 +737,14 @@ reckoning the true loop closures are themselves far off, the worst at $u$ = {{< 
 one at {{< var ch05.r1_u_false >}}), and Geman-McClure's weight there is {{< var ch05.r1_w_gm_true >}}. It discards the
 true closures along with the false one and settles in a wrong minimum. Started from the clean least-squares solution,
 the same kernel reaches an ATE of {{< var ch05.r1_ate_gm_from_clean_m >}} m. A redescending kernel
-needs a start inside its basin. The Handbook reports the same failure for Geman-McClure with as few as 10 % outliers
+needs a start inside its basin. @fig-two-minima shows this with one unknown. Least squares has one minimum, in a place where no measurement is. Huber
+also has one, a little beside the group. Geman-McClure is not disturbed by the wrong measurement if it starts near the group. If it starts near the wrong
+one it stays there, and between the two the cost is almost flat. The Handbook reports the same failure for Geman-McClure with as few as 10 % outliers
 [@carlone2026handbook, pdf p. 109]; Barfoot points to graduated non-convexity, which starts with a nearly quadratic kernel
 and sharpens it [@barfoot2026state, pdf p. 211].
+
+![The cost of one unknown measured six times, five times near 0 and once at 12, under three kernels with scale 1.5. The ticks are the measurements, the orange dots the
+minima.](figures/two-minima.png){#fig-two-minima}
 
 GTSAM's robust noise models on the same problem (R2) end {{< var ch05.r2_huber_m >}} m (Huber),
 {{< var ch05.r2_cauchy_m >}} m (Cauchy) and {{< var ch05.r2_geman_m >}} m (Geman-McClure) from slamkit's answers. The

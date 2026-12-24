@@ -125,6 +125,14 @@ rather than approximate because the rotation axis is perpendicular to the plane 
 $r$ is well below the distance driven; at the last frame it is back near the start, and the error has come down with
 it.
 
+@fig-one-wrong-turn shows both views of this. On the map the whole route swings about the square where the mistake was made, and the
+blue gaps are the chords of @eq-heading-chord. In the plot the same gaps go up and down with the distance to the square. The error
+even falls to almost nothing where the car drives over its starting point again.
+
+![KITTI 00, black, and the same steps with only the first one turned too far, orange. The square is the place of the mistake.
+Left: a mistake of 10°. Right: the position error for the 1° of the text. A is frame 300, B the frame with the largest error and C
+the last frame.](figures/one-wrong-turn.png){#fig-one-wrong-turn}
+
 ## Random errors at every step
 
 A real odometer errs at every step, not once. To see what that does, the lab takes the true relative motion between
@@ -179,7 +187,15 @@ v^2\sigma_r^2\sum_{m=1}^{k-1} m^2 = v^2\sigma_r^2\,\frac{(k-1)\,k\,(2k-1)}{6} \;
 \quad\text{for large } k,
 $$ {#eq-drift-heading}
 
-and the RMS error grows as $k^{3/2}$ instead of $k^{1/2}$. A sum of a random walk appears again in @sec-imu: white
+and the RMS error grows as $k^{3/2}$ instead of $k^{1/2}$. @fig-sum-of-a-sum takes the noise through its two sums. The turns of the
+single steps stay small and change sign all the time. Their sum wanders, and often stays on one side of zero for a hundred frames or more.
+As long as it does, the next sum only grows. The car draws a smooth curve away from the road, in which the noise itself can no longer be seen.
+
+![Simulated heading noise of 0.057° per frame on a straight road at 0.8 m per frame. Left: the turns of one run. Middle: the
+heading errors of three runs. Right: the sideways errors of the same three runs. The grey bands are two standard
+deviations wide on each side, computed by hand from $\sigma_r$, $\sigma_r\sqrt{k}$ and @eq-drift-heading.](figures/sum-of-a-sum.png){#fig-sum-of-a-sum}
+
+A sum of a random walk appears again in @sec-imu: white
 accelerometer noise integrates to a velocity random walk and then to a position error with the same exponent, 3/2 in
 time [@woodman2007inertial, pdf p. 16]. Barfoot gets the same sum for a robot driving straight with a random turn at
 every step [@barfoot2026state, pdf p. 370].
@@ -218,6 +234,14 @@ velocity, sensor biases and calibration. What separates SLAM from odometry, in t
 recognition that the robot is back somewhere it has been, which turns the long chain of relative steps into a
 network with a constraint across it. The heading error that @fig-drift-topview accumulated over hundreds of metres
 can then be corrected, because the map says where the car must be.
+
+In @fig-second-lap a robot drives twice around a block. With odometry alone the second lap lies metres beside the first, and
+every grey line joins two estimates of one place. Loop closures tell the estimator that each of these lines should have
+almost no length. It then bends the whole route, also the first lap, until the two laps lie on each other. What is left is a small error of the shape as a
+whole, which no comparison of the two laps can show.
+
+![Two simulated laps around a block, with noise in the length and the heading of every step of 1 m. Left: the steps chained. Right: the same steps, with one loop
+closure for every 20 m of the second lap, solved with the least squares of @sec-batch-estimation.](figures/second-lap.png){#fig-second-lap}
 
 The same authors note that visual-inertial odometry is a reduced SLAM system with place recognition switched off,
 and that it already drifts by less than 0.5% of the distance travelled [@cadena2016past, pdf p. 3]. Odometry is
@@ -622,6 +646,13 @@ runs has a relative standard deviation of $\sqrt{1/(6N)}$: 9.1 % for 20 runs, wh
 2.9 % for 200. The smoke mode had cut the number of runs to save time. It now cuts frames and keeps all 200 runs, and
 the bound was not moved. The rule to take away: a smoke run may shrink the data, never the sample a checked statistic
 is computed from.
+
+@fig-how-many-runs repeats the check many times in a world where the model and the code are both right. With 20 runs, a large part of the
+correct results falls outside the grey band. The ratio of 1.155 lies out in the tail, where some correct results always fall. With 200 runs almost nothing falls outside, and a failure
+means something.
+
+![The ratio of the check for 20 and for 200 runs, each drawn 20,000 times from the chi-square distribution of the text. Grey: the ±10 %
+bound. Dotted: the ratio of the first smoke run.](figures/how-many-runs.png){#fig-how-many-runs}
 
 The second symptom is one you will meet if you write the simulation yourself: the heading-noise runs stay on the road
 in the top view, or the error grows without the runs leaving the road. The noise is then applied about the wrong axis.
