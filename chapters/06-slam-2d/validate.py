@@ -985,38 +985,47 @@ def ellipse(m, P2, k=np.sqrt(chi2.ppf(0.95, 2)), n=40):
     return m + (V @ (k * np.sqrt(np.maximum(w_, 0))[:, None] * np.stack([np.cos(t_), np.sin(t_)]))).T
 
 
-def draw_map(ax, frame, sim, L, title, upto):
+def draw_map(ax, frame, sim, L, title, upto, mag=1):
+    """mag enlarges each landmark's error and its ellipse about the true landmark; the path keeps its scale."""
     k, mu, P, ids = frame
     ax.plot(sim["x"][:, 0], sim["x"][:, 1], color="#cccccc", lw=4, zorder=0)
-    ax.plot(L[:, 0], L[:, 1], "x", color=REF, ms=5, label="true landmark")
     ax.plot(upto[:, 0], upto[:, 1], color=C[0], lw=1, ls="--", label="estimated path")
     for a, i in enumerate(ids):
-        m = mu[3 + 2 * a:5 + 2 * a]
-        el = ellipse(m, P[3 + 2 * a:5 + 2 * a, 3 + 2 * a:5 + 2 * a])
-        ax.plot(el[:, 0], el[:, 1], color=C[0], lw=0.8)
-        ax.plot(*m, ".", color=C[0], ms=3)
-    el = ellipse(mu[:2], P[:2, :2])
-    ax.plot(el[:, 0], el[:, 1], color=C[1], lw=1.2)
-    ax.plot(*mu[:2], "^", color=C[1], ms=6, label="robot")
+        m = L[i] + mag * (mu[3 + 2 * a:5 + 2 * a] - L[i])
+        el = ellipse(m, mag**2 * P[3 + 2 * a:5 + 2 * a, 3 + 2 * a:5 + 2 * a])
+        ax.plot(el[:, 0], el[:, 1], color=C[0], lw=1.0)
+        ax.plot(*np.array([L[i], m]).T, color=C[1], lw=1.4, zorder=2)
+        ax.plot(*m, ".", color=C[0], ms=5)
+    ax.plot(L[:, 0], L[:, 1], "x", color=REF, ms=5, label="true landmark")
+    if mag == 1:
+        el = ellipse(mu[:2], P[:2, :2])
+        ax.plot(el[:, 0], el[:, 1], color=C[1], lw=1.2)
+    ax.plot(*mu[:2], "^", color=C[1], ms=7, label="robot")
     ax.set_title(title)
     ax.set_aspect("equal")
     ax.set_xlabel("x (m)")
 
 
-f, ax = plt.subplots(1, 3, figsize=(13, 4.6), sharey=True)
-draw_map(ax[0], full0["frames"][kc0 - 1], sim0, L_MAIN, f"full covariance, pose {kc0 - 1} (before the loop closes)",
+f, ax = plt.subplots(1, 3, figsize=(13, 4.9), sharey=True)
+draw_map(ax[0], full0["frames"][kc0 - 1], sim0, L_MAIN, f"full covariance, pose {kc0 - 1},\nbefore the loop closes",
          full0["pose"][:kc0])
-draw_map(ax[1], full0["frames"][-1], sim0, L_MAIN, "full covariance, last pose", full0["pose"])
-draw_map(ax[2], bd0["frames"][-1], sim0, L_MAIN, "cross-correlations deleted, last pose", bd0["pose"])
+draw_map(ax[1], full0["frames"][-1], sim0, L_MAIN, "full covariance, last pose,\nerrors and ellipses 6 times as large", full0["pose"], 6)
+draw_map(ax[2], bd0["frames"][-1], sim0, L_MAIN, "cross-correlations deleted, last pose,\nerrors and ellipses 6 times as large", bd0["pose"], 6)
 ax[0].set_ylabel("y (m)")
-ax[0].legend(loc="center", fontsize=8)
+ax[0].set_ylim(-7, 39)
+for a_ in ax:
+    a_.set_xlim(-24, 21)
+f.tight_layout()
+h_, l_ = ax[0].get_legend_handles_labels()
+h_ += [plt.Line2D([], [], color=C[0], marker=".", ms=5, lw=1), plt.Line2D([], [], color=C[1], lw=1.4)]
+f.legend(h_, l_ + ["landmark estimate and 95 % ellipse", "its error"], loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=5)
 R.fig(f, "ekfslam-maps")
 
-f, ax = plt.subplots(1, 3, figsize=(14, 4.0), gridspec_kw={"wspace": 0.38})
+f, ax = plt.subplots(1, 3, figsize=(13, 4.0), gridspec_kw={"wspace": 0.32})
 q = np.percentile(var_e / v0, [10, 50, 90], 0)
 ku = np.arange(var_e.shape[1])
 ax[0].fill_between(ku, q[0], q[2], color=C[0], alpha=0.2, lw=0)
-ax[0].plot(ku, q[1], color=C[0], label="EKF, median and 10-90 %")
+ax[0].plot(ku, q[1], color=C[0], label="EKF, median and 10 to 90 %")
 ax[0].plot(ku, np.median(var_i / v0, 0), color=REF, ls="--", label="ideal EKF (Jacobians at the truth)")
 ax[0].axhline(0.06, color="#999999", lw=0.8, ls=":")
 ax[0].text(ku[-1], 0.065, "6 %", ha="right", va="bottom", fontsize=8, color="#666666")
@@ -1024,7 +1033,7 @@ ax[0].set_yscale("log")
 ax[0].set_xlabel("update")
 ax[0].set_ylabel("heading variance / initial")
 ax[0].set_title("stationary vehicle, one beacon")
-ax[0].legend(fontsize=8, loc="upper right")
+ax[0].legend(loc="upper center", bbox_to_anchor=(0.5, -0.16))
 nt_e = np.mean([o["ekf_t"] for o in by[s1]], 0)
 nt_i = np.mean([o["ideal_t"] for o in by[s1]], 0)
 ax[1].axhspan(lo3, hi3, color="#dddddd", lw=0)
@@ -1035,7 +1044,7 @@ ax[1].set_yscale("log")
 ax[1].set_xlabel("pose")
 ax[1].set_ylabel("mean pose NEES, 50 runs")
 ax[1].set_title(f"{s1:g} deg per step of heading noise")
-ax[1].legend(fontsize=8)
+ax[1].legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
 sty = {"ekf": (C[0], "-", "o", "EKF"), "ideal": (REF, "--", "s", "ideal EKF"), "batch": (C[2], "-.", "^", "batch (LM)"),
        "bd": (C[1], ":", "x", "EKF, correlations deleted")}
 ax[2].axhspan(lo3, hi3, color="#dddddd", lw=0)
@@ -1049,7 +1058,9 @@ for a_ in ax[1:]:
     a_.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
 ax[2].set_xlabel("odometry heading noise (deg per step)")
 ax[2].set_ylabel("mean final pose NEES, 50 runs")
-ax[2].legend(fontsize=8)
+ax[2].set_xticks(LEVELS, [f"{s:g}" for s in LEVELS])
+ax[2].set_xticks([], minor=True)
+ax[2].legend(loc="upper center", bbox_to_anchor=(0.45, -0.16), ncol=2, columnspacing=1.0)
 R.fig(f, "ekfslam-nees")
 
 f, ax = plt.subplots(figsize=(5.6, 3.8))
@@ -1064,12 +1075,12 @@ R.fig(f, "ekfslam-cost")
 f0 = fast[0]
 f, ax = plt.subplots(1, 3, figsize=(13, 3.8))
 E_ = np.array([f["ess"] for f in fast])
+ax[0].plot(f0["ess"], color="#aaaaaa", lw=0.7, label="run 0")
 ax[0].plot(np.median(E_, 0), color=C[0], label="median of 50 runs")
-ax[0].plot(f0["ess"], color=REF, lw=0.6, label="run 0")
 ax[0].axhline(50, color="#999999", ls=":", lw=0.8)
 ax[0].set_xlabel("pose")
 ax[0].set_ylabel("effective sample size")
-ax[0].legend(fontsize=8)
+ax[0].legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
 A_ = np.array([f["anc"] for f in fast])
 qa = np.percentile(A_, [10, 50, 90], 0)
 ax[1].fill_between(np.arange(A_.shape[1]), qa[0], qa[2], color=C[0], alpha=0.2, lw=0)
@@ -1091,18 +1102,18 @@ for (m_, P2_, c_, ls_, lab) in ((mf, Pf, C[1], "--", "FastSLAM, 95 % of the part
                                  C[0], "-", "EKF, 95 %")):
     el = ellipse(m_, P2_)
     ax[2].plot(el[:, 0], el[:, 1], color=c_, ls=ls_, label=lab)
-ax[2].plot(ff["mu_l"][:, i, 0], ff["mu_l"][:, i, 1], ".", color=C[1], ms=4, label="the 100 particles' estimates")
+ax[2].plot(ff["mu_l"][:, i, 0], ff["mu_l"][:, i, 1], ".", color=C[1], ms=9, label="the 100 particles' estimates")
 ax[2].plot(*L_MAIN[i], "x", color=REF, ms=9, mew=2, label="true landmark")
-ax[2].set_aspect("equal")
-ax[2].set_xlim(L_MAIN[i, 0] - 0.4, L_MAIN[i, 0] + 0.4)
-ax[2].set_ylim(L_MAIN[i, 1] - 0.4, L_MAIN[i, 1] + 0.4)
+ax[2].margins(0.12)
+ax[2].set_aspect("equal", adjustable="datalim")
 ax[2].set_xlabel("x (m)")
 ax[2].set_ylabel("y (m)")
 ax[2].set_title(f"landmark first seen at pose {ff['first'][i]}, run 0, last pose")
-ax[2].legend(fontsize=7, loc="lower left")
+ax[2].legend(loc="upper center", bbox_to_anchor=(0.45, -0.16), ncol=2, columnspacing=1.0)
+f.tight_layout()
 R.fig(f, "fastslam-depletion")
 
-f, ax = plt.subplots(1, 3, figsize=(15, 4.6))
+f, ax = plt.subplots(1, 3, figsize=(13, 4.4))
 
 
 def wilson(p, n=NA, z=1.96):
@@ -1111,41 +1122,42 @@ def wilson(p, n=NA, z=1.96):
     return c_ - h_, c_ + h_
 
 
-for p_, c_, ls, mk, lab in ((np.array([ar[d]["nn_wrong"] for d in SPACINGS]), C[1], "--", "s", "NN, first old site (k_c)"),
-                            (np.array([ar[d]["jc_wrong"] for d in SPACINGS]), C[0], "--", "o", "JCBB, first old site (k_c)"),
-                            (np.array([a2[d]["nn"] for d in SPACINGS]), C[1], "-", "s", "NN, two old sites (k_c2)"),
-                            (np.array([a2[d]["jc"] for d in SPACINGS]), C[0], "-", "o", "JCBB, two old sites (k_c2)")):
+for p_, c_, ls, mk, lab in ((np.array([ar[d]["nn_wrong"] for d in SPACINGS]), C[1], "--", "s", "NN, first old site ($k_c$)"),
+                            (np.array([ar[d]["jc_wrong"] for d in SPACINGS]), C[0], "--", "o", "JCBB, first old site ($k_c$)"),
+                            (np.array([a2[d]["nn"] for d in SPACINGS]), C[1], "-", "s", "NN, two old sites ($k_{c2}$)"),
+                            (np.array([a2[d]["jc"] for d in SPACINGS]), C[0], "-", "o", "JCBB, two old sites ($k_{c2}$)")):
     lo_, hi_ = wilson(p_)
     ax[0].errorbar(SPACINGS, p_, yerr=[p_ - lo_, hi_ - p_], color=c_, ls=ls, marker=mk, mfc="none" if ls == "--" else c_,
                    capsize=3, label=lab)
 ax[0].set_xlabel("twin spacing d (m)")
 ax[0].set_ylabel("fraction of scans with a wrong pairing")
 ax[0].invert_xaxis()
-ax[0].set_ylim(-0.02, 1.25)
-ax[0].legend(fontsize=7, loc="upper center", ncol=2)
-Lw, simw, kcw = w0["L"], w0["sim"], w0["kc"]
-for name, c_, mk in (("clean", C[0], "o"), ("wrong", C[1], "s")):
-    e = w0[f"{name}_e"]
-    lm = e["mu"][3:].reshape(-1, 2)
-    ax[1].plot(e["pose"][:, 0], e["pose"][:, 1], color=c_, lw=1, ls="-" if name == "clean" else "--")
-    ax[1].plot(lm[:, 0], lm[:, 1], mk, mfc="none", color=c_, ms=5,
-               label="known association" if name == "clean" else "one wrong pairing, then known")
-ax[1].plot(Lw[:, 0], Lw[:, 1], "x", color=REF, ms=4, label="true landmarks")
-ax[1].plot(*simw["x"][kcw, :2], "*", color=REF, ms=10, label="pose of the wrong pairing")
-ax[1].set_title("X1: one wrong pairing, run 0")
+ax[0].set_ylim(-0.02, 1.0)
+ax[0].legend(loc="upper center", bbox_to_anchor=(0.45, -0.16), ncol=2, columnspacing=1.0)
+simw, kcw = w0["sim"], w0["kc"]
+for name, c_, ls, lab in (("wrong", C[1], "-", "one wrong pairing, then known"), ("clean", C[0], "--", "known association")):
+    d_ = np.hypot(*(w0[f"{name}_e"]["pose"][:, :2] - simw["x"][:, :2]).T)
+    ax[1].plot(d_, color=c_, ls=ls, label=lab)
+ax[1].axvline(kcw, color="#999999", lw=0.8, ls=":")
+ax[1].text(kcw - 4, ax[1].get_ylim()[1] * 0.94, "wrong\npairing", ha="right", va="top", color=REF, fontsize=9)
+ax[1].set_xlabel("pose")
+ax[1].set_ylabel("position error of the robot (m)")
+ax[1].set_title("one wrong pairing, d = 1 m, run 0")
+ax[1].legend(loc="upper center", bbox_to_anchor=(0.5, -0.16))
 lp = loops[0]
-for name, c_, mk, lab in (("known", C[0], "o", "known association"), ("nn", C[1], "s", "nearest neighbour in the loop")):
-    e = lp[f"{name}_e"]
-    lm = e["mu"][3:].reshape(-1, 2)
-    ax[2].plot(e["pose"][:, 0], e["pose"][:, 1], color=c_, lw=1, ls="-" if name == "known" else "--")
-    ax[2].plot(lm[:, 0], lm[:, 1], mk, mfc="none", color=c_, ms=5, label=f"{lab}: {len(lm)} landmarks")
-ax[2].plot(lp["L"][:, 0], lp["L"][:, 1], "x", color=REF, ms=4, label=f"true: {len(lp['L'])}")
-ax[2].set_title("X2: association in the loop, d = 0.7 m, run 0")
-for a_ in ax[1:]:
-    a_.set_aspect("equal")
-    a_.set_xlabel("x (m)")
-    a_.set_ylabel("y (m)")
-    a_.legend(fontsize=7, loc="center")
+e = lp["nn_e"]
+lm, made = e["mu"][3:].reshape(-1, 2), np.array(e["ids"])                # made: the true landmark that opened each slot
+extra = np.array([i in made[:a] for a, i in enumerate(made)])            # a second or later slot for the same landmark
+ax[2].plot(lp["sim"]["x"][:, 0], lp["sim"]["x"][:, 1], color="#cccccc", lw=4, zorder=0)
+ax[2].plot(lp["L"][:, 0], lp["L"][:, 1], "x", color=REF, ms=5, label=f"true landmarks: {len(lp['L'])}")
+ax[2].plot(*lm[~extra].T, "o", mfc="none", color=C[0], ms=6, label=f"first slot of a landmark: {(~extra).sum()}")
+ax[2].plot(*lm[extra].T, "s", mfc="none", color=C[1], ms=10, mew=1.8, label=f"duplicates: {extra.sum()}")
+ax[2].set_title("nearest neighbour in the loop, d = 0.7 m, run 0")
+ax[2].set_aspect("equal")
+ax[2].set_xlabel("x (m)")
+ax[2].set_ylabel("y (m)")
+ax[2].legend(loc="upper center", bbox_to_anchor=(0.45, -0.16), ncol=2, columnspacing=1.0)
+f.tight_layout()
 R.fig(f, "assoc-failure")
 
 g0 = assoc.LandmarkGraph(sim0, ids=full0["ids"])

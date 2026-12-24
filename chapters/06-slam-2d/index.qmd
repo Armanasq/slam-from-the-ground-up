@@ -127,9 +127,10 @@ because nothing links them to it any more. The deleted filter's map error is lar
 {{< var ch06.e_0p1_bd_worse >}} of {{< var ch06.nmc >}} runs (C1c). @fig-ekfslam-maps shows one run.
 
 ![One run at 0.4° per step. Left: the full EKF one pose before the loop closes, with 95 % ellipses; the landmarks
-mapped late in the lap carry the robot's accumulated error. Middle: the same filter at the last pose; the loop closure
-has shrunk every ellipse and moved every landmark. Right: the filter with its cross-correlations deleted, at the last
-pose; its ellipses are too small to see, and the landmarks are where they were placed.](figures/ekfslam-maps.png){#fig-ekfslam-maps}
+mapped late in the lap carry the robot's accumulated error. Middle: the same filter at the last pose. The loop closure
+has shrunk the large ellipses and moved the landmarks, so the errors and ellipses are drawn six times as large as they
+are, from the true landmarks. Right: the filter with its cross-correlations deleted, at the last pose, drawn in the same way.
+Most of its ellipses are smaller than the dots, and most of the true landmarks are far outside them.](figures/ekfslam-maps.png){#fig-ekfslam-maps}
 
 ::: {.content-visible when-format="html"}
 Move the slider through the run, and switch between the full filter and the one without cross-correlations. Watch the
@@ -552,7 +553,7 @@ damages most what FastSLAM says about the map it built early.
 ![FastSLAM 1.0, 100 particles, 0.4° per step. Left: effective sample size before resampling. Middle: number of distinct
 particles at each pose from which the final set descends (median and 10 to 90 % of 50 runs); all of them descend from
 one particle until late in the lap. Right: a landmark first seen at the start, at the last pose of run 0: the particles'
-estimates coincide, and the 95 % ellipse of their mixture is far smaller than the EKF's.](figures/fastslam-depletion.png){#fig-fastslam-depletion}
+estimates coincide, and the 95 % ellipse of their mixture is much smaller than the EKF's and leaves out the true landmark.](figures/fastslam-depletion.png){#fig-fastslam-depletion}
 
 ::: {.content-visible when-format="html"}
 The same run as a video: the particles (orange dots) and the paths of their ancestors (blue). The paths merge into
@@ -698,7 +699,7 @@ a quarter of the landmarks would end outside their 99 % ellipses. The median fra
 the same as without the error ({{< var ch06.x_clean_frac >}}), and the map RMS error is {{< var ch06.x_wrong_rms >}} m
 against {{< var ch06.x_clean_rms >}} m. The test that found why compared the two runs pose by pose: the wrong update
 moves the robot about 1.1 m, twice its σ, and the next quarter lap of correct measurements pulls the map back to within
-a decimetre (`ledger.md`). One error followed by correct associations is repaired here. X1r, which replaced X1, reads
+a decimetre (`ledger.md`; the middle panel of @fig-assoc-failure shows one run). One error followed by correct associations is repaired here. X1r, which replaced X1, reads
 the damage where it is, right after the wrong update: on fresh seeds the mean pose NEES at $k_c$ is
 {{< var ch06.x1r_wrong >}} against {{< var ch06.x1r_clean >}} for the clean runs, above the clean value in
 {{< var ch06.x1r_up >}} of {{< var ch06.x1r_n >}} runs.
@@ -709,7 +710,7 @@ world at 0.7 m. Each makes about {{< var ch06.x2_nn_bad >}} (NN) and {{< var ch0
 per run, and both leave {{< var ch06.x2_nn_slots >}} and {{< var ch06.x2_jc_slots >}} landmarks in a map of 60
 (median). A measurement of a mapped landmark that fails the gate is added again as a new one, and most of these failures
 need no bad update: a 99 % gate refuses one correct measurement in a hundred by design, and the lab uses the same
-number to declare a landmark new. The same code in the world of single, well separated landmarks duplicates about one
+number to declare a landmark new (@fig-assoc-failure, right). The same code in the world of single, well separated landmarks duplicates about one
 measurement in a hundred too, and with a 99.99 % gate nearly all duplicates disappear in both worlds, while the position
 error among the twins stays (`ledger.md`, 22 December 2026). The duplicates come from the gate; the position error comes
 from the wrong pairings. The final position
@@ -754,9 +755,10 @@ the same pose and the poses beside it, while the one false loop closure of @sec-
 ones and bent the whole route.
 
 ![Left: wrong-scan rate against twin spacing for nearest neighbour and JCBB, at the first old site ($k_c$, open
-markers) and with two old sites in view ($k_{c2}$, filled), with 95 % intervals. Middle: one wrong pairing at the
-star, then known association; the two maps nearly coincide. Right: nearest neighbour in the loop at 0.7 m; the map
-holds duplicates.](figures/assoc-failure.png){#fig-assoc-failure}
+markers) and with two old sites in view ($k_{c2}$, filled), with 95 % intervals. Middle: the position error
+of the robot in one run, with one wrong pairing at the dotted line and known association everywhere else. The error jumps
+and is repaired within a few poses. Right: the map of nearest neighbour in the loop at 0.7 m, in one run. The orange
+squares are slots opened for a landmark that already had one.](figures/assoc-failure.png){#fig-assoc-failure}
 
 ## The same data as a graph {#sec-slam2d-graph}
 

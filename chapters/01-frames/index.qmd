@@ -399,9 +399,10 @@ ground-truth velocity, against the accelerometer in 0.5 s blocks over the whole 
 blocks), and shifting the timestamps by ±20 ms changes the median by little ({{< var ch01.diag_shift_range_deg >}}°).
 The wrong conventions miss by {{< var ch01.g_conj_deg >}}° and {{< var ch01.g_xyzw_deg >}}° (@fig-gravity).
 
-![Angle between measured and predicted gravity in the first still samples, for the documented quaternion order and
-two wrong readings. The documented order misses by {{< var ch01.g_angle_deg >}}°, above the 1.0° bound written before the run; the wrong
-readings miss by {{< var ch01.g_conj_deg >}}°.](figures/gravity-convention.png){#fig-gravity}
+![Which way is up, in the body's x-z plane, as unit vectors from the grey dot (the body), for the first still samples.
+The accelerometer measures it; the other three are predicted from the ground-truth quaternion, read in three ways. The
+documented order misses by {{< var ch01.g_angle_deg >}}°, above the 1.0° bound written before the run; the wrong
+readings point almost the opposite way along x and miss by {{< var ch01.g_conj_deg >}}°.](figures/gravity-convention.png){#fig-gravity}
 
 So the convention is right and the check was badly specified. K4 was not rewritten to pass; a check changed after it
 fails is no longer a test. I retired it on 20 December 2026, and its replacement K4r was written down

@@ -774,19 +774,22 @@ R["ex_huber_ate_m"] = f"{ate(Xh):.6f}"
 
 # ================= figures =================
 # curve fit
-f, ax = plt.subplots(1, 2, figsize=(10, 3.6))
-ax[0].scatter(xc, yc, s=6, color="#999999", label="data, $\\sigma$ = 1")
-ax[0].plot(xc, np.exp(V @ th_true), color=REF, lw=2.2, label="truth (1, 2, 1)")
-ax[0].plot(xc, np.exp(V @ th_lm), color=C[0], ls="--", label="LM and GN fit")
+f, ax = plt.subplots(1, 2, figsize=(9.5, 3.7))
+ax[0].semilogy(xc, yc, ".", ms=4, color="#999999")
+ax[0].semilogy(xc, np.exp(V @ th_true), color=REF, lw=3)
+ax[0].semilogy(xc, np.exp(V @ th_lm), color=C[0], ls="--")
+ax[0].semilogy(xc, np.exp(V @ th0), color=C[1], ls=":", lw=2)
+ax[0].text(0.05, 230, "start (2, −1, 5)", color=REF)
+ax[0].text(0.57, 7.5, "data, truth (black)\nand fit (blue, dashed)", color=REF, va="top")
 ax[0].set_xlabel("x")
 ax[0].set_ylabel("y")
-ax[0].legend(loc="upper left")
-ax[1].semilogy(h_gn["cost"], color=C[1], marker="o", ms=3, label="Gauss-Newton")
-ax[1].semilogy(h_lm["cost"], color=C[0], ls="--", marker="s", ms=3, label="Levenberg-Marquardt")
-ax[1].axhline(sci.cost, color=REF, lw=0.8, ls=":", label="scipy minimum")
+for h_, c, ls, mk, lab in ((h_gn, C[1], "--", "o", "Gauss-Newton"), (h_lm, C[0], "-", "s", "Levenberg-Marquardt")):
+    d_ = np.array(h_["cost"]) - sci.cost
+    ax[1].semilogy(np.arange(len(d_))[d_ > 1e-11], d_[d_ > 1e-11], color=c, ls=ls, marker=mk, ms=4, label=lab)     # below: rounding
 ax[1].set_xlabel("iteration")
-ax[1].set_ylabel("cost $\\frac{1}{2}\\sum r_i^2$")
+ax[1].set_ylabel("cost above the minimum")
 ax[1].legend()
+f.tight_layout()
 R.fig(f, "curve-fit")
 
 # 2D surface: basins, the failure, cost against iteration
@@ -803,23 +806,27 @@ def surface(ax_):
     ax_.set_xlabel("a")
 
 
-f, ax = plt.subplots(1, 3, figsize=(13, 4.1))
+f, ax = plt.subplots(1, 3, figsize=(11, 4.2), layout="constrained")
+AG, BG = np.meshgrid(ga, gb, indexing="ij")
 for a_, (name, title) in zip(ax[:2], [("gn", "Gauss-Newton"), ("lm", "Levenberg-Marquardt (Nielsen)")]):
-    surface(a_)
-    ok = grid[name][0]
-    AG, BG = np.meshgrid(ga, gb, indexing="ij")
-    a_.scatter(AG[ok], BG[ok], s=5, color=C[0], marker="o", lw=0, label="converges")
-    a_.scatter(AG[~ok], BG[~ok], s=9, color=C[1], marker="x", lw=0.8, label="fails")
-    a_.set_title(f"{title}: fails from {(~ok).sum()} of 1681 starts", fontsize=9)
+    ok, its = grid[name]
+    pc = a_.pcolormesh(ga, gb, np.where(ok, its, np.nan).T, cmap="Blues", vmin=0, vmax=30, shading="nearest")
+    a_.scatter(AG[~ok], BG[~ok], s=9, color=C[1], marker="x", lw=0.8)
+    a_.plot(*ab_star, marker="*", color=REF, ms=11, ls="none")
+    a_.grid(False)
+    a_.set_xlabel("a")
+    a_.set_title(f"{title}:\nfails from {(~ok).sum()} of 1681 starts", fontsize=9)
 ax[0].set_ylabel("b")
-ax[0].legend(loc="lower left", fontsize=8, markerscale=2)
+f.colorbar(pc, ax=ax[:2], orientation="horizontal", extend="max", shrink=0.6, aspect=30, label="iterations until it converged")
 surface(ax[2])
+ax[2].set_yticks([-5, 0, 5, 10])
+f.get_layout_engine().set(w_pad=0.12)
 pg = path_gn[np.all(np.isfinite(path_gn), 1)]
 ax[2].plot(pg[:, 0], pg[:, 1], color=C[1], ls="--", marker="x", ms=5, label="Gauss-Newton")
 ax[2].plot(path_lm[:, 0], path_lm[:, 1], color=C[0], marker="o", ms=3, label="Levenberg-Marquardt")
 ax[2].plot(a_s, b_s, marker="s", color=REF, ms=6, ls="none")
-ax[2].set_title(f"steps from ({a_s:.1f}, {b_s:.1f})", fontsize=9)
-ax[2].legend(loc="lower left", fontsize=8)
+ax[2].set_title(f"steps from ({a_s:.1f}, {b_s:.1f}),\ncontours of log10 cost", fontsize=9)
+ax[2].legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), fontsize=9)
 R.fig(f, "gn-lm-basins")
 
 f, ax = plt.subplots(figsize=(6.5, 3.2))
@@ -836,27 +843,37 @@ ax.legend()
 R.fig(f, "gn-lm-cost")
 
 # pose graph: map, sparsity, timing
-f = plt.figure(figsize=(12, 4.2))
+f = plt.figure(figsize=(12, 4.6))
 a0 = f.add_subplot(1, 3, 1)
-a0.plot(Xt[:, 0, 3], Xt[:, 2, 3], color=REF, lw=2.2, label="ground truth")
-a0.plot(X0[:, 0, 3], X0[:, 2, 3], color=C[1], ls=":", lw=1.2, label="dead reckoning (start)")
+a0.plot(Xt[:, 0, 3], Xt[:, 2, 3], color=REF, lw=2.6, label="ground truth")
+a0.plot(X0[:, 0, 3], X0[:, 2, 3], color=C[1], ls=":", lw=1.6, label="dead reckoning (start)")
 a0.plot(X_lm[:, 0, 3], X_lm[:, 2, 3], color=C[0], ls="--", lw=1.2, label="LM solution")
-for i, j in loops:
-    a0.plot(Xt[[i, j], 0, 3], Xt[[i, j], 2, 3], color=C[2], lw=2.5)
+lp = np.array(loops)
+a0.plot(Xt[lp[:, 0], 0, 3], Xt[lp[:, 0], 2, 3], "o", color=C[2], ms=11, mfc="none", mew=2, label="loop closure")   # its two ends are metres apart
 a0.set_aspect("equal")
 a0.set_xlabel("x (m)")
 a0.set_ylabel("z (m)")
-a0.legend(fontsize=7.5, loc="lower left")
+a0.legend(fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, columnspacing=1.0)
 a1 = f.add_subplot(1, 3, 2)
-a1.spy(blk, markersize=0.6, color=REF)
+a1.plot(*np.nonzero(blk)[::-1], "s", ms=1, color=REF)
+a1.plot(np.r_[lp[:, 0], lp[:, 1]], np.r_[lp[:, 1], lp[:, 0]], "o", color=C[2], ms=7, mfc="none", mew=1.8)
+a1.set_xlim(-12, N + 11)
+a1.set_ylim(N + 11, -12)
+a1.set_aspect("equal")
 a1.set_title(f"non-zero 6x6 blocks of H: {blk.sum()} of {N * N}", fontsize=9)
 a1.set_xlabel("keyframe")
+a1.set_ylabel("keyframe")
+a1.text(N / 2 + 20, N / 2 - 20, "odometry", rotation=-45, ha="center", va="center", color=REF, fontsize=9)
+a1.text(20, N - 20, "circles: loop closures", color=REF, fontsize=9)
 a2 = f.add_subplot(1, 3, 3)
 a2.loglog([t[1] for t in tim_d], [t[3] for t in tim_d], color=C[1], ls="--", marker="s", label=f"dense Cholesky, slope {sl_d:.1f}")
 a2.loglog([t[1] for t in tim], [t[2] for t in tim], color=C[0], marker="o", label=f"sparse, slope {sl_s:.1f}")
+a2.set_xticks([t[1] for t in tim], [f"{t[1]:,}" for t in tim], rotation=30)
+a2.set_xticks([], minor=True)
 a2.set_xlabel("unknowns n")
 a2.set_ylabel("one linear solve (s)")
-a2.legend(fontsize=8)
+a2.legend(fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.28))
+f.tight_layout()
 R.fig(f, "pose-graph")
 
 # gauge: eigenvalues and sigma along the route in two gauges
@@ -880,7 +897,7 @@ ax[1].legend(fontsize=8)
 R.fig(f, "gauge")
 
 # covariance: pose graph Monte Carlo and the bearing case
-f, ax = plt.subplots(1, 3, figsize=(13, 4.0))
+f, ax = plt.subplots(1, 3, figsize=(11, 3.9))
 q = len(kv) - 1
 e2 = E[:, q][:, [0, 2]]
 S2 = S_true[kv[q] - 1][np.ix_([0, 2], [0, 2])]
@@ -892,28 +909,32 @@ def ellipse(S, k2):
     return (U_ * np.sqrt(k2 * w_)) @ np.vstack([np.cos(ang), np.sin(ang)])
 
 
-ax[0].scatter(e2[:, 0], e2[:, 1], s=2, color=REF, alpha=0.4, lw=0, label="Monte Carlo, 1000 solves")
+ax[0].scatter(e2[:, 0], e2[:, 1], s=2, color=REF, alpha=0.5, lw=0, label="errors of 1000 solves")
 el = ellipse(S2, chi2.ppf(0.95, 2))
 ax[0].plot(el[0], el[1], color=C[0], lw=1.8, label="inverse Hessian, 95 %")
-ax[0].set_aspect("equal")
 ax[0].set_xlabel("$\\rho_x$ (m)")
 ax[0].set_ylabel("$\\rho_z$ (m)")
 ax[0].set_title(f"KITTI 00 pose graph, keyframe {kv[q]}", fontsize=9)
-ax[0].legend(fontsize=7.5, loc="lower left")
 for a_, b, title in [(ax[1], b_lo, "bearing-only, 1 mrad"), (ax[2], b_hi, "bearing-only, 20 mrad")]:
-    a_.scatter(b["errs"][:, 0], b["errs"][:, 1], s=2, color=REF, alpha=0.4, lw=0)
+    a_.scatter(b["errs"][:, 0], b["errs"][:, 1], s=3, color=REF, alpha=0.5, lw=0)
     el = ellipse(b["St"], chi2.ppf(0.95, 2))
     a_.plot(el[0], el[1], color=C[0], lw=1.8)
     a_.set_title(f"{title}: inside {b['cov']:.3f}", fontsize=9)
     a_.set_xlabel("x error (cross-range, m)")
     if b is b_hi:
-        lim = np.percentile(np.abs(b["errs"][:, 1]), 99)
-        a_.set_ylim(-lim, lim)
-ax[1].set_ylabel("y error (range, m)")
+        out_ = (np.abs(b["errs"][:, 0]) > 2.6) | (b["errs"][:, 1] > 60)
+        a_.set_xlim(-2.6, 2.6)
+        a_.set_ylim(-20, 60)
+        a_.text(0.97, 0.97, f"{out_.sum()} of {len(out_)}\noutside the frame", transform=a_.transAxes, ha="right", va="top", color=REF, fontsize=9)
+    a_.set_ylabel("y error (range, m)")
+f.tight_layout()
+h_, l_ = ax[0].get_legend_handles_labels()
+f.legend(h_, l_, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=2, markerscale=5)
 R.fig(f, "covariance")
 
 # robust kernels: weights, the false closure, the influence slopes
-f, ax = plt.subplots(1, 3, figsize=(13, 3.9))
+f, ax = plt.subplots(2, 2, figsize=(9.5, 7.6))
+ax = ax.ravel()
 uu = np.linspace(0, 15, 400)
 sty = {"L2": (REF, ":"), "Huber": (C[0], "-"), "Cauchy": (C[1], "--"), "Geman-McClure": (C[2], "-.")}
 for name, K in KER.items():
@@ -921,20 +942,32 @@ for name, K in KER.items():
 ax[0].axvline(kc, color="#bbbbbb", lw=0.8)
 ax[0].set_xlabel("Mahalanobis norm u of a residual block")
 ax[0].set_ylabel("IRLS weight w(u)")
-ax[0].legend(fontsize=8)
-ax[1].plot(Xt[:, 0, 3], Xt[:, 2, 3], color="#bbbbbb", lw=3)
-for name, (Xr, a_te) in rob.items():
-    ax[1].plot(Xr[:, 0, 3], Xr[:, 2, 3], color=sty[name][0], ls=sty[name][1], lw=1.2, label=f"{name}: ATE {a_te:.2f} m")
-ax[1].plot(Xt[[i_f, jf], 0, 3], Xt[[i_f, jf], 2, 3], color=C[3], lw=2.5, marker="o", label="false loop closure")
+ax[1].plot(Xt[:, 0, 3], Xt[:, 2, 3], color="#bbbbbb", lw=3, label="truth")
+for name in ("L2", "Huber"):
+    Xr = rob[name][0]
+    ax[1].plot(Xr[:, 0, 3], Xr[:, 2, 3], color=sty[name][0], ls=sty[name][1], lw=1.4)
+ax[1].plot(Xt[[i_f, jf], 0, 3], Xt[[i_f, jf], 2, 3], color=C[3], lw=3.5, marker="o", label="false loop closure")
 ax[1].set_aspect("equal")
 ax[1].set_xlabel("x (m)")
 ax[1].set_ylabel("z (m)")
-ax[1].legend(fontsize=7, loc="lower left")
+ax[1].legend(fontsize=9, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2)
+for name, (Xr, a_te) in rob.items():
+    ax[2].semilogy(np.arange(1, N), np.linalg.norm(Xr[1:, :3, 3] - Xt[1:, :3, 3], axis=1), color=sty[name][0], ls=sty[name][1], lw=1.4)
+for k in (i_f, jf):
+    ax[2].axvline(k, color=C[3], lw=3, zorder=0)
+ax[2].set_ylim(0.1, 200)
+ax[2].set_xlabel("keyframe")
+ax[2].set_ylabel("distance from the truth (m)")
 for name in KER:
-    ax[2].loglog(ms, shift[name], color=sty[name][0], ls=sty[name][1], marker="o", ms=3, label=f"{name} ({slope[name]:+.2f})")
-ax[2].set_xlabel("outlier offset m (m)")
-ax[2].set_ylabel("largest keyframe shift (m)")
-ax[2].legend(fontsize=7.5)
+    ax[3].loglog(ms, shift[name], color=sty[name][0], ls=sty[name][1], marker="o", ms=4)
+    ax[3].text(54, shift[name][-1], f"slope {slope[name]:+.2f}", color=REF, fontsize=9, va="center")
+ax[3].set_xlim(4.5, 130)
+ax[3].set_xticks(ms, [f"{m:.0f}" for m in ms])
+ax[3].set_xticks([], minor=True)
+ax[3].set_xlabel("outlier offset m (m)")
+ax[3].set_ylabel("largest keyframe shift (m)")
+f.tight_layout()
+f.legend(*ax[0].get_legend_handles_labels(), loc="upper center", bbox_to_anchor=(0.5, 0.01), ncol=4)
 R.fig(f, "robust")
 
 # ================= interactive data and the video =================

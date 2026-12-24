@@ -488,9 +488,9 @@ error grows as the residual bias integrates (@fig-esekf). In yaw neither filter 
 tuning B ends {{< var ch04.eB_yaw_end_deg >}}° off against {{< var ch04.gyro_yaw_end_deg >}}° for plain integration.
 Its corrections to tilt and bias also move yaw; I have not traced which of them accounts for the difference.
 
-![The attitude filter on EuRoC V2_01. Top: tilt error (angle between estimated and true gravity direction) for both
-tunings and for gyro integration, with tuning B's 2σ. Middle: yaw error of tuning B with its ±2σ band, which widens
-because yaw is unobservable. Bottom: NEES of both tunings with the per-sample 95 % band of $\chi^2_3$.](figures/esekf-euroc.png){#fig-esekf}
+![The attitude filter on EuRoC V2_01. Top: tilt error (angle between estimated and true gravity direction, log scale) for
+both tunings and for gyro integration, with tuning B's 2σ. Middle: yaw error of tuning B and of gyro integration, with
+tuning B's ±2σ band, which widens because yaw is unobservable. Bottom: NEES of both tunings with the per-sample 95 % band of $\chi^2_3$.](figures/esekf-euroc.png){#fig-esekf}
 
 ## NEES and NIS: is the covariance honest?
 
@@ -645,7 +645,7 @@ value on both, and within 5 s the NEES reached {{< var ch04.f1r_v2_02_nees_max >
 {{< var ch04.f1r_v2_03_nees_max >}} (V2_03) while σ sat below 12°.
 
 ![The attitude filter started 120° and 5° from the truth. Top: tuning B. Bottom: the same with
-$\sigma_f$ = 0.5 m/s². Left: NEES with the per-sample 95 % band. Right: true attitude error (solid or dashed) and the
+$\sigma_f$ = 0.5 m/s². Left: NEES of the 120° start (solid) and the 5° start (dashed), with the per-sample 95 % band in grey. Right: true attitude error (solid or dashed) and the
 smallest standard deviation of the attitude block (dotted).](figures/esekf-bad-start.png){#fig-badstart}
 
 After take-off, at {{< var ch04.takeoff_s >}} s, the 5° start with $\sigma_f$ = 0.5 m/s² also leaves the band, reaching a NEES of

@@ -164,7 +164,7 @@ lm [ 1.00546358 -0.00962037] 19 21.9 19.9 14.3 5.25 1.37 0.783
 The last two lines end with the first six costs of each run. Gauss-Newton recovers here after its jump to $6.4 \times
 10^4$: once a prediction $e^u$ is far above its measurement, a Gauss-Newton step lowers $u$ by almost exactly 1, so the
 exponent of the third point falls 5.9, 4.9, 4.0, 3.1, 2.4 and the run converges in 11 steps. From starts where the
-exponent is much larger, or the curve nearly flat, the overshoot is too large to walk back from, and @sec-gn-fails
+curve is nearly flat, the first step lands so high on the exponential that it is too far to walk back, and @sec-gn-fails
 maps those starts on Gao's curve.
 Levenberg-Marquardt's cost never rises, and it pays with 19 factorisations for 14 accepted steps.
 
@@ -321,19 +321,25 @@ answer within {{< var ch05.c_diff >}} (relative). The covariance $\sigma^2 (J^\t
 fits: the three variance ratios lie between {{< var ch05.c_ratio_min >}} and {{< var ch05.c_ratio_max >}}, inside
 the band [{{< var ch05.ratio_lo >}}, {{< var ch05.ratio_hi >}}] that 1000 draws can resolve.
 
-![Gao's curve fit. Left: the data, the true curve and the fit. Right: cost against iteration for Gauss-Newton and
-Levenberg-Marquardt from Gao's start, with scipy's minimum dotted; on this problem the two methods take almost the
-same path.](figures/curve-fit.png){#fig-curve-fit}
+@fig-curve-fit shows the start and the end, and the way between them. Each step divides the distance to the minimum by
+a larger factor than the step before it. The damping that Levenberg-Marquardt still carries costs it a little.
+
+![Gao's curve fit. Left: the curve at Gao's start and after the fit, with the data and the truth, on a log scale. Right:
+how far the cost is above scipy's minimum at each iteration, down to the rounding of the cost.](figures/curve-fit.png){#fig-curve-fit}
 
 To see Gauss-Newton fail, hold $c$ at its fitted value and start the two-parameter problem from each point of a
 $41 \times 41$ grid over $a \in [-9, 11]$, $b \in [-8, 12]$. Gauss-Newton fails from {{< var ch05.f_gn_fail_n >}}
 starts ({{< var ch05.f_gn_fail_pct >}} %); Levenberg-Marquardt with Nielsen's rule converges from
-{{< var ch05.f_lm_rescue_pct >}} % of those. The failures are where $\exp(ax^2 + bx + c)$ is either huge, so one step
-overshoots by orders of magnitude, or flat, so $J^\top J$ is nearly singular and the step is enormous.
+{{< var ch05.f_lm_rescue_pct >}} % of those. The failures fill one corner of @fig-basins, where
+$\exp(ax^2 + bx + c)$ is nearly flat. $J^\top J$ is nearly singular there and the first step is enormous. It lands
+where the exponent is so large that the cost overflows, or that walking back at about 1 per step takes more than the
+{{< var ch05.f_gn_it >}} iterations allowed. The opposite corner, where the exponential is already huge at the start,
+only takes more steps.
 
-![Left and middle: which starts converge (dots) and which fail (crosses) for Gauss-Newton and for Levenberg-Marquardt,
-over contours of $\log_{10}$ cost; the star is the minimum. Right: the steps of both methods from
-{{< var ch05.f_start >}}, the failing Gauss-Newton start nearest the minimum.](figures/gn-lm-basins.png){#fig-basins}
+![Left and middle: the number of iterations from each start, for Gauss-Newton and for Levenberg-Marquardt. Crosses are
+starts from which the method fails, and the star is the minimum. Right: the steps of both methods from
+{{< var ch05.f_start >}} (square), the failing Gauss-Newton start nearest the minimum. Gauss-Newton's first step leaves
+the frame.](figures/gn-lm-basins.png){#fig-basins}
 
 ![Cost against iteration from {{< var ch05.f_start >}}. Gauss-Newton's cost jumps by orders of magnitude and never
 settles in {{< var ch05.f_gn_it >}} iterations; Levenberg-Marquardt's never rises, because a step that would raise it
@@ -468,9 +474,9 @@ The first line reads keyframes, factors, iterations, factorisations and the conv
 in an accepted step, so the {{< var ch05.main_lm_fact >}} factorisations against {{< var ch05.main_lm_it >}}
 iterations count the trial steps the gain ratio rejected and retried with more damping.
 
-![Left: the KITTI 00 ground truth, the dead-reckoning start and the LM solution, with the loop closures as thick
-segments. Middle: the non-zero $6 \times 6$ blocks of $H$, a band from the odometry and a few off-diagonal pairs from
-the loop closures. Right: the time of one linear solve against the number of unknowns for a dense Cholesky
+![Left: the KITTI 00 ground truth, the dead-reckoning start and the LM solution, with a circle at each loop closure.
+Middle: the non-zero $6 \times 6$ blocks of $H$, a band from the odometry and one pair of blocks (circled) from each loop
+closure. Right: the time of one linear solve against the number of unknowns for a dense Cholesky
 factorisation and a sparse one.](figures/pose-graph.png){#fig-pose-graph}
 
 ### Sparsity
@@ -559,7 +565,7 @@ standard error of about $72\sqrt{2/999} = 3.2$), and a fraction {{< var ch05.v_c
 run's value. The mean rules out a wrong noise model or a miscounted gauge, which would shift it by whole degrees of
 freedom; the main run's seed is a draw from the tail, and V1 and V2 pass because they score 1000 draws, not that one.
 
-To see where it does not hold, take a point seen in bearing only from two observers 2 m apart at a range of 20 m. The
+To see where it does not hold (@fig-covariance), take a point seen in bearing only from two observers 2 m apart at a range of 20 m. The
 range is then poorly determined: $\sigma_R / R \approx \sqrt 2 R\,\sigma_\theta / b$, 1.4 % at 1 mrad and 28 % at
 20 mrad. At 1 mrad the inverse Hessian holds: coverage {{< var ch05.b_lo_cov >}}, range variance ratio
 {{< var ch05.b_lo_rr >}} (V3). At 20 mrad the spread of the estimate along the range is
@@ -568,8 +574,8 @@ range is then poorly determined: $\sigma_R / R \approx \sqrt 2 R\,\sigma_\theta 
 from the curvature at the minimum cannot describe the spread.
 
 ![Left: 1000 Monte Carlo errors of one keyframe of the pose graph with the 95 % ellipse of the inverse Hessian. Middle
-and right: the bearing-only point at 1 mrad and at 20 mrad, with the same ellipse, the axes not to the same scale; at 20 mrad
-the errors spill out along the range direction.](figures/covariance.png){#fig-covariance}
+and right: the bearing-only point at 1 mrad and at 20 mrad, with the same ellipse. The two axes of a panel are not to the
+same scale. At 20 mrad the errors bunch at short range and spill out at long range.](figures/covariance.png){#fig-covariance}
 
 ### When the errors share a bias {#sec-common-bias}
 
@@ -753,7 +759,7 @@ answer has cost {{< var ch05.r2_cost_gtsam_huber >}} against {{< var ch05.r2_cos
 slamkit's exact solver started from GTSAM's answer goes on to its own (R2b, post hoc).
 
 For the influence test (R3) the outlier is a copy of the true loop closure between keyframes {{< var ch05.r3_pair >}}
-with its translation offset by $m$ = 5, 10, 20 and 50 m. The fitted slopes are {{< var ch05.r3_slope_l2 >}} for least
+with its translation offset by $m$ = 5, 10, 20 and 50 m (@fig-robust, bottom right). The fitted slopes are {{< var ch05.r3_slope_l2 >}} for least
 squares, {{< var ch05.r3_slope_huber >}} for Huber, {{< var ch05.r3_slope_cauchy >}} for Cauchy and
 {{< var ch05.r3_slope_geman >}} for Geman-McClure; the three robust slopes are within their bands.
 
@@ -776,9 +782,10 @@ cost decrease is {{< var ch05.r3_huber_rate >}} times the previous one, Huber ne
 iterations at $m$ = 5 m, and every solve converged: {{< var ch05.r3_conv >}}. R3 counts as a
 pass on a harness changed after its failure, and the R3 entry in `ledger.md` stays open.
 
-![Left: the IRLS weight of each kernel. Middle: the trajectory with one false loop closure (thick segment) under each
-kernel. Right: the largest keyframe shift caused by an offset loop closure against the offset, with the fitted
-slopes.](figures/robust.png){#fig-robust}
+![Top left: the IRLS weight of each kernel; the grey line is the scale $k$. Top right: the trajectory with one false
+loop closure (thick segment), under least squares (dotted) and Huber (solid). Bottom left: the distance of each keyframe
+from the truth under all four kernels, with the two ends of the false closure marked. Bottom right: the largest keyframe
+shift caused by an offset loop closure against the offset, with the fitted slopes.](figures/robust.png){#fig-robust}
 
 ## Write it yourself {#sec-batch-write}
 

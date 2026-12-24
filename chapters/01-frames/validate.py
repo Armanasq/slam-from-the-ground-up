@@ -166,13 +166,19 @@ R.fig(f, "velodyne-on-image")
 R["proj_points"] = int(inside.sum())
 
 # ---- figure: gravity check ----
-f, ax = plt.subplots(figsize=(5.5, 2.8))
-names = ["w, x, y, z\n(correct)", "conjugate", "read as\nx, y, z, w"]
-vals = [e_ok, e_conj, e_xyzw]
-ax.bar(names, vals, color=[C[0], C[1], C[1]], width=0.55)
-for i, val in enumerate(vals):
-    ax.text(i, val + 2, f"{val:.1f}°", ha="center", color=REF)
-ax.set_ylabel("angle to measured gravity (deg)")
-ax.grid(axis="x", visible=False)
+# up in the body frame, seen in the body's x-z plane: all four directions lie within 1.5 deg of it
+f, ax = plt.subplots(figsize=(6.5, 3.2))
+for d, c, ls, lw in ((a / np.linalg.norm(a), REF, "-", 5), (pred, C[0], "-", 2), (conj, C[1], "-", 4), (xyzw, C[3], "--", 1.8)):
+    ax.plot([0, d[0]], [0, d[2]], color=c, ls=ls, lw=lw, solid_capstyle="butt")
+    ax.plot(d[0], d[2], "o", color=c, ms=2 * lw + 3)
+ax.plot(0, 0, "o", color="#666666", ms=5)
+for xy, txt, ha in (((0.98, -0.44), "accelerometer (black)", "center"), ((1.02, -0.06), "read as w, x, y, z (blue)", "center"),
+                    ((-1.02, -0.06), "conjugate (orange)", "center"), ((-0.98, -0.44), "read as x, y, z, w (yellow, dashed)", "center")):
+    ax.text(*xy, txt, ha=ha, color=REF, fontsize=9)
+ax.set_xlim(-1.75, 1.6)
+ax.set_ylim(-0.6, 0.25)
+ax.set_aspect("equal")
+ax.set_xlabel("body x")
+ax.set_ylabel("body z")
 R.fig(f, "gravity-convention")
 R.write()

@@ -196,3 +196,11 @@ t_r2b.py); their findings are copied here.
 ## 2026-12-23 full run on an idle machine
 
 The dense solve takes 14.4 s (92.9 on the loaded machine), the sparse one 11.6 ms, speed-up 1239 (551). Only timings changed.
+
+## 2026-12-24 Figures redrawn, and one statement of the text corrected (no recorded value changed)
+
+- The text said that Gauss-Newton fails on Gao's curve where the exponential is either huge or flat. All 405 failing starts are flat
+  ones. None of the 669 starts whose largest exponent is above 6 fails. A second implementation with three free parameters and other noise
+  agrees: 0 of 670 steep starts fail, 473 of 1011 others do.
+- `pose-graph.png`, right panel: the single timings were never stored, so the redrawn points were read from the earlier figure. They
+  reproduce the recorded slopes (2.85 and 1.05), and the recorded times at 13,620 unknowns within 1 %. The next full run replaces them.
