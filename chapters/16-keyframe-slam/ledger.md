@@ -391,7 +391,7 @@ are wall-clock.
 
 - `KeyframeSLAM.close` ran 20 iterations of the pose graph and applied the result without looking at `converged`. On simulated drift over the first lap of KITTI 00
   (1481 keyframes, 3.6 km) a gap of 0.7 % of the path left 8.2 to 10.2 m of error where the minimum has 0.8 to 1.1 m, and a gap of 1.7 % left 31 to 33 m
-- This was already seen here: "only 20 iterations" in A4's entry (18 December) and "eg_iters = 20 too few after a 119 m jump" (SM1). Both were filed under the
+- This was already seen here, in the entry of A4 (30.78 m at one loop, gone with 200 iterations) and in SM1 ("eg_iters = 20 too few after a 119 m jump"). Both were filed under the
   iteration count, and the merge propagation made SM1 pass without the cause being known
 - Cause, by test: the starting damping. The softest direction of that graph has a stiffness of 2e-10 of the diagonal; from 1e-3, falling at most threefold per
   step, about 14 of the 20 iterations pass before it can move. From 1e-12 all nine graphs converge in 3 or 4 iterations and agree with GTSAM within 2e-5 m.
