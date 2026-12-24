@@ -304,5 +304,6 @@ def test_a_long_loop_is_closed_all_the_way():
     prm = gtsam.LevenbergMarquardtParams()
     prm.setMaxIterations(500)
     prm.setRelativeErrorTol(1e-14)
+    prm.setAbsoluteErrorTol(1e-14)
     ref = gtsam.LevenbergMarquardtOptimizer(G, v, prm).optimize()
     assert max(np.linalg.norm(X[i, :3, 3] - ref.atPose3(i).translation()) for i in range(n)) < 1e-3

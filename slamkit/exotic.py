@@ -50,8 +50,9 @@ def doppler_ransac(u, vr, thresh=0.5, iters=100, rng=None):
         inl = np.abs(vr + u @ v) < thresh
         if inl.sum() > best.sum():
             best = inl
-            miss = 1 - (inl.sum() / n) ** d                           # chance that one set holds a wrong return
-            need = max(iters, min(100 * iters, np.log(1e-3) / np.log(miss))) if 0 < miss < 1 else iters
+            miss = 1 - (inl.sum() / n) ** d       # chance that a set holds a wrong return
+            if 0 < miss < 1:
+                need = max(iters, min(100 * iters, np.log(1e-3) / np.log(miss)))
     return doppler_ls(u[best], vr[best]), best
 
 
