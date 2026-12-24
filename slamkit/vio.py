@@ -283,6 +283,26 @@ def _check_cover(t_imu, t0, t1):
         raise ValueError(f"the IMU log covers less than half of the interval {t0:.6f} to {t1:.6f} s")
 
 
+def check_input(frames, cam=None, imu=None):
+    """Look at the input of an estimator before it runs. IMU stamps spaced wider than the images raise: the two clocks
+    are not in the same unit. What a robot seldom does but a wrong unit always does gives a warning: an accelerometer
+    whose median is far from gravity, a gyro beyond the 35 rad/s that such sensors reach, a baseline over 2 m or under
+    5 mm. An inverted extrinsic, or a clock that is late, cannot be seen here."""
+    say = functools.partial(warnings.warn, category=RuntimeWarning, stacklevel=3)
+    if imu is not None and len(frames) > 1 and len(imu[0]) > 1:
+        t_imu, gyro, acc = imu
+        gap, frame = np.median(np.diff(t_imu)), np.median(np.diff([f[0] for f in frames]))
+        if not 0 < gap <= frame:
+            raise ValueError(f"IMU samples {gap:g} apart and images {frame:g} apart: are the stamps in the same unit?")
+        g, w = np.median(np.linalg.norm(acc, axis=1)), np.linalg.norm(gyro, axis=1).max()
+        if not 5 < g < 15:
+            say(f"the accelerometer's median is {g:.3g}; at rest it reads 9.8 m/s^2")
+        if w > 35:
+            say(f"the gyro reaches {w:.3g}; it should be in rad/s")
+    if cam is not None and not 0.005 < abs(cam.b) < 2:
+        say(f"the baseline is {cam.b:g}; it should be in metres")
+
+
 def imu_steps(t_imu, gyro, acc, t0, t1):
     """The IMU between two stamps as steps (w0, a0, w1, a1, dt) that add up to exactly t1 - t0: the samples in between, and
     at a stamp that falls between two samples their linear interpolation (outside the log, its nearest sample). On the
@@ -823,6 +843,7 @@ def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=Non
     """Run the window over frames [(t, track ids, z)]; imu = (t, gyro, acc) or None for stereo-only. x0 is the state
     at the first keyframe. Returns times (K,) and States per keyframe (the estimate when the keyframe left the
     window, a fixed-lag smoother's output)."""
+    check_input(frames, cam, imu)
     w = Window(cam, noise, n_win, imu is not None, iters=iters)
     sig = prior_sig if prior_sig is not None else [1e-3] * 3 + [1e-3] * 3 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3
     for n_, (t, ids, z) in enumerate(frames):
@@ -1083,6 +1104,7 @@ def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, r
     covariance at every frame, and the filter (with its records when record_until, in seconds, is given). filter.gate has
     the tracks offered and used at every image. A right filter uses about chi2_p of them (87 % on EuRoC V2_01); below
     half it warns, because the state is then wrong by more than P says and the poses rest on the IMU."""
+    check_input(frames, cam, imu)
     t_imu, gyro, acc = imu
     f = Filter(x0, P0, noise, cam, n_clones, fej, record=record_until is not None)
     ts, xs, Ps = [], [], []
@@ -1103,6 +1125,7 @@ def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, r
 
 def run_loose(poses, x0, P0, imu, noise=Noise(), sig_th=0.01, sig_p=0.02):
     """Loosely coupled EKF: IMU propagation, updated by visual-odometry body poses [(t, R, p)] in the same world."""
+    check_input(poses, imu=imu)
     t_imu, gyro, acc = imu
     f = Filter(x0, P0, noise)
     ts, xs = [], []
@@ -1224,7 +1247,7 @@ def klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, 
     """Feature tracks over rectified stereo frames [(t, left, right)] (uint8): Shi-Tomasi corners kept min_dist
     apart, tracked frame to frame with pyramidal Lucas-Kanade and a forward-backward check, a fundamental-matrix
     RANSAC between keyframes, and a stereo match by Lucas-Kanade from left to right whose row differs from
-    row_offset by less than 1.5 px. Every `every`-th frame is a keyframe. Returns [(t, ids, z (m, 3))], u_R NaN
+    row_offset (vo.stereo_row_offset measures it) by less than 1.5 px. Every `every`-th frame is a keyframe. Returns [(t, ids, z (m, 3))], u_R NaN
     where the stereo match failed. equal_exposure=False corrects the brightness before every match, in time and from left to right
     (match_exposure): use it when the cameras set their exposure separately or change it quickly."""
     import cv2
@@ -1267,6 +1290,10 @@ def klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, 
         kf_pts, kf_ids = pts.copy(), ids.copy()
         if log and len(out) % 200 == 0:
             log(f"front end: keyframe {len(out)}, {len(pts)} tracks, {np.isfinite(z[:, 2]).sum()} stereo")
+    share = np.isfinite(np.concatenate([z[:, 2] for _, _, z in out])).mean() if any(len(z) for _, _, z in out) else 1.0
+    if share < 0.3:
+        warnings.warn(f"only {share:.0%} of the tracks have a stereo match: is row_offset right (vo.stereo_row_offset measures it), and "
+                      "is the left image given first, are both exposed alike (equal_exposure)?", RuntimeWarning, stacklevel=2)
     return out
 
 

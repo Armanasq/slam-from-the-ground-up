@@ -151,3 +151,20 @@ def test_se3_pose_graph_equals_chapter_05_and_central_differences():
     J = g.jacobian(X).toarray()
     N = lie.numdiff(lambda Y: g.residual(Y).ravel(), X, g.retract, vm, 6 * len(g.free))
     assert np.abs(J - N).max() < 1e-5 * max(1, np.abs(J).max())
+
+
+def test_noise_objects_and_the_verdict_on_the_fit():
+    """A Noise in place of the whitener gives the same graph, whether it was made from sigmas, a covariance or an
+    information. history["dof"] counts equations minus unknowns: 3 edges and 2 free poses in the plane leave 3."""
+    from slamkit.factors import Noise
+    s = np.array([0.1, 0.2, 0.05])
+    Z = graph.exp_se2(np.array([1.0, 0, 0.1]))
+    ref = None
+    for n in (np.diag(1 / s), Noise.sigmas(s), Noise.cov(np.diag(s**2)), Noise.info(np.diag(1 / s**2))):
+        g = graph.PoseGraph(graph.SE2, 3, [(0, 1, Z, n), (1, 2, Z, n), (0, 2, Z @ Z, n)], fixed=[0], priors=[(1, Z, n)])
+        r = g.residual(np.tile(np.eye(3), (3, 1, 1)))
+        ref = r if ref is None else ref
+        assert np.allclose(r, ref, rtol=1e-12)
+    g = graph.PoseGraph(graph.SE2, 3, [(0, 1, Z, n), (1, 2, Z, n), (0, 2, Z @ Z, n)], fixed=[0])
+    _, h = opt.solve(g, np.tile(np.eye(3), (3, 1, 1)))
+    assert h["dof"] == 3 and h["cost"][-1] < 1e-15

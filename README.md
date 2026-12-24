@@ -60,7 +60,7 @@ section on what to do when your numbers disagree, and the point where the method
 You need Python 3.10 and [uv](https://docs.astral.sh/uv/) (or any other way to make a virtual environment).
 
 ```bash
-git clone https://github.com/Armanasq/slam-from-the-ground-up.git
+git clone --depth 1 https://github.com/Armanasq/slam-from-the-ground-up.git     # leave out --depth 1 for the history
 cd slam-from-the-ground-up
 uv venv --python 3.10 .venv && source .venv/bin/activate
 uv pip install -e ".[check,labs]"
@@ -68,11 +68,15 @@ python -m slamkit                    # what is installed and built, and what wou
 python tools/smoke_install.py        # GTSAM and evo against answers worked out by hand
 ```
 
+The installation compiles the kernels, which takes a few minutes without printing anything. To use `slamkit` in a project of
+your own, without the course: `uv pip install "slamkit @ git+https://github.com/Armanasq/slam-from-the-ground-up.git"`.
+
 This example needs no dataset. A robot drives one lap and its odometry drifts; one loop closure pulls the path back.
 
 ```python
 import numpy as np
 from slamkit import eval as ev, lie, opt
+from slamkit.factors import Noise
 from slamkit.graph import PoseGraph, odometry_chain
 from slamkit.pose import inv_T
 
@@ -81,13 +85,13 @@ n = 100                                                        # one lap of a ci
 step = lie.exp_se3([1.0, 0, 0, 0, 0, 2 * np.pi / n])           # 1 m forward and 3.6 degrees left
 truth = np.array([np.linalg.matrix_power(step, k) for k in range(n)])
 sigma = np.array([0.02] * 3 + [0.01] * 3)                      # 2 cm and 0.01 rad of noise per step
-L = np.diag(1 / sigma)                                         # whitens a residual ordered (translation, rotation)
+noise = Noise.sigmas(sigma)                                    # in the order (translation, rotation)
 
 def measure(i, j):
     return inv_T(truth[i]) @ truth[j] @ lie.exp_se3(sigma * rng.normal(size=6))
 
-odometry = [(k, k + 1, measure(k, k + 1), L) for k in range(n - 1)]
-loop = [(n - 1, 0, measure(n - 1, 0), L)]                      # the last pose sees the first again
+odometry = [(k, k + 1, measure(k, k + 1), noise) for k in range(n - 1)]
+loop = [(n - 1, 0, measure(n - 1, 0), noise)]                  # the last pose sees the first again
 
 start = odometry_chain(lie.SE3, n, odometry)
 graph = PoseGraph(lie.SE3, n, odometry + loop, fixed=[0])
@@ -96,13 +100,18 @@ solved, history = opt.solve(graph, start)
 for name, T in [("odometry", start), ("with loop closure", solved)]:
     print(f"{name:18s} ATE {ev.ate(truth, ev.align(truth, T)[0])[1]:.3f} m")
 print("at a minimum:", history["converged"])
+print(f"chi2 {2 * history['cost'][-1]:.1f}, expected about {history['dof']}")
 ```
 
 ```text
 odometry           ATE 0.754 m
 with loop closure  ATE 0.271 m
 at a minimum: True
+chi2 6.2, expected about 6
 ```
+
+The last line is the one to read. If the loop had joined the last pose to the wrong place, half a lap away, the solver
+would also stop at a minimum, with an ATE of 6 m; only its chi2 of 1673 tells that a measurement does not fit.
 
 Chapter 13 builds this solver, and chapter 14 shows what one false loop closure does to it.
 

@@ -106,12 +106,13 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
     (Madsen et al. 2004, eq. 3.14); with D = diag(H) that scale is already in D, so mu_0 = tau. LM
     accepts a step only if the cost falls, and updates mu from the gain ratio by Nielsen's rule or Marquardt's x10.
     Returns x and a history dict: cost after every iteration, mu, accepted steps, number of factorisations, whether the
-    normal matrix was singular, and with keep_path the estimate after every iteration. converged is at_minimum's verdict,
+    normal matrix was singular, dof (equations minus unknowns: with the L2 kernel and the right noise, twice the last cost
+    is near it, and far above it when a measurement is wrong), and with keep_path the estimate after every iteration. converged is at_minimum's verdict,
     not the size of the last damped step (it was until 2026-12-22)."""
     r = prob.residual(x)
     cost = _cost(r, kernel)
     hist = dict(cost=[cost], mu=[], accepted=0, factorisations=0, converged=False, finite=True, singular=False,
-                x=[x] if keep_path else None)
+                dof=None, x=[x] if keep_path else None)
     mu, nu = None, 2.0
     for _ in range(max_iter):
         w = kernel.weight(np.linalg.norm(r, axis=1))
@@ -121,6 +122,7 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
         rw = sw * r.ravel()
         H = (J.T @ J).tocsc() if sp.issparse(J) else J.T @ J
         g = J.T @ rw
+        hist["dof"] = r.size - len(g)
         if np.abs(g).max() <= g_tol:
             hist["converged"] = True
             break

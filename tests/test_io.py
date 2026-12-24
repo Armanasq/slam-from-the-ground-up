@@ -106,6 +106,16 @@ def test_trajectory_validates_its_input():
     assert len(tr[::2]) == 2 and tr.seconds()[-1] == 2e-8
 
 
+def test_matching_two_trajectories_that_start_at_different_times():
+    """The second one starts 0.3 s later and has every pose of the first from there on. In seconds() of their own both start
+    at 0, which would pair pose 0 with pose 0."""
+    t = 1_403_636_580_000_000_000 + 100_000_000 * np.arange(10)
+    a, b = (Trajectory(s, np.tile(np.eye(4), (len(s), 1, 1))) for s in (t, t[3:]))
+    i, j = a.matches(b)
+    assert i.tolist() == [3, 4, 5, 6, 7, 8, 9] and j.tolist() == [0, 1, 2, 3, 4, 5, 6]
+    assert a.matches(b, offset=-0.3)[0].tolist() == [0, 1, 2, 3, 4, 5, 6]
+
+
 # ---- files that are damaged, or hold something the reader does not know ----
 
 SE2_EDGE = "EDGE_SE2 {} {} 1 0 0.1 2 0 0 2 0 3\n"

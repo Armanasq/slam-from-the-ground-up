@@ -51,8 +51,15 @@ class Trajectory:
         return len(self.stamps)
 
     def seconds(self, epoch=None):
-        """Float seconds after epoch (default: the first stamp), at full float64 precision."""
+        """Float seconds after epoch (default: this trajectory's own first stamp), at full float64 precision. Two
+        trajectories compared in seconds need the same epoch; matches() takes care of that."""
         return to_sec(self.stamps, self.stamps[0] if epoch is None else epoch)
+
+    def matches(self, other, max_dt=0.02, offset=0.0):
+        """Index arrays (i_self, i_other) of the poses taken at the same time: eval.associate on one clock. max_dt in
+        seconds; offset, also in seconds, is added to other's stamps."""
+        from .eval import associate
+        return associate(self.seconds(self.stamps[0]), other.seconds(self.stamps[0]), max_dt, offset)
 
     def at(self, stamps, method="se3", extrapolate="raise", max_gap_ns=None):
         """Poses at int64 stamps, interpolated (slamkit.core.frames.interpolate_poses)."""
