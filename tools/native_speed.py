@@ -8,6 +8,7 @@ import copy
 import os
 import sys
 import time
+import timeit
 
 import numpy as np
 
@@ -495,6 +496,11 @@ def run_maps(first=2300, n=10):
     return row("maps", f"job: build, {n} scans", 1.5, a, b, same([(x.keys, x.l)], [(y.keys, y.l)])) and ok and miss <= 1e-4
 
 
+def _same_matches(x, y):
+    return all(np.array_equal(p[0], q[0]) and np.array_equal(p[1], q[1]) and p[2].keys() == q[2].keys()
+               and all(np.array_equal(p[2][k], q[2][k]) for k in q[2]) for p, q in zip(x, y, strict=True))
+
+
 def run_grid(first=100, n=10):
     """Scan matching as chapter 25 does it: consecutive scans from n places, and its loop closures. The answer that is not
     ours: the ground truth, median error at most 0.05 m for consecutive scans."""
@@ -511,17 +517,41 @@ def run_grid(first=100, n=10):
         a, b, x, y = race(lambda: [two(*c) for c in calls], 5)
         ok &= row("grid", f"search, {n} {what}", 5, a, b, x == y)
         a, b, x, y = race(lambda: (run(), run.out)[1], 5)
-        same = all(np.array_equal(p[0], q[0]) and np.array_equal(p[1], q[1]) and all(np.array_equal(p[2][k], q[2][k]) for k in q[2])
-                   for p, q in zip(x, y))
-        ok &= row("grid", f"job: match, {n} {what}", 1.5, a, b, same)
+        ok &= row("grid", f"job: match, {n} {what}", 1.5, a, b, _same_matches(x, y))
         print(f"grid      median error against the ground truth {err:.3f} m")
         ok &= what == "loops" or err <= 0.05
     return ok
 
 
+def run_grid_cuda(first=100, n=10):
+    """The whole match on the GPU, for the scans of run_grid and for scans four frames apart with a window of 8 m and no motion
+    guess. The C++ search alone is less than any CPU code around it has to do. Answer: as in run_grid."""
+    from slamkit import grid
+    import slamkit_pipelines as sp
+    ok, gpu, two = True, _native.load("grid_cuda"), grid._two_level
+    far = sp._matches([(i, i + 4) for i in range(first, first + 150, 50)], lambda gt: np.zeros(3), win_xy=8.0)
+    for what, (run, m, _) in (("pairs", sp.match(first, n, 15)), ("loops", sp.loop()), ("pairs, 4 frames, 8 m", far)):
+        a, b, x, y = race_cuda(lambda: (run(), run.out)[1], 5 if m > 3 else 3)
+        ok &= row("cuda", f"job: match, {m} {what}", 1.5, a, b, _same_matches(x, y))
+        calls, left = [], []
+        spy = type("Spy", (), {"match": staticmethod(lambda *c: left.append(gpu.match(*c)) or left[-1])})
+        try:
+            _native._cuda, _native._loaded["grid_cuda"] = True, spy
+            err = run()
+            _native._cuda, grid._two_level = False, lambda *c: calls.append(c) or two(*c)
+            run()
+        finally:
+            _native._loaded["grid_cuda"], grid._two_level = gpu, two
+        t = min(timeit.repeat(lambda: [two(*c) for c in calls], number=1, repeat=3))
+        print(f"cuda      C++ search alone {1e3 * t:.1f} ms ({t / a:.1f} x); left to the CPU {left.count(None)} of {len(left)}; "
+              f"median error against the ground truth {err:.3f} m")
+        ok &= None not in left and (what != "pairs" or err <= 0.05)
+    return ok
+
+
 RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
         "preint": run_preint, "maps": run_maps, "grid": run_grid}
-CUDA = {"features_cuda": run_features_cuda}
+CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)          # the CUDA ones only by name

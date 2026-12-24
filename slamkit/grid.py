@@ -179,6 +179,19 @@ def build(poses, scans, box, res, **kw):
 # ---------- correlative scan matching ----------
 
 
+def _frame(box, res, pad):
+    """Origin and size (cells) of a table over a box, with `pad` cells around it."""
+    origin = np.floor(np.array(box[:2]) / res) * res - pad * res
+    return origin, np.floor((np.array(box[2:]) - origin) / res).astype(int) + pad + 1
+
+
+def _stamp(r, res, sigma, d_max):
+    """eq-table around one reference point: the values of the (2r + 1)^2 cells, the point in the middle, and the floor."""
+    g = np.arange(-r, r + 1)
+    d, floor = np.sqrt((g[:, None] ** 2 + g ** 2).astype(float)) * res, -d_max ** 2 / (2 * sigma ** 2)
+    return np.maximum(-d ** 2 / (2 * sigma ** 2), floor).astype(np.float32), floor
+
+
 class Table:
     """Olson's rasterised lookup table: the log-likelihood of a return at each cell, -min(d, d_max)^2 / (2 sigma^2)
     for d the distance to the nearest reference point (eq-table). Cells within `pad` of the edge stay at the floor, so
@@ -186,8 +199,7 @@ class Table:
 
     def __init__(self, ref, res, sigma, d_max, box, pad=2):
         self.res, self.sigma, self.d_max = res, sigma, d_max
-        self.origin = np.floor(np.array(box[:2]) / res) * res - pad * res
-        n = np.floor((np.array(box[2:]) - self.origin) / res).astype(int) + pad + 1
+        self.origin, n = _frame(box, res, pad)
         ij = np.floor((ref - self.origin) / res).astype(int)
         ij = ij[(ij >= pad).all(1) & (ij < n - pad).all(1)]
         r = max(int(np.ceil(d_max / res)), 1)                  # no point changes a cell further away than this
@@ -198,13 +210,10 @@ class Table:
             self.floor = -d_max ** 2 / (2 * sigma ** 2)
             self.L = np.maximum(-d ** 2 / (2 * sigma ** 2), self.floor).astype(np.float32)
         else:                                                  # the same, thirty times faster when the points are few:
-            g = np.arange(-r, r + 1)                           # stamp the values around every point, the nearest last
-            d = np.sqrt((g[:, None] ** 2 + g ** 2).astype(float)) * res
-            self.floor = -d_max ** 2 / (2 * sigma ** 2)
-            V = np.maximum(-d ** 2 / (2 * sigma ** 2), self.floor).astype(np.float32)
+            V, self.floor = _stamp(r, res, sigma, d_max)       # stamp the values around every point, the nearest last
             L = np.full(tuple(n + 2 * r), self.floor, np.float32)
             at, o = (ij + r) @ [L.shape[1], 1], np.argsort(V, axis=None)
-            L.ravel()[at + ((o // len(g) - r) * L.shape[1] + o % len(g) - r)[:, None]] = V.ravel()[o][:, None]
+            L.ravel()[at + ((o // len(V) - r) * L.shape[1] + o % len(V) - r)[:, None]] = V.ravel()[o][:, None]
             self.L = L[r:-r, r:-r].copy()
         self.L[:pad], self.L[-pad:], self.L[:, :pad], self.L[:, -pad:] = self.floor, self.floor, self.floor, self.floor
 
@@ -277,9 +286,7 @@ def correlate(table, P, x0, win_xy, win_th, dth, coarse=None, aligned=False, kee
     coarse=None: every pose is scored (brute force, 2D slices). coarse=f: Olson's two-level search, scoring f x f blocks
     of translations with the bound table first and opening blocks in order of their bound until the bound falls below
     the best full score (exact when the bound holds). Returns (pose, score, info)."""
-    w = int(round(win_xy / table.res))
-    nth = int(round(win_th / dth))
-    ths = x0[2] + dth * np.arange(-nth, nth + 1)
+    w, ths = _window(table.res, x0, win_xy, win_th, dth)
     shifts = np.arange(-w, w + 1)
     I0 = table.index(np.stack([transform((x0[0], x0[1], th), P) for th in ths]))      # 2D slices: rotate once per angle
     info = {"evaluated": 0, "full": len(ths) * len(shifts) ** 2}
@@ -293,11 +300,37 @@ def correlate(table, P, x0, win_xy, win_th, dth, coarse=None, aligned=False, kee
     else:
         best, score, n, info["bound_violations"] = _two_level(table.L, I0, w, coarse, aligned)
         info["evaluated"] = n
+    return _on_lattice(best, table.res, x0, w, ths, info), float(score), info
+
+
+def _window(res, x0, win_xy, win_th, dth):
+    """The search window: translations of up to w cells, and the angles."""
+    nth = int(round(win_th / dth))
+    return int(round(win_xy / res)), x0[2] + dth * np.arange(-nth, nth + 1)
+
+
+def _on_lattice(best, res, x0, w, ths, info):
+    """The pose at index `best` of the window; notes the index, and whether it lies on the edge of the window."""
     t, a, b = best
     info["index"] = (int(t), int(a), int(b))
-    pose = np.array([x0[0] + a * table.res, x0[1] + b * table.res, ths[t]])
     info["edge"] = abs(a) == w or abs(b) == w or t in (0, len(ths) - 1)
-    return pose, float(score), info
+    return np.array([x0[0] + a * res, x0[1] + b * res, ths[t]])
+
+
+def _match_cuda(ref, P, x0, res, sigma, d_max, box, win_xy, win_th, dth, coarse, pad=2):
+    """Table, correlate and local_surface (k = 1) in one call on the GPU: (pose, score, info, surface), equal to theirs.
+    None when CUDA is off or the kernel leaves this match to the CPU."""
+    gpu, r = _native.cuda("grid"), max(int(np.ceil(d_max / res)), 1)
+    if gpu is None or coarse is None or r > 64:                # so wide a table does not fit the kernel's integers
+        return None
+    (origin, n), (w, ths) = _frame(box, res, pad), _window(res, x0, win_xy, win_th, dth)
+    V, floor = _stamp(r, res, sigma, d_max)
+    found = gpu.match(ref, P, ths, x0, origin, tuple(n.tolist()), res, dth, V, floor, w, coarse, pad)
+    if found is None:
+        return None
+    best, score, evaluated, violations, S = found
+    info = {"evaluated": evaluated, "full": len(ths) * (2 * w + 1) ** 2, "bound_violations": violations}
+    return _on_lattice(best, res, x0, w, ths, info), score, info, S
 
 
 def local_surface(table, P, pose, dth, k=3):
@@ -350,12 +383,17 @@ def match(ref, P, x0, res=0.1, sigma=0.2, d_max=0.6, win_xy=2.0, win_th=np.radia
     Q = transform(x0, P)
     lo = np.minimum(ref.min(0), Q.min(0)) - win_xy - 1.0
     hi = np.maximum(ref.max(0), Q.max(0)) + win_xy + 1.0
-    table = Table(ref, res, sigma, d_max, np.r_[lo, hi])
-    pose, score, info = correlate(table, P, x0, win_xy, win_th, dth, coarse)
+    found = _match_cuda(ref, P, x0, res, sigma, d_max, np.r_[lo, hi], win_xy, win_th, dth, coarse)
+    if found:
+        pose, score, info, S = found
+    else:
+        table = Table(ref, res, sigma, d_max, np.r_[lo, hi])
+        pose, score, info = correlate(table, P, x0, win_xy, win_th, dth, coarse)
     info["score"], info["dth"], info["n"] = score, dth, len(P)
     cov = None
     if refine:
-        S, _ = local_surface(table, P, pose, dth, k=1)
+        if not found:
+            S, _ = local_surface(table, P, pose, dth, k=1)
         info["olson_mean"], info["olson_cov"] = olson_covariance(S, res, dth)
         d, cov = laplace_fit(S, res, dth)
         if d is not None and np.all(np.abs(d) <= [res, res, dth]):
