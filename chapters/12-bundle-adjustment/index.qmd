@@ -271,15 +271,25 @@ BAL, some of whose parameters are up to 20 orders of magnitude more sensitive th
 rotation [@agarwal2010bal, pdf p. 9].
 
 ```{.python filename="slamkit/ba.py"}
-    S, Y, E, Vi = reduced_camera_matrix(U, V, W, ci, pj)
-    rhs = -gc.ravel() + Y @ gp.ravel()                                         # -g_c + H_cp H_pp^-1 g_p
+def _solve_cameras(S, rhs, free):
+    """S dc = rhs with the coordinates outside `free` held at 0, S scaled to a unit diagonal for the factorisation."""
     dc = np.zeros(len(rhs))
     Sf = S[np.ix_(free, free)]
     if not np.all(np.diag(Sf) > 0):
         raise np.linalg.LinAlgError("reduced camera matrix has a non-positive diagonal")
     q = 1.0 / np.sqrt(np.diag(Sf))
     dc[free] = q * cho_solve(cho_factor(Sf * q[:, None] * q[None, :]), q * rhs[free])
+    return dc
+```
+
+`schur_solve` forms the reduced system, calls this, and substitutes back:
+
+```{.python filename="slamkit/ba.py"}
+    S, Y, E, Vi = reduced_camera_matrix(U, V, W, ci, pj)
+    rhs = -gc.ravel() + Y @ gp.ravel()                                         # -g_c + H_cp H_pp^-1 g_p
+    dc = _solve_cameras(S, rhs, free)
     dp = np.einsum("pij,pj->pi", Vi, -gp - (E.T @ dc).reshape(-1, 3))
+    return dc, dp.ravel()
 ```
 
 Four checks pin it down. The Schur step equals a sparse solve of the full system to {{< var ch12.s1_syn >}} on a

@@ -7,7 +7,7 @@ The occupancy update reuses chapter 28's beam traversal (maps.scan_update) in th
 """
 import numpy as np
 from scipy import ndimage
-from . import maps
+from . import _native, maps
 
 # ---------- 2D scans from a spinning LiDAR ----------
 
@@ -188,13 +188,24 @@ class Table:
         self.res, self.sigma, self.d_max = res, sigma, d_max
         self.origin = np.floor(np.array(box[:2]) / res) * res - pad * res
         n = np.floor((np.array(box[2:]) - self.origin) / res).astype(int) + pad + 1
-        hit = np.zeros(tuple(n), bool)
         ij = np.floor((ref - self.origin) / res).astype(int)
-        ok = (ij >= pad).all(1) & (ij < n - pad).all(1)
-        hit[ij[ok, 0], ij[ok, 1]] = True
-        d = ndimage.distance_transform_edt(~hit) * res
-        self.floor = -d_max ** 2 / (2 * sigma ** 2)
-        self.L = np.maximum(-d ** 2 / (2 * sigma ** 2), self.floor).astype(np.float32)
+        ij = ij[(ij >= pad).all(1) & (ij < n - pad).all(1)]
+        r = max(int(np.ceil(d_max / res)), 1)                  # no point changes a cell further away than this
+        if (2 * r + 1) ** 2 * len(ij) >= np.prod(n):
+            hit = np.zeros(tuple(n), bool)
+            hit[ij[:, 0], ij[:, 1]] = True
+            d = ndimage.distance_transform_edt(~hit) * res
+            self.floor = -d_max ** 2 / (2 * sigma ** 2)
+            self.L = np.maximum(-d ** 2 / (2 * sigma ** 2), self.floor).astype(np.float32)
+        else:                                                  # the same, thirty times faster when the points are few:
+            g = np.arange(-r, r + 1)                           # stamp the values around every point, the nearest last
+            d = np.sqrt((g[:, None] ** 2 + g ** 2).astype(float)) * res
+            self.floor = -d_max ** 2 / (2 * sigma ** 2)
+            V = np.maximum(-d ** 2 / (2 * sigma ** 2), self.floor).astype(np.float32)
+            L = np.full(tuple(n + 2 * r), self.floor, np.float32)
+            at, o = (ij + r) @ [L.shape[1], 1], np.argsort(V, axis=None)
+            L.ravel()[at + ((o // len(g) - r) * L.shape[1] + o % len(g) - r)[:, None]] = V.ravel()[o][:, None]
+            self.L = L[r:-r, r:-r].copy()
         self.L[:pad], self.L[-pad:], self.L[:, :pad], self.L[:, -pad:] = self.floor, self.floor, self.floor, self.floor
 
     def index(self, Q):
@@ -221,11 +232,43 @@ def angle_step(res, d_max):
 
 
 def _score(L, I, J, a, b):
-    """sum_k L[I_k + a, J_k + b] for every shift pair in a (A,) x b (B,): eq-csm-score on the lattice."""
+    """sum_k L[I_k + a, J_k + b] for every shift pair in a (A,) x b (B,): eq-csm-score on the lattice. Shifts are evenly
+    spaced and increase; an index outside the table reads the nearest cell of its edge."""
     n0, n1 = L.shape
+    inside = (I + a[0] >= 0) & (J + b[0] >= 0) & (I + a[-1] < n0) & (J + b[-1] < n1)
+    if inside.any():
+        (da, db), (s0, s1) = (int(x[-1] - x[0]) // max(len(x) - 1, 1) for x in (a, b)), L.strides
+        W = np.lib.stride_tricks.as_strided(L, (n0, n1, len(a), len(b)), (s0, s1, da * s0, db * s1), writeable=False)
+        S = W[I[inside] + a[0], J[inside] + b[0]].sum(0, dtype=np.float64)              # W[i, j] = L[i + da m, j + db n]
+        return S if inside.all() else S + _score(L, I[~inside], J[~inside], a, b)
     ii = np.clip(I[:, None] + a[None, :], 0, n0 - 1)
     jj = np.clip(J[:, None] + b[None, :], 0, n1 - 1)
     return L[ii[:, :, None], jj[:, None, :]].sum(0, dtype=np.float64)
+
+
+def _two_level(L, cells, w, f, aligned=False):
+    """Olson's search over the shifts -w .. w of the cells (angles, points, 2). Returns the best (angle, row shift, column
+    shift), its score, the number of poses scored, and the number of blocks with a pose above their bound."""
+    kernel = None if aligned else _native.load("grid")
+    found = kernel and kernel.search(L, cells, w, f)
+    if found:
+        return found
+    M, shifts = bound_table(L, f, aligned), np.arange(-w, w + 1)
+    starts = shifts[::f]                                       # block (a0, b0) holds shifts a0 .. a0 + f - 1
+    C = np.stack([_score(M, ij[:, 0], ij[:, 1], starts, starts) for ij in cells])
+    score, best, n, violations = -np.inf, None, C.size, 0
+    for o in np.argsort(C, axis=None, kind="stable")[::-1]:
+        t, ia, ib = np.unravel_index(o, C.shape)
+        if C[t, ia, ib] < score:
+            break
+        a, b = shifts[ia * f:(ia + 1) * f], shifts[ib * f:(ib + 1) * f]
+        S = _score(L, cells[t][:, 0], cells[t][:, 1], a, b)
+        n += S.size
+        violations += int(S.max() > C[t, ia, ib] + 1e-6)
+        k = np.unravel_index(np.argmax(S), S.shape)
+        if S[k] > score:
+            score, best = S[k], (t, a[k[0]], b[k[1]])
+    return best, score, n, violations
 
 
 def correlate(table, P, x0, win_xy, win_th, dth, coarse=None, aligned=False, keep_surface=False):
@@ -238,10 +281,7 @@ def correlate(table, P, x0, win_xy, win_th, dth, coarse=None, aligned=False, kee
     nth = int(round(win_th / dth))
     ths = x0[2] + dth * np.arange(-nth, nth + 1)
     shifts = np.arange(-w, w + 1)
-    I0 = []
-    for th in ths:                                            # 2D slices: rotate once per angle
-        ij = table.index(transform((x0[0], x0[1], th), P))
-        I0.append(ij)
+    I0 = table.index(np.stack([transform((x0[0], x0[1], th), P) for th in ths]))      # 2D slices: rotate once per angle
     info = {"evaluated": 0, "full": len(ths) * len(shifts) ** 2}
     if coarse is None:
         S = np.stack([_score(table.L, ij[:, 0], ij[:, 1], shifts, shifts) for ij in I0])
@@ -251,25 +291,8 @@ def correlate(table, P, x0, win_xy, win_th, dth, coarse=None, aligned=False, kee
         if keep_surface:
             info["surface"], info["ths"], info["shifts"] = S, ths, shifts
     else:
-        f = coarse
-        M = bound_table(table.L, f, aligned)
-        starts = shifts[::f]                                   # block (a0, b0) holds shifts a0 .. a0 + f - 1
-        C = np.stack([_score(M, ij[:, 0], ij[:, 1], starts, starts) for ij in I0])
-        info["evaluated"] += C.size
-        order = np.argsort(C, axis=None)[::-1]
-        score, best, info["bound_violations"] = -np.inf, None, 0
-        for o in order:
-            t, ia, ib = np.unravel_index(o, C.shape)
-            if C[t, ia, ib] < score:
-                break
-            a = shifts[(shifts >= starts[ia]) & (shifts < starts[ia] + f)]
-            b = shifts[(shifts >= starts[ib]) & (shifts < starts[ib] + f)]
-            S = _score(table.L, I0[t][:, 0], I0[t][:, 1], a, b)
-            info["evaluated"] += S.size
-            info["bound_violations"] += int(S.max() > C[t, ia, ib] + 1e-6)
-            k = np.unravel_index(np.argmax(S), S.shape)
-            if S[k] > score:
-                score, best = S[k], (t, a[k[0]], b[k[1]])
+        best, score, n, info["bound_violations"] = _two_level(table.L, I0, w, coarse, aligned)
+        info["evaluated"] = n
     t, a, b = best
     info["index"] = (int(t), int(a), int(b))
     pose = np.array([x0[0] + a * table.res, x0[1] + b * table.res, ths[t]])

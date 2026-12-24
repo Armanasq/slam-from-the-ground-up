@@ -163,6 +163,17 @@ def reduced_camera_matrix(U, V, W, ci, pj):
     return S, Y, E, Vi
 
 
+def _solve_cameras(S, rhs, free):
+    """S dc = rhs with the coordinates outside `free` held at 0, S scaled to a unit diagonal for the factorisation."""
+    dc = np.zeros(len(rhs))
+    Sf = S[np.ix_(free, free)]
+    if not np.all(np.diag(Sf) > 0):
+        raise np.linalg.LinAlgError("reduced camera matrix has a non-positive diagonal")
+    q = 1.0 / np.sqrt(np.diag(Sf))
+    dc[free] = q * cho_solve(cho_factor(Sf * q[:, None] * q[None, :]), q * rhs[free])
+    return dc
+
+
 def schur_solve(U, V, W, ci, pj, gc, gp, free):
     """Solve [[H_cc, H_cp], [H_pc, H_pp]] (dc, dp) = -(gc, gp) with the camera coordinates outside `free` held at 0:
     reduce to the cameras (eq-ba-schur), solve by Cholesky, then back-substitute each point (eq-ba-back).
@@ -170,20 +181,14 @@ def schur_solve(U, V, W, ci, pj, gc, gp, free):
     and distortion differ in scale by many orders). U, V must already carry any damping. Raises LinAlgError when
     the reduced matrix is not positive definite."""
     kernels = _native.load("ba")
-    if kernels is not None:
-        Vi = np.linalg.inv(V)                                                  # raises on a singular block, as below
+    if kernels is not None:                                                    # the lines below, compiled
+        Vi = np.linalg.inv(V)
         S, rhs = kernels.schur(U, Vi, W, ci, pj, gc, gp)
-    else:
-        S, Y, E, Vi = reduced_camera_matrix(U, V, W, ci, pj)
-        rhs = -gc.ravel() + Y @ gp.ravel()                                     # -g_c + H_cp H_pp^-1 g_p
-    dc = np.zeros(len(rhs))
-    Sf = S[np.ix_(free, free)]
-    if not np.all(np.diag(Sf) > 0):
-        raise np.linalg.LinAlgError("reduced camera matrix has a non-positive diagonal")
-    q = 1.0 / np.sqrt(np.diag(Sf))
-    dc[free] = q * cho_solve(cho_factor(Sf * q[:, None] * q[None, :]), q * rhs[free])
-    if kernels is not None:
+        dc = _solve_cameras(S, rhs, free)
         return dc, kernels.back_substitute(Vi, W, ci, pj, gp, dc)
+    S, Y, E, Vi = reduced_camera_matrix(U, V, W, ci, pj)
+    rhs = -gc.ravel() + Y @ gp.ravel()                                         # -g_c + H_cp H_pp^-1 g_p
+    dc = _solve_cameras(S, rhs, free)
     dp = np.einsum("pij,pj->pi", Vi, -gp - (E.T @ dc).reshape(-1, 3))
     return dc, dp.ravel()
 

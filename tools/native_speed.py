@@ -434,8 +434,65 @@ def run_preint(n=400, seq="V2_01_easy"):
     return row("preint", f"job: run_window, {len(tr)} keyframes", 1.5, min(t_nat), min(t_np), move <= 1e-6) and ok
 
 
+def _kitti_map(first, n):
+    """n scans of KITTI 00, every fifth from `first`, in the frame of the first, with the pose and points of chapter 28."""
+    import slamkit_pipelines as sp
+    k = np.arange(first, first + 5 * n, 5)
+    T, scans = sp._velo_poses(k), [datasets.kitti_velodyne(i)[:, :3].astype(float) for i in k]
+    return T, scans
+
+
+def run_maps(first=2300, n=10):
+    """Chapter 28's map at its smallest voxel size. The answer that is not ours: every place on a beam, sampled without a
+    ray traversal, must lie in a voxel that the map knows (slamkit_pipelines._unknown)."""
+    from slamkit import maps
+    import slamkit_pipelines as sp
+    T, scans = _kitti_map(first, n)
+    W = []
+    for S, X in zip(T, scans):
+        r = np.linalg.norm(X, axis=1)
+        W.append(X[(r > 3) & (r < 50)] @ S[:3, :3].T + S[:3, 3])
+    same = lambda x, y: all(np.array_equal(a, b) for p, q in zip(x, y) for a, b in zip(p, q))
+    ok = True
+    for v, bar in ((0.2, 5), (0.4, None), (0.8, None)):
+        a, b, x, y = race(lambda: [maps.scan_update(S[:3, 3], P, v) for S, P in zip(T, W)], 5)
+        if bar:
+            ok &= row("maps", f"scan_update, {n} scans, voxels of {v} m", bar, a, b, same(x, y))
+        else:
+            ok &= same(x, y)
+            print(f"maps      the same with voxels of {v} m: {b / a:.1f} x, {'equal' if same(x, y) else 'DIFFERENT'}")
+    a, b, x, y = race(lambda: maps.build(T, scans, 0.2, 3.0, 50.0), 3)
+    miss = sp._unknown(T[:, :3, 3], W, 0.2, lambda c: x.state(maps.pack(c)) != 0)
+    print(f"maps      places on a beam that the map does not know: {miss:.1e} (at most 1e-4)")
+    return row("maps", f"job: build, {n} scans", 1.5, a, b, same([(x.keys, x.l)], [(y.keys, y.l)])) and ok and miss <= 1e-4
+
+
+def run_grid(first=100, n=10):
+    """Scan matching as chapter 25 does it: consecutive scans from n places, and its loop closures. The answer that is not
+    ours: the ground truth, median error at most 0.05 m for consecutive scans."""
+    from slamkit import grid
+    import slamkit_pipelines as sp
+    ok, two = True, grid._two_level
+    for what, n, (run, *_) in (("pairs", n, sp.match(first, n, 15)), ("loops", 6, sp.loop())):
+        calls = []
+        try:
+            grid._two_level = lambda *a: calls.append(a) or two(*a)
+            err = run()
+        finally:
+            grid._two_level = two
+        a, b, x, y = race(lambda: [two(*c) for c in calls], 5)
+        ok &= row("grid", f"search, {n} {what}", 5, a, b, x == y)
+        a, b, x, y = race(lambda: (run(), run.out)[1], 5)
+        same = all(np.array_equal(p[0], q[0]) and np.array_equal(p[1], q[1]) and all(np.array_equal(p[2][k], q[2][k]) for k in q[2])
+                   for p, q in zip(x, y))
+        ok &= row("grid", f"job: match, {n} {what}", 1.5, a, b, same)
+        print(f"grid      median error against the ground truth {err:.3f} m")
+        ok &= what == "loops" or err <= 0.05
+    return ok
+
+
 RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
-        "preint": run_preint}
+        "preint": run_preint, "maps": run_maps, "grid": run_grid}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)

@@ -9,6 +9,8 @@ crosses adds L_FREE, the result is clamped to [L_MIN, L_MAX], and within one sca
 also updated as free.
 """
 import numpy as np
+
+from . import _native
 from .pose import inv_T
 
 # OctoMap's values (Hornung et al. 2013, pdf p. 10): p = 0.7 for a hit, 0.4 for a miss, clamped to [0.12, 0.97]
@@ -16,6 +18,7 @@ L_OCC, L_FREE = 0.85, -0.4
 L_MIN, L_MAX = -2.0, 3.5
 
 _OFF, _BITS = 1 << 20, 21
+_BOX = 1 << 28            # voxels in the largest box that a scan is marked in, one byte each
 
 
 def pack(ijk):
@@ -70,12 +73,52 @@ def traverse(origin, ends, v):
     return np.concatenate(out) if out else np.empty(0, np.int64)
 
 
+def _walk(origin, ends, v, lo, w):
+    """traverse, several times faster: yields the voxels step by step as the integers (ijk - lo) @ w. The longest rays come
+    first, so the rays still under way are a prefix of every array, and nothing is masked or copied. The yielded array is
+    reused: read it before the next step."""
+    o = np.asarray(origin, float) / v                          # work in voxel units
+    p = np.asarray(ends, float).reshape(-1, 3) / v
+    c0 = np.floor(o).astype(np.int64)
+    left = np.floor(p).astype(np.int64) - c0                   # boundaries still to cross per axis, with sign
+    n = np.abs(left).sum(1)                                    # each crossing changes one index by one
+    order = np.argsort(-n, kind="stable")
+    n, left, d = n[order], left[order], (p - o)[order]
+    step = np.sign(d).astype(np.int64)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t_max = np.where(left != 0, (c0 + (step > 0) - o) / d, np.inf).ravel()    # ray parameter of the first boundary
+        t_delta = np.where(d != 0, 1.0 / np.abs(d), np.inf).ravel()       # and between boundaries, per axis
+    cur, jump = np.full(len(n), (c0 - lo) @ w), (step * w).ravel()
+    left, row = np.abs(left).ravel(), np.arange(0, 3 * len(n), 3)
+    for m in np.searchsorted(-n, -np.arange(n.max(initial=0))):           # the number of rays with more than k crossings
+        yield cur[:m]
+        x, y, z = t_max[:3 * m].reshape(-1, 3).T
+        i = row[:m] + np.where(x <= y, np.where(x <= z, 0, 2), np.where(y <= z, 1, 2))      # the next boundary's axis
+        cur[:m] += jump[i]
+        left[i] = to_go = left[i] - 1
+        t_max[i] = np.where(to_go == 0, np.inf, t_max[i] + t_delta[i])      # never past the end voxel
+
+
 def scan_update(origin, points, v):
     """One scan's evidence: (hit keys, free keys), each unique, disjoint. One beam is cast per hit voxel, to the first
     point that fell in it; a voxel hit in this scan is not also marked free (OctoMap, pdf p. 10)."""
+    points = np.asarray(points)
+    kernel = _native.load("maps") if points.dtype == np.float64 else None
+    out = kernel and kernel.scan_update(origin, points, v)
+    if out:
+        return out
     keys, first = np.unique(voxel_keys(points, v), return_index=True)
-    free = np.unique(traverse(origin, np.asarray(points)[first], v))
-    return keys, np.setdiff1d(free, keys, assume_unique=True)
+    ijk = np.vstack([unpack(keys), np.floor(np.asarray(origin, float)[None] / v).astype(np.int64)])
+    lo = ijk.min(0) - 1                                        # one voxel of margin: float32 points are rounded to
+    shape = ijk.max(0) - lo + 2                                # their voxel in float32, and followed in float64
+    if np.prod(shape, dtype=float) > _BOX:
+        free = np.unique(traverse(origin, points[first], v))
+        return keys, np.setdiff1d(free, keys, assume_unique=True)
+    crossed = np.zeros(shape, bool)
+    for cur in _walk(origin, points[first], v, lo, np.array([shape[1] * shape[2], shape[2], 1])):
+        crossed.ravel()[cur] = True
+    crossed[tuple((ijk[:-1] - lo).T)] = False
+    return keys, pack(np.argwhere(crossed) + lo)
 
 
 class OccupancyMap:
