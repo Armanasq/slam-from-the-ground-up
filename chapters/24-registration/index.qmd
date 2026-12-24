@@ -217,6 +217,15 @@ $M_i = (C_i^q + R C_i^p R^\top)^{-1}$ is recomputed at every iteration but held 
 $\partial M_i / \partial \phi$ is left out of the gradient. The iteration therefore stops where the frozen cost is
 stationary, which is close to, and not exactly, a stationary point of the cost of Segal et al.
 
+@fig-reg-costs compares what one pair asks for. Point-to-point pulls $p$ onto $q$, although the two were never the same spot on the wall.
+Point-to-plane pulls $p$ onto the wall and is satisfied anywhere along it. When the two normals agree, GICP looks almost the same as
+point-to-plane. The difference is a pair taken across an edge, such as a road point paired with a wall point: the two covariances are thin in different
+directions, their sum is thin in none, and the pair loses nearly all its weight.
+
+![One pair, with the target $q$ on a wall seen edge on (grey) and the source $p$ at the current guess. Left and middle: lines of equal cost, 10 cm apart, and the move that brings the cost to
+zero. Right: the weight GICP gives to the offset across the wall when the source normal is turned against the target normal, for the lab's
+$\epsilon$.](figures/what-one-pair-asks.png){#fig-reg-costs}
+
 ### NDT
 
 The normal distributions transform replaces the target by a grid: the points in each cell are summarised by a mean
@@ -234,6 +243,14 @@ iteration has the same stationary points as the score:
 $$
 w_i = \exp\!\left(-\tfrac12 (p_i' - \mu_i)^\top \Sigma_i^{-1} (p_i' - \mu_i)\right), \qquad M_i = \Sigma_i^{-1}.
 $$ {#eq-ndt-irls}
+
+@fig-reg-ndt shows the price of this on a smooth wall. Each cell keeps one flat Gaussian, and a point gets a score only close to it. Shift the wall across itself by a few
+decimetres and the score is flat: there is no slope to follow back, while the point-to-plane cost still slopes until the pairs exceed $d_{\max}$. A street is not one
+smooth wall, and the basin measured on KITTI below is wider than this groove.
+
+![Simulated walls with 2 cm of noise in the lab's 2 m cells. Left: the score of a single point placed anywhere in the plan; dots: target points, orange: cell means. Right: the cost of
+one wall when all its points are moved across it, scaled so that the best value is 0 and the largest is 1; pairs beyond 2 m count as the
+largest.](figures/what-ndt-sees.png){#fig-reg-ndt}
 
 This optimiser is the course's choice. Magnusson minimises the score with Newton's method and the analytic Hessian, and
 fits the score to a mixture of the Gaussian and a uniform outlier term [@magnusson2009ndt, pdf pp. 77-79]. No open copy
@@ -433,6 +450,13 @@ lies, because $p' \times n$ does: moving the origin to one side of the road lowe
 $H_{tt}$ alone. The lab keeps the origin at the sensor, so its values can be compared between frames, and not with
 values computed in a map frame.
 
+In @fig-reg-trough a plain corridor gives a trough: the scan can move along the corridor by any amount and the cost stays zero. Two shallow niches close it. Their orange
+faces are the only wall that looks along the corridor, and $\lambda_{\min}(S)/N$ equals their share of the wall, because the niches lie symmetrically around the sensor
+and rotation absorbs nothing. The bowl is still long and thin, so noise moves the estimate mostly along the corridor.
+
+![Left: the middle part of a corridor 20 m long and 4 m wide with a niche 3 m wide and 0.8 m deep on each side, seen from above. Middle and right: lines of equal root mean square point-to-plane residual when the scan is
+shifted, with exact normals and pairs held fixed.](figures/the-open-trough.png){#fig-reg-trough}
+
 ### Along KITTI 00
 
 The lab computes $\lambda_{\min}(S)/N$ at the ground-truth pose for every tenth frame
@@ -516,7 +540,13 @@ $$
 p_{\mathrm{ref}} = \operatorname{Exp}(\omega \tau)\, p + v \tau, \qquad \tau = \alpha\,(s - s_{\mathrm{ref}})\, T_{\mathrm{sweep}},
 $$ {#eq-deskew}
 
-where $s$ follows from the point's azimuth and the azimuth at which the sweep starts. The translation is first order:
+@fig-reg-skew shows what the equation repairs. A sensor that drives forward sees the wall behind it twice, at the start and at the end of the sweep, from places 1 m apart, and the
+room tears at the seam. A sensor that turns in place bends the far walls instead. In both cases @eq-deskew puts every point back on the black outline.
+
+![A simulated room of 24 m by 14 m, measured in one sweep of 0.1 s that starts and ends at the back. Each point is drawn in the sensor frame of the moment it was measured.
+Black: the room in the sensor frame at mid-sweep. The turn rate is high, to make the bend visible.](figures/one-sweep-while-moving.png){#fig-reg-skew}
+
+In @eq-deskew, $s$ follows from the point's azimuth and the azimuth at which the sweep starts. The translation is first order:
 the exact constant-twist motion is $J_l(\omega\tau)\, v \tau$ (@sec-lie), which differs from $v\tau$ by about
 $\tfrac12 |\omega| |v| \tau^2$, or 6 mm at 10 m/s, 0.5 rad/s and $\tau = 0.05$ s. The factor $\alpha$ makes it a
 test: $\alpha = 0$ leaves the scan as given, $\alpha = 1$ removes one sweep of skew, $\alpha = -1$ adds one. If the

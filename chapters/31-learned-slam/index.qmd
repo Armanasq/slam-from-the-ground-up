@@ -170,6 +170,14 @@ tensor([2.5000]) tensor([-0.3750,  0.1250]) tensor([0.2500, 0.7500])
 
 With $U = x$, so $\partial U/\partial x = 1$, the code returns the hand values; check H1 holds them to $10^{-12}$.
 
+@fig-learned-moving-minimum draws what was differentiated. Each weight has its own cost, each cost has its own minimum, and
+$x^*(w_1)$ is the curve those minima trace. The implicit derivative is the slope of that curve at the weight in use. It knows nothing of
+how the solver got there. It is also only a slope: at $w_1 = 4$ the tangent is already well below the curve, which is why training
+takes small steps and solves again after each.
+
+![The weighted mean of the hand example, with $w_2 = 3$ fixed. Left: the cost for three values of $w_1$, and its minimum. Right: the
+place of the minimum against $w_1$, and the tangent that @eq-learned-ift gives at $w_1 = 1$.](figures/moving-minimum.png){#fig-learned-moving-minimum}
+
 ### A nonlinear problem, and the term Gauss-Newton drops {#sec-learned-range}
 
 The lab's test problem has the structure of a bundle adjustment in miniature: a 2D position from six range
@@ -313,6 +321,17 @@ $$ {#eq-learned-dpvo-ba}
 over the poses and patch depths, with two Gauss-Newton steps per update and the Schur complement on the depths
 [@teed2023dpvo, pdf p. 5, eq. 6].
 
+One unknown per patch has a picture. Hold the pose and change the inverse depth of a patch, and its reprojection in the other frame
+slides along a line, the epipolar line of @sec-epipolar. The network is free to ask for a position off that line. No depth can
+answer such a request, so the part of $\delta_{kj}$ across the line can only be met by the pose, which moves all the lines
+at once. @fig-learned-patch-lines shows the two cases. It also shows what the confidence is for. One revision is wrong, its confidence is
+low, and the solver leaves it unmet instead of bending the pose towards it.
+
+![Twelve simulated patches reprojected into a second frame. Grey: where each can go as its inverse depth runs from 0 to 1 per metre.
+Crosses: the positions asked for, here computed from the true pose, except the yellow one, which is wrong on purpose. Left: the best fit
+when only the depths may change. The gaps that remain are across the lines. Right: the best fit over depths and
+pose.](figures/patch-lines.png){#fig-learned-patch-lines}
+
 | Chapter 12 (@eq-ba-cost) | DROID-SLAM | DPVO |
 |---|---|---|
 | camera pose $T_i$ | keyframe pose $G_t$ | frame pose $T_j$ |
@@ -382,6 +401,15 @@ IMU, and as the body turns that offset moves in the world. A perfect camera traj
 truth after a Sim(3) alignment already has an ATE of {{< var ch31.v201_lever_floor_mm >}} mm on V2_01,
 {{< var ch31.v202_lever_floor_mm >}} mm on V2_02 and {{< var ch31.v203_lever_floor_mm >}} mm on V2_03, computed from the
 ground truth alone. Chapter 20 met the same kind of floor for the Vicon marker (@sec-vio-m3).
+
+@fig-learned-camera-body shows where that error comes from. If the body never turned, the two paths would be the same path shifted, and the
+alignment would remove the shift. When the body turns, the camera swings from one side of it to the other, and one alignment for the
+whole flight can fit only an average direction. What is left changes with the heading, and it can be larger than the
+lever arm itself.
+
+![EuRoC V2_01, ground truth only. Left: three seconds with a large turn, from above. Grey bars join the body to its left camera at the same
+moment. Right: the position error of the exact camera path against the body path after a Sim(3) alignment, with its root mean
+square (dashed) and the distance from camera to IMU (dotted).](figures/camera-and-body.png){#fig-learned-camera-body}
 
 This chapter's checks assumed that the authors' ground-truth file was the body's (GT1), and the smoke run showed it is
 not. Each position in the file is the body's position moved to the left camera, $T_{WB} T_{BC}$ with $T_{BC}$ from
@@ -568,6 +596,14 @@ the informative flight. Its band, {{< var ch31.mh03_lo_mm >}} to {{< var ch31.mh
 that a published value a fifth above or below our median would have failed; one a tenth away would have passed. These runs used torch 2.12 and CUDA 13 with the stand-in
 module (`ledger.md`, entry 1), under a load average of {{< var ch31.load_start >}}. They are the first evidence in this
 chapter that was not fitted, rescored or diagnosed on the same data.
+
+@fig-learned-medians-five shows why the two flights say different amounts. A median of five draws is still a draw. On MH_01 its
+histogram covers most of the range of the single runs, and Table 2's value could move a long way and stay inside the band. On MH_03
+the band is narrower, and it sits much farther from zero.
+
+![The held-out flights. Squares: the authors' five logged runs. Dots: our twenty. Bars: the medians of five runs drawn from our twenty,
+again and again. Shaded: the middle 99 % of those medians. Dashed: the value of the paper's
+Table 2.](figures/medians-of-five.png){#fig-learned-medians-five}
 
 ### Next to the reader's M3 and ORB-SLAM3
 

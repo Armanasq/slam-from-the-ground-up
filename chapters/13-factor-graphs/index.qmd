@@ -260,6 +260,15 @@ largest principal angle of {{< var ch13.k1_ang >}} rad (K1). On the first 500 po
 rounding level and the SE(2) graph three: one per degree of freedom of a rigid motion of the whole map. Every value
 above the gap is a direction some measurement constrains.](figures/gauge.png){#fig-graph-gauge}
 
+@fig-graph-soft shows what the gap separates. A chain of odometry around a square is moved in three ways, each time by the same RMS
+distance. A rigid motion costs nothing. The direction with the smallest singular value above the gap bends the whole square a
+little at every step, and it costs very little, so noise moves the map that way first. That is the shape of drift, and a loop closure
+between the two ends is what makes it expensive. Pulling one pose out of the line costs far more, because two factors take all of it.
+
+![A simulated chain of 40 poses with odometry of 0.05 m and 0.01 rad per step (black), and the same chain moved by 0.8 m RMS (orange).
+Left: one of the three rigid motions. Middle: along the singular vector of the smallest singular value that is not zero. Right:
+one pose moved and the other 39 left where they are.](figures/soft-directions.png){#fig-graph-soft}
+
 Holding pose 0 removes its columns from $J$ and the null space with them. A prior on pose 0 does the same with a
 weight, and is what GTSAM uses; both fix the gauge and nothing else, so they give the same optimum, which B3 relies on.
 
@@ -317,6 +326,13 @@ information of their marginal, and it is the same in both orders; only the work 
 picks order A, since $x_0$ has one neighbour, and picking the most neighbours first gives order B. On four poses the
 difference is two entries; on intel, below, pose order fills {{< var ch13.o_intel_ratio_nat >}} times as much as minimum
 degree.
+
+@fig-graph-first-move draws the first move of each order. Taking $x_0$ away leaves the triangle as it was. Taking $x_1$ away
+takes the only link between $x_0$ and the rest, and the two dashed edges replace it. Nothing measured $x_0$ against $x_2$: the new
+edges are what the removed measurements still say about the poses that remain.
+
+![The information matrix of the four poses as a graph, with the entry of the matrix on each edge. Left: before. Middle: after
+eliminating $x_0$. Right: after eliminating $x_1$, with the two fill-in edges dashed.](figures/first-move.png){#fig-graph-first-move}
 
 `graph.eliminate` plays the same game on bitsets and counts the off-diagonal blocks of the factor:
 
@@ -478,6 +494,14 @@ $H'$ is the information of the marginal $p(x_k)$, exactly for a linear Gaussian 
 its solution, $H'^{-1}$ equals the corresponding block of the dense $H^{-1}$ to the rounding the condition number
 allows, for both marginalisations below.
 
+It is tempting to keep only $H_{kk}$, the block that is already there. @fig-graph-shadow shows what that means for two scalar poses, with a prior
+on $x_0$ and one odometry factor, both of unit information. $H_{kk}^{-1}$ is the variance of $x_1$ when $x_0$ is held at one value: the width of a
+slice through the ellipse. The marginal is the shadow of the whole ellipse. It is wider, here with a variance of $1 + 1 = 2$ instead of 1, because
+the error of the old pose is still in it. A window that keeps the slice reports a σ that is too small.
+
+![Two scalar poses. Top: the 1σ ellipse of their joint Gaussian, with the slice at $x_0 = 0$ in orange. Bottom: the density of
+$x_1$ from the Schur complement (solid) and from $H_{kk}$ alone (dashed). The vertical lines are at ±1σ of each.](figures/shadow-and-slice.png){#fig-graph-shadow}
+
 ```{.python filename="slamkit/graph.py"}
     H = sp.csc_matrix(H)
     drop = np.asarray(drop)
@@ -523,6 +547,15 @@ into cliques that form a tree, the Bayes tree, with the last-eliminated variable
 [@carlone2026handbook, pdf pp. 62 to 63]. Back substitution runs from the root down. A new factor on some variables
 changes only the cliques that contain them and the path from those cliques to the root; the rest of the tree, and the
 work stored in it, stays valid [@carlone2026handbook, pdf p. 64].
+
+@fig-graph-bayes shows the tree of a small route that comes back to pose 0 after each of three lobes. The numbers before the bar are the
+poses eliminated in that clique, those after it the separator $S_v$. One more pose by odometry opens the root and nothing else. A loop closure from pose 12 to pose 2
+opens the root, the clique of pose 2 and the one between them. The second and third lobes keep their part of the factor, although
+the correction will move their poses too: that is left to the back substitution.
+
+![Left: a route of 13 poses with odometry (solid), three loop closures to pose 0 (dotted) and a new one (dashed). Right: its Bayes
+tree, eliminated from the lobes inwards with pose 12 last. The filled cliques have to be eliminated again when the new
+factor arrives.](figures/bayes-tree.png){#fig-graph-bayes}
 
 iSAM2 builds on that [@kaess2012isam2]. On each update it removes the affected top of the tree, turns it back into
 factors, adds the new ones, re-eliminates them with a constrained COLAMD that puts the newest variables last (so the

@@ -61,6 +61,13 @@ $7.3\times10^{-5}$ rad/s; for the IMU in this chapter that is a thousandth of th
 gyroscope bias, and the lab carries it only as a bound. The Handbook also lists what @eq-imu-model leaves out: scale factors,
 misalignment between the axes, and the gyroscope's sensitivity to acceleration [@carlone2026handbook, pdf p. 322].
 
+@fig-imu-force applies the first half of @eq-imu-model to four boxes. The reading is the black arrow, written in the axes of the box. A
+sideways push and a tilt both put something on the box's $x$ axis, and a single reading does not say which of the two it was.
+
+![Four boxes, without bias and noise. Orange: $-g_W$. Blue: the acceleration $a_W$. Black: their sum, the specific force. The numbers are its
+$x$ and $z$ components in m/s² along the axes of the box; the dashed lines show them for the tilted
+one.](figures/specific-force.png){#fig-imu-force}
+
 EuRoC's V2 sequences use the VI-Sensor's ADIS16448, sampled at 200 Hz (the `comment` and `rate_hz` lines of
 `imu0/sensor.yaml`). Standing on the ground before take-off in V2_01, the mean accelerometer reading is
 ({{< var ch18.acc_ground_v201 >}}) m/s², of norm {{< var ch18.acc_ground_norm_v201 >}} m/s². So the IMU's $x$ axis
@@ -102,8 +109,14 @@ $$ {#eq-walk-discrete}
 The two conversions put $\sqrt{\Delta t}$ on opposite sides, so using one in place of the other is off by a factor
 $1/\Delta t$ in standard deviation. The Kalibr wiki gives the same two formulas [@kalibrimunoise], and the Handbook
 gives the first as $\mathrm{Cov}(\eta_d) = \mathrm{Cov}(\eta)/\Delta t$ [@carlone2026handbook, pdf p. 325]. Both rest on
-the averaging assumed above. The wiki warns that the scaling fails for a sensor whose output is simply subsampled: that
+the averaging assumed above. @fig-imu-densities shows both processes. A sensor that averages over a longer interval gives quieter samples but
+fewer of them, and the mean over one second is equally uncertain at both rates. The bias does not average out: it wanders off as
+$\sigma_b\sqrt t$. The wiki warns that the scaling fails for a sensor whose output is simply subsampled: that
 keeps the noise of the sensor's full bandwidth in every sample, and $\sigma_d$ is then larger than $\sigma/\sqrt{\Delta t}$.
+
+![Simulated noise with the gyroscope densities of the table. Left: one second of white noise from a sensor that averages over 1/200 s and one
+that averages over 1/20 s. The band is $\pm\sigma_d$, the black bar the standard deviation of a one-second mean. Right: 25 random walks of the
+bias, with $\pm\sigma_b\sqrt t$ dashed.](figures/densities.png){#fig-imu-densities}
 
 ### One sample at 200 Hz, by hand {#sec-imu-hand}
 
@@ -186,6 +199,13 @@ The overlapping version uses every start sample $k$, not only multiples of $m$
 density $N$ gives $\sigma = N/\sqrt\tau$, slope $-\tfrac12$, read at $\tau = 1$ s [@hou2004allan, pdf p. 105]. A bias
 random walk of density $K$ gives $\sigma = K\sqrt{\tau/3}$, slope $+\tfrac12$, read at $\tau = 3$ s
 [@hou2004allan, pdf p. 109]. Between them, bias instability gives a flat region.
+
+@fig-imu-allan-read builds the curve from its definition. At 1 s the averages differ because of the white noise, at 225 s because the bias has
+moved, and at 15 s both effects are small. The measured curve lies above both lines where they cross, since the two variances add.
+
+![A simulated still gyroscope: white noise and a random walk at the `sensor.yaml` densities. Left: the first 31 differences between adjacent
+averages for three lengths $\tau$; the bar is their root mean square over two hours. Right: the Allan deviation of the same record with these
+three values marked, and of its first two minutes. The bands are one standard error.](figures/allan-read.png){#fig-imu-allan-read}
 
 ```{.python filename="slamkit/imu.py"}
     S = np.concatenate([np.zeros((1,) + x.shape[1:]), np.cumsum(x, axis=0)])
@@ -384,6 +404,13 @@ $k+1$ and zero rate for the other $\Delta t/2$, so the specific force of sample 
 stamp. `tests/test_imu.py` checks it against a closed-form motion (a turn at a sinusoidal rate under constant
 acceleration): the error falls by four when $\Delta t$ halves. Until 20 December 2026 the course held samples
 forward; chapters 19 to 21 measured what that lag cost (`ledger.md`).
+
+@fig-imu-hold shows both rules on that kind of motion. The steps held after the stamp trail the true rate all the way. The steps held around
+the stamp are early for half of each interval and late for the other half, and most of the error cancels.
+
+![Left: a sinusoidal turn rate (black), its samples (dots) and the two ways to hold them. Right: the position error after 2 s of integration
+under a constant acceleration, against the closed form. Halving $\Delta t$ halves the upper error and quarters the
+lower.](figures/hold-rule.png){#fig-imu-hold}
 
 The lab starts {{< var ch18.n_windows >}} windows, one every 5 s through the three flights, from the ground-truth
 position, velocity, orientation and biases, and integrates 4 s of IMU samples. The arrays carry a window dimension, so

@@ -47,6 +47,13 @@ The version that `slamkit` has now moves the whole match: the points go over onc
 the scan to every angle, searches, and sends one pose back. That takes {{< var ch37.job_gpu_ms >}} ms, a factor of
 {{< var ch37.job_gain >}}. The arithmetic on the card is no cleverer than before. What changed is $p$.
 
+@fig-gpu-match draws the four cases as bars of time. Moving the search can only shorten the part of the first bar to the
+right of the dotted line. The grey part stays where it is, however fast the card gets. Only the last bar gets past the
+line, because no grey is left in it.
+
+![One scan match as a bar of time. The first and the last bar are measured. The two between them are worked out from the first with
+@eq-gpu-amdahl, without copies.](figures/match-ceiling.png){#fig-gpu-match}
+
 Two more jobs were moved the same way, the occupancy map of chapter 28 and the bundle adjustment of chapter 12. In all three the data goes over once and
 the answer comes back once, or nearly:
 
@@ -190,6 +197,13 @@ the loop takes {{< var ch37.g2_ratio >}} times as long. So give the threads to t
 each of them does one after another short. When both sides are long, split the inner loop as well and combine the parts at the
 end, which is what the scan matcher does with the points of a scan.
 
+@fig-gpu-split draws the two jobs to scale. Each thread is a thin column, and its height is what the thread has to do one
+step after another. The two coloured areas are equal, but the measured times on the right follow the heights. The grey
+area is room the card has anyway, so a job should be laid down flat.
+
+![Left: 40 million comparisons split in two ways, to scale. The grey area is as wide as the number of threads the card can
+hold at once. Right: the measured times of the two.](figures/split.png){#fig-gpu-split}
+
 ## Timing it without fooling yourself {#sec-gpu-time}
 
 Put a clock around the launch of the kernel with 2000 descriptors on each side and it reads {{< var ch37.ms_launch >}} ms. That
@@ -197,6 +211,13 @@ is {{< var ch37.launch_factor >}} times too good. A launch only hands the work o
 finish, or even to start [@nvidia2026cuda, pdf p. 40]. To time the kernel, wait for it with `cudaDeviceSynchronize()` before
 reading the clock again. A copy back to the processor waits as well, so a badly timed program often shows a kernel that takes
 nothing and a copy that takes forever.
+
+@fig-gpu-clocks puts the processor and the card on one time axis. The first clock stops when the launch has returned, before
+the kernel has done anything. The second starts after the launch and gets the whole kernel booked on the copy. Only the clock
+with a wait in it covers the blue bar and nothing else.
+
+![Who does what while 2000 descriptors are matched against 2000, drawn from the measured times, and what a clock reads in
+three places. The kernel is drawn as if it started at the launch.](figures/clocks.png){#fig-gpu-clocks}
 
 Two more traps are on the same path:
 
@@ -244,6 +265,15 @@ pixel² adds nothing, and {{< var ch37.g3_small >}} % of the terms are that smal
 
 ![The error of the same sum, run after run. The orange points are the same program on the same data; the blue line is the
 fixed-point sum.](figures/fig-gpu-sum.png){#fig-gpu-sum}
+
+Why are the orange points all on one side? @fig-gpu-steps shows the reason. On the left, a small term meets a large sum, and the
+sum can only move in steps. Under half a step it does not move at all. The larger the sum, the wider that first flat part, and
+there are many small terms to fall into it. On the right the error is therefore small at first and grows faster and faster as the sum
+fills up. The order decides only where each curve ends.
+
+![Left: what a `float` sum gains when a term is added to it, at three sizes of the sum. Right: the error of the running sum
+for simulated squared residuals, with about the mean and the share of small terms of the lab's, added in six random
+orders.](figures/float-steps.png){#fig-gpu-steps}
 
 A solver that stops when the cost no longer falls may stop at a different iteration tomorrow. A test that compares two runs
 fails now and then, and sooner or later someone raises its tolerance.

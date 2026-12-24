@@ -150,6 +150,15 @@ $a = f J^\top r = (0, 458 \times 2.29, 0)$ and $B = f^2 J^\top J$ has $458^2$ in
 $\hat d = 0.5 \times 1048.8 / (0.25 \times 209\,764) = 0.0100$ s. Check H1 runs `faults.offset_estimate` on this
 example and gets 10 ms to 1e-9 s; the residual it builds is {{< var ch34.h_res_px >}} px, the hand value.
 
+One feature gives a number, and a whole image gives a pattern (@fig-atlas-fields). A turn moves every feature the same way, near and
+far, in the middle and at the edge. A wrong $k_1$ leaves the middle alone and pushes outwards at the border. A moving object touches
+its own points only. These patterns are the reason why the outputs of the last section keep the residuals near the centre and far from it apart,
+and why the offset is fitted to all features at once.
+
+![The residual three faults leave at the features of one keyframe before the estimator reacts, computed with the pinhole model and 0.3 px of noise. Arrows
+are ten times too long. Left: the example above, 0.5 rad/s about the camera's $y$ axis. Right: the object moves at 0.5 m/s at a
+distance of 2.5 m, 0.1 s after the last keyframe.](figures/residual-fields.png){#fig-atlas-fields}
+
 Why remove the mean rate? The window can absorb a slow lag. If every pose is late by $\omega\,d$ and $\omega$ changes
 slowly, the vision residuals vanish and only the IMU factors between keyframes see a mismatch, of size
 $(\omega_{k+1} - \omega_k)\,d$, which is why chapter 21 found the damage where the rate changes
@@ -194,6 +203,14 @@ of freedom at all. A test on true loops with the stated noise shows it (`tests/t
 statistic a mean of 2.3, where a chi² with 6 degrees of freedom has 6. If your system logs the residual after
 optimisation, as pose-graph code usually does, compare the whole graph's cost with its degrees of freedom, or test the
 loop before you add it.
+
+@fig-atlas-postsolve shows the one-dimensional case. The odometry misses the loop's position by the long arrow, and the solve spreads three
+quarters of that over the steps, because it trusts the loop more than the odometry. The short arrow is what the log would show. On the right, the statistic of a
+correct loop stays far below the bound. A false loop then has to be much worse before it reaches it.
+
+![Left: a simulated chain of twelve steps in one dimension, before and after a loop closure with $\Sigma_o = 3\Sigma_l$. The arrows are the loop's residual. Right: the
+statistic of 40 000 true loops in six dimensions with the same ratio, whitened by $\Sigma_o + \Sigma_l$ before the solve and by $\Sigma_l$ after it, with the density
+of chi² (line).](figures/after-the-solve.png){#fig-atlas-postsolve}
 
 ## Can the fault be seen at all? {#sec-atlas-answer}
 
@@ -259,7 +276,7 @@ scatter = Plot.plot({width: 330, height: 170, marginLeft: 50, x: {label: "|high-
   Plot.dot(cl.wn.map((w, i) => ({w, r: cl.rot[i]})).slice(20), {x: "w", y: "r", r: 1.5, fill: "#999999"}),
   Plot.dot(run.wn.map((w, i) => ({w, r: run.rot[i]})).slice(20), {x: "w", y: "r", r: 2, stroke: "#257de0", symbol: "triangle"})]})
 loops = Plot.plot({width: 330, height: 170, marginLeft: 50, x: {label: "loop factor", ticks: []},
-  y: {label: "chi² after solve", type: "log",
+  y: {label: "chi² before the solve", type: "log",
        domain: [0.1, Math.max(3 * atlas.bound, ...run.loops.map(l => 2 * l[2]))]},
   marks: [Plot.ruleY([atlas.bound], {stroke: "#f47230", strokeDasharray: "4,3"}),
           Plot.text([atlas.bound], {x: () => Math.max(0, run.loops.length - 1), y: d => d, text: () => "99 % bound", dy: -7, textAnchor: "end", fill: "#191919"}),
@@ -408,11 +425,17 @@ segments (@fig-atlas-falseloop). The other half of the check failed (P5): {{< va
 between the two ends of a loop, the window had drifted up to {{< var ch34.p5_drift_ratio_max >}} times what the
 one-step noise model predicts when its errors are added as independent steps. The window's error is correlated from keyframe to keyframe
 (it follows the bias and tilt estimates), so a covariance built from one-step errors is too small over 75 keyframes.
+@fig-atlas-drift has the same step error in both panels. Independent steps cancel each other, and their sum grows like the square root
+of their number. Steps that resemble the last one add up, and most of the paths leave the band.
 On the same runs the post-solve statistic of @eq-atlas-postsolve flags
 {{< var ch34.p5_post_true_pct >}} % of the true loops, so the choice of residual did not cause this failure: the drifted loops
 are far beyond either bound. It does cost sensitivity. The 0.1 m false loop is caught on {{< var ch34.p5_false_0p1_n >}}
 segments by the test before the solve and on {{< var ch34.p5_post_false_0p1_n >}} after it. The chi² test assumes Gaussian noise with the stated covariance [@mangelson2018pcm, pdf p. 3]; the odometry here does
 not have it.
+
+![The sum of 75 simulated one-step errors with a standard deviation of 1.3 mm each, 25 runs. Left: independent. Right: each error has a
+correlation of 0.95 with the one before. The band is the same in both, and it is what a covariance built from the one-step error
+promises.](figures/correlated-drift.png){#fig-atlas-drift}
 
 ![Chi² of each loop against the odometry between its ends: the 20 true loops of the clean training runs, and the false loop at each of three
 magnitudes on six segments. The dashed line is the 99 % bound for 6 degrees of
@@ -436,7 +459,17 @@ velocities and gravity as nuisance. Constant velocity keeps {{< var ch34.d1r_con
 information against {{< var ch34.d1r_fig8 >}} for the figure eight, a ratio of {{< var ch34.d1r_ratio >}}; what is
 left comes from the lever arm between camera and IMU turning with the body. That is the signature to look for: an
 initialisation that reports a scale near zero, or one that changes a lot when the noise changes, did not see enough
-acceleration. For monocular initialisation the analogue is a pure rotation: the homography explains the two views
+acceleration.
+
+@fig-atlas-scale is the smallest version of the collapse. The scale is the slope between what the accelerometer says and what
+vision says about the same motion. Vision's noise spreads the points sideways, and a least-squares line that takes the horizontal
+values as exact gets flatter. While the motion has accelerations larger than the noise, the slope survives with a loss. At constant velocity the
+spread is all noise, the slope is zero, and the points give no warning except that they form no line.
+
+![Simulated second differences of position over 0.25 s, for two motions of 100 s. Vertical: from the accelerometer, in metres of the real world.
+Horizontal: from vision with 1 cm of noise on each position. The true scale is 1.](figures/scale-collapse.png){#fig-atlas-scale}
+
+For monocular initialisation the analogue is a pure rotation: the homography explains the two views
 exactly and ORB-SLAM's score $R_H$ picks it, {{< var ch34.d2_rh_rot >}} for a 5° rotation against
 {{< var ch34.d2_rh_trans >}} for a 0.3 m translation (D2), and the features' depths cannot be recovered, the pure
 rotation row of the same table [@carlone2026handbook, pdf p. 342]. Chapter 09's $R_H$

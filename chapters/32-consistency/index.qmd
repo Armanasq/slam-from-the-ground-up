@@ -83,6 +83,14 @@ freedom has the closed form $F(x) = 1 - e^{-x/2}(1 + x/2 + x^2/8)$. At $x = 1.23
 $1 - 0.53867 \cdot 1.81002 = 0.0250$, and at $x = 14.449$ it gives $1 - 0.0007285 \cdot 34.321 = 0.9750$, so the
 band on the mean of three runs is $[1.2373/3,\ 14.449/3] = [0.4124,\ 4.816]$. The mean, 1.396, is inside.
 
+@fig-cons-distance draws the three errors. All points of one ellipse have the same NEES, and the ellipse leans because the covariance
+says the two errors go together. In metres A is 1.5 times as far from the origin as B. It lies across the
+lean, where the ellipses are close together, and its NEES is six times as large. On the right the errors are multiplied by $L^{-1}$, with
+$\hat P = L L^\top$. The ellipses become circles, and the NEES is the squared distance from the origin.
+
+![The three errors of the hand example: A = (0.3, −0.15), B = (−0.1, −0.2), C = (0.1, 0.1) m. Curves join points of equal NEES. The
+dotted one is the upper end of the 95 % band of a single value. Left: in metres. Right: after whitening.](figures/nees-as-distance.png){#fig-cons-distance}
+
 ::: {.callout-tip appearance="simple"}
 ## Predict before you run
 
@@ -148,6 +156,15 @@ Check A1 draws 20000 tests of 32 runs at each limit and rejects {{< var ch32.a1_
 them, against the 0.8 the formula promises. With 50 runs and $d = 3$ the formula gives the 1.37 of
 @sec-ekfslam-nees.
 
+Why more runs help can be seen in @fig-cons-power. With three runs, the mean NEES of an estimator whose errors have twice the reported
+variance still falls inside the band most of the time. The two curves overlap, and no choice of band separates them. With 32 runs
+both curves are narrower, the band shrinks with them, and little of the dashed curve is left inside. On the right, every curve starts at 0.05, the
+false alarms of a 95 % band, and the dots mark the $\lambda$ of @eq-cons-mde.
+
+![The mean NEES of a two-dimensional error. Left and middle: its distribution when the covariance is right (solid) and when the true
+error covariance is twice the reported one (dashed), with the 95 % band (grey) and the part of the dashed curve above the band that the test catches (orange).
+Right: the chance to catch it, for 3, 10 and 32 runs, and the 80 % level.](figures/power.png){#fig-cons-power}
+
 Everything above assumes the $n$ values are independent. Monte Carlo runs are, because each draws its own noise. The
 samples of one run are not: Barfoot warns that averaging over time "can be problematic" because the estimates at
 different times are usually correlated and the bounds assume independence [@barfoot2026state, pdf p. 195]. Chapter 04
@@ -210,6 +227,15 @@ Row $i$ needs $\sigma$ only on $J \times J$, where $J$ is the set of columns rig
 is nonzero. Elimination makes $J$ a clique of the filled graph, so every entry of $J \times J$ is itself a nonzero of
 $R$ and was computed when its own row came up. Computing only the entries on $R$'s pattern is therefore closed, and
 the diagonal blocks of $H^{-1}$ are on it whenever the blocks of $H$ are dense [@kaess2009covariance, pdf p. 3].
+
+@fig-cons-recursion shows one step of this on ten scalar poses. Row 3 of $R$ has three entries right of the diagonal, in columns 4, 6
+and 9. So the new entries of row 3 of $\Sigma$ need $\sigma$ at the crossings of 4, 6 and 9, and nothing else. All nine are there already,
+because rows 4, 6 and 9 came earlier in the pass from the bottom up. The white squares of $\Sigma$ are not zero. Nobody asked for
+them, so they are never computed.
+
+![A chain of ten scalar poses, with a prior on pose 0 and loop closures 1 to 6 and 2 to 9. Left: the entries of $R$, dark where $H$ has one too, light where
+elimination filled it in, with row 3 framed. Right: the entries of $\Sigma$ the recursion computes (blue), the ones row 3
+reads (orange) and the ones it writes (=).](figures/recursion.png){#fig-cons-recursion}
 
 ```{.python filename="slamkit/consistency.py"}
     for i in range(n - 1, -1, -1):
@@ -380,6 +406,14 @@ The tuned filter's normalised innovations at consecutive fixes have a correlatio
 NIS of {{< var ch32.k_nis_t >}}; the filter with the bias in its state gives {{< var ch32.k_rho_a >}} and
 {{< var ch32.k_nis_a >}}, and its expected NEES is exactly 3 at every step (K5). A bias treated as white noise leaves
 its signature in time, where a white model cannot put it.
+
+@fig-cons-whiteness shows the signature. In a run whose bias pushes to one side, the tuned filter predicts too short at almost every
+fix, so its innovations keep one sign. It never learns from them, because its model calls each one an accident. Over many runs,
+the innovation at one fix tells you the next one, and the cloud is tilted. With the bias in the state the cloud is round.
+
+![Innovations at the fixes, divided by the standard deviation each filter expects, in simulation. Left: one run of 120 s with a bias of 0.5 m/s², the same
+data for both filters. Middle and right: two consecutive fixes in each of 500 runs of 30 s, the bias drawn per
+run.](figures/whiteness.png){#fig-cons-whiteness}
 
 So the order of tests is: NEES against the band for the size of the problem, the NEES profile over time and per
 direction for its shape, then the innovations' whiteness and NIS for its structure. Barfoot's supervised covariance

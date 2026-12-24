@@ -83,6 +83,13 @@ $\sigma$ = 1 px, and a 10 ms error is one fifth of a frame period at 20 Hz. The 
 the point, because rotation moves near and far points alike; a translation $v$ moves a point at depth $Z$ by
 $f v t_d / Z$, at 0.4 m/s and 3 m about 0.6 px.
 
+@fig-calib-flow repeats this over the whole image and for three motions. A pan moves everything by about the same amount, whatever its distance.
+A roll moves the edges and leaves the centre where it is. A sideways translation moves near points and hardly touches far ones. The
+offset multiplies the motion, so a camera that stands still has no error at all.
+
+![How far each point has moved when the image is taken 10 ms after its stamp, from @eq-td-pixel with V2_01's rectified camera. The arrows are 15 times longer
+than the shift. Blue: points 3 m away. Orange: 9 m away.](figures/offset-in-the-image.png){#fig-calib-flow}
+
 `slamkit.calib.project_td` is the general form of this calculation, and run on the worked example it prints the same
 number:
 
@@ -211,6 +218,14 @@ $$ {#eq-td-rot-jac}
 which is zero when the rate is constant and has the size of the change of rate over the interval otherwise. That one
 line carries the chapter's failure (@sec-calib-failure) and half of its observability story (@sec-calib-obs).
 
+@fig-calib-slivers shows why. A gyro interval that starts late loses a strip at its beginning and gains one at its end. The turn is the area
+under the rate, so what counts is the difference between the two strips. At a constant rate they are equal, and the interval has the right turn although it
+was read at the wrong time.
+
+![Left and middle: the turn between two stamps is the area under the rate. With an offset of 20 ms the orange strip is lost and the blue one gained. Right: the
+residual of @eq-td-rot on a simulated turn about one axis with an offset of 10 ms (dots), the prediction of @eq-td-rot-jac (line), and the same offset on a
+turn at constant rate (dashed).](figures/two-slivers.png){#fig-calib-slivers}
+
 `calib.calibrate_rotation` minimises the sum of Huber-weighted $\lVert r_k\rVert^2$ by Gauss-Newton. A gyro sample is
 the rate at its own stamp, so each sample is held constant over the interval centred on that stamp, from halfway after
 the previous sample to halfway before the next (the midpoint rule). Holding it over the interval after its stamp
@@ -249,6 +264,13 @@ last one sample period. An implementation that takes "the samples between the st
 By hand: images 100 ms apart, samples 5 ms apart, both stamps off the samples. Twenty samples lie inside and span 19 periods, 95 ms.
 Every factor says that the body moved for 95 ms while the images say 100. At 1 m/s that is 5 mm missing from each interval, always in the same direction. In the
 velocity it is $9.81 \times 0.005 = 0.05$ m/s of gravity that no longer cancels.
+
+@fig-calib-between draws the two missing pieces and what they cost. The length of each piece depends on where the stamps lie, but their sum does not, so the error
+is the same for every offset between two samples. It vanishes when the stamps fall on samples, and only there.
+
+![Left: a short interval between two images and the samples around it. The orange bar ends at the outermost samples inside, the blue one at the stamps. Right: the
+velocity that a body at rest seems to lose over 0.1 s, against the shift of the stamps. Orange squares: from sample to sample. Blue
+dots: `vio.imu_between`.](figures/between-two-samples.png){#fig-calib-between}
 
 This was a bug in this course's own library until 23 December 2026. The window of chapter 20 had passed every check, because EuRoC's images fall
 exactly on IMU samples and every offset injected in this chapter is a multiple of 5 ms. @tbl-calib-between moves V2_01's stamps by amounts that are
@@ -331,6 +353,13 @@ unknowns are eliminated, relative to $t_d$'s information in a three-axis motion:
 | three axes, varying | {{< var ch21.o3_rot_ratio >}} | {{< var ch21.o3_td_kept >}} | O3 |
 
 : Observability of the rotational calibration on noise-free simulated motions. {#tbl-calib-obs}
+
+@fig-calib-motions shows the same three motions as an optimiser meets them. Hold the extrinsic rotation wrong by a few degrees about one body axis,
+fit the offset and the bias again, and look at the residual that is left. A line that rises is an error the data would notice. For the one-axis motion the error
+about that axis leaves no trace, and at constant rate no error does.
+
+![Residual of @eq-td-rot that remains when $R_{BC}$ is held wrong about one body axis and $t_d$ and $b_g$ are fitted again, on noise-free simulated
+motions of 12 s with images every 0.1 s. In the left panel the $y$ and $z$ lines coincide, in the middle one all three.](figures/what-the-motion-shows.png){#fig-calib-motions}
 
 Constant rate loses more than the one-axis case. With a constant rate the gyro reads $R_{BC}\,\omega_C + b_g$ with
 both terms constant, so any rotation $R'_{BC}$ fits once the bias absorbs $(R_{BC} - R'_{BC})\,\omega_C$: all of

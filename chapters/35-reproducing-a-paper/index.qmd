@@ -255,6 +255,14 @@ the first keyframe, and in EuRoC that frame's z axis is {{< var ch35.tilt_v202_g
 according to the ground truth. The SE(3) alignment rotation has a tilt of {{< var ch35.tilt_v202_align_deg >}}°: it is
 undoing the body's tilt, which no rotation about the vertical can do.
 
+@fig-repro-alignments shows the same file under both alignments, seen from the side. In both panels the arrow is the z
+axis of the file's first frame. Yaw and translation can only turn the track about the vertical, so the arrow keeps
+pointing up and the whole flight stands on end. SE(3) may lay the arrow down where the body's z axis really pointed, and
+the track then falls onto the ground truth.
+
+![The median V2_02 stereo-inertial run against the ground truth, seen from the side, after the two alignments. The green
+arrow is the z axis of the file's first frame after the alignment, drawn from the first pose.](figures/two-alignments.png){#fig-repro-alignments}
+
 The keyframe file of the same run, `kf_traj.txt`, keeps the gravity-aligned world, and there the 4-DoF alignment
 works: {{< var ch35.kf_v202_yaw_mm >}} mm with yaw only against {{< var ch35.kf_v202_se3_mm >}} mm with SE(3),
 over {{< var ch35.kf_v202_n >}} keyframes. That difference is what SE(3) removes beyond what the sensor allows, and it is
@@ -303,6 +311,15 @@ For $n = 5$ the range covers with $1 - 2/32 = 0.938$, and the next interval with
 `1 - 2 * sum(comb(n, j) for j in range(k)) / 2 ** n` prints 0.9980, 0.9785, 0.8906 and 0.9375 for these cases, and
 `repro.verdict` applies $k = 1$.
 
+@fig-repro-interval shows what such a percentage means. On the left the same experiment of ten runs is repeated, always
+from one distribution whose true median is the dashed line. Each bar goes from the third to the eighth run, and most
+bars cross the line, but some do not; nothing in a single experiment tells you which kind you have. On the right the
+coverage grows with the number of runs, and a narrower interval needs more runs before it passes the grey line.
+
+![Left: simulated experiments of ten runs each, drawn from a skewed distribution with a median of 30 mm. Dots are runs,
+bars go from the third smallest to the third largest. Right: the coverage of @eq-repro-median-ci for the three widest
+intervals. The grey line is 0.95.](figures/median-interval.png){#fig-repro-interval}
+
 The paper's value is not the true median, though. It is the median of ten runs and scatters too. Map every ATE through
 its own distribution function, so that the runs become uniform on $[0, 1]$, and call the paper's median $p$. All $n$ of
 our runs fall below it with probability $p^n$ and above it with probability $(1-p)^n$, so a true reproduction leaves
@@ -337,6 +354,13 @@ comparison. A verdict on V2_03 is therefore weak evidence in either direction; o
 caught almost always. On V2_01 and V2_02 most runs lie much closer together, and there the factor condition decides more
 sharply. These rates were computed after the verdicts. They belong before the first run, and the rule stays as it was
 declared: changing it now would be choosing a rule by its answers.
+
+@fig-repro-rule draws the whole curve. A good rule would stay near 1 on the left of the dotted line and drop to 0 on its
+right. Many more runs of ours move the curve little. It becomes steeper only when the paper's side has many runs too, and
+that is the side we cannot rerun.
+
+![How often the rule says "reproduced" when our method is really $q$ times worse. Simulated by drawing both sides from our
+ten serial V2_03 runs and multiplying ours by $q$. The dotted line is the rule's factor of 1.5.](figures/rule-power.png){#fig-repro-rule}
 
 `slamkit.repro` scores one file and applies the rule to a list of runs:
 
@@ -508,6 +532,14 @@ is to pool them. All {{< var ch35.pool_v203_n >}} runs use one binary and one se
 {{< var ch35.pool_v203_cov_pct >}} % interval from {{< var ch35.pool_v203_lo_mm >}} to {{< var ch35.pool_v203_hi_mm >}} mm
 by @eq-repro-median-ci. That is inside the factor 1.5, near its edge, and the interval reaches past it. Our V2_03 is probably somewhat worse
 than the paper's 24 mm, by an amount these runs cannot tell from 1.5.
+
+@fig-repro-v203 puts the sets above each other. Look at the bars and not at the squares: the three medians differ by less than
+the length of any bar, so the verdict can change from one set to the next although nothing about the system did. The pooled bar
+is the narrowest, and it still ends outside the grey band.
+
+![All our stereo-inertial V2_03 runs, by the way they were made. Dots are runs, squares are medians, and bars are intervals
+for the median: second to second last run for the sets of ten, the full range for the set of five, eighth to eighth
+last for the pooled set. The grey band is a factor of 1.5 either side of Table II.](figures/v203-pooled.png){#fig-repro-v203}
 
 The two other sets are not scored. Three stereo V2_02 runs finished; the other seven stopped at their first frame because the
 external drive with the images was gone, and the monocular-inertial V2_01 runs never started. A run without input says

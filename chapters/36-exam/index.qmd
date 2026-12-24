@@ -217,6 +217,13 @@ e_{xy} = \begin{bmatrix} 0.621610 & 0.783327 \\ -0.783327 & 0.621610 \end{bmatri
 \qquad e_\theta = 1.1 - 0.9 = 0.2 .
 $$
 
+@fig-exam-hand draws the same numbers. The orange frame is where the edge puts pose $j$ when it starts from $X_i$, and the
+blue frame is where pose $j$ is. The residual is the way from orange to blue, read along the orange axes and not along the
+axes of the world. The angle is the turn from the orange x axis to the blue one.
+
+![The hand example. The black frame is $X_i$, the orange one is $X_i$ composed with $Z_{ij}$, and the blue one is $X_j$. The thick
+green path is the residual's x and then its y, in the orange frame.](figures/hand-residual.png){#fig-exam-hand}
+
 `exam.spec_residual` prints `[0.26958756 -0.46297281 0.2]` for these poses, and `tests/test_exam.py` checks it
 against an independent library on random poses to $10^{-12}$. Use the numbers to test your own residual before you build a
 solver on it.
@@ -291,6 +298,14 @@ With a handful of pilot readers, only very large effects on learning are detecta
 are solvable and gradable; it does not show that the course makes better engineers than slambook or the SLAM
 Handbook, and nothing here compares them. Pilot readers are for finding where people get stuck, and the hours they
 write into their answers are the most useful data the exam will produce.
+
+@fig-exam-group shows how large "very large" is. Suppose two groups take the exam, one after this course and one after
+another. With five readers in each, a test finds the difference reliably only when a typical reader of one group beats
+almost everyone in the other, as in the middle panel. A more ordinary difference, like the one on the right, needs 64 readers in each group.
+
+![Left: the smallest difference between two groups that a two-sided $t$ test at 5 % finds in 80 % of repetitions, against the
+size of each group. Middle and right: the scores of the two groups at the difference found with 5 and with 64 readers in
+each. Computed for normal scores; no reader's scores are shown.](figures/small-group.png){#fig-exam-group}
 
 The pilot so far is one person, the author, who also wrote the key: it shows that the course's code can pass, not
 that a reader can. The pilot covers tasks 1 to 5; nobody has taken task 6 or built task 3's module under exam rules. One flight,

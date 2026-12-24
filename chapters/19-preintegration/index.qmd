@@ -111,6 +111,14 @@ $$ {#eq-predict}
 with $\omega_k = \tilde\omega_k - b_g$ and $a_k = \tilde a_k - b_a$. The order inside @eq-preint matters: position
 uses the velocity and rotation from before sample $k$.
 
+@fig-preint-two-starts draws the last equation of @eq-predict as a sum of arrows, twice. The samples are the same in both
+panels, and the state at $i$ is not. All three arrows and the path change in the world, but the blue one keeps its length and its
+direction relative to the axes of keyframe $i$. That is the one arrow that needs the samples, and it was computed once.
+
+![The position at keyframe $j$ from @eq-predict, for a simulated flight of 0.5 s in a vertical plane. Orange: the start velocity
+held for the whole interval. Green: free fall. Blue: the preintegrated $\Delta p_{ij}$, turned by $R_i$. Black: the path. Grey: the body axes at
+$i$. On the right the attitude was moved by 20° and the velocity by 0.7 m/s along $x$ and 0.2 m/s along $z$.](figures/one-increment-two-starts.png){#fig-preint-two-starts}
+
 The sums above hold sample $k$ over $[t_k, t_{k+1})$, after its stamp. A sample is the rate and specific force at its
 stamp, so that rule lags by half a sample, 2.5 ms at 200 Hz (@sec-imu-strapdown). `slamkit.preint` holds each sample
 over the interval centred on its stamp, as chapter 18's strapdown does: it takes the samples at both keyframe stamps,
@@ -120,6 +128,14 @@ $\operatorname{Exp}(\omega_k h^-_k)$ to the stamp, applies @eq-preint over $H_k 
 force rotated there, and turns on by $\operatorname{Exp}(\omega_k h^+_k)$; in the sums, $\Delta t$ becomes $H_k$ and
 $\Delta R_{ik}$ the rotation at stamp $k$. The error is of order $\Delta t^2$ (`tests/test_preint.py`, against a
 closed-form motion).
+
+@fig-preint-cells shows both rules on one turn. Held after its stamp, a rate that rises is always too low, and the errors of
+the cells add up. Held around its stamp, it is too high before the stamp and too low after it, so most of each cell's error cancels.
+Halve the sample spacing and the first error halves, the second falls to a quarter.
+
+![A simulated turn with a changing rate (black), six samples 0.1 s apart. Left: each sample held until the next one, the last one
+unused. Middle: each held over the cell around its stamp, with half a cell at both ends. The shaded area is the error in the turn. Right: that
+error over the whole 0.5 s, for sample spacings from 2.5 to 100 ms.](figures/what-a-sample-covers.png){#fig-preint-cells}
 
 ```{.python filename="slamkit/preint.py"}
         # eq-preint: the measurements themselves
@@ -384,6 +400,15 @@ $$
 \|e_v\| \approx \sum_k \tfrac12 s^2 t_k^2\,\|a_{\perp,k}\|\,\Delta t \approx \frac{\|a_\perp\|\,s^2\,T^3}{6}.
 $$ {#eq-second-order}
 
+@fig-preint-tangent shows where this error comes from. The body hovers and does not turn, so the true samples
+sum to a $\Delta v$ that points straight up. A wrong gyroscope bias makes the integration believe in a turn, and the sum bends over along an arc.
+The correction follows the tangent of that arc. It has the right direction and no curvature, so it always ends too far out, and the gap
+grows with the square of the bias change.
+
+![The increment $\Delta v$ of a hovering body over 0.5 s, when the gyroscope bias about $y$ is moved by the amount written above, in
+rad/s. Blue: integrated again. Orange: @eq-bias-update. The dotted lines join the two answers for one bias. The changes are
+far larger than a real one, which would not be visible here.](figures/correction-is-a-tangent.png){#fig-preint-tangent}
+
 On a vehicle that hovers, $a_\perp$ is most of gravity. Setting this equal to the noise level
 $\sigma_v = \sqrt{\operatorname{tr}\Sigma_{vv}}$ gives the bias change at which the correction error is as large as
 the noise,
@@ -539,6 +564,15 @@ share their end samples. The shared sample contributes $\sigma^2\Delta t$ in tot
 quarter of that and loses half at every keyframe, while GTSAM gives each side a half and errs only at the two outer
 ends of the chain. Over a chain of ten intervals the course's covariance comes out too small and GTSAM's nearly right
 (C4). Neither models the correlation the shared sample creates between neighbouring factors.
+
+The left panel of @fig-preint-shared counts this sample by sample. Look at the keyframe in the middle, where the blue line is half as
+high as it should be, and at the two ends, where the orange one is twice as high. The right panel adds the counts up over a longer chain. The
+half steps start with too much variance and approach the right value. The course starts exact and loses a fixed share at every keyframe,
+so its ratio settles below one.
+
+![Variance of a turn about one axis, with a body that does not rotate. Left: what each sample adds, over two intervals of four steps,
+if every sample carries one draw of noise (black), in the course's covariance (blue) and with two independent half steps per sample (orange).
+Right: the variance of a chain of 0.1 s intervals at 200 Hz, divided by the true one.](figures/shared-sample.png){#fig-preint-shared}
 
 The general point: a "preintegration convention" is three choices, namely which samples an interval uses, how long
 each is held, and what noise one step carries. Two correct libraries agree only when all three match, and when they

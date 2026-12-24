@@ -266,6 +266,16 @@ $2\chi^2_{\max}/\bar c^2$ for Geman-McClure and $\bar c^2 / (2\chi^2_{\max} - \b
 [@yang2020gnc, pdf p. 4, Remark 5], and moves by a factor 1.4 per stage, down for Geman-McClure until it reaches 1,
 up for truncated least squares until the weights are 0 or 1.
 
+@fig-robust-landscape does this for one unknown on a line. Seven true closures say that $x$ is near 0, three false ones say 10.4, 11 and
+17, and odometry has drifted to 9. At the first stage the surrogate has one valley, and the majority decides where it lies. As $\mu$ grows
+the false closures dig valleys of their own, but the estimate is already in the right one. The last panel is the kernel itself. Started
+from dead reckoning without the earlier stages, it ends in the nearest valley, which two false closures made. The figure also shows what GNC relies on:
+the first, smooth cost must lean towards the true closures. When enough false ones agree, it leans towards them.
+
+![One unknown $x$, simulated, with the truncated-least-squares surrogate of three GNC stages. Black ticks: the closures that are true;
+orange crosses: the false ones. The dot is the estimate after each stage, one weighted solve, so it can lag behind the minimum. The
+square in the last panel is the same kernel minimised directly from dead reckoning.](figures/gnc-landscape.png){#fig-robust-landscape}
+
 ```{.python filename="slamkit/robust.py"}
     r2 = np.asarray(r2, float)
     if loss == "gm":
@@ -357,7 +367,16 @@ E_{ab} = Z_a \,\big(X_{a_1}^{-1} X_{b_1}\big)\, Z_b^{-1}\, \big(X_{b_0}^{-1} X_{
 q_{ab} = \operatorname{Log}(E_{ab})^\top \Sigma_{ab}^{-1} \operatorname{Log}(E_{ab}) ,
 $$ {#eq-robust-pcm}
 
-with $X$ the dead-reckoned poses. The pair is consistent when $q_{ab}$ is below a threshold
+with $X$ the dead-reckoned poses. @fig-robust-cycle walks three such cycles: across the first closure, along the odometry, back across the second
+closure, and along the odometry to where the walk began. The gap at the end is $E_{ab}$. A true and a false closure leave a gap of several
+metres. Two false closures from one group leave almost none, because the statistic asks only whether two claims agree. That is why PCM has to count: the true
+closures win when they are the larger group that agrees.
+
+![Three cycles on a simulated route of two laps, drawn from the dead-reckoned poses (grey). Each walk starts at the dot and ends at
+the square. Blue: odometry; green: a true closure; orange, dashed: a false one. The statistic is $q_{ab}$ with its gate
+$\chi^2_3(0.99)$.](figures/pcm-cycle.png){#fig-robust-cycle}
+
+The pair is consistent when $q_{ab}$ is below a threshold
 [@carlone2026handbook, pdf p. 99, eq. 3.6]. Mangelson et al. note that $q_{ab}$ follows a chi-square distribution and
 set the threshold from it [@mangelson2018pcm, pdf p. 3, eq. 4]; the course uses $\chi^2_d(0.99)$. The consistent pairs
 form the edges of a consistency graph,
@@ -524,10 +543,14 @@ carry over to this setup.
 
 DCS leaves a closure at full weight while $\chi^2 \le \Phi$. A calibrated closure with six degrees of freedom exceeds 1
 in 98.6 % of draws and 10 in 12.5 %, so $\Phi = 1$ turns down nearly every true closure even at $X^\star$ and
-$\Phi = 10$ about one in eight. A second experiment, `b3.py`, solves the clean graphs and the KITTI 00 sweep again with
+$\Phi = 10$ about one in eight (@fig-robust-phi). A second experiment, `b3.py`, solves the clean graphs and the KITTI 00 sweep again with
 $\Phi = 10$ on the same draws. Its rule was fixed before the run: if a method, started from dead reckoning on the clean
 graph, rejects at most 6 true closures, four more than least squares, the parameter was the cause of the total
 rejection; if it rejects half of them or more, the start is; in between, both.
+
+![Top: the density of $\chi^2$ for a calibrated closure with six degrees of freedom. Bottom: the weight that DCS gives it. With
+$\Phi = 1$ the weight has fallen to a few per cent long before the 99 % gate, where a true closure can still be. With $\Phi = 10$ most
+of the density keeps full weight.](figures/phi-scale.png){#fig-robust-phi}
 
 | back end | clean, rejected from dead reckoning / from $X^\star$ | random: leaves its own answer at | grouped: leaves its own answer at | grouped: true closures rejected, all draws |
 |---|---:|---:|---:|---:|
@@ -602,7 +625,13 @@ through, and this experiment hardly tested it. The grouped false closures at 30 
 {{< var ch14.b2_wrong_med >}} m at the median, far outside even a doubled standard deviation. Only
 {{< var ch14.b2_near_n >}} of the {{< var ch14.b2_n >}} draws has a group within 5 m of the truth (the closest,
 {{< var ch14.b2_near_m >}} m), and PCM rejected it at every $k$; one case is not a rate. False closures a few metres off
-are where a high guess would be paid for. A covariance whose shape is wrong, rather than its size, was not tried either.
+are where a high guess would be paid for. @fig-robust-near shows the price on a small simulated route, for one pair of closures: the second is moved away from the
+truth by a chosen distance. The understated covariance loses true pairs, at the left edge. The overstated one accepts closures that are
+wrong by metres. The distance at which each curve falls depends on how much odometry lies between the closures, so it is not a number to
+take over. A covariance whose shape is wrong, rather than its size, was not tried either.
+
+![Simulated two-lap route, 0.06 m and 0.02 rad of odometry noise per step of 1 m: the share of 400 pairs of closures that pass the 99 % gate, against the error of the second
+closure, when PCM is told $k$ times the true odometry covariance. At zero error both closures are true.](figures/pcm-near-misses.png){#fig-robust-near}
 
 ### Thirty draws for four comparisons {#sec-robust-paired}
 

@@ -50,6 +50,16 @@ starting position and the rotation about gravity, because neither sensor sees an
 the scale is observable from a monocular camera only when the acceleration changes. Constant acceleration, zero included,
 leaves it unobservable [@carlone2026handbook, pdf p. 342, Table 11.1], and that is where initialisation fails.
 
+@fig-vio-who-sees tests this without any matrix. Take a simulated flight, move the whole world, poses and points
+together, and compute what each sensor would read. A shift or a turn about gravity changes nothing in any sensor, and those are the four
+directions. A tilt is seen by the IMU alone. A world that is 1 % larger looks the same to one camera, but the second camera notices the
+baseline, and the IMU notices that the accelerations no longer fit. In the last row the body moves at constant velocity. The IMU has no
+acceleration to compare with, and without the second camera nobody would know the size.
+
+![Change in the measurements when the whole world is moved, divided by the noise of one measurement. Simulated, without noise: 5 s of the
+figure eight, and for the last row a straight line at 1 m/s. The camera sits at the IMU here. The IMU is read as the residual of its
+factors over 0.1 s. In the grey area only rounding is left.](figures/who-sees-what.png){#fig-vio-who-sees}
+
 Two families do the estimation. A sliding-window smoother keeps a fixed number of recent keyframes (ten in this
 course) and their landmarks as unknowns, solves the whole nonlinear problem again at every keyframe, and summarises what leaves the window as a
 Gaussian prior [@qin2018vinsmono, pdf p. 8]. The multi-state constraint Kalman filter (MSCKF) keeps the current IMU state and
@@ -128,6 +138,14 @@ The bracket is the visual second difference, $aT^2/s$ = 0.25 here. At constant v
 right-hand side: every $s$ fits, with $v_0 = s(\bar p_1 - \bar p_0)/T$. The error estimate on the right comes from
 three noisy positions in the second difference, each with a standard deviation $\sigma_p$ in metres, and it predicts the failure of
 @sec-vio-init-fail before any data is read: halve the acceleration and the scale error doubles.
+
+@fig-vio-scale-bend draws the example. For each candidate scale, take the first and the last camera position as given. The IMU then says where the middle
+one has to be. On the left only $s = 2$ has its middle position there. On the right the body moves at constant velocity, the crosses lie on
+all three lines, and nothing chooses between them. Noise in the camera positions moves the dots, and the less the line bends, the less it
+takes to make a wrong scale fit.
+
+![The three camera positions of the example under three candidate scales. Crosses: the middle position that the preintegrated
+increments ask for, given the two outer ones and @eq-scale-hand.](figures/scale-from-the-bend.png){#fig-vio-scale-bend}
 
 This example is easier than the real problem, because gravity was given. Constant acceleration is one of the degenerate
 motions, and the three keyframes show why. Let gravity have an unknown $x$ component $g_x$. It adds
@@ -338,11 +356,17 @@ $$
 Q_2^\top r = Q_2^\top H_x \tilde x + Q_2^\top n ,
 $$ {#eq-nullspace}
 
-which leaves $2M - 3$ rows for a mono track and no feature [@mourikis2007msckf, pdf p. 4, eq. 23]. Because $Q_2$ has
+which leaves $2M - 3$ rows for a mono track and no feature [@mourikis2007msckf, pdf p. 4, eq. 23]. @fig-vio-nullspace shows
+one track seen from five clones. The clones' errors stay the same, and only the estimate of the point is moved. All ten numbers on the left
+move with it. On the right the twelve lines have become one: what is left of the residual depends on the clones alone, to first order. Because $Q_2$ has
 orthonormal columns the noise stays white with the same $\sigma$. The rows of all tracks that end at one image are
 stacked, compressed by a QR of $H$ and applied with the Joseph form [@mourikis2007msckf, pdf p. 5]. Before that, the
 course gates them with a $\chi^2$ test at 95 %, where the paper only names a Mahalanobis distance test
 [@mourikis2007msckf, pdf p. 7].
+
+![A simulated mono track over five clones whose poses are slightly wrong. Each blue line is the residual for one of twelve
+wrong positions of the point, about 10 cm off in depth and 3 cm across. Orange dots: the point at its true
+position. Left: as measured. Right: after @eq-nullspace.](figures/projected-residual.png){#fig-vio-nullspace}
 
 ```{.python filename="slamkit/vio.py"}
 def nullspace_project(Hx, Hf, r):
@@ -445,7 +469,7 @@ chapter's EuRoC runs use FEJ anyway, because it changes which estimate a Jacobia
 computation.
 
 ![Mean pose NEES of the standard and FEJ MSCKF over the Monte Carlo runs, with the $\chi^2$ 99 % band. The two
-curves overlap for most of the flight, and both stay inside the band.](figures/nees.png){#fig-vio-nees}
+curves overlap for most of the flight, and both leave the band only for moments, near 5 s and 10 s.](figures/nees.png){#fig-vio-nees}
 
 ## Milestone M3: EuRoC V2_01 and V2_02 {#sec-vio-m3}
 

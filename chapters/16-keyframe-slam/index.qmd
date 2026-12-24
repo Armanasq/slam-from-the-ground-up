@@ -145,6 +145,14 @@ On the same map that is {{< var ch16.tree_edges >}} tree edges and {{< var ch16.
 of weight 100 or more; at weight 200 there are {{< var ch16.cov_edges_200 >}} and at 50 there are
 {{< var ch16.cov_edges_50 >}}.
 
+On a route of kilometres the edges are too short to see. @fig-sys-graph-kinds draws them for a small simulated lap. The first graph
+joins every keyframe to the next four or five. The second keeps the neighbours that share most, and the third only one parent for each. All of them carry the
+drift from one keyframe to the next. Only the loop edge knows that the end lies beside the beginning.
+
+![A simulated lap of 30 keyframes and the first four of a second one, drawn a little outside the first so that both can be seen. Thicker
+edges have more shared points. In all three graphs the two passes share no points, because points seen again are mapped again; the dashed loop edge is what joins
+them.](figures/graph-kinds.png){#fig-sys-graph-kinds}
+
 ![The covisibility graph (left, every edge of weight 15 or more) and the essential graph (right: spanning tree, edges
 of weight 100 or more, loop edges) of the full KITTI 00 run, keyframes at their final positions after SE(3) alignment.
 Most covisibility edges join keyframes a few metres apart on the same pass; the loop edges are the only ones that join
@@ -253,6 +261,15 @@ also fuses the points the two passes now share (`LoopClosing.cc` line 1140) and 
 (line 1206). This system does neither, so after a loop the map holds duplicate points of the revisited place, and the
 trajectory is as good as the pose graph makes it.
 
+@fig-sys-correct-steps shows the first two steps on the lap of @fig-sys-graph-kinds. The rigid move puts the end of the route where it belongs and
+tears the map just behind the last neighbour, since nothing else has moved. The pose graph closes that tear by moving every keyframe a
+little. The result has the ends together and is still not the truth: the graph knows how large the error was, not where along the route
+it was made.
+
+![A simulated lap whose odometry turns 0.8° too little at every keyframe; the truth is grey. The square is the old keyframe $l$, which the newest
+keyframe $k$ should meet. Orange: $k$ and its covisible neighbours $\mathcal{N}_k$. In the middle and on the right $k$ lies under the
+square.](figures/correction-steps.png){#fig-sys-correct-steps}
+
 ### Four keyframes by hand {#sec-sys-correct-hand}
 
 Four keyframes lie on a straight line at 0, 10, 20 and 30 m, all with the same orientation. Keyframe 3 closes a loop
@@ -277,7 +294,11 @@ than any odometry edge. ORB-SLAM gives every edge identity information too, but 
 first fuses the map points the two passes share, which makes the keyframes on both sides covisible, and then adds an
 edge for every new pair with at least 100 shared points, beside the pair that closed the loop (`LoopClosing.cc` lines 1141
 to 1164, `Optimizer.cc` lines 1573 to 1600). A real loop there is worth as many votes as there are such pairs. This system
-does not fuse, so its loop has one.
+does not fuse, so its loop has one. @fig-sys-votes repeats the example with the loop edge counted more than once. Every keyframe still takes a share in proportion to its
+place in the chain, and with more votes keyframe 3 ends closer to the 28 m that the loop measured.
+
+![The four keyframes of the example: how far each one is moved by the start of @eq-sys-propagate (crosses) and by the solution of
+@eq-sys-graph when the loop edge has 1, 3 or 10 votes.](figures/loop-votes.png){#fig-sys-votes}
 
 Identity information also adds metres to radians: an error of 1 rad costs as much as one of 1 m. That is a choice of
 units, not a noise model, and nothing in the derivation supports it. @sec-sys-answer changes both weights at the closure where it
@@ -676,6 +697,15 @@ maps from the frames around the earlier pass and changes only that. With the new
 {{< var ch16.dg_old_05_1401_now >}} to {{< var ch16.dg_old_05_1401_created >}} and from {{< var ch16.dg_old_06_923_now >}} to
 {{< var ch16.dg_old_06_923_created >}}. ORB-SLAM keeps instead the descriptor most like all of a point's observations. F1r2 stays a failure as measured. Its oracle failed at the same two gaps, so the control also fails
 there (`ledger.md`).
+
+@fig-sys-descriptor imitates this with a point whose look changes by a few bits from one keyframe to the next. The steps are small, so
+tracking never notices. Their sum is not. After thirty keyframes the newest descriptor is far from the first view, and a camera that comes back
+to that view finds nothing similar. The most typical descriptor stays near the middle of all views, so it is about half as far from either
+end.
+
+![Simulated: 400 map points whose descriptors flip each bit with probability 0.012 from one keyframe to the next. The camera then
+returns to the first view. The curves are the mean Hamming distance between what it sees and the descriptor that the map
+kept.](figures/point-descriptor.png){#fig-sys-descriptor}
 
 `slamkit/system.py` now does what ORB-SLAM does. Tracking leaves descriptors alone. Each map point keeps the
 descriptor of every keyframe that observed it, and when a keyframe is added, the point takes the descriptor whose

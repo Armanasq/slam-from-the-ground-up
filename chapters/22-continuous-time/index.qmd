@@ -55,6 +55,13 @@ image move {{< var ch22.rs_px_per_ms >}} px for every millisecond of readout, {{
 the first row and the last. Each row needs its own pose. Lovegrove et al. build this into the measurement model: they
 treat each scan line as a camera of its own and ask one spline for its pose [@lovegrove2013spline, pdf p. 2].
 
+@fig-ct-rolling shows what such a camera makes of a flat grid. A steady turn leans every upright line, because the camera has turned further when
+it reads the lower rows. A vibration faster than the frame bends them. No single pose explains the middle or the right image, and a method that
+assumes one will explain the bend with wrong points or a wrong motion.
+
+![A regular grid seen by a simulated camera with cam0's focal length that reads its 480 rows from top to bottom in 30 ms. Left: at rest. Middle: turning about its vertical axis
+at 2 rad/s. Right: turning back and forth by 0.02 rad, 60 times a second.](figures/rows-with-their-own-pose.png){#fig-ct-rolling}
+
 LiDAR sweeps. A spinning scanner takes a tenth of a second to cover the scene, and every point is measured from a
 different pose. In KITTI, at a median speed of {{< var ch24.skew_speed >}} m/s, one sweep of de-skewing moves points
 by up to {{< var ch24.skew_disp_max_m >}} m (@sec-skew).
@@ -88,11 +95,20 @@ $$ {#eq-blend}
 
 where $C$ are binomial coefficients [@sommer2020efficient, pdf p. 4, eq. 18]. Each control point affects only $k$
 segments, so a measurement at time $t$ touches $k$ unknowns and the normal equations stay banded however long the
-trajectory is. A B-spline of order $k$ has $k - 2$ continuous derivatives; some papers print $k - 1$, among them the
+trajectory is. In @fig-ct-local one control point is pulled away. Four segments follow it, and the rest of the curve does not know. The curve
+also passes near its control points and not through them, so a control point is not a pose of the robot.
+
+![A cubic B-spline in the plane with ten control points and seven segments (blue), and the four segments that change when one control point moves (orange).](figures/one-point-moves.png){#fig-ct-local}
+
+A B-spline of order $k$ has $k - 2$ continuous derivatives; some papers print $k - 1$, among them the
 one this section follows, and Talbot et al. point out the slip [@talbot2024continuous, pdf p. 5]. The count decides
 the order. An accelerometer reads a second derivative, so $k = 4$ is the lowest order whose predicted reading does not
-jump at a knot. For $k = 4$ the rows of $M$ are the four cubic pieces $B_0 = (1-u)^3/6$,
+jump at a knot. @fig-ct-order shows how well a lower order hides this. The positions of the two curves are hard to tell apart, the
+velocity of order 3 has corners, and its acceleration is a staircase that no vehicle flies. For $k = 4$ the rows of $M$ are the four cubic pieces $B_0 = (1-u)^3/6$,
 $B_1 = (4 - 6u^2 + 3u^3)/6$, $B_2 = (1 + 3u + 3u^2 - 3u^3)/6$ and $B_3 = u^3/6$ (@fig-basis, left).
+
+![Two splines with the same nine control points 0.1 s apart, the first four being those of @sec-ct-hand. The curve of order 3 is moved by
+half a segment, so that each control point has its largest weight at the same time in both.](figures/order-and-derivatives.png){#fig-ct-order}
 
 A weighted sum of rotations is not a rotation, so this form cannot be used on SO(3) directly. The cumulative form
 can; it was first proposed for quaternion curves in computer animation [@lovegrove2013spline, pdf p. 4]. Write the sum as the first control point plus weighted differences:
@@ -357,7 +373,7 @@ mrad/s at $\delta =$ {{< var ch22.offset_s >}} s (@fig-offset). Chapter 02 found
 the Vicon and the ground-truth file on a 5 ms grid. The two measurements share the Vicon but not the other side: here
 it is the raw IMU, there the ground truth, whose timestamps follow the IMU clock. They agree within that grid.
 
-![Gyro residual against the assumed clock offset, spline at 0.1 s spacing. The minimum is sharp and sits on chapter
+![Gyro residual against the assumed clock offset, spline at 0.1 s spacing. The curve is a wide bowl, and its lowest point sits on chapter
 02's offset (dashed).](figures/offset.png){#fig-offset}
 
 ### Frame rotation and gyro bias {#sec-ct-extrinsic}
@@ -536,7 +552,10 @@ assumptions:
 
 The prior fixes the interpolation. A random-walk prior on the local variable gives linear interpolation between
 control poses, "indirectly from our choice of SDE" rather than chosen [@carlone2026handbook, pdf p. 89], and
-higher-order SDEs give higher-order curves. The difference that matters in practice is regularisation: the GP's
+higher-order SDEs give higher-order curves. @fig-ct-gp shows both on the same five positions, and the gap in the middle is where they part. The
+random walk has no velocity in its state, so it goes straight to the next measurement and stands still after the last one. The other prior remembers how fast the
+body was moving, so it overshoots in the gap and keeps going at the end. The bands grow with the distance to the nearest measurement, which is something a spline does not
+tell you. The difference that matters in practice is regularisation: the GP's
 motion-prior terms keep the solution sensible however many estimation times are used, while a spline has no such term
 [@carlone2026handbook, pdf pp. 85, 90]. The two are closer than this suggests. A spline can be given the same
 motion-prior terms, as Furgale et al. did above. Johnson et al. compared the two forms with and without the priors:
@@ -546,6 +565,9 @@ estimate is itself a Gaussian process with a kernel built from the basis functio
 and Barfoot develops the GP version, called STEAM when landmarks are estimated with it, at length
 [@barfoot2026state, pdf pp. 482-485]. This chapter does not implement a GP trajectory; the knee curve is the
 experiment to repeat with one, varying $Q$ instead of $\Delta$.
+
+![The trajectory between five measured positions, each good to 2 cm, under two priors with $Q = 0.05$ (in m²/s for the velocity, in m²/s³ for the acceleration).
+The bands are two standard deviations wide on each side.](figures/prior-between-the-poses.png){#fig-ct-gp}
 
 ## Lab {#sec-ct-lab}
 

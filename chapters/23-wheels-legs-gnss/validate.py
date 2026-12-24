@@ -431,8 +431,9 @@ f, ax = plt.subplots(figsize=(6.8, 3.4))
 tol_ = None
 for i, k in enumerate(expect):
     nul, sv, _ = gauge[k]
-    small = np.sort(sv)[:12]
-    ax.semilogy(np.full(len(small), i), np.maximum(small, 1e-17), "o", color=C[0] if i < 4 else C[1], ms=4, mfc="none")
+    small = np.sort(np.r_[sv, np.zeros(6 * win - len(sv))])[:12]          # fewer rows than unknowns: svd leaves the zeros out
+    x = i + 0.07 * (np.arange(nul) - (nul - 1) / 2)                       # the free directions side by side, to be counted
+    ax.semilogy(np.r_[x, np.full(12 - nul, i)], np.maximum(small, 1e-17), "o", color=C[0] if i < 4 else C[1], ms=4, mfc="none")
     ax.text(i, 1e3, f"nullity {nul}", ha="center", fontsize=8)
     tol_ = sv.max() * max(len(sv), 6 * win) * np.finfo(float).eps
 ax.axhline(tol_, color=REF, ls=":", lw=1)
@@ -440,7 +441,7 @@ ax.text(4.45, tol_ * 3, "rank tolerance", fontsize=8, ha="right")
 ax.set_xticks(range(len(expect)), [k.replace(" on pose 0", "\non pose 0") for k in expect], fontsize=8)
 ax.set_xlim(-0.5, 4.5)
 ax.set_ylim(1e-19, 1e5)
-ax.text(-0.45, 2e-19, "values below 1e-17 drawn at 1e-17", fontsize=7, color=REF, va="bottom")
+ax.text(4.45, 3e-17, "zeros are drawn at 1e-17", fontsize=8, color=REF, ha="right")
 ax.set_ylabel("smallest singular values\nof the whitened Jacobian")
 R.fig(f, "gauge")
 

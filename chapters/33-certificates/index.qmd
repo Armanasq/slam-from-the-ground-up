@@ -205,6 +205,15 @@ grows or shrinks.
 
 ### On a real graph
 
+@fig-certify-chordal-triangle has the answer. At 120° the blocks shrink to little more than half their length, and that is where the
+damage is done. The edge between $z_1$ and $z_2$ costs less when both are short, however badly it fits, so the least squares let it
+carry more than its share. The projection makes the lengths right again and leaves the angles wrong. Near a loop error of
+180° almost the whole error sits on one edge. The start is good where the measurements nearly agree.
+
+![The triangle of @sec-certify-hand. Left and middle: the relaxed blocks as complex numbers (dots), their projections on the unit
+circle (squares) and the optimum (rings). Right: how the loop error is divided over the three edges, by the optimum and by the
+chordal start.](figures/chordal-triangle.png){#fig-certify-chordal-triangle}
+
 The same solve on $n$ poses has $d$ right-hand sides and one factorisation:
 
 ```{.python filename="slamkit/certify.py"}
@@ -303,6 +312,19 @@ global optimum [@eriksson2018duality, pdf p. 5, Corollary 4.1]. For a general po
 measured, which @sec-certify-sweep does. The margin the argument depends on can be measured too: at the certified optimum, the first eigenvalue of the certificate
 above the $d$ zeros is {{< var ch33.b_intel_lam1 >}} on intel and {{< var ch33.b_parki_lam1 >}} on parking-garage.
 
+The whole story fits on paper if the rotations are replaced by signs, the case $d = 1$. Give each of three poses a value $+1$ or $-1$. Two
+edges of weight 1 say that pose 0 has the same sign as poses 1 and 2. A third edge of weight $a$ says that 1 and 2 have opposite signs, so the
+measurements contradict each other. By symmetry the relaxation has two unknowns, $Z_{01} = Z_{02}$ and $Z_{12}$, and
+@fig-certify-tight draws every pair it allows. The corners at the top are true sign patterns, of rank 1. The cost is linear, so its
+minimum is where a straight line last touches the region. For a small $a$ the line can tilt and still touch at the corner, and that is
+tightness. The boundary has a finite slope at the corner. Once the line is less steep than that, at $a = 1/2$, the contact point slides
+down the curved side, to matrices that belong to no signs. From there the relaxation's cost is lower than anything three signs can
+reach.
+
+![Signs instead of rotations. Left: the matrices the relaxation allows, the rank-1 corners (rings), and for two weights $a$ the optimum with the line
+of equal cost through it. Right: the lowest cost of the signs and of the relaxation. They agree up to
+$a = 1/2$.](figures/tight-or-not.png){#fig-certify-tight}
+
 ## The certificate {#sec-certify-certificate}
 
 Solving @eq-certify-sdp with an interior-point method costs $O((dn)^3)$ per iteration, out of reach for a few thousand
@@ -359,6 +381,14 @@ form. The smallest is zero, so the optimum is certified, with a margin of 2.6537
 is $2\cos(\varphi/3) - 2\cos((360^\circ - \varphi)/3)$, and it closes at $\varphi = 180^\circ$, where spreading the loop error
 as $+60^\circ$ or $-60^\circ$ per edge costs the same. That is the general rule for a single cycle of $n$ rotations: a
 stationary point is global when its residuals are at most $\pi/n$ [@eriksson2018duality, pdf p. 5, Theorem 4.2].
+
+@fig-certify-crossing follows the triangle over a full turn of loop error. The three edges can share $\varphi$, or $\varphi - 360^\circ$, or
+$\varphi + 360^\circ$, and each choice is a stationary point. Look at the solid curve in both panels. While it is the lowest cost,
+its certificate sits at zero. At 180° another answer becomes cheaper, and at that same loop error the smallest eigenvalue turns negative. Nothing
+near the first answer has changed there. The certificate has seen the other one.
+
+![The three stationary answers of the triangle, named by the error they leave on each edge. Left: their cost. Right: the smallest
+eigenvalue of the certificate matrix at each of them.](figures/eigenvalue-crossing.png){#fig-certify-crossing}
 
 ::: {.callout-tip appearance="simple"}
 ## Predict before you run
@@ -1104,6 +1134,15 @@ harmless when every residual is zero, such as a weight. The smallest test that s
 the replica reproduces the library's output to rounding, then change one setting at a time until it reproduces yours.
 Here the setting was the anchor's unit precision (@sec-certify-chordal). Neither code is wrong: I recorded
 G1's failure on 20 December 2026 as a finding about GTSAM, and the text names the two estimators.
+
+@fig-certify-anchor repeats the effect on a small simulated graph. With exact measurements the two estimators agree
+whatever the weight of the anchor, so a test on clean data says nothing about it. The difference then grows much faster than the
+noise, and a stiffer anchor removes it. That is the pattern to look for when two programs agree on one data set and not on
+the next.
+
+![Forty simulated poses in 3D with 25 loop closures. The largest difference over all poses between the chordal rotations with pose 0 fixed
+and those with pose 0 tied to the identity by a prior of the given weight. Every measurement has weight
+1.](figures/soft-anchor.png){#fig-certify-anchor}
 
 ### A published curve, missed and then matched, and neither means much (K1)
 

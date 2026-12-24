@@ -244,14 +244,26 @@ $$
 \end{aligned}
 $$ {#eq-rt-drop}
 
-The depth buys nothing in throughput; it trades latency against which frames are lost. The latency bound holds
+The depth buys nothing in throughput; it trades latency against which frames are lost. @fig-rt-depth runs the queue
+at three depths. The dropped shares lie on one curve, because the consumer is busy all the time in each case. The latency rises with every
+place in the queue. The latency bound holds
 because a frame that is served waited behind at most $d - 1$ others and the one in service.
+
+![A queue in front of a consumer with constant service time $s$, 3000 frames. Left: the share of frames dropped at depth 1, 3 and 6, on
+top of each other, with @eq-rt-drop as the line. Right: the largest latency of a served frame, with the bound $(d + 1)\,s$
+dotted.](figures/depth-trade.png){#fig-rt-depth}
 
 Seven frames by hand: one every 100 ms, each takes 250 ms, keep-last of depth 1. Frame 0 runs from 0 to 250 ms.
 Frame 1 waits; frame 2 arrives at 200 to a full queue and pushes 1 out. At 250 frame 2 starts, frame 3 waits and is
 pushed out by 4 at 400; 4 runs from 500 to 750, and 6 from 750 to 1000. Frames 1, 3 and 5 are dropped, three of seven;
 for a long run @eq-rt-drop gives $1 - 100/250 = 0.6$. With drop-newest the same arrivals lose 2, 4 and 6. The unit
 test `test_queue_depth_one_by_hand` checks both lists.
+
+@fig-rt-seven draws both. The two rules serve the same number of frames at the same times. They differ in which ones: keep-last starts each
+time on the newest frame there is, so its poses come out earlier after their images than those of drop-newest.
+
+![The seven frames. A dot is an arrival, a dotted line a wait, a bar the service, a cross a frame that is dropped. "Late" is the time from
+the arrival to the end of the service.](figures/seven-frames.png){#fig-rt-seven}
 
 ```{.python filename="slamkit/profile.py"}
     for i in range(n):
@@ -396,13 +408,19 @@ $\Delta T$ spanned $m$ frames and $n$ frames have passed since, the prediction i
 $$
 \check{T}_{k} = \operatorname{Exp}\!\left(\tfrac{n}{m}\,\operatorname{Log}(\Delta T)\right) T_{k-n},
 $$ {#eq-rt-cv-gap}
-the constant twist of chapter 3 held for $n / m$ times as long. When $n = m$, as in every run without drops,
+the constant twist of chapter 3 held for $n / m$ times as long. @fig-rt-gap shows both predictions in a turn.
+Used once, the last motion stops where the first dropped frame was. Scaled, it follows the arc. When $n = m$, as in every run without drops,
 $\Delta T$ is used as it is, so chapter 16's results do not change. With the fix the same test gives median errors of
 0.06, 0.17 and 0.59 m, and the fixed-gap runs on frames 0 to 599 that drop a third of the frames (keep 2 and drop 1,
 keep 6 and drop 3, keep 16 and drop 8) give ATEs of 0.65, 1.31 and 0.69 m instead of 1.66, 3.82 and 5.37 m. A good
 prediction does not bridge every gap: handed the ground truth's motion instead of the prediction, the tracker still
 lost frames 204 and 208, each the first frame after a gap, with 0 and 6 matches. The cause of those two losses was
 not isolated.
+
+![A car that drives 0.9 m and turns 9° per frame, seen from above, with three frames dropped (outlines; the orange prediction covers the
+first of them). Orange: the last motion applied once. Blue outline: @eq-rt-cv-gap with $n/m = 4$. The dashed arrow is the error of the first,
+three frames of motion. The turn here is constant, so the second is exact, which a real turn does not
+allow.](figures/gap-prediction.png){#fig-rt-gap}
 
 One replay says little about the next. The day before, D3 had passed with 0.79 m. `diag_spread.py` runs the same queue in virtual time and scales the
 processing time by 0.70 to 1.30, which changes the frames that are dropped and nothing else. The {{< var ch17.sp_n >}} runs give ATEs from {{< var ch17.sp_min >}}
@@ -517,7 +535,8 @@ $$
 $$ {#eq-rt-nodrop}
 
 For depth 1 a lone slow frame may take two periods, not one. Two in a row may not: 1.6 periods twice gives
-$\ell = 1.6$, then $0.6 + 1.6 = 2.2$, and a frame is lost. In the profile {{< var ch17.p_over_period >}} frames ran longer
+$\ell = 1.6$, then $0.6 + 1.6 = 2.2$, and a frame is lost. @fig-rt-same-mean has the same forty service times twice, in another order. Their mean and
+all their percentiles are equal, and only one of the two orders loses frames. In the profile {{< var ch17.p_over_period >}} frames ran longer
 than one period and {{< var ch17.p_over_2period >}} longer than two, so a limit of one period counts about eight times as
 many frames as can cost a drop on their own. The budget was fixed before the runs and is kept: it is a budget for latency,
 met by a system whose frames are nearly all done before the next one arrives. A budget for drops alone would
@@ -525,6 +544,10 @@ bound the 99th percentile of $\ell_k$ by two periods. Each
 change below alters one setting of `system.Settings`; its time is measured alone on frames 0 to 599, and its accuracy
 over all of KITTI 00, with a run of the base configuration started at frame 1 (`jitter`) to set the resolution floor
 of chapter 16: {{< var ch17.floor_ate >}} m in ATE and {{< var ch17.floor_terr >}} points in segment error.
+
+![Forty frames, seven of them with a service time of 1.6 periods and the others 0.3. Bars: the service time. Line: the latency
+$\ell_k$ in an unbounded queue. The dashed line is the limit $(d + 1)\,T$ of @eq-rt-nodrop for
+$d = 1$.](figures/same-mean.png){#fig-rt-same-mean}
 
 ::: {.callout-tip}
 ## Predict before you run

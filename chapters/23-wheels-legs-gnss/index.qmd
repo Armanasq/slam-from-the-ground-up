@@ -286,6 +286,13 @@ square roots of sums of the diagonal of $(H^\top H)^{-1}$ are the dilution of pr
 for the horizontal and VDOP for the vertical [@langley1999dilution, pdf p. 3]. This matrix, scaled, is what a receiver reports as the
 fix covariance, and it is only as good as $\sigma_\rho$.
 
+@fig-wlg-sky draws @eq-fix-cov for three skies. With an open sky the ellipse stands upright, because satellites on opposite sides hold the
+east position from both ends and none holds the height from below. In a street that runs north, buildings hide the east and the west, and the ellipse grows sideways. With a
+wall on one side the errors in east and height are tied together, and the axes of the ellipse are no longer the axes of the map. The ranges have the same noise in all three.
+
+![The fix covariance of @eq-fix-cov for three invented constellations, for pseudorange noise of 1 m, seen from the south. Orange: directions to the satellites. A dot inside the arc is a
+satellite towards the north or the south. Blue: the one-sigma ellipse of the fix in east and height.](figures/satellites-and-the-fix.png){#fig-wlg-sky}
+
 Multipath is where that breaks. A signal reflected from a building arrives later than the direct one, so the range is
 too long [@barfoot2026state, pdf p. 207], and the error is the same from one second to the next because the geometry
 changes slowly. Receivers and estimators often drop satellites low above the horizon for this reason
@@ -351,6 +358,13 @@ senses gravity [@carlone2026handbook, pdf p. 237]. GNSS fixes remove the rest, o
 - one fix: the trajectory may still rotate about the fixed point, 3 directions
 - two fixes: it may still rotate about the line through the two fixed points, 1 direction
 - three fixes not on one line: nothing is free, 0 directions
+
+@fig-wlg-free shows what free means. Every blue path has the same shape as the black one, passes through the fixes and gives every
+factor exactly the same error, so no solver has a reason to prefer one. A third fix off the line would pick the black one.
+
+![One simulated trajectory in the ground plane (black), seen from above at an angle, and seven copies moved in space that satisfy all odometry factors and all fixes
+(orange) equally well. Left: any rigid motion. Middle: any rotation about the fix. Right: only the rotation about the line through the two
+fixes.](figures/directions-left-free.png){#fig-wlg-free}
 
 A count like this is easy to get wrong, so the lab measures it. Linearise the graph, whiten each block of the Jacobian
 by its noise, and stack them into $A$. The information matrix is $A^\top A$; the free directions are its null space,
@@ -465,6 +479,13 @@ $$
 P^s_{\text{gap}}(j) = \left(\frac{1}{P^+ + jq} + \frac{1}{P^+ + (G-j)q}\right)^{-1} .
 $$ {#eq-gap-smooth}
 
+@fig-wlg-two-filters puts the three equations in one picture. The orange filter knows only the past. Its sigma grows between fixes and drops at each one, and through the outage
+it just grows. The green one is the same filter run from the end to the beginning. The smoother adds their information, so it is better than the better of the two
+everywhere, and in the outage it has its worst point in the middle, where both ends are equally far. A robot that has to act now is on the orange line.
+
+![Sigma along one axis, with 2 cm of odometry noise per frame and 1 m fixes. The fixes are 100 frames apart here, ten times rarer than in the lab, to make the
+steps visible. Grey: an outage of 800 frames.](figures/forward-backward.png){#fig-wlg-two-filters}
+
 `tests/test_fusion.py` checks @eq-rw-fix and @eq-rw-smooth against a batch smoother solved as one banded linear system
 on a chain of 20001 frames. With the lab's numbers, $P^-$ = {{< var ch23.rw_pm >}} m², $P^+$ = {{< var ch23.rw_pp >}}
 m², and the smoother variance is {{< var ch23.rw_fix >}} m² at a fix node and {{< var ch23.rw_mean >}} m² on average
@@ -551,6 +572,12 @@ $$ {#eq-drift-chord}
 Both depend on chords, not on the distance driven. On a straight road the chord grows with $j$ and the sum with $j^3$,
 the familiar $t^{3/2}$ growth of position from a heading random walk. On a road that doubles back the chord shrinks
 again, and so does the error.
+
+@fig-wlg-chord isolates the first of these, the heading error at the last fix. It turns the whole road about that fix, so each point moves in proportion to its
+distance from the fix as the crow flies. After the second bend the robot drives on and the error shrinks.
+
+![Left: a road after the last fix (black) and the same road dead-reckoned with a heading that was wrong by 6° at the fix and exact odometry after it
+(blue). Orange: the error at six places. Right: that error against the distance driven, and what a straight road would give.](figures/error-follows-the-chord.png){#fig-wlg-chord}
 
 ```{.python filename="slamkit/fusion.py"}
     for j in range(len(q)):
