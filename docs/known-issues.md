@@ -27,11 +27,12 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   system without loops has an ATE of 8.74 m with it and 7.04 m with a representative descriptor on KITTI 00, and 0.049 and 0.064 m on EuRoC V2_01.
   It costs matches when the camera comes back to a place, which these odometries never use; `slamkit.system` keeps the representative one
 - Chapter 06, N1: an EKF told odometry 4 times too noisy and measurements 4 times too precise is worse than the linear prediction allows
-- Chapter 07: the cause of stereo depth errors below 5 m is unknown
-- Chapter 11: no semi-direct odometry works, and most losses at low contrast come from starting each frame at zero motion
+- Chapter 07: beside the road, stereo and Velodyne differ by a median of 7 to 8 cm at 3 to 7.5 m, on hedges and parked cars; why is only partly known
+- Chapter 11: no semi-direct odometry works. The direct alignment without a motion prediction loses to features at low contrast (X2r); started from the previous motion, as `direct_vo` does, it does not
 - Chapter 29: masking people who sit still costs 2.5 mm per frame pair, and no gain is shown on walking_static
 - Chapter 30: 73 % of the voxels labelled car are cars, and the fused confidence is far too high
-- Chapter 35: the verdict rule rejects a true reproduction about 30 % of the time. Two ORB-SLAM3 configurations have not been run
+- Chapter 35: the declared verdict rule rejects a true reproduction about 30 % of the time and stays, because it was declared. `repro.compare` is the one to use: errors of 5 % by design, up to 8.3 % when the runs
+  fall into two groups. Two ORB-SLAM3 configurations have not been run
 
 ## Numbers
 
