@@ -401,3 +401,15 @@ are wall-clock.
 - Two references were wrong before they were right: 500 iterations from 1e-3 ended in another minimum, 97 m away, and GTSAM with its default absolute tolerance
   (1e-5, half the cost of these graphs) stopped 14 cm short
 - `loop_damping.py` keeps the measurement; the event of every closure now holds `converged`, and the log says when it is false
+
+## 2026-12-25 Full run with the new start damping: F1 failed, and one sentence of the chapter was wrong
+
+- Full run (load 30 to 58): no other check changed its outcome. ATE 1.74 to 1.94 m, below the 1 m this chapter can resolve. F1 (retired) went from 0.15 m and 0.63 deg to 0.41 m
+  and 1.51 deg, a FAIL
+- Test (`damping_effects.py`, criterion written first): the same gap from five start frames with both dampings. It reproduces both recorded runs at start 0. The groups
+  overlap: 0.49 to 1.49 deg before and 0.49 to 1.51 deg after, one FAIL of five in each, all ten relocalised. F1 measures the start frame, not the solver
+- Own error on the way: the first version of that test ended at frame 3561. It gave neither recorded number, because the four loops closed between there and frame 3699 still
+  move both ends of the gap. The known answers caught it; without them the overlap would have been accepted for the wrong quantity
+- Wrong since 23 December: "trusting the rotations a hundred times less costs more than half a metre" (2.43 m against 1.76 m). The solve behind it had not converged. The same
+  script: 2.48 m after 20 iterations from 1e-3, 1.85 m after 500 and after 20 from 1e-12, against 1.95 m with identity weights. Text corrected
+- One closure still ends unconverged after 20 iterations: the run without relocalisation, from a jump of 261 m. The event and the log now say so

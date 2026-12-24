@@ -12,8 +12,8 @@ Checks: {{< var ch16.status >}}. See the lab section (@sec-sys-lab) and `ledger.
 found its cause. A3 expected keyframe culling to remove at least 10 % of the keyframes, and it removed none: in this
 map a close point is seen by a median of one other keyframe, and the rule asks for four (@sec-sys-ablations). F1 asked for the pose across an induced tracking loss to be within 1° after relocalisation. It first missed, at 1.04°,
 while the tracker's own error over the same frames without the loss was 0.58°: the threshold was set without measuring
-that floor (@sec-sys-loss). On 20 December 2026 I retired F1. It passes now, at
-{{< var ch16.k_gap_gap_deg >}}°, after a later fix to the map points' descriptors, and stays retired. Its replacement F1r, written before its run, dropped frames at {{< var ch16.f1r_n_lost >}} other sharp turns where
+that floor (@sec-sys-loss). On 20 December 2026 I retired F1. It has passed and failed since, and @sec-sys-loss shows that the frame
+the run starts at decides which. Its replacement F1r, written before its run, dropped frames at {{< var ch16.f1r_n_lost >}} other sharp turns where
 tracking is lost, and the system relocalised at {{< var ch16.f1r_n_reloc >}} of them: none of those places had been
 seen before, and F1's turn is a revisit. F1r2 repeated the test at {{< var ch16.f1r2_n_gaps >}} real revisits in KITTI 05 and 06: {{< var ch16.f1r2_n_pass >}} were relocalised within {{< var ch16.f1r2_e_m_max >}} m, and {{< var ch16.f1r2_n_fail >}} failed at descriptor matching (@sec-sys-reloc-fail). F1r and F1r2 stay open with A3. M2 is {{< var ch16.m2 >}}.
 :::
@@ -289,7 +289,7 @@ The three odometry edges say $x_3 = 30$ and the loop says 28. Equal weights shar
 edges of the cycle, $-0.5$ m each: $x_1 = 9.5$, $x_2 = 19$, $x_3 = 28.5$ m. Setting the three derivatives to zero gives
 the same. A point created by keyframe 3, 1 m in front of it at 31 m, moves with keyframe 3's correction of $-1.5$ m to
 29.5 m. `system.correct_loop` returns 9.5, 19 and 28.5 m and the point at 29.5 m after
-{{< var ch16.h1_iters >}} iterations (check H1). Notice that keyframe 3 does not end at 28 m, where the loop
+{{< var ch16.h1_iters >}} iteration of Levenberg-Marquardt (check H1). Notice that keyframe 3 does not end at 28 m, where the loop
 measured it: the loop edge is one measurement among four with the same weight, and the system believes it no more
 than any odometry edge. ORB-SLAM gives every edge identity information too, but it does not give the loop one vote. It
 first fuses the map points the two passes share, which makes the keyframes on both sides covisible, and then adds an
@@ -630,11 +630,13 @@ At the last closure of the run every graph agrees and shows nothing, because the
 
 The same closure tests the identity information. With the rotation residuals weighted 100 times more the keyframe ATE
 after it is {{< var ch16.a4_rot100_ate >}} m, with 100 times less {{< var ch16.a4_rot001_ate >}} m, and with every loop edge
-weighted 100 times more {{< var ch16.a4_loop100_ate >}} m, against {{< var ch16.a4_100_ate >}} m with the identity. The
-choice is safe in one direction only. More weight on rotation or on the loop changes nothing that matters, probably because over a
-kilometre of road a small rotation error already moves the far end by metres and the solver avoids it. Trusting the
-rotations a hundred times less costs more than half a metre. Whether identity is also safe in a room, where lever arms
-are short, was not measured.
+weighted 100 times more {{< var ch16.a4_loop100_ate >}} m, against {{< var ch16.a4_100_ate >}} m with the identity. None of these differences is resolved.
+Whether identity is also safe in a room, where lever arms are short, was not measured.
+
+Until December 2026 this paragraph said that trusting the rotations a hundred times less costs more than half a metre. The number was measured, and the
+reason was wrong. `damping_effects.py` solves that closure again with those weights. Twenty iterations from the old damping give {{< var ch16.de_rot001_old >}} m and have not converged,
+500 iterations from the same start give {{< var ch16.de_rot001_old_500 >}} m, and twenty from the new damping also give {{< var ch16.de_rot001_new >}} m. The half metre was the distance that the
+solver had not travelled yet (@sec-sys-correct-damping). When two settings differ, first ask whether both runs were finished.
 
 From the tree to the whole graph the edges and the solve time both
 grow about five- to sevenfold. ORB-SLAM's own sweep on KITTI 09 found the same: RMSE between 8.36 and 8.95 m for $\theta_{\min}$ from 200 to
@@ -691,8 +693,13 @@ fails, and the system continues from a pose {{< var ch16.k_gap_noreloc_gap_m >}}
 {{< var ch16.k_gap_gap_deg >}}°. The check asked for 0.5 m and 1°. In the first full run it failed on the angle, at 1.04°. A test on frames 3400 to
 3699 without the gap found that the tracker's own error over the same pair of frames was 0.58°, so the 1° bound left
 less than a factor of two over what the tracker does with every frame present; the bound was written without measuring
-that (`ledger.md`, F1). The run above comes after the descriptor fix of @sec-sys-reloc-fail and is inside the bound.
-That does not repair the check: a bound this close to the floor passes or fails by chance. The same short run with the gap did not relocalise at all: its map held only the
+that (`ledger.md`, F1).
+
+A bound this close to the floor passes or fails by chance, and the later runs show it. In the second full run the angle was 0.63° and F1 passed. In the third,
+after the change of @sec-sys-correct-damping, it was {{< var ch16.k_gap_gap_deg >}}° and F1 failed. Had the change broken relocalisation? `damping_effects.py`
+repeats the run from {{< var ch16.de_n >}} start frames, with the damping of before and of after. Before, the angles run from {{< var ch16.de_old_deg >}}° and {{< var ch16.de_old_fail >}} of
+the {{< var ch16.de_n >}} runs fails. After, they run from {{< var ch16.de_new_deg >}}° and {{< var ch16.de_new_fail >}} fails, from another start frame. All of them relocalise.
+The change is not the cause: the check measures which frame the run begins with. The same short run with the gap did not relocalise at all: its map held only the
 keyframes made since frame 3400, and none of them matched frame 3560 with 50 inliers. Relocalisation succeeds only when the
 map already holds a keyframe that saw the place, which is also why the {{< var ch16.e_full_lost >}} lost frames of
 EuRoC stayed lost.
@@ -776,7 +783,7 @@ the answer before the first iteration (`ledger.md`). ORB-SLAM3 does that when it
 (`LoopClosing.cc` lines 1641 to 1695); with stereo it moves a window of keyframes and gives the rest to the pose graph
 (line 1717).
 
-@fig-sys-gap shows the two runs just after the loss. Loop closing later hides most of the difference: the gap runs end with ATEs of {{< var ch16.k_gap_ate >}} m with
+@fig-sys-gap shows the two runs just after the loss. Loop closing later hides part of the difference: the gap runs end with ATEs of {{< var ch16.k_gap_ate >}} m with
 relocalisation and {{< var ch16.k_gap_noreloc_ate >}} m without, because the loops after frame 3560 pull the wrong
 segment back. A system without loops would carry the
 {{< var ch16.k_gap_noreloc_gap_deg >}}° heading error to the end.
@@ -815,7 +822,7 @@ before F1r's first run; after the first smoke run one line of L1 changed to read
 | A2 | no loop closing | ground truth | +3 m | pass |
 | A3 | no culling | ground truth | 10 % more keyframes | fail |
 | A4 | essential graph $\theta$ | ORB-SLAM's Table VI [@murartal2015orbslam, pdf p. 15] | 1 m | pass |
-| F1 | induced loss | ground-truth relative pose | 0.5 m, 1° | failed at first, retired, replaced by F1r; passes since the descriptor fix |
+| F1 | induced loss | ground-truth relative pose | 0.5 m, 1° | retired, replaced by F1r; passes or fails with the start frame (@sec-sys-loss) |
 | F1r | five held-out gaps in turns | ground-truth relative pose | no-gap error plus twice the jitter spread | fail |
 | F1r2 | eight held-out revisit gaps, KITTI 05 and 06 (`f1r2.py`) | ground-truth pose relative to the earlier pass | no-gap 95th percentile plus ground-truth error | fail, {{< var ch16.f1r2_n_pass >}} of {{< var ch16.f1r2_n_gaps >}} |
 | S1 | Sim(3) against SE(3) | synthetic truth | a third | pass |

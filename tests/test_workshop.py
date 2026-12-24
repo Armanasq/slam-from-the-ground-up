@@ -5,11 +5,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "workshop"))
 
 
-def test_pages_hold_a_working_system(tmp_path):
+def test_pages_hold_a_working_system(tmp_path, monkeypatch):
+    # every chapter has a validate.py too, and importing one of those starts its whole run: ours must be the one that is found
+    monkeypatch.syspath_prepend(str(ROOT / "workshop"))
+    monkeypatch.delitem(sys.modules, "validate", raising=False)
     from validate import tangle
+    monkeypatch.delitem(sys.modules, "validate")
     tangle(tmp_path)
     r = subprocess.run([sys.executable, "-W", "error", "-m", "pytest", "-q", "-W", "error", "-p", "no:cacheprovider", "-c", os.devnull,
                         "--rootdir", ".", "tests"], cwd=tmp_path, env={**os.environ, "PYTHONPATH": "."}, capture_output=True, text=True)

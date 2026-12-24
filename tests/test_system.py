@@ -193,12 +193,12 @@ _EXTRA = Path(os.environ.get("SLAM_EXTRA", "/nonexistent"))
 @pytest.mark.skipif(not (_EXTRA / "kitti/06/image_0/000833.png").exists() or
                     not (_EXTRA / "ch16_cache/voc_euroc.npz").exists(), reason="KITTI 05/06 or chapter 16's cache missing")
 @pytest.mark.parametrize("seq, t, c_frame", [("06", 833, 0), ("05", 1311, 555)])
-def test_revisit_matches_the_keyframe_map(seq, t, c_frame):
+def test_revisit_matches_the_keyframe_map(seq, t, c_frame, monkeypatch):
     # chapter 16's diag_reloc.py as a test: the map of frames c_frame - 60 .. c_frame + 60 (relocalisation off), the
     # points of the keyframe nearest c_frame and two on either side, matched to the revisit frame t as _verify does.
     # Verification needs min_inliers = 50 matches. Before the fix: 21 (06) and 52 (05; 45 in F1r2's full run), while
     # raw ORB on the same image pairs matches 497 and 272
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "chapters" / "16-keyframe-slam"))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "chapters" / "16-keyframe-slam"))
     import revisits as rv
     from slamkit import vo
     K, b = rv.calib(seq)
@@ -246,7 +246,7 @@ np.savez(sys.argv[3], T=sl.trajectory(), D=sl.M.D, kf=np.array(sl.kf_frame))
 
 @pytest.mark.skipif(not (_EXTRA / "kitti/06/image_0/000040.png").exists() or
                     not (_EXTRA / "ch16_cache/voc_euroc.npz").exists(), reason="KITTI 06 or chapter 16's cache missing")
-def test_newest_policy_is_the_code_before_a9a7953(tmp_path):
+def test_newest_policy_is_the_code_before_a9a7953(tmp_path, monkeypatch):
     # descriptor_policy="newest" must be slamkit/system.py at a9a7953^ (tracking overwrote descriptors, no
     # representative), bit for bit: 40 frames of KITTI 06, default Settings (no loop closes this early, so the merge
     # case of correct_loop, also new in a9a7953, is not reached). The old code runs from git archive, PYTHONPATH
@@ -262,7 +262,7 @@ def test_newest_policy_is_the_code_before_a9a7953(tmp_path):
     subprocess.run([sys.executable, "-c", _OLD_RUN, str(ch16), str(old), str(tmp_path / "old.npz")], cwd=tmp_path,
                    env=env, check=True)
     ref = np.load(tmp_path / "old.npz")
-    sys.path.insert(0, str(ch16))
+    monkeypatch.syspath_prepend(str(ch16))
     import revisits as rv
     K, b = rv.calib("06")
 
