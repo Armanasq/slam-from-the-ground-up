@@ -10,6 +10,7 @@ most a third of ba.solve's. As in chapter 12, observations behind their camera a
 GTSAM gives them zero error, and no point may be behind a camera at either answer. GTSAM runs with diagonal damping, as
 there: its default damping throws points behind the cameras on Ladybug problems. Both graphs come from the same doubles."""
 import os, sys, time
+os.environ["SLAMKIT_NATIVE"] = "0"                    # the row was registered against ba.solve's NumPy code
 import gtsam
 import numpy as np
 from slamkit import ba, solve
