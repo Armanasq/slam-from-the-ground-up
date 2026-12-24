@@ -1323,9 +1323,11 @@ Figure&nbsp;26.2: One KITTI scan (frame 1000) seen from above: the points with t
 \tag{26.8}\]</span></span></p>
 <p>Between scans the filter integrates each IMU sample, <span class="math inline">\(x_{i+1} = x_i \boxplus (\Delta t\, f(x_i, u_i))\)</span>, and propagates the covariance of the 15-dimensional error state <span class="math inline">\(\delta x\)</span> (rotation error on the right, <span class="math inline">\(R = \hat R \operatorname{Exp}(\delta\theta)\)</span>):</p>
 <p><span id="eq-lio-prop"><span class="math display">\[
-P_{i+1} = F P_i F^\top + G Q G^\top, \qquad
+\begin{gathered}
+P_{i+1} = F P_i F^\top + G Q G^\top, \\
 F_{\theta\theta} = \operatorname{Exp}(-\hat\omega \Delta t), \quad F_{\theta b_g} = -J_r(\hat\omega\Delta t)\Delta t, \quad
 F_{v\theta} = -\hat R [\hat a]_\times \Delta t, \quad F_{v b_a} = -\hat R \Delta t ,
+\end{gathered}
 \tag{26.9}\]</span></span></p>
 <p>with <span class="math inline">\(\hat\omega = \omega_m - b_g\)</span>, <span class="math inline">\(\hat a = a_m - b_a\)</span>, and the position rows integrated to second order in the code. <code>tests/test_lio.py</code> checks the mean against chapter 18’s strapdown step and <span class="math inline">\(F\)</span> against finite differences.</p>
 <p>At a scan, the filter has a prior <span class="math inline">\(\hat x\)</span> with covariance <span class="math inline">\(\hat P\)</span> and a set of point-to-plane residuals <span class="math inline">\(z_j(x) = n_j^\top(R\, p_j + p - c_j)\)</span>. Iterating the update matters because the matched planes and the linearisation both depend on the pose they are computed at; an iterated Kalman filter converges to a local maximum of the posterior, which a single update does not <span class="citation" data-cites="barfoot2026state"><a href="../../references.html#ref-barfoot2026state" role="doc-biblioref">[20]</a>, pdf p.&nbsp;140</span>. FAST-LIO2 states the update as the maximum a posteriori problem <span class="citation" data-cites="xu2022fastlio2"><a href="../../references.html#ref-xu2022fastlio2" role="doc-biblioref">[206]</a>, pdf p.&nbsp;6, eq. 13</span></p>
