@@ -1,6 +1,7 @@
 """slamkit.ba against independent answers: central differences, the dense full solve, slamkit.opt.solve, the
 synthetic ground truth and the gauge's known null space."""
 import numpy as np
+import pytest
 
 from slamkit import ba, lie, opt
 
@@ -41,14 +42,35 @@ def test_schur_step_equals_the_full_solve():
     assert np.abs(np.r_[dc[free], dp] - x).max() < 1e-9 * np.abs(x).max()
 
 
-def test_solve_matches_opt_and_recovers_the_truth():
-    sc = ba.synthetic_scene(n_cams=5, n_pts=60, stereo=True, sigma=0.0)
+def _costs_agree(a, b, z):
+    """Cost histories equal to 1e-9 relative, plus what rounding alone can do. Near the minimum of noise-free data the
+    residuals are differences of nearly equal pixel values, each rounded by up to d = eps max|z|; that moves
+    F = |r|^2 / 2 by up to |r|_1 d <= sqrt(2 F n) d, for n residuals."""
+    m = min(len(a), len(b))
+    a, b = np.array(a[:m]), np.array(b[:m])
+    d = np.finfo(float).eps * np.abs(z).max()
+    return bool(np.all(np.abs(a - b) <= 1e-9 * b + np.sqrt(2 * b * z.size) * d + 1e-20))
+
+
+@pytest.mark.parametrize("seed", [0, *range(100, 120)])
+def test_solve_matches_opt_and_recovers_the_truth(seed):
+    sc = ba.synthetic_scene(n_cams=5, n_pts=60, stereo=True, sigma=0.0, seed=seed)
     p, s = sc["prob"], sc["init"]
     s1, h1 = ba.solve(p, s, fixed=[0, 1])
     s2, h2 = opt.solve(ba.FullProblem(p, len(s.T), len(s.X), [0, 1]), s)
-    m = min(len(h1["cost"]), len(h2["cost"]))
-    assert np.allclose(h1["cost"][:m], h2["cost"][:m], rtol=1e-9, atol=1e-20)
+    assert _costs_agree(h1["cost"], h2["cost"], p.z)
     assert np.abs(s1.X - sc["truth"].X).max() < 1e-6                 # noise-free data, two cameras held at the truth
+
+
+def test_the_comparison_of_costs_still_sees_a_wrong_step(monkeypatch):
+    """The allowance for rounding must not hide an error: a step wrong by one part in a million has to be caught."""
+    sc = ba.synthetic_scene(n_cams=5, n_pts=60, stereo=True, sigma=0.0)
+    p, s = sc["prob"], sc["init"]
+    _, h2 = opt.solve(ba.FullProblem(p, len(s.T), len(s.X), [0, 1]), s)
+    right = ba.schur_solve
+    monkeypatch.setattr(ba, "schur_solve", lambda *a: tuple((1 + 1e-6) * x for x in right(*a)))
+    _, h1 = ba.solve(p, s, fixed=[0, 1])
+    assert not _costs_agree(h1["cost"], h2["cost"], p.z)
 
 
 def test_gauge_is_the_null_space():

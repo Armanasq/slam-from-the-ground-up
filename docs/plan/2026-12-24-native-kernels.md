@@ -34,9 +34,15 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 | File | Replaces | State |
 |---|---|---|
 | `features.cpp` | `features.hamming` | 432 to 7.6 ms on 2000 x 2000 ORB descriptors (57 times), equal bit for bit; matching two images 684 to 274 ms |
-| `ba.cpp` | normal equations and the Schur product in `ba` | started |
+| `ba.cpp` | `ba.normal_blocks` and the elimination in `ba.schur_solve` | on BAL 21-11315, normal equations 45.9 to 4.4 ms (10 times), Schur solve 107 to 11.2 ms (9.5 times), 10 iterations of `ba.solve` 1785 to 459 ms (3.9 times); on the held-out 49-7776 9.7, 8.4 and 4.1 times. At most 3.5e-13 from NumPy, relative to the diagonal; the final cost does not move by more than 1.1e-12. The Jacobians are still NumPy and now take about half of an iteration |
 | `window.cpp` | linearisation and cost in `vio.Window` | started |
 | `msckf.cpp` | triangulation, feature rows and propagation in `vio.Filter` | started |
 | `lidar.cpp` | nearest neighbours, map upkeep and the registration loop in `lio` | started |
 
 Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149.
+
+## A test that asked for more than arithmetic gives
+
+With the bundle adjustment kernel on, `test_solve_matches_opt_and_recovers_the_truth` failed. It compared the costs of two solvers on noise-free data to 1e-9 relative, down to costs of 3e-14, where the residuals are only rounding. Cause, by test: over 20 scenes (seeds 0 to 19) the NumPy code failed it 14 times and the kernel 17; the test used the one scene on which NumPy passed. Both recovered the true points every time.
+
+The owner approved a new tolerance on 2026-12-24. It adds the most that rounding every pixel value once can move the cost, sqrt(2 F n) eps max|z|. Rule set before the run: 20 new scenes (seeds 100 to 119) pass with both codes, and a step wrong by one part in a million still fails. Both hold.
