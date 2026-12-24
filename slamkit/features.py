@@ -141,6 +141,15 @@ def grid_select(pts, response, shape, n, cell=40):
 POPCOUNT = np.array([bin(i).count("1") for i in range(256)], np.int32)
 
 
+def _popcount64(x):
+    """Number of set bits in each element of a uint64 array: sums over 2, 4 and 8 bits, then a product that adds the
+    eight bytes (NumPy 2's bitwise_count)."""
+    c1, c2, c4 = np.uint64(0x5555555555555555), np.uint64(0x3333333333333333), np.uint64(0x0F0F0F0F0F0F0F0F)
+    x = x - ((x >> np.uint64(1)) & c1)
+    x = (x & c2) + ((x >> np.uint64(2)) & c2)
+    return (((x + (x >> np.uint64(4))) & c4) * np.uint64(0x0101010101010101)) >> np.uint64(56)
+
+
 def hamming(d1, d2):
     """eq-hamming: (N1, N2) number of differing bits between rows of two uint8 descriptor arrays."""
     kernel = _native.load("features")

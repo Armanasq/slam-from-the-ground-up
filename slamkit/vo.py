@@ -10,9 +10,8 @@ import functools
 import numpy as np
 from ._lazy import module as _lazy_module
 cv2 = _lazy_module("cv2", on_load=lambda m: m.setNumThreads(1))   # optional; loaded at first use, then one thread
-from scipy.spatial import cKDTree
 from . import twoview as tv
-from .features import grid_select, fundamental
+from .features import grid_select, fundamental, _popcount64
 from .opt import solve, huber
 from .pose import inv_T, make_T
 
@@ -28,12 +27,12 @@ def orb_features(img, n=2000, cell=40):
     kp = orb.detect(img, None)
     if not kp:
         return np.zeros((0, 2)), np.zeros((0, 32), np.uint8), np.zeros(0, int)
-    pts = np.array([k.pt for k in kp])
+    pts = cv2.KeyPoint_convert(kp).astype(float)
     keep = grid_select(pts, [k.response for k in kp], img.shape, n, cell)
     kp, d = orb.compute(img, [kp[i] for i in keep])
     if d is None:
         return np.zeros((0, 2)), np.zeros((0, 32), np.uint8), np.zeros(0, int)
-    return np.array([k.pt for k in kp]), d, np.array([k.octave for k in kp])
+    return cv2.KeyPoint_convert(kp).astype(float), d, np.array([k.octave for k in kp])
 
 
 @functools.cache
@@ -53,13 +52,71 @@ def match(d1, d2, mask=None, max_dist=64, ratio=0.9):
         if not m or m[0].distance > max_dist or (len(m) > 1 and m[0].distance >= ratio * m[1].distance):
             continue
         i1.append(m[0].queryIdx); i2.append(m[0].trainIdx); dist.append(m[0].distance)
-    i1, i2, dist = np.array(i1, int), np.array(i2, int), np.array(dist)
+    return _closest_wins(np.array(i1, int), np.array(i2, int), np.array(dist))
+
+
+def _closest_wins(i1, i2, dist):
+    """Of the matches that share an i2, the one with the smallest distance (the first of equals)."""
     if len(i1) == 0:
         return i1, i2
     order = np.lexsort((dist, i2))
     first = np.r_[True, np.diff(i2[order]) != 0]                          # one d1 row per d2 row: the closest
     keep = np.sort(order[first])
     return i1[keep], i2[keep]
+
+
+# In tracking and stereo only a few of the thousands of keypoints can match a point. The functions below list those pairs
+# and give the matches that match() gives with a mask of them, without building the mask.
+
+def _window(p1, p2, x0, x1, dy):
+    """Index pairs (i, j), sorted by i, with p2[j] - p1[i] in [x0, x1] x [-dy, dy], and a few pairs outside it (the
+    caller tests them). p2 is sorted by row band, then by column, so each band a window touches is one interval."""
+    h = dy + 0.01                                                             # a window touches at most 3 bands
+    w = 2 * (np.abs(p1[:, 0]).max() + np.abs(p2[:, 0]).max() + abs(x0) + abs(x1)) + 1       # keeps the bands apart
+    key = np.floor(p2[:, 1] / h) * w + p2[:, 0]
+    order = np.argsort(key)
+    left = (np.floor((p1[:, 1] - dy - 0.005) / h)[:, None] + np.arange(3)) * w + p1[:, :1]
+    lo = np.searchsorted(key[order], (left + x0 - 0.01).ravel())
+    n = np.maximum(np.searchsorted(key[order], (left + x1 + 0.01).ravel()) - lo, 0)
+    end = np.cumsum(n)
+    return np.repeat(np.repeat(np.arange(len(p1)), 3), n), order[np.arange(end[-1]) - np.repeat(end - n - lo, n)]
+
+
+def _match_pairs(d1, d2, i, j, max_dist, ratio):
+    """match() over the candidate pairs (i, j) alone; i is sorted and no pair comes twice."""
+    if len(i) == 0:
+        return np.zeros(0, int), np.zeros(0, int)
+    a, b = (np.pad(d, ((0, 0), (0, -d.shape[1] % 8))).view(np.uint64) for d in (d1, d2))
+    key = _popcount64(a[i] ^ b[j]).sum(1).astype(int) * len(d2) + j            # orders by distance, then by index
+    start = np.flatnonzero(np.r_[True, np.diff(i) != 0])
+    best = np.minimum.reduceat(key, start)
+    key[key == np.repeat(best, np.diff(np.r_[start, len(i)]))] = np.iinfo(int).max
+    second = np.minimum.reduceat(key, start)
+    dist, i2 = np.divmod(best, len(d2))
+    ok = (dist <= max_dist) & ((second == np.iinfo(int).max) | (dist < ratio * (second // len(d2))))
+    return _closest_wins(i[start][ok], i2[ok], dist[ok])
+
+
+def _match_near(u1, d1, u2, d2, radius, max_dist=64, ratio=0.9):
+    """match() among the pairs of pixels at most radius apart."""
+    if len(u1) == 0 or len(u2) == 0:
+        return np.zeros(0, int), np.zeros(0, int)
+    i, j = _window(u1, u2, -radius, radius, radius)
+    dx, dy = u1[:, 0][i] - u2[:, 0][j], u1[:, 1][i] - u2[:, 1][j]
+    k = np.flatnonzero(dx * dx + dy * dy <= radius * radius)
+    return _match_pairs(d1, d2, i[k], j[k], max_dist, ratio)
+
+
+def _match_rows(uL, dL, uR, dR, d0, d1, row_offset, max_dist=64, ratio=0.9):
+    """match() among the pairs with v_R within 2 rows of v_L + row_offset and a disparity in [d0, d1]. The tests are
+    made in float32, the precision of OpenCV's keypoints."""
+    if len(uL) == 0 or len(uR) == 0:
+        return np.zeros(0, int), np.zeros(0, int)
+    i, j = _window(uL + [0, row_offset], uR, -d1, -d0, 2.0)
+    pL, pR = uL.astype(np.float32), uR.astype(np.float32)
+    disp, dv = pL[:, 0][i] - pR[:, 0][j], pR[:, 1][j] - pL[:, 1][i]
+    k = np.flatnonzero((np.abs(dv - np.float32(row_offset)) <= 2) & (disp >= np.float32(d0)) & (disp <= np.float32(d1)))
+    return _match_pairs(dL, dR, i[k], j[k], max_dist, ratio)
 
 
 def stereo(ptsL, dL, imL, imR, f, b, n=2000, max_depth=40.0, row_offset=0.0):
@@ -71,12 +128,7 @@ def stereo(ptsL, dL, imL, imR, f, b, n=2000, max_depth=40.0, row_offset=0.0):
     ptsR, dR, _ = orb_features(imR, n)
     if len(ptsR) == 0 or len(ptsL) == 0:
         return np.zeros(0, int), np.zeros(0), np.zeros(0)
-    pL, pR = ptsL.astype(np.float32), ptsR.astype(np.float32)
-    disp = pL[:, None, 0] - pR[None, :, 0]
-    mask = (np.abs(pR[None, :, 1] - pL[:, None, 1] - row_offset) <= 2) & (disp >= f * b / max_depth) & \
-        (disp <= imL.shape[1] / 4)
-    mask = mask.view(np.uint8)
-    iL, iR = match(dL, dR, mask, max_dist=64, ratio=0.9)
+    iL, iR = _match_rows(ptsL, dL, ptsR, dR, f * b / max_depth, imL.shape[1] / 4, row_offset)
     p0 = ptsL[iL].astype(np.float32).reshape(-1, 1, 2)
     p1 = ptsR[iR].astype(np.float32).reshape(-1, 1, 2)
     crit = (cv2.TERM_CRITERIA_COUNT | cv2.TERM_CRITERIA_EPS, 30, 0.01)
@@ -169,10 +221,7 @@ def track(Xw, Dw, pts, desc, oct_, K, shape, T_pred, radius=15.0, thr=2.0):
         u, z = project_world(Xw, T_pred, K)
         vis = np.flatnonzero((z > 0.1) & (u[:, 0] >= 0) & (u[:, 0] < shape[1]) & (u[:, 1] >= 0) & (u[:, 1] < shape[0]))
         if len(vis):
-            nb = cKDTree(pts).query_ball_point(u[vis], radius)
-            mask = np.zeros((len(vis), len(pts)), np.uint8)
-            mask[np.repeat(np.arange(len(vis)), [len(x) for x in nb]), np.concatenate(nb).astype(int)] = 1
-            a, i_k = match(Dw[vis], desc, mask, max_dist=64, ratio=0.9)
+            a, i_k = _match_near(u[vis], Dw[vis], pts, desc, radius)
             i_m = vis[a]
     if len(i_m) < 30:
         i_m, i_k = match(Dw, desc, None, max_dist=50, ratio=0.8)

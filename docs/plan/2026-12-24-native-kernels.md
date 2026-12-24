@@ -54,6 +54,12 @@ Held-out data for the final check of each kernel, not used while writing it: BAL
 
 For the rays Rust took 1.06 to 1.5 and Go 1.2 to 1.4 times as long as C++, for the search Rust 1.6 to 1.7 times.
 
+## The visual front end: no kernel
+
+`vo.track` and `vo.stereo` built a mask of all keypoint pairs for OpenCV's matcher. They now list the few pairs that can match, in NumPy, with the same matches. `KeyframeSLAM`, old and new code in turns frame by frame over 300 frames: 1.34 times faster on KITTI 00 and 1.27 on the held-out KITTI 05 with the kernels on, 1.21 and 1.22 with them off. Keyframes, descriptors and trajectories are equal bit for bit, with errors of 0.467 m and 0.616 m.
+
+A kernel for the same matching was 7 to 8 times faster than this NumPy code but made the whole system only 1.07 times faster. It FAILS rule 3 (1.5 times) and was not kept. The rest of a frame is mostly OpenCV's ORB and bundle adjustment.
+
 ## The window kernel on held-out data
 
 On V1_03 the gradient b of the reduced system differs from NumPy by more than 1e-12 in 12 of 599 windows, by at most 3.8e-9; the matrix and the cost pass in every window, and the trajectory moves by at most 2.5e-9 m with the same error, 0.0423 m. Cause, by test on the 12 windows: a last-bit change of the landmarks moves NumPy's own b by between 0.8 and 20 times as much as the kernel differs. Near the optimum b is a small sum of large terms, and the worst window holds a landmark block with condition number 1e8.

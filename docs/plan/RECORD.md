@@ -40,6 +40,8 @@ data. Success is what the reader can do alone, not the number of chapters, check
 - Chapters 15 and 29 lack independent data: TUM was unreachable
 - Chapter 35: MI ORB-SLAM3 serial runs, R-st_v202r and R-mi_v201r not run
 - Chapter 19: the way it feeds GTSAM leaves out the gyro noise of the half cell before each stamp, 2.1e-3 of the covariance at rest. slamkit is right there (equal to a hand sum); the check's bound, 10 max|w| dt, hides the gap in flight and would fail at rest
+- Chapter 25's timings (`csm_ms`, `brute_s`, `two_level_s`, `runtime_s`) were measured before the NumPy code of `grid` became faster; every result is unchanged, but these four are now too high. Measure them again on an idle machine
+- Chapter 25's C4 prints a difference from Open3D near 1e-14 m that changes from run to run: Open3D adds in several threads. With one thread it is the same every time
 - `ba.pinhole_blocks`, stereo: when the right pixel is valid but the point is degenerate (NaN projection), the residual is 0 without Jacobians and NaN with them, so cost and step can disagree. The compiled kernel copies this
 - Chapter 14: three seeds cannot rank the robust methods; PCM gets the exact covariance (`review/14.md`)
 - Chapter 15: the image verifier accepts duplicated matches and points behind the camera (`review/15.md`)
