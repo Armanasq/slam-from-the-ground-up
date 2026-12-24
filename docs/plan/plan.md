@@ -126,7 +126,7 @@ of novelty.
 4. Failed and short runs count against a system and are never dropped in silence
 5. Every number in the report can be recomputed by hand from the course, chapters 02 and 35
 
-Not goals: a faster solver, a new SLAM system, a calibration tool, a bag checker, a replacement for evo.
+Not goals: a new solver method, a new SLAM system, a calibration tool, a bag checker, a replacement for evo.
 
 ## The feature
 
@@ -240,3 +240,5 @@ that it generalises.
 ## Decision needed
 
 Accept or reject the change of aim. On acceptance, step 0 starts, and nothing is built before step 1 is decided.
+
+Speed of the existing code is separate work, decided by the owner on 2026-12-24: `2026-12-24-native-kernels.md`. It adds no method and does not change the order of steps above.

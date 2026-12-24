@@ -13,11 +13,11 @@ fast = ["numba==0.68.1"]       # lio's compiled kernels; slamkit imports it lazi
 learned = ["torch==2.8.0"]     # learned.py (chapter 31); imported lazily
 
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=61", "pybind11>=2.9"]          # pybind11 builds the optional kernels of slamkit/_native
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["slamkit", "slamkit.core", "slamkit.io"]
+packages = ["slamkit", "slamkit.core", "slamkit.io", "slamkit._native"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -17,7 +17,8 @@ data. Success is what the reader can do alone, not the number of chapters, check
 | 2026-12-21 | No GPU backend | profiling: the hot spots are Python overhead on 3x3 to 6x6 blocks |
 | 2026-12-22 | A citation is accepted when `tools/check_citations.py` finds its quote on the page it names | "the passage was read" was a rule nobody could test |
 | 2026-12-22 | Phase 2 rows 2.2 and 2.4 are findings about GTSAM; their FAILs stay on record | owner's ruling; cause tests in `2026-12-22-phase2-log.md` |
-| 2026-12-23 | No new estimators, sensors or map types in slamkit until the deciding experiment; the count of replayable faults is done: at most 7 fit the visual-inertial budget, 30 are needed, so the experiment cannot run as planned; stopping is open, and `plan.md` proposes a new aim (not yet decided) | owner's decision; `2026-12-23-slamkit-vision.md`, `2026-12-23-replayable-faults.md`, `plan.md` |
+| 2026-12-23 | No new estimators, sensors or map types in slamkit until the deciding experiment; the count of replayable faults is done: at most 7 fit the visual-inertial budget, 30 are needed, so the experiment cannot run as planned; `plan.md` proposes a new aim, which the owner told to go on with on 2026-12-24 (its outside review is still to come) | owner's decision; `2026-12-23-slamkit-vision.md`, `2026-12-23-replayable-faults.md`, `plan.md` |
+| 2026-12-24 | The inner loops move to C++ with Python as the layer above; NumPy stays the reference, the fallback and the source of every published number | owner's instruction; rules and measurements in `2026-12-24-native-kernels.md` |
 | 2026-12-22 | UI changes are issues in Armanasq/coursebook, not edits here | owner's rule |
 
 ## State

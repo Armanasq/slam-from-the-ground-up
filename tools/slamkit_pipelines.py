@@ -1,0 +1,117 @@
+"""Where the time goes in slamkit's pipelines on real data: the measurement that decides which kernels go native.
+
+Run: python tools/slamkit_pipelines.py [slam lidar window msckf ba]      (OPENBLAS_NUM_THREADS=1, one process at a time)
+
+Each pipeline runs twice: once bare for the wall time, once under cProfile for the shares (cProfile slows Python calls
+but not compiled code, so shares of small Python functions read high). Reading images and the KLT front end are outside
+the timed part. Known answer, set before the first run: each pipeline must land on its dataset's ground truth (rigid
+fit, ATE below the bound in PIPES), or its times are of a broken run and are not printed as valid.
+"""
+import cProfile
+import io as _io
+import os
+import pstats
+import sys
+import time
+
+import cv2
+import numpy as np
+
+from slamkit import ba, camera, datasets, features, lio, place, system, vio, vo
+from slamkit import eval as ev
+
+cv2.setNumThreads(1)
+X0_SD = np.array([0.01] * 3 + [1e-3] * 3 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3)
+
+
+def ate(p_est, p_ref):
+    p_est, p_ref = np.asarray(p_est), np.asarray(p_ref)
+    s, R, t = ev.umeyama(p_est, p_ref, with_scale=False)
+    return float(np.sqrt(np.mean(np.sum((p_est @ R.T + t - p_ref) ** 2, 1))))
+
+
+def slam(n=300):
+    cal, d = datasets.kitti_calib("00"), datasets.kitti_dir("00")
+    K, b = cal["P0"][:, :3], camera.stereo_from_P(cal["P0"], cal["P1"])[1]
+    z = np.load(os.path.join(os.environ["SLAM_EXTRA"], "ch16_cache/voc_euroc.npz"), allow_pickle=True)
+    v = place.Vocabulary.__new__(place.Vocabulary)
+    v.k, v.L, v.centres, v.word, v.idf = 10, 4, z["centres"], z["word"], z["idf"]
+    v.children, v.W = [np.array(c[1:], int) for c in z["children"]], len(z["idf"])
+    im = [[cv2.imread(str(d / f"image_{c}" / f"{k:06d}.png"), 0) for c in (0, 1)] for k in range(n)]
+    ref = datasets.kitti_poses("00")[:n, :3, 3]
+
+    def run():
+        s = system.KeyframeSLAM(K, b, v)
+        for L, Rt in im:
+            s.step(L, Rt)
+        return ate(np.asarray(s.trajectory())[:, :3, 3], ref)
+    return run, n, "frame"
+
+
+def lidar(n=150):
+    scans = [datasets.kitti_velodyne(i, "00")[:, :3].astype(float) for i in range(n)]
+    Tr = datasets.kitti_calib("00")["T_cam0_velo"]
+    ref = (datasets.kitti_poses("00")[:n] @ Tr)[:, :3, 3]
+
+    def run():
+        o = lio.Odometry()
+        for P in scans:
+            o.step(P)
+        return ate(np.array(o.poses)[:, :3, 3], ref)
+    return run, n, "scan"
+
+
+def _euroc(n=1200, seq="V2_01_easy"):
+    maps, K, b, T_BC = vo.euroc_rectify(seq)
+    t, files, _, ok = features.euroc_camera_poses(seq)
+    first = int(np.argmax(ok))                                   # the images start before the ground truth does
+    t, files = t[first:first + n], files[first:first + n]
+
+    def frames():
+        for ti, f in zip(t, files):
+            yield (ti, cv2.remap(cv2.imread(str(f), 0), *maps[0], cv2.INTER_LINEAR),
+                   cv2.remap(cv2.imread(str(f).replace("cam0", "cam1"), 0), *maps[1], cv2.INTER_LINEAR))
+    _, L, Rt = next(frames())
+    tracks = vio.klt_tracks(frames(), vo.stereo_row_offset(L, Rt))
+    tg, Tg, raw = datasets.euroc_groundtruth(seq)
+    i = [int(np.argmin(np.abs(tg - f[0]))) for f in tracks]
+    k = i[0]
+    x0 = vio.State(Tg[k][:3, :3], Tg[k][:3, 3], raw[k, 8:11], raw[k, 11:14], raw[k, 14:17])     # started at the truth
+    return tracks, vio.Cam(K, b, T_BC, 1.0), x0, datasets.euroc_imu(seq), np.array([Tg[j][:3, 3] for j in i])
+
+
+def window():
+    tr, cam, x0, imu, ref = _euroc()
+    return lambda: ate([x.p for x in vio.run_window(tr, cam, x0, imu=imu, prior_sig=X0_SD)[1]], ref), len(tr), "keyframe"
+
+
+def msckf():
+    tr, cam, x0, imu, ref = _euroc()
+    return lambda: ate([x.p for x in vio.run_msckf(tr, cam, x0, np.diag(X0_SD ** 2), imu, fej=True)[1]], ref), len(tr), "keyframe"
+
+
+def ba_bal():
+    prob, s0 = ba.read_bal(os.path.join(os.environ["SLAM_EXTRA"], "bal/problem-21-11315-pre.txt.bz2"))
+
+    def run():
+        s = ba.solve(prob, s0, max_iter=10)[0]
+        return float(np.sqrt(2 * ba.cost(prob, s) / len(prob.ci)))      # px, not metres: no ground truth in BAL
+    return run, 10, "iteration"
+
+
+# name: (builder, bound on the known answer). Bounds: about three times what the chapters publish for the same system.
+PIPES = {"slam": (slam, 3.0), "lidar": (lidar, 1.5), "window": (window, 0.3), "msckf": (msckf, 0.3), "ba": (ba_bal, 2.0)}
+
+if __name__ == "__main__":
+    for name in sys.argv[1:] or PIPES:
+        build, bound = PIPES[name]
+        run, n, unit = build()
+        t = time.perf_counter(); err = run(); wall = time.perf_counter() - t
+        print(f"\n== {name}: {1000 * wall / n:.1f} ms per {unit} ({n}), known answer {err:.3f} "
+              f"(bound {bound}) {'PASS' if err < bound else 'FAIL'}, load {os.getloadavg()[0]:.1f}", flush=True)
+        pr = cProfile.Profile(); pr.runcall(run)
+        st = pstats.Stats(pr, stream=_io.StringIO())
+        tot = st.total_tt
+        rows = sorted(st.stats.items(), key=lambda kv: -kv[1][2])[:14]
+        for (f, line, fn), (_, nc, tt, ct, _) in rows:
+            print(f"  {100 * tt / tot:5.1f} % self {100 * ct / tot:5.1f} % cum {nc:8d} calls  {os.path.basename(f)}:{line} {fn}"[:130])

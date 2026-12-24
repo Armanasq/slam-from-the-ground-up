@@ -5,11 +5,13 @@ reference data (ground truth) is always near-black. Colour never carries identit
 direct labels or line styles, because slots 2-4 have less than 3:1 contrast on white.
 """
 import json
+import os
 import sys
 from pathlib import Path
 import matplotlib
 from cycler import cycler
 
+os.environ.setdefault("SLAMKIT_NATIVE", "0")      # published numbers come from the NumPy code, not the compiled kernels
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 

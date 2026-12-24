@@ -9,6 +9,8 @@ T_12 maps camera-2 coordinates into camera 1 (chapter 01): X_1 = R X_2 + t.
 import numpy as np
 from scipy import ndimage
 
+from . import _native
+
 # ---------------------------------------------------------------- corner responses
 
 _D, _S = np.array([-1.0, 0.0, 1.0]), np.array([1.0, 2.0, 1.0])
@@ -141,6 +143,9 @@ POPCOUNT = np.array([bin(i).count("1") for i in range(256)], np.int32)
 
 def hamming(d1, d2):
     """eq-hamming: (N1, N2) number of differing bits between rows of two uint8 descriptor arrays."""
+    kernel = _native.load("features")
+    if kernel is not None:
+        return kernel.hamming(d1, d2)
     out = np.empty((len(d1), len(d2)), np.int32)
     for s in range(0, len(d1), 128):
         out[s:s + 128] = POPCOUNT[d1[s:s + 128, None, :] ^ d2[None, :, :]].sum(-1)

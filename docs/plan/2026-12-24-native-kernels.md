@@ -1,0 +1,42 @@
+# Native kernels: C++ under Python
+
+Written before the kernels below were started. Decided by the owner on 2026-12-24: the inner loops move to a lower-level language, Python stays the layer a user works in. This is Phase 8 of the slamkit 2 design. The pause on new estimators, sensors and map types still holds: nothing here is a new method.
+
+## Where the time goes
+
+`tools/slamkit_pipelines.py`, real data, one core each, one run on 2026-12-24. Every pipeline first had to land on its known answer (ground truth, or the reprojection error for bundle adjustment), and all five did.
+
+| Pipeline | Data | Time | Known answer | Share a kernel could remove |
+|---|---|---|---|---|
+| `ba.solve` | BAL 21-11315 | 181 ms per iteration | 1.29 px | about 85 % |
+| `lio.Odometry` | KITTI 00, 150 scans | 80 ms per scan | 0.27 m | about 90 % |
+| `vio.run_window` | EuRoC V2_01, 600 keyframes | 68 ms per keyframe | 0.043 m | about 85 % |
+| `vio.run_msckf` | the same | 40 ms per keyframe | 0.147 m | about 65 % |
+| `system.KeyframeSLAM` | KITTI 00, 300 frames | 91 ms per frame | 0.47 m | about 25 %; a third is OpenCV already |
+
+The shares come from cProfile, which charges small Python functions too much, so they are upper estimates.
+
+## Rules for every kernel
+
+1. The NumPy function stays, as the reference and as the fallback. Without a compiler the install succeeds and everything runs
+2. Same input, same output: exactly for integers and indices, to 1e-12 relative for sums of floats. `tests/test_native.py` checks it, with empty, strided and wrong-shaped input
+3. On real input the kernel is at least 5 times faster than its twin, and the job around it at least 1.5 times (`tools/native_speed.py`). Under either bar it is deleted
+4. The pipeline still lands on its known answer, and its result moves by at most 1e-6 m (1e-9 relative in the cost for bundle adjustment)
+5. A kernel checks shapes and index ranges before it touches memory, releases the interpreter lock, uses one thread and no fused multiply-add, so a result does not depend on the machine
+6. C++17 and pybind11 only. No new run-time dependency
+
+Rule 4 has one exception, for the sliding window. Its IMU Jacobian is a central difference today, whose rounding error is near 1e-10, so a kernel cannot match it to 1e-12. There the analytic Jacobian of row 2.5 of the design comes first, in NumPy: at most 1e-6 from central differences and at most 1e-9 from GTSAM. The kernel then matches that NumPy code to 1e-12, and the window's positions may move by at most 1 % of the run's error (0.43 mm on V2_01).
+
+The published numbers of the chapters come from the NumPy code. Chapter scripts keep running on it: `chapters/_common.py` switches the kernels off.
+
+## Kernels
+
+| File | Replaces | State |
+|---|---|---|
+| `features.cpp` | `features.hamming` | 432 to 7.6 ms on 2000 x 2000 ORB descriptors (57 times), equal bit for bit; matching two images 684 to 274 ms |
+| `ba.cpp` | normal equations and the Schur product in `ba` | started |
+| `window.cpp` | linearisation and cost in `vio.Window` | started |
+| `msckf.cpp` | triangulation, feature rows and propagation in `vio.Filter` | started |
+| `lidar.cpp` | nearest neighbours, map upkeep and the registration loop in `lio` | started |
+
+Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149.
