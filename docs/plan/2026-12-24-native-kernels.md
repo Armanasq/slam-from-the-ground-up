@@ -25,6 +25,8 @@ The shares come from cProfile, which charges small Python functions too much, so
 5. A kernel checks shapes and index ranges before it touches memory, releases the interpreter lock, uses one thread and no fused multiply-add, so a result does not depend on the machine
 6. C++17 and pybind11 only. No new run-time dependency
 
+Rule 2 was narrowed on 2026-12-24, with the owner's approval and after the MSCKF kernel had failed it: 8 of 7857 landmarks on V2_01 differed by up to 8e-9. These are tracks of wrong matches, most of them triangulated tens to hundreds of kilometres away, and the gate rejects all of them. Where a last-bit change of the input moves NumPy's own answer by more than 1e-12, the kernel may differ by at most 10 times that movement. Everywhere else 1e-12 stays, and so does rule 4 (`landmarks_over` in `tools/native_speed.py`).
+
 Rule 4 has one exception, for the sliding window. Its IMU Jacobian is a central difference today, whose rounding error is near 1e-10, so a kernel cannot match it to 1e-12. There the analytic Jacobian of row 2.5 of the design comes first, in NumPy: at most 1e-6 from central differences and at most 1e-9 from GTSAM. The kernel then matches that NumPy code to 1e-12, and the window's positions may move by at most 1 % of the run's error (0.43 mm on V2_01).
 
 The published numbers of the chapters come from the NumPy code. Chapter scripts keep running on it: `chapters/_common.py` switches the kernels off.
@@ -36,7 +38,7 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 | `features.cpp` | `features.hamming` | 432 to 7.6 ms on 2000 x 2000 ORB descriptors (57 times), equal bit for bit; matching two images 684 to 274 ms |
 | `ba.cpp` | `ba.normal_blocks` and the elimination in `ba.schur_solve` | on BAL 21-11315, normal equations 45.9 to 4.4 ms (10 times), Schur solve 107 to 11.2 ms (9.5 times), 10 iterations of `ba.solve` 1785 to 459 ms (3.9 times); on the held-out 49-7776 9.7, 8.4 and 4.1 times. At most 3.5e-13 from NumPy, relative to the diagonal; the final cost does not move by more than 1.1e-12. The Jacobians are still NumPy and now take about half of an iteration |
 | `window.cpp` | linearisation and cost in `vio.Window` | started |
-| `msckf.cpp` | triangulation, feature rows and propagation in `vio.Filter` | started |
+| `msckf.cpp` | triangulation, feature rows and propagation in `vio.Filter` | on V2_01, 1169 triangulations 1941 to 11 ms (176 times), feature rows 23 times, propagation 7 times, the filter 4.4 times; on the held-out V1_03 the filter 5.5 times with the same error, 0.050 m |
 | `lidar.cpp` | nearest neighbours, map upkeep and the registration loop in `lio` | started |
 
 Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149.

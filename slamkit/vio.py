@@ -20,7 +20,7 @@ from scipy.linalg import cho_factor, cho_solve, qr
 from scipy.stats import chi2
 from .imu import GRAVITY, strapdown, strapdown_step
 from .lie import exp_so3, log_so3, hat, jr_so3
-from . import preint as pre
+from . import _native, preint as pre
 
 GW = np.array([0.0, 0.0, -GRAVITY])
 _I3 = np.eye(3)
@@ -687,6 +687,9 @@ def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=Non
 
 def triangulate(cam, Rs, ps, z, X0, iters=8):
     """Gauss-Newton for one landmark seen from body poses (Rs, ps) at z (m, 3) (mono rows where u_R is NaN)."""
+    k = _native.load("msckf")
+    if k is not None and len(z):
+        return k.triangulate(cam.K, cam.b, cam.T_BC, Rs, ps, z, X0, iters)
     X = np.asarray(X0, float).copy()
     RCB = cam.T_BC[:3, :3].T
     for _ in range(iters):
@@ -743,6 +746,16 @@ class Filter:
         """One sample held for dt (eq-filter-prop). Mean: the strapdown step, with the specific force rotated by R at
         the start; to_stamp: the sample's stamp is at the end of dt, so the rotation comes first and the specific
         force is rotated by R there. Covariance: P <- Phi P Phi^T + Q. Returns Phi (15 x 15)."""
+        k = _native.load("msckf")
+        if k is not None:
+            q = self.noise
+            qd = [q.g**2 * dt] * 3 + [0.25 * q.a**2 * dt**3] * 3 + [q.a**2 * dt] * 3 + [q.bg**2 * dt] * 3 + [q.ba**2 * dt] * 3
+            self.R, self.v, self.p, F, top = k.propagate(self.R, self.v, self.p, self.v_fe, self.p_fe, w_m - self.bg,
+                                                         a_m - self.ba, GW, qd, self.P, dt, to_stamp, self.fej)
+            self.P[:15] = top
+            self.P[15:, :15] = top[:, 15:].T
+            self.p_fe, self.v_fe = self.p.copy(), self.v.copy()
+            return F
         w, a = w_m - self.bg, a_m - self.ba
         Jw = jr_so3(w * dt) * dt
         Rk = self.R @ exp_so3(w * dt) if to_stamp else self.R
@@ -829,6 +842,17 @@ class Filter:
         X0 = self.clones[c0][0] @ (cam.T_BC[:3, :3] @ Xc + cam.T_BC[:3, 3]) + self.clones[c0][1]
         X = triangulate(cam, [self.clones[c][0] for c in cs], [self.clones[c][1] for c in cs], Z, X0)
         n = len(self.P)
+        k = _native.load("msckf")
+        if k is not None:
+            cl, i = [self.clones[c] for c in cs], 2 if self.fej else 0      # i: where a clone keeps its linearisation point
+            r, Hx, Hf = k.rows(cam.K, cam.b, cam.T_BC, [c[0] for c in cl], [c[1] for c in cl], [c[i] for c in cl],
+                               [c[i + 1] for c in cl], Z, X, cam.sigma, [15 + 6 * c for c in cs], n)
+            blocks, i = [], 0
+            for c, z in zip(cs, Z if keep_meas else ()):
+                j, s = i + (3 if np.isfinite(z[2]) else 2), 15 + 6 * c
+                blocks.append((self.clones[c][5], Hx[i:j, s:s + 3], Hx[i:j, s + 3:s + 6], Hf[i:j]))
+                i = j
+            return *nullspace_project(Hx, Hf, r), X, blocks
         rows_r, rows_Hx, rows_Hf, blocks = [], [], [], []
         for c, z in zip(cs, Z):
             R, p, Rfe, pfe = self.clones[c][:4]

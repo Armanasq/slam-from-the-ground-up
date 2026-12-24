@@ -11,7 +11,7 @@ import time
 
 import numpy as np
 
-from slamkit import _native, ba, datasets, features
+from slamkit import _native, ba, datasets, features, vio
 
 
 def race(f, n=7):
@@ -148,7 +148,88 @@ def run_ba(name="problem-21-11315", n_small=300):
     return row("ba", "job: ba.solve, 10 iterations", 1.5, a, b, e <= 1e-9 and len(x["cost"]) == len(y["cost"])) and ok
 
 
-RUNS = {"features": run_features, "ba": run_ba}
+def landmarks_over(calls, got, ref):
+    """Rule 2 for landmarks. got, ref: the kernel's and NumPy's answers to triangulate(*args, **kw) for each of calls.
+    Returns the relative differences, a mask of those over 1e-12, and for each of these the ratio of the difference to
+    the most that a last-bit change of the start X0 moves NumPy's own answer (20 random directions). Allowed: 10."""
+    d = np.array([np.linalg.norm(a - b) / np.linalg.norm(b) for a, b in zip(got, ref)])
+    rng, ratio = np.random.default_rng(0), []
+    with _native.off():
+        for i in np.flatnonzero(~(d <= 1e-12)):
+            (cam, Rs, ps, z, X0), kw = calls[i]
+            moved = max(np.linalg.norm(vio.triangulate(cam, Rs, ps, z, np.nextafter(X0, X0 + rng.choice([-1, 1], 3)), **kw)
+                                       - ref[i]) for _ in range(20)) / np.linalg.norm(ref[i])
+            ratio.append(d[i] / moved if moved > 1e-12 else np.inf)       # NumPy's answer is stable: no allowance
+    return d, ~(d <= 1e-12), np.array(ratio)
+
+
+def run_msckf():
+    """The three kernels on every input they get in 100 keyframes of V2_01, and the filter around them.
+
+    What each comparison asks: Phi and P 1e-12 relative; the landmarks what landmarks_over says; the positions of the job
+    1e-6 m. A track of wrong matches can run off to 1e4 m and more, where the answer is not defined to 1e-12."""
+    import slamkit_pipelines as sp
+    tr, cam, x0, imu, ref = sp._euroc(200)
+    calls, tri, rows, prop = {"tri": [], "rows": [], "prop": []}, vio.triangulate, vio.Filter._feature_rows, vio.Filter.propagate
+
+    def frozen(f):
+        g = vio.Filter(f.state(), f.P, f.noise, f.cam, f.n_clones, f.fej)
+        g.p_fe, g.v_fe, g.clones = f.p_fe, f.v_fe, [list(c) for c in f.clones]
+        return g
+
+    def keep(name, f, first=lambda x: x):
+        def g(*a, **k):
+            calls[name].append(((first(a[0]), *a[1:]), k))
+            return f(*a, **k)
+        return g
+
+    def filt():
+        return np.array([x.p for x in vio.run_msckf(tr, cam, x0, np.diag(sp.X0_SD ** 2), imu, fej=True)[1]])
+    vio.triangulate = keep("tri", tri)
+    vio.Filter._feature_rows, vio.Filter.propagate = keep("rows", rows, frozen), keep("prop", prop, frozen)
+    try:
+        with _native.off():
+            filt()
+    finally:
+        vio.triangulate, vio.Filter._feature_rows, vio.Filter.propagate = tri, rows, prop
+
+    def rel(x, y):
+        return np.abs(x - y).max() / np.abs(y).max()
+    T, W, F = calls["tri"], calls["rows"], calls["prop"]
+    a, b, x, y = race(lambda: [tri(*c, **k) for c, k in T], 3)
+    d, over, ratio = landmarks_over(T, x, y)
+    print(f"msckf     landmarks: {len(T)}, over 1e-12 {over.sum()}, largest {d.max():.1e}, "
+          f"largest ratio to a last-bit change {ratio.max(initial=0):.1f} (allowed 10)")
+    ok = row("msckf", f"triangulate, {len(T)} tracks, V2_01", 5, a, b, bool(np.all(ratio <= 10)))
+
+    a, b, _, _ = race(lambda: [rows(*c, **k) for c, k in W], 3)
+    qr = vio.nullspace_project
+    vio.nullspace_project = lambda Hx, Hf, r: (np.c_[Hx, Hf], r)         # compared before the QR, which is SciPy's in both
+    try:
+        _, _, x, y = race(lambda: [o for o in (rows(*c, **k) for c, k in W) if o is not None], 1)
+    finally:
+        vio.nullspace_project = qr
+    same = all(rel(p[0], q[0]) <= 1e-12 and np.abs(p[1] - q[1]).max() <= 1e-12 * cam.K[0, 2] * 2      # r: of the image width
+               for p, q, o in zip(x, y, over) if not o)
+    ok &= row("msckf", "_feature_rows (with triangulate and SciPy's QR)", 5, a, b, same and len(x) == len(T))
+
+    def steps():
+        out = []
+        for (f, *c), k in F:
+            g = copy.copy(f)                                     # a step changes its filter: each run starts from the same one
+            g.P = f.P.copy()
+            out.append((prop(g, *c, **k), g.P))
+        return out
+    a, b, x, y = race(steps, 3)
+    ok &= row("msckf", f"propagate, {len(F)} half steps", 5, a, b,
+              max(rel(p, q) for u, v in zip(x, y) for p, q in zip(u, v)) <= 1e-12)
+    a, b, x, y = race(filt, 3)
+    print(f"msckf     positions: largest change {np.abs(x - y).max():.1e} m, ATE against the ground truth {sp.ate(x, ref):.6f} "
+          f"and {sp.ate(y, ref):.6f} m")
+    return row("msckf", f"job: run_msckf, {len(tr)} keyframes", 1.5, a, b, np.abs(x - y).max() <= 1e-6) and ok
+
+
+RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)
