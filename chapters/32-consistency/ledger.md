@@ -156,3 +156,9 @@ warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3,
   that is overconfident even in simulation.
 - Smoke, then full run (2026-12-23): `ea_ate_mm` 46.4 and `e10_ate_mm` 55.8 as predicted; `ea_mean` 2.89, inside E2's band [2.08, 4.08] (I had
   written "above its band" before the run; corrected). E2 with the sheet's noise 139.27, FAIL as before. Nothing else changed but timings.
+
+## 2026-12-24 full run after the repair of `vio.triangulate`, and the density found from the innovations
+
+- Full run: no verdict changed (E2 fails as before, 139.27). Simulated NEES moved by at most 3 %: M1 pose 6.61 -> 6.44, velocity 3.20 -> 3.17.
+- New section and figure from `noise_found.py`, which reads the runs of `docs/msckf_diag/likelihood.py`. Criteria L0 to L2 and R1 to R3 are in that script. L0, L1, R1, R2 PASS; **L2 FAIL** (simulation at the
+  sheet's noise) and **R3 FAIL** (V2_03). The author waived the stop that L2's failure called for; both checks stay failed. The default noise of `slamkit` is unchanged.

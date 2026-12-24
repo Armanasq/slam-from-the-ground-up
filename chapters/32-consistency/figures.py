@@ -170,5 +170,28 @@ def whiteness():
     R.fig(f, "whiteness")
 
 
-for draw in (nees_as_distance, power, recursion, whiteness):
+def noise_found():
+    """What noise_found.py stored: per flight, the likelihood of the innovations and the velocity NEES against the density."""
+    d = json.loads((Path(__file__).resolve().parent / "data" / "noise-found.json").read_text())
+    f, ax = plt.subplots(2, 5, figsize=(11, 4.6), sharex=True, sharey="row")
+    for i, (s, q) in enumerate(d.items()):
+        a, ll = np.array(q["a"]), np.array(q["ll"])
+        ax[0, i].plot(a, np.maximum(ll.max() - ll, 10), "-", color=C[0], lw=1.6)
+        ax[0, i].plot(q["found"], 10, "o", color=C[1], ms=7, clip_on=False, zorder=5)
+        ax[1, i].plot(a, q["nees"], "-", color=C[0], lw=1.6)
+        ax[1, i].plot(q["found"], q["nees_found"], "o", color=C[1], ms=7, zorder=5)
+        ax[1, i].axhline(3, color=REF, lw=1, ls=":")
+        ax[0, i].axvline(q["found"], color=C[1], lw=0.8, ls="--"); ax[1, i].axvline(q["found"], color=C[1], lw=0.8, ls="--")
+        ax[0, i].set_title(s.rsplit("_", 1)[0])
+    ax[0, 0].set_yscale("log"); ax[0, 0].invert_yaxis(); ax[0, 0].set_ylabel("log-likelihood\nbelow its maximum")
+    ax[1, 0].set_yscale("log"); ax[1, 0].set_yticks([1, 3, 10, 30, 100], ["1", "3", "10", "30", "100"]); ax[1, 0].set_ylabel("mean velocity NEES")
+    ax[1, 0].set_xscale("log"); ax[1, 0].set_xticks([1, 3, 10, 30], ["1", "3", "10", "30"])
+    for x in ax.flat:
+        x.minorticks_off()
+    f.supxlabel("accelerometer noise density / the data sheet's", fontsize=10)
+    f.tight_layout()
+    R.fig(f, "noise-found")
+
+
+for draw in (nees_as_distance, power, recursion, whiteness, noise_found):
     draw()

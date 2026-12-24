@@ -559,6 +559,36 @@ band, where the study had asked for two before the run, so its hypothesis was re
 too cautious on one flight and too confident on the next. On the V2 flights the position covariance stayed too
 small in every arm of that comparison, for a reason the study did not find.
 
+### A better number from the filter's own data {#sec-consistency-found}
+
+Ten was a guess. @sec-ekfslam-noise found the noise of a simulated drive from the likelihood of its innovations, and the same sum works for the MSCKF once one
+trap is out of the way. The gate rejects different features at each noise, so the sums would not be about the same data. The lab therefore
+counts every feature at every setting: the accepted ones as one stack, each rejected one given that update, or as an outlier with a fixed wide density where
+that explains it better.
+
+![Five EuRoC flights, the accelerometer's white-noise density as a multiple of the data sheet's. Top: the log-likelihood of the innovations below its maximum, which
+uses no ground truth. Bottom: the mean velocity NEES, which does; 3 is right. The dots mark the density with the largest likelihood; differences below 10 are drawn
+at 10.](figures/noise-found.png){#fig-cons-found}
+
+| flight | density found (times the sheet's) | NEES, sheet | NEES, found | ATE, sheet (mm) | ATE, found (mm) |
+|---|---|---|---|---|---|
+| V2_01 | {{< var ch32.nf_v201_a >}} | {{< var ch32.nf_v201_nees1 >}} | {{< var ch32.nf_v201_nees >}} | {{< var ch32.nf_v201_ate1 >}} | {{< var ch32.nf_v201_ate >}} |
+| V2_02 | {{< var ch32.nf_v202_a >}} | {{< var ch32.nf_v202_nees1 >}} | {{< var ch32.nf_v202_nees >}} | {{< var ch32.nf_v202_ate1 >}} | {{< var ch32.nf_v202_ate >}} |
+| V1_01 | {{< var ch32.nf_v101_a >}} | {{< var ch32.nf_v101_nees1 >}} | {{< var ch32.nf_v101_nees >}} | {{< var ch32.nf_v101_ate1 >}} | {{< var ch32.nf_v101_ate >}} |
+| MH_01 | {{< var ch32.nf_mh01_a >}} | {{< var ch32.nf_mh01_nees1 >}} | {{< var ch32.nf_mh01_nees >}} | {{< var ch32.nf_mh01_ate1 >}} | {{< var ch32.nf_mh01_ate >}} |
+| MH_03 | {{< var ch32.nf_mh03_a >}} | {{< var ch32.nf_mh03_nees1 >}} | {{< var ch32.nf_mh03_nees >}} | {{< var ch32.nf_mh03_ate1 >}} | {{< var ch32.nf_mh03_ate >}} |
+
+: The MSCKF with the data sheet's accelerometer density and with the one its innovations ask for. Velocity NEES after SE(3) alignment; the bands lie near 2 to 4. {#tbl-cons-found}
+
+The likelihood never sees the ground truth, and it settles where the NEES is near 3 (@fig-cons-found). The five densities agree within a factor
+{{< var ch32.nf_ratio >}}. They are not exact: V2_01 ends too cautious and MH_03 still overconfident. V1_01 pays for its honest covariance with a slightly larger error.
+
+Two checks of this experiment failed. In simulation with the sheet's own noise, single flights missed the true density by more than a factor 2, mostly downwards, because at
+that size one pixel of image noise covers it. And V2_03, a flight the study had not used, was the test: with the mean of the five, {{< var ch32.nf_mean >}}, its NEES is {{< var ch32.nf_v203_nees >}}
+where I had allowed 6, and its ATE {{< var ch32.nf_v203_ate_m >}} m. With the sheet's density it is {{< var ch32.nf_v203_ate1_m >}} m. The noise is not what breaks that flight. For long stretches its right image is half as bright as the
+left, the tracker assumes that they are equal, and the filter flies on the IMU alone. A noise model repairs only what is noise
+(`docs/msckf-diagnosis.md`, steps 10 to 12).
+
 The legged robot of @sec-consistency-claim and this filter fail in opposite directions on the same quantity, a
 3-dimensional velocity, by a factor of 2 to 3 one way and about {{< var ch32.e_nees_dof >}} the other. Neither number generalises beyond its filter, its
 noise model and its data; both were detectable with the samples at hand, which is what @tbl-cons-mde was computed to

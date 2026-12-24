@@ -638,4 +638,6 @@ ax.set_title(f"pattern of R: {Rf.nnz} of {n_s * (n_s + 1) // 2} upper entries", 
 R.fig(f, "factor-pattern")
 for wmsg in WARN:
     print("WARNING", wmsg)
+if not SMOKE:
+    R.add_diagnostic("noise_found")               # the density the MSCKF's innovations ask for (noise_found.py, not a check here)
 R.write()

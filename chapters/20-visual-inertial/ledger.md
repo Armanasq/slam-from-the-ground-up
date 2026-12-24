@@ -201,3 +201,9 @@ measured (status recorded in results.json); M3 itself stays FAIL on V2_02 and op
   the same defect; F1 is unchanged and stays as recorded.
 - "Time offsets and extrinsics ... @sec-continuous-time estimates them" pointed to chapter 22; it is chapter 21.
 - sigma_ba = 0.05 m/s^2 is four times below the ADIS16448 data sheet's bias repeatability (20 mg, pdf p. 4). Stated in the text.
+
+## 2026-12-24 full run after the repair of `vio.triangulate`
+
+- Steps that make the fit worse are halved (docs/msckf-diagnosis.md, step 9). Smoke, then full run: no verdict changed (I2 and W1r fail as before). EuRoC errors unchanged to the printed digit.
+- Moved, simulation: N1 6.17 -> 6.46, N2 std 6.26 -> 6.51, yaw 1.08 and 0.98 -> 1.15 and 1.11; W1's seed, MSCKF 55.5 -> 47.5 mm; W1r difference +2.0 [-0.6, +4.7] -> +1.2 [-1.6, +3.9] mm;
+  the observability matrix has 7 tracks more. Times differ too; the machine was not idle in either run.
