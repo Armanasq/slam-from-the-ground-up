@@ -34,18 +34,24 @@ def doppler_ls(u, vr):
 
 
 def doppler_ransac(u, vr, thresh=0.5, iters=100, rng=None):
-    """RANSAC over minimal sets of d returns, then least squares on the largest consensus set.
+    """RANSAC over minimal sets of d returns, then least squares on the largest consensus set. At least iters sets are
+    drawn, and more while a set of static returns could still have been missed with probability 1e-3, given the largest
+    consensus so far (at most 100 iters). With one return in ten static, chance agreements compete with the truth: look
+    at the size of the mask before using the velocity.
     Returns the velocity and the boolean inlier mask. Moving targets and ghosts end up outside the mask unless their
     radial velocity happens to match a static target's within thresh."""
     rng = np.random.default_rng(0) if rng is None else rng
     n, d = u.shape
-    best = np.zeros(n, bool)
-    for _ in range(iters):
+    best, need, it = np.zeros(n, bool), iters, 0
+    while it < need:
+        it += 1
         idx = rng.choice(n, d, replace=False)
         v = doppler_ls(u[idx], vr[idx])
         inl = np.abs(vr + u @ v) < thresh
         if inl.sum() > best.sum():
             best = inl
+            miss = 1 - (inl.sum() / n) ** d                           # chance that one set holds a wrong return
+            need = max(iters, min(100 * iters, np.log(1e-3) / np.log(miss))) if 0 < miss < 1 else iters
     return doppler_ls(u[best], vr[best]), best
 
 

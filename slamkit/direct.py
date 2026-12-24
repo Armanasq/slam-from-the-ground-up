@@ -209,7 +209,8 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
     step is below tol. method 'fc' takes the Jacobian from the current image at the warped points (eq-direct-jac-fc),
     'ic' from the reference image at the reference points, computed once per level (eq-direct-jac-ic). brightness
     False fixes (a, b). Returns T21, (a, b) and a dict: iterations per level, the RMS and the share of residuals
-    inside the image at the end, and the seconds per iteration."""
+    inside the image at the end, the seconds per iteration, and lost: at the finest level fewer than 50 points were left
+    in the image. A wrong minimum shows only in a large RMS."""
     T = np.eye(4) if T21 is None else np.array(T21, float)
     a, b = map(float, ab)
     P1 = pyr1 if pyr1 is not None else pyramid(I1, levels)
@@ -265,7 +266,7 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
             if np.linalg.norm(d[:6]) < tol:
                 break
         info["iters"].append(it)
-    info["rms"], info["valid"] = rms, share                                  # at the last accepted state
+    info["rms"], info["valid"], info["lost"] = rms, share, bool(ok.sum() < 50)   # at the last accepted state
     info["sec_per_iter"] = t_tot / max(n_tot, 1)
     return T, (a, b), info
 

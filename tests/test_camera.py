@@ -148,3 +148,16 @@ def test_covariance_keeps_a_near_null_direction():
     cov = cam.covariance(J)
     naive = np.linalg.pinv(J.T @ J, rcond=1e-15)
     assert cov[1, 1] > 1e6 * naive[1, 1]          # the unscaled pseudo-inverse hides it
+
+
+def test_unproject_gives_nan_where_no_ray_lands():
+    """k1 = -0.3 alone: r (1 - 0.3 r^2) has its largest value 0.7027 at r = 1.0541 (by hand: r^2 = 1 / 0.9), so a pixel at
+    0.70 has a ray and one at 0.71 or 1.2 has none."""
+    K = np.array([[330.0, 0, 376], [0, 330, 240], [0, 0, 1]])
+    uv = K[:2, 2] + 330 * np.array([[0.70, 0], [0.71, 0], [0, 1.2], [0, 0], [-0.5, 0.1]])
+    v = cam.unproject(uv, K, (-0.3, 0, 0, 0))
+    assert np.isnan(v[1:3]).all() and np.isfinite(v[[0, 3, 4]]).all() and np.array_equal(v[3], [0, 0, 1])
+    assert np.abs(cam.project(v[[0, 3, 4]], K, (-0.3, 0, 0, 0)) - uv[[0, 3, 4]]).max() < 1e-8
+    # the fisheye theta (1 - 0.1 theta^2) has its largest value 1.2172 at theta = 1.8257 (by hand: theta^2 = 1 / 0.3)
+    v = cam.unproject(K[:2, 2] + 330 * np.array([[1.20, 0], [1.23, 0], [0, 2.5]]), K, (-0.1, 0, 0, 0), "equidistant")
+    assert np.isfinite(v[0]).all() and np.arccos(v[0, 2]) < 1.8257 and np.isnan(v[1:]).all()

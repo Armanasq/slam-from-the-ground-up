@@ -15,6 +15,7 @@ Conventions (chapters 01, 03, 19):
   [@huang2014towards, pdf p. 4]. A clone holds (theta, p) of the body at an image time.
 """
 import functools
+import warnings
 import math
 from typing import NamedTuple
 import numpy as np
@@ -897,6 +898,7 @@ class Filter:
         self.tracks = {}                                             # track id -> list of (frame, z)
         self.step, self.record = 0, record
         self.Phi, self.meas = [], []                                 # records for the observability matrix
+        self.gate = []                                               # per image: tracks offered to the gate, tracks passed
 
     def propagate_interval(self, w0, a0, w1, a1, dt):
         """From the stamp of IMU sample (w0, a0) to the next one's (w1, a1), dt later: each sample held over the
@@ -1048,18 +1050,20 @@ class Filter:
             self.tracks.setdefault(int(i), []).append((frame, zz))
         oldest = self.clones[0][4] if len(self.clones) > self.n_clones else None
         done = [tr for tr, ob in self.tracks.items() if tr not in seen or (oldest is not None and ob[0][0] == oldest)]
-        Hs, rs = [], []
+        Hs, rs, offered = [], [], 0
         for tr in done:
             out = self._feature_rows(self.tracks.pop(tr), keep_meas)
             if out is None:
                 continue
             Ho, ro, X, blocks = out
+            offered += 1
             S = Ho @ self.P @ Ho.T + np.eye(len(ro))
             if ro @ np.linalg.solve(S, ro) > _chi2_ppf(self.chi2_p, len(ro)):
                 continue
             Hs.append(Ho); rs.append(ro)
             if keep_meas:
                 self.meas.append((tr, X, blocks))
+        self.gate.append((offered, len(Hs)))
         if Hs:
             H, r = np.concatenate(Hs), np.concatenate(rs)
             self._update(H, r, np.eye(len(r)))
@@ -1076,7 +1080,9 @@ class Filter:
 
 def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, record_until=None):
     """MSCKF over frames [(t, ids, z)] with imu = (t, gyro, acc). Returns times, States and the 6 x 6 (theta, p)
-    covariance at every frame, and the filter (with its records when record_until, in seconds, is given)."""
+    covariance at every frame, and the filter (with its records when record_until, in seconds, is given). filter.gate has
+    the tracks offered and used at every image. A right filter uses about chi2_p of them (87 % on EuRoC V2_01); below
+    half it warns, because the state is then wrong by more than P says and the poses rest on the IMU."""
     t_imu, gyro, acc = imu
     f = Filter(x0, P0, noise, cam, n_clones, fej, record=record_until is not None)
     ts, xs, Ps = [], [], []
@@ -1088,6 +1094,10 @@ def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, r
         if record_until is not None and not keep:
             f.record = False
         ts.append(t); xs.append(f.state()); Ps.append(f.P[:6, :6].copy())
+    offered, used = np.sum(f.gate, 0) if f.gate else (0, 0)
+    if offered >= 20 and used < 0.5 * offered:
+        warnings.warn(f"the gate refused {offered - used} of {offered} tracks: the state is wrong by more than its covariance "
+                      "says, often from the start velocity or the extrinsics", RuntimeWarning, stacklevel=2)
     return np.array(ts), xs, np.array(Ps), f
 
 

@@ -1,6 +1,7 @@
 """Tests of slamkit.vio against independent answers: finite differences, slamkit.lie and slamkit.preint, hand
 calculations, and the exact truth of the simulator."""
 import contextlib
+import warnings
 
 import numpy as np
 import pytest
@@ -422,3 +423,18 @@ def test_a_landmark_too_close_to_see_does_not_freeze_the_window(monkeypatch, nat
     w.X[-1] = w.X[-1]._replace(p=good + 0.05)
     w.optimize()
     assert np.linalg.norm(w.X[-1].p - good) < 0.01
+
+
+def test_msckf_warns_when_its_gate_refuses_most_tracks():
+    """Start velocity 3 m/s wrong with a prior of 0.05 m/s: the gate refuses nearly every track and the filter runs on the
+    IMU alone. With the right start it passes about chi2_p of them and says nothing."""
+    sim = vio.simulate(6.0, seed=0)
+    fr, x0 = [(sim.t[k], ids, z) for k, ids, z in sim.frames], vio.sim_state(sim, 0)
+    P0 = np.diag(np.r_[[1e-3] * 6, [0.05] * 3, [5e-3] * 3, [0.05] * 3] ** 2)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        f = vio.run_msckf(fr, sim.cam, x0, P0, (sim.t, sim.gyro, sim.acc))[3]
+    offered, used = np.sum(f.gate, 0)
+    assert len(f.gate) == len(fr) and offered > 100 and used / offered > 0.85
+    with pytest.warns(RuntimeWarning, match="gate"):
+        vio.run_msckf(fr, sim.cam, x0._replace(v=x0.v + [3.0, 0, 0]), P0, (sim.t, sim.gyro, sim.acc))
