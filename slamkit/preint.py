@@ -15,6 +15,7 @@ from typing import NamedTuple
 import numpy as np
 from .imu import GRAVITY
 from .lie import exp_so3, hat, jr_so3, log_so3
+from . import _native
 
 _I3 = np.eye(3)
 # x_gtsam = GTSAM_PERM9 @ x_course for (phi, v, p) -> (theta, p, v); a covariance converts as P @ S @ P.T
@@ -61,6 +62,12 @@ def preintegrate(gyro, acc, dt, bg, ba, noise=None, walk=None):
     n = gyro.shape[-2] - 1
     if n < 1:
         raise ValueError("preintegrate needs the samples at both ends of the interval (at least 2)")
+    native = _native.load("preint")                    # takes one interval with noise; the rest goes on in NumPy
+    if native is not None and noise is not None and gyro.shape == acc.shape == (n + 1, 3) and bg.shape == ba.shape == (3,):
+        sig = [noise[0], noise[1]] + ([] if walk is None else [walk[0], walk[1]])
+        if dt and all(isinstance(x, (int, float)) for x in (dt, *sig)):
+            dR, dv, dp, *J, S = native.preintegrate(gyro, acc, dt, bg, ba, sig)
+            return Preint(dR, dv, dp, n * dt, bg, ba, *J, S)
     shape = np.broadcast_shapes(gyro.shape[:-2], acc.shape[:-2], bg.shape[:-1], ba.shape[:-1])
     dR = np.broadcast_to(_I3, shape + (3, 3)).copy()
     dv, dp = np.zeros(shape + (3,)), np.zeros(shape + (3,))

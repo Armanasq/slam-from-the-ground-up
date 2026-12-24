@@ -330,7 +330,87 @@ def run_window():
     print(f"          error {1e3 * ate(x, ref):.4f} mm with the kernel, {1e3 * e:.4f} mm without; largest move {1e3 * move:.1e} mm")
     return row("window", f"job: run_window, {len(tr)} keyframes", 1.5, a, b, move < 0.01 * e) and ok
 
-RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window}
+
+def _preint_by_definition(w, a, dt, bg, ba, sig, h=1e-5):
+    """(dR, dv, dp, cov) of slamkit.preint from the definition, with SciPy's rotations and without a recursion for the
+    covariance: hold each sample over its cell, add up, and differentiate the result by every noise (h: central
+    differences). sig = (sigma_g, sigma_a, sigma_bg, sigma_ba); a step of the walk at the end of a cell moves all later
+    samples. It holds for a body at rest too, where chapter 19's bound for GTSAM, 10 |w| dt, is zero: GTSAM has no
+    rotation noise in the half cell before a stamp, 2e-3 of the covariance over 0.1 s."""
+    from scipy.spatial.transform import Rotation
+    n = len(w)
+    m, H = 12 * n, np.r_[0.5, np.ones(n - 2), 0.5] * dt
+    D = np.concatenate([np.zeros((1, m)), h * np.eye(m), -h * np.eye(m)]).reshape(-1, n, 12)
+    drift = np.cumsum(D[..., 6:], 1)
+    e = D[..., :6] + drift - D[..., 6:]
+    W, F = w - bg + e[..., :3], a - ba + e[..., 3:]
+    R, v, p = Rotation.identity(len(D)), np.zeros((len(D), 3)), np.zeros((len(D), 3))
+    for k in range(n):
+        f = (R * Rotation.from_rotvec(W[:, k] * (0.5 * dt if k else 0.0))).apply(F[:, k])
+        p, v, R = p + v * H[k] + 0.5 * f * H[k] ** 2, v + f * H[k], R * Rotation.from_rotvec(W[:, k] * H[k])
+    x = np.concatenate([(R[0].inv() * R).as_rotvec(), v, p, drift[:, -1]], 1)
+    G = (x[1:m + 1] - x[m + 1:]).T / (2 * h)
+    q = np.concatenate([np.repeat(np.square(sig), 3) * np.r_[np.full(6, 1 / dt), np.full(6, c)] for c in H])
+    return R[0].as_matrix(), v[0], p[0], G * q @ G.T
+
+
+def run_preint(n=400, seq="V2_01_easy"):
+    """Every interval that the sliding window preintegrates in the first n frames of a EuRoC sequence, and that run. In
+    the NumPy side of the job only this kernel is off, so that the window's own kernel does not count for this one."""
+    from slamkit import preint
+    from slamkit_pipelines import X0_SD, _euroc, ate
+    tr, cam, x0, imu, ref = _euroc(n, seq)
+    calls, twin, walk = [], preint.preintegrate, (vio.Noise().bg, vio.Noise().ba)
+
+    def keep(*a, **k):
+        calls.append((a, k))
+        return twin(*a, **k)
+
+    def job():
+        return np.array([s.p for s in vio.run_window(tr, cam, x0, imu=imu, prior_sig=X0_SD)[1]])
+    preint.preintegrate = keep
+    try:
+        job()
+    finally:
+        preint.preintegrate = twin
+
+    def apart(p, q):
+        """Largest relative difference of the deltas, the bias Jacobians and the covariance (of sqrt(S_ii S_jj))."""
+        d = np.sqrt(np.diag(q[-1]))
+        return max([np.abs(x - y).max() / np.abs(y).max() for x, y in zip(p[:-1], q)]
+                   + [(np.abs(p[-1] - q[-1]) / np.outer(d, d)).max()])
+
+    # Known answer that is not ours: the definition, integrated with SciPy, to 1e-6
+    e = 0.0
+    for (w, a, dt, bg, ba), k in calls[::max(1, len(calls) // 20)]:
+        p = twin(w, a, dt, bg, ba, **k, walk=walk)
+        e = max(e, apart((p.dR, p.dv, p.dp, p.cov), _preint_by_definition(w, a, dt, bg, ba, (*k["noise"], *walk))))
+    ok = e <= 1e-6
+    print(f"preint    {seq}, {len(calls)} intervals; from the definition, by SciPy's rotations and central differences "
+          f"{e:.1e} (at most 1e-6)  {'PASS' if ok else 'FAIL'}")
+    fields = [i for i, f in enumerate(preint.Preint._fields) if f not in ("dt", "bg", "ba")]
+    for what, more in (("", {}), (", bias walk", {"walk": walk})):
+        a, b, x, y = race(lambda: [twin(*c, **k, **more) for c, k in calls], 5)
+        e = max(apart([p[i] for i in fields], [q[i] for i in fields]) for p, q in zip(x, y))
+        print(f"preint    largest relative difference{what}: {e:.1e}")
+        ok &= row("preint", f"{len(calls)} intervals{what}", 5, a, b, e <= 1e-12)
+
+    kernel, t_nat, t_np = _native.load("preint"), [], []
+    for _ in range(3):
+        t = time.perf_counter(); x = job(); t_nat.append(time.perf_counter() - t)
+        _native._loaded["preint"] = None
+        try:
+            t = time.perf_counter(); y = job(); t_np.append(time.perf_counter() - t)
+        finally:
+            _native._loaded["preint"] = kernel
+    move = np.linalg.norm(x - y, axis=1).max()
+    print(f"preint    error {1e3 * ate(x, ref):.4f} mm with the kernel, {1e3 * ate(y, ref):.4f} mm without; largest move "
+          f"{move:.1e} m (at most 1e-6)")
+    return row("preint", f"job: run_window, {len(tr)} keyframes", 1.5, min(t_nat), min(t_np), move <= 1e-6) and ok
+
+
+RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
+        "preint": run_preint}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)
