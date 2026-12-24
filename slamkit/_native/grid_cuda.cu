@@ -89,7 +89,7 @@ struct Answer {
     bool sure = false;
     Square at{0, 0, 0};
     Sum gain = 0, around[27];
-    int64_t scored = 0;
+    int64_t scored = 0, broken = 0;                          // blocks with a pose above their bound: 0 unless there is a bug
 };
 
 inline unsigned groups(int64_t threads) { return unsigned((threads + THREADS - 1) / THREADS); }
@@ -163,11 +163,14 @@ struct Card {                                                // the device array
             add(z, nullptr, L, sq, side, 1, S);
             for (size_t k = 0; k < count && bound[list[k]] >= best.gain; ++k) {
                 shift(list[k], a0, b0, na, nb);
+                Sum most = 0;
                 for (int p = 0; p < na; ++p)
                     for (int q = 0; q < nb; ++q) {
                         const Sum s = S[(k * side + p) * side + q];
+                        most = std::max(most, s);
                         if (s > best.gain || !best.sure) best.gain = s, best.at = {sq[k].t, a0 + p, b0 + q}, best.sure = true;
                     }
+                best.broken += most > bound[list[k]];
             }
         };
         int64_t top = 0;
@@ -275,7 +278,7 @@ PYBIND11_MODULE(grid_cuda, mod) {
         const auto value = [&](Sum gain) { return std::ldexp(double(gain) - low * double(points), -unit); };
         py::array_t<double> around({3, 3, 3});
         std::transform(a.around, a.around + 27, around.mutable_data(), value);
-        return py::make_tuple(py::make_tuple(a.at.t, a.at.a, a.at.b), value(a.gain), a.scored, 0, around);
+        return py::make_tuple(py::make_tuple(a.at.t, a.at.a, a.at.b), value(a.gain), a.scored, a.broken, around);
     }, py::arg("ref"), py::arg("scan"), py::arg("angles"), py::arg("x0"), py::arg("origin"), py::arg("shape"), py::arg("res"),
        py::arg("dth"), py::arg("values"), py::arg("floor"), py::arg("w"), py::arg("f"), py::arg("pad"));
 }

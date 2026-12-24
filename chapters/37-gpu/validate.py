@@ -175,7 +175,7 @@ guard = "if (i < n) out[i] = 100"
 assert src.count(guard) == 1
 # a distribution's own copy can lack its injection library, so take the first that starts
 tools = [t for t in ["compute-sanitizer", *sorted(map(str, Path("/usr/local").glob("cuda*/bin/compute-sanitizer")))]
-         if shutil.which(t) and "ERROR SUMMARY" in subprocess.run([t, "true"], capture_output=True, text=True).stdout]
+         if shutil.which(t) and "Unable to find" not in str(subprocess.run([t, "true"], capture_output=True))]
 assert tools, "no working compute-sanitizer"
 found, silent = {}, None
 for name, text in (("with", src), ("without", src.replace(guard, "out[i] = 100"))):

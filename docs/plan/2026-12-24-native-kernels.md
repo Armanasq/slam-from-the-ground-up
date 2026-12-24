@@ -89,6 +89,7 @@ Rules, on top of the ones for every kernel:
 | File | Replaces | State |
 |---|---|---|
 | `features_cuda.cu` | `features.nearest`, the two nearest of all descriptors | two KITTI images matched both ways, 81 to 0.84 ms on a busy machine (96 times). `features.hamming` alone, which any CPU code needs once, took 10 ms there, so better CPU code could not bring this under about 12 times. Equal to the CPU code, and the distances to OpenCV's. Faster than the CPU from 50 descriptors on, the smallest size tried; the first call takes 0.2 s |
+| `grid_cuda.cu` | the whole of `grid.match` but the last fit | against the C++ search, on a busy machine: consecutive scans 16.4 to 0.9 ms per match (18 times), the loop closures of chapter 25 33 to 1.4 ms (23 times); on the held-out scans 28 times. Pose, covariance and search counts equal bit for bit. It wins at every size tried. A match with a point on the edge of a cell to the last bits is left to the CPU; that has not happened on real scans |
 
 ## The window kernel on held-out data
 
