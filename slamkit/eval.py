@@ -12,7 +12,10 @@ def associate(t_ref, t_est, max_dt, offset=0.0):
     """Match each estimate time (shifted by offset) to the nearest reference time within max_dt.
     Each reference time is used at most once, by the estimate nearest to it. Returns index arrays (i_ref, i_est), in
     increasing time.
-    Both inputs must be sorted. The nearest-neighbour rule follows the TUM benchmark tools [@sturm2012benchmark]."""
+    Both inputs must be sorted. The nearest-neighbour rule follows the TUM benchmark tools [@sturm2012benchmark].
+    Two types.Trajectory objects can be given instead of times; they are compared in seconds on one clock."""
+    if hasattr(t_ref, "stamps") and hasattr(t_est, "stamps"):
+        t_ref, t_est = t_ref.seconds(t_ref.stamps[0]), t_est.seconds(t_ref.stamps[0])
     t_est = np.asarray(t_est) + offset
     j = np.clip(np.searchsorted(t_ref, t_est), 1, len(t_ref) - 1)
     left, right = t_ref[j - 1], t_ref[j]

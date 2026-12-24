@@ -129,6 +129,8 @@ numbers use, and with NumPy 2 on Python 3.12.
 
 Chapters 10, 16, 20, 29, 31 and 35 also compare with ORB-SLAM3 or DPVO, which you build yourself.
 
+[Which function do I call?](docs/where-to-look.md) goes from a task to the function that does it and the chapter that explains it.
+
 ### Compiled kernels
 
 `slamkit` is written in NumPy, so that you can read it. The slowest loops also exist in C++, and four whole jobs in CUDA:

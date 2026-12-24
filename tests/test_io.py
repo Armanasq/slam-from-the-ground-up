@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import numpy as np
 import pytest
-from slamkit import datasets, exam, graph
+from slamkit import datasets, eval as ev, exam, graph
 from slamkit.io import euroc, kitti, tum
 from slamkit.types import Trajectory, Measurement
 
@@ -111,9 +111,9 @@ def test_matching_two_trajectories_that_start_at_different_times():
     at 0, which would pair pose 0 with pose 0."""
     t = 1_403_636_580_000_000_000 + 100_000_000 * np.arange(10)
     a, b = (Trajectory(s, np.tile(np.eye(4), (len(s), 1, 1))) for s in (t, t[3:]))
-    i, j = a.matches(b)
+    i, j = ev.associate(a, b, 0.02)
     assert i.tolist() == [3, 4, 5, 6, 7, 8, 9] and j.tolist() == [0, 1, 2, 3, 4, 5, 6]
-    assert a.matches(b, offset=-0.3)[0].tolist() == [0, 1, 2, 3, 4, 5, 6]
+    assert ev.associate(a, b, 0.02, offset=-0.3)[0].tolist() == [0, 1, 2, 3, 4, 5, 6]
 
 
 # ---- files that are damaged, or hold something the reader does not know ----
