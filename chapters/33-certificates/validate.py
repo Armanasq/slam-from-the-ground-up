@@ -368,7 +368,7 @@ def main():
         xy = np.degrees(z["th"][1:])
         ax[0].plot(*xy, "*" if z["ok"] else "X", ms=16, mfc=REF if z["ok"] else C[1], mec="white", mew=1.2)
         ax[0].annotate(f"F = {z['F']:.3g}" + (", certified" if z["ok"] else ", fails"), xy, textcoords="offset points",
-                       xytext=(-40, 12) if xy[1] < 0 else (-40, -18), color="black", fontsize=8,
+                       xytext=(-40, 12) if xy[1] < 0 else (14, 2), color="black", fontsize=8,
                        bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.85))
     ax[0].plot([], [], "o", mfc=C[0], mec=C[0], label="GN start ending at the global minimum")
     ax[0].plot([], [], "s", mfc="white", mec=C[1], label="GN start ending at the other minimum")
@@ -383,7 +383,7 @@ def main():
             ax[1].arrow(X[k, 0, 2], X[k, 1, 2], 0.6 * X[k, 0, 0], 0.6 * X[k, 1, 0], head_width=0.15,
                         color=REF if i == 0 else C[1])
     ax[1].set(aspect="equal", xlabel="x (m)", ylabel="y (m)")
-    ax[1].legend(loc="lower left", fontsize=8)
+    ax[1].legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), fontsize=8, ncol=1)
     R_.fig(f, "toy")
     R_.data("toy", dict(grid=np.degrees(g1[::8]).round(1).tolist(), F=np.log10(Fg[::8, ::8]).round(3).tolist(),
                         minima=[dict(F=z["F"], ok=z["ok"], th=np.degrees(z["th"]).round(1).tolist()) for z in loc]))
@@ -578,25 +578,31 @@ def main():
                                                                 succ={k: c[k]["success"] for k in STARTS})
                                                            for c in cube]))
     # sweep figure
-    f, ax = plt.subplots(1, 3, figsize=(13, 3.8))
+    f, ax = plt.subplots(1, 3, figsize=(11, 3.9))
     for c in cube:
-        ax[0].plot(c["rms"], max(c["gap_rel"], 1e-9), "o" if c["rank"] == 3 else "^", ms=4, color=C[0] if c["rank"] == 3 else C[1],
+        ax[0].plot(c["rms"], max(c["gap_rel"], 1e-6), "o" if c["rank"] == 3 else "^", ms=4, color=C[0] if c["rank"] == 3 else C[1],
                    alpha=0.7)
-    ax[0].plot([r["rms"] for r in rows], [max(r["gap"], 1e-9) for r in rows], "-", color=REF, label="mean of 10")
-    ax[0].set(yscale="log", ylim=(5e-10, 1), xlabel="RMS rotation error (deg)", ylabel="(F(R^) - p_SDP) / p_SDP")
-    ax[0].text(0.03, 0.06, "circles at 1e-9: tight (gap 0); triangles: rank > 3", transform=ax[0].transAxes, fontsize=8)
-    ax[0].legend(fontsize=8)
+    ax[0].plot([r["rms"] for r in rows], [max(r["gap"], 1e-6) for r in rows], "-", color=REF, label="mean of 10")
+    ax[0].plot([], [], "o", ms=4, color=C[0], label="tight, rank 3")
+    ax[0].plot([], [], "^", ms=4, color=C[1], label="not tight, rank above 3")
+    ax[0].set(yscale="log", ylim=(4e-7, 0.2), title="gap of the rounded answer", xlabel="RMS rotation error (deg)",
+              ylabel=r"$(F(\hat R) - p_{\mathrm{SDP}}) / p_{\mathrm{SDP}}$")
+    ax[0].set_yticks([1e-6, 1e-4, 1e-3, 1e-2, 1e-1], ["0", "0.0001", "0.001", "0.01", "0.1"]); ax[0].minorticks_off()
     for c in cube:
         ax[1].plot(c["rms"], -c["lam_chordal"] if c["lam_chordal"] < 0 else 1e-14, "o" if c["chordal"]["ok"] else "^", ms=4,
                    color=C[0] if c["chordal"]["ok"] else C[1], alpha=0.7)
     ax[1].axhline(np.median([1e-9 * 600]), color=REF, ls="--", lw=1)
-    ax[1].text(0.03, 0.62, "eta (typical); circles pass, triangles fail", transform=ax[1].transAxes, fontsize=8)
-    ax[1].set(yscale="log", ylim=(1e-15, 10), xlabel="RMS rotation error (deg)",
-              ylabel="-lam_min at the chordal answer")
+    ax[1].plot([], [], "o", ms=4, color=C[0], label="certified")
+    ax[1].plot([], [], "^", ms=4, color=C[1], label="not certified")
+    ax[1].annotate(r"threshold $\eta$", (4, 1e-9 * 600), textcoords="offset points", xytext=(0, 5), fontsize=9)
+    ax[1].set(yscale="log", ylim=(1e-15, 10), xlabel="RMS rotation error (deg)", title="certificate of the chordal answer",
+              ylabel=r"$-\lambda_{\min}$")
     for kind, ls, mk in zip(STARTS, [":", "-", "--"], ["s", "o", "^"]):
         ax[2].plot([r["rms"] for r in rows], [r[f"succ_{kind}"] / NREAL for r in rows], ls, marker=mk, label=kind)
-    ax[2].set(xlabel="RMS rotation error (deg)", ylabel="fraction reaching the best rank-3 cost", ylim=(-0.05, 1.05))
-    ax[2].legend(fontsize=8)
+    ax[2].set(xlabel="RMS rotation error (deg)", ylabel="fraction of the graphs", title="best rank-3 cost reached from", ylim=(-0.05, 1.05))
+    for a in ax:
+        a.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), fontsize=8, ncol=1)
+    f.tight_layout()
     R_.fig(f, "sweep")
     print(f"[{time.time() - t_start:.0f} s] sweep figures done", flush=True)
 
@@ -674,7 +680,7 @@ def main():
     ax[0].legend(fontsize=8, loc="upper left", ncol=1)
     sc = ax[1].scatter(Xt[sel, 0, 2], Xt[sel, 1, 2], c=100 * s_unk, s=8, cmap="viridis")
     ax[1].plot(Xt[0, 0, 2], Xt[0, 1, 2], "k^", ms=8)
-    ax[1].annotate("pose 0 (held)", (Xt[0, 0, 2], Xt[0, 1, 2]), textcoords="offset points", xytext=(5, 5), fontsize=8)
+    ax[1].annotate("pose 0 (held)", (Xt[0, 0, 2], Xt[0, 1, 2]), textcoords="offset points", xytext=(-6, -15), fontsize=8)
     ax[1].plot(Xt[far, 0, 2], Xt[far, 1, 2], "ks", ms=7, mfc="none")
     ax[1].annotate("farthest pose", (Xt[far, 0, 2], Xt[far, 1, 2]), textcoords="offset points", xytext=(-75, -14), fontsize=8)
     f.colorbar(sc, ax=ax[1], label="CRLB position sigma (cm)")

@@ -589,9 +589,9 @@ Plot.plot({
 :::
 
 ![The cube, {{< var ch33.k_nreal >}} realisations per noise level. Left: relative gap between the rounded estimate and
-the relaxation's optimum, one point per realisation (circles: tight, rank 3; other markers: the staircase ended above
-rank 3), with the mean as a line; points at $10^{-9}$ have zero gap. Middle: minus the certificate's smallest
-eigenvalue at the chordal answer after LM and Newton; points at $10^{-14}$ passed. Right: the fraction of
+the relaxation's optimum, one point per realisation (circles: tight, rank 3; triangles: the staircase ended above
+rank 3), with the mean as a line, on a logarithmic axis with the zero gaps drawn at the bottom. Middle: minus the certificate's smallest
+eigenvalue at the chordal answer after LM and Newton; points below the threshold $\eta$ passed. Right: the fraction of
 realisations in which each start reaches the best rank-3 cost found.](figures/sweep.png){#fig-certify-sweep}
 
 | RMS noise (deg) | tight | chordal certified | chordal not best | mean gap, rounded | mean gap, refined | success: odometry | chordal | random |
@@ -661,6 +661,9 @@ rotations held fixed equals the Laplacian built by networkx from the edge weight
 estimated (solid) and known (dashed, the Laplacian bound), and the RMS position error of
 {{< var ch33.h1_nmc >}} Monte Carlo optima (dots). Right: the bound on the map; it grows with the distance from
 pose 0 through the graph.](figures/crlb.png){#fig-certify-crlb}
+
+In @fig-certify-crlb the solid line rises to several metres at the far side of the building and falls each time the robot comes back past
+pose 0. The dashed line stays low all the way, so on this graph almost all of the position uncertainty comes from the headings.
 
 The Monte Carlo check uses SE-Sync's generative model: the certified intel optimum is taken as the truth, and
 {{< var ch33.h1_nmc >}} graphs are drawn with Langevin rotation noise and Gaussian translation noise at intel's own

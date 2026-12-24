@@ -518,27 +518,30 @@ if not SMOKE:
     R["ex_rot_median_deg"] = f"{np.median([np.degrees(pose.rotation_angle(a.T @ b)) for a, b in zip(Tg[i, :3, :3], A[:, :3, :3])]):.3f}"
 
 # ---- figures ----
-f, axs = plt.subplots(1, len(modes), figsize=(3.4 * len(modes) + 0.6, 3.4), squeeze=False)
+f, axs = plt.subplots(1, len(modes), figsize=(3.1 * len(modes) + 0.4, 3.8), squeeze=False, sharey=True)
 names = {"si": "stereo-inertial", "st": "stereo", "mi": "monocular-inertial"}
+FAILED = 900                                                    # mm: the row where a run without a score is drawn
 for ax, m in zip(axs[0], modes):
     for x, (s, runs) in enumerate(results[m].items()):
-        a = np.array([r["ate"] for r in runs])
+        a = np.sort([r["ate"] for r in runs])                   # sorted and spread sideways, failed runs last
         fin = np.isfinite(a)
-        jit = np.linspace(-0.12, 0.12, len(a))
-        ax.plot(x + jit[fin], 1000 * a[fin], "o", ms=4, color=C[0], alpha=0.8, label="our runs" if x == 0 else None)
-        if (~fin).any():       # failed runs: drawn as crosses on the axis, with the count written above them
-            ax.plot(x + jit[~fin], np.zeros((~fin).sum()), "x", ms=6, color=C[1], clip_on=False)
-            ax.annotate(f"{(~fin).sum()} failed", (x, 0), textcoords="offset points", xytext=(0, 8), ha="center", fontsize=8, color=C[1])
-        if np.isfinite(np.median(a)):
-            ax.plot([x - 0.22, x + 0.22], [1000 * np.median(a)] * 2, color=C[0], lw=1.2, label="our median" if x == 0 else None)
+        side = np.linspace(-0.2, 0.2, len(a))
         if not SMOKE:
-            ax.plot([x - 0.3, x + 0.3], [1000 * PAPER[m]["ate"][SEQS.index(s)]] * 2, color=REF, ls="--", lw=1.6,
-                    label="paper, Table II" if x == 0 else None)
+            pv = 1000 * PAPER[m]["ate"][SEQS.index(s)]
+            ax.fill_between([x - 0.34, x + 0.34], pv / 1.5, pv * 1.5, color="#dddddd", lw=0, label="within a factor of 1.5" if x == 0 else None)
+            ax.plot([x - 0.34, x + 0.34], [pv] * 2, color=REF, ls="--", lw=1.6, label="paper, Table II" if x == 0 else None)
+        ax.plot(x + side[fin], 1000 * a[fin], "o", ms=4.5, color=C[0], label="our runs" if x == 0 else None)
+        if np.isfinite(np.median(a)):
+            ax.plot([x - 0.27, x + 0.27], [1000 * np.median(a)] * 2, color=C[1], lw=2, label="our median" if x == 0 else None)
+        if (~fin).any():
+            ax.plot(x + side[~fin], np.full((~fin).sum(), FAILED), "x", ms=6, color=C[1])
+            ax.annotate(f"{(~fin).sum()} failed", (x, FAILED), textcoords="offset points", xytext=(0, 7), ha="center", fontsize=8)
     ax.set_xticks(range(len(results[m])), [s[:5] for s in results[m]])
-    ax.set_title(names[m])
-    ax.set_ylim(bottom=0)
-axs[0][0].set_ylabel("RMS ATE after SE(3) alignment (mm)")
-axs[0][0].legend(loc="upper left", fontsize=8)
+    ax.set_title(names[m], pad=12)
+    ax.set_yscale("log"); ax.set_ylim(8, 1200); ax.set_yticks([10, 20, 50, 100, 200, 500], ["10", "20", "50", "100", "200", "500"]); ax.minorticks_off()
+axs[0][0].set_ylabel("ATE after SE(3) (mm)")
+f.legend(*axs[0][0].get_legend_handles_labels(), loc="lower center", ncol=4, fontsize=9)
+f.tight_layout(rect=(0, 0.07, 1, 1))
 R.fig(f, "per-run-ate")
 
 s_ov = "V2_02_medium" if not SMOKE else "V2_01_easy"
@@ -548,24 +551,32 @@ tg, Tg = gt[s_ov]
 sc = repro.score(tg, Tg, te, Te, "se3", MAX_DT)
 A, _ = ev.align(Tg[sc["i_gt"]], Te[sc["i_est"]], "se3")
 f, ax = plt.subplots(1, 2, figsize=(9.5, 4.0), gridspec_kw={"width_ratios": [1.1, 1]})
-ax[0].plot(Tg[:, 0, 3], Tg[:, 1, 3], color=REF, lw=2.2, label="ground truth")
-ax[0].plot(A[:, 0, 3], A[:, 1, 3], color=C[0], lw=1.0, ls="--", label=f"ORB-SLAM3 run {mr['run']}, SE(3)-aligned")
+ax[0].plot(Tg[:, 0, 3], Tg[:, 1, 3], color="#c8c8c8", lw=0.8, zorder=1)
+by = np.argsort(sc["errors"])                                   # the largest errors on top
+dots = ax[0].scatter(A[by, 0, 3], A[by, 1, 3], c=1000 * sc["errors"][by], s=5, cmap="viridis_r", zorder=2)
+f.colorbar(dots, ax=ax[0], label="position error (mm)")
 ax[0].set_aspect("equal")
 ax[0].set_xlabel("x (m)")
 ax[0].set_ylabel("y (m)")
-ax[0].legend(loc="upper center", bbox_to_anchor=(0.5, 1.16), fontsize=8, ncol=1)
+ax[0].set_title("where the error is, from above")
 ax[1].plot(tg[sc["i_gt"]] - tg[0], 1000 * sc["errors"], color=C[0], lw=1.0)
 ax[1].set_xlabel("time since first ground-truth sample (s)")
 ax[1].set_ylabel("position error (mm)")
-ax[1].set_title(f"{s_ov[:5]} stereo-inertial, median run")
+ax[1].set_title("when the error is there")
+f.tight_layout()
 R.fig(f, "overlay")
 
-f, ax = plt.subplots(figsize=(6.5, 3.0))
-for (s, curve), ls in zip(scans.items(), ["-", "--", ":"]):
-    ax.plot(1000 * offs, 1000 * curve, ls=ls, color=C[0], label=s[:5])
-ax.set_xlabel("association offset added to the estimate's timestamps (ms)")
-ax.set_ylabel("RMS ATE (mm)")
-ax.legend(fontsize=8)
+f, ax = plt.subplots(figsize=(6.5, 3.4))
+ax.axvspan(-10, 10, color="#dddddd", lw=0, label="allowed")
+for (s, curve), c, ls, mk in zip(scans.items(), C, ["-", "--", "-."], "os^"):
+    ax.plot(1000 * offs, 1000 * curve, ls=ls, color=c)
+    k = int(np.argmin(curve))
+    ax.plot(1000 * offs[k], 1000 * curve[k], mk, color=c, ms=8, zorder=5)
+    ax.plot([], [], ls=ls, color=c, marker=mk, ms=6, label=s[:5])
+ax.set_ylim(bottom=0)
+ax.set_xlabel("offset added to the estimate's timestamps (ms)")
+ax.set_ylabel("ATE (mm)")
+ax.legend(fontsize=9, loc="center left", bbox_to_anchor=(1.0, 0.5))
 R.fig(f, "clock-scan")
 for c in R.checks:      # outcome of each check, for the lab table in the text
     R["chk_" + c["name"].split()[0].replace("-", "_").lower()] = "pass" if c["pass"] else "FAIL"

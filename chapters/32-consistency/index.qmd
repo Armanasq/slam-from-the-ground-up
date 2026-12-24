@@ -270,7 +270,7 @@ recursion [@kaess2009covariance, pdf p. 3], and `off_pattern` does that; on chap
 
 On that graph, {{< var ch32.l_nk >}} keyframes and $n$ = {{< var ch32.g_n >}} unknowns, the factor has
 {{< var ch32.g_nnz_R >}} entries and the recursion computes {{< var ch32.g_entries >}} entries of $\Sigma$,
-{{< var ch32.g_frac_pct >}} % of $n^2$. Every keyframe's marginal from the recursion and from the column solves equals
+{{< var ch32.g_frac_pct >}} % of $n^2$ (@fig-cons-pattern). Every keyframe's marginal from the recursion and from the column solves equals
 the dense inverse to {{< var ch32.g1_rec >}} and {{< var ch32.g1_cols >}} relative, and every recovered entry agrees to
 {{< var ch32.g1_entry >}} of the largest (G1). GTSAM's `Marginals` on the same graph equal the inverse of the Hessian
 built with GTSAM's Jacobian to {{< var ch32.g2_max >}}, and differ from the exact one by {{< var ch32.g2_exact >}}, the
@@ -386,7 +386,7 @@ over-conservative?
 times the truth, equal to it, and the quarter case inflated by one factor. Right: an acceleration bias of standard
 deviation 0.5 m/s² drawn per run, ignored, absorbed by a tuned $q$, and added to the state.](figures/kf-mismatch.png){#fig-cons-kf}
 
-With $q/4$ the last step's NEES is {{< var ch32.k_q4_last >}} and with $4q$ it is {{< var ch32.k_4q_last >}}, against
+@fig-cons-kf shows the answer. With $q/4$ the last step's NEES is {{< var ch32.k_q4_last >}} and with $4q$ it is {{< var ch32.k_4q_last >}}, against
 a 32-run band of [{{< var ch32.k_band_lo >}}, {{< var ch32.k_band_hi >}}] (K3). The excess is not constant. Right after
 a fix the position error is set by the fix, which the model has right, so the NEES drops toward 2; the deficit in $Q$
 shows only as dead reckoning accumulates. A single factor $c$ = {{< var ch32.k_c >}} chosen to make the average 2
@@ -468,6 +468,8 @@ The grey band is the 95 % band on the mean of {{< var ch32.m_runs >}} runs; the 
 :::
 
 ::: {.content-visible when-format="pdf"}
+@fig-cons-msckf shows five of these scales over the whole flight.
+
 ![Mean pose and velocity NEES per degree of freedom over {{< var ch32.m_runs >}} runs of the FEJ MSCKF on the
 simulator, with the model's noise at 0.5 to 2 times the truth, against the 95 % band (grey).](figures/msckf-nees-static.png){#fig-cons-msckf}
 :::

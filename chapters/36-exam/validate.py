@@ -457,7 +457,9 @@ for k, (nm, s, t, w) in enumerate(rows):
     ax.scatter(s / t, y, marker="o", color=C[0], zorder=2, label="reference spread" if k == 0 else None)
     ax.scatter(w / t, y, marker="x", color=C[1], zorder=2, label="typical wrong answer" if k == 0 else None)
 ax.axvline(1, color=REF, lw=1); ax.axvline(1 / 3, color=REF, lw=0.8, ls=":"); ax.axvline(3, color=REF, lw=0.8, ls=":")
-ax.text(1, len(rows) + 0.6, "tolerance", ha="center", fontsize=8)
+for x, name in ((1 / 3, "1/3  "), (1, "tolerance"), (3, "  3×")):
+    ax.annotate(name, (x, 1), xycoords=("data", "axes fraction"), xytext=(0, 4), textcoords="offset points", fontsize=8,
+                ha={1: "center"}.get(x, "right" if x < 1 else "left"))
 ax.set_xscale("log"); ax.set_yticks(range(len(rows), 0, -1)); ax.set_yticklabels([r[0] for r in rows])
 ax.set_xlabel("multiple of the tolerance"); ax.set_ylim(0.3, len(rows) + 1); ax.legend(loc="upper left", fontsize=8)
 R.fig(f, "exam-tolerances")

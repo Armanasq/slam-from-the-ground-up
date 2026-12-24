@@ -588,55 +588,71 @@ for i, (_, o) in enumerate(ex_to):
 for i, xs in enumerate(ex["loops"]):
     R[f"ex_loop{i}_verdict"] = "false loop" if faults.loop_test(xs).any() else "none"
 
-# figure: signature panels at m*, training segment 1
-show = ["clean"] + FAULTS7
-fig, ax = plt.subplots(len(show), 4, figsize=(11, 1.35 * len(show)), sharex=True)
-cols = [("tracks", "tracks"), ("out", "share |r| > 3 px"), ("chi", "IMU chi^2"), ("err", "error vs truth (mm)")]
-for r_, f in enumerate(show):
-    if f == "clean":
-        pdd = panel_data(clean_o[seg])
+# figure: every fault at m* on training segment 1, in the one output that is meant to show it
+OUTPUT = {"time_offset": ("rot", "rotational residual (mrad)"), "intrinsics": ("chi", r"IMU $\chi^2$"),
+          "bias_step": ("ba", r"change of $b_a$ since 2 s (m/s²)"), "dynamic": ("out", r"share of $|r| > 3$ px"),
+          "texture": ("tracks", "tracks per keyframe"), "dropped": ("dt", "keyframe interval (s)"),
+          "false_loop": ("loops", r"loop $\chi^2$ before the solve")}
+fig, ax = plt.subplots(2, 4, figsize=(11, 5))
+for a, f in zip(ax.ravel(), FAULTS7):
+    k = mstar[f] if mstar[f] is not None else 2
+    o = next(o for c, o in zip(lad_cfg, lad_o) if c["fault"] == f and c["seed"] == seg and c["mag"] == ladder(f, seg)[k])
+    key, label = OUTPUT[f]
+    pf, pcl = panel_data(o), panel_data(clean_o[seg])
+    if key == "loops":
+        lp = [(l["j"], l["chi2"], l["false"]) for l in o["loops"]]
+        a.plot(*zip(*[(o["t"][j] - o["t"][0], x) for j, x, bad in lp if not bad]), "o", color="#8a8a8a", ms=4)
+        a.plot(*zip(*[(o["t"][j] - o["t"][0], x) for j, x, bad in lp if bad]), "^", color=C[0], ms=9)
+        a.axhline(chi2.ppf(0.99, 6), color=C[1], ls="--", lw=1)
+    elif key == "rot":
+        a.plot(pcl["wn"][20:], pcl[key][20:], "o", color="#8a8a8a", ms=2.5, alpha=0.7)
+        a.plot(pf["wn"][20:], pf[key][20:], "^", color=C[0], ms=3, alpha=0.7)
     else:
-        k = mstar[f] if mstar[f] is not None else 2
-        o = next(o for c, o in zip(lad_cfg, lad_o) if c["fault"] == f and c["seed"] == seg and c["mag"] == ladder(f, seg)[k])
-        pdd = panel_data(o)
-    for c_, (key, title) in enumerate(cols):
-        a = ax[r_, c_]
-        a.plot(pdd["t"], pdd[key], color=REF if f == "clean" else C[0], lw=0.9)
-        if f != "clean":
-            pc_ = panel_data(clean_o[seg])
-            a.plot(pc_["t"], pc_[key], color="#999999", lw=0.7, ls=":")
-        if key == "chi":
-            a.set_yscale("log")
-        if r_ == 0:
-            a.set_title(title)
-        if c_ == 0:
-            a.set_ylabel(NAMES[f], rotation=0, ha="right", va="center")
-for a in ax[-1]:
-    a.set_xlabel("time in segment (s)")
-fig.text(0.99, 0.005, "dotted grey: the clean run of the same segment", ha="right", fontsize=8)
+        a.plot(pf["t"], pf[key], color=C[0], lw=1.3)
+        a.plot(pcl["t"], pcl[key], color="#8a8a8a", lw=0.9, ls="--")
+    if key in ("chi", "loops"):
+        a.set_yscale("log")
+    if key == "loops":
+        a.set_ylim(3, 60); a.set_yticks([3, 10, 30], ["3", "10", "30"]); a.minorticks_off(); a.set_xlim(0, 30)
+    a.set_title(NAMES[f]); a.set_ylabel(label, fontsize=9)
+    a.set_xlabel("high-passed rate (rad/s)" if key == "rot" else "time in segment (s)", fontsize=9)
+a = ax.ravel()[-1]
+a.axis("off")
+for args, kw in (([], dict(color=C[0], marker="^", label="with the fault")), ([], dict(color="#8a8a8a", marker="o", ls="--", label="without it")),
+                 ([], dict(color=C[1], ls="--", label="99 % bound"))):
+    a.plot(args, args, **kw)
+a.legend(loc="center", fontsize=10)
+fig.tight_layout()
 R.fig(fig, "atlas_panels")
 
 # figure: answerability, the own feature against magnitude, clean band
-fig, ax = plt.subplots(2, 4, figsize=(11, 5))
+AXES = {"time_offset": ("offset (s)", "estimated offset (ms)"), "intrinsics": ("error: focal (%), $k_1$ (×100)", "change of radial ratio"),
+        "bias_step": ("step (m/s²)", r"change of $b_a$ in 3 s (m/s²)"), "dynamic": ("points on the object", "largest outlier share"),
+        "texture": ("strip left of the image", "fewest tracks (share)"), "dropped": ("gap (s)", "longest interval (keyframes)"),
+        "false_loop": ("loop error (m)", r"largest loop $\chi^2$ / bound")}
+fig, ax = plt.subplots(2, 4, figsize=(11, 5.4))
 for a, f in zip(ax.ravel(), FAULTS7):
     key = OWN[f][0]
     cvals = [faults.features(g, model["ref"])[key] for g in clean_sig]
-    a.axhspan(min(cvals), max(cvals), color="#dddddd", label="clean runs")
-    a.axhline(model["th"][key], color=REF, ls="--", lw=0.8, label="threshold")
+    a.axhspan(min(cvals), max(cvals), color="#dddddd", lw=0)
+    a.axhline(model["th"][key], color=REF, ls="--", lw=1)
     for s in range(6):
         ms_ = ladder(f, s)
         v = [faults.features(next(g for c, g in zip(lad_cfg, lad_sig) if c["fault"] == f and c["seed"] == s
                                   and c["mag"] == m), model["ref"])[key] for m in ms_]
-        a.plot(range(3), v, marker="o", ms=3, lw=0.8, color=C[s % 2], ls="-" if s % 2 == 0 else "--")
-    a.set_xticks(range(3))
-    a.set_xticklabels([str(m) for m in ladder(f, 0)] if f != "intrinsics" else ["1|0.5", "2|1", "4|2"], fontsize=8)
-    a.set_title(f"{NAMES[f]}: {key}", fontsize=9)
+        k1 = f == "intrinsics" and s % 2                          # odd segments get a k1 error, even ones a focal error
+        a.plot(range(3), v, marker="^" if k1 else "o", ms=4, lw=1, color=C[1] if k1 else C[0], ls="--" if k1 else "-")
+    a.set_xticks(range(3), [f"{m:g}" for m in ladder(f, 0)] if f != "intrinsics" else ["1, 0.5", "2, 1", "4, 2"])
+    a.set_title(NAMES[f]); a.set_xlabel(AXES[f][0], fontsize=9); a.set_ylabel(AXES[f][1], fontsize=9)
     if key in ("loop_max", "imu_chi2"):
         a.set_yscale("log")
-ax.ravel()[-1].axis("off")
-ax.ravel()[-1].text(0.0, 0.5, "grey band: six clean runs\ndashed: threshold (clean max x 1.25;\n"
-                    "tracks: clean min / 1.25; loop: chi^2 bound)\nlines: one per training segment\n"
-                    "intrinsics: focal % (solid) | k1 x 100 (dashed)", fontsize=8, va="center")
+a = ax.ravel()[-1]
+a.axis("off")
+a.plot([], [], "o-", color=C[0], label="one segment")
+a.plot([], [], "^--", color=C[1], label="one segment, $k_1$ error")
+a.plot([], [], "--", color=REF, lw=1, label="threshold")
+a.fill_between([], [], color="#dddddd", label="six clean runs")
+a.legend(loc="center", fontsize=10)
 fig.tight_layout()
 R.fig(fig, "atlas_answer")
 
@@ -648,21 +664,24 @@ for o, lbl, col, mk in ((o_c, "clean", REF, "o"), (o_t, "20 ms offset", C[0], "^
     pdd = panel_data(o)
     w = faults.hp(o["w_cam"])[20:]
     dth = np.array([np.linalg.lstsq(B + 1e-9 * np.eye(3), a, rcond=None)[0] for a, B in zip(o["rot_a"], o["rot_B"])])[20:]
-    ax[0].scatter(w[:, 1], dth[:, 1] * 1e3, s=5, color=col, marker=mk, label=lbl, alpha=0.6)
+    ax[0].scatter(w[:, 1], dth[:, 1] * 1e3, s=5, color=col, marker=mk, alpha=0.6)
     d = faults.offset_estimate(o["rot_a"], o["rot_B"], o["w_cam"])
     xs = np.linspace(w[:, 1].min(), w[:, 1].max(), 2)
-    ax[0].plot(xs, d * xs * 1e3, color=col, lw=1.2)
-    ax[0].annotate(f"{lbl}: d = {d * 1e3:.1f} ms", (xs[1], d * xs[1] * 1e3), fontsize=8, ha="right", va="bottom")
+    ax[0].plot(xs, d * xs * 1e3, color=col, lw=1.8, marker=mk, ms=0, label=f"{lbl}: slope {d * 1e3:.1f} ms")
 ax[0].set_xlabel("high-passed rate about camera y (rad/s)")
 ax[0].set_ylabel("rotational residual about y (mrad)")
 offs = {m: [g["offset_ms"] for s, _, g in lad("time_offset", m)] for m in LADDER["time_offset"]}
-ax[1].boxplot([[g["offset_ms"] for g in clean_sig]] + [offs[m] for m in LADDER["time_offset"]])
-ax[1].set_xticks(range(1, 5), ["0"] + [f"{m * 1e3:.0f}" for m in LADDER["time_offset"]])
-ax[1].plot(range(1, 5), [c_off] + [c_off + m * 1e3 for m in LADDER["time_offset"]], color=C[1], ls="--",
-           label="clean + injected (no attenuation)")
-ax[1].set_xlabel("injected offset (ms)")
+lg = ax[0].legend(fontsize=9, loc="lower right", markerscale=1)
+for h, mk in zip(lg.legend_handles, "o^"):
+    h.set_marker(mk); h.set_markersize(5)
+dots = [(0, [g["offset_ms"] for g in clean_sig])] + [(m * 1e3, offs[m]) for m in LADDER["time_offset"]]
+for x, v in dots:
+    ax[1].plot(x + np.linspace(-0.4, 0.4, len(v)), v, "o", color=C[0], ms=5, alpha=0.8, label="one segment" if x == 0 else None)
+ax[1].plot([0, 20], [c_off, c_off + 20], color=C[1], ls="--", label="all of the injected offset")
+ax[1].set_xticks([0, 5, 10, 15, 20]); ax[1].set_xlabel("injected offset (ms)")
 ax[1].set_ylabel("estimated offset (ms)")
-ax[1].legend(fontsize=8)
+ax[1].legend(fontsize=9)
+fig.tight_layout()
 R.fig(fig, "atlas_timeoffset")
 
 # figure: confusion matrix

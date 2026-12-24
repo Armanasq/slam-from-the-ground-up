@@ -338,6 +338,7 @@ if mem:
     ax[1].axhline(mem["ift"][0], ls="--", color=C[1], label="implicit (16 steps, no graph)")
     ax[1].set_xlabel("Gauss-Newton steps K"); ax[1].set_ylabel("peak GPU memory (MB)"); ax[1].legend(fontsize=8)
     ax[1].set_title("200 000 range problems at once", fontsize=9)
+f.tight_layout()
 R.fig(f, "gradient-cost")
 
 # =============================================================== Part 2: DPVO
@@ -629,14 +630,20 @@ if k_scores and not SMOKE:
     f, ax = plt.subplots(1, 2, figsize=(9, 3.8))
     G = k_scores[km]["G"]
     ax[0].plot(G[:, 0, 3], G[:, 2, 3], color=REF, lw=1.2, label="ground truth")
+    ax[0].plot(G[-1, 0, 3], G[-1, 2, 3], "*", color=REF, ms=11, zorder=5, label="end of the drive")
     ax[0].plot(k_scores[km]["A"][:, 0, 3], k_scores[km]["A"][:, 2, 3], color=C[0], label="DPVO, median run")
     ax[0].plot(orb[om]["A"][:, 0, 3], orb[om]["A"][:, 2, 3], "--", color=C[1], label="ORB-SLAM3 mono, median run")
-    ax[0].set_aspect("equal"); ax[0].set_xlabel("x (m)"); ax[0].set_ylabel("z (m)"); ax[0].legend(fontsize=8)
-    ax[1].plot(np.arange(len(k_scores[km]["scales"])) * 100, k_scores[km]["scales"], color=C[0], label="DPVO")
-    ax[1].plot(np.arange(len(orb[om]["scales"])) * 100, orb[om]["scales"], "--", color=C[1], label="ORB-SLAM3 mono")
+    ax[0].set_aspect("equal"); ax[0].set_xlabel("x (m)"); ax[0].set_ylabel("z (m)")
+    for x, c in ((k_scores[km], C[0]), (orb[om], C[1])):
+        for p, m in ((x["A"][0], "o"), (x["A"][-1], "*")):      # where each estimate begins and ends
+            ax[0].plot(p[0, 3], p[2, 3], m, color=c, ms=11 if m == "*" else 7, zorder=6)
+    ax[1].plot(np.arange(len(k_scores[km]["scales"])) * 100, k_scores[km]["scales"], color=C[0])
+    ax[1].plot(np.arange(len(orb[om]["scales"])) * 100, orb[om]["scales"], "--", color=C[1])
     ax[1].axhline(1, color="#888888", lw=0.8)
     ax[1].set_xlabel("start of 200 m stretch (m along the path)"); ax[1].set_ylabel("scale / whole-run scale")
-    ax[1].legend(fontsize=8)
+    ax[1].set_yscale("log"); ax[1].set_yticks([0.5, 1, 2, 4, 8], ["0.5", "1", "2", "4", "8"]); ax[1].minorticks_off()
+    f.legend(*ax[0].get_legend_handles_labels(), loc="lower center", ncol=4, fontsize=8)
+    f.tight_layout(rect=(0, 0.07, 1, 1))
     R.fig(f, "kitti-failure")
 elif k_scores:
     R["smoke_k_median_m"] = f"{np.median([x['ate'] for x in k_scores]):.2f}"
@@ -718,12 +725,14 @@ for n, s in enumerate(EUROC):
     if not scores[s]:
         continue
     main = [1e3 * x["ate_cam"] for x in scores[s] if int(x["run"][4:]) < NRUNS[s]]
-    ax.plot(np.full(len(main), n) - 0.12, main, "o", color=C[0], ms=5, label="ours, one run each" if n == 0 else None)
-    ax.plot(np.full(5, n) + 0.12, 1e3 * np.array(authors[s]), "s", mfc="none", color=C[1], ms=5,
+    side = 0.22 * np.linspace(-0.5, 0.5, len(main))                   # sorted and spread sideways, so no dot hides another
+    ax.plot(n - 0.16 + side, np.sort(main), "o", color=C[0], ms=5, label="ours, one run each" if n == 0 else None)
+    ax.plot(n + 0.16 + 0.22 * np.linspace(-0.5, 0.5, 5), 1e3 * np.sort(authors[s]), "s", mfc="none", color=C[1], ms=5,
             label="authors' logged runs" if n == 0 else None)
     ax.plot([n - 0.3, n + 0.3], [1e3 * PAPER[s]] * 2, "--", color=REF, lw=1, label="Table 2 (median of 5)" if n == 0 else None)
-ax.set_xticks(range(len(EUROC))); ax.set_xticklabels([s.replace("_", " ") for s in EUROC])
-ax.set_ylabel("ATE, Sim(3), camera ground truth (mm)"); ax.legend(fontsize=8)
+ax.set_xticks(range(len(EUROC))); ax.set_xticklabels([s[:5] for s in EUROC])
+ax.set_yscale("log"); ax.set_yticks([30, 50, 100, 200, 500], ["30", "50", "100", "200", "500"]); ax.minorticks_off(); ax.set_ylim(30, 800)
+ax.set_ylabel("ATE after Sim(3) (mm)"); ax.legend(fontsize=8, loc="upper left")
 R.fig(f, "dpvo-runs")
 
 if scores[EUROC[0]]:

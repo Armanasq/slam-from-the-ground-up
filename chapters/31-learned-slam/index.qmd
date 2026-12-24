@@ -558,8 +558,11 @@ with the paper's value dashed.
 :::
 
 ::: {.content-visible when-format="pdf"}
+@fig-learned-dpvo-runs shows the spread behind each verdict. On all three flights the dashed line crosses our dots, and one run
+of V2_03 lies far above all the others.
+
 ![Every DPVO run on V2_01 to V2_03 (dots), the authors' five logged runs (squares) and Table 2's median of
-five (dashed).](figures/dpvo-runs.png){#fig-learned-dpvo-runs}
+five (dashed). Each group is sorted, and the axis is logarithmic. All are scored on the camera's ground truth.](figures/dpvo-runs.png){#fig-learned-dpvo-runs}
 :::
 
 ### Held out: two flights no check had seen {#sec-learned-heldout}
@@ -667,7 +670,8 @@ control, 1.05 times 113.21 m, landed outside the interval by only 0.5 m.
 The rotation separates the two causes. DPVO's rotation drift is {{< var ch31.k_rerr_deg >}} degrees per 100 m and monocular
 ORB-SLAM3's is {{< var ch31.k_orb_rerr_deg >}}, a ratio of {{< var ch31.k_rerr_ratio >}} (K2 passes). So the network's flow still
 fixes the rotation on driving images. Rotation is set by all points, far ones included; translation and scale
-rest on the parallax of near points, which K2 does not test. What visibly fails is the scale. Over each 200 m stretch, DPVO's scale relative to its whole run ranges from
+rest on the parallax of near points, which K2 does not test. What visibly fails is the scale. In @fig-learned-kitti the corners
+of the drive keep their angles while the streets between them shrink at the start and grow towards the end. Over each 200 m stretch, DPVO's scale relative to its whole run ranges from
 {{< var ch31.k_scale_range >}}, against {{< var ch31.k_orb_scale_range >}} for ORB-SLAM3, and its translation drift is {{< var ch31.k_terr_pct >}} %
 against {{< var ch31.k_orb_terr_pct >}} %. This is the known weakness of any monocular odometry without loop closure, worse in
 DPVO than in ORB-SLAM3 on this sequence. Whether the extra drift comes from worse flow on near, fast-moving points or
@@ -676,8 +680,8 @@ finer. Loop closure and an IMU are the
 remedies, and DPV-SLAM adds the first [@lipson2024dpvslam, pdf p. 12].
 
 ![KITTI 00. Left: the median DPVO run and the median monocular ORB-SLAM3 run of chapter 10, each after its own Sim(3)
-alignment, over the ground truth seen from above. Right: the scale of each 200 m stretch relative to the run's
-global scale; a value of 1 everywhere would mean no scale drift.](figures/kitti-failure.png){#fig-learned-kitti}
+alignment, over the ground truth seen from above. Circles mark where an estimate begins and stars where it ends. Right: the scale that
+each 200 m stretch needs, relative to the run's global scale, on a logarithmic axis; a value of 1 everywhere would mean no scale drift.](figures/kitti-failure.png){#fig-learned-kitti}
 
 ## Pointmaps: DUSt3R and MASt3R {#sec-learned-dust3r}
 

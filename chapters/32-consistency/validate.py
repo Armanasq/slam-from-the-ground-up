@@ -587,11 +587,11 @@ for nm, key in [("matched", "matched"), ("q/4", "q/4"), ("4q", "4q")]:
 for nm, curve, d in [("bias, not modelled", KF["bias"][0]["nees"], 2), ("bias, q tuned", nt, 2), ("bias in the state", na, 3)]:
     ax[1].plot(tk, curve / d, color=sty[nm][0], ls=sty[nm][1], label=nm)
 ax[0].set_ylabel("expected NEES per degree of freedom")
-ax[0].set_yscale("log")
+ax[0].set_yscale("log"); ax[0].set_yticks([0.3, 0.5, 1, 2, 4], ["0.3", "0.5", "1", "2", "4"]); ax[0].minorticks_off()
 ax[0].set_title("process noise wrong by a factor")
 ax[1].set_title("an acceleration bias")
-ax[0].legend(loc="upper left", fontsize=8, ncol=2)
-ax[1].legend(loc="upper left", fontsize=8)
+for a in ax:
+    a.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), fontsize=8, ncol=4, columnspacing=1.2)
 ax[0].text(tk[-1], khi / 2, "32-run band", ha="right", va="bottom", fontsize=8, color="#555555")
 R.fig(f, "kf-mismatch")
 
@@ -605,8 +605,10 @@ ax[0].axhspan(lo6 / 6, hi6 / 6, color="#dddddd", lw=0)
 ax[1].axhspan(lo3s / 3, hi3s / 3, color="#dddddd", lw=0)
 for a, ttl in zip(ax, ("pose (6 dof)", "velocity (3 dof)")):
     a.set_yscale("log"); a.set_xlabel("time (s)"); a.set_title(ttl)
+    a.set_yticks([0.3, 1, 3, 10], ["0.3", "1", "3", "10"]); a.minorticks_off(); a.set_ylim(0.18, 24)
 ax[0].set_ylabel(f"mean NEES per dof, {N_MC} runs")
-ax[1].legend(fontsize=8, loc="upper right")
+f.legend(*ax[1].get_legend_handles_labels(), fontsize=8, loc="lower center", ncol=5)
+f.tight_layout(rect=(0, 0.07, 1, 1))
 R.fig(f, "msckf-nees-static")
 
 f, ax = plt.subplots(1, 2, figsize=(9.8, 3.4), gridspec_kw={"width_ratios": [2.2, 1]})
@@ -617,7 +619,7 @@ b1 = chi2.ppf([0.025, 0.975], 3)
 ax[0].axhspan(*b1, color="#dddddd", lw=0)
 ax[0].axhline(3, color="#777777", lw=0.8, ls="--")
 ax[0].set_yscale("log"); ax[0].set_xlabel("time (s)"); ax[0].set_ylabel("NEES (3 dof)")
-ax[0].legend(fontsize=8, loc="upper left")
+ax[0].legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, 1.13), ncol=2)
 lags = np.arange(0, int(round(15 / np.median(np.diff(te)))))
 for a in range(3):
     ac = [1.0] + [np.corrcoef(wa[:-L, a], wa[L:, a])[0, 1] for L in lags[1:]]
@@ -625,6 +627,7 @@ for a in range(3):
 ax[1].axvline(DT_WIN, color=REF, lw=0.8)
 ax[1].axhline(0.3, color="#777777", lw=0.8, ls="--"); ax[1].axhline(-0.3, color="#777777", lw=0.8, ls="--")
 ax[1].set_xlabel("lag (s)"); ax[1].set_ylabel("correlation of whitened error"); ax[1].legend(fontsize=8)
+f.tight_layout()
 R.fig(f, "euroc-nees")
 
 f, ax = plt.subplots(figsize=(4.2, 4.0))

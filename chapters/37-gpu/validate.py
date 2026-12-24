@@ -147,10 +147,12 @@ R["ham_cpu_ms"] = f"{best(lambda: features.hamming(every[:2000], every[-2000:]),
 
 fig, ax = plt.subplots(1, 2, figsize=(9, 3.4))
 ax[0].plot(ns, by_n[:, 2], "o-", c=C[0])
-ax[0].plot([2000, 20000], [t2[2], t20[2]], "s--", c=C[1])
+longer = [1, 2000, 20000], [t1[2], t2[2], t20[2]]
+ax[0].plot(*longer, "s", c=C[1])
+ax[0].plot(np.geomspace(1, 20000), np.interp(np.geomspace(1, 20000), *longer), "--", c=C[1])      # straight between the measured points, on plain axes
 ax[0].annotate("more threads:\nn descriptors against 2000", (300, at[1000][2]), (1.2, 0.5), color=C[0])
-ax[0].annotate("longer threads:\n2000 against m", (20000, t20[2]), (150, t20[2] * 0.75), color=C[1])
-ax[0].set(xscale="log", yscale="log", xlabel="n or m", ylabel="time of the kernel (ms)", ylim=(0.1, 6))
+ax[0].annotate("longer threads:\n2000 against m", (20000, t20[2]), (60, t20[2] * 0.75), color=C[1])
+ax[0].set(xscale="log", yscale="log", xlabel="n or m", ylabel="time of the kernel (ms)", ylim=(min(t1[2], by_n[0, 2]) / 2, 6))
 ax[1].plot(sizes, cpu, "s--", c=REF)
 ax[1].plot(sizes, gpu, "o-", c=C[0])
 ax[1].annotate("CPU, compiled", (200, cpu[5]), (25, cpu[5] * 4), color=REF)
@@ -275,8 +277,8 @@ R["g3_float_rel"], R["g3_fixed_err"] = f"{np.abs(flt - exact).max() / exact:.0e}
 fig, ax = plt.subplots(figsize=(6.4, 2.6))
 ax.plot(np.arange(runs), flt - exact, "o", ms=3, c=C[1])
 ax.plot(np.arange(runs), np.array(fixed) - exact, "-", c=C[0])
-ax.annotate("fixed point", (runs * 0.02, 0), (0, 6), textcoords="offset points", color=C[0])
-ax.annotate("float, one addition per thread", (runs * 0.02, np.median(flt - exact)), (0, 14), textcoords="offset points", color=C[1])
+ax.annotate("fixed point", (runs * 0.02, 0), (0, -16), textcoords="offset points", color=C[0])
+ax.annotate("float, one addition per thread", (runs * 0.02, np.max(flt - exact)), (0, 8), textcoords="offset points", color=C[1])
 ax.set(xlabel="run", ylabel="error of the sum (px²)")
 R.fig(fig, "fig-gpu-sum")
 

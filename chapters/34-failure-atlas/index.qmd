@@ -229,8 +229,8 @@ since the gyro integration was fixed). How many of the six segments will show a 
 :::
 
 ![Each fault's own feature against its injected magnitude, one line per training segment. The grey band is the range
-of the six clean runs, the dashed line the threshold. Intrinsics: focal error in percent (solid) or $k_1$ times 100
-(dashed). The bias step never leaves the band.](figures/atlas_answer.png){#fig-atlas-answer}
+of the six clean runs, the black dashed line the threshold. Intrinsics: focal error in percent (circles) or $k_1$ times 100
+(triangles). The bias step never leaves the band.](figures/atlas_answer.png){#fig-atlas-answer}
 
 @fig-atlas-answer gives the answer. Time offset, texture loss and the dropped stream are visible at the
 smallest magnitude on every segment, so their $m^*$ is the bottom of the ladder: {{< var ch34.m_time_offset >}} s,
@@ -293,8 +293,13 @@ are outputs.</p>`
 :::
 
 ::: {.content-visible when-format="pdf"}
+@fig-atlas-panels-pdf puts each fault next to the one output that is meant to show it. The moving object, the texture loss and the
+dropped stream break away from the grey run for a moment and come back. The time offset has no moment: it tilts the whole cloud. The
+$k_1$ error can hardly be told from the clean run. The bias does move here, but clean runs on other segments
+move as much, and a reader without the grey line could not tell. One true loop also lies above the bound, next to the false one.
+
 ![Each fault at its magnitude $m^*$ on the training segment that starts at keyframe 160 (blue), against the clean
-run of the same segment (dotted grey).](figures/atlas_panels.png){#fig-atlas-panels-pdf}
+run of the same segment (grey), or its true loops. The intrinsics fault is a $k_1$ error here.](figures/atlas_panels.png){#fig-atlas-panels-pdf}
 :::
 
 ### Time offset {#sec-atlas-timeoffset}

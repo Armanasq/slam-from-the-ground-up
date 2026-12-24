@@ -234,8 +234,8 @@ ORB-SLAM and ORB-SLAM-VI, as scored against raw ground truth [@campos2021orbslam
 larger than the whole spread of the four stereo-inertial systems on V2_01 in that table, 30 to 70 mm.
 
 ![RMS ATE of the median stereo-inertial run of each sequence against the offset added to its timestamps before
-pairing. The minimum is near zero on all three; the steps are 5 ms, the ground truth's sample
-spacing.](figures/clock-scan.png){#fig-clock}
+pairing. A marker shows each minimum, and the grey band is the 10 ms either side of zero that the check allows. The steps
+are 5 ms, the ground truth's sample spacing.](figures/clock-scan.png){#fig-clock}
 
 ### The alignment the file allows {#sec-yaw-trap}
 
@@ -397,8 +397,9 @@ fails, the range or the factor, and whether the second smallest and second large
 paper's 24 mm.
 :::
 
-![RMS ATE of every run after SE(3) alignment, against the value in Table II (dashed). The solid tick is our median.
-Stereo-inertial has 10 runs per sequence, the other two modes 5.](figures/per-run-ate.png){#fig-per-run}
+![RMS ATE of every run after SE(3) alignment, against the value in Table II (dashed). The orange
+line is our median and the grey box a factor of 1.5 either side of Table II. The crosses at the top are runs without a
+score, and the axis is logarithmic. Stereo-inertial has 10 runs per sequence, the other two modes 5.](figures/per-run-ate.png){#fig-per-run}
 
 | Mode | Sequence | Table II (mm) | our median (mm) | our range (mm) | ratio | paper inside range | within 1.5× | verdict |
 |---|---|---:|---:|---:|---:|:-:|:-:|---|
@@ -434,7 +435,7 @@ Part of the excess comes from the start: with the first 15 s of each run left
 out of the score, the V2_01 median is {{< var ch35.si_v201_mature_median_mm >}} mm.
 
 ![The median stereo-inertial V2_02 run (run {{< var ch35.ex_run >}}, the file `exercise.py` reads) after SE(3)
-alignment. Left: seen from above, over the ground truth. Right: its position error over time; the largest errors
+alignment. Left: seen from above, coloured by its position error. Right: the same error over time; the largest errors
 come in the first 30 s.](figures/overlay.png){#fig-overlay}
 
 V2_03 does not reproduce: our median is {{< var ch35.si_v203_ratio >}} times the paper's 24 mm, just past the
