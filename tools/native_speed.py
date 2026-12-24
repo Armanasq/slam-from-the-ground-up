@@ -11,7 +11,7 @@ import time
 
 import numpy as np
 
-from slamkit import _native, ba, datasets, features, vio
+from slamkit import _native, ba, datasets, features, lio, vio
 
 
 def race(f, n=7):
@@ -229,7 +229,75 @@ def run_msckf():
     return row("msckf", f"job: run_msckf, {len(tr)} keyframes", 1.5, a, b, np.abs(x - y).max() <= 1e-6) and ok
 
 
-RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf}
+def run_lidar(first=0, n=60, every=6):
+    """Odometry over n scans of KITTI 00. The map updates and registrations of every sixth scan are taken from the run
+    and repeated alone; both of these rows contain the search structure over the map (grid or k-d tree)."""
+    from scipy.spatial import cKDTree
+    from slamkit import eval as ev
+    scans = [datasets.kitti_velodyne(i, "00")[:, :3].astype(float) for i in range(first, first + n)]
+    adds, regs, queries = [], [], []
+
+    class Map(lio.LocalMap):
+        def add(self, Pw, origin):
+            adds.append((self.P, Pw, origin))
+            super().add(Pw, origin)
+
+    step = lio.scan_to_map
+    try:
+        lio.scan_to_map = lambda src, lmap, *a: regs.append((src, lmap.P, *a)) or step(src, lmap, *a)
+        od = lio.Odometry(lmap=Map())
+        for P in scans:
+            od.step(P)
+    finally:
+        lio.scan_to_map = step
+    adds, regs = adds[every::every], regs[every - 1::every]
+
+    def on_map(P, f):
+        m = lio.LocalMap()
+        m.P, m._index = P, {}
+        return f(m)
+
+    # Known answer that is not ours: SciPy's neighbours, at the first and the last pose of each registration
+    different = ties = 0
+    for src, P, T0, md in regs:
+        T = on_map(P, lambda m: lio.scan_to_map(src, m, T0, md))[0]
+        tree = cKDTree(P)
+        grid = on_map(P, lambda m: m._grid())
+        for X in (T0, T):
+            Q = src @ X[:3, :3].T + X[:3, 3]
+            (d, j), (d2, j2) = grid.query(Q, 5, md), tree.query(Q, 5, distance_upper_bound=md)
+            queries.append(len(Q))
+            different += int((d != d2).any(1).sum())
+            ties += int(((j != j2).any(1) & (d == d2).all(1)).sum())
+    print(f"lidar     5 nearest neighbours against SciPy: {sum(queries)} queries, {different} with other distances, "
+          f"{ties} with other points at equal distances", flush=True)
+
+    def update():
+        return [on_map(P, lambda m: (m.add(Pw, o), m._grid() or m.tree) and m.P) for P, Pw, o in adds]
+
+    def register():
+        return [on_map(P, lambda m: lio.scan_to_map(src, m, T0, md)) for src, P, T0, md in regs]
+
+    def job():
+        od = lio.Odometry()
+        for P in scans:
+            od.step(P)
+        return np.array(od.poses)
+    a, b, x, y = race(update)
+    ok = row("lidar", f"map update and index, {len(adds)} scans", 5, a, b, all(map(np.array_equal, x, y)))
+    a, b, x, y = race(register, 5)
+    same = all(np.abs(T - U).max() < 1e-12 * np.abs(U).max() and i["iterations"] == k["iterations"]
+               and np.abs(i["H"] - k["H"]).max() < 1e-12 * np.abs(k["H"]).max() for (T, i), (U, k) in zip(x, y))
+    ok &= row("lidar", f"index and registration, {len(regs)} scans", 5, a, b, same)
+    a, b, x, y = race(job, 3)
+    ref = datasets.kitti_poses("00")[first:first + n] @ datasets.kitti_calib("00")["T_cam0_velo"]
+    e, e_np = (ev.ate(ref, ev.align(ref, z, "se3")[0])[1] for z in (x, y))
+    print(f"lidar     ATE {e:.4f} m, NumPy {e_np:.4f} m, "
+          f"largest change of a pose {np.abs(x - y).max():.1e} (at most 1e-6)", flush=True)
+    return row("lidar", f"job: odometry, {n} scans", 1.5, a, b, np.abs(x - y).max() <= 1e-6) and ok and not different
+
+
+RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)

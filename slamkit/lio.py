@@ -10,7 +10,7 @@ from ._lazy import njit                # numba.njit(cache=True), applied at firs
 from scipy.spatial import cKDTree
 from .lie import exp_so3, jr_so3, log_so3
 from .pose import hat, transform
-from . import registration as rg
+from . import _native, registration as rg
 
 
 # eq-planar: a neighbourhood is used only if it is a plane: thinner than PLANAR_GATE times its width
@@ -68,18 +68,44 @@ def keep_first_per_voxel(P, size, n=1, keys=None):
 
 class LocalMap:
     """Registered points in the world frame: at most `per_voxel` per voxel of edge `voxel`, the oldest kept, and only
-    within `max_range` of the last sensor position. A k-d tree is rebuilt after every update."""
+    within `max_range` of the last sensor position. `tree` is a k-d tree over P, built when it is first asked for
+    after an update (None before the first one). The compiled registration uses a voxel grid instead."""
 
     def __init__(self, voxel=0.5, per_voxel=2, max_range=100.0, newest=False):
         self.voxel, self.per_voxel, self.max_range, self.newest = voxel, per_voxel, max_range, newest
         self.P = np.zeros((0, 3))
-        self.tree = None
+        self._index = None                 # what has been built over the present P: "tree", "grid"
+
+    @property
+    def tree(self):
+        if self._index is not None and "tree" not in self._index:
+            self._index["tree"] = cKDTree(self.P, balanced_tree=False, compact_nodes=False)
+        return self._index and self._index["tree"]
+
+    def _grid(self):
+        """The compiled twin of `tree`, or None: switched off, not built, or a map that it does not take."""
+        kernel = _native.load("lidar")
+        if kernel is None or self._index is None:
+            return None
+        if "grid" not in self._index:
+            made = kernel.update(self.P, np.zeros((0, 3)), self.voxel, np.inf, np.zeros(3), np.inf)
+            self._index["grid"] = made and made[1]
+        return self._index["grid"]
+
+    def __getstate__(self):                # copies and pickles build their own index
+        return {**self.__dict__, "_index": None if self._index is None else {}}
 
     def add(self, Pw, origin):
+        kernel = _native.load("lidar")
+        made = kernel and kernel.update(*((Pw, self.P) if self.newest else (self.P, Pw)), self.voxel, self.per_voxel,
+                                        origin, self.max_range)
+        if made:
+            self.P, self._index = made[0], {"grid": made[1]}
+            return
         P = np.vstack([Pw, self.P] if self.newest else [self.P, Pw])
         P = P[keep_first_per_voxel(P, self.voxel, self.per_voxel)]
         self.P = P[np.einsum("ij,ij->i", P - origin, P - origin) < self.max_range ** 2]
-        self.tree = cKDTree(self.P, balanced_tree=False, compact_nodes=False)
+        self._index = {}
 
 
 def plane_fit(Q):
@@ -202,13 +228,20 @@ def scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=1e-4, kernel=
     the plane through its k nearest map points, kept if all k lie within max_dist, and weighted by eq-gm with scale
     max_dist / 3. Returns T_WS and a dict (iterations, inliers, Hessian)."""
     T, H, n, it = T0.copy(), None, 0, 0
+    c, grid = kernel or max_dist / 3, lmap._grid()
     for it in range(1, max_iter + 1):
         P = transform(T, src)
-        d, j = lmap.tree.query(P, k, distance_upper_bound=max_dist)
-        ok = np.isfinite(d[:, -1])
-        if ok.sum() < 6:
-            break
-        H, g, n = _p2pl_normal_equations(P[ok], lmap.P[j[ok]], kernel or max_dist / 3, T[:3, 3])
+        if grid:
+            matched, *eqs = grid.normal_equations(P, k, max_dist, c, T[:3, 3], PLANAR_GATE, LINE_GATE)
+            if matched < 6:
+                break
+            H, g, n = eqs
+        else:
+            d, j = lmap.tree.query(P, k, distance_upper_bound=max_dist)
+            ok = np.isfinite(d[:, -1])
+            if ok.sum() < 6:
+                break
+            H, g, n = _p2pl_normal_equations(P[ok], lmap.P[j[ok]], c, T[:3, 3])
         if n < 6:
             break
         xi = -np.linalg.solve(H, g)                                   # eq-p2pl-w
@@ -355,7 +388,7 @@ def p2pl_rows(Pw, Ps, R, lmap, max_dist, k=5):
     """Point-to-plane residuals of scan points Ps (sensor frame; Pw = R Ps + p in the world) against the local map,
     and their Jacobian with respect to the error state (dtheta on the right, dp): d r / d dtheta = -n^T R [p_s]x,
     d r / d dp = n^T. Returns z, H (m, 15) and the Geman-McClure weights."""
-    d, j = lmap.tree.query(Pw, k, distance_upper_bound=max_dist)
+    d, j = (lmap._grid() or lmap.tree).query(Pw, k, distance_upper_bound=max_dist)
     ok = np.nonzero(np.isfinite(d[:, -1]))[0]
     N, C, planar = plane_fit(lmap.P[j[ok]])
     ok, N, C = ok[planar], N[planar], C[planar]
