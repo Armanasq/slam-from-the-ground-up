@@ -70,9 +70,11 @@ def essential_edges(W, parent, active, theta):
 
 def pose_graph(X0, edges, fixed, iters=20):
     """Pose-graph optimisation of eq-sys-graph on SE(3) with identity information (ORB-SLAM's choice), from X0, edges
-    (i, j, Z), the poses in `fixed` held. Returns the solved poses (n, 4, 4) and the LM history."""
+    (i, j, Z), the poses in `fixed` held. Returns the solved poses (n, 4, 4) and the LM history. The damping starts at
+    1e-9: a long chain bends as a whole with a stiffness far below 1e-3 of the diagonal, opt.solve's usual start, and
+    the damping falls only threefold per step, so 20 iterations ended before the far side of a long loop had moved."""
     pg = graph.PoseGraph(lie.SE3, len(X0), [(i, j, Z, np.eye(6)) for i, j, Z in edges], fixed=fixed)
-    return opt.solve(pg, X0, max_iter=iters)
+    return opt.solve(pg, X0, max_iter=iters, tau=1e-9)
 
 
 def correct_loop(Twc, Twc_meas, edges, loops, loop_kf, neighbours, T_k_new, k, iters=20):
@@ -472,7 +474,7 @@ class KeyframeSLAM:
         edges = essential_edges(W, self.parent, act, cfg.theta)
         X, h = correct_loop(Twc, Twc, edges, self.loops, l, nb, T_k_new, k, cfg.eg_iters)
         ev = dict(k=k, l=l, frame=self.kf_frame[k], frame_l=self.kf_frame[l], inliers=n_inl, n_edges=len(edges),
-                  n_nodes=int(act.sum()), sec=time.time() - t0, iters=len(h["cost"]) - 1,
+                  n_nodes=int(act.sum()), sec=time.time() - t0, iters=len(h["cost"]) - 1, converged=h["converged"],
                   jump=float(np.linalg.norm(T_k_new[:3, 3] - Twc[k][:3, 3])),
                   before=Twc[:, :3, 3].copy(), after=X[:, :3, 3].copy(), active=act.copy(), sweep={}, Z=Z,
                   inputs=dict(Twc=Twc, edges=edges, loops=list(self.loops), nb=nb, T_k_new=T_k_new))
@@ -494,7 +496,8 @@ class KeyframeSLAM:
         self.closures = getattr(self, "closures", []) + [ev]
         if self.log:
             self.log(f"loop closed: keyframe {k} (frame {self.kf_frame[k]}) to {l} (frame {self.kf_frame[l]}), "
-                     f"{n_inl} inliers, jump {ev['jump']:.2f} m, {len(edges)} edges, {ev['sec']:.1f} s")
+                     f"{n_inl} inliers, jump {ev['jump']:.2f} m, {len(edges)} edges, {ev['sec']:.1f} s"
+                     + ("" if ev["converged"] else f", NOT CONVERGED after {ev['iters']} iterations"))
 
     # -------------------------------------------- output
     def trajectory(self):

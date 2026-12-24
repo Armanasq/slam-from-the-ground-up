@@ -123,6 +123,8 @@ static void imu_factor(const double *xi, const double *xj, const double *m, doub
 }
 
 // ---------------------------------------------------------------- the window
+constexpr double BEHIND = 1e3;       // whitened error charged for a point behind the camera; the same in slamkit/vio.py
+
 struct Window {
     idx n, m, o, f;
     const double *x, *l, *z, *pim, *walk;
@@ -165,7 +167,7 @@ struct Window {
 
     double cost() const {
         double c = 0, y[3], Xc[3], r[3], rw[9], rb[6];
-        for (idx i = 0; i < o; ++i) c += rho(residual(i, y, Xc, r) ? norm3(r) : 1e3);    // a step behind a point is refused
+        for (idx i = 0; i < o; ++i) c += rho(residual(i, y, Xc, r) ? norm3(r) : BEHIND);    // a step behind a point is refused
         for (idx i = 0; i < f; ++i) c += imu(i, rw, rb, nullptr);
         return c;
     }
@@ -184,7 +186,7 @@ struct Window {
             double y[3], Xc[3], r[3], Jc[18], Jl[9];
             const idx k = kf[i], j = lm[i];
             seen[n * j + k] = 1;
-            if (!residual(i, y, Xc, r)) continue;                                       // it adds nothing
+            if (!residual(i, y, Xc, r)) { c += rho(BEHIND); continue; }                 // pulls on nothing, costs what cost() charges
             const double e = norm3(r), w = e <= huber ? 1.0 : huber / std::max(e, 1e-12);
             c += rho(e);
             const double iz = 1 / Xc[2], D[9] = {fx * iz, 0, -fx * Xc[0] * iz * iz, 0, fy * iz, -fy * Xc[1] * iz * iz,

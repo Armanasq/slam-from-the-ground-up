@@ -401,3 +401,24 @@ def test_one_landmark_that_overshoots_does_not_stop_the_window(monkeypatch, nati
             w.optimize()
         return w._cost()
     assert abs(solved(True) - solved(False)) < 1e-3
+
+
+@pytest.mark.parametrize("native", ["1", "0"])
+def test_a_landmark_too_close_to_see_does_not_freeze_the_window(monkeypatch, native):
+    """An observation nearer than 0.1 m costs the same constant before and after a step. While only the trial cost held
+    it, every step looked 1499 worse than the start and was refused."""
+    monkeypatch.setenv("SLAMKIT_NATIVE", native)
+    sim = vio.simulate(1.0, seed=3)
+    w = vio.Window(sim.cam, huber=3.0, iters=30)
+    for i, (k, ids, z) in enumerate(sim.frames[:5]):
+        pim = None if i == 0 else vio.imu_between(sim.t, sim.gyro, sim.acc, sim.t[sim.frames[i - 1][0]], sim.t[k], w.X[-1].bg, w.X[-1].ba, vio.Noise())
+        w.add(sim.t[k], ids, z, pim, vio.sim_state(sim, 0) if i == 0 else None)
+        if i == 0:
+            w.set_prior([1e-3] * 6 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3)
+    kk = next(k for k in w.obs[-1][0] if k in w.L)
+    w.L[kk] = w.X[-1].p + 0.01 * (w.L[kk] - w.X[-1].p)                    # a few centimetres in front of the newest camera
+    assert abs(w._reduced()[2] - w._cost()) < 1e-6 * w._cost()
+    good = w.X[-1].p.copy()
+    w.X[-1] = w.X[-1]._replace(p=good + 0.05)
+    w.optimize()
+    assert np.linalg.norm(w.X[-1].p - good) < 0.01

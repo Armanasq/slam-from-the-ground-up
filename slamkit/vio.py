@@ -48,6 +48,9 @@ class Noise(NamedTuple):
     ba: float = 3.0e-3
 
 
+BEHIND = 1e3        # whitened error charged for a point less than 0.1 m in front of the camera; the same in window.cpp
+
+
 class State(NamedTuple):
     R: np.ndarray
     p: np.ndarray
@@ -537,8 +540,8 @@ class Window:
             r = (zh - z[m]) / self.cam.sigma
             mono = ~np.isfinite(z[m, 2])
             r[mono, 2] = 0
-            behind = Xc[:, 2] < 0.1                                   # a point behind the camera adds nothing
-            r[behind] = 0
+            behind = Xc[:, 2] < 0.1                                   # a point behind the camera pulls on nothing,
+            r[behind] = BEHIND, 0, 0                                  # but costs what _cost charges for it
             J1 = np.concatenate([Jz @ dphi, np.broadcast_to(Jz @ dp, (len(y), 3, 3))], 2) / self.cam.sigma
             J2 = Jz @ (RCB @ x.R.T) / self.cam.sigma
             J1[mono, 2] = 0; J2[mono, 2] = 0
@@ -634,7 +637,7 @@ class Window:
             r = (zh - z[m]) / self.cam.sigma
             r[~np.isfinite(z[m, 2]), 2] = 0
             e = np.linalg.norm(r, axis=1)
-            e[Xc[:, 2] < 0.1] = 1e3                                # a step that puts a point behind is refused
+            e[Xc[:, 2] < 0.1] = BEHIND                             # a step that puts a point behind is refused
             c += np.where(e <= self.k, 0.5 * e**2, self.k * e - 0.5 * self.k**2).sum()
         if self.imu:
             for i in range(len(self.X) - 1):

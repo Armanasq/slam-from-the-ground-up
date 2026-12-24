@@ -194,11 +194,17 @@ def hessian(prob, x, kernel=L2):
 
 def marginal_cov(H, blocks, dim, joint=False):
     """Diagonal blocks of H^-1 for the variables in blocks (indices into the free variables, each of size dim), by
-    solving H X = E for their columns only; with joint=True the whole (len(blocks) dim)^2 joint block. # eq-cov-hinv"""
+    solving H X = E for their columns only; with joint=True the whole (len(blocks) dim)^2 joint block. # eq-cov-hinv
+    A block is counted among the free variables: with pose 0 held, pose 10 is block 9 (PoseGraph.col maps one to the
+    other). Raises ValueError when H is singular to rounding, as when nothing holds the graph: H_kk (H^-1)_kk is at
+    least 1, and beyond 1e12 no digit of the variance can be trusted."""
     cols = np.concatenate([np.arange(b * dim, (b + 1) * dim) for b in blocks])
     E = np.zeros((H.shape[0], len(cols)))
     E[cols, np.arange(len(cols))] = 1.0
     X = _solve(H, E)
+    grow = H.diagonal()[cols] * X[cols, np.arange(len(cols))]
+    if not ((grow > 0.5) & (grow < 1e12)).all():
+        raise ValueError("H is singular to rounding, so there is no covariance: does a prior or a fixed variable hold the graph?")
     if joint:
         return X[cols]
     return [X[b * dim:(b + 1) * dim, k * dim:(k + 1) * dim] for k, b in enumerate(blocks)]

@@ -51,7 +51,8 @@ class Hooked(vio.Window):
         if not self.fej or a is None:
             return a
         b = self._at_first(super()._visual, kfs, keys)
-        return a[0], b[1], b[2], a[3], a[4]
+        seen = a[1].any((1, 2))[:, None, None]                    # a point behind the camera now has no Jacobian
+        return a[0], b[1] * seen, b[2] * seen, a[3], a[4]
 
     def _imu_terms(self, i):
         r, J = super()._imu_terms(i)

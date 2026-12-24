@@ -226,3 +226,20 @@ def test_reprojection_against_gtsam(kind, where):
         worst["J"] = max(worst["J"], *(rel(j[m], w) for j, w in zip(J, want)))
     print(kind, where, {k: f"{e:.1e}" for k, e in worst.items()})
     assert max(worst.values()) <= 1e-9
+
+
+def test_check_factor_does_not_pass_a_jacobian_that_is_nan():
+    """A distance has no derivative at the point itself: 0 / 0. max(0.0, nan) is 0.0, a perfect score."""
+    class Distance:
+        keys = [("x", np.array([0]))]
+
+        def gather(self, values):
+            return [values["x"][self.keys[0][1]]]
+
+        def error(self, x, jac=True):
+            n = np.linalg.norm(x, axis=1)
+            with np.errstate(invalid="ignore"):
+                return n[:, None], [(x / n[:, None])[:, None, :]] if jac else None
+    f, R2 = Distance(), 2                                        # a plain vector with two entries
+    assert fa.check_factor(f, {"x": np.array([[3.0, 4.0]])}, {"x": R2}) < 1e-6
+    assert fa.check_factor(f, {"x": np.zeros((1, 2))}, {"x": R2}) == np.inf

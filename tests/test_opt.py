@@ -3,6 +3,8 @@ Jacobian, GTSAM 4.2's own robust weights, numerical derivatives of each kernel, 
 problem, the minimiser (1, 1) of Rosenbrock's function, and a dense inverse for the marginal covariances."""
 import numpy as np
 import gtsam
+import pytest
+import scipy.sparse as sp
 from slamkit import lie, opt
 
 rng = np.random.default_rng(5)
@@ -119,3 +121,14 @@ def test_stacked_pose_graph_has_between_residual_bits():
             for k, M in ((i, Ji), (j, Jj)):
                 if k != 3:
                     assert np.array_equal(J[6 * b:6 * b + 6, 6 * g.col[k]:6 * g.col[k] + 6], L @ M)
+
+
+@pytest.mark.parametrize("sparse", [True, False])
+def test_marginal_cov_refuses_a_graph_nothing_holds(sparse):
+    """Two poses on a line, one measurement between them: no covariance exists. With pose 0 held the variance of the
+    other is that of the measurement, 0.25."""
+    H = np.array([[4.0, -4.0], [-4.0, 4.0]])
+    wrap = sp.csc_matrix if sparse else np.asarray
+    with pytest.raises(ValueError, match="hold"):
+        opt.marginal_cov(wrap(H + 1e-15 * np.eye(2)), [0, 1], 1)
+    assert np.allclose(opt.marginal_cov(wrap(H[1:, 1:]), [0], 1), 0.25)

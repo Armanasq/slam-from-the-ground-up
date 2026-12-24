@@ -549,7 +549,7 @@ if sweep_rows:
         def weighted(X0, edges, fixed, iters=20):
             L = np.diag(np.sqrt([1, 1, 1, w_rot, w_rot, w_rot]))          # tangent (rho, theta), translation first
             fac = [(i, j, Z, L * (np.sqrt(w_loop) if m >= len(edges) - nl else 1)) for m, (i, j, Z) in enumerate(edges)]
-            return opt.solve(graph.PoseGraph(lie.SE3, len(X0), fac, fixed=fixed), X0, max_iter=iters)
+            return opt.solve(graph.PoseGraph(lie.SE3, len(X0), fac, fixed=fixed), X0, max_iter=iters, tau=1e-9)
         system.pose_graph = weighted
         try:
             q = c["inputs"]

@@ -3,6 +3,7 @@ import os
 import sys
 from pathlib import Path
 
+import gtsam
 import numpy as np
 import pytest
 from slamkit import _native, lie, system
@@ -278,3 +279,30 @@ def test_newest_policy_is_the_code_before_a9a7953(tmp_path):
     Tk, Dk, kfk = run("newest")
     assert np.array_equal(kfk, kf) and np.array_equal(Dk, D) and np.abs(Tk - T)[:, :3, 3].max() <= 1e-6
     assert not np.array_equal(out["representative"][1], D[:len(out["representative"][1])])   # the run tells them apart
+
+
+def test_a_long_loop_is_closed_all_the_way():
+    """300 keyframes on a circle whose heading drifts, one loop edge: the correction must reach the far side of the
+    chain within the iteration cap. Reference: GTSAM on the same graph. With the damping starting at 1e-3, twenty
+    iterations ended before the solve had arrived."""
+    rng, n = np.random.default_rng(0), 300
+    step = lie.SE3.exp(np.r_[1, 0, 0, 0, 0, 2 * np.pi / n])
+    true, drift = [np.eye(4)], [np.eye(4)]
+    for _ in range(n - 1):
+        true.append(true[-1] @ step)
+        drift.append(drift[-1] @ step @ lie.SE3.exp(np.r_[rng.normal(0, 0.02, 3), 0, 0, np.radians(0.5) * (0.5 + rng.normal())]))
+    true, drift = np.array(true), np.array(drift)
+    edges = [(i, i + k) for k in (1, 2) for i in range(n - k)]
+    X, h = system.correct_loop(drift, drift, edges, [(0, n - 1, true[-1])], 0, list(range(n - 6, n - 1)), true[-1], n - 1)
+    assert h["converged"]
+    G, v = gtsam.NonlinearFactorGraph(), gtsam.Values()
+    for i, j, Z in [(i, j, system.inv_T(drift[i]) @ drift[j]) for i, j in edges] + [(0, n - 1, true[-1])]:
+        G.add(gtsam.BetweenFactorPose3(i, j, gtsam.Pose3(Z), gtsam.noiseModel.Unit.Create(6)))
+    G.add(gtsam.NonlinearEqualityPose3(0, gtsam.Pose3()))
+    for i, T in enumerate(drift):
+        v.insert(i, gtsam.Pose3(T))
+    prm = gtsam.LevenbergMarquardtParams()
+    prm.setMaxIterations(500)
+    prm.setRelativeErrorTol(1e-14)
+    ref = gtsam.LevenbergMarquardtOptimizer(G, v, prm).optimize()
+    assert max(np.linalg.norm(X[i, :3, 3] - ref.atPose3(i).translation()) for i in range(n)) < 1e-3
