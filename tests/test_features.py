@@ -99,3 +99,14 @@ def test_klt_recovers_a_fourier_shift():
     pts = np.c_[rng.uniform(50, 150, 40), rng.uniform(50, 110, 40)]
     p2, lam, _ = ft.klt(img1, img2, pts, levels=2)
     assert np.abs(p2 - pts - shift).max() < 0.02
+
+
+def test_knn_is_the_start_of_a_stable_sort():
+    rng = np.random.default_rng(0)
+    for shape in ((200, 300), (5, 3), (7, 1), (0, 4)):
+        for D in (rng.integers(0, 40, shape).astype(np.int32), rng.integers(-3, 3, shape), rng.normal(size=shape)):
+            for k in (1, 2, 3):                                        # small integers, so that most distances repeat
+                idx, dist = ft.knn(D, k)
+                ref = np.argsort(D, axis=1, kind="stable")[:, :k]
+                assert np.array_equal(idx, ref) and idx.dtype == ref.dtype
+                assert np.array_equal(dist, np.take_along_axis(D, ref, 1)) and dist.dtype == D.dtype

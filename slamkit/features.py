@@ -153,8 +153,15 @@ def hamming(d1, d2):
 
 
 def knn(D, k=2):
-    """The k nearest columns of every row of a distance matrix: indices (N, k) and distances (N, k)."""
-    idx = np.argsort(D, axis=1, kind="stable")[:, :k]
+    """The k nearest columns of every row of a distance matrix: indices (N, k) and distances (N, k). Of equal distances
+    the lower column comes first."""
+    D = np.asarray(D)
+    n = D.shape[1]
+    if D.dtype.kind in "iu" and D.dtype.itemsize <= 4 and k < n:       # Hamming: one integer holds (distance, column),
+        key = np.partition(D.astype(np.int64) * n + np.arange(n), k - 1, axis=1)[:, :k]    # so no full sort is needed
+        idx = np.sort(key, axis=1) % n
+    else:
+        idx = np.argsort(D, axis=1, kind="stable")[:, :k]
     return idx, np.take_along_axis(D, idx, 1)
 
 

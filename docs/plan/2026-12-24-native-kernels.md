@@ -35,8 +35,8 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 
 | File | Replaces | State |
 |---|---|---|
-| `features.cpp` | `features.hamming` | 432 to 7.6 ms on 2000 x 2000 ORB descriptors (57 times), equal bit for bit; matching two images 684 to 274 ms |
-| `ba.cpp` | `ba.normal_blocks` and the elimination in `ba.schur_solve` | on BAL 21-11315, normal equations 45.9 to 4.4 ms (10 times), Schur solve 107 to 11.2 ms (9.5 times), 10 iterations of `ba.solve` 1785 to 459 ms (3.9 times); on the held-out 49-7776 9.7, 8.4 and 4.1 times. At most 3.5e-13 from NumPy, relative to the diagonal; the final cost does not move by more than 1.1e-12. The Jacobians are still NumPy and now take about half of an iteration |
+| `features.cpp` | `features.hamming` | 487 to 5.0 ms on 2000 x 2000 ORB descriptors (97 times), equal bit for bit. The nearest two are now found by a partial sort in NumPy, 179 to 15 ms with the same result; matching two images 759 to 47 ms, of which the kernel and the partial sort each remove a large part |
+| `ba.cpp` | `ba.normal_blocks` and the elimination in `ba.schur_solve` | on BAL 21-11315, normal equations 45.9 to 4.4 ms (10 times), Schur solve 107 to 11.2 ms (9.5 times), 10 iterations of `ba.solve` 1785 to 459 ms (3.9 times); on the held-out 49-7776 9.7, 8.4 and 4.1 times. At most 3.5e-13 from NumPy, relative to the diagonal; the final cost does not move by more than 1.1e-12. The Jacobians followed: 10 times for BAL, 21 for stereo, and 10 iterations now take 245 ms against 1856 in NumPy (7.6 times). Their residuals alone, without Jacobians, are only 4.7 to 5.4 times faster, at the bar; they are a mode of the same function |
 | `window.cpp` | linearisation, landmark elimination and cost in `vio.Window` | on V2_01, linearisation 11.7 times, cost 30 times, `run_window` about 5 times over 600 keyframes; the error is 0.0427 m either way and positions move by at most 2.1e-9 m. On the held-out V1_03 it FAILS rule 2, see below |
 | `msckf.cpp` | triangulation, feature rows and propagation in `vio.Filter` | on V2_01, 1169 triangulations 1941 to 11 ms (176 times), feature rows 23 times, propagation 7 times, the filter 4.4 times; on the held-out V1_03 the filter 5.5 times with the same error, 0.050 m |
 | `preint.cpp` | the loop of `preint.preintegrate` for one interval with noise | on V2_01 about 200 times (80 with a bias walk), and `run_window` 9.3 to 4.6 ms per keyframe with the window kernel on; on the held-out V1_03 207 times. At most 1.6e-15 from NumPy. At rest its covariance equals one summed by hand to 7e-16 |
@@ -67,3 +67,15 @@ The owner asked on 2026-12-24 for C, C++, Rust, Go or any other stack that makes
 - Vectorised NumPy comes first. A kernel that beats a slow NumPy loop but not a good NumPy version is not needed
 
 Reading files is not a target: the slowest reader, a g2o graph of 2500 poses, takes 0.57 s once per run.
+
+### Result
+
+| | Jacobians, BAL 21-11315 | BAL 16-22106 | Hamming |
+|---|---|---|---|
+| C | 0.99 to 1.07 | 1.02 to 1.03 | 0.99 to 1.01 |
+| Rust | 0.94 to 0.99 | 0.95 to 1.01 | 1.00 |
+| Go (gccgo) | 1.39 to 1.46 | 1.30 to 1.40 | 1.02 to 1.05 |
+
+Time divided by the time of the best C++ version; below 1 is faster. No language reaches 1.2 times, so both kernels stay in C++. Against the plain C++ loop, which is what slamkit ships, Rust is 1.17 to 1.23 times faster, right at the bar; that is 0.1 ms of a 23 ms iteration. Sources and limits: `tools/language_trial/`.
+
+Threads FAIL the rule: the results are equal bit for bit, but four cores make `ba.solve` only 0.99 to 1.26 times faster on the two BAL problems. They reach 1.5 to 2.0 times where 80 cameras see every point. The code was removed.
