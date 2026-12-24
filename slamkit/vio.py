@@ -36,7 +36,12 @@ class Cam(NamedTuple):
     sigma: float = 1.0      # pixel noise (px)
 
 
-class Noise(NamedTuple):    # continuous densities, as in an EuRoC sensor.yaml
+class Noise(NamedTuple):
+    """Continuous densities, by default those of an EuRoC sensor.yaml: white noise of the gyroscope and accelerometer, then the
+    random walks of their biases. They were measured on a sensor at rest. In flight the accelerometer is noisier, and with
+    these numbers the filter is overconfident: on V2_01, a = 2.0e-2 took its velocity NEES from 186 to 2.2 (3 is right) and
+    the ATE from 174 to 46 mm (docs/msckf-diagnosis.md). Ten times is a round number, not a
+    recommendation: check the consistency on your own data."""
     g: float = 1.6968e-4
     a: float = 2.0e-3
     bg: float = 1.9393e-5
