@@ -102,3 +102,21 @@ def test_core_reaches_the_minimum_of_the_schur_and_full_solvers():
         for h, a in ((h1, s1), (h2, s2)):
             assert h["converged"] and abs(rep.cost[-1] / h["cost"][-1] - 1) < 1e-11
             assert np.abs(x["X"] - a.X).max() < 1e-6 and np.abs(x["T"] - a.T).max() < 1e-6
+
+
+@pytest.mark.parametrize("off", [0.0, 5.0, 100.0])
+def test_the_held_scale_does_not_depend_on_where_the_world_begins(off):
+    """A forward drive in 1 m steps, camera 0 `off` metres beside the origin. The first step is held, so it stays 1 m (to the noise in the
+    two coordinates that are free). Measured from the origin instead of from camera 0, the hold fell on a sideways coordinate and the
+    solver shrank the map to a hundredth, with the same cost and converged=True."""
+    rng = np.random.default_rng(0)
+    K, T = np.array([[700.0, 0, 600], [0, 700, 180], [0, 0, 1]]), np.tile(np.eye(4), (8, 1, 1))
+    T[:, 0, 3], T[:, 2, 3] = -off, -np.arange(8.0)
+    X = np.c_[rng.uniform(-8, 8, 200) + off, rng.uniform(-3, 3, 200), rng.uniform(12, 40, 200)]
+    ci, pj = np.repeat(np.arange(8), 200), np.tile(np.arange(200), 8)
+    z = (X[pj] + T[ci, :3, 3]) @ K.T
+    p = ba.BA(ci, pj, z[:, :2] / z[:, 2:] + rng.normal(0, 0.5, (1600, 2)), 0.5, K)
+    T0 = T.copy(); T0[2:, :3, 3] += rng.normal(0, 0.05, (6, 3))
+    s, h = ba.solve(p, ba.State(T0, X + rng.normal(0, 0.1, X.shape)), fixed=ba.gauge_fix(p, ba.State(T0, X)), max_iter=200)
+    C = -np.einsum("cji,cj->ci", s.T[:2, :3, :3], s.T[:2, :3, 3])
+    assert h["converged"] and abs(np.linalg.norm(C[1] - C[0]) - 1) < 0.05

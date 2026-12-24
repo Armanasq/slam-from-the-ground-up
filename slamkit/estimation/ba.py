@@ -487,11 +487,12 @@ def gauge_basis(prob, s, scale=True):
 
 def gauge_fix(prob, s, scale=True):
     """The smallest hold that removes the gauge (eq-ba-gauge): camera 0's pose (6 coordinates) and, with scale, the
-    one translation coordinate of camera 1 that the scale direction moves most. A (C, cdim) bool mask for solve."""
+    one translation coordinate of camera 1 that a change of scale moves most. A (C, cdim) bool mask for solve."""
     m = np.zeros((len(s.T), prob.cdim), bool)
     m[0, :6] = True
-    if scale:
-        m[1, np.argmax(np.abs(s.T[1, :3, :3].T @ s.T[1, :3, 3]))] = True       # rho of the scale direction, R^T t
+    if scale:                              # with camera 0 held the map scales about camera 0, wherever the world begins
+        c0, c1 = (-T[:3, :3].T @ T[:3, 3] for T in s.T[:2])
+        m[1, np.argmax(np.abs(c1 - c0))] = True
     return m
 
 

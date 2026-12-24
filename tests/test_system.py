@@ -252,6 +252,8 @@ def test_newest_policy_is_the_code_before_a9a7953(tmp_path):
     # case of correct_loop, also new in a9a7953, is not reached). The old code runs from git archive, PYTHONPATH
     import subprocess
     root = Path(__file__).resolve().parents[1]
+    if subprocess.run(["git", "-C", str(root), "cat-file", "-e", "a9a7953^:slamkit/system.py"], capture_output=True).returncode:
+        pytest.skip("the old commit is not here: a clone with --depth 1, or no repository")
     old = tmp_path / "old"
     old.mkdir()
     subprocess.run(f"git -C {root} archive a9a7953^ slamkit | tar -x -C {old}", shell=True, check=True)
