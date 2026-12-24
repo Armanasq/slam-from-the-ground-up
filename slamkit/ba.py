@@ -35,6 +35,9 @@ def pinhole_blocks(T, X, K, z, b=None, jac=True):
     it by R rho - R X^ theta (eq-pnp-jac) and a point perturbation by R dX, and both go through the projection
     Jacobian of eq-proj-jac. With b and z (N, 3) the third row is the right image's u, the left projection of
     X_c - (b, 0, 0); where z[:, 2] is NaN that row is zero. jac=False returns the residuals only."""
+    kernels = _native.load("ba")
+    if kernels is not None:
+        return kernels.pinhole_blocks(T, X, K, z, b, jac)
     R = T[:, :3, :3]
     Xc = np.einsum("nij,nj->ni", R, X) + T[:, :3, 3]
     if not jac:
@@ -57,6 +60,9 @@ def pinhole_blocks(T, X, K, z, b=None, jac=True):
 def bal_blocks(T, X, c, z, jac=True):
     """BAL's camera (Agarwal et al., project page): P = R X + t, p = -P_xy / P_z, prediction f (1 + k1 |p|^2 +
     k2 |p|^4) p. Residuals (N, 2), d r / d(rho, theta, f, k1, k2) (N, 2, 9), d r / d X (N, 2, 3)."""
+    kernels = _native.load("ba")
+    if kernels is not None:
+        return kernels.bal_blocks(T, X, c, np.broadcast_to(z, (len(X), 2)), jac)       # NumPy takes z = 0 too
     R = T[:, :3, :3]
     P = np.einsum("nij,nj->ni", R, X) + T[:, :3, 3]
     iz = 1.0 / P[:, 2]

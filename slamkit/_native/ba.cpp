@@ -1,16 +1,20 @@
-// The inner loops of bundle adjustment: the normal equations of slamkit.ba.normal_blocks, and the elimination of the
-// points with its back-substitution, which slamkit.ba.reduced_camera_matrix and schur_solve do with sparse matrices.
+// The inner loops of bundle adjustment: the residuals and Jacobians of slamkit.ba.bal_blocks and pinhole_blocks, the
+// normal equations of normal_blocks, and the elimination of the points with its back-substitution, which
+// reduced_camera_matrix and schur_solve do with sparse matrices.
 //
 // Notation of slamkit.ba: observation k is of point pj[k] by camera ci[k]; H = J^T J has blocks U (C, c, c) per camera,
 // V (P, 3, 3) per point and W (m, c, 3) per observation; g = J^T r is gc (C, c) and gp (P, 3).
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <vector>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
 namespace py = pybind11;
 using Size = py::ssize_t;
 using Doubles = py::array_t<double, py::array::c_style | py::array::forcecast>;
@@ -40,6 +44,97 @@ template <class F> static void with_camera_size(Size c, F f) {
     if (c == 6) f(std::integral_constant<Size, 6>());
     else if (c == 9) f(std::integral_constant<Size, 9>());
     else f(c);
+}
+
+// The camera point R x + t. The order of the sum is the one of NumPy's einsum, so that residuals agree to the last bit.
+static inline void to_camera(const double *T, const double *x, double *p) {
+    for (int i = 0; i < 3; ++i) p[i] = T[4 * i] * x[0] + T[4 * i + 2] * x[2] + T[4 * i + 1] * x[1] + T[4 * i + 3];
+}
+
+// One row of the Jacobians from a, the derivative of that residual by the camera point (eq-pnp-jac): b = a R for the
+// point and for rho, and -b x^ = x cross b for theta.
+static inline void chain(const double *a, const double *T, const double *x, double *Jc, double *Jp) {
+    double b[3];
+    for (int j = 0; j < 3; ++j) b[j] = a[0] * T[j] + a[1] * T[4 + j] + a[2] * T[8 + j];
+    for (int j = 0; j < 3; ++j) Jc[j] = Jp[j] = b[j];
+    Jc[3] = b[2] * x[1] - b[1] * x[2];
+    Jc[4] = b[0] * x[2] - b[2] * x[0];
+    Jc[5] = b[1] * x[0] - b[0] * x[1];
+}
+
+// The twin of slamkit.ba.bal_blocks: r (m, 2), Jc (m, 2, 9), Jp (m, 2, 3), or r alone without jac.
+static py::object bal_blocks(const Doubles &T, const Doubles &X, const Doubles &c, const Doubles &z, bool jac) {
+    const Size m = X.ndim() == 2 ? X.shape(0) : 0;
+    need(T, {m, 4, 4}, "T"); need(X, {m, 3}, "X"); need(c, {m, 3}, "c"); need(z, {m, 2}, "z");
+    const Size n = jac ? m : 0;
+    py::array_t<double> r({m, Size(2)}), Jc({n, Size(2), Size(9)}), Jp({n, Size(2), Size(3)});
+    const double *T_ = T.data(), *X_ = X.data(), *c_ = c.data(), *z_ = z.data();
+    double *r_ = r.mutable_data(), *Jc_ = Jc.mutable_data(), *Jp_ = Jp.mutable_data();
+    {
+        py::gil_scoped_release nogil;
+        for (Size k = 0; k < m; ++k) {
+            const double *t = T_ + 16 * k, *x = X_ + 3 * k, f = c_[3 * k], k1 = c_[3 * k + 1], k2 = c_[3 * k + 2];
+            double P[3];
+            to_camera(t, x, P);
+            const double iz = 1.0 / P[2], p[2] = {-P[0] * iz, -P[1] * iz}, r2 = p[0] * p[0] + p[1] * p[1];
+            const double rad = 1 + k1 * r2 + k2 * r2 * r2;
+            for (int i = 0; i < 2; ++i) r_[2 * k + i] = f * rad * p[i] - z_[2 * k + i];
+            if (!jac) continue;
+            const double g = 2 * (k1 + 2 * k2 * r2), off = f * (g * p[0] * p[1]);
+            const double D[2][2] = {{f * (rad + g * p[0] * p[0]), off}, {off, f * (rad + g * p[1] * p[1])}};
+            for (int i = 0; i < 2; ++i) {                                  // D = d prediction / d p, p = -P_xy / P_z
+                const double a[3] = {-D[i][0] * iz, -D[i][1] * iz, -(D[i][0] * p[0] + D[i][1] * p[1]) * iz};
+                double *J = Jc_ + 18 * k + 9 * i;
+                chain(a, t, x, J, Jp_ + 6 * k + 3 * i);
+                J[6] = rad * p[i]; J[7] = f * r2 * p[i]; J[8] = f * r2 * r2 * p[i];
+            }
+        }
+    }
+    if (!jac) return r;
+    return py::make_tuple(r, Jc, Jp);
+}
+
+// The twin of slamkit.ba.pinhole_blocks: r (m, d), Jc (m, d, 6), Jp (m, d, 3), or r alone without jac. d = 2, or 3 with
+// the baseline b, where the third row is the right image's u and is zero for a monocular observation (z[2] NaN).
+static py::object pinhole_blocks(const Doubles &T, const Doubles &X, const Doubles &K, const Doubles &z,
+                                 std::optional<double> b, bool jac) {
+    const Size m = X.ndim() == 2 ? X.shape(0) : 0, d = b ? 3 : 2, w = z.ndim() == 2 ? z.shape(1) : 0;
+    need(T, {m, 4, 4}, "T"); need(X, {m, 3}, "X"); need(K, {3, 3}, "K"); need(z, {m, w}, "z");
+    if (w < d) throw py::value_error("slamkit._native.ba: wrong shape of z");
+    const Size n = jac ? m : 0;
+    py::array_t<double> r({m, d}), Jc({n, d, Size(6)}), Jp({n, d, Size(3)});
+    const double *T_ = T.data(), *X_ = X.data(), *z_ = z.data();
+    double *r_ = r.mutable_data(), *Jc_ = Jc.mutable_data(), *Jp_ = Jp.mutable_data();
+    const double fx = K.data()[0], skew = K.data()[1], cx = K.data()[2], fy = K.data()[4], cy = K.data()[5];
+    const double base = b.value_or(0.0);
+    {
+        py::gil_scoped_release nogil;
+        for (Size k = 0; k < m; ++k) {
+            const double *t = T_ + 16 * k, *x = X_ + 3 * k, *uv = z_ + w * k;
+            double P[3], *e = r_ + d * k;
+            to_camera(t, x, P);
+            const double y = P[1] / P[2];
+            const auto u = [&](double Px) { return fx * (Px / P[2]) + skew * y + cx; };
+            // d u / d (camera point), at camera x = Px: the left pixel, and with Px - b the right one
+            const auto du = [&](double Px, double *a) {
+                a[0] = fx / P[2]; a[1] = skew / P[2]; a[2] = -(fx * (Px / P[2]) + skew * y) / P[2];
+            };
+            e[0] = u(P[0]) - uv[0];
+            e[1] = fy * y + cy - uv[1];
+            // As in NumPy: a residual without Jacobians is zero wherever the difference is NaN, with them where z is
+            if (b) {
+                e[2] = u(P[0] - base) - uv[2];
+                if (std::isnan(jac ? uv[2] : e[2])) e[2] = 0.0;
+            }
+            if (!jac) continue;
+            double a[3][3] = {{}, {0.0, fy / P[2], -(fy * y) / P[2]}, {}};
+            du(P[0], a[0]);
+            if (b && !std::isnan(uv[2])) du(P[0] - base, a[2]);
+            for (Size i = 0; i < d; ++i) chain(a[i], t, x, Jc_ + (d * k + i) * 6, Jp_ + (d * k + i) * 3);
+        }
+    }
+    if (!jac) return r;
+    return py::make_tuple(r, Jc, Jp);
 }
 
 // U, V, W, gc, gp from residuals r (m, d) and Jacobians Jc (m, d, c), Jp (m, d, 3), all scaled by sw (m,), the square
@@ -202,6 +297,9 @@ static py::array_t<double> back_substitute(const Doubles &Vi, const Doubles &W, 
 }
 
 PYBIND11_MODULE(ba, mod) {
+    mod.def("bal_blocks", &bal_blocks, py::arg("T"), py::arg("X"), py::arg("c"), py::arg("z"), py::arg("jac"));
+    mod.def("pinhole_blocks", &pinhole_blocks, py::arg("T"), py::arg("X"), py::arg("K"), py::arg("z"), py::arg("b"),
+            py::arg("jac"));
     mod.def("normal_blocks", &normal_blocks, py::arg("r"), py::arg("Jc"), py::arg("Jp"), py::arg("sw"), py::arg("ci"),
             py::arg("pj"), py::arg("C"), py::arg("P"));
     mod.def("schur", &schur, py::arg("U"), py::arg("Vi"), py::arg("W"), py::arg("ci"), py::arg("pj"), py::arg("gc"),

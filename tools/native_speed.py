@@ -88,6 +88,17 @@ def _apart(x, y, D):
     return np.linalg.norm(q * (x - y)) / np.linalg.norm(q * y)
 
 
+def _jacobians_apart(got, ref, X):
+    size = np.linalg.norm(ref[2], axis=2)[:, :, None]
+    turn = size * np.linalg.norm(X, axis=1)[:, None, None]
+    column = np.linalg.norm(ref[1][:, :, 6:], axis=1)[:, None]
+    d = [np.abs(a - b) for a, b in zip(got, ref)]
+    mono = size == 0                                                          # the zero row of a missing right pixel
+    parts = [d[0] / (1 + np.abs(ref[0])), d[2] / (size + mono), d[1][:, :, :3] / (size + mono),
+             d[1][:, :, 3:6] / (turn + mono), d[1][:, :, 6:] / column]
+    return max(float(x.max(initial=0.0)) for x in parts)
+
+
 def run_ba(name="problem-21-11315", n_small=300):
     from scipy.sparse.linalg import spsolve
     p, s = ba.read_bal(os.path.join(os.environ["SLAM_EXTRA"], f"bal/{name}-pre.txt.bz2"))
@@ -120,7 +131,21 @@ def run_ba(name="problem-21-11315", n_small=300):
     print(f"ba        {name}, all points: the step is {e:.1e} from the full sparse solve's (bar 1e-8)")
     ok &= e <= 1e-8
 
-    given = copy.copy(p)                                                     # the Jacobians are not part of the kernel
+    # Jacobians and residuals. Scale of an entry: the norm of its row of d r / d X, for a rotation times |X|, for an
+    # intrinsic the norm of its column (tests/test_native_ba.py)
+    a, b, x, y = race(lambda: ba.bal_blocks(s.T[p.ci], s.X[p.pj], s.c[p.ci], p.z))
+    e = _jacobians_apart(x, y, s.X[p.pj])
+    print(f"ba        largest difference in the Jacobians {e:.1e}; residuals "
+          f"{'equal bit for bit' if np.array_equal(x[0], y[0]) else 'differ in the last bits'}")
+    ok &= row("ba", f"Jacobians of {len(p.ci)} BAL observations", 5, a, b, e <= 1e-12)
+    a, b, x, y = race(lambda: ba.bal_blocks(s.T[p.ci], s.X[p.pj], s.c[p.ci], p.z, jac=False))
+    print(f"ba        residuals alone {1e3 * b:.2f} -> {1e3 * a:.2f} ms, {b / a:.1f} x")
+    st = ba.synthetic_scene(n_cams=80, n_pts=1000, stereo=True)
+    q, s1 = st["prob"], st["init"]
+    a, b, x, y = race(lambda: ba.pinhole_blocks(s1.T[q.ci], s1.X[q.pj], q.K, q.z, q.b))
+    ok &= row("ba", f"Jacobians of {len(q.ci)} stereo observations", 5, a, b, _jacobians_apart(x, y, s1.X[q.pj]) <= 1e-12)
+
+    given = copy.copy(p)                                                     # the sum alone, on the same Jacobians
     out = p.blocks(s)
     given.blocks = lambda s: out
     a, b, x, y = race(lambda: ba.normal_blocks(given, s))

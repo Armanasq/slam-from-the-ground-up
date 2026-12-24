@@ -1,5 +1,5 @@
-"""The kernels of slamkit/_native/ba.cpp against slamkit.ba's NumPy code, an exact solution in rational arithmetic, and
-a dense solve of the whole system.
+"""The kernels of slamkit/_native/ba.cpp against slamkit.ba's NumPy code, exact derivatives and an exact solution in
+rational arithmetic, and a dense solve of the whole system.
 
 Sums are compared to 1e-12 of a stated scale, because an entry can be small by cancellation: an entry (i, j) of J^T J or
 of the reduced matrix S to sqrt(H_ii H_jj) or sqrt(S_ii S_jj), the bound that holds for any positive definite matrix,
@@ -10,7 +10,7 @@ from fractions import Fraction
 import numpy as np
 import pytest
 
-from slamkit import _native, ba, opt
+from slamkit import _native, ba, lie, opt
 
 kernel = _native.load("ba")
 pytestmark = pytest.mark.skipif(kernel is None, reason="slamkit._native.ba is not built or is switched off")
@@ -54,6 +54,104 @@ def assert_same_step(a, b, U, V, tol=1e-10):
     q = np.sqrt(np.r_[np.einsum("nii->ni", U).ravel(), np.einsum("nii->ni", V).ravel()])
     a, b = q * np.concatenate(a), q * np.concatenate(b)
     assert a.shape == b.shape and np.linalg.norm(a - b) <= tol * np.linalg.norm(b)
+
+
+def cameras(kind, n=200, seed=0):
+    """Random arguments of bal_blocks or pinhole_blocks with the points 4 to 40 m from the cameras."""
+    rng = np.random.default_rng(seed)
+    T = lie.exp_se3(np.c_[rng.normal(0, 5, (n, 3)), rng.normal(0, 1, (n, 3))])
+    Pc = np.c_[rng.uniform(-3, 3, (n, 2)), rng.uniform(4, 40, n) * (-1 if kind == "bal" else 1)]
+    X = np.einsum("nji,nj->ni", T[:, :3, :3], Pc - T[:, :3, 3])
+    if kind == "bal":
+        return T, X, np.c_[rng.uniform(300, 3000, n), rng.normal(0, 0.1, (n, 2))], rng.normal(0, 300, (n, 2))
+    K = np.array([[700.0, 2.0, 600.0], [0, 710.0, 180.0], [0, 0, 1]])          # with a skew
+    z = rng.uniform(0, 1000, (n, 3))
+    z[::7, 2] = np.nan
+    return (T, X, K, z, 0.54) if kind == "stereo" else (T, X, K, z[:, :2])
+
+
+CAMERAS = [("bal", ba.bal_blocks), ("mono", ba.pinhole_blocks), ("stereo", ba.pinhole_blocks)]
+
+
+@pytest.mark.parametrize("kind, f", CAMERAS)
+def test_jacobians_equal_numpy(kind, f):
+    """The scale of a pose or point entry is the norm of its row of d r / d X, for a rotation times |X| (that row is a
+    cross product with X); of an intrinsic, the norm of its column; of a residual, 1 px and the pixel."""
+    a = cameras(kind)
+    (r, Jc, Jp), (r0, Jc0, Jp0) = both(lambda: f(*a))
+    size = np.linalg.norm(Jp0, axis=2)[:, :, None]
+    assert (np.abs(r - r0) <= 1e-12 * (1 + np.abs(np.nan_to_num(a[3])))).all()
+    assert (np.abs(Jp - Jp0) <= 1e-12 * size).all() and (np.abs(Jc - Jc0)[:, :, :3] <= 1e-12 * size).all()
+    assert (np.abs(Jc - Jc0)[:, :, 3:6] <= 1e-12 * size * np.linalg.norm(a[1], axis=1)[:, None, None]).all()
+    assert (np.abs(Jc - Jc0)[:, :, 6:] <= 1e-12 * np.linalg.norm(Jc0[:, :, 6:], axis=1)[:, None]).all()
+    assert [x.shape for x in (r, Jc, Jp)] == [x.shape for x in (r0, Jc0, Jp0)]
+    x, y = both(lambda: f(*a, jac=False))
+    assert np.array_equal(x, r) and np.array_equal(y, r0)
+    if kind == "stereo":
+        assert not r[::7, 2].any() and not Jc[::7, 2].any() and not Jp[::7, 2].any() and r[1, 2] != 0
+
+
+@pytest.mark.parametrize("kind, f", CAMERAS)
+def test_jacobians_equal_exact_difference_quotients(kind, f):
+    """The projection written out again in fractions, where a difference quotient with a step of 1e-30 has no rounding
+    error. No slamkit code takes part in the reference."""
+    a = cameras(kind, 3, seed=2)
+    out = f(*a)
+    h = Fraction(1, 10 ** 30)
+    for k in range(1, 3):                                                      # stereo row 0 has no right image
+        T, X = [[Fraction(v) for v in row] for row in a[0][k]], [Fraction(v) for v in a[1][k]]
+        c = [Fraction(v) for v in (a[2][k] if kind == "bal" else a[2].ravel())]
+        z = [Fraction(v) for v in a[3][k]]
+
+        def residual(d):
+            """At T (I + d^), to first order in d the same as T Exp(d); X + d[6:9]; c + d[9:]."""
+            q = [X[0] + d[6], X[1] + d[7], X[2] + d[8]]
+            q = [q[0] + d[0] + d[4] * q[2] - d[5] * q[1], q[1] + d[1] + d[5] * q[0] - d[3] * q[2],
+                 q[2] + d[2] + d[3] * q[1] - d[4] * q[0]]
+            x, y, w = (sum(T[i][j] * q[j] for j in range(3)) + T[i][3] for i in range(3))
+            if kind == "bal":
+                (f_, k1, k2), p = (v + e for v, e in zip(c, d[9:])), (-x / w, -y / w)
+                r2 = p[0] ** 2 + p[1] ** 2
+                return [f_ * (1 + k1 * r2 + k2 * r2 ** 2) * v - m for v, m in zip(p, z)]
+            u = [(c[0] * v + c[1] * y) / w + c[2] for v in ((x, x - Fraction(0.54)) if kind == "stereo" else (x,))]
+            return [v - m for v, m in zip([u[0], c[4] * y / w + c[5]] + u[1:], z)]
+        r0 = residual([Fraction(0)] * 12)
+        J = np.array([[float((v - v0) / h) for v, v0 in zip(residual([h * (i == j) for j in range(12)]), r0)]
+                      for i in range(12)]).T
+        assert np.abs(out[0][k] - [float(v) for v in r0]).max() <= 1e-10       # pixels, the values are up to 1e4
+        got = np.c_[out[1][k][:, :6], out[2][k], out[1][k][:, 6:]]
+        assert np.abs(got / J[:, :got.shape[1]] - 1).max() <= 1e-10
+
+
+def test_jacobians_layouts_empty_input_and_refusals():
+    for kind, f in CAMERAS:
+        a = cameras(kind)
+        per_row = [i for i, x in enumerate(a) if np.ndim(x) > 1 and len(x) == 200]
+        ref = f(*a)
+        b = [np.asfortranarray(np.repeat(x, 2, 0))[::2] if i in per_row else x for i, x in enumerate(a)]
+        assert all(np.array_equal(x, y) for x, y in zip(ref, f(*b)))
+        for x, y in zip(*both(lambda: f(*(x[:0] if i in per_row else x for i, x in enumerate(a))))):
+            assert x.shape == y.shape
+        for i in per_row:
+            for bad in (a[i][:-1], a[i][..., :-2], a[i][None], np.zeros(0)):
+                with pytest.raises(ValueError):
+                    f(*a[:i], bad, *a[i + 1:])
+    assert np.array_equal(*both(lambda: ba.bal_blocks(*cameras("bal")[:3], 0.0, jac=False)))          # z = 0 is allowed
+    with pytest.raises(ValueError):
+        ba.pinhole_blocks(*cameras("mono"), 0.54)                              # a baseline, but no third pixel value
+
+
+@pytest.mark.filterwarnings("ignore:divide by zero", "ignore:invalid value")
+def test_jacobians_on_the_camera_plane_are_not_finite():
+    for kind, f in CAMERAS:
+        a = list(cameras(kind, 4))
+        a[0][0], a[1][0] = np.eye(4), [1.0, 2.0, 0.0]
+        a[1][1] = np.nan
+        for x, y in zip(*both(lambda: f(*a))):
+            assert not np.isfinite(x[0]).all() and not np.isfinite(x[1]).all()
+            assert np.array_equal(np.isfinite(x[2:]), np.isfinite(y[2:])) and np.isfinite(x[2:]).all()
+        x, y = both(lambda: f(*a, jac=False))
+        assert np.array_equal(np.isfinite(x), np.isfinite(y))
 
 
 CASES = [(6, 2), (6, 3), (9, 2), (4, 2)]                                   # camera size, rows; 4 takes the general path
