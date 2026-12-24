@@ -11,6 +11,11 @@ import contextlib
 import importlib
 import os
 
+CPU = "ba", "features", "grid", "lidar", "maps", "msckf", "preint", "window"           # <name>.cpp
+CUDA = "ba", "features", "grid", "maps"                                                # <name>_cuda.cu
+HOW = ("Build them with `python setup.py build_ext --inplace` in the repository and read what nvcc says: the nvcc on the PATH "
+       "has to know this card. `python -m slamkit` shows what is there")
+
 _on = os.environ.get("SLAMKIT_NATIVE", "1") != "0"
 _cuda = os.environ.get("SLAMKIT_CUDA", "0") == "1"
 _loaded = {}
@@ -30,8 +35,14 @@ def load(name):
 
 
 def cuda(name):
-    """The CUDA module of kernel `name`, or None when it was not asked for or not built."""
-    return load(f"{name}_cuda") if _cuda else None
+    """The CUDA module of kernel `name`, or None when it was not asked for. Asked for and not built is an error: the
+    processor would do the work, and nobody would notice."""
+    if not (_cuda and _on):
+        return None
+    kernel = load(f"{name}_cuda")
+    if kernel is None:
+        raise ImportError(f"SLAMKIT_CUDA=1, but slamkit._native.{name}_cuda is not built. {HOW}")
+    return kernel
 
 
 @contextlib.contextmanager

@@ -2,6 +2,7 @@
 sensor model, the second-order term of a constant twist worked out by hand, chapter 18's strapdown step, finite
 differences, the textbook Kalman update, and the Gauss-Newton solution of the same point-to-plane problem."""
 import numpy as np
+import pytest
 from slamkit import imu, lio, lie, pose
 from slamkit import registration as rg
 
@@ -9,6 +10,7 @@ rng = np.random.default_rng(26)
 
 
 def test_smallest_eigvec_against_lapack():
+    pytest.importorskip("numba", reason="the extra `fast` is not installed")
     for scale in ([1, 1, 1], [1, 1, 1e-3], [1, 1e-3, 1e-6], [5, 5, 5]):
         for _ in range(200):
             V = pose.rotvec_to_R(rng.normal(size=3))
@@ -19,6 +21,7 @@ def test_smallest_eigvec_against_lapack():
 
 
 def test_fused_kernel_equals_numpy():
+    pytest.importorskip("numba", reason="the extra `fast` is not installed")
     Q = rng.normal(size=(400, 5, 3)) * [1, 1, 0.05] + rng.normal(size=(400, 1, 3)) * 3
     P = Q.mean(1) + rng.normal(size=(400, 3)) * 0.1
     Q[:100] = Q[:100] * [1, 0.01, 1]                            # some lines and blobs, which eq-planar rejects

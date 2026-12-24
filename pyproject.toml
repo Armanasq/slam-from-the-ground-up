@@ -4,10 +4,11 @@ version = "0.1.0"
 description = "The library a reader builds while working through the SLAM course"
 requires-python = ">=3.10"
 license = {text = "MIT"}
-dependencies = ["numpy<2", "scipy", "matplotlib"]
+dependencies = ["numpy", "scipy", "matplotlib"]
 
 [project.optional-dependencies]
-check = ["gtsam==4.2", "evo==1.38.0", "pytest", "mpmath"]   # second implementations used only to check slamkit
+# second implementations, used only to check slamkit. gtsam 4.2 is compiled for NumPy 1, which the published numbers use as well
+check = ["numpy<2", "gtsam==4.2", "evo==1.38.0", "pytest", "mpmath", "networkx", "scikit-learn", "pyyaml", "threadpoolctl"]
 labs = ["opencv-contrib-python-headless==4.10.0.84", "open3d==0.19.0"]   # used by chapters 07 onward
 fast = ["numba==0.68.1"]       # lio's compiled kernels; slamkit imports it lazily (slamkit/_lazy.py)
 learned = ["torch==2.8.0"]     # learned.py (chapter 31); imported lazily

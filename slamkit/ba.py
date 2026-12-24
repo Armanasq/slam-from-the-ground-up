@@ -200,7 +200,7 @@ def full_hessian(U, V, W, ci, pj):
     """H as one sparse matrix (cameras first), for the full solve that the Schur step is checked and timed against."""
     C, c, P = len(U), U.shape[1], len(V)
     E = _E(W, ci, pj, C, P)
-    return sp.bmat([[sp.block_diag(list(U)), E], [E.T, sp.block_diag(list(V))]], format="csc")
+    return sp.bmat([[sp.block_diag([sp.coo_matrix(u) for u in U]), E], [E.T, sp.block_diag([sp.coo_matrix(v) for v in V])]], format="csc")
 
 
 def free_mask(n_cams, cdim, fixed=()):

@@ -125,6 +125,7 @@ def registration():
 
 
 def test_normal_equations_equal_numpy_and_numba():
+    pytest.importorskip("numba", reason="the extra `fast` is not installed")
     m, src, _ = registration()
     o = np.array([0.3, 0.2, 0.1])
     g = m._grid()
@@ -143,6 +144,7 @@ def test_normal_equations_equal_numpy_and_numba():
 
 
 def test_registration_lands_on_the_true_pose_and_on_the_numpy_one():
+    pytest.importorskip("numba", reason="the extra `fast` is not installed")
     m, src, T_true = registration()
     (T, a), (Tn, b) = both(lambda: lio.scan_to_map(src, m, np.eye(4)))
     assert a["iterations"] == b["iterations"] > 3 and a["inliers"] == b["inliers"]

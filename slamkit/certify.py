@@ -132,7 +132,7 @@ def certificate_matrix(M, Y, n, d, nt=None):
     positive semidefinite (Rosen et al., Theorem 7); the translation rows carry no multiplier. # eq-certify-S"""
     nt = n if nt is None else nt
     Lam = multipliers(M, Y, n, d, nt)
-    blocks = sp.block_diag(([sp.csc_matrix((nt, nt))] if nt else []) + list(Lam), format="csc")
+    blocks = sp.block_diag(([sp.csc_matrix((nt, nt))] if nt else []) + [sp.coo_matrix(m) for m in Lam], format="csc")
     return (M - blocks).tocsc(), Lam
 
 

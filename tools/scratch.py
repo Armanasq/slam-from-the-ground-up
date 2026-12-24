@@ -9,6 +9,7 @@ A scratch.cu beside it (chapter 37) is CUDA C++ that scratch.py builds; its func
 before the first one <<cu_header>>. Without nvcc or a card the file is not run and the printed output stays as it is."""
 import argparse
 import ast
+import functools
 import os
 import re
 import shutil
@@ -53,10 +54,20 @@ def cu_pieces(text):
     return {"cu_header": "\n\n".join(head), **out}
 
 
+@functools.lru_cache(1)
+def cuda_works():
+    """There is a card, and an nvcc that knows it: a distribution's nvcc is often older than the card."""
+    if not (shutil.which("nvcc") and Path("/dev/nvidia0").exists()):
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "a.cu").write_text("__global__ void f() {}\n")
+        return not subprocess.run(["nvcc", "-arch=native", "-c", "a.cu", "-o", "a.o"], cwd=tmp, capture_output=True).returncode
+
+
 def run(path):
     """What the file prints, alone in an empty folder, started as a reader would start it. None: this machine cannot."""
     cu = path.with_suffix(".cu")
-    if cu.exists() and not (shutil.which("nvcc") and Path("/dev/nvidia0").exists()):
+    if cu.exists() and not cuda_works():
         return None
     with tempfile.TemporaryDirectory() as tmp:
         for f in filter(Path.exists, (path, cu)):

@@ -1,5 +1,7 @@
 """slamkit.learned against independent answers: a closed form by hand and central finite differences."""
-import torch
+import pytest
+
+torch = pytest.importorskip("torch", reason="the extra `learned` is not installed")
 from slamkit import learned
 
 torch.set_default_dtype(torch.float64)
