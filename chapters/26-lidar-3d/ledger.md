@@ -168,3 +168,11 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
   and normals more than 30 deg away from the map's for 33 % and 20 %. That these two explain S1 is not tested.
 - The text gave the growth of the condition number of J'WJ as |t|^2/|q|^2. For points on the walls of a box and t from 1 to 8 km the
   slope of its logarithm is 4.00, and that of J is 2.00. The text now says so.
+
+## 2026-12-24 The ground truth of 00 is about 1.2 m too long at its start (value added, no check changed)
+
+- The redrawn `trajectories.png` shows all odometries leaving the ground truth by about 0.7 m within the first five frames. Two
+  explanations: a fault common to the LiDAR runs, or the ground truth. Test: chapter 10's stereo odometry, which uses no LiDAR.
+- Outcome (`gt_start.py`), metres per frame over steps 0 to 5: ground truth 0.860, stereo 0.718, LiDAR 0.716. Steps 25 to 30: 0.943,
+  0.930, 0.942. The excess of the ground truth over the first 15 steps is 1.2 m against either sensor.
+- The published errors are unchanged. They include this offset, for the course and for KISS-ICP alike.

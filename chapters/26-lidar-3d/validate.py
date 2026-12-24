@@ -334,26 +334,37 @@ if __name__ == "__main__":
     f.legend(*ax[0].get_legend_handles_labels(), loc="upper center", ncol=3, bbox_to_anchor=(0.5, 0.0))
     R.fig(f, "segments")
 
-    f, ax = plt.subplots(figsize=(6.5, 6))
-    ax.plot(TC[:, 0, 3], TC[:, 2, 3], color=REF, lw=2.2, label="ground truth")
-    for n in ("lo", "kiss", "s2s"):
+    # from above, and what cannot be seen from above: the distance to the ground truth, on the frames of trajdata
+    f, ax = plt.subplots(1, 2, figsize=(9.5, 4.4), width_ratios=(1.15, 1), layout="constrained")
+    G5, km = TC[::5, [0, 2], 3], ev.path_length(TC)[::5] / 1000
+    ax[0].plot(*G5.T, color=REF, lw=2.2, label="ground truth")
+    for n in ("s2s", "lo", "kiss"):
         c, ls = styles[n]
-        ax.plot(S[n]["E"][:, 0, 3], S[n]["E"][:, 2, 3], color=c, ls=ls, lw=1.2, label=LAB[n])
-    ax.set_aspect("equal")
-    ax.set_xlabel("x (m)")
-    ax.set_ylabel("z (m)")
-    ax.legend(loc="best")
+        E5 = S[n]["E"][::5, [0, 2], 3]
+        ax[0].plot(*E5.T, color=c, ls=ls, lw=1.2, label=LAB[n])
+        ax[1].semilogy(km[1:], np.maximum(np.linalg.norm(E5 - G5, axis=1)[1:], 0.01), color=c, ls=ls, lw=1.4)
+    ax[0].set_aspect("equal")
+    ax[0].set_xlabel("x (m)")
+    ax[0].set_ylabel("z (m)")
+    ax[1].set_xlabel("distance driven (km)")
+    ax[1].set_ylabel("horizontal distance to the ground truth (m)")
+    f.legend(*ax[0].get_legend_handles_labels(), loc="outside lower center", ncol=4)
     R.fig(f, "trajectories")
 
-    f, ax = plt.subplots(figsize=(7.5, 3.2))
-    names = ["lo", "inj_none", "inj_right", "inj_wrong", "lo_cv"]
-    vals = [S[n]["t"] for n in names]
-    ax.barh(range(len(names)), vals, color=[C[0], C[1], C[2], C[3], C[0]], hatch=["", "//", "", "xx", ".."])
-    ax.set_yticks(range(len(names)), [LAB[n] for n in names])
-    for k, v in enumerate(vals):
-        ax.text(v, k, f" {v:.2f} %", va="center", fontsize=8)
-    ax.set_xlabel("KITTI translation error (%)")
-    ax.invert_yaxis()
+    f, ax = plt.subplots(1, 2, figsize=(9.5, 4.2), layout="constrained")
+    for n, c, ls, mk, lw, name in (("inj_wrong", C[3], "--", "v", 1.6, "skew added, de-skewed the wrong way"),
+                                   ("lo_cv", C[2], "-.", "D", 1.6, "scans as given, de-skewed"),
+                                   ("inj_none", C[1], ":", "^", 1.8, "skew added, no de-skew"),
+                                   ("lo", "#b5b5b5", "-", "", 6, "scans as given, no de-skew"),
+                                   ("inj_right", C[0], "-", "o", 1.4, "skew added, de-skewed the right way")):
+        for a, k in zip(ax, ("t", "r")):
+            a.plot(L, [d[k] for d in segdata if d["m"] == LAB[n]], color=c, ls=ls, marker=mk, ms=4, lw=lw, label=name)
+    ax[0].set_ylabel("translation error (%)")
+    ax[1].set_ylabel("rotation error (deg / 100 m)")
+    for a in ax:
+        a.set_xlabel("segment length (m)")
+        a.set_ylim(bottom=0)
+    f.legend(*ax[0].get_legend_handles_labels(), loc="outside lower center", ncol=3)
     R.fig(f, "deskew")
 
     f, ax = plt.subplots(figsize=(7.5, 3.0))
@@ -408,4 +419,5 @@ if __name__ == "__main__":
         R["video_frames"] = len(snaps)
         R.add_diagnostic("cap_cause")           # what the iteration cap costs, M4 on frames >= 1200 (post hoc, not a check)
         R.add_diagnostic("neighbours")          # five nearest neighbours in the previous scan and in the map (not a check)
+        R.add_diagnostic("gt_start")            # speed in the first frames: ground truth, stereo and LiDAR (not a check)
     R.write()

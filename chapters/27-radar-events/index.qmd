@@ -296,7 +296,7 @@ remove it. A radar 2 m ahead of the axle would divide both terms by a larger lev
 
 ![Left: lateral velocity of the KITTI Velodyne against yaw rate, both from ground-truth poses, with the fitted no-skid
 line whose slope is the lever arm $r_x$. Right: yaw rate from the simulated radar's velocity and $r_x$ (@eq-yaw)
-against the ground truth.](figures/radar-yaw.png){#fig-radar-yaw}
+against the ground truth. Triangles at the edge stand for estimates beyond the axis.](figures/radar-yaw.png){#fig-radar-yaw}
 
 ## Radar odometry and place recognition
 
@@ -477,7 +477,7 @@ boundaries remain. Red is brighter, blue darker.](figures/event-images.png)
 
 From $C = 0.1$ to $C = 0.4$ the whole window's count falls from {{< var ch27.ev_n_c01 >}} to
 {{< var ch27.ev_n_c04 >}}, a factor of {{< var ch27.ev_ratio_c01_c04 >}} where $1/C$ alone would give four. The extra
-loss is the pixels whose change never reaches the higher threshold, the weak gradients of @eq-event-rate.
+loss is the pixels whose change never reaches the higher threshold, the weak gradients of @eq-event-rate (@fig-event-rates, left).
 
 ### What the representation buys and what it costs {#sec-events-lab}
 
@@ -509,7 +509,7 @@ The frame rate is the generator's own limit. Feeding the same window at 10 Hz an
 a brightness change that reverses between two samples is invisible to both. The loss is still growing at the highest
 rate available, so the 20 Hz events also miss changes a real sensor would report; how many, these frames cannot say.
 
-![Left: events in the two-second window against the threshold. Middle: the same window fed to the generator at
+![Left: events in the two-second window against the threshold, on logarithmic axes, with a dashed line that falls as $1/C$. Middle: the same window fed to the generator at
 20, 10 and 5 Hz. Right: for pixel-intervals that changed by at least 0.05 in log intensity, the time the log intensity
 takes to move by $C = 0.2$ at the rate seen between the two frames; the dashed line is half the frame period.](figures/event-rates.png){#fig-event-rates}
 
@@ -1071,7 +1071,7 @@ radar returns are not a random subset of LiDAR points: strong reflectors dominat
 positions as well as wrong velocities. The Doppler values are made from the ground-truth velocity, so agreement with it
 tests the estimator and its error budget, not radar physics. @fig-radar-scene shows one frame.
 
-![KITTI 00, one frame: LiDAR points in grey, the radar's field of view dashed, and the simulated returns. The RANSAC
+![KITTI 00, one frame, seen from above: LiDAR points in grey, the radar's field of view dashed, and the simulated returns. The RANSAC
 gate rejects the circled returns, which include nearly all the injected moving-object and ghost returns.](figures/radar-scene.png){#fig-radar-scene}
 
 The event half reads the EuRoC window described in @sec-events-lab.
@@ -1105,8 +1105,8 @@ event generator failed E2 and E4 in the smoke run and passes them in the full ru
 the checks unchanged. @sec-radar-disagree takes each failure apart with the test that found its cause, and
 `ledger.md` has the numbers.
 
-![Top: forward velocity of the Velodyne from KITTI's poses and from Doppler. Bottom: 3D velocity error per frame for
-least squares on all returns, for RANSAC followed by least squares, and the RMS error @eq-doppler-cov predicts.](figures/radar-velocity.png){#fig-radar-velocity}
+![Top: forward velocity of the Velodyne from KITTI's poses and from Doppler, with one dot per frame for least squares on all returns. Bottom: the
+share of frames whose 3D velocity error is below the value on the axis, and the RMS error @eq-doppler-cov predicts for the median frame.](figures/radar-velocity.png){#fig-radar-velocity}
 
 ### Your turn
 

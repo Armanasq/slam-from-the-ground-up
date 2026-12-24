@@ -463,8 +463,19 @@ Plot.plot({
 ![KITTI segment errors on 00 against segment length for the course odometry, KISS-ICP, the scan-to-scan variant, the
 LOAM-point variant and the LIO on a synthetic IMU.](figures/segments.png){#fig-segments}
 
-![Trajectories of 00 seen from above: ground truth, the course odometry, KISS-ICP and scan-to-scan.](figures/trajectories.png){#fig-traj}
 :::
+
+@fig-traj shows why the comparison with KISS-ICP needs numbers. From above the two are one line. The distance to the ground truth separates them,
+and it rises and falls along the way, because a heading error carries the estimate away and a turn brings it back.
+
+Look at the left end of the right panel, where all three curves jump to about 1 m at once. Methods that make the same error at the same place
+are a reason to doubt the reference. Over the first five steps the ground truth moves {{< var ch26.gs_truth_first5_m >}} m per frame, this
+odometry {{< var ch26.gs_lidar_first5_m >}} m, and the stereo odometry of @sec-visual-odometry, which shares no measurement with the
+LiDAR, {{< var ch26.gs_stereo_first5_m >}} m. Camera and LiDAR agree, so the ground truth is wrong there, by {{< var ch26.gs_excess15_m >}} m over the first 15 steps. Ten steps later
+the three speeds are within 2 % of each other.
+
+![Left: trajectories of 00 seen from above, the ground truth, the course odometry, KISS-ICP and scan-to-scan. Right: the horizontal distance of the
+three estimates to the ground truth on a logarithmic scale, with only the first pose in common.](figures/trajectories.png){#fig-traj}
 
 ::: {.content-visible when-format="html"}
 The video shows the local map (grey) and the current scan (blue) as the car drives frames 1000 to 1098 of 00, every
@@ -544,9 +555,9 @@ independent proof. The lab assumes the sweep starts behind the car and turns cou
 correction would also make things worse on raw scans. F1 shows only that the de-skew undoes the skew model it was
 given.
 
-![KITTI translation error on 00 for the clean run, for scans with one sweep of skew added and no de-skew, de-skewed
-in the right direction, and de-skewed in the wrong direction, and for the scans as given de-skewed with
-@eq-deskew-cv.](figures/deskew.png){#fig-deskew}
+![KITTI errors on 00 against segment length for five runs: the scans as given without and with @eq-deskew-cv, and the scans with one sweep of
+skew added, without de-skew, de-skewed in the right direction, and de-skewed in the wrong one. The right direction (blue) lies on the clean run
+(grey).](figures/deskew.png){#fig-deskew}
 
 ## LOAM's features, and what they buy here {#sec-loam}
 

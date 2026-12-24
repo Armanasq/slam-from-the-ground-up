@@ -281,46 +281,58 @@ R.data("events", dict(w=300, h=200, dL=dq.ravel().tolist(), Cs=Cs.tolist(), coun
 # ================= figures =================
 r0 = rows[len(rows) // 2]
 s0 = r0["scan"]
-f, ax = plt.subplots(figsize=(7.0, 5.2))
+f, ax = plt.subplots(1, 2, figsize=(9.2, 4.7), width_ratios=(1.35, 1), layout="constrained")
 Pv = P_fig
-ax.scatter(-Pv[:, 1], Pv[:, 0], s=0.3, color="#bbbbbb", lw=0)
 xy = np.column_stack([s0["r"] * np.cos(s0["el"]) * np.cos(s0["az"]), s0["r"] * np.cos(s0["el"]) * np.sin(s0["az"])])
-for lab, mk, col, name in [(0, "o", COL[0], "static return"), (1, "^", COL[1], "moving object (injected)"), (2, "x", REF, "ghost Doppler (injected)")]:
-    m = s0["label"] == lab
-    ax.scatter(-xy[m, 1], xy[m, 0], s=14 if lab else 6, marker=mk, color=col, label=name, lw=0.8 if lab == 2 else 0)
-m_out = ~r0["inl"]
-ax.scatter(-xy[m_out, 1], xy[m_out, 0], s=60, facecolors="none", edgecolors=REF, lw=0.6, label="rejected by RANSAC")
-for sgn in (-1, 1):
-    a = sgn * cfg["fov_az"]
-    ax.plot([0, -42 * np.sin(a)], [0, 42 * np.cos(a)], color=REF, ls="--", lw=0.8)
-ax.set_xlim(-45, 45); ax.set_ylim(-5, 45); ax.set_aspect("equal")
-ax.set_xlabel("left (m)"); ax.set_ylabel("forward (m)")
-ax.set_xticks([-40, -20, 0, 20, 40]); ax.set_xticklabels(["40", "20", "0", "-20", "-40"])
-ax.legend(loc="lower left", fontsize=8, markerscale=1.5)
-ax.set_title(f"KITTI 00 frame {r0['k']}: LiDAR points (grey) and simulated radar returns")
+for a_, big in zip(ax, (1, 2)):
+    a_.scatter(-Pv[:, 1], Pv[:, 0], s=0.3 * big, color="#bbbbbb", lw=0)
+    for lab, mk, col, name in [(0, "o", COL[0], "static return"), (1, "^", COL[1], "moving object (injected)"), (2, "x", REF, "ghost Doppler (injected)")]:
+        m = s0["label"] == lab
+        a_.scatter(-xy[m, 1], xy[m, 0], s=(16 if lab else 6) * big, marker=mk, color=col, label=name, lw=0.8 if lab == 2 else 0)
+    m_out = ~r0["inl"]
+    a_.scatter(-xy[m_out, 1], xy[m_out, 0], s=45 * big, facecolors="none", edgecolors=REF, lw=0.6, label="rejected by RANSAC")
+    for sgn in (-1, 1):
+        a = sgn * cfg["fov_az"]
+        a_.plot([0, -42 * np.sin(a)], [0, 42 * np.cos(a)], color=REF, ls="--", lw=0.8)
+    a_.set_aspect("equal"); a_.set_xlabel("to the right (m)")
+ax[0].set_xlim(-22, 22); ax[0].set_ylim(-1, 40); ax[0].set_ylabel("forward (m)")
+ax[1].set_xlim(2.5, 8.5); ax[1].set_ylim(5.5, 11.8)
+ax[0].add_patch(plt.Rectangle((2.5, 5.5), 6, 6.3, fill=False, ec=COL[2], lw=1.6))
+ax[0].set_title(f"KITTI 00 frame {r0['k']}"); ax[1].set_title("the square, enlarged")
+f.legend(*ax[0].get_legend_handles_labels(), loc="outside lower center", ncol=4, markerscale=1.3)
 R.fig(f, "radar-scene")
 
 tt = t[frames]
-f, ax = plt.subplots(2, 1, figsize=(8, 5.2), sharex=True)
-ax[0].plot(tt, V[:, 0], color=REF, lw=2.2, label="ground truth, from poses")
-ax[0].plot(tt, Vrs[:, 0], color=COL[0], lw=1.0, ls="--", label="Doppler, RANSAC + least squares")
-ax[0].set_ylabel("forward velocity (m/s)"); ax[0].legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, fontsize=8)
-ax[1].semilogy(tt, e_ls, color=COL[1], lw=0.9, label="plain least squares, all returns")
-ax[1].semilogy(tt, e_rs, color=COL[0], lw=0.9, label="RANSAC + least squares")
-ax[1].semilogy(tt, np.sqrt(np.array([np.trace(r["cov"]) for r in rows])), color=REF, lw=1.0, ls=":", label="predicted RMS, eq. doppler-cov")
-ax[1].set_ylabel("3D velocity error (m/s)"); ax[1].set_xlabel("time (s)"); ax[1].legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), fontsize=8, ncol=3)
+f, ax = plt.subplots(2, 1, figsize=(8, 6.2), layout="constrained")
+ax[0].plot(tt, Vls[:, 0], ".", color=COL[1], ms=3, label="plain least squares, all returns")
+ax[0].plot(tt, V[:, 0], color=REF, lw=2.4, label="ground truth, from poses")
+ax[0].plot(tt, Vrs[:, 0], color=COL[0], lw=1.0, ls="--", label="RANSAC + least squares")
+ax[0].set_ylabel("forward velocity (m/s)"); ax[0].set_xlabel("time (s)")
+ax[0].legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, fontsize=8)
+share = 100 * np.arange(1, len(rows) + 1) / len(rows)
+ax[1].semilogx(np.sort(e_rs), share, color=COL[0], label="RANSAC + least squares")
+ax[1].semilogx(np.sort(e_ls), share, color=COL[1], ls="-.", label="plain least squares, all returns")
+ax[1].axvline(np.median(np.sqrt([np.trace(r["cov"]) for r in rows])), color=REF, lw=1.2, ls=":", label="predicted RMS")
+ax[1].set_ylabel("share of frames below (%)"); ax[1].set_xlabel("3D velocity error (m/s)"); ax[1].set_ylim(0, 102)
+ax[1].legend(loc="upper left", fontsize=9)
 R.fig(f, "radar-velocity")
 
-f, ax = plt.subplots(1, 2, figsize=(9.5, 3.6))
+f, ax = plt.subplots(1, 2, figsize=(10, 3.8), width_ratios=(1, 1.5), layout="constrained")
 wd = np.degrees(W[:, 2])
 ax[0].scatter(wd, V[:, 1], s=4, color=COL[0], lw=0)
 ww = np.linspace(wd.min(), wd.max(), 2)
 ax[0].plot(ww, r_x * np.radians(ww), color=REF, lw=1.2, ls="--")
-ax[0].text(0.05, 0.9, f"slope r_x = {r_x:.2f} m", transform=ax[0].transAxes, fontsize=9)
+ax[0].text(0.05, 0.9, f"slope $r_x$ = {r_x:.2f} m", transform=ax[0].transAxes, fontsize=9)
 ax[0].set_xlabel("yaw rate, ground truth (deg/s)"); ax[0].set_ylabel("lateral velocity of\nthe Velodyne (m/s)")
-ax[1].plot(tt, np.degrees(w_rad), color=COL[1], lw=0.8, label="from radar velocity and r_x")
-ax[1].plot(tt, wd, color=REF, lw=1.6, label="ground truth")
-ax[1].set_xlabel("time (s)"); ax[1].set_ylabel("yaw rate (deg/s)"); ax[1].legend(loc="lower left", fontsize=8)
+wr, lim = np.degrees(w_rad), 72.0
+off = np.abs(wr) > lim
+ax[1].plot(tt, wd, color=REF, lw=1.4, label="ground truth")
+ax[1].plot(tt[~off], wr[~off], ".", color=COL[1], ms=3.5, label="from radar velocity and $r_x$")
+for sgn, mk in ((1, "^"), (-1, "v")):                       # beyond the axis: at the edge
+    m = off & (np.sign(wr) == sgn)
+    ax[1].plot(tt[m], np.full(m.sum(), sgn * (lim - 3)), mk, color=COL[1], ms=6, label="beyond the axis" if sgn > 0 else None)
+ax[1].set_ylim(-lim, lim); ax[1].set_xlabel("time (s)"); ax[1].set_ylabel("yaw rate (deg/s)")
+ax[1].legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, fontsize=8)
 R.fig(f, "radar-yaw")
 
 f, ax = plt.subplots(2, 2, figsize=(7.4, 5.4))
@@ -336,14 +348,21 @@ for a in ax.ravel():
     a.set_xticks([]); a.set_yticks([]); a.grid(False)
 R.fig(f, "event-images")
 
-f, ax = plt.subplots(1, 3, figsize=(11, 3.3), layout="constrained")
-ax[0].plot(Cs, np.array(counts_C) / 1e3, color=COL[0], marker="o", ms=3)
-ax[0].set_xlabel("contrast threshold C"); ax[0].set_ylabel("events in the window (thousands)")
-ax[1].bar(["20 Hz", "10 Hz", "5 Hz"], [counts_rate[h] / 1e3 for h in (20, 10, 5)], color=[COL[0], COL[2], COL[3]])
-ax[1].set_ylabel("events, C = 0.2 (thousands)"); ax[1].set_xlabel("frame rate fed to the generator")
-ax[2].hist(1000 * lat, bins=np.linspace(0, 200, 41), color=COL[0])
-ax[2].axvline(1000 * dt_f / 2, color=REF, ls="--", lw=1); ax[2].text(1000 * dt_f / 2 + 3, ax[2].get_ylim()[1] * 0.85, "mean frame\ndelay", fontsize=8)
-ax[2].set_xlabel("time for L to move by C (ms)"); ax[2].set_ylabel("pixel intervals")
+f, ax = plt.subplots(1, 3, figsize=(9.5, 3.4), layout="constrained")
+f.get_layout_engine().set(w_pad=0.12)
+Mev = np.array(counts_C) / 1e6
+ax[0].loglog(Cs, Mev, color=COL[0], marker="o", ms=4, label="generated")
+ax[0].loglog(Cs, Mev[0] * Cs[0] / Cs, color=REF, ls="--", lw=1.0, label="as 1/C")
+ax[0].set_xticks([0.05, 0.1, 0.2, 0.4], ["0.05", "0.1", "0.2", "0.4"]); ax[0].set_yticks([3, 10, 30], ["3", "10", "30"])
+ax[0].minorticks_off(); ax[0].legend()
+ax[0].set_xlabel("contrast threshold C"); ax[0].set_ylabel("events (million)")
+bars = ax[1].bar(["20", "10", "5"], [counts_rate[h] / 1e6 for h in (20, 10, 5)], color=COL[0], width=0.6, zorder=2)
+ax[1].bar_label(bars, fmt="%.1f")
+ax[1].set_ylabel("events at C = 0.2 (million)"); ax[1].set_xlabel("frames per second fed in")
+ax[2].hist(1000 * lat, bins=np.linspace(0, 200, 41), weights=np.full(len(lat), 1e-6), color=COL[0], zorder=2)
+ax[2].axvline(1000 * dt_f / 2, color=REF, ls="--", lw=1.2, zorder=3); ax[2].margins(y=0.2)
+ax[2].text(1000 * dt_f / 2 + 4, ax[2].get_ylim()[1] * 0.97, "mean delay of a frame", fontsize=9, va="top")
+ax[2].set_xlabel("time for L to move by C (ms)"); ax[2].set_ylabel("pixel intervals (million)")
 R.fig(f, "event-rates")
 for c in R.checks:                                    # outcomes for the chapter's check table
     R["chk_" + c["name"].split()[0].lower()] = "pass" if c["pass"] else "FAIL"
