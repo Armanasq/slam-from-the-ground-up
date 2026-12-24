@@ -75,3 +75,9 @@ One entry per failed check or self-found error, newest first.
   gains 0.25 and 4 (where every track is rejected) showed 0 % instead of "no matches". The rate is now the median
   over pairs that have at least one accepted match, and "n/a" when none has; the match count still reports the
   zeros. No check involved.
+
+## 2026-12-24 images of unequal brightness
+
+- New section and figure from `exposure.py`, which has its criterion in the header: with `vio.match_exposure` at least 95 % of the corners matched and 95 % of these within 0.1 px at every factor
+  from 1 to 0.5. PASS (96 % matched, 98 to 99 % within 0.1 px).
+- Before it, a correction with the mean and spread of the whole image failed the same limit (89 %): it depends on what each camera sees. Trials and the flights: `docs/msckf_diag/brightness.py`.

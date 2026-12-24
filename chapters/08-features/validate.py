@@ -802,4 +802,5 @@ if __name__ == "__main__":
     ax[1].set_xlabel("Harris response at the corner"); ax[1].set_title("the same tracks against Harris", loc="left")
     R.fig(f, "klt-precision")
     tick("figures")
+    R.add_diagnostic("exposure")                  # images of unequal brightness (exposure.py, not a check here)
     R.write()

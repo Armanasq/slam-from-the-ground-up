@@ -581,13 +581,22 @@ at 10.](figures/noise-found.png){#fig-cons-found}
 : The MSCKF with the data sheet's accelerometer density and with the one its innovations ask for. Velocity NEES after SE(3) alignment; the bands lie near 2 to 4. {#tbl-cons-found}
 
 The likelihood never sees the ground truth, and it settles where the NEES is near 3 (@fig-cons-found). The five densities agree within a factor
-{{< var ch32.nf_ratio >}}. They are not exact: V2_01 ends too cautious and MH_03 still overconfident. V1_01 pays for its honest covariance with a slightly larger error.
+{{< var ch32.nf_ratio >}}. They are not exact: V2_01 ends too cautious and MH_03 still overconfident. V1_01's error grows by
+a few millimetres, and one flight cannot tell whether that means anything: on MH_01, tracking the same images again with noise of one grey level added moves the ATE between {{< var ch32.nf_re_mh01_none_lo >}} and
+{{< var ch32.nf_re_mh01_none_hi >}} mm over six runs, a standard deviation of {{< var ch32.nf_re_mh01_none_sd >}}%. The fall on V2_01 is far beyond that; a fall of a third, as on V2_02 and
+MH_01, is only two to three times it. The fall of the NEES, by a factor of 17 or more on every flight, does not depend on such luck.
 
 Two checks of this experiment failed. In simulation with the sheet's own noise, single flights missed the true density by more than a factor 2, mostly downwards, because at
 that size one pixel of image noise covers it. And V2_03, a flight the study had not used, was the test: with the mean of the five, {{< var ch32.nf_mean >}}, its NEES is {{< var ch32.nf_v203_nees >}}
 where I had allowed 6, and its ATE {{< var ch32.nf_v203_ate_m >}} m. With the sheet's density it is {{< var ch32.nf_v203_ate1_m >}} m. The noise is not what breaks that flight. For long stretches its right image is half as bright as the
-left, the tracker assumes that they are equal, and the filter flies on the IMU alone. A noise model repairs only what is noise
-(`docs/msckf-diagnosis.md`, steps 10 to 12).
+left, the tracker assumes that they are equal, and the filter flies on the IMU alone. A noise model repairs only what is noise.
+
+The repair belongs in the tracker: bring the images to the same brightness before matching them (@sec-exposure). Over six tracking runs, V2_03 then has a median ATE of {{< var ch32.nf_re_v203_time >}} mm
+({{< var ch32.nf_re_v203_time_lo >}} to {{< var ch32.nf_re_v203_time_hi >}}) instead of {{< var ch32.nf_re_v203_none >}} mm ({{< var ch32.nf_re_v203_none_lo >}} to
+{{< var ch32.nf_re_v203_none_hi >}}), with the same density. Its NEES stays at {{< var ch32.nf_re_v203_time_nees >}}, too high, and now the noise is the reason: this flight asks for more than the
+others. At 20 times the sheet's density the NEES is {{< var ch32.nf_v203_nees20 >}}. The likelihood still rises a little up to 40, the last value tried, so it names no number here, only a direction. Two faults
+sat on top of each other, and the second one could be seen only after the first was gone. V2_03 was used to find the repair, so it does not confirm it; that takes a flight nobody has looked at
+(`docs/msckf-diagnosis.md`, steps 10 to 13).
 
 The legged robot of @sec-consistency-claim and this filter fail in opposite directions on the same quantity, a
 3-dimensional velocity, by a factor of 2 to 3 one way and about {{< var ch32.e_nees_dof >}} the other. Neither number generalises beyond its filter, its

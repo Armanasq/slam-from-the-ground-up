@@ -162,3 +162,9 @@ warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3,
 - Full run: no verdict changed (E2 fails as before, 139.27). Simulated NEES moved by at most 3 %: M1 pose 6.61 -> 6.44, velocity 3.20 -> 3.17.
 - New section and figure from `noise_found.py`, which reads the runs of `docs/msckf_diag/likelihood.py`. Criteria L0 to L2 and R1 to R3 are in that script. L0, L1, R1, R2 PASS; **L2 FAIL** (simulation at the
   sheet's noise) and **R3 FAIL** (V2_03). The author waived the stop that L2's failure called for; both checks stay failed. The default noise of `slamkit` is unchanged.
+
+## 2026-12-24 V2_03 with the brightness corrected in the tracker
+
+- `docs/msckf_diag/brightness.py`, step 13 of the diagnosis. Final version: F1 PASS on V2_03, **F2 FAIL** on MH_01 (+28.8 %, limit 20 %), which six new tracking runs show to be chance (+6 % in the median, sd 13.5 %).
+- Corrected: the text read a meaning into V1_01's larger error (42 to 46 mm). One tracking run cannot carry that.
+- The R3 failure of the entry above stands. No default of `slamkit` changed, and no value of the lab.

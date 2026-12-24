@@ -567,9 +567,46 @@ fewer corners, and on EuRoC halving the brightness takes ORB from {{< var ch08.d
 per pair to {{< var ch08.dc_euroc_gain_0p5_ORB >}}. The
 tracker also has to see every frame in between, and it loses tracks on the way: at EuRoC gap 16 it keeps
 {{< var ch08.ninl_KLT_euroc_16 >}} correct tracks against ORB's {{< var ch08.ninl_ORB_euroc_16 >}} matches. So tracking wins between
-consecutive frames of a camera with steady exposure, where it is the most accurate and the least often wrong;
+consecutive frames of a camera with steady exposure (@sec-exposure repairs the other case), where it is the most accurate and the least often wrong;
 matching wins when exposure changes, when frames are far apart, and whenever a lost point must be found again, which
 tracking cannot do at all.
+
+### Two cameras, two exposures {#sec-exposure}
+
+A stereo pair looks at one scene at one moment, and its images can still differ in brightness, because each camera sets its own exposure. How much can the tracker take? Shift
+an image by a known 20.3 px, darken the copy, and look for the corners in it. With equal brightness {{< var ch08.ex_close_raw_100 >}}% of the matches lie within 0.1 px of the truth.
+At 98% of the brightness it is {{< var ch08.ex_close_raw_98 >}}%, at 95% only {{< var ch08.ex_close_raw_95 >}}%, and nearly all of these matches still pass the forward-backward test. At half the
+brightness {{< var ch08.ex_match_raw_50 >}}% of the corners are matched at all. The small differences are the dangerous ones: the matches are there, and they are wrong by a fraction of a pixel.
+
+![Left: corners matched within 0.1 px of a known shift, against the brightness of the second image. Right: stereo matches along EuRoC V2_03, as recorded
+and after `match_exposure`; grey where the right image has less than 0.6 of the left one's brightness.](figures/exposure.png){#fig-exposure}
+
+The obvious repair gives the second image the mean and the spread of the first. It gets the matches back, but only {{< var ch08.ex_whole_100 >}}% of them within 0.1 px, even where nothing was
+darkened. The mean of an image depends on what is in view, and the two cameras do not see quite the same things. The comparison has to be made on the same scene points, and to
+know these you need matches. So match twice:
+
+```{.python filename="slamkit/vio.py"}
+    q, ok = _lk_both_ways(I, first, pts, fb_thr, lk)
+    if ok.sum() < 8:
+        return first
+
+    def mean(A, p):                          # over the patch around each matched corner
+        A = cv2.blur(A, lk["winSize"])
+        return cv2.remap(A, p[ok, 0][None], None, cv2.INTER_LINEAR)[0]
+    mf, mg = mean(f, pts), mean(g, q)
+    vf, vg = mean(f * f, pts) - mf**2, mean(g * g, q) - mg**2
+    gain = np.median(np.sqrt(np.maximum(vf, 1e-3) / np.maximum(vg, 1e-3)))
+    return to_uint8(g * gain + np.median(mf - gain * mg))
+```
+
+This is the end of `vio.match_exposure`. `first` is the image after the crude repair, good enough to find the corners again. Around every pair of matched corners the patches show the
+same surface, so the ratio of their spreads is the gain and what is left between their means is the offset. The medians ignore the wrong matches. The second matching then has {{< var ch08.ex_close_fix_50 >}} to
+{{< var ch08.ex_close_fix_98 >}}% of its matches within 0.1 px at every brightness tried.
+
+On V2_03, the hardest flight of its room, the right image has less than 0.6 of the left one's brightness in {{< var ch08.ex_v203_dark >}}% of the frames (@fig-exposure). The median number of stereo matches there is
+{{< var ch08.ex_v203_raw >}}, and {{< var ch08.ex_v203_fix >}} after the repair. `vio.klt_tracks(..., equal_exposure=False)` does this before every match, in time as well as from left to right, and
+@sec-consistency-found shows what it is worth to a filter. One gain for the whole image does not cover vignetting or a lamp that only one camera sees; for that, each patch needs its own gain
+and offset inside the Gauss-Newton step. Before you blame a filter for a hard flight, plot the mean brightness of both images over time.
 
 ### The ratio threshold {#sec-ratio}
 
