@@ -845,7 +845,7 @@ window.Quarto = {
 <p><span id="eq-gpu-amdahl"><span class="math display">\[
 G = \frac{1}{(1 - p) + p / s + c} \;&lt;\; \frac{1}{1 - p} .
 \tag{37.1}\]</span></span></p>
-<p>With <span class="math inline">\(p = 0.33\)</span> and <span class="math inline">\(s = 10\)</span> it is <span class="math inline">\(1 / (0.67 + 0.033) = 1.42\)</span>, before a single byte is copied. This was learnt the slow way. The first GPU version of this matcher moved the search alone. It was correct, it was faster than the compiled search, and the match as a whole became only 1.1 to 1.2 times faster (<code>docs/plan/2026-12-24-native-kernels.md</code>).</p>
+<p>With <span class="math inline">\(p = 0.33\)</span> and <span class="math inline">\(s = 10\)</span> it is <span class="math inline">\(1 / (0.67 + 0.033) = 1.42\)</span>, before a single byte is copied. This was learnt the slow way. The first GPU version of this matcher moved the search alone. It was correct, it was faster than the compiled search, and the match as a whole became only 1.1 to 1.2 times faster (<code>docs/native-kernels.md</code>).</p>
 <p>The version that <code>slamkit</code> has now moves the whole match: the points go over once, and the card builds the lookup table, turns the scan to every angle, searches, and sends one pose back. That takes 0.8 ms, a factor of 25. The arithmetic on the card is no cleverer than before. What changed is <span class="math inline">\(p\)</span>.</p>
 <p>Two more jobs were moved the same way, the occupancy map of chapter 28 and the bundle adjustment of chapter 12. In all three the data goes over once and the answer comes back once, or nearly:</p>
 <div id="tbl-gpu-jobs" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -959,7 +959,7 @@ Figure&nbsp;37.1: The gain of the whole job against the share that was moved, fo
 </figure>
 </div>
 </div>
-<p>So the order of work is: profile the job, write <span class="math inline">\(1/(1-p)\)</span> on paper, and stop there if it is not worth a second language. For the front end of chapter 16 it was not. A compiled matcher was 7 to 8 times faster than the NumPy one and the system gained 7 % (<code>docs/plan/2026-12-24-native-kernels.md</code>), because the matching was already a small part of a frame. The kernel was thrown away.</p>
+<p>So the order of work is: profile the job, write <span class="math inline">\(1/(1-p)\)</span> on paper, and stop there if it is not worth a second language. For the front end of chapter 16 it was not. A compiled matcher was 7 to 8 times faster than the NumPy one and the system gained 7 % (<code>docs/native-kernels.md</code>), because the matching was already a small part of a frame. The kernel was thrown away.</p>
 </section>
 <section id="sec-gpu-threads" class="level2 page-columns page-full" data-number="37.2">
 <h2 data-number="37.2" class="anchored" data-anchor-id="sec-gpu-threads"><span class="header-section-number">37.2</span> Many slow threads</h2>

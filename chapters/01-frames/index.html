@@ -821,7 +821,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Status of this chapter’s lab: no open failed checks; retired by the owner and replaced: K4 by K4r. The gravity check K4 chose its still window badly; the course owner retired it on 20 December 2026, and its replacement K4r, run on two sequences the chapter had not read, passes (<a href="#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a>).</p>
+<p>Status of this chapter’s lab: no open failed checks; retired and replaced: K4 by K4r. The gravity check K4 chose its still window badly; I retired it on 20 December 2026, and its replacement K4r, run on two sequences the chapter had not read, passes (<a href="#sec-gravity-check" class="quarto-xref"><span>Section 1.4.2</span></a>).</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note callout-titled">
@@ -1132,7 +1132,7 @@ Figure&nbsp;1.2: Angle between measured and predicted gravity in the first still
 </figcaption>
 </figure>
 </div>
-<p>So the convention is right and the check was badly specified. K4 was not rewritten to pass; a check changed after it fails is no longer a test. The course owner retired it on 20 December 2026, and its replacement K4r was written down before it ran, on EuRoC V2_02 and V2_03, which the chapter had not read. K4r keeps only the ground-truth speed gate, takes the first 2 s of still rows (at least 200 samples, so the vibration averages down), and takes its bound from the sequence’s own floor: the 95th percentile of the 0.5 s block angles above. On V2_02 the still window holds 397 samples and misses by 0.79° against a floor of 1.26°, with <span class="math inline">\(|f_B|\)</span> = 9.826 m/s²; on V2_03, 400 samples, 0.64° against 1.28° and 9.820 m/s². The conjugate misses by 144° and 148°, so the test can still fail. A “still” window on a vehicle with spinning rotors needs many samples and a bound measured on the same flight, not a threshold on single samples.</p>
+<p>So the convention is right and the check was badly specified. K4 was not rewritten to pass; a check changed after it fails is no longer a test. I retired it on 20 December 2026, and its replacement K4r was written down before it ran, on EuRoC V2_02 and V2_03, which the chapter had not read. K4r keeps only the ground-truth speed gate, takes the first 2 s of still rows (at least 200 samples, so the vibration averages down), and takes its bound from the sequence’s own floor: the 95th percentile of the 0.5 s block angles above. On V2_02 the still window holds 397 samples and misses by 0.79° against a floor of 1.26°, with <span class="math inline">\(|f_B|\)</span> = 9.826 m/s²; on V2_03, 400 samples, 0.64° against 1.28° and 9.820 m/s². The conjugate misses by 144° and 148°, so the test can still fail. A “still” window on a vehicle with spinning rotors needs many samples and a bound measured on the same flight, not a threshold on single samples.</p>
 </section>
 </section>
 <section id="sec-frames-write" class="level2" data-number="1.5">
