@@ -386,7 +386,7 @@ def test_tracking_through_a_jump_of_the_exposure():
 def test_one_landmark_that_overshoots_does_not_stop_the_window(monkeypatch, native):
     """A landmark 4 times too far away needs a damped step. With the damping on the states alone no try succeeded and every
     other landmark kept its error too."""
-    monkeypatch.setenv("SLAMKIT_NATIVE", native)
+    monkeypatch.setattr(vio._native, "_on", native == "1")             # the environment is read once, at import
     sim = vio.simulate(1.0, seed=3)
 
     def solved(spoil):
@@ -410,7 +410,7 @@ def test_one_landmark_that_overshoots_does_not_stop_the_window(monkeypatch, nati
 def test_a_landmark_too_close_to_see_does_not_freeze_the_window(monkeypatch, native):
     """An observation nearer than 0.1 m costs the same constant before and after a step. While only the trial cost held
     it, every step looked 1499 worse than the start and was refused."""
-    monkeypatch.setenv("SLAMKIT_NATIVE", native)
+    monkeypatch.setattr(vio._native, "_on", native == "1")             # the environment is read once, at import
     sim = vio.simulate(1.0, seed=3)
     w = vio.Window(sim.cam, huber=3.0, iters=30)
     for i, (k, ids, z) in enumerate(sim.frames[:5]):

@@ -7,6 +7,8 @@ error in the text, name the section and, if you have one, the source and its pag
 
 - a test compares with an answer that does not come from `slamkit`: a hand calculation, a closed form, SciPy, GTSAM,
   evo, or data with a known truth
+- its input is one for which right and wrong differ: $f_x \ne f_y$, a turned camera, a weight that is not 1, a covariance
+  that is not diagonal. `python tools/plant_faults.py tests/test_yours.py` shows which of 75 known mistakes a test sees
 - the published numbers come from the NumPy code. A change that moves one of them needs a rerun of the chapter
 - compiled kernels follow [their own rules](docs/native-kernels.md)
 - a module imports only from its own layer or a lower one ([architecture](docs/architecture.md))

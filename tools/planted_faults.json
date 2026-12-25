@@ -1,0 +1,912 @@
+[
+ {
+  "id": "pose-euler-lock",
+  "what": "tolerance on sin(pitch) taken for one on the angle: all of |pitch| > 87.4 deg is treated as gimbal lock; a user with a nose-up body loses roll",
+  "first": "caught",
+  "edits": [
+   [
+    "core/pose.py",
+    "abs(abs(R[2, 0]) - 1) < 1e-9",
+    "abs(abs(R[2, 0]) - 1) < 1e-3"
+   ]
+  ]
+ },
+ {
+  "id": "lie-cov-order",
+  "what": "noise of step k added before the step instead of after it: the covariance is expressed one frame off",
+  "first": "caught",
+  "edits": [
+   [
+    "core/lie_single.py",
+    "S = A @ S @ A.T + Q",
+    "S = A @ (S + Q) @ A.T"
+   ]
+  ]
+ },
+ {
+  "id": "corelie-se23-copy",
+  "what": "copy and paste: the velocity block of the SE_2(3) inverse Jacobian uses rho instead of nu",
+  "first": "caught",
+  "edits": [
+   [
+    "core/lie.py",
+    "out[..., 3:6, 6:] = -Ji @ _q_se3(xi[..., 3:6], xi[..., 6:]) @ Ji",
+    "out[..., 3:6, 6:] = -Ji @ _q_se3(xi[..., :3], xi[..., 6:]) @ Ji"
+   ]
+  ]
+ },
+ {
+  "id": "frames-add-gap",
+  "what": "streaming samples into an edge drops its max_gap_ns, so a lookup inside a dropout is bridged silently",
+  "first": "missed",
+  "edits": [
+   [
+    "core/frames.py",
+    "e[3] if max_gap_ns is None else max_gap_ns)",
+    "max_gap_ns)"
+   ]
+  ]
+ },
+ {
+  "id": "time-float-epoch",
+  "what": "convert to float first, subtract after: Unix stamps lose up to 128 ns",
+  "first": "no effect",
+  "edits": [
+   [
+    "core/time.py",
+    "(np.asarray(ns, np.int64) - np.int64(epoch)).astype(float) / NS",
+    "(np.asarray(ns, np.int64).astype(float) - float(epoch)) / NS"
+   ]
+  ]
+ },
+ {
+  "id": "cam-k3",
+  "what": "third radial coefficient forgotten in d radial / d r2; invisible while k3 = 0",
+  "first": "missed",
+  "edits": [
+   [
+    "sensors/camera.py",
+    " + 3 * k3 * r2**2 ",
+    " "
+   ]
+  ]
+ },
+ {
+  "id": "cam-calib-dof",
+  "what": "residual variance without the degrees of freedom used by the parameters: reported sigmas too small",
+  "first": "missed",
+  "edits": [
+   [
+    "sensors/camera.py",
+    "s2 = r @ r / (len(r) - free.sum())",
+    "s2 = r @ r / len(r)"
+   ]
+  ]
+ },
+ {
+  "id": "cam-stereo-P",
+  "what": "baseline from P_right alone: right for KITTI P0/P1, 12 % short for the colour pair P2/P3 whose P_left[0,3] is not 0",
+  "first": "missed",
+  "edits": [
+   [
+    "sensors/camera.py",
+    "(P_left[0, 3] - P_right[0, 3]) / f",
+    "-P_right[0, 3] / f"
+   ]
+  ]
+ },
+ {
+  "id": "imu-acc-hold",
+  "what": "second half of the interval uses the old accelerometer sample: a forward hold that lags half a sample",
+  "first": "caught",
+  "edits": [
+   [
+    "sensors/imu.py",
+    "0.0 * w[..., k + 1, :], a[..., k + 1, :], h, g)",
+    "0.0 * w[..., k + 1, :], a[..., k, :], h, g)"
+   ]
+  ]
+ },
+ {
+  "id": "preint-order",
+  "what": "position Jacobians use the velocity Jacobians after their update, not before: relative error about 2/n in dp/dba",
+  "first": "caught",
+  "edits": [
+   [
+    "sensors/preint.py",
+    "        dp_dba = dp_dba + dv_dba * H - 0.5 * Rc * H ** 2\n        dp_dbg = dp_dbg + dv_dbg * H - 0.5 * Rca @ dRc_dbg * H ** 2\n        dv_dba = dv_dba - Rc * H\n        dv_dbg = dv_dbg - Rca @ dRc_dbg * H\n",
+    "        dv_dba = dv_dba - Rc * H\n        dv_dbg = dv_dbg - Rca @ dRc_dbg * H\n        dp_dba = dp_dba + dv_dba * H - 0.5 * Rc * H ** 2\n        dp_dbg = dp_dbg + dv_dbg * H - 0.5 * Rca @ dRc_dbg * H ** 2\n"
+   ]
+  ]
+ },
+ {
+  "id": "preint-persistent-std",
+  "what": "standard deviations put where variances belong",
+  "first": "caught",
+  "edits": [
+   [
+    "sensors/preint.py",
+    "[s_rate ** 2, s_acc ** 2]",
+    "[s_rate, s_acc]"
+   ]
+  ]
+ },
+ {
+  "id": "spline-alpha-stale",
+  "what": "the angular acceleration uses the rate of the previous recursion step; wrong only by a second-order term",
+  "first": "caught",
+  "edits": [
+   [
+    "core/spline.py",
+    "        w = np.einsum(\"nji,nj->ni\", A, w) + dlam[:, j, None] * d                     # eq-omega-rec\n        a = (dlam[:, j, None] * np.cross(w, d) + np.einsum(\"nji,nj->ni\", A, a)\n             + ddlam[:, j, None] * d)                                               # eq-alpha-rec\n",
+    "        a = (dlam[:, j, None] * np.cross(w, d) + np.einsum(\"nji,nj->ni\", A, a)\n             + ddlam[:, j, None] * d)                                               # eq-alpha-rec\n        w = np.einsum(\"nji,nj->ni\", A, w) + dlam[:, j, None] * d                     # eq-omega-rec\n"
+   ]
+  ]
+ },
+ {
+  "id": "factors-info-chol",
+  "what": "lower instead of upper factor as whitener: L^T L = I holds only for a diagonal information matrix",
+  "first": "caught",
+  "edits": [
+   [
+    "optim/factors.py",
+    "np.swapaxes(np.linalg.cholesky(I), -1, -2)",
+    "np.linalg.cholesky(I)"
+   ]
+  ]
+ },
+ {
+  "id": "factors-check-scale",
+  "what": "the Jacobian check compares every column with the largest one, so a wrong column in other units (bias, focal length) passes",
+  "first": "missed",
+  "edits": [
+   [
+    "optim/factors.py",
+    "np.maximum(col, 1e-3 * col.max(1, keepdims=True))",
+    "col.max(1, keepdims=True)"
+   ]
+  ]
+ },
+ {
+  "id": "opt-hessian-weight",
+  "what": "IRLS weight applied to both factors of J^T J, so H carries w^2; the covariance after a robust solve is wrong",
+  "first": "missed",
+  "edits": [
+   [
+    "optim/opt.py",
+    "sw = np.repeat(np.sqrt(kernel.weight(np.linalg.norm(r, axis=1))), r.shape[1])",
+    "sw = np.repeat(kernel.weight(np.linalg.norm(r, axis=1)), r.shape[1])"
+   ]
+  ]
+ },
+ {
+  "id": "solve-damp-elim",
+  "what": "LM damps the kept variables and forgets the eliminated ones; a point with weak parallax makes H_ee singular",
+  "first": "caught",
+  "edits": [
+   [
+    "optim/solve.py",
+    "Hee + mu * D[self.N:].reshape(-1, e, 1) * np.eye(e)",
+    "Hee"
+   ]
+  ]
+ },
+ {
+  "id": "solve-nullity-units",
+  "what": "rank decided on columns in raw units (metres, radians, pixels of focal length)",
+  "first": "caught",
+  "edits": [
+   [
+    "optim/solve.py",
+    "    J = J @ sp.diags(1.0 / np.where(norm > 0, norm, 1.0))\n",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "ba-gauge-frame",
+  "what": "the held translation coordinate of camera 1 is picked in the camera frame, while the tangent rho = R^T t lives in the other one",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/ba.py",
+    "np.argmax(np.abs(c1 - c0))",
+    "np.argmax(np.abs(s.T[1][:3, :3] @ (c1 - c0)))"
+   ]
+  ]
+ },
+ {
+  "id": "ba-gate-unit",
+  "what": "chi-square bound compared with the norm, not its square: outliers up to 7.8 sigma stay in the map",
+  "first": "caught",
+  "edits": [
+   [
+    "estimation/ba.py",
+    "np.where(dof3, np.sqrt(7.815), np.sqrt(5.991))",
+    "np.where(dof3, 7.815, 5.991)"
+   ]
+  ]
+ },
+ {
+  "id": "ba-window-held",
+  "what": "the oldest keyframe of the window is held too, so the window has one free keyframe fewer than asked",
+  "first": "caught",
+  "edits": [
+   [
+    "estimation/ba.py",
+    "held = cams[cams < win0]",
+    "held = cams[cams <= win0]"
+   ]
+  ]
+ },
+ {
+  "id": "ba-stale-pose",
+  "what": "tracking goes on from the pose before the adjustment while the map has moved",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/ba.py",
+    "                T_cw = kfT[-1]\n",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "graph-q-term",
+  "what": "last term of Q dropped in the batched copy of the SE(3) inverse Jacobian; grows with theta^3 rho",
+  "first": "caught",
+  "edits": [
+   [
+    "optim/graph.py",
+    " - 0.5 * (D - 3 * E) * (WPW @ W + W @ WPW)\n",
+    "\n"
+   ]
+  ]
+ },
+ {
+  "id": "robust-pcm-cross",
+  "what": "correlation of the two odometry stretches forgotten when they overlap; PCM distances wrong for nested or overlapping loops",
+  "first": "caught",
+  "edits": [
+   [
+    "optim/robust.py",
+    "\n               + X12 + T(X12))",
+    ")"
+   ]
+  ]
+ },
+ {
+  "id": "robust-sc-phi",
+  "what": "switch prior whitened with Phi instead of sqrt(Phi); right only for Phi = 1",
+  "first": "missed",
+  "edits": [
+   [
+    "optim/robust.py",
+    "np.sqrt(self.phi) * (1.0 - s)",
+    "self.phi * (1.0 - s)"
+   ],
+   [
+    "optim/robust.py",
+    "-np.sqrt(self.phi)",
+    "-self.phi"
+   ]
+  ]
+ },
+ {
+  "id": "certify-gap",
+  "what": "trace of the feasible set taken as n, not d n: the reported gap bound is d times too small and may lie below the true gap",
+  "first": "caught",
+  "edits": [
+   [
+    "optim/certify.py",
+    "max(0.0, -lam_min * d * n)",
+    "max(0.0, -lam_min * n)"
+   ]
+  ]
+ },
+ {
+  "id": "flt-gyro-density",
+  "what": "per-sample gyro sigma used as a continuous density: attitude covariance 1/dt too large, accelerometer trusted too much",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/filters.py",
+    "[(sg * dt) ** 2] * 3",
+    "[sg**2 * dt] * 3"
+   ]
+  ]
+ },
+ {
+  "id": "flt-tau-onesided",
+  "what": "the integral of the autocorrelation taken over positive lags only: sigma_f too small, attitude filter overconfident",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/filters.py",
+    "sdyn**2 * 2 * tau * fs",
+    "sdyn**2 * tau * fs"
+   ]
+  ]
+ },
+ {
+  "id": "asc-q-frame",
+  "what": "odometry noise given in the body frame added in the world frame: wrong along/cross-track covariance after a turn",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/assoc.py",
+    "P[:3, :3] += G @ Q @ G.T",
+    "P[:3, :3] += Q"
+   ]
+  ]
+ },
+ {
+  "id": "asc-stale-weights",
+  "what": "weights kept after resampling: every likelihood counts twice, particle set collapses",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/assoc.py",
+    "mu_l[idx], P_l[idx]\n            logw = np.zeros(M)",
+    "mu_l[idx], P_l[idx]\n            logw = np.log(w[idx])"
+   ]
+  ]
+ },
+ {
+  "id": "asc-jc-dof",
+  "what": "joint gate counts pairings, not measurement dimensions: correct joint hypotheses are refused",
+  "first": "caught",
+  "edits": [
+   [
+    "estimation/assoc.py",
+    "thr[p] = chi2.ppf(alpha, p)",
+    "thr[p] = chi2.ppf(alpha, p // 2)"
+   ]
+  ]
+ },
+ {
+  "id": "vio-fej-velocity",
+  "what": "FEJ applied to position and clones but not to velocity: yaw becomes observable again, heading covariance too small",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/vio.py",
+    "-hat(v1 - self.v_fe - GW * dt)",
+    "-hat(v1 - self.v - GW * dt)"
+   ]
+  ]
+ },
+ {
+  "id": "vio-stamp-bias-jac",
+  "what": "second half step rotates first, so v and p depend on the gyro bias at once; term of order dt^2 forgotten",
+  "first": "caught",
+  "edits": [
+   [
+    "estimation/vio.py",
+    "        if to_stamp:                                                   # the gyro bias turned Rk before it rotated a\n            F[3:6, 9:12] = 0.5 * hat(Ra) @ Rk @ Jw * dt**2\n            F[6:9, 9:12] = hat(Ra) @ Rk @ Jw * dt\n",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "vio-biaswalk-sqrt",
+  "what": "bias random walk scaled with dt instead of sqrt(dt) between keyframes: bias too stiff, wrong when it moves",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/vio.py",
+    "* np.sqrt(pim.dt)\n        rb = (np.r_[",
+    "* pim.dt\n        rb = (np.r_["
+   ],
+   [
+    "estimation/vio.py",
+    "* np.sqrt(pim.dt)\n                rb = np.r_[",
+    "* pim.dt\n                rb = np.r_["
+   ]
+  ]
+ },
+ {
+  "id": "vio-between-dt",
+  "what": "the interpolated steps keep the nominal sample period: the factor spans a different time than t1 - t0 for an unsynchronised camera",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/vio.py",
+    "s, dt = np.linspace(t0, t1, n + 1), (t1 - t0) / n",
+    "s = np.linspace(t0, t1, n + 1)"
+   ]
+  ]
+ },
+ {
+  "id": "vio-marg-stale-g",
+  "what": "the old prior enters the new one with its gradient at the old linearisation point: prior pulls to the wrong place",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/vio.py",
+    "g, H, _ = self._prior_terms()",
+    "H, g, _ = self.prior"
+   ]
+  ]
+ },
+ {
+  "id": "vio-long-tracks",
+  "what": "a track longer than the clone window silently loses its oldest observations when the clone goes",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/vio.py",
+    "if tr not in seen or (oldest is not None and ob[0][0] == oldest)]",
+    "if tr not in seen]"
+   ]
+  ]
+ },
+ {
+  "id": "vio-gyrobias-delta",
+  "what": "returns the correction, not the bias: wrong as soon as the preintegration used a non-zero bias (second iteration)",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/vio.py",
+    "return pims[0].bg + db",
+    "return db"
+   ]
+  ]
+ },
+ {
+  "id": "vio-klt-row",
+  "what": "sign of the row offset between the rectified images: stereo matches vanish on a rig with an offset",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/vio.py",
+    "pts[:, 0, 1] - row_offset) < 1.5",
+    "pts[:, 0, 1] + row_offset) < 1.5"
+   ]
+  ]
+ },
+ {
+  "id": "vio-cost-prior",
+  "what": "step acceptance compares a cost without the prior with one that has it: good steps refused or bad ones taken",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/vio.py",
+    "        if self.prior is not None:\n            c += self._prior_terms()[2]\n        return c",
+    "        return c"
+   ]
+  ]
+ },
+ {
+  "id": "lio-iekf-side",
+  "what": "left instead of right Jacobian of the accumulated rotation in the iterated update",
+  "first": "no effect",
+  "edits": [
+   [
+    "estimation/lio.py",
+    "= jr_so3(e[0:3])",
+    "= jr_so3(-e[0:3])"
+   ]
+  ]
+ },
+ {
+  "id": "lio-sigma-var",
+  "what": "standard deviation used as a variance: LiDAR weighted 20 times too little at 5 cm",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/lio.py",
+    "self.sigma ** 2 / wgt",
+    "self.sigma / wgt"
+   ]
+  ]
+ },
+ {
+  "id": "lio-pivot",
+  "what": "Jacobian about the map origin, update about the sensor: right at the start of a drive, wrong far from it",
+  "first": "caught",
+  "edits": [
+   [
+    "estimation/lio.py",
+    "_p2pl_normal_equations(P[ok], lmap.P[j[ok]], c, T[:3, 3])",
+    "_p2pl_normal_equations(P[ok], lmap.P[j[ok]], c, np.zeros(3))"
+   ]
+  ]
+ },
+ {
+  "id": "fus-diff-corr",
+  "what": "pseudorange differences share the reference satellite; their correlation is forgotten in the information",
+  "first": "caught",
+  "edits": [
+   [
+    "estimation/fusion.py",
+    "Lam = H.T @ np.linalg.solve(C, H)",
+    "Lam = H.T @ H / (2 * sigma_rho ** 2)"
+   ]
+  ]
+ },
+ {
+  "id": "cal-transfer-fy",
+  "what": "fx used for the rows when back-projecting: invisible on a camera with fx = fy",
+  "first": "missed",
+  "edits": [
+   [
+    "estimation/calib.py",
+    "(za[a][ok, 1] - cy) / K[1, 1] * Z",
+    "(za[a][ok, 1] - cy) / fx * Z"
+   ]
+  ]
+ },
+ {
+  "id": "cal-td-jac",
+  "what": "velocity rotated by the pose at t, not at t + td: exact only at td = 0",
+  "first": "caught",
+  "edits": [
+   [
+    "estimation/calib.py",
+    "- E.T @ R_WC.T @ v_W               # eq-td-jac",
+    "- R_WC.T @ v_W               # eq-td-jac"
+   ]
+  ]
+ },
+ {
+  "id": "con-fej-dropped",
+  "what": "the fej option is accepted and ignored: the consistency study runs the plain filter",
+  "first": "missed",
+  "edits": [
+   [
+    "diagnostics/consistency.py",
+    "f = Filter(x0, P0, noise, cam, n_clones, fej)",
+    "f = Filter(x0, P0, noise, cam, n_clones)"
+   ]
+  ]
+ },
+ {
+  "id": "con-nees-truth-noise",
+  "what": "a wrong assumed measurement noise is then not seen in the expected NEES",
+  "first": "missed",
+  "edits": [
+   [
+    "diagnostics/consistency.py",
+    "Kn @ Rt @ Kn.T",
+    "Kn @ R @ Kn.T"
+   ]
+  ]
+ },
+ {
+  "id": "reg-gicp-rot",
+  "what": "source covariances not rotated into the target frame: wrong weighting at a large rotation",
+  "first": "missed",
+  "edits": [
+   [
+    "frontend/registration.py",
+    "R @ src.C[i] @ R.T",
+    "src.C[i]"
+   ]
+  ]
+ },
+ {
+  "id": "reg-voxel-trunc",
+  "what": "casting truncates towards zero: the voxels at the origin are twice as wide per axis",
+  "first": "missed",
+  "edits": [
+   [
+    "frontend/registration.py",
+    "np.floor(P / size).astype(np.int64)",
+    "(P / size).astype(np.int64)"
+   ]
+  ]
+ },
+ {
+  "id": "exo-event-level",
+  "what": "memorised level set to the frame value, not to the last crossed level: the remainder below C is lost at every frame, too few events",
+  "first": "caught",
+  "edits": [
+   [
+    "sensors/exotic.py",
+    "Lref[ys, xs] += s * m * C",
+    "Lref[ys, xs] = L1[ys, xs]"
+   ]
+  ]
+ },
+ {
+  "id": "klt-guess-scale",
+  "what": "the initial guess is given in full-size pixels but used at the coarsest level; seen by anyone who seeds the tracker (IMU, previous motion)",
+  "first": "missed",
+  "edits": [
+   [
+    "frontend/features.py",
+    "(np.asarray(guess, float) - pts) / 2 ** levels",
+    "(np.asarray(guess, float) - pts)"
+   ]
+  ]
+ },
+ {
+  "id": "tdir-std",
+  "what": "residual standard deviation in place of the variance; the reported spread of the translation direction is wrong",
+  "first": "missed",
+  "edits": [
+   [
+    "frontend/twoview.py",
+    "C = r0.var() * np.linalg.inv(J.T @ J)",
+    "C = r0.std() * np.linalg.inv(J.T @ J)"
+   ]
+  ]
+ },
+ {
+  "id": "ransac-refit-mix",
+  "what": "when the refit loses the consensus only the mask is restored, so E and its mask do not belong together",
+  "first": "caught",
+  "edits": [
+   [
+    "frontend/twoview.py",
+    "E, inl = E_best, best",
+    "inl = best"
+   ]
+  ]
+ },
+ {
+  "id": "pnp-jac-whiten",
+  "what": "residual divided by the pixel sigma of the pyramid level, Jacobian not; the poses of tracking are weighted wrongly",
+  "first": "caught",
+  "edits": [
+   [
+    "frontend/vo.py",
+    "return (Jp @ dX / np.reshape(self.s, (-1, 1, 1))).reshape(-1, 6)",
+    "return (Jp @ dX).reshape(-1, 6)"
+   ]
+  ]
+ },
+ {
+  "id": "direct-undo-brightness",
+  "what": "a rejected step restores the pose but not the brightness",
+  "first": "no effect",
+  "edits": [
+   [
+    "frontend/direct.py",
+    "T, a, b = T_prev, a_prev, b_prev",
+    "T = T_prev"
+   ]
+  ]
+ },
+ {
+  "id": "direct-fc-frame",
+  "what": "forward Jacobian of a right increment without R; right only near the identity",
+  "first": "missed",
+  "edits": [
+   [
+    "frontend/direct.py",
+    "project_jacobian(q[ok], KL)) @ T[:3, :3], X[ok])",
+    "project_jacobian(q[ok], KL)), X[ok])"
+   ]
+  ]
+ },
+ {
+  "id": "stereo-band-offset",
+  "what": "the candidate search forgets the row offset, the exact test after it does not: matches vanish without a message",
+  "first": "caught",
+  "edits": [
+   [
+    "frontend/vo.py",
+    "i, j = _window(uL + [0, row_offset], uR, -d1, -d0, 2.0)",
+    "i, j = _window(uL, uR, -d1, -d0, 2.0)"
+   ]
+  ]
+ },
+ {
+  "id": "vo-velocity-order",
+  "what": "velocity in the world frame applied as one in the camera frame; right until the camera has turned",
+  "first": "missed",
+  "edits": [
+   [
+    "frontend/vo.py",
+    "v, T_cw = (np.eye(4) if lost else T @ inv_T(T_cw)), T",
+    "v, T_cw = (np.eye(4) if lost else inv_T(T_cw) @ T), T"
+   ]
+  ]
+ },
+ {
+  "id": "vo-desc-index",
+  "what": "index in the local window used as an index in the map; the same thing until the first keyframe leaves the window",
+  "first": "missed",
+  "edits": [
+   [
+    "frontend/vo.py",
+    "M.D[loc[im]] = desc[ik]                     #",
+    "M.D[im] = desc[ik]                     #"
+   ]
+  ]
+ },
+ {
+  "id": "temporal-no-reset",
+  "what": "a query without a match does not break the row of consistent matches; false loops pass the temporal test",
+  "first": "missed",
+  "edits": [
+   [
+    "frontend/place.py",
+    "        if len(m) == 0:\n            prev, run = None, 0\n            continue",
+    "        if len(m) == 0:\n            continue"
+   ]
+  ]
+ },
+ {
+  "id": "sc-negative-heights",
+  "what": "the maximum starts at 0, so every bin whose highest point is below the sensor (road, kerbs) is lost",
+  "first": "missed",
+  "edits": [
+   [
+    "frontend/place.py",
+    "sc = np.full(nr * ns, -np.inf)",
+    "sc = np.zeros(nr * ns)"
+   ]
+  ]
+ },
+ {
+  "id": "maps-far-box-overlap",
+  "what": "in the branch for large scans (from about 80 m at 0.1 m) a voxel hit in the scan is also marked free",
+  "first": "missed",
+  "edits": [
+   [
+    "mapping/maps.py",
+    "return keys, np.setdiff1d(free, keys, assume_unique=True)",
+    "return keys, free"
+   ]
+  ]
+ },
+ {
+  "id": "grid-cov-transpose",
+  "what": "R in place of R^T when the covariance of a match goes to the tangent of GTSAM",
+  "first": "caught",
+  "edits": [
+   [
+    "mapping/grid.py",
+    "J[:2, :2] = [[c, s], [-s, c]]",
+    "J[:2, :2] = [[c, -s], [s, c]]"
+   ]
+  ]
+ },
+ {
+  "id": "grid-bound-shift",
+  "what": "for an even block the coarse table covers c-1 .. c+f-2, so it is no longer an upper bound",
+  "first": "caught",
+  "edits": [
+   [
+    "mapping/grid.py",
+    "origin=-(f // 2), mode=\"nearest\")",
+    "origin=-((f - 1) // 2), mode=\"nearest\")"
+   ]
+  ]
+ },
+ {
+  "id": "posterior-k",
+  "what": "the error probability is shared among K classes, not the K - 1 wrong ones; the posterior is overconfident",
+  "first": "caught",
+  "edits": [
+   [
+    "mapping/semantic.py",
+    "np.log((1 - a) / (counts.shape[1] - 1))",
+    "np.log((1 - a) / counts.shape[1])"
+   ]
+  ]
+ },
+ {
+  "id": "mc-depth-variance",
+  "what": "depth sigma used as a variance; the test for moving points becomes blind along the depth direction",
+  "first": "missed",
+  "edits": [
+   [
+    "mapping/dynamic.py",
+    "sz2 = (DEPTH_C * z0 ** 2) ** 2",
+    "sz2 = DEPTH_C * z0 ** 2"
+   ]
+  ]
+ },
+ {
+  "id": "mc-map-flagged",
+  "what": "points found moving are kept out of tracking but still enter the map at the next keyframe",
+  "first": "missed",
+  "edits": [
+   [
+    "mapping/dynamic.py",
+    "new = ~used & np.isfinite(z) & ~flag",
+    "new = ~used & np.isfinite(z)"
+   ]
+  ]
+ },
+ {
+  "id": "slam-ba-stale-pose",
+  "what": "the tracker goes on from the pose before the local bundle adjustment",
+  "first": "caught",
+  "edits": [
+   [
+    "pipeline/system.py",
+    "cfg.window, cfg.iters))\n            self.T_cw = self.kfT[-1]",
+    "cfg.window, cfg.iters))"
+   ]
+  ]
+ },
+ {
+  "id": "slam-velocity-gap",
+  "what": "the motion over a gap of dropped frames is stored as the motion of one frame",
+  "first": "caught",
+  "edits": [
+   [
+    "pipeline/system.py",
+    "self.v, self.v_gap = T @ inv_T(self.T_cw), gap",
+    "self.v, self.v_gap = T @ inv_T(self.T_cw), 1"
+   ]
+  ]
+ },
+ {
+  "id": "slam-culled-points",
+  "what": "at a loop closure the points made by a culled keyframe do not move with the map",
+  "first": "missed",
+  "edits": [
+   [
+    "pipeline/system.py",
+    "ref = np.array([self._anchor(j) for j in range(n)])[self.M.kf - 1]",
+    "ref = self.M.kf - 1"
+   ]
+  ]
+ },
+ {
+  "id": "sim3-jac-whiten",
+  "what": "the square-root information multiplies the residual but not the Jacobian; right for L = I only",
+  "first": "missed",
+  "edits": [
+   [
+    "pipeline/system.py",
+    "vals.append((L @ Jk).ravel())",
+    "vals.append(Jk.ravel())"
+   ]
+  ]
+ },
+ {
+  "id": "umeyama-scale-sign",
+  "what": "the reflection fix is applied to R but not to the scale; seen for short or nearly planar noisy trajectories",
+  "first": "caught",
+  "edits": [
+   [
+    "core/pose.py",
+    "c = np.trace(np.diag(D) @ S) / sx2 if with_scale",
+    "c = D.sum() / sx2 if with_scale"
+   ]
+  ]
+ },
+ {
+  "id": "score-offset-lost",
+  "what": "the clock offset given by the user is ignored",
+  "first": "missed",
+  "edits": [
+   [
+    "evaluation/repro.py",
+    "ev.associate(t_gt, t_est, max_dt, offset)",
+    "ev.associate(t_gt, t_est, max_dt)"
+   ]
+  ]
+ },
+ {
+  "id": "tum-nanoseconds-pad",
+  "what": "fraction of a second written without leading zeros: 1.05 s becomes 1.50000000 s",
+  "first": "missed",
+  "edits": [
+   [
+    "io/tum.py",
+    "{ns % NS:09d}",
+    "{ns % NS}"
+   ]
+  ]
+ },
+ {
+  "id": "euroc-bias-order",
+  "what": "gyroscope and accelerometer bias columns exchanged",
+  "first": "caught",
+  "edits": [
+   [
+    "io/euroc.py",
+    "\"b_w\": d[:, 10:13], \"b_a\": d[:, 13:16]",
+    "\"b_a\": d[:, 10:13], \"b_w\": d[:, 13:16]"
+   ]
+  ]
+ }
+]

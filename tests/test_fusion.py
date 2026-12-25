@@ -184,9 +184,12 @@ def test_tight_factor_draws_the_error_it_claims():
     # Up to four satellites the weights cancel and an unweighted fix passes as well
     el, az = np.radians([20, 40, 60, 35, 70, 15]), np.radians([10, 120, 200, 300, 60, 250])
     u = np.c_[np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)]
-    G = np.array([fusion.tight_factor(0, np.zeros(3), u, 1.0, GivenNoise(e))[0].measurementIn() for e in np.eye(5)]).T
-    Lam = fusion.tight_factor(0, np.zeros(3), u, 1.0, GivenNoise(np.zeros(5)))[1]
-    assert np.allclose(G @ (np.eye(5) + 1) @ G.T, np.linalg.inv(Lam), rtol=1e-9, atol=1e-9)
+    G = np.zeros((3, 5))
+    for i, e in enumerate(np.eye(5)):
+        f, Lam = fusion.tight_factor(0, np.zeros(3), u, 1.0, GivenNoise(e))
+        G[:, i] = f.measurementIn()
+    C = np.eye(5) + 1
+    assert np.allclose(G @ C @ G.T, np.linalg.inv(Lam), rtol=1e-9, atol=1e-9)
 
 
 def test_coloured_fixes_closed_form_against_exact_batch():
