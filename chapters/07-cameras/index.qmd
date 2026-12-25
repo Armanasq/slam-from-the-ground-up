@@ -123,7 +123,7 @@ A pinhole with the same $K$ would put the point at $(535.491, 254.207)$: the len
 almost all of it through $k_1$. `distort` and `project` below reproduce both pixels to $10^{-9}$ px, and OpenCV's
 `projectPoints` gives the same EuRoC pixel to $10^{-6}$ px.
 
-```{.python filename="slamkit/sensors/camera.py"}
+```{.python filename="slamfoundry/sensors/camera.py"}
 def distort(xn, dist, model="radtan"):
     """Undistorted normalised coordinates (N, 2) to distorted normalised coordinates (N, 2)."""
     x, y = xn[:, 0], xn[:, 1]
@@ -258,7 +258,7 @@ $$ {#eq-proj-jac}
 The lens block for @eq-radtan follows by differentiating each term; with $\rho = 1 + k_1 r^2 + k_2 r^4 + k_3 r^6$ and
 $\rho' = \mathrm{d}\rho/\mathrm{d}(r^2)$, its first entry is $\rho + 2x^2\rho' + 2p_1 y + 6p_2 x$.
 
-```{.python filename="slamkit/sensors/camera.py"}
+```{.python filename="slamfoundry/sensors/camera.py"}
     if model == "radtan":
         dn = np.zeros((len(X), 2, 3))                              # d normalised / d point
         dn[:, 0, 0] = dn[:, 1, 1] = 1 / z
@@ -268,7 +268,7 @@ $\rho' = \mathrm{d}\rho/\mathrm{d}(r^2)$, its first entry is $\rho + 2x^2\rho' +
 
 An independent check is available because OpenCV's `projectPoints` returns the derivative of each pixel with respect
 to the camera translation, and with no rotation that is the derivative with respect to the point. Over 20,000 random
-points, slamkit's projections and Jacobians agree with OpenCV's (`projectPoints` and `fisheye.projectPoints`) to
+points, slamfoundry's projections and Jacobians agree with OpenCV's (`projectPoints` and `fisheye.projectPoints`) to
 {{< var ch07.p_proj_err >}} px and {{< var ch07.p_jac_err >}} relative.
 
 ## Undistortion
@@ -284,7 +284,7 @@ $$ {#eq-undistort-newton}
 
 which reuses the 2×2 lens Jacobian from @eq-proj-jac.
 
-```{.python filename="slamkit/sensors/camera.py"}
+```{.python filename="slamfoundry/sensors/camera.py"}
     xn = xd.copy()
     for _ in range(iters):
         r = distort(xn, dist) - xd
@@ -304,7 +304,7 @@ Called on the point worked by hand, the projection, its Jacobian and the undisto
 
 ```python
 import numpy as np
-from slamkit import camera as cam
+from slamfoundry import camera as cam
 
 K, D, size, model = cam.euroc_camera()   # EuRoC V2_01 cam0
 X = np.array([[2.992, 0.104, 8.155]])    # the hand example (m)
@@ -335,7 +335,7 @@ with the radius of the 1 px contour in the figure.
 :::
 
 ![EuRoC V2_01 cam0, one frame as recorded and undistorted with the `sensor.yaml` model. The undistortion map comes
-from `slamkit.camera.undistort_map` and equals OpenCV's `initUndistortRectifyMap` at every pixel. The two frames differ
+from `slamfoundry.camera.undistort_map` and equals OpenCV's `initUndistortRectifyMap` at every pixel. The two frames differ
 most at the borders: the wooden post on the right and the radiator on the lower left move furthest, as
 @fig-euroc-shift measures.](figures/euroc-undistort.png){#fig-euroc-undistort}
 
@@ -390,13 +390,13 @@ calibration returns, only this says whether the views fixed the parameters; the 
 No checkerboard images of the course's cameras exist, so the lab makes them. It renders a 9 × 6-corner board with
 40 mm squares through EuRoC cam0's true $K$ and distortion, with 3 × 3 samples per pixel, a slight blur and grey-level
 noise, then finds the corners with OpenCV's `findChessboardCorners` and `cornerSubPix` as one would on real images
-(@fig-calib-views). The renderer traces rays with OpenCV's undistortion, not slamkit's, so the test data do not
+(@fig-calib-views). The renderer traces rays with OpenCV's undistortion, not slamfoundry's, so the test data do not
 depend on the code under test. Detection error against the true corner positions is
 {{< var ch07.det_err_rms_px >}} px RMS.
 
 ![Rendered views. Top: tilted 20 to 45°. Bottom: every view parallel to the image plane.](figures/calib-views.png){#fig-calib-views}
 
-On 15 tilted views, slamkit's calibration and `cv2.calibrateCamera` on the same corners agree to
+On 15 tilted views, slamfoundry's calibration and `cv2.calibrateCamera` on the same corners agree to
 {{< var ch07.cal_max_d_px >}} px in $f_x, f_y, c_x, c_y$, with the same RMS reprojection error of
 {{< var ch07.cal_rms_px >}} px. Against the truth:
 
@@ -426,7 +426,7 @@ printed positions and 0.5 px noise, and reports errors in $\alpha$ and $\beta$ "
 The cause is in the printed geometry. The planes sit at $t_z \approx 500$ with $t$ "in centimeters", so the
 18 × 25 cm pattern covers {{< var ch07.z_extent_px >}} px of a 512 × 512 image. OpenCV's `calibrateCamera` on the
 same geometry fails the same way. With every $t_z$ divided by ten the pattern covers
-{{< var ch07.z10_extent_px >}} px, and slamkit gives {{< var ch07.z10_alpha_pct >}}% and
+{{< var ch07.z10_extent_px >}} px, and slamfoundry gives {{< var ch07.z10_alpha_pct >}}% and
 {{< var ch07.z10_beta_pct >}}% in $\alpha$ and $\beta$ and {{< var ch07.z10_u0_px >}} px and
 {{< var ch07.z10_v0_px >}} px in $u_0, v_0$. That second check (Z2, written after Z1 failed) also misses the 0.3% by
 a few hundredths, and a further test explains it: @eq-calib-cov at the truth predicts a mean absolute error of
@@ -473,13 +473,13 @@ equal to the tilted views' {{< var ch07.cal_rms_px >}} px, and will $f_x$ stay n
 
 Zhang's closed form {{< var ch07.zhang_parallel >}} on
 the parallel views. A refinement started at the truth drifts to $f_x =$ {{< var ch07.free_par_fx >}} px with an RMS
-error of {{< var ch07.free_par_rms >}} px, as good a fit as the truth's, and slamkit's covariance reports a standard
+error of {{< var ch07.free_par_rms >}} px, as good a fit as the truth's, and slamfoundry's covariance reports a standard
 deviation of {{< var ch07.free_par_fx_sd >}} px for it. OpenCV's `calibrateCamera` returns $f_x =$
 {{< var ch07.cv_parallel_fx >}} px with RMS {{< var ch07.cv_parallel_rms >}} px, and reports a standard deviation of
 {{< var ch07.cv_parallel_fx_sd >}} px. The true value is 458.654 px. A low reprojection error is no evidence of a good
-focal length. The first version of slamkit made OpenCV's mistake too, and reported 0 px: inverting $J^\top J$
+focal length. The first version of slamfoundry made OpenCV's mistake too, and reported 0 px: inverting $J^\top J$
 without scaling its columns first, where the condition number exceeds $10^{16}$, lets the pseudo-inverse drop the
-near-null direction together with its variance. `slamkit.camera.covariance` now scales the columns to unit norm
+near-null direction together with its variance. `slamfoundry.camera.covariance` now scales the columns to unit norm
 before inverting. The singular values of the scaled $J$ are the evidence to read, before any standard deviation.
 
 ::: {.callout-warning}
@@ -557,7 +557,7 @@ a free choice, and a sensible one keeps the new images close to the old ones. Th
 OpenCV's output. The relative rotation is shared: each camera takes half of $R$, after which they are parallel, and then
 both make the smallest turn that brings the baseline onto $x$. In code, with the half taken in the rotation vector:
 
-```{.python filename="slamkit/sensors/camera.py"}
+```{.python filename="slamfoundry/sensors/camera.py"}
     half = rotvec_to_R(R_to_rotvec(R10) / 2)
     t = half.T @ t10                                              # both cameras now share the mean orientation
     if abs(t[0]) <= abs(t[1]):
@@ -601,7 +601,7 @@ and $f b/Z' = 400 \times 0.50249/1.9503 = 103.1$. The library agrees:
 
 ```python
 import numpy as np
-from slamkit import camera as cam, pose
+from slamfoundry import camera as cam, pose
 
 R01, C1 = pose.rotvec_to_R(np.radians([0, -6.0, 0])), np.array([0.5, 0, 0.05])   # camera 1 in camera 0's frame
 R, t = R01.T, -R01.T @ C1                                                        # X1 = R X0 + t
@@ -620,7 +620,7 @@ To fill the new image, start from each of its pixels and ask where to look in th
 $K_n^{-1}\tilde u'$, the transpose $R_i^\top$ turns it back into the raw camera, and the projection of this chapter, lens
 included, gives the raw pixel:
 
-```{.python filename="slamkit/sensors/camera.py"}
+```{.python filename="slamfoundry/sensors/camera.py"}
     xn = pixel_to_normalised(np.c_[u.ravel(), v.ravel()], K_new)
     uv = project(np.c_[xn, np.ones(len(xn))] @ R, K, dist, model)      # a row times R is R^T times the column
 ```
@@ -666,7 +666,7 @@ KITTI's authors rectified their images with OpenCV's conventions [@geiger2013vis
 `calib.txt` gives each camera as $P_i = K[I \mid t_i]$ in the rectified frame of camera 0, so
 $P_i[0, 3] = f_x t_{i,x}$ and the baseline is a difference of two numbers:
 
-```{.python filename="slamkit/sensors/camera.py"}
+```{.python filename="slamfoundry/sensors/camera.py"}
     f = P_left[0, 0]
     return f, (P_left[0, 3] - P_right[0, 3]) / f
 ```
@@ -709,7 +709,7 @@ In use, with the disparity the point worked by hand in the first section would h
 47.35$ px, and with a disparity half a pixel larger:
 
 ```python
-from slamkit import camera as cam, datasets
+from slamfoundry import camera as cam, datasets
 
 cal = datasets.kitti_calib("00")
 f, b = cam.stereo_from_P(cal["P0"], cal["P1"])
@@ -1252,11 +1252,11 @@ states a different reading of the geometry and is labelled post hoc.
 A reproduction misses by a little. Z2 gave {{< var ch07.z10_alpha_pct >}}% against 0.3%. Before suspecting anything,
 ask what a perfect implementation would get. @eq-calib-cov at the true parameters gives the smallest covariance an unbiased
 estimator can have on that geometry and noise, and here it predicts a mean absolute error of {{< var ch07.z2r_pred_alpha >}}%. The estimator is at its
-floor, so the threshold cannot be met, and C4 had already shown that slamkit's spread equals its covariance. When the
+floor, so the threshold cannot be met, and C4 had already shown that slamfoundry's spread equals its covariance. When the
 floor sits above the threshold, the source is underspecified, and no amount of debugging will close the gap. Test the
 estimator against its floor instead, as Z2r does, and the reproduction becomes a check that can pass or fail.
 
-A standard deviation is too good to be true. On the parallel views the first slamkit covariance reported 0 px for a
+A standard deviation is too good to be true. On the parallel views the first slamfoundry covariance reported 0 px for a
 focal length that had drifted to {{< var ch07.free_par_fx >}} px, and OpenCV still reports
 {{< var ch07.cv_parallel_fx_sd >}} px. A small uncertainty on a parameter that moved far is a contradiction, and the
 test is the condition number of $J^\top J$: above $10^{16}$ the pseudo-inverse discards the near-null direction and
@@ -1323,7 +1323,7 @@ bodies replaced by `NotImplementedError` and a hint naming the equation. Fill th
 
 ```bash
 python chapters/07-cameras/exercise.py               # your functions
-python chapters/07-cameras/exercise.py --reference   # slamkit's; must print "all agree"
+python chapters/07-cameras/exercise.py --reference   # slamfoundry's; must print "all agree"
 ```
 
 It projects a point through EuRoC cam0, undistorts the image corner (the book's shift there is
@@ -1335,7 +1335,7 @@ $10^{-5}$ m. A fixed-point undistortion with five iterations will fail the corne
 ## Exercises
 
 1. Before running anything: by how many pixels does EuRoC's $k_1$ alone move the point a pinhole would put at
-   $(u, v) = (700, 450)$? Compute it by hand from @eq-radtan, then with `slamkit.camera`
+   $(u, v) = (700, 450)$? Compute it by hand from @eq-radtan, then with `slamfoundry.camera`
 2. Derive the null direction for skew: if $s \ne 0$ is estimated, how does it move along @eq-null-direction?
 3. Predict the standard deviation of $f_x$ for 15 views all tilted by 10°, from @fig-calib-observability, then render
    them and run the Monte Carlo

@@ -1,11 +1,11 @@
-"""Chapter 05 checks of slamkit.opt. Known answers: central differences with the course's right retraction for every
+"""Chapter 05 checks of slamfoundry.opt. Known answers: central differences with the course's right retraction for every
 Jacobian, GTSAM 4.2's own robust weights, numerical derivatives of each kernel, numpy least squares for a linear
 problem, the minimiser (1, 1) of Rosenbrock's function, and a dense inverse for the marginal covariances."""
 import numpy as np
 import gtsam
 import pytest
 import scipy.sparse as sp
-from slamkit import lie, opt
+from slamfoundry import lie, opt
 
 rng = np.random.default_rng(5)
 rp = lambda T, d: lie.plus(lie.SE3, T, d)

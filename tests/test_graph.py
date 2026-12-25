@@ -1,11 +1,11 @@
-"""Chapter 13 checks of slamkit.graph. Known answers: scipy's matrix exponential for Exp on SE(2), the definition of the
-adjoint, central differences with the course's right retraction for every Jacobian, slamkit.opt's SE(3) between factor
+"""Chapter 13 checks of slamfoundry.graph. Known answers: scipy's matrix exponential for Exp on SE(2), the definition of the
+adjoint, central differences with the course's right retraction for every Jacobian, slamfoundry.opt's SE(3) between factor
 (chapter 05), hand counts of fill-in on graphs whose fill is known (a path, a star, a tree), SuperLU's factor for the
 fill of a random order, a dense inverse for the Schur complement, and SE-Sync's cost being zero on noise-free data."""
 import numpy as np
 import scipy.linalg as sla
 import scipy.sparse as sp
-from slamkit import graph, lie, opt
+from slamfoundry import graph, lie, opt
 
 rng = np.random.default_rng(13)
 G2, G3 = graph.SE2, lie.SE3
@@ -127,7 +127,7 @@ def test_sync_problem_jacobian_and_zero_cost_on_exact_data():
         assert np.abs(J - N).max() < 1e-6 * max(1, np.abs(J).max())
 
 
-def test_stacked_se3_equals_slamkit_lie_including_angles_near_pi():
+def test_stacked_se3_equals_slamfoundry_lie_including_angles_near_pi():
     xi = rng.normal(size=(50, 6))
     xi[:10, 3:] *= 3.1 / np.linalg.norm(xi[:10, 3:], axis=1, keepdims=True)    # rotations near pi
     T = lie.exp_se3(xi)
@@ -156,7 +156,7 @@ def test_se3_pose_graph_equals_chapter_05_and_central_differences():
 def test_noise_objects_and_the_verdict_on_the_fit():
     """A Noise in place of the whitener gives the same graph, whether it was made from sigmas, a covariance or an
     information. history["dof"] counts equations minus unknowns: 3 edges and 2 free poses in the plane leave 3."""
-    from slamkit.factors import Noise
+    from slamfoundry.factors import Noise
     s = np.array([0.1, 0.2, 0.05])
     Z = graph.exp_se2(np.array([1.0, 0, 0.1]))
     ref = None
@@ -172,7 +172,7 @@ def test_noise_objects_and_the_verdict_on_the_fit():
 
 def test_a_full_covariance_weighs_the_residual_as_it_should():
     """r^T C^-1 r for a covariance with correlations, by the definition; a transposed whitener gives another number."""
-    from slamkit.factors import Noise
+    from slamfoundry.factors import Noise
     A = np.random.default_rng(3).normal(size=(3, 3))
     C = A @ A.T + 0.1 * np.eye(3)
     d = np.array([0.03, -0.02, 0.01])

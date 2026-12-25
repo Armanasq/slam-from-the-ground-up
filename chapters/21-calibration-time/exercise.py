@@ -1,7 +1,7 @@
 """Chapter 21, the reader's lab. Fill in project_td, then run:
 
     python chapters/21-calibration-time/exercise.py              # your function
-    python chapters/21-calibration-time/exercise.py --reference  # slamkit's, to check the harness (must print "all agree")
+    python chapters/21-calibration-time/exercise.py --reference  # slamfoundry's, to check the harness (must print "all agree")
 
 project_td is the pixel model with a time offset (@eq-td-pixel) and its derivative in t_d (@eq-td-jac). The harness
 uses it three times: on the worked example of the chapter (10 ms at 1 rad/s, a feature at the image centre), against
@@ -16,7 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import calib
+from slamfoundry import calib
 
 HERE = Path(__file__).resolve().parent
 
@@ -29,7 +29,7 @@ def project_td(K, R_WC, p_WC, w_C, v_W, X, td):
         "eq-td-pixel: R(t + td) = R_WC Exp(w_C td), p(t + td) = p_WC + v_W td,\n"
         "  Xc = R(t + td)^T (X - p(t + td)), z = (fx x/z + cx, fy y/z + cy)\n"
         "eq-td-jac: dXc/dtd = -w_C x Xc - R(t + td)^T v_W, then dz/dtd = J_pi dXc/dtd with\n"
-        "  J_pi = [[fx/z, 0, -fx x/z^2], [0, fy/z, -fy y/z^2]]  (use slamkit.lie.exp_so3 and np.cross)")
+        "  J_pi = [[fx/z, 0, -fx x/z^2], [0, fy/z, -fy y/z^2]]  (use slamfoundry.lie.exp_so3 and np.cross)")
 
 
 if "--reference" in sys.argv:

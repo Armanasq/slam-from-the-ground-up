@@ -15,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, place
+from slamfoundry import datasets, place
 
 REF_RUN = "--reference" in sys.argv
 HERE = Path(__file__).resolve().parent

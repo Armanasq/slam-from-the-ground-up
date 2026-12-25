@@ -1,9 +1,9 @@
-"""Chapter 19 checks of slamkit.preint against answers that do not come from its recursion: hand-derived covariances for
+"""Chapter 19 checks of slamfoundry.preint against answers that do not come from its recursion: hand-derived covariances for
 a body that does not turn, Forster et al.'s batch sums (eqs. 42-43) built as one linear map, scipy's rotations,
-central differences, and slamkit.imu's world-frame integration."""
+central differences, and slamfoundry.imu's world-frame integration."""
 import numpy as np
 from scipy.spatial.transform import Rotation
-from slamkit import imu, lie, preint
+from slamfoundry import imu, lie, preint
 
 rng = np.random.default_rng(19)
 DT, SG, SA = 0.005, 1.7e-4, 2.0e-3

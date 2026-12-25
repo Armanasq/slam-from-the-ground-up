@@ -122,7 +122,7 @@ One entry per failed check or self-found error, newest first.
   13713.2 on problem 49 against 13308.4 with the pose and one scale coordinate held; the first run against GTSAM was
   therefore not like for like. `ba.gauge_fix` holds the gauge only. Values b49_overfix and b49_gaugefix.
 - `ba.solve` read the step `dx` before assignment when the first factorisation failed (UnboundLocalError). Fixed in
-  `ba.solve`. The same pattern is in `slamkit.opt.solve` (`hist["converged"] = bool(np.linalg.norm(dx) <= dx_tol)`
+  `ba.solve`. The same pattern is in `slamfoundry.opt.solve` (`hist["converged"] = bool(np.linalg.norm(dx) <= dx_tol)`
   after a failed first try); not edited here, reported for a fix in one place.
 - GTSAM 4.2 on BAL, found while comparing: its BAL reader parses in single precision (relative differences of 4e-8
   from the file's doubles), `GeneralSFMFactor` gives a point behind the camera zero error, and its default LM moved

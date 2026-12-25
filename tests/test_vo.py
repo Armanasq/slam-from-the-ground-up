@@ -1,9 +1,9 @@
-"""slamkit.vo against independent answers: the pose and points that generated synthetic data, slamkit.twoview's
+"""slamfoundry.vo against independent answers: the pose and points that generated synthetic data, slamfoundry.twoview's
 loop Jacobian, a closed-form truncated normal, and hand-written keyframe decisions."""
 import numpy as np
 from scipy.stats import truncnorm
 
-from slamkit import lie, pose, twoview as tv, vo
+from slamfoundry import lie, pose, twoview as tv, vo
 
 K = np.array([[718.856, 0, 607.193], [0, 718.856, 185.216], [0, 0, 1.0]])     # KITTI 00 P0
 
@@ -94,7 +94,7 @@ def test_parallax_gate_bias_matches_the_truncated_normal():
 
 def test_two_views_from_a_camera_whose_pixels_are_not_square():
     """TUM fr3's focal lengths, 535.4 and 539.2 px. Exact pixels must give the exact pose and the exact points."""
-    from slamkit.pose import inv_T, make_T, rotvec_to_R
+    from slamfoundry.pose import inv_T, make_T, rotvec_to_R
     K = np.array([[535.4, 0, 320.1], [0, 539.2, 247.6], [0, 0, 1]])
     rng = np.random.default_rng(0)
     X = np.c_[rng.uniform(-3, 3, 400), rng.uniform(-2, 2, 400), rng.uniform(4, 12, 400)]

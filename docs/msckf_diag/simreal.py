@@ -1,6 +1,6 @@
 """Step 7a: the filter on the motion of a real sequence with exact truth. A smooth trajectory (cubic spline through
 ground-truth samples every 0.1 s, rotation spline likewise) is differentiated to give rate and specific force at the IMU
-stamps; the truth is then those samples integrated with slamkit.imu.strapdown over the whole flight, re-anchored to the
+stamps; the truth is then those samples integrated with slamfoundry.imu.strapdown over the whole flight, re-anchored to the
 spline by differentiating the spline itself, so every state is exact. Pixels: the real tracks' landmarks, 1 px white."""
 import os, sys
 os.environ.setdefault("OMP_NUM_THREADS", "1"); os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")

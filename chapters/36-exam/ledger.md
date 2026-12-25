@@ -6,7 +6,7 @@ Scratch tests named here are in `scratch/ch36-probe/`.
 
 ## Smoke run 1 and full run, 2026-12-19
 
-Passed: K1, G1 (slamkit and evo equal to 1e-6 with 836 pairs), G2, A2, A3, A4, G3, G4, P1 to P5. Failed: A1. No
+Passed: K1, G1 (slamfoundry and evo equal to 1e-6 with 836 pairs), G2, A2, A3, A4, G3, G4, P1 to P5. Failed: A1. No
 warnings (both runs under `python -W error`).
 
 ### A1 the hidden-time tolerance of task 1 is not a third of a blind guess's error
@@ -86,7 +86,7 @@ every run below was redone from its smoke.
 ### A cause found first: the practice draws no longer came from the exam's base run
 
 Symptom: rerunning A1r's held-out draws gave the pilot a 95th percentile of 1.21 s where `results.json` (2026-12-20)
-records 0.705 s; the guess medians matched to the digit. Test: `slamkit.faults.run` keys its cache on the estimator's
+records 0.705 s; the guess medians matched to the digit. Test: `slamfoundry.faults.run` keys its cache on the estimator's
 source, so after the IMU fix of 2026-12-20 (02608d8) `make_exam.PILOT()` recomputed a run up to 7.5 cm from the one
 the exam was drawn from; the cached 2026-12-19 run rebuilds the committed estimate from the key to 5e-7 m (TUM
 rounding). Fix: that run is frozen as `exam_key/base_run_2026_12_19.pkl` and `PILOT()` loads it. Smoke: A1's 20 draws
@@ -304,7 +304,7 @@ middle guess 5.0 % of k*. `exercise.py --reference`: all agree (task 1's time ro
   with an error budget. Both are graded by a person with a rubric. No script bound was added or changed, so no tolerance is
   claimed for them; the pilot has done neither.
 - Due before the next push: tasks 1 and 4 drawn again with new secret seeds, once the corrected loop gate of
-  `slamkit.faults` (chapter 34) is merged, because task 4's runs are made with it. A1r4's tolerance is a property of the
+  `slamfoundry.faults` (chapter 34) is merged, because task 4's runs are made with it. A1r4's tolerance is a property of the
   generator, not of one draw, and stays.
 - Still open: how far the pilot's task 3 result (0.93 of the bound, one run) moves between runs.
 
@@ -372,7 +372,7 @@ T4 result. Smoke PASS (gap 0.500 s for 0.458 s drawn; stamps earlier by 8.8987 m
 
 - Seen while testing the open sentence above on the practice runs: offsets of 5 to 10 ms gave an IMU chi^2 of 14 to 29, where offsets of exactly 5 and 10 ms gave
   4 and 9. A sweep on one segment: 0 ms, ATE 35 mm; 0.001 ms, 283 mm; 5.0 ms, 59 mm; 5.1 ms, 321 mm. `vio.imu_between` integrated only the samples between the
-  two stamps, so a stamp that is not a sample's lost one sample period in every interval, 5 % of the motion. Fixed in `slamkit/vio.py` (commit before this entry).
+  two stamps, so a stamp that is not a sample's lost one sample period in every interval, 5 % of the motion. Fixed in `slamfoundry/vio.py` (commit before this entry).
 - Published numbers: EuRoC's images fall on IMU samples and every offset injected in chapters 21 and 34 is a multiple of 5 ms. Window, MSCKF and its covariance on V2_01
   (250 frames, offsets 0, 5, 10 ms) are bit-identical before and after. Only T4's time-offset draws were off the grid. (Corrected later the same day: chapter 34's
   six held-out time-offset runs were off the grid too; see its ledger.)

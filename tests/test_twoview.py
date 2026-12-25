@@ -1,8 +1,8 @@
-"""slamkit.twoview against independent answers: the pose that generated the data, OpenCV, Fischler and Bolles'
+"""slamfoundry.twoview against independent answers: the pose that generated the data, OpenCV, Fischler and Bolles'
 printed numbers, and the exact value of ORB-SLAM's score for an exact homography."""
 import numpy as np
 import cv2
-from slamkit import twoview as tv, lie, pose
+from slamfoundry import twoview as tv, lie, pose
 
 K = np.array([[718.856, 0, 607.193], [0, 718.856, 185.216], [0, 0, 1.0]])     # KITTI 00 P0
 
@@ -100,7 +100,7 @@ def test_ransac_finds_inliers():
     # the answer: matches within 1 px of the true epipolar lines. A displaced match that stays within 1 px of its
     # line is an inlier by definition and pulls the fit by a fraction of a pixel, so exactness is checked on the
     # exact matches alone
-    from slamkit.features import epipolar_distance
+    from slamfoundry.features import epipolar_distance
     Kx = lambda x: x @ K[:2, :2].T + K[:2, 2]
     truth = epipolar_distance(np.linalg.inv(K).T @ pose.hat(T12[:3, 3]) @ T12[:3, :3] @ np.linalg.inv(K), Kx(x1), Kx(x2)) <= 1.0
     assert (inl != truth).sum() <= 2
@@ -132,7 +132,7 @@ def plane_scene(seed, n=80, sigma=0.0):
 
 def test_homography_by_hand():
     """Chapter 09's example: a wall 2 m away, camera 2 half a metre to the right: H = [[1, 0, 1/4], [0, 1, 0], [0, 0, 1]]."""
-    from slamkit.camera import homography
+    from slamfoundry.camera import homography
     x2 = np.array([[0, 0], [1, 0], [1, 1], [0, 1.0]])
     H = homography(x2, x2 + [0.25, 0])
     assert np.abs(H - [[1, 0, 0.25], [0, 1, 0], [0, 0, 1]]).max() < 1e-12
@@ -206,7 +206,7 @@ def test_pnp_gauss_newton_converges_and_matches_opencv():
     rng = np.random.default_rng(4)
     X = np.c_[rng.uniform(-5, 5, 50), rng.uniform(-2, 2, 50), rng.uniform(5, 25, 50)]
     T = pose.make_T(lie.exp_so3(np.array([0.03, 0.1, -0.02])), np.array([0.2, 0.1, -0.8]))
-    from slamkit.camera import project
+    from slamfoundry.camera import project
     u = project(X @ T[:3, :3].T + T[:3, 3], K)
     T0 = T @ lie.exp_se3(np.array([0.05, -0.03, 0.1, 0.01, -0.02, 0.015]))
     Tg, hist = tv.pnp_gauss_newton(T0, X, u, K)
@@ -233,7 +233,7 @@ def test_ransac_never_returns_fewer_inliers_than_its_best_sample():
     x2 = X2[:, :2] / X2[:, 2:] + rng.normal(0, 0.4 / 718.856, (300, 2))
     x2[:, 1] *= 1.004                                                    # a refit-hostile small vertical scale
     E, inl, k = tv.ransac_essential(x1, x2, K, 1.0, rng=rng)
-    from slamkit.features import epipolar_distance
+    from slamfoundry.features import epipolar_distance
     Kx = lambda x: x @ K[:2, :2].T + K[:2, 2]
     assert inl.sum() == (epipolar_distance(np.linalg.inv(K).T @ E @ np.linalg.inv(K), Kx(x1), Kx(x2)) <= 1.0).sum()
     assert inl.sum() >= 8

@@ -35,8 +35,8 @@ import cv2
 import numpy as np
 from scipy.optimize import least_squares
 
-from slamkit import lie, vo
-from slamkit.datasets import euroc_dir
+from slamfoundry import lie, vo
+from slamfoundry.datasets import euroc_dir
 
 SMOKE = "--smoke" in sys.argv
 N = 4 if SMOKE else 20

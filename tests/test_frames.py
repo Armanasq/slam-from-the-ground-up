@@ -1,4 +1,4 @@
-"""slamkit.core.frames.TransformBuffer: design row 1.2 (C.6) and the buffer's contract.
+"""slamfoundry.core.frames.TransformBuffer: design row 1.2 (C.6) and the buffer's contract.
 
 1.2 (a), known answer: for motion at constant body twist, X(t) = X0 Exp(t xi), the SE(3) geodesic between two samples
 is the trajectory itself, so interpolating at held-out stamps must give X0 Exp(t xi) exactly; the reference is
@@ -15,8 +15,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 import lie_reference as R
-from slamkit.core import lie
-from slamkit.core.frames import TransformBuffer, interpolate_poses, ExtrapolationError, StaleDataError
+from slamfoundry.core import lie
+from slamfoundry.core.frames import TransformBuffer, interpolate_poses, ExtrapolationError, StaleDataError
 
 T0_NS = 1_403_715_273_262_142_976          # an EuRoC-sized absolute stamp: the buffer must only use differences
 XI = np.array([2.0, -0.5, 0.3, 0.4, -3.0, 1.2])     # body twist per second: 2 m/s, |omega| = 3.3 rad/s
@@ -141,7 +141,7 @@ def test_frame_chains():
 
 def _evo_interpolate(stamps, T, query):
     from evo.core.trajectory import PoseTrajectory3D
-    from slamkit.pose import R_to_quat
+    from slamfoundry.pose import R_to_quat
     sec = (stamps - stamps[0]) / 1e9                  # relative seconds: evo's float fraction keeps ~1e-14
     tr = PoseTrajectory3D(T[:, :3, 3], np.array([R_to_quat(M[:3, :3]) for M in T]), sec)
     return tr.interpolate((query - stamps[0]) / 1e9).poses_se3
@@ -160,7 +160,7 @@ HELD_OUT = Path(os.environ.get("SLAM_EXTRA", "/nonexistent")) / "euroc" / "V1_03
 
 @pytest.mark.skipif(not (HELD_OUT / "data.csv").exists(), reason="held-out EuRoC V1_03_difficult not fetched yet")
 def test_1_2b_vicon_held_out_against_evo():
-    from slamkit.io import euroc
+    from slamfoundry.io import euroc
     v = euroc.vicon("V1_03_difficult", Path(os.environ["SLAM_EXTRA"]) / "euroc")
     keep = np.arange(0, len(v), 2)
     held = np.arange(1, len(v) - 1, 2)

@@ -50,15 +50,15 @@ One entry per failed check or self-found error, newest first.
 - Full run (2026-12-20, 35 min on the shared machine, no warnings): Z1 and Z2 failed as before, Z2r passed with the
   smoke's numbers (its generator is its own), every other check passed. exercise.py --reference: all agree.
 
-## 2026-12-17 self-found error: slamkit's covariance reported 0 px for an unobservable focal length (fixed)
+## 2026-12-17 self-found error: slamfoundry's covariance reported 0 px for an unobservable focal length (fixed)
 
-- Seen in the smoke values: on the 15 parallel views, slamkit's standard deviation of fx was 0 px (OpenCV's 0.010 px)
+- Seen in the smoke values: on the 15 parallel views, slamfoundry's standard deviation of fx was 0 px (OpenCV's 0.010 px)
   while fx had drifted from 458.65 to 550.4 px with an RMS as good as the truth's. No check failed; C5 tests the
   singular values, not this number.
 - Test that found the cause: on a second set of parallel views the unscaled J^T J has a condition number of 4.3e16,
   past double precision; pinv(J^T J, rcond=1e-15) then drops the near-null direction and gives 0.018 px. The same J
   with unit-norm columns before inverting gives 8061 px, and its scaled singular-value ratio is 4e-7.
-- Fix: slamkit.camera.covariance scales the columns before the pseudo-inverse; calibrate, C4 and the tilt sweep use
+- Fix: slamfoundry.camera.covariance scales the columns before the pseudo-inverse; calibrate, C4 and the tilt sweep use
   it; tests/test_camera.py guards it. OpenCV's reported 0.010 px is the same symptom; its source was not read.
 - Cost: 15 minutes. Detectable before the run: yes, by testing the covariance on the degenerate case it is meant
   to expose.
@@ -70,7 +70,7 @@ One entry per failed check or self-found error, newest first.
 - Result (smoke): alpha 0.333 %, beta 0.342 %, u0 1.57 px, v0 0.84 px; no closed-form failures.
 - Test that found the cause: the covariance s^2 (J^T J)^-1 at the truth, for this geometry and 0.5 px noise,
   predicts mean absolute errors of 0.325 %, 0.330 %, 1.49 px and 0.89 px (0.798 sigma). The measured errors match it
-  within Monte Carlo noise, and C4 shows slamkit's spread equals its covariance. The estimator is at its noise floor,
+  within Monte Carlo noise, and C4 shows slamfoundry's spread equals its covariance. The estimator is at its noise floor,
   so the "less than 0.3 %" printed by Zhang cannot be reached in this reading of their geometry; their setup is not
   printed completely enough (units of t, exact pattern spacing) to reproduce it to that precision.
 - Status: open. Cost: 10 minutes. Detectable before the run: yes, by computing the covariance first.
@@ -81,7 +81,7 @@ One entry per failed check or self-found error, newest first.
   sigma 0.5 px, 100 trials, mean relative error below 0.3 % in alpha and beta, below 2 px in u0 and v0.
 - Result (smoke): alpha 23.6 %, beta 25.6 %, u0 158 px, v0 98 px; the closed form failed in 6 of 100 trials.
 - Tests that found the cause: (1) the printed geometry puts the 18 x 25 cm pattern at 5 m, where it covers 45 x 42 px
-  of the 512 x 512 image; (2) OpenCV's calibrateCamera, written independently of slamkit, on the same geometry
+  of the 512 x 512 image; (2) OpenCV's calibrateCamera, written independently of slamfoundry, on the same geometry
   (zero skew) gives errors of 70 % and 57 % in alpha and beta and 43 px in u0; with t_z divided by 10 (pattern about
   450 px wide) it gives 0.28 %, 0.27 %, 1.4 px and 0.96 px, close to Zhang's printed numbers. The printed t cannot
   produce the printed accuracy. Pre-scaling the pixel coordinates was tested first and changed nothing (58 against
@@ -94,7 +94,7 @@ One entry per failed check or self-found error, newest first.
 
 ## 2026-12-17 self-found error: the calibration solver did not converge (fixed before any check used it)
 
-- The first slamkit.camera.calibrate used scipy's trf method with a sparse Jacobian pattern. scipy then solves the
+- The first slamfoundry.camera.calibrate used scipy's trf method with a sparse Jacobian pattern. scipy then solves the
   trust-region step with LSMR, inexactly, and with tolerances of 1e-14 every solve ran to the 2000-evaluation limit
   (status 0) and stopped short: alpha 1256.9998 against 1257.0047 at convergence in one trial.
 - Test: printing nfev and status for three trials. Fix: a dense Jacobian by grouped central differences

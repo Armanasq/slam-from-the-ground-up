@@ -39,13 +39,13 @@ exponential (@eq-exp-sim3), and the bag of words, geometric verification and rel
 (@sec-place-bow, @sec-place-gv, @sec-place-reloc). If the pose graph is shaky, redo the hand example of @sec-graph-pose
 first, because the loop correction here is the same problem with one more edge.
 
-To write this from nothing, without `slamkit`, go on to [session 7](../../workshop/7-system.qmd) of the workshop after the chapter: the complete system.
+To write this from nothing, without `slamfoundry`, go on to [session 7](../../workshop/7-system.qmd) of the workshop after the chapter: the complete system.
 
 Milestone M2 is the course's first complete visual SLAM system. Its definition was written into `validate.py` before
 the first run: on KITTI 00 stereo, an ATE at most three times ORB-SLAM3's and a mean segment error at most twice
 ORB-SLAM3's; on EuRoC V2_01 stereo, an ATE at most three times ORB-SLAM3's. ORB-SLAM3 runs with loop closing on, in
 the same configuration as chapter 10, three times per sequence, and the median counts. The system is
-`slamkit/pipeline/system.py`. It reuses chapter 10's tracker and keyframe rule, chapter 12's local bundle adjustment, chapter
+`slamfoundry/pipeline/system.py`. It reuses chapter 10's tracker and keyframe rule, chapter 12's local bundle adjustment, chapter
 15's vocabulary, verification and relocalisation, and chapter 13's pose graph solver. What is new is the bookkeeping
 that lets a map be revisited: the covisibility graph, culling, loop detection against the map rather than against
 images, and the correction that moves a whole map when a loop closes.
@@ -122,7 +122,7 @@ $W_{12} = 4$. Each new keyframe's parent in the spanning tree is the earlier key
 [@murartal2015orbslam, pdf p. 6], so keyframe 1's parent is 0 and keyframe 2's is 1, not 0. `system.covisibility` gives
 3, 1 and 4 (check H1).
 
-```{.python filename="slamkit/pipeline/system.py"}
+```{.python filename="slamfoundry/pipeline/system.py"}
 def covisibility(kf, pt, n_kf, n_pts):
     """Covisibility weights: W[a, b] = number of map points observed by both keyframes a and b (a != b), from the
     observation rows (keyframe kf[r] sees point pt[r]). W = A A^T with A the keyframe-by-point incidence matrix."""
@@ -305,7 +305,7 @@ Identity information also adds metres to radians: an error of 1 rad costs as muc
 units, not a noise model, and nothing in the derivation supports it. @sec-sys-answer changes both weights at the closure where it
 should matter most.
 
-```{.python filename="slamkit/pipeline/system.py"}
+```{.python filename="slamfoundry/pipeline/system.py"}
     X0 = Twc.copy()
     D = T_k_new @ inv_T(Twc[k])
     n = len(Twc)
@@ -355,11 +355,11 @@ not quite finished after twenty. With a gap of
 ![Two of the corrections in @tbl-sys-damping. On the right the orange path covers the green one everywhere but at the end of the route: twenty iterations moved the last keyframes to
 the loop and left the rest of the map where it was.](figures/loop-damping.png){#fig-sys-damping}
 
-This was a fault in `slamkit` until December 2026. The iteration count had been taken from ORB-SLAM3 and the damping had not: its solver
+This was a fault in `slamfoundry` until December 2026. The iteration count had been taken from ORB-SLAM3 and the damping had not: its solver
 starts this problem at $10^{-16}$ (`Optimizer.cc` line 1514). The numbers in the two belong together. The solver did report
 that it had not converged, and the loop closing did not look. It does now, and writes it into its log:
 
-```{.python filename="slamkit/pipeline/system.py"}
+```{.python filename="slamfoundry/pipeline/system.py"}
     return opt.solve(pg, X0, max_iter=iters, tau=1e-12)
 ```
 
@@ -384,9 +384,9 @@ with and without loop closing. The jump in the output below is $\|t_k^{\text{new
 
 ```python
 import cv2
-from slamkit import datasets, system
-from slamkit import camera as cam
-from slamkit import eval as ev
+from slamfoundry import datasets, system
+from slamfoundry import camera as cam
+from slamfoundry import eval as ev
 d, cal = datasets.kitti_dir("00"), datasets.kitti_calib("00")
 K = cal["P0"][:, :3]
 f, b = cam.stereo_from_P(cal["P0"], cal["P1"])
@@ -444,7 +444,7 @@ edges as small scale changes, which is what the drift was. ORB-SLAM's essential-
 rescales them [@strasdat2010scaledrift, pdf p. 6]. ORB-SLAM3 runs the same code for stereo with the scale held at 1
 (`bFixedScale`, `LoopClosing.cc` line 1183).
 
-`system.Sim3Graph` implements @eq-sys-sim3 with the Jacobians of `slamkit.graph.between` on `lie.Sim3`. Check S1
+`system.Sim3Graph` implements @eq-sys-sim3 with the Jacobians of `slamfoundry.graph.between` on `lie.Sim3`. Check S1
 builds a monocular loop: 40 keyframes on a circle of 30 m radius, the scale shrinking by 1 % per keyframe so that it
 ends at {{< var ch16.s1_scale_end >}}, and a loop edge from the last keyframe to the first. Before correction the
 keyframe ATE after a Sim(3) alignment is {{< var ch16.s1_before >}} m. The SE(3) graph leaves
@@ -797,7 +797,7 @@ end.
 returns to the first view. The curves are the mean Hamming distance between what it sees and the descriptor that the map
 kept.](figures/point-descriptor.png){#fig-sys-descriptor}
 
-`slamkit/pipeline/system.py` now does what ORB-SLAM does. Tracking leaves descriptors alone. Each map point keeps the
+`slamfoundry/pipeline/system.py` now does what ORB-SLAM does. Tracking leaves descriptors alone. Each map point keeps the
 descriptor of every keyframe that observed it, and when a keyframe is added, the point takes the descriptor whose
 median Hamming distance to the others is smallest (`distinctive` in `system.py`, ORB-SLAM3's
 `MapPoint::ComputeDistinctiveDescriptors`). The two failed maps then give {{< var ch16.dg_new_05_1311_now >}} and
@@ -1387,7 +1387,7 @@ Only the 30 dark frames are lost now. Our first version went on tracking in the 
 24, and ended 8 cm off instead of 2 cm. The line that sets `self.ids` repairs that.
 
 What remains: until the maps meet, nobody knows where the second one lies, and if the robot never returns they never meet. The join rests on one frame, so with a false match it would ruin
-both maps, and no optimisation spreads its error afterwards. `slamkit.system.KeyframeSLAM` also starts a new piece of map when it is lost, and joins the pieces through a verified loop and a pose graph (@sec-sys-reloc-fail).
+both maps, and no optimisation spreads its error afterwards. `slamfoundry.system.KeyframeSLAM` also starts a new piece of map when it is lost, and joins the pieces through a verified loop and a pose graph (@sec-sys-reloc-fail).
 
 ## When your numbers disagree {#sec-sys-disagree}
 

@@ -1,5 +1,5 @@
 """Keep the "Write it yourself" sections and their files the same. chapters/NN-slug/scratch.py is the chapter's method written
-from nothing: numpy, scipy and cv2 only, never slamkit. In index.qmd a line <<name>> becomes that function, class or test,
+from nothing: numpy, scipy and cv2 only, never slamfoundry. In index.qmd a line <<name>> becomes that function, class or test,
 <<header>> what stands before the first one, <<run>> what stands after the last, and <<output>> what the file prints. Blocks
 already on the page are refreshed.
 Usage: python tools/scratch.py [NN ...] [--check]. It fails when a piece is on the page twice or not at all, when a line is

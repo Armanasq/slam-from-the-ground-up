@@ -1,11 +1,11 @@
-"""python -m slamkit, and what happens when a kernel that was asked for is not there."""
+"""python -m slamfoundry, and what happens when a kernel that was asked for is not there."""
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from slamkit import __main__ as doctor, _native
+from slamfoundry import __main__ as doctor, _native
 
 SRC = Path(_native.__file__).parent
 
@@ -39,8 +39,8 @@ def test_the_report_names_a_blas_that_does_not_know_the_processor(monkeypatch, t
 
 def test_a_folder_that_is_not_there_fails_the_report(tmp_path):
     import os
-    env = {**os.environ, "SLAMKIT_CUDA": "0", "SLAM_KITTI": str(tmp_path), "SLAM_EUROC": "", "SLAM_EXTRA": "", "KITTI_DEVKIT": ""}
-    run = lambda e: subprocess.run([sys.executable, "-W", "error", "-m", "slamkit"], capture_output=True, text=True, env=e)
+    env = {**os.environ, "SLAMFOUNDRY_CUDA": "0", "SLAM_KITTI": str(tmp_path), "SLAM_EUROC": "", "SLAM_EXTRA": "", "KITTI_DEVKIT": ""}
+    run = lambda e: subprocess.run([sys.executable, "-W", "error", "-m", "slamfoundry"], capture_output=True, text=True, env=e)
     good, bad = run(env), run(env | {"SLAM_KITTI": str(tmp_path / "gone")})
     assert good.returncode == 0, good.stdout + good.stderr
     assert bad.returncode == 1 and "NO SUCH FOLDER" in bad.stdout
@@ -53,8 +53,8 @@ from importlib.machinery import PathFinder
 gone = set("gtsam evo numba torch torchvision cv2 open3d networkx sklearn yaml threadpoolctl".split())
 find = PathFinder.find_spec
 PathFinder.find_spec = lambda name, *a: None if name.split(".")[0] in gone else find(name, *a)
-import slamkit
-for m in pkgutil.walk_packages(slamkit.__path__, "slamkit."):
+import slamfoundry
+for m in pkgutil.walk_packages(slamfoundry.__path__, "slamfoundry."):
     if not m.name.endswith(("__main__", "_cuda")):
         importlib.import_module(m.name)
 """

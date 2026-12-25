@@ -6,13 +6,13 @@ Without it the script stops and says so.
 
 Criteria, written before the first run (2026-12-19), after tolerances.json and before any pilot answer was graded:
   K1 the key on disk opens against key_digest.json: every task's salted SHA-256 matches
-  G1 task 1 grader against evo: at the key's epoch, slamkit's Sim(3) scale and ATE (exam.task1_reference) equal
+  G1 task 1 grader against evo: at the key's epoch, slamfoundry's Sim(3) scale and ATE (exam.task1_reference) equal
      evo's (associate_trajectories at 10 ms, align with correct_scale, APE translation RMSE): ATE within 1e-6 m,
      scale within 1e-6 relative, the same number of pairs (chapter 35's E1 standard)
   G2 task 2 reference: the finite-difference gradient of F (central, h = 1e-6, 300 random coordinates, no analytic
      Jacobian) at the grader's minimum is below 1e-4 in every coordinate, and at GTSAM's own answer above 1e-2
      somewhere: the grader's answer is a stationary point and GTSAM's is not
-  G3 task 3 grader against evo: on each of the five ORB-SLAM3 runs, slamkit's SE(3) ATE equals evo's within 1e-6 m
+  G3 task 3 grader against evo: on each of the five ORB-SLAM3 runs, slamfoundry's SE(3) ATE equals evo's within 1e-6 m
      with the same number of pairs
   G4 task 4 grader against the injected labels: the key's own labels as an answer pass with 3 of 3; each of the five
      other orderings of the same labels fails
@@ -23,7 +23,7 @@ Criteria, written before the first run (2026-12-19), after tolerances.json and b
      hidden size
   A2 task 2: 3 x the disagreement of the two minimisers (G2's grader minimum against scipy least_squares with finite
      differences from GTSAM's answer) <= tolerance <= wrong / 3 for position, heading and cost, the wrong answer
-     being the nearer of GTSAM's fixed point and the minimum of chapter 13's Lie-log residual (slamkit.graph)
+     being the nearer of GTSAM's fixed point and the minimum of chapter 13's Lie-log residual (slamfoundry.graph)
   A3 task 3: the reference floor, max(chapter 02's P6 ATE, lever arm x sin(chapter 22's extrinsic error)) on V1_02,
      is at most a third of the bound; all five ORB-SLAM3 runs pass the grader; the pilot's trajectory with its
      positions scaled by 1.05 about their mean (a baseline 5 % off) fails it
@@ -98,7 +98,7 @@ KEYDIR = EXTRA / "exam_key"
 if not (KEYDIR / "key.json").exists():
     sys.exit(f"validate.py needs the answer key in {KEYDIR}; the graders alone run through exercise.py --task N")
 os.environ["SLAM_EUROC"] = str(EXTRA / "euroc_heldout")
-os.environ["SLAM_EXTRA"] = str(KEYDIR / "work")                     # slamkit.faults caches under $SLAM_EXTRA
+os.environ["SLAM_EXTRA"] = str(KEYDIR / "work")                     # slamfoundry.faults caches under $SLAM_EXTRA
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(KEYDIR)); sys.path.insert(0, str(KEYDIR / "solutions"))
 import numpy as np                                                    # noqa: E402
@@ -106,8 +106,8 @@ from scipy.optimize import least_squares                             # noqa: E40
 from scipy.sparse import csr_matrix                                   # noqa: E402
 from scipy.stats import binom                                         # noqa: E402
 from _common import C, REF, SMOKE, Results, plt                       # noqa: E402
-from slamkit import datasets, exam, graph, opt, repro                 # noqa: E402
-from slamkit import eval as slamkit_eval                               # noqa: E402
+from slamfoundry import datasets, exam, graph, opt, repro                 # noqa: E402
+from slamfoundry import eval as slamfoundry_eval                               # noqa: E402
 
 import make_exam                                                      # noqa: E402  (key folder: draw_task1, PILOT)
 import task1 as sol1                                                  # noqa: E402
@@ -262,7 +262,7 @@ R["a1r3_oracle_hard_pct"], R["a1r3_oracle_hard_p95"] = f"{100 * np.mean(Or[hard]
 R["a1r3_oracle_span_pct"] = f"{100 * np.mean(Or <= tt):.0f}"
 R["a1r3_pilot_span_pct"] = f"{100 * np.mean((G6[:, 2] <= tt) & (G6[:, 3] <= size_tol)):.0f}"
 R["a1r3_p_floor_pct"] = f"{100 * binom.sf(int(np.ceil(0.95 * 300)) - 1, 300, np.mean((G6[:, 2] <= tt) & (G6[:, 3] <= size_tol))):.0f}"
-_ig, _ie = slamkit_eval.associate(tg, full["t"], 0.01)
+_ig, _ie = slamfoundry_eval.associate(tg, full["t"], 0.01)
 _v = np.linalg.norm(np.gradient(Tg[_ig, :3, 3], 0.1, axis=0), axis=1)
 _f = (full["t"][_ie] - full["t"][0]) / (full["t"][-1] - full["t"][0])
 R["a1r3_speed_hard"] = f"{np.median(_v[(_f >= 0.69) & (_f < 0.75)]):.1f}"

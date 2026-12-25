@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 from scipy.linalg import expm
 
-from slamkit import ba, camera, factors, graph, opt, robust, vo
-from slamkit.core.frames import StaleDataError, TransformBuffer
+from slamfoundry import ba, camera, factors, graph, opt, robust, vo
+from slamfoundry.core.frames import StaleDataError, TransformBuffer
 
 
 def motion(xi):

@@ -8,7 +8,7 @@ declared): on KITTI 00 frame pair 1000/1001 the IC and FC alignments differ from
 0.054 deg, OpenCV's RgbdOdometry by 12 mm and 0.053 deg; aligning the left image of frame 1000 to its right image gave
 a translation of (-0.540, 0.001, -0.005) m against (-0.537, 0, 0) and a rotation of 0.021 deg; IC took 2.6 ms and FC
 9.7 ms per iteration; EuRoC V2_01 to V2_03 hold consecutive frames whose mean grey level changes by more than 15 %
-(8, 54 and 123 pairs). Nothing else of the chapter's data had been run through slamkit.direct.
+(8, 54 and 123 pairs). Nothing else of the chapter's data had been run through slamfoundry.direct.
 
 Answerability, before the comparisons:
 - KITTI 00 ground truth has a per-step error of about 1.3 cm and 17 mdeg (chapter 25, three-cornered hat) and
@@ -118,8 +118,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import camera as cam, datasets, direct, features as ft, pose, vo
-from slamkit import eval as ev
+from slamfoundry import camera as cam, datasets, direct, features as ft, pose, vo
+from slamfoundry import eval as ev
 
 cv2.setNumThreads(1)
 R = Results(__file__)
@@ -180,7 +180,7 @@ def template_centers(img, n=10, size=SIZE, margin=40, stride=16):
 
 
 def warped_image(img, c, p):
-    """I with I(c + W(x - c; p)) = img(x), made by OpenCV's cubic warpAffine (an interpolation slamkit does not use)."""
+    """I with I(c + W(x - c; p)) = img(x), made by OpenCV's cubic warpAffine (an interpolation slamfoundry does not use)."""
     A = direct.affine_matrix(p)
     S = np.array([[1, 0, c[0]], [0, 1, c[1]], [0, 0, 1.0]])
     M = S @ np.linalg.inv(A) @ np.linalg.inv(S)                         # y -> c + W^-1(y - c)

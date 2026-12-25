@@ -1,5 +1,5 @@
 """Chapter 21, image stamps that fall between IMU samples: what is lost if only the samples between two stamps are integrated.
-The stereo-inertial window on V2_01 with the image stamps moved by d, twice: with vio.imu_between, and with the version that slamkit had until
+The stereo-inertial window on V2_01 with the image stamps moved by d, twice: with vio.imu_between, and with the version that slamfoundry had until
 2026-12-23 (samples_only below). EuRoC's images fall on IMU samples, 5 ms apart, so d = 0, 5 and 10 ms are on the grid and the rest are not.
 Diagnostic, no pass mark. Known answers: the two versions agree on the grid, and there both give validate.py's ATE at the true times (td5_true_mm, td10_true_mm).
     python chapters/21-calibration-time/stamps.py [--smoke]          writes stamps.json and results.json's values"""
@@ -8,7 +8,7 @@ import sys
 from multiprocessing import Pool
 from pathlib import Path
 import numpy as np
-from slamkit import calib, datasets, faults, preint, repro, vio
+from slamfoundry import calib, datasets, faults, preint, repro, vio
 SEQ, HERE = "V2_01_easy", Path(__file__).parent
 SMOKE = "--smoke" in sys.argv
 D = [0, 1e-6, 0.005] if SMOKE else [0, 1e-6, 0.001, 0.0025, 0.004, 0.005, 0.006, 0.0075, 0.009, 0.010]

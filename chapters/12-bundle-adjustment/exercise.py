@@ -1,11 +1,11 @@
 """Chapter 12, the reader's lab. Fill in the two functions, then run:
 
     python chapters/12-bundle-adjustment/exercise.py               # your functions
-    python chapters/12-bundle-adjustment/exercise.py --reference   # slamkit's, which must print "all agree"
+    python chapters/12-bundle-adjustment/exercise.py --reference   # slamfoundry's, which must print "all agree"
 
-It builds the book's fixed synthetic scene (slamkit.ba.synthetic_scene(n_cams=6, n_pts=100, seed=3): six cameras on
+It builds the book's fixed synthetic scene (slamfoundry.ba.synthetic_scene(n_cams=6, n_pts=100, seed=3): six cameras on
 an arc around a cube of points, 1 px noise, cameras 0 and 1 held at the truth), puts your residual Jacobian and your
-Schur solve inside slamkit.ba's Levenberg-Marquardt, and prints your numbers beside the book's (results.json).
+Schur solve inside slamfoundry.ba's Levenberg-Marquardt, and prints your numbers beside the book's (results.json).
 Under a second.
 """
 import sys
@@ -15,15 +15,15 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import ba, lie
-from slamkit.camera import project, project_jacobian
+from slamfoundry import ba, lie
+from slamfoundry.camera import project, project_jacobian
 
 
 def pinhole_blocks(T, X, K, z, b=None, jac=True):
     """Reprojection residuals of N observations, one camera pose and one world point each (monocular: b is None).
     T (N, 4, 4) camera poses T_CW, X (N, 3) world points, K (3, 3), z (N, 2) measured pixels.
     r = project(X_c, K) - z with X_c = R X + t. With jac=False return r (N, 2) only. Otherwise return
-    (r, Jc, Jp): Jc (N, 2, 6) = d r / d(rho, theta) for the right perturbation T Exp(rho, theta) (slamkit.lie.exp_se3),
+    (r, Jc, Jp): Jc (N, 2, 6) = d r / d(rho, theta) for the right perturbation T Exp(rho, theta) (slamfoundry.lie.exp_se3),
     Jp (N, 2, 3) = d r / d X. project_jacobian(X_c, K) is d project / d X_c (N, 2, 3); lie.hat(X) is (N, 3, 3)."""
     raise NotImplementedError("eq-ba-jac: chain d project / d X_c with d X_c / d(rho, theta) = [R, -R hat(X)]")
 

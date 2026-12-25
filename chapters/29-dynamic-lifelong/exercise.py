@@ -2,7 +2,7 @@
 walking_xyz frames 0 to 239, and compare your rejection rate and ATE with the book's.
 
     python chapters/29-dynamic-lifelong/exercise.py              # your functions
-    python chapters/29-dynamic-lifelong/exercise.py --reference  # slamkit's functions; must print "all agree"
+    python chapters/29-dynamic-lifelong/exercise.py --reference  # slamfoundry's functions; must print "all agree"
 """
 import sys
 from pathlib import Path
@@ -10,8 +10,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import dynamic as dy
-from slamkit import eval as ev
+from slamfoundry import dynamic as dy
+from slamfoundry import eval as ev
 
 DEPTH_C = dy.DEPTH_C                     # sigma_z = DEPTH_C z^2 (Sturm et al. 2012, pdf p. 5)
 

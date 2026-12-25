@@ -1,13 +1,13 @@
-"""slamkit.io readers. Known answers: the files' own text split by hand here, line counts, KITTI 00's published length
-(4541 frames), and slamkit 1's datasets readers for the same numbers (a second reader, same files).
+"""slamfoundry.io readers. Known answers: the files' own text split by hand here, line counts, KITTI 00's published length
+(4541 frames), and slamfoundry 1's datasets readers for the same numbers (a second reader, same files).
 EuRoC tests use the development sequence V2_01_easy, never V1_02_medium (exam only)."""
 import os
 from pathlib import Path
 import numpy as np
 import pytest
-from slamkit import datasets, eval as ev, exam, graph
-from slamkit.io import euroc, kitti, tum
-from slamkit.types import Trajectory, Measurement
+from slamfoundry import datasets, eval as ev, exam, graph
+from slamfoundry.io import euroc, kitti, tum
+from slamfoundry.types import Trajectory, Measurement
 
 EUROC = Path(os.environ.get("SLAM_EXTRA", "/nonexistent")) / "euroc"
 SEQ = "V2_01_easy"
@@ -75,7 +75,7 @@ def test_kitti_00():
 
 
 def test_tum_trajectory_round_trip(tmp_path):
-    """Hand-written TUM lines (scalar-last quaternion): the stamps come back exact, the poses equal slamkit 1's
+    """Hand-written TUM lines (scalar-last quaternion): the stamps come back exact, the poses equal slamfoundry 1's
     exam.read_tum, and write -> read reproduces stamps exactly and poses to the quaternion round trip."""
     p = tmp_path / "t.txt"
     p.write_text("# t x y z qx qy qz qw\n1305031102.175304 1.0 2.0 3.0 0 0 0.7071067811865476 0.7071067811865476\n"

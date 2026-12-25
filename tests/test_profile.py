@@ -1,7 +1,7 @@
-"""Tests of slamkit.profile against answers worked by hand and against queueing formulas (chapter 17)."""
+"""Tests of slamfoundry.profile against answers worked by hand and against queueing formulas (chapter 17)."""
 import time
 import numpy as np
-from slamkit import profile
+from slamfoundry import profile
 
 
 class FakeClock:

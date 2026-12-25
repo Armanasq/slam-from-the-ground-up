@@ -100,17 +100,17 @@ made; hours are wall-clock.
 - Decision (2026-12-20): P1, P2, V1, R1 and M2 retired (`decisions.json`), each replaced by a check with an `r`
   written in the docstring before its first run. `results.json` keeps every check as measured. The triage was checked
   against the code before acting: alpha 0.3 against a 10^4-word vocabulary (`voc_eu_W` 10000) and the 4 m label in
-  the P1 count; slamkit's `ransac_essential` (eight-point, both epipolar distances <= 1 px) against
+  the P1 count; slamfoundry's `ransac_essential` (eight-point, both epipolar distances <= 1 px) against
   `cv2.findEssentialMat` (five-point, Sampson distance); R1's six near frames and map points accepted down to 1 px
   disparity (`stereo_points`, disp > 1, about 390 m); M2's loop at 4.0 m. No disagreement with the triage.
 - Held-out data, declared in the docstring: only KITTI 00 is on disk, so the replacements run on frames of it that no
   earlier check had used: the 2 Hz detector on offsets 1 to 4 (P1r, P2r, V1r), ten new losses (R1r), keyframes 5, 15,
   25, ... (M2r). The detector frames are 0.1 to 0.4 s from the old ones, which is a weaker test than another sequence.
 - D_F, the distance beyond which a verified loop counts as false: min(max(6 m, reach), 10 m), reach measured in the
-  run. Full run: slamkit's verifier accepts one-street pairs in 0.98 of cases at 2 m, 0.60 at 10 m, 0.52 at 12 m,
+  run. Full run: slamfoundry's verifier accepts one-street pairs in 0.98 of cases at 2 m, 0.60 at 10 m, 0.52 at 12 m,
   0.45 at 14 m, so reach = 12 m and D_F = 10 m (the cap of the decision).
 - Smoke (frames 0 to 1699, load 28 at the start): P1r PASS (alpha_cal 1.20; 0 of 17 beyond 10 m), P2r PASS (0.270 of
-  63 against 0.312 of 16, bound 0.246), V1r PASS (slamkit-only 1, OpenCV-only 0), M2r PASS (1 loop, 1.4 m), R1r FAIL
+  63 against 0.312 of 16, bound 0.246), V1r PASS (slamfoundry-only 1, OpenCV-only 0), M2r PASS (1 loop, 1.4 m), R1r FAIL
   (18 of 43 within bound, 21 relocalised). Test of the R1r smoke failure (scratch r1r_probe.py, PnP of each near lost
   frame against the last keyframe directly, no retrieval): at loss 1400 the matches fall from 314 to 20 to 36 by the
   sixth frame and RANSAC finds no consensus; at loss 800 the inliers fall below 30 after five frames; at loss 400
@@ -121,13 +121,13 @@ made; hours are wall-clock.
     0.88). On offsets 1 to 4, 0 of 218 verified loops beyond 10 m, largest 3.4 m. Control at alpha 0.3 on the same
     frames: 30 of 611 beyond 10 m, so the check can fail
   - P2r PASS: recall 0.345 of 632 on offsets 1 to 4 against 0.346 of 159 on phase 0, bound 0.083
-  - V1r FAIL: of 4332 held-out candidates beyond 10 m, slamkit alone accepts 33, rescored OpenCV alone 0, McNemar
+  - V1r FAIL: of 4332 held-out candidates beyond 10 m, slamfoundry alone accepts 33, rescored OpenCV alone 0, McNemar
     p = 2.3e-10. Controls behaved as designed (another seed 3/1, p = 0.62; OpenCV's Sampson count 0/588, p = 2e-177)
   - R1r FAIL: 40 of 102 near lost frames within their bound (median bound 0.29 m; sigma_d 1.12 px from 863 points,
     median disparity residual +0.21 px); 65 relocalised at all; 43 within 0.5 m and 1 deg
   - M2r FAIL: 27 of 28 inter-session loops within 6 m, one at 46.8 m. Control on M2's keyframes passes
 - V1r cause, found by test (scratch diag15.py lists the 33; v1r_transpose.py): OpenCV's E satisfies x2^T E x1 = 0 and
-  slamkit's `epipolar_distance(F, u1, u2)` takes x1^T F x2 = 0. V1r passed E untransposed, so its rescored counts are
+  slamfoundry's `epipolar_distance(F, u1, u2)` takes x1^T F x2 = 0. V1r passed E untransposed, so its rescored counts are
   near zero on every pair: on the true consecutive pair 1000/1003, 3 inliers untransposed against 113 transposed; on a
   synthetic pair with a 15 deg rotation, 6 against 200 of 200. The 33 have Sampson counts of 24 to 176 and 15 of them
   lie 10 to 15 m apart, inside the verifier's own reach. V1r's code did not do what its sentence says: a bug in the
@@ -156,16 +156,16 @@ made; hours are wall-clock.
 ### V1rb (post hoc): V1r with OpenCV's E transposed
 
 - Added 2026-12-20 after V1r's full run, labelled post hoc; it does not replace V1r and does not count for the ruling.
-  Same pairs, same McNemar test, OpenCV's E transposed into slamkit's convention, after a synthetic self-test of the
+  Same pairs, same McNemar test, OpenCV's E transposed into slamfoundry's convention, after a synthetic self-test of the
   rescorer (15 deg rotation, 200 matches: 200 inliers transposed, 6 untransposed)
-- Smoke: FAIL, slamkit-only 0, OpenCV-only 17, p = 1.5e-5. Test (scratch diag15b.py, the 17 pairs listed with their
-  distance and slamkit's RANSAC rerun with 200000 samples instead of 2000): all 17 lie 12.7 to 280 m apart, so they are
-  false by D_F; with a hundred times the samples slamkit reaches 12 inliers on 6 of them (its 2000-sample budget for
+- Smoke: FAIL, slamfoundry-only 0, OpenCV-only 17, p = 1.5e-5. Test (scratch diag15b.py, the 17 pairs listed with their
+  distance and slamfoundry's RANSAC rerun with 200000 samples instead of 2000): all 17 lie 12.7 to 280 m apart, so they are
+  false by D_F; with a hundred times the samples slamfoundry reaches 12 inliers on 6 of them (its 2000-sample budget for
   an eight-point sample misses a consensus of 12 in about 35 matches) and stays below 12 on 11 (OpenCV's five-point E
   reaches 12 to 14 under the same metric where no eight-point sample does). Cause: the minimal solver and the sample
   budget, not the inlier metric. The full run went ahead
 - Full run (load 12 at start, 4 at end; all other checks identical to the first full run): FAIL. Of 4332 held-out
-  candidates beyond 10 m, OpenCV alone accepts 29 and slamkit alone 2, p = 4.6e-7; precision 0.949 (slamkit) against
+  candidates beyond 10 m, OpenCV alone accepts 29 and slamfoundry alone 2, p = 4.6e-7; precision 0.949 (slamfoundry) against
   0.911 (OpenCV); 99.4 % of all 4949 held-out candidates decided alike. Reading: under one inlier test the two
   verifiers agree on almost every decision and OpenCV's five-point RANSAC accepts more unrelated places; this is a
   property of the reference solver. Open
@@ -174,11 +174,11 @@ made; hours are wall-clock.
 
 - Fix (class A, criterion unchanged): V1r now scores OpenCV's E transposed. Before the rerun, `v1_cause.convention_test`
   (run inside validate.py, asserts) builds a pair from a known R, t and computes the distances by hand: [t]x R gives
-  7.7e-13 px, slamkit's E and OpenCV's E^T equal it (6e-16, 2e-14) with 200 of 200 inliers, OpenCV's E untransposed
+  7.7e-13 px, slamfoundry's E and OpenCV's E^T equal it (6e-16, 2e-14) with 200 of 200 inliers, OpenCV's E untransposed
   gives a median of 22 px and 4 inliers, so the wrong convention fails. With t along z, E^T = -E and both read 200:
   forward motion cannot reveal the mistake
 - V1r rerun (full, 43.4 min, shared machine): FAIL, and the result stands. Of 4332 held-out candidates beyond 10 m,
-  OpenCV alone accepts 29 and slamkit alone 2, McNemar p = 4.6e-7; precision 0.949 against 0.911; 99.4 % of 4949
+  OpenCV alone accepts 29 and slamfoundry alone 2, McNemar p = 4.6e-7; precision 0.949 against 0.911; 99.4 % of 4949
   decided alike. V1rb (post hoc) now gives the same numbers, since both score E^T
 - Correction of my earlier claim: the V1rb entry above and the chapter called the cause "the minimal solver". That
   was before any factor had been isolated. The study below replaces it
@@ -190,7 +190,7 @@ made; hours are wall-clock.
   Bookkeeping in v1_cause.py, fixed; smoke rerun identical; full run 272 of 272, 0 warnings. That run used 27
   processes with unpinned BLAS threads (load 120 on 32 cores, counts unaffected); the script now pins one thread
   per worker and uses 12 workers
-- Of the 29 (counts that still reach 12 under slamkit's metric when only the named factor changes):
+- Of the 29 (counts that still reach 12 under slamfoundry's metric when only the named factor changes):
   - (c) correspondences: 25 to 26 of 29 drop. OpenCV keeps 4 after many-to-one matches are removed (best match per
     image-2 keypoint), 3 on cross-checked matches. The median accepted pair has 40 ratio-test matches and 13 inliers
     of which 8 are distinct image-2 keypoints: several image-1 keypoints go to one image-2 keypoint (on 20 of 29
@@ -209,7 +209,7 @@ made; hours are wall-clock.
     the budget does not explain them
   - (d) degeneracy: R_H > 0.45 on 0 of 29 (8 of 60 true loops): accounts for none
 - Null distribution: real unrelated candidates are the null with the scene's own texture. Beyond 50 m (4229 pairs)
-  OpenCV rescored reaches p99 11, p99.9 14, max 27; slamkit p99 0, max 19. The 599 held-out candidates within 4 m all
+  OpenCV rescored reaches p99 11, p99.9 14, max 27; slamfoundry p99 0, max 19. The 599 held-out candidates within 4 m all
   have 30 or more inliers under both (p10 143 and 155). A threshold of 30 would accept no pair beyond 50 m under
   either verifier and lose no true one; it is read off this data (post hoc) and is not a check. Permuting the same
   matches (20 per pair) gives a null too low (OpenCV p99 8 to 10 below 80 matches) because it removes the duplicates
@@ -220,7 +220,7 @@ made; hours are wall-clock.
 ## 2026-12-22 the image verifier fixed: distinct matches, points in front of both cameras
 
 - Confirmed. The verifier was written twice inside `validate.py` (`verify`, `verify_r`) and shared with nothing:
-  `slamkit/system.py` verifies by PnP on the map's stereo points (50 inliers) with `vo.match`, which already uses each
+  `slamfoundry/system.py` verifies by PnP on the map's stereo points (50 inliers) with `vo.match`, which already uses each
   keypoint once. A minimal sample of P3P puts its points in front, so chapters 16 and 17 are not affected
 - Tests, written first (`tests/test_place.py`): nine corners detected three times each counted 27 inliers, 9 expected; 25
   points in front and 15 mirrored behind the cameras counted 40, 25 expected. Both pass with the new shared function

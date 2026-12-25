@@ -110,9 +110,9 @@ run (estimate moved 2.5e-11 m; NEES ratio 1.9999999998 to 2.0000000002). L4 now 
 Smoke run 5 and full run 3: no other check changed outcome (smoke fails E1 and E2, full fails E2, as before; no
 warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3, 42.6). Status: fixed.
 
-## 2026-12-20 rerun after the slamkit IMU hold and marginalisation fixes (chapter 20's ledger)
+## 2026-12-20 rerun after the slamfoundry IMU hold and marginalisation fixes (chapter 20's ledger)
 
-- Cause: `slamkit.imu`, `preint` and `vio` now hold each IMU sample over the interval centred on its stamp (it was
+- Cause: `slamfoundry.imu`, `preint` and `vio` now hold each IMU sample over the interval centred on its stamp (it was
   held half a sample late), the MSCKF propagates in two half steps, and chapter 20's window marginalises continuing
   tracks exactly instead of counting them twice. This chapter's code and thresholds are unchanged.
 - Smoke (load 13.9): same outcomes as before (E1, E2 FAIL as before; all others PASS). Full (load 29.7, 8.8 min):
@@ -151,7 +151,7 @@ warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3,
 - V1_03_difficult was opened once for it, with three predictions registered first; all held (NEES 85 to 6.5, ATE 76 to 68 mm). It is
   no longer an unseen flight for questions about IMU noise.
 - Lab: a post hoc run with only the accelerometer density x10 (`ea_*`), and the ATE of both post hoc runs. E2 keeps its criterion and its
-  FAIL; no default of `slamkit` changed. Prediction: `ea_ate_mm` 46.4, `e10_ate_mm` 55.8, every existing value unchanged.
+  FAIL; no default of `slamfoundry` changed. Prediction: `ea_ate_mm` 46.4, `e10_ate_mm` 55.8, every existing value unchanged.
 - Open: the physical source; NEES still 1.3 to 2 times too high on V2_02, MH_03 and V1_03; a first update from chapter 20's loose start
   that is overconfident even in simulation.
 - Smoke, then full run (2026-12-23): `ea_ate_mm` 46.4 and `e10_ate_mm` 55.8 as predicted; `ea_mean` 2.89, inside E2's band [2.08, 4.08] (I had
@@ -161,10 +161,10 @@ warnings). Load average at the start: smoke (8.3, 20.1, 42.5), full (28.1, 25.3,
 
 - Full run: no verdict changed (E2 fails as before, 139.27). Simulated NEES moved by at most 3 %: M1 pose 6.61 -> 6.44, velocity 3.20 -> 3.17.
 - New section and figure from `noise_found.py`, which reads the runs of `docs/msckf_diag/likelihood.py`. Criteria L0 to L2 and R1 to R3 are in that script. L0, L1, R1, R2 PASS; **L2 FAIL** (simulation at the
-  sheet's noise) and **R3 FAIL** (V2_03). The author waived the stop that L2's failure called for; both checks stay failed. The default noise of `slamkit` is unchanged.
+  sheet's noise) and **R3 FAIL** (V2_03). The author waived the stop that L2's failure called for; both checks stay failed. The default noise of `slamfoundry` is unchanged.
 
 ## 2026-12-24 V2_03 with the brightness corrected in the tracker
 
 - `docs/msckf_diag/brightness.py`, step 13 of the diagnosis. Final version: F1 PASS on V2_03, **F2 FAIL** on MH_01 (+28.8 %, limit 20 %), which six new tracking runs show to be chance (+6 % in the median, sd 13.5 %).
 - Corrected: the text read a meaning into V1_01's larger error (42 to 46 mm). One tracking run cannot carry that.
-- The R3 failure of the entry above stands. No default of `slamkit` changed, and no value of the lab.
+- The R3 failure of the entry above stands. No default of `slamfoundry` changed, and no value of the lab.

@@ -13,7 +13,7 @@ blind diagnosis (B1) is the chapter's main result and it failed: a loop-closure 
 drift. P5 failed because the window's drift is correlated from keyframe to keyframe. Both stay open: they are limits
 of the method. P9, A1 and D1 could not pass as written; I retired them on 20 December 2026, and their
 replacements P9r, A1r and D1r were written before their held-out runs on V2_02 and new simulation seeds. A1r and D1r
-pass. P9r passed, then failed after `slamkit`'s IMU integration and the window's marginalisation were fixed on
+pass. P9r passed, then failed after `slamfoundry`'s IMU integration and the window's marginalisation were fixed on
 20 December 2026. P2, which predicted the half-sample lag that fix removed, fails with it and was withdrawn on
 21 December 2026 (`ledger.md`).
 :::
@@ -21,7 +21,7 @@ pass. P9r passed, then failed after `slamkit`'s IMU integration and the window's
 ::: {.callout-note appearance="simple"}
 ## After this chapter you can
 
-- inject one of seven faults into chapter 20's visual-inertial window with `slamkit.faults.inject`, at a magnitude you
+- inject one of seven faults into chapter 20's visual-inertial window with `slamfoundry.faults.inject`, at a magnitude you
   chose before the run, and say what the injection changes in the estimator's inputs
 - predict, from the physics of a fault, which of a run's outputs moves first and by roughly how much, and write that
   prediction down before you look
@@ -39,7 +39,7 @@ frames a real-time system drops (@sec-rt-drops); points on a moving person (@sec
 initialisation (@sec-vio-init-fail). If only one of these is shaky, reread @sec-vio-window: every number in this
 chapter comes out of that estimator.
 
-To write this from nothing, without `slamkit`, go on to [session 7](../../workshop/7-system.qmd) of the workshop after the chapter: a system with ten planted bugs, and what each one looks like.
+To write this from nothing, without `slamfoundry`, go on to [session 7](../../workshop/7-system.qmd) of the workshop after the chapter: a system with ten planted bugs, and what each one looks like.
 
 ## Why the prediction comes first {#sec-atlas-why}
 
@@ -99,7 +99,7 @@ stage, every loop's chi² against the odometry between its ends. The error again
 no signature reads it. The call that the next sections repeat for every fault:
 
 ```python
-from slamkit import faults
+from slamfoundry import faults
 cfg = faults.inject(faults.segment("V2_01_easy", k0=160, n=300), "time_offset", 0.010, seed=1)
 out = faults.run(cfg, sig_odo=(1.41e-3, 1.30e-3))
 sig = faults.signature(out)
@@ -182,7 +182,7 @@ The covariance is that of $r = \operatorname{Log}(Z^{-1} T_i^{-1} T_j)$, the dis
 both noises: $\Sigma = \Sigma_o + \Sigma_l$, with $\Sigma_l$ the loop's and $\Sigma_o$ the odometry's, propagated over the
 $j - i$ steps between the two ends as in @sec-banana (`lie.propagate_cov`).
 
-```{.python filename="slamkit/diagnostics/faults.py"}
+```{.python filename="slamfoundry/diagnostics/faults.py"}
     for i, j, Z, _ in loops:                                   # i < j; e and both covariances live at pose j
         e = lie.SE3.log(inv_T(Z) @ inv_T(Tw[i]) @ Tw[j])
         chi2.append(float(e @ np.linalg.solve(lie.propagate_cov(dT[i:j], Q) + S_loop, e)))
@@ -304,7 +304,7 @@ run of the same segment (grey), or its true loops. The intrinsics fault is a $k_
 
 ### Time offset {#sec-atlas-timeoffset}
 
-```{.python filename="slamkit/diagnostics/faults.py"}
+```{.python filename="slamfoundry/diagnostics/faults.py"}
     if f == "time_offset":
         tr = calib.shift_tracks(tr, m)                         # image taken at IMU time t is stamped t - m
 ```
@@ -373,7 +373,7 @@ absorbed into a slightly wrong map, which is why chapter 07 calibrates with a ta
 
 ### Bias step {#sec-atlas-bias}
 
-```{.python filename="slamkit/diagnostics/faults.py"}
+```{.python filename="slamfoundry/diagnostics/faults.py"}
     elif f == "bias_step":
         ax = rng.normal(size=3); ax /= np.linalg.norm(ax)
         acc = acc.copy()
@@ -410,7 +410,7 @@ These two are the easy ones, and the reason is instructive. Both remove measurem
 measurements directly. A strip $q$ of the width keeps a share of tracks close to $q$ (P4); a gap of $m$ seconds is
 $m/0.1$ keyframe intervals in the timestamps (P3, exact on every segment). Neither needs a model of the estimator.
 
-```{.python filename="slamkit/diagnostics/faults.py"}
+```{.python filename="slamfoundry/diagnostics/faults.py"}
     elif f == "dropped":                                       # the camera stream stops for m seconds
         t_on = tr[kon][0]
         keep = [k for k in range(n) if not (t_on < tr[k][0] < t_on + m)]
@@ -538,7 +538,7 @@ Before naming a fault from one abnormal output, check that the outputs a competi
 `faults.diagnose` writes that method down as rules: the first feature in a fixed order that crosses its threshold
 names the fault, and no crossing means clean. The thresholds come from the six clean training runs and nothing else.
 
-```{.python filename="slamkit/diagnostics/faults.py"}
+```{.python filename="slamfoundry/diagnostics/faults.py"}
 ORDER = [("dropped", "gap", 1), ("texture", "tracks_min", -1), ("false_loop", "loop_max", 1),
          ("dynamic", "outlier_max", 1), ("bias_step", "ba_step", 1), ("time_offset", "offset_dev", 1),
          ("intrinsics", "radial_dev", 1), ("intrinsics", "imu_chi2", 1)]
@@ -603,7 +603,7 @@ chapter 32. In my go2-estimator-policy the opposite inconsistency appears: an EK
 chapters 20 and 21, runs the six clean training segments and the ladder of each fault, fixes the thresholds and
 $m^*$, writes them to `data/magnitudes.json`, and only then runs the 48 held-out runs. In all it is
 {{< var ch34.n_runs >}} runs; the estimator part of each is cached by configuration and the source of
-`slamkit/diagnostics/faults.py`, so a rerun after a text change takes about a minute and a cold run about ten on 30 processes.
+`slamfoundry/diagnostics/faults.py`, so a rerun after a text change takes about a minute and a cold run about ten on 30 processes.
 `--smoke` uses 10 s segments, the same number of runs, and chapter 20 and 21's smoke values for R1 and R2. No run raised
 a warning. Checks: {{< var ch34.status >}}.
 

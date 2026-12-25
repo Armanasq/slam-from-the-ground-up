@@ -156,7 +156,7 @@ three-point RANSAC with least squares of Doer and Trommer, which the Handbook de
 unchanged [@carlone2026handbook, pdf p. 278; @kubelka2023radar, pdf p. 3]. Returns from moving objects fail the gate
 unless their own motion happens to be perpendicular to the ray.
 
-```{.python filename="slamkit/sensors/exotic.py"}
+```{.python filename="slamfoundry/sensors/exotic.py"}
 def doppler_ls(u, vr):
     """Sensor velocity from radial velocities of static targets: least squares of vr = -u @ v (eq-doppler).
     u is (N, d) with d = 3, or d = 2 for a radar that measures no elevation."""
@@ -199,7 +199,7 @@ The code reproduces the hand example, and RANSAC with the lab's gate of 0.5 m/s 
 
 ```python
 import numpy as np
-from slamkit import exotic as ex
+from slamfoundry import exotic as ex
 np.set_printoptions(precision=3)
 az = np.radians([0.0, 30.0, -30.0, 10.0])       # azimuths of four returns, in the scan plane
 vr = np.array([-7.95, -7.22, -6.65, 1.60])     # measured radial velocities (m/s); the fourth is a car crossing
@@ -408,7 +408,7 @@ choice.
 The core of the generator fires every crossing in one frame interval at once and places each at its time on the
 linear ramp:
 
-```{.python filename="slamkit/sensors/exotic.py"}
+```{.python filename="slamfoundry/sensors/exotic.py"}
         d = L1 - Lref
         # a pixel back at an earlier value sits an exact multiple of C from Lref; without the 1e-9 the rounding of
         # Lref +- m C decides whether that event fires now or one interval late (chapter 27 check E2, ledger.md)
@@ -1116,7 +1116,7 @@ R2 failed on its first condition, the 0.05 m/s bound, and R3 on the covariance: 
 {{< var ch27.nees_mean >}} over {{< var ch27.nees_n >}} draws where 3 is expected. I retired R2 on
 20 December 2026; its replacement R2r failed against the bound derived from @eq-doppler-cov
 ({{< var ch27.r2r_med_ms >}} against {{< var ch27.r2r_p99_ms >}} m/s), and stays open with R3. The
-event generator failed E2 and E4 in the smoke run and passes them in the full run after a fix in `slamkit.exotic`, with
+event generator failed E2 and E4 in the smoke run and passes them in the full run after a fix in `slamfoundry.exotic`, with
 the checks unchanged. @sec-radar-disagree takes each failure apart with the test that found its cause, and
 `ledger.md` has the numbers.
 
@@ -1133,7 +1133,7 @@ it with `--reference` to see the harness agree with itself.
 
 ## Exercises
 
-1. Before changing anything: widen the radar's azimuth field of view in `slamkit.exotic.RADAR` from ±40° to
+1. Before changing anything: widen the radar's azimuth field of view in `slamfoundry.exotic.RADAR` from ±40° to
    ±60°. Using @eq-doppler-cov with only the Doppler term, predict by what factor the lateral standard deviation changes
    (assume returns spread evenly in azimuth), then run the lab and compare with `sd_y_ms`
 2. Halve the chirp spacing $T$ and keep $N$. What happens to $v_{\max}$, to the Doppler bin of @eq-doppler-bin and to

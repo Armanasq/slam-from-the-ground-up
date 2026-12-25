@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from slamkit import _native, features
+from slamfoundry import _native, features
 
 
 def usable(name):

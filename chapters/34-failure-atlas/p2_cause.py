@@ -8,8 +8,8 @@ Test, criteria written before the first run (2026-12-21). Known answer by hand: 
 about z, sampled every dt from 0 to T = n dt, has angle alpha T^2 / 2. A forward hold sums w_k dt over k < n, which is
 alpha dt^2 n (n - 1) / 2, short by alpha T dt / 2: an effective lag (short angle / w(T)) of exactly dt / 2 = 2.5 ms.
 A hold centred on each stamp (end cells dt/2) sums to alpha T^2 / 2 exactly: lag 0.
-  L1 the preintegration before the fix (slamkit/preint.py at 02608d8^) shows a lag within 2.5 +- 0.01 ms
-  L2 the preintegration now (slamkit.preint) shows |lag| <= 0.01 ms
+  L1 the preintegration before the fix (slamfoundry/preint.py at 02608d8^) shows a lag within 2.5 +- 0.01 ms
+  L2 the preintegration now (slamfoundry.preint) shows |lag| <= 0.01 ms
   M  P2's own derivation redone with today's lag: [0.3, 1.2] x lag_now; P2's statistic resolves its band if the
      clean runs' full range (results.json p2_clean_range_ms) is narrower than the band's lower edge, 0.7 ms
 Verdict rule: L1 and L2 and M pass -> the hypothesis is false (the lag it predicts no longer exists, and the statistic
@@ -18,12 +18,12 @@ Smoke: n = 20 (T = 0.1 s); full: n = 20, 100 and alpha 0.5, 5 rad/s^2."""
 import json, subprocess, sys
 from pathlib import Path
 import numpy as np
-from slamkit import preint, lie
+from slamfoundry import preint, lie
 
 DT = 0.005
 old_src = subprocess.run(["git", "show", "02608d8^:slamkit/preint.py"], capture_output=True, text=True, check=True,
                          cwd=Path(__file__).resolve().parents[2]).stdout
-ns = {"__name__": "slamkit.preint_old", "__package__": "slamkit"}
+ns = {"__name__": "slamfoundry.preint_old", "__package__": "slamfoundry"}
 exec(old_src, ns)
 
 

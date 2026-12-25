@@ -13,7 +13,7 @@ sigma_theta / b = 14 sigma_theta, i.e. 1.4 % at 1 mrad (linear) and 28 % at 20 m
 
 Curve fit, Gao's problem [@gao2021slam, pdf pp. 128 and 132]: y = exp(a x^2 + b x + c) + w, (a, b, c) = (1, 2, 1), x_i = i/100,
 i = 0..99, sigma = 1, start (2, -1, 5); seed 1.
-  C1 slamkit GN and LM reach scipy.optimize.least_squares (MINPACK 'lm', tolerances 1e-15): max |difference| /
+  C1 slamfoundry GN and LM reach scipy.optimize.least_squares (MINPACK 'lm', tolerances 1e-15): max |difference| /
      max |theta| <= 1e-8 for both
   C2 sigma^2 (J^T J)^-1 at the truth against the covariance of 1000 Monte Carlo fits: all three variance ratios in
      [0.866, 1.134]
@@ -28,10 +28,10 @@ Two-parameter surface (a, b) with c held at its fitted value; 41 x 41 starts on 
 Pose graph, KITTI 00: keyframes every 10th frame (smoke: first 2500 frames), odometry noise 0.05 m and 0.002 rad per
 axis, loop closures (opt.kitti_pose_graph: revisits within 5 m, at least 50 keyframes apart) 0.1 m and 0.005 rad;
 seed 0; start from dead reckoning; gauge fixed by holding keyframe 0 at the truth unless stated.
-  G1 the same graph with a prior on keyframe 0 (sigma 1e-3 on all six axes) in slamkit LM and in GTSAM 4.2
+  G1 the same graph with a prior on keyframe 0 (sigma 1e-3 on all six axes) in slamfoundry LM and in GTSAM 4.2
      LevenbergMarquardtOptimizer: positions agree within 1e-6 m, rotations within 1e-8 rad, costs within 1e-12
      relative
-  G2 GTSAM Marginals at slamkit's solution against slamkit's inverse-Hessian blocks (tangent order swapped with
+  G2 GTSAM Marginals at slamfoundry's solution against slamfoundry's inverse-Hessian blocks (tangent order swapped with
      GTSAM_PERM): relative Frobenius difference <= 1e-6 for every keyframe
   S1 the information matrix has exactly 3N - 2 + 2L non-zero 6x6 blocks (N keyframes, L loop closures), hand count
   S2 one linear solve at the start, timed for keyframe strides 20, 10, 5, 2, 1: sparse (SuperLU, minimum degree)
@@ -67,7 +67,7 @@ Robust kernels, scale c = sqrt(chi2_6(0.95)) = 3.55 for all three, on the pose g
      away and at least 50 keyframes earlier): ATE (positions, no alignment, gauge fixed) of L2 is more than 5x the
      clean L2 ATE; Cauchy and Geman-McClure are within 1.2x the clean L2 ATE; Huber is below L2
   R2 the same problems in GTSAM with its Huber, Cauchy and GemanMcClure noise models (prior on keyframe 0 as in G1)
-     reach the same poses as slamkit's IRLS within 1e-5 m
+     reach the same poses as slamfoundry's IRLS within 1e-5 m
   R3 an extra loop closure on a true revisit pair with its translation offset by m = 5, 10, 20, 50 m (u = 50 to 500):
      the largest shift of any keyframe from the clean solution of the same kernel follows the kernel's influence
      psi(u) = u w(u) at large u; fitted log-log slope against m: Huber 0 +- 0.15, Cauchy -1 +- 0.15,
@@ -76,10 +76,10 @@ Post hoc checks, added 2026-12-17 after the first smoke run failed G1, G2 and R2
 ledger.md). A test found that GTSAM 4.2's BetweenFactorPose3 Jacobian is (-Ad, I) without Jr^-1(r); these checks test
 that explanation and leave G1, G2 and R2 as written:
   G1b (post hoc) GTSAM's answer is not stationary for the exact cost: its largest exact gradient entry exceeds 1e-6, its
-      cost exceeds slamkit's, and slamkit LM started from GTSAM's answer reaches slamkit's answer within 1e-6 m
-  G2b (post hoc) GTSAM Marginals equal the inverse of slamkit's Hessian built with GTSAM's Jacobian (exact=False):
+      cost exceeds slamfoundry's, and slamfoundry LM started from GTSAM's answer reaches slamfoundry's answer within 1e-6 m
+  G2b (post hoc) GTSAM Marginals equal the inverse of slamfoundry's Hessian built with GTSAM's Jacobian (exact=False):
       relative Frobenius difference <= 1e-6 for every keyframe
-  R2b (post hoc) for each robust kernel, slamkit LM started from GTSAM's answer reaches slamkit's own answer within
+  R2b (post hoc) for each robust kernel, slamfoundry LM started from GTSAM's answer reaches slamfoundry's own answer within
       1e-5 m at a cost no higher than GTSAM's
 R3 harness change after the first smoke run (ledger.md): the solves had a 300-iteration cap, and a test showed Huber's
 IRLS still creeping (contraction about 0.99 per iteration) when it hit the cap, so the shift was not the shift at the
@@ -96,9 +96,9 @@ D1 and G1b retired; R1 stays open):
      Pass if Nielsen converges (within 1e-6 of the minimiser) from at least as many starts as (2.20), and its median
      iteration count over the starts where both converge is not larger
   G1br (registered after the decision of 2026-12-20) on the pose graph redrawn with noise seed 1 (G1b used seed
-     0): GTSAM's LM answer has an exact gradient above 1e-5 and a cost above slamkit's by more than 1e-12 relative,
-     and slamkit LM started from GTSAM's answer stops with an exact gradient below 1e-5 and a cost within 1e-12
-     relative of slamkit's answer from dead reckoning. Derivation: slamkit LM stops by rounding with gradients up to
+     0): GTSAM's LM answer has an exact gradient above 1e-5 and a cost above slamfoundry's by more than 1e-12 relative,
+     and slamfoundry LM started from GTSAM's answer stops with an exact gradient below 1e-5 and a cost within 1e-12
+     relative of slamfoundry's answer from dead reckoning. Derivation: slamfoundry LM stops by rounding with gradients up to
      3.4e-6 (ledger, t_g1b.py), so 1e-5 is above that floor; the last step it cannot take predicts a decrease of
      about 1e-13 on a cost of 28.5 (3e-15 relative), so 1e-12 relative is above the cost's rounding. Positions are
      not compared, because the cost is flat to rounding over about 1e-6 m
@@ -126,8 +126,8 @@ from scipy.stats import chi2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, lie, opt
-from slamkit.pose import inv_T
+from slamfoundry import datasets, lie, opt
+from slamfoundry.pose import inv_T
 
 R = Results(__file__)
 HERE = Path(__file__).resolve().parent
@@ -386,8 +386,8 @@ gr = gtsam_graph()
 X_gt = gtsam_lm(gr, X0)
 dp, dr = pose_diff(X_pri, X_gt)
 c_s, c_g = gr.error(values(X_pri)), gr.error(values(X_gt))
-R.check("G1 slamkit LM equals GTSAM LM", dp <= 1e-6 and dr <= 1e-8 and abs(c_s - c_g) <= 1e-12 * c_g,
-        f"positions {dp:.1e} m, rotations {dr:.1e} rad; cost slamkit {c_s:.9f}, GTSAM {c_g:.9f}")
+R.check("G1 slamfoundry LM equals GTSAM LM", dp <= 1e-6 and dr <= 1e-8 and abs(c_s - c_g) <= 1e-12 * c_g,
+        f"positions {dp:.1e} m, rotations {dr:.1e} rad; cost slamfoundry {c_s:.9f}, GTSAM {c_g:.9f}")
 R["g1_dp"], R["g1_dr"] = f"{dp:.0e}", f"{dr:.0e}"
 H_pri = opt.hessian(g_pri, X_pri)
 S_all = opt.marginal_cov(H_pri, list(range(N)), 6)
@@ -403,7 +403,7 @@ X_from_g, _ = opt.solve(g_pri, X_gt, method="lm", g_tol=1e-12)
 d_from_g = np.abs(X_from_g[:, :3, 3] - X_pri[:, :3, 3]).max()
 R.check("G1b (post hoc) GTSAM stops at a point that is not stationary for the exact cost",
         gG > 1e-6 and c_g > c_s and d_from_g <= 1e-6,
-        f"exact gradient at GTSAM's answer {gG:.1e}; slamkit LM from there ends {d_from_g:.1e} m from slamkit's answer")
+        f"exact gradient at GTSAM's answer {gG:.1e}; slamfoundry LM from there ends {d_from_g:.1e} m from slamfoundry's answer")
 R["g1b_grad"] = f"{gG:.0e}"
 H_apx = opt.hessian(opt.PoseGraph(N, fac, priors=[(0, Xt[0], Lp)], exact=False), X_pri)
 S_apx = opt.marginal_cov(H_apx, list(range(N)), 6)
@@ -423,10 +423,10 @@ X_gt1 = gtsam_lm(gr1, G1s["X0"])
 X_b1, _ = opt.solve(g_pri1, X_gt1, method="lm", g_tol=1e-12)
 gG1, gB1 = exact_grad(g_pri1, X_gt1), exact_grad(g_pri1, X_b1)
 cs1, cg1, cb1 = gr1.error(values(X_pri1)), gr1.error(values(X_gt1)), gr1.error(values(X_b1))
-R.check("G1br (registered after the decision of 2026-12-20) GTSAM's answer is not stationary; slamkit from it "
-        "reaches slamkit's cost", gG1 > 1e-5 and cg1 > cs1 * (1 + 1e-12) and gB1 < 1e-5 and abs(cb1 - cs1) <= 1e-12 * cs1,
-        f"seed 1: exact gradient at GTSAM's answer {gG1:.1e}, after slamkit LM from there {gB1:.1e}; cost GTSAM "
-        f"{cg1:.9f}, slamkit {cs1:.12f}, slamkit from GTSAM {cb1:.12f} (relative {abs(cb1 / cs1 - 1):.1e})")
+R.check("G1br (registered after the decision of 2026-12-20) GTSAM's answer is not stationary; slamfoundry from it "
+        "reaches slamfoundry's cost", gG1 > 1e-5 and cg1 > cs1 * (1 + 1e-12) and gB1 < 1e-5 and abs(cb1 - cs1) <= 1e-12 * cs1,
+        f"seed 1: exact gradient at GTSAM's answer {gG1:.1e}, after slamfoundry LM from there {gB1:.1e}; cost GTSAM "
+        f"{cg1:.9f}, slamfoundry {cs1:.12f}, slamfoundry from GTSAM {cb1:.12f} (relative {abs(cb1 / cs1 - 1):.1e})")
 R["g1br_grad_gtsam"], R["g1br_grad_after"], R["g1br_rel"] = f"{gG1:.0e}", f"{gB1:.0e}", f"{abs(cb1 / cs1 - 1):.0e}"
 
 # ---- S1, S2: sparsity and what it buys ----
@@ -726,14 +726,14 @@ for name, GKn in GK.items():
     r2b[name] = (np.abs(Xb[:, :3, 3] - Xs[:, :3, 3]).max(), hb["cost"][0], hb["cost"][-1], hs["cost"][-1])
     R[f"r2_{name.split('-')[0].lower()}_m"] = f"{r2[name]:.1g}"
     R[f"r2_cost_gtsam_{name.split('-')[0].lower()}"] = f"{hb['cost'][0]:.2f}"
-    R[f"r2_cost_slamkit_{name.split('-')[0].lower()}"] = f"{hs['cost'][-1]:.2f}"
+    R[f"r2_cost_slamfoundry_{name.split('-')[0].lower()}"] = f"{hs['cost'][-1]:.2f}"
 fac = fac_keep
 R.check("R2 IRLS equals GTSAM's robust noise models", max(r2.values()) <= 1e-5,
         ", ".join(f"{k} {v:.1e} m" for k, v in r2.items()))
 R["r2_max"] = f"{max(r2.values()):.0e}"
-R.check("R2b (post hoc) slamkit LM from GTSAM's robust answer reaches slamkit's answer",
+R.check("R2b (post hoc) slamfoundry LM from GTSAM's robust answer reaches slamfoundry's answer",
         all(v[0] <= 1e-5 and v[2] <= v[1] for v in r2b.values()),
-        ", ".join(f"{k} {v[0]:.1e} m, cost {v[1]:.3f} -> {v[2]:.3f} (slamkit {v[3]:.3f})" for k, v in r2b.items()))
+        ", ".join(f"{k} {v[0]:.1e} m, cost {v[1]:.3f} -> {v[2]:.3f} (slamfoundry {v[3]:.3f})" for k, v in r2b.items()))
 ip, jp = loops[1] if Lc > 1 else loops[0]
 ms = np.array([5.0, 10.0, 20.0, 50.0])
 shift, r3_conv = {}, True

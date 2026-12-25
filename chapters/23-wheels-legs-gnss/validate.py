@@ -6,7 +6,7 @@ about the vertical (chapter 00's sizes; scenario T has none). GNSS fixes: p + N(
 (1.04 s at 9.65 Hz). Outage: no fixes for frames 800 to 1299; the last fix before it is at 790, the first after it at
 1300. Solver: GTSAM 4.2, BetweenFactorPose3 + GPSFactor, Levenberg-Marquardt, no prior when fixes are present.
 
-Answerability, worked out 2026-12-17 before any check below was written (slamkit.fusion closed forms; a timing run
+Answerability, worked out 2026-12-17 before any check below was written (slamfoundry.fusion closed forms; a timing run
 of one graph printed one marginal variance, from which no threshold was set):
   predicted 3D RMS: dead reckoning at the last frame 2.33 m (T) and 16.1 m (H); fused, steady state 0.31 m (T) and
   0.36 m (H); real-time error at the end of the outage 0.89 m (T) and 3.0 m (H). With 200 runs the Monte Carlo RMS
@@ -75,7 +75,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
 import gtsam
 from scipy.signal import lfilter
-from slamkit import datasets, fusion
+from slamfoundry import datasets, fusion
 
 R = Results(__file__)
 T = datasets.kitti_poses("00")

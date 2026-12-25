@@ -41,7 +41,7 @@ Criteria, written before the first run (2026-12-18). Independent answers in brac
      relative (Frobenius, per block: keyframe 0's block is about 1e-6 m^2 against entries of order 1e2 m^2 elsewhere,
      so rounding at 1e-16 of the largest entry is 1e-8 of that block), and every entry cov_from_factor computes equals
      the dense inverse's to 1e-9 relative to the largest entry [numpy dense inverse]
-  G2 GTSAM Marginals on that graph equal the inverse of slamkit's Hessian built with GTSAM's Jacobian (exact=False)
+  G2 GTSAM Marginals on that graph equal the inverse of slamfoundry's Hessian built with GTSAM's Jacobian (exact=False)
      to 1e-6 relative [GTSAM 4.2; the difference with exact=True is chapter 05's G2b]
   K1 linear filter (constant velocity, dt 0.1 s, 300 steps, a position fix every 30), model equal to the truth: the
      expected NEES of eq-nees-expected is 2 at every step to 1e-9 [a consistent filter, Barfoot eq. 5.12]
@@ -89,9 +89,9 @@ from scipy.stats import chi2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import consistency as cs, vio, vo, datasets, repro, opt, lie, features as ft
-from slamkit.lie import log_so3, exp_so3
-from slamkit.pose import inv_T
+from slamfoundry import consistency as cs, vio, vo, datasets, repro, opt, lie, features as ft
+from slamfoundry.lie import log_so3, exp_so3
+from slamfoundry.pose import inv_T
 
 HERE = Path(__file__).resolve().parent
 SIM_T = 10.0 if SMOKE else 30.0

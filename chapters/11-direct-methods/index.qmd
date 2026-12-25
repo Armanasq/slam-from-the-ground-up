@@ -196,7 +196,7 @@ The code reproduces the step: `direct.ic_step(J[:, None], r, np.array([[331.25]]
 $-0.9208$, and `direct.ic_update` with the shift in $p_5$ returns $p_5 = 0.9208$. In the library the update is written
 with 3 × 3 matrices, $A(\mathbf{p}) \leftarrow A(\mathbf{p})\,A(\Delta\mathbf{p})^{-1}$:
 
-```{.python filename="slamkit/frontend/direct.py"}
+```{.python filename="slamfoundry/frontend/direct.py"}
 def ic_update(p, dp):
     """eq-lk-ic-update: the warp W(x; p) o W(x; dp)^-1, composed as matrices: first undo dp, then apply p."""
     return affine_params(affine_matrix(p) @ np.linalg.inv(affine_matrix(dp)))
@@ -384,14 +384,14 @@ $\mathrm{Exp}(\boldsymbol{\xi})$ is $\mathrm{Exp}(-\boldsymbol{\xi})$, the cours
 opposite sign and keeps the same right update as the forwards form. A row $\mathbf{g}^\top[\,I\;\;-\mathbf{X}^\wedge]$
 is $[\,\mathbf{g}^\top\;\;(\mathbf{X}\times\mathbf{g})^\top]$:
 
-```{.python filename="slamkit/frontend/direct.py"}
+```{.python filename="slamfoundry/frontend/direct.py"}
 def pose_rows(g, X):
     """Rows g^T [I, -hat(X)] for (N, 3) row vectors g: the derivative of a scalar through the point Exp(xi) X,
     xi = (rho, theta) at 0, since -g^T hat(X) = (X x g)^T."""
     return np.c_[g, np.cross(X, g)]
 ```
 
-```{.python filename="slamkit/frontend/direct.py"}
+```{.python filename="slamfoundry/frontend/direct.py"}
         if method == "ic":
             gr = np.stack([bilinear(g1x, uL[:, 0], uL[:, 1]), bilinear(g1y, uL[:, 0], uL[:, 1])], 1)
             J_ic = pose_rows(np.einsum("ni,nij->nj", gr, project_jacobian(X, KL)), X)   # eq-direct-jac-ic
@@ -420,7 +420,7 @@ A call site with real arguments: KITTI 00 frame 1000 with its stereo depth, alig
 
 ```python
 import cv2, numpy as np
-from slamkit import camera as cam, datasets, direct, pose
+from slamfoundry import camera as cam, datasets, direct, pose
 
 read = lambda i, c=0: cv2.imread(str(datasets.kitti_dir() / f"image_{c}" / f"{i:06d}.png"), cv2.IMREAD_GRAYSCALE)
 cal = datasets.kitti_calib("00")
@@ -468,7 +468,7 @@ r = I_2(\mathbf{u}') - e^{a} I_1(\mathbf{u}) - b,
 \frac{\partial r}{\partial b} = -1 .
 $$ {#eq-direct-affine}
 
-```{.python filename="slamkit/frontend/direct.py"}
+```{.python filename="slamfoundry/frontend/direct.py"}
 def brightness_terms(ref, a, b):
     """eq-direct-affine: the reference intensities as the current frame should see them, e^a I1 + b, and the
     derivatives of the residual r = I2(u') - e^a I1 - b with respect to a and b."""
@@ -524,7 +524,7 @@ rotation limit for a success.](figures/brightness.png){#fig-direct-brightness}
 A frame-to-frame direct odometry is the alignment above in a loop: each frame selects its points and stereo depths,
 and the next frame is aligned to it, started from the previous relative motion and the previous brightness.
 
-```{.python filename="slamkit/frontend/direct.py"}
+```{.python filename="slamfoundry/frontend/direct.py"}
         if prev is not None:
             T21, ab, info = align_se3(None, None, prev[1], prev[2], K, T21, ab if brightness else (0.0, 0.0), levels,
                                       method, brightness, pyr1=prev[0], pyr2=P)
@@ -652,7 +652,7 @@ the KITTI stretch. It tracked for about 35 frames and then diverged: the refinem
 that error became the start of the next step 1, and the error grew with each frame. Two candidate causes were tested
 and ruled out, selecting corners instead of gradient maxima and adding SVO's affine warp of the keyframe patch;
 `ledger.md` records the tests. The cause was not found, so the semi-direct odometry was cut from the chapter and from
-`slamkit`, and SVO is described here from its papers without a measurement of our own. One difference from SVO's
+`slamfoundry`, and SVO is described here from its papers without a measurement of our own. One difference from SVO's
 setting is large: SVO was designed for a downward-looking camera on a small aircraft at high frame rate
 [@forster2014svo, p. 1], while KITTI moves about 0.9 m between frames.
 

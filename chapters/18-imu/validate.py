@@ -13,7 +13,7 @@ ground-truth sample; windows shorter than 1 s are skipped and reported.
   U1 units: imu0 sample spacing is 1/rate_hz = 5 ms within 1 us everywhere; on every ground window the mean |a| is
      within 2 % of 9.81 (m/s^2, not g) and the mean |w| is within a factor 2 of the ground-truth gyro-bias norm
      (rad/s; deg/s would be 57 times larger)
-  A1 slamkit.imu.allan_deviation on synthetic white noise at the sensor.yaml densities, as long as V2_01: at every tau
+  A1 slamfoundry.imu.allan_deviation on synthetic white noise at the sensor.yaml densities, as long as V2_01: at every tau
      with at least 9 clusters, |AD / (N / sqrt(tau)) - 1| <= 3 x the IEEE 952 relative error 1 / sqrt(2 (n/m - 1))
   A2 the sensor.yaml white-noise density is at or below the measured upper bound: on every ground window and axis,
      AD(tau = 25 ms) >= N_yaml / sqrt(25 ms) (if it fails, the yaml density is larger than this IMU shows)
@@ -25,7 +25,7 @@ ground-truth sample; windows shorter than 1 s are skipped and reported.
   B2 accelerometer bias along gravity: on every ground window, the component of mean(a) - mean(b_a ground truth)
      along the ground-truth up axis R_RB^T z equals 9.81 within 3 u_a + 0.01 (local g) + 0.0017 (a 1.08 deg tilt,
      chapter 01's 95th percentile) m/s^2
-  S1 slamkit.imu.strapdown against GTSAM's PreintegratedImuMeasurements + predict, 1 s segments from ground-truth
+  S1 slamfoundry.imu.strapdown against GTSAM's PreintegratedImuMeasurements + predict, 1 s segments from ground-truth
      states with ground-truth biases: position within 1 mm, velocity within 1 mm/s, rotation within 1e-4 rad
   S2 a gravity sign error: flipping g changes the position after 1 s by g t^2 = 9.81 m within 1e-9 relative
      (exact for this discretisation; hand calculation in the text)
@@ -38,8 +38,8 @@ ground-truth sample; windows shorter than 1 s are skipped and reported.
   D2 uncompensated accelerometer bias: the same with slope in [1.8, 2.2] and ratio at 2 s in [0.5, 1.5] of |b_a| t^2 / 2
 Replacement registered after the decision of 2026-12-20 (written that day before its first run; S1 retired by that
 ruling and kept in results.json as measured).
-  S1r the rotation gap between slamkit.imu.strapdown and GTSAM's PreintegratedImuMeasurements is a first-order
-     discretisation difference: slamkit's product of exponentials is exact for a rate held constant over a sample,
+  S1r the rotation gap between slamfoundry.imu.strapdown and GTSAM's PreintegratedImuMeasurements is a first-order
+     discretisation difference: slamfoundry's product of exponentials is exact for a rate held constant over a sample,
      GTSAM 4.2 integrates theta + J_r^-1(theta) w dt in the tangent space (Euler, first order). Held-out data: 1 s
      segments starting 2.5 s after each of S1's (flight start + 3.5 s, every 5 s; S1's segments end 1.5 s before
      them), every sample split into 2 and 4 equal sub-steps (the same piecewise-constant input). For a gap
@@ -71,7 +71,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, imu, pose
+from slamfoundry import datasets, imu, pose
 
 R = Results(__file__)
 SEQS = ["V2_01_easy"] if SMOKE else ["V2_01_easy", "V2_02_medium", "V2_03_difficult"]
@@ -326,7 +326,7 @@ import gtsam
 
 
 def gtsam_steps(s, n, rep=1):
-    """slamkit.imu.strapdown's centred hold as GTSAM measurements over n intervals: per interval, sample k for dt/2,
+    """slamfoundry.imu.strapdown's centred hold as GTSAM measurements over n intervals: per interval, sample k for dt/2,
     then sample k+1 for dt/2 with its specific force turned to its own stamp first (GTSAM rotates after it adds the
     specific force, so the turn Exp(w dt/2) is applied to the measurement). rep > 1 splits every half into rep equal
     sub-steps of the same rate (the rotation input is unchanged; the specific force is not turned, since only the
@@ -361,13 +361,13 @@ R["s1_pos_mm"], R["s1_rot_rad"] = f"{e_p * 1e3:.2g}", f"{e_r:.1e}"
 
 # ---- post hoc, written on 2026-12-17 after S1 failed in the full run (see ledger.md); not pre-registered ----
 # On the five segments with the largest gap: the gap must halve when dt halves (a first-order discretisation
-# difference), and slamkit's rotation must equal scipy's product of the same constant-rate rotations.
+# difference), and slamfoundry's rotation must equal scipy's product of the same constant-rate rotations.
 from scipy.spatial.transform import Rotation
 gaps, sc = [], 0.0
 for i in np.argsort([-np.linalg.norm(s["gyro"][:n1s] - s["bg"], axis=1).max() for s in segs])[:5]:
     s, gi = segs[i], []
     Rm, _, _ = imu.strapdown(s["R0"], s["v0"], s["p0"], s["gyro"][:n1s + 1], s["acc"][:n1s + 1], DT, bg=s["bg"], ba=s["ba"])
-    for rep in (1, 2):          # slamkit's product of exponentials does not change when a held rate is split
+    for rep in (1, 2):          # slamfoundry's product of exponentials does not change when a held rate is split
         pim = gtsam.PreintegratedImuMeasurements(pim_p, gtsam.imuBias.ConstantBias(s["ba"], s["bg"]))
         for x, y_, h_ in gtsam_steps(s, n1s, rep):
             pim.integrateMeasurement(x, y_, h_)
@@ -380,8 +380,8 @@ for i in np.argsort([-np.linalg.norm(s["gyro"][:n1s] - s["bg"], axis=1).max() fo
                 Rs = Rs * Rotation.from_rotvec(x)                  # the centred cells: dt/2, dt, ..., dt, dt/2
             sc = max(sc, np.linalg.norm((Rs.inv() * Rotation.from_matrix(Rm[-1])).as_rotvec()))
     gaps.append(gi[0] / gi[1])
-R.check("PS1 (post hoc) the S1 gap is first order in dt, and slamkit equals scipy's rotation product",
-        all(abs(x - 2) < 0.05 for x in gaps) and sc < 1e-12, f"gap ratio dt : dt/2 {min(gaps):.4f} to {max(gaps):.4f}; slamkit vs scipy {sc:.1e} rad")
+R.check("PS1 (post hoc) the S1 gap is first order in dt, and slamfoundry equals scipy's rotation product",
+        all(abs(x - 2) < 0.05 for x in gaps) and sc < 1e-12, f"gap ratio dt : dt/2 {min(gaps):.4f} to {max(gaps):.4f}; slamfoundry vs scipy {sc:.1e} rad")
 R["ps1_ratio"] = f"{np.median(gaps):.3f}"
 R["ps1_scipy_rad"] = f"{sc:.0e}"
 

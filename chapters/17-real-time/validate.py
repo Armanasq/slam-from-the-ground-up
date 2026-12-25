@@ -76,9 +76,9 @@ from scipy.linalg import cho_factor, cho_solve
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, opt, place, profile, system
-from slamkit import camera as cam
-from slamkit import eval as ev
+from slamfoundry import datasets, opt, place, profile, system
+from slamfoundry import camera as cam
+from slamfoundry import eval as ev
 
 cv2.setNumThreads(1)
 t_start = time.time()

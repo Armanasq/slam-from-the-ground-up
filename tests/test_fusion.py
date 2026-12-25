@@ -1,9 +1,9 @@
-"""Chapter 23 checks of slamkit.fusion against answers that do not come from slamkit: circle geometry, a known base
+"""Chapter 23 checks of slamfoundry.fusion against answers that do not come from slamfoundry: circle geometry, a known base
 velocity, a batch least-squares smoother on a long chain, scipy's Riccati solver, and hand counts of gauge freedom."""
 import numpy as np
 import gtsam
 from scipy.linalg import solve_continuous_are, solveh_banded
-from slamkit import fusion
+from slamfoundry import fusion
 
 rng = np.random.default_rng(23)
 

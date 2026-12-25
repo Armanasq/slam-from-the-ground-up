@@ -136,7 +136,7 @@ $$
 \lambda_3 = \tfrac{1}{6}u^3
 $$ {#eq-lambda}
 
-```{.python filename="slamkit/core/spline.py"}
+```{.python filename="slamfoundry/core/spline.py"}
 def lambdas(u, k=4):
     """Cumulative basis lambda_j(u) and its first and second derivatives with respect to u, each (n, k). # eq-lambda"""
     u = np.asarray(u, float)[:, None]
@@ -252,7 +252,7 @@ $$ {#eq-alpha-rec}
 for time. The cost is linear in $k$, where the product rule on @eq-so3-spline needs $(k-1)^2 + 1$ matrix products
 [@sommer2020efficient, pdf p. 4].
 
-```{.python filename="slamkit/core/spline.py"}
+```{.python filename="slamfoundry/core/spline.py"}
     D = log_so3_batch(np.swapaxes(R[:-1], 1, 2) @ R[1:])        # d for every pair of neighbours
     Rt = R[i].copy()
     w = np.zeros((len(u), 3))
@@ -280,10 +280,10 @@ Papers on splines often write the second one as $R^T(\ddot{\mathbf p} + \mathbf 
 eq. 9; @sommer2020efficient, pdf p. 8, eq. 70]. It is the same reading, but their $\mathbf g$ points up. Copying the
 formula together with a downward gravity vector puts an error of $2g$ in every residual.
 
-```{.python filename="slamkit/core/spline.py"}
+```{.python filename="slamfoundry/core/spline.py"}
 def predict_imu(s, t, g=GRAVITY):
     """Gyroscope and accelerometer readings the trajectory implies, without bias or noise, in the body frame:
-    omega_B, and specific force R^T (a_W - g_W) with g_W = (0, 0, -g), as in slamkit.imu. # eq-imu-pred"""
+    omega_B, and specific force R^T (a_W - g_W) with g_W = (0, 0, -g), as in slamfoundry.imu. # eq-imu-pred"""
     R, w, _, _, _, a = evaluate(s, t)
     return w, np.einsum("nji,nj->ni", R, a + np.array([0.0, 0.0, g]))
 ```
@@ -294,7 +294,7 @@ printed line is $\boldsymbol\omega_B$ (rad/s) then $\mathbf f_B$ (m/s²).
 
 ```python
 import numpy as np
-from slamkit import datasets, pose, spline
+from slamfoundry import datasets, pose, spline
 tv, Tv, T_BS = datasets.euroc_vicon()            # V2_01
 ti, gyro, acc = datasets.euroc_imu()
 T_RB = Tv @ pose.inv_T(T_BS)                     # marker to body
@@ -324,7 +324,7 @@ accelerometer only below 5 Hz.
 The fit itself is least squares on the Vicon poses: linear for the position control points, Gauss-Newton on right
 perturbations for the rotations. Control points $c, c+k, c+2k, \ldots$ never share a sample, so one pair of
 evaluations gives $k$ Jacobian columns at once and the banded normal equations are solved directly
-(`slamkit.spline.fit_so3`). On V2_01 it converges in about three iterations.
+(`slamfoundry.spline.fit_so3`). On V2_01 it converges in about three iterations.
 
 ## How the residual should depend on the knot spacing
 
@@ -602,7 +602,7 @@ stopped until tests found the cause (`ledger.md`).
 
 ### Your turn: `exercise.py`
 
-The exercise fits the rotation spline to 20 s of the Vicon record with `slamkit`, then evaluates the angular velocity
+The exercise fits the rotation spline to 20 s of the Vicon record with `slamfoundry`, then evaluates the angular velocity
 with your code at the IMU times, fits the rotation and bias, and prints your residual beside the book's. Write two
 functions:
 

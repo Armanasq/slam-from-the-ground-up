@@ -1,4 +1,4 @@
-"""An independent reference for slamkit.core.lie: every quantity from its definition, in mpmath at 50 digits.
+"""An independent reference for slamfoundry.core.lie: every quantity from its definition, in mpmath at 50 digits.
 
 Nothing here uses a closed form from the code under test:
 - Exp(tau) = expm(hat(tau)), mpmath's matrix exponential (Taylor with scaling and squaring);

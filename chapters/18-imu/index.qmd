@@ -35,7 +35,7 @@ ground-truth quaternion (@sec-gravity-check), and the variance of a sum of indep
 twice below, as the limit on the accelerometer bias and as the source of the strapdown error; reread that section if
 @eq-gravity is not familiar.
 
-The data are the three EuRoC V2 flights [@burri2016euroc], the code is `slamkit/sensors/imu.py`, and two references are independent of it: the
+The data are the three EuRoC V2 flights [@burri2016euroc], the code is `slamfoundry/sensors/imu.py`, and two references are independent of it: the
 ground-truth biases of EuRoC's batch fit and GTSAM's preintegration. The chapter converts the `sensor.yaml` numbers into
 per-sample noise, asks which of them two minutes of flight can confirm, estimates the biases from the seconds before
 take-off, and integrates the samples into position to measure how fast each bias makes it drift.
@@ -147,7 +147,7 @@ The lab's values are {{< var ch18.noise_sigma_d_gyro >}} rad/s and {{< var ch18.
 sample, and {{< var ch18.walk_sigma_d_gyro >}} rad/s and {{< var ch18.walk_sigma_d_acc >}} m/s² per bias step. The
 two functions below reproduce all four hand numbers to the digits shown.
 
-```{.python filename="slamkit/sensors/imu.py"}
+```{.python filename="slamfoundry/sensors/imu.py"}
 def white_discrete(sigma_c, dt):
     """Continuous white-noise density (unit/s^k per sqrt(Hz)) to the standard deviation of one sample: sigma_c / sqrt(dt)."""
     return sigma_c / np.sqrt(dt)               # eq-white-discrete
@@ -162,7 +162,7 @@ Called with the four numbers of `imu0/sensor.yaml`:
 
 ```python
 import numpy as np
-from slamkit import imu
+from slamfoundry import imu
 imu.white_discrete(np.array([1.6968e-4, 2.0e-3]), 1 / 200)     # gyro rad/s, accel m/s^2 per sample
 # array([0.00239964, 0.02828427])
 imu.walk_discrete(np.array([1.9393e-5, 3.0e-3]), 1 / 200)      # per bias step
@@ -207,7 +207,7 @@ moved, and at 15 s both effects are small. The measured curve lies above both li
 averages for three lengths $\tau$; the bar is their root mean square over two hours. Right: the Allan deviation of the same record with these
 three values marked, and of its first two minutes. The bands are one standard error.](figures/allan-read.png){#fig-imu-allan-read}
 
-```{.python filename="slamkit/sensors/imu.py"}
+```{.python filename="slamfoundry/sensors/imu.py"}
     S = np.concatenate([np.zeros((1,) + x.shape[1:]), np.cumsum(x, axis=0)])
     ad = []
     for mm in m:
@@ -383,7 +383,7 @@ R_{k+1} &= R_k \operatorname{Exp}\!\big((\tilde\omega_k - b_g)\Delta t\big).
 \end{aligned}
 $$ {#eq-strapdown}
 
-```{.python filename="slamkit/sensors/imu.py"}
+```{.python filename="slamfoundry/sensors/imu.py"}
 def strapdown_step(R, v, p, w, a, dt, g=GRAVITY):
     """One Euler step of eq. 11.12 of the SLAM Handbook, biases already removed from w and a, held constant over dt
     with the specific force rotated by R at the start. R (..., 3, 3) is R_WB, v and p are in the world frame, w and a
@@ -397,7 +397,7 @@ def strapdown_step(R, v, p, w, a, dt, g=GRAVITY):
 
 Which interval a sample is held over matters. A sample is the rate and specific force at its own stamp. Holding it
 over $[t_k, t_{k+1})$, after the stamp, delays everything integrated from it by half a sample, 2.5 ms at 200 Hz, an
-error of order $\Delta t$. `slamkit.imu.strapdown` holds each sample over the interval centred on its stamp (the
+error of order $\Delta t$. `slamfoundry.imu.strapdown` holds each sample over the interval centred on its stamp (the
 midpoint rule, error of order $\Delta t^2$): from $t_k$ to $t_{k+1}$ it takes the step above with sample $k$ for
 $\Delta t/2$, then turns by $\operatorname{Exp}((\tilde\omega_{k+1} - b_g)\Delta t/2)$ and takes the step with sample
 $k+1$ and zero rate for the other $\Delta t/2$, so the specific force of sample $k+1$ is rotated by $R$ at its own
@@ -422,7 +422,7 @@ $1.3\times10^{-4}$ rad in rotation. The pre-registered bound on rotation was $10
 GTSAM's default tangent-space preintegration (`TangentPreintegration.cpp`, [@gtsam42tangent]) integrates the rotation in
 its tangent space, adding $J_r^{-1}(\theta)\,\omega\Delta t$ to a rotation vector
 $\theta$, while @eq-strapdown multiplies exponentials. Halving $\Delta t$ halves the gap (ratio {{< var ch18.ps1_ratio >}},
-post hoc check PS1), so the gap is first order in $\Delta t$, and slamkit's rotation equals scipy's product of the
+post hoc check PS1), so the gap is first order in $\Delta t$, and slamfoundry's rotation equals scipy's product of the
 same constant-rate rotations to {{< var ch18.ps1_scipy_rad >}} rad. The bound was a guess; reading GTSAM's source
 before the run would have given the right one. The check that replaced S1 after the decision, S1r, asks the
 question that source answers. On {{< var ch18.s1r_n >}} segments that start 2.5 s after S1's, it splits every sample
@@ -593,7 +593,7 @@ and S1r, written on 20 December 2026 after I retired S1 and before S1r's first r
 | B1r | gyroscope mean on V1 windows still at the Vicon floor | ground-truth gyroscope bias | $3u(1+3e) + 3\sigma_\theta/T$ + Earth rate | pass |
 | B2 | static specific force along up, minus bias | $g$ = 9.81 m/s² | $3u$ + 0.01 + tilt term | pass |
 | S1 | strapdown after 1 s | GTSAM preintegration | 1 mm, 1 mm/s, $10^{-4}$ rad | fail (17 Dec); retired, replaced by S1r; under the bound since GTSAM takes half steps (20 Dec) |
-| PS1 (post hoc) | the S1 gap at $\Delta t$ and $\Delta t/2$; slamkit against scipy | first-order ratio 2; scipy | ±0.05; $10^{-12}$ rad | pass |
+| PS1 (post hoc) | the S1 gap at $\Delta t$ and $\Delta t/2$; slamfoundry against scipy | first-order ratio 2; scipy | ±0.05; $10^{-12}$ rad | pass |
 | S1r | rotation gap at $\Delta t$, $\Delta t/2$, $\Delta t/4$ on held-out segments | first-order ratio 2 | $\pm 2\,\omega_{\max}\Delta t$, then half | pass |
 | S2 | gravity sign flipped, 1 s | $g t^2$, @eq-gravity-sign | $10^{-9}$ relative | pass |
 | S3 | baseline error after 1 s | chapter 1's measured tilt | factor 3 | pass |
@@ -605,7 +605,7 @@ The reader's lab is `exercise.py`. Write `allan_deviation` (@eq-avar) and `strap
 $m$ = 1, 5 and 20 samples and in flight at $m$ = 200, integrates the chapter's first window for 1 s, and repeats it
 with gravity flipped. Agreement means the Allan deviations within 1 %, the position within 1 mm of
 ({{< var ch18.ex_p1s >}}) m (the ground truth is at ({{< var ch18.ex_gt1s >}}) m), and the gravity-sign difference of
-{{< var ch18.s2_flip_1s_m >}} m. `--reference` runs slamkit's functions through the same harness and must print
+{{< var ch18.s2_flip_1s_m >}} m. `--reference` runs slamfoundry's functions through the same harness and must print
 "all agree".
 
 ## Write it yourself {#sec-imu-write}
@@ -1075,7 +1075,7 @@ rotation missed $10^{-4}$ rad after 1 s, and the smoke run on V2_01 alone had pa
 slowly than V2_02 and V2_03. Halve the step and integrate again. A bug leaves the gap roughly where it was; two
 discretisations of different order make it shrink with $\Delta t$, and here it halved (ratio
 {{< var ch18.ps1_ratio >}}), so the gap is first order. Then compare each side with an exact answer for the same
-input model, a product of constant-rate rotations in scipy, which slamkit matches to {{< var ch18.ps1_scipy_rad >}}
+input model, a product of constant-rate rotations in scipy, which slamfoundry matches to {{< var ch18.ps1_scipy_rad >}}
 rad. The fix is to the bound: GTSAM's tangent-space update was readable before the run (`ledger.md`), and a
 tolerance derived from it would have grown with rotation rate, as the gap did. S1r is that test made into a check,
 on segments the failure had not touched. A smoke run on the gentlest sequence is also the

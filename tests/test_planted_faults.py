@@ -8,5 +8,5 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_every_fault_can_be_planted():
     for fault in json.loads((ROOT / "tools/planted_faults.json").read_text()):
         for name, right, wrong in fault["edits"]:
-            assert (ROOT / "slamkit" / name).read_text().count(right) == 1, (fault["id"], name)
+            assert (ROOT / "slamfoundry" / name).read_text().count(right) == 1, (fault["id"], name)
             assert right != wrong

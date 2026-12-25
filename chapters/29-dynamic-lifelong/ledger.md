@@ -72,17 +72,17 @@ One entry per failed check.
 - Hours: about 0.3 h. Detectable at: the second smoke run
 - Status: open
 
-## E1: slamkit.eval against TUM's evaluate_rpe.py
+## E1: slamfoundry.eval against TUM's evaluate_rpe.py
 
 - Found: full run, 2026-12-19. ATE equal to 0.000 mm on every sequence; RPE over 30 frames differs by up to 2.25 %
   (walking_halfsphere 156.63 mm against TUM's 153.18 mm), bound 2 %. The smoke run passed (stretches of 200 frames)
 - Test that found the cause: the same pairs recomputed by hand in both composition orders. TUM's script forms the
   error as ominus(ominus(Q_j, Q_i), ominus(P_j, P_i)) with ominus(a, b) = inv(a) b, i.e. (P_i^-1 P_j)^-1 (Q_i^-1 Q_j)
   read from the estimate's side; Sturm et al.'s eq. (1) (pdf p. 6) is (Q_i^-1 Q_j)^-1 (P_i^-1 P_j). In TUM's order:
-  152.99 mm against the script's 153.18 mm; in the paper's order: 156.52 mm against slamkit's 156.63 mm. The pairing
+  152.99 mm against the script's 153.18 mm; in the paper's order: 156.52 mm against slamfoundry's 156.63 mm. The pairing
   of frames is the same in both (the residual 0.1 to 0.2 mm is TUM's time-stamp matching)
 - Cause: the two definitions differ in which frame the relative error is expressed in; the translation of the error
-  then differs when the rotation error is large (walking_halfsphere rotates fastest). slamkit follows the paper; no bug
+  then differs when the rotation error is large (walking_halfsphere rotates fastest). slamfoundry follows the paper; no bug
   on either side, but "TUM's RPE" is not one number
 - Hours: about 0.3 h. Detectable at: the full run (the smoke stretches rotate less)
 - Status: open

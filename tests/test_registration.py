@@ -2,8 +2,8 @@
 apply ourselves, and a corridor whose unobservable direction follows by hand."""
 import numpy as np
 from scipy.spatial.transform import Rotation
-from slamkit import pose, registration as rg
-from slamkit.eval import umeyama
+from slamfoundry import pose, registration as rg
+from slamfoundry.eval import umeyama
 
 rng = np.random.default_rng(24)
 

@@ -124,7 +124,7 @@ Apply the same correction with $\alpha = -1$. Where does the point land, and how
 
 ```python
 import numpy as np
-from slamkit import lio, pose
+from slamfoundry import lio, pose
 np.set_printoptions(precision=5, suppress=True)
 
 T_delta = pose.make_T(pose.rotvec_to_R([0.0, 0.0, 0.02]), [0.8, 0.0, 0.0])   # last frame: 0.8 m, 0.02 rad yaw
@@ -141,7 +141,7 @@ print(lio.deskew_cv(p, np.array([0.9]), T_delta, alpha=-1.0))     # the wrong ti
 The code reproduces the hand result. The wrong direction lands 0.56 m behind and 16 cm to the right of the correct
 one: twice the correction, which is why @sec-wrong-direction finds it worse than no correction at all.
 
-```{.python filename="slamkit/estimation/lio.py"}
+```{.python filename="slamfoundry/estimation/lio.py"}
 def deskew_cv(P, s, T_delta, alpha=1.0, s_ref=0.5):
     """eq-deskew-cv: de-skew a sweep with the previous frame's motion T_delta, assuming the sweep lasts one frame
     interval. Over a fraction (s - s_ref) of the sweep the sensor moves by that fraction of the frame's twist, so the
@@ -289,7 +289,7 @@ the origin, which moves every point by about $|t|$. The other comes from the sma
 only through $q_i$, while its shift has length $|t|$. Rotating about $o$ removes the coupling: with $p_i - o$ the lever arms are a few tens of metres wherever the car
 is.
 
-```{.python filename="slamkit/estimation/lio.py"}
+```{.python filename="slamfoundry/estimation/lio.py"}
 def scan_to_map_step(P, lmap, max_dist, o, k=5, kernel=None):
     """One iteration of scan-to-map registration, written for reading: P are the scan points moved into the world by
     the current guess, o the guessed sensor position. Match each point to the plane through its k nearest map points
@@ -343,7 +343,7 @@ straight, so every frame multiplies the deviation by the same factor, and for th
 ![How far the estimated rotation is from a rotation matrix, in a loop that feeds @eq-cv-predict with its own output and adds small random
 updates. Only the inverse and the projection differ between the lines.](figures/off-the-manifold.png){#fig-off-the-manifold}
 
-```{.python filename="slamkit/estimation/lio.py"}
+```{.python filename="slamfoundry/estimation/lio.py"}
 def apply_about(xi, T):
     """eq-update-about: T <- (Exp(phi), rho) applied about the sensor position t of T: R <- Exp(phi) R, t <- t + rho.
     A point p moves to Exp(phi) (p - t) + t + rho.
@@ -714,7 +714,7 @@ the second term vanishes and $\delta x$ is the Gauss-Newton step of @eq-p2pl-w w
 right: the LiDAR-only odometry is the filter with no IMU. `tests/test_lio.py` checks both limits, and the measurement
 Jacobian $H$ by finite differences.
 
-```{.python filename="slamkit/estimation/lio.py"}
+```{.python filename="slamfoundry/estimation/lio.py"}
 def iekf_update(x_pred, P_pred, residuals, max_iter=10, tol=1e-6):
     """eq-iekf: the iterated update of FAST-LIO2 (Xu et al. 2022, eq. 14) for an error state on the right.
     residuals(x) returns z (m,), the Jacobian Hx (m, 15) of the residual with respect to dx at x, and the
@@ -799,7 +799,7 @@ independent, and nothing here says by how much.
 
 ## Write it yourself {#sec-lidar3d-write}
 
-You now write a LiDAR odometry from an empty file, with numpy and scipy and without `slamkit`. It follows KISS-ICP more closely than
+You now write a LiDAR odometry from an empty file, with numpy and scipy and without `slamfoundry`. It follows KISS-ICP more closely than
 the course code does: points are matched to points, with planes only as a repair at the end, the map is a hash of cubes, and the association threshold adapts.
 The sweeps are synthetic, so every pose is known. Put each test in your file first, and open our version when yours passes.
 
@@ -1361,8 +1361,8 @@ frames, and @sec-m4-unseen scores the later ones alone. `cap_cause.py` runs the 
 `exercise.py` uses, scored per frame against the ground truth:
 
 ```python
-from slamkit import datasets
-from slamkit import registration as rg
+from slamfoundry import datasets
+from slamfoundry import registration as rg
 
 TC, Tr = datasets.kitti_poses("00"), datasets.kitti_calib("00")["T_cam0_velo"]
 def scan(i):
@@ -1409,7 +1409,7 @@ with your function, registers with your step, and prints the ATE and the median 
 {{< var ch26.ex_ate_cm >}} cm, {{< var ch26.ex_rpe_med_cm >}} cm and {{< var ch26.ex_rpe_med_deg >}}°. Without
 de-skewing, the same stretch gives a median RPE of {{< var ch26.ex_rpe_none_cm >}} cm and
 {{< var ch26.ex_rpe_none_deg >}}° (and an ATE of {{< var ch26.ex_ate_none_cm >}} cm: over 60 frames the ATE is
-dominated by a few frames of drift and does not rank the two). With `--reference` it uses `slamkit` and prints "all
+dominated by a few frames of drift and does not rank the two). With `--reference` it uses `slamfoundry` and prints "all
 agree". If your RPE is close to the no-de-skew value, your de-skew does nothing; if it is larger, check its direction
 first (@sec-wrong-direction). If the registration wanders off after a few dozen frames, check that your
 step returns $\xi$ for the update about $o$, not about the origin.

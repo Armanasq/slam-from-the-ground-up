@@ -18,7 +18,7 @@ from scipy.stats import chi2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import assoc, filters
+from slamfoundry import assoc, filters
 
 
 def ekf_update(mu, P, z, j, R):

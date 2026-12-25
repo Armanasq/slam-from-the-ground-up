@@ -281,7 +281,7 @@ a10 stays above the band there, as on V2_02 and (both noises x10) MH_03: a facto
 3. Cause: the accelerometer white-noise density of sensor.yaml (2.0e-3) used for a flying vehicle. Changing that number alone
    takes V2_01 from 174 to 46 mm and NEES from 186 to 2.2. It is a modelling choice; no default was changed and 10 is not a fit.
 4. Not a cause: camera calibration, although its error on V2 is real and the filter recovers it.
-5. No code bug found in `slamkit/estimation/vio.py`, so no fix and no regression test. Two weaknesses: the first full-window update is
+5. No code bug found in `slamfoundry/estimation/vio.py`, so no fix and no regression test. Two weaknesses: the first full-window update is
    inconsistent from chapter 20's start (step 7a), and `triangulate` had no divergence check (repaired on 2026-12-24, step 9).
 6. Not explained: what in flight makes the accelerometer error (vibration is likely and not shown: the V2 reference attitude is too
    noisy to isolate it); the remaining factor 1.3 to 2; why OpenVINS does not reach 53 mm on V2_01 here.

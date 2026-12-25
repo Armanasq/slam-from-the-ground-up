@@ -1,10 +1,10 @@
-"""Three defects found by the review of 2026-12-22, each with an answer from outside slamkit."""
+"""Three defects found by the review of 2026-12-22, each with an answer from outside slamfoundry."""
 import numpy as np
 import pytest
 from scipy.stats import kstest
 
-from slamkit import certify, eval as ev, graph, opt
-from slamkit.pose import inv_T
+from slamfoundry import certify, eval as ev, graph, opt
+from slamfoundry.pose import inv_T
 
 
 # ---- eval.associate: the nearest estimate wins, not the first ----

@@ -1,6 +1,6 @@
 # The same two kernels in C, C++, Rust and Go
 
-Which language should a compiled kernel of slamkit be written in? The rule is in `docs/native-kernels.md`: for each kernel the fastest one, where a language other than C++ has to be at least 1.2 times faster than C++. This folder holds the measurement for two kernels: the Jacobians of bundle adjustment (`ba.bal_blocks`) and Hamming distances.
+Which language should a compiled kernel of slamfoundry be written in? The rule is in `docs/native-kernels.md`: for each kernel the fastest one, where a language other than C++ has to be at least 1.2 times faster than C++. This folder holds the measurement for two kernels: the Jacobians of bundle adjustment (`ba.bal_blocks`) and Hamming distances.
 
 Run `taskset -c 6 python tools/language_trial/compare.py 41` on an idle core. It needs gcc, g++, rustc and go, compiles into a temporary folder, checks every version against NumPy, GTSAM and OpenCV, and then times them in turn.
 
@@ -20,9 +20,9 @@ Conclusion: both kernels stay in C++. No language reaches 1.2.
 
 Why they differ:
 
-- Against the plain C++ loop Rust is 1.17 to 1.23 times faster (four earlier runs), right at the bar. LLVM works on two observations per instruction by itself and GCC 11 does not. Written out with a two-number vector type, C and C++ do the same and the gap closes. So this is a difference between compilers. slamkit has the plain loop, because the vector type saves only 0.1 ms of about 23 ms per iteration
+- Against the plain C++ loop Rust is 1.17 to 1.23 times faster (four earlier runs), right at the bar. LLVM works on two observations per instruction by itself and GCC 11 does not. Written out with a two-number vector type, C and C++ do the same and the gap closes. So this is a difference between compilers. slamfoundry has the plain loop, because the vector type saves only 0.1 ms of about 23 ms per iteration
 - Go stays scalar: gccgo does not vectorise the loop and the language has no vector type. Two nil checks and the prologue of an exported function are left in it, and no bounds checks
-- The first C++ version of Hamming copied each descriptor into an array and was 1.25 to 1.4 times slower than Rust. Loading the four words one by one closed the gap. The kernel in `slamkit/_native/features.cpp` took 1.7 times as long as it had to, because the width was not known to the compiler, and has been changed
+- The first C++ version of Hamming copied each descriptor into an array and was 1.25 to 1.4 times slower than Rust. Loading the four words one by one closed the gap. The kernel in `slamfoundry/_native/features.cpp` took 1.7 times as long as it had to, because the width was not known to the compiler, and has been changed
 
 Limits:
 

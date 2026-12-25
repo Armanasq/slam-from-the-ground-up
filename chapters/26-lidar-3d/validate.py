@@ -1,15 +1,15 @@
 """Chapter 26 lab: the course's LiDAR odometry on all of KITTI 00 (milestone M4), against KISS-ICP on the same scans.
 
-Settings of the course odometry (slamkit.lio.Odometry), fixed before this script's first run: scans cropped to 2.5 to
+Settings of the course odometry (slamfoundry.lio.Odometry), fixed before this script's first run: scans cropped to 2.5 to
 100 m and corrected by +0.205 deg of elevation as KISS-ICP's KITTI reader does; map points one per 0.5 m voxel step
 (see CFG); registration points one per 1.5 m voxel; planes from the 5 nearest map points; association threshold CFG
 ["max_dist"] (2.0 m for the second frame, when no velocity is known); Geman-McClure scale max_dist / 3; constant-velocity
 prediction; no de-skew on the scans as given. Development runs before this script are recorded in ledger.md.
 
 Criteria, written before the first run (2026-12-17). "t_err" and "r_err" are chapter 02's KITTI segment metric.
-  K1 slamkit's KITTI metric on the course trajectory equals the devkit's C++ (calcSequenceErrors): same number of
+  K1 slamfoundry's KITTI metric on the course trajectory equals the devkit's C++ (calcSequenceErrors): same number of
      segments, mean t_err and r_err within 1e-4 relative (the devkit computes in float)
-  K2 slamkit.lio.kitti_vertical_correction equals KISS-ICP's own _correct_kitti_scan on every frame used, to 1e-9 m
+  K2 slamfoundry.lio.kitti_vertical_correction equals KISS-ICP's own _correct_kitti_scan on every frame used, to 1e-9 m
   K3 KISS-ICP 1.3.0 with its default configuration on KITTI 00 (full run only): t_err within 20 % of the 0.51 % that
      Vizzo et al. print for sequence 00 with the adaptive threshold (Table VI, pdf p. 7)
   K4 per-frame accuracy of the course odometry: median one-frame RPE below chapter 24's measured pairwise
@@ -47,10 +47,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, imu, lio, pose
-from slamkit import eval as ev
-from slamkit import registration as rg
-from slamkit.lie import log_so3
+from slamfoundry import datasets, imu, lio, pose
+from slamfoundry import eval as ev
+from slamfoundry import registration as rg
+from slamfoundry.lie import log_so3
 
 R = Results(__file__)
 HERE = Path(__file__).resolve().parent
@@ -287,7 +287,7 @@ if __name__ == "__main__":
     R["lio_bg_end_mrad"] = f"{1000 * np.linalg.norm(runs['lio']['bias_g'][-1]):.2f}"
     R["wall_min"] = f"{(time.time() - t_start) / 60:.1f}"
 
-    # ---- the reader's lab, run with slamkit's functions ----
+    # ---- the reader's lab, run with slamfoundry's functions ----
     spec = importlib.util.spec_from_file_location("ex26", HERE / "exercise.py")
     exm = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(exm)

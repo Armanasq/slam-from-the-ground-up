@@ -1,16 +1,16 @@
 """Chapter 15, V1r follow-up (2026-12-21): the convention of OpenCV's essential matrix, and why
-OpenCV's five-point RANSAC accepts unrelated KITTI 00 pairs that slamkit's eight-point RANSAC rejects.
+OpenCV's five-point RANSAC accepts unrelated KITTI 00 pairs that slamfoundry's eight-point RANSAC rejects.
 
-Part 1, the convention (independent of the run). slamkit (twoview.py, chapter 01): T_12 maps camera 2 into camera 1,
-X_1 = R X_2 + t, E = [t]x R, so x_1^T E x_2 = 0 with image 1 first; slamkit.features.epipolar_distance(F, u1, u2)
+Part 1, the convention (independent of the run). slamfoundry (twoview.py, chapter 01): T_12 maps camera 2 into camera 1,
+X_1 = R X_2 + t, E = [t]x R, so x_1^T E x_2 = 0 with image 1 first; slamfoundry.features.epipolar_distance(F, u1, u2)
 takes F with u1^T F u2 = 0. OpenCV's findEssentialMat(u1, u2) returns E with u2^T E u1 = 0, the transpose. The known
-answer is E_true = [t]x R written from a known R, t, and the residuals are computed by hand here, not by slamkit.
+answer is E_true = [t]x R written from a known R, t, and the residuals are computed by hand here, not by slamfoundry.
 
 Part 2, the 29 pairs. Hypotheses, written before any of the experiments below ran (2026-12-21):
   (a) the five-point solver: on the same matches, inlier test, threshold and sample budget, a five-point minimal
       sample reaches 12 inliers where an eight-point one does not
   (b) RANSAC: OpenCV's loop (1000 samples at most, confidence 0.999, threshold 1 px divided by the focal length in
-      normalised units) searches harder or differently than slamkit's 2000 samples
+      normalised units) searches harder or differently than slamfoundry's 2000 samples
   (c) the correspondences: ratio-test matches without a cross-check, few of them, many-to-one, or bunched in one part
       of the image, so that a consensus of 12 forms without any shared geometry
   (d) degeneracy: the consensus fits a homography (far or planar points, little parallax) as well as it fits E, so
@@ -36,8 +36,8 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from slamkit import datasets, features, twoview
-from slamkit.pose import hat
+from slamfoundry import datasets, features, twoview
+from slamfoundry.pose import hat
 
 HERE = Path(__file__).resolve().parent
 SMOKE = "--smoke" in sys.argv
@@ -49,7 +49,7 @@ def proj(K, X):
 
 
 def line_dist(F, u1, u2):
-    """Both point-to-line distances for u1^T F u2 = 0, written out here so the test does not lean on slamkit."""
+    """Both point-to-line distances for u1^T F u2 = 0, written out here so the test does not lean on slamfoundry."""
     h1, h2 = np.c_[u1, np.ones(len(u1))], np.c_[u2, np.ones(len(u2))]
     r = np.einsum("ni,ij,nj->n", h1, F, h2)
     a, b = F @ h2.T, F.T @ h1.T                         # line in image 1, line in image 2
@@ -63,7 +63,7 @@ def unit_close(A, B):
 
 def convention_test(K, verbose=True):
     """Synthetic pair with a known R, t (10 deg about a tilted axis, t with all three components). Asserts that
-    slamkit's E and OpenCV's E transposed both equal [t]x R up to scale and give zero epipolar error in slamkit's
+    slamfoundry's E and OpenCV's E transposed both equal [t]x R up to scale and give zero epipolar error in slamfoundry's
     convention (u1^T F u2 = 0, image 1 first), and that OpenCV's E untransposed fails. Returns the numbers."""
     rng = np.random.default_rng(21)
     ax = np.array([0.3, 1.0, 0.2]) / np.linalg.norm([0.3, 1.0, 0.2])
@@ -87,8 +87,8 @@ def convention_test(K, verbose=True):
         cv_swap_vs_true=unit_close(E_cv_swap, E_true),
         cv_wrong_med_px=float(np.median(line_dist(to_px(E_cv), u1, u2))),
         cv_wrong_inl=int(np.sum(line_dist(to_px(E_cv), u1, u2) <= 1.0)),
-        cvT_inl_slamkit=int(np.sum(features.epipolar_distance(to_px(E_cv.T), u1, u2) <= 1.0)),
-        slamkit_vs_hand=float(np.abs(features.epipolar_distance(to_px(E_cv.T), u1, u2) - line_dist(to_px(E_cv.T), u1, u2)).max()))
+        cvT_inl_slamfoundry=int(np.sum(features.epipolar_distance(to_px(E_cv.T), u1, u2) <= 1.0)),
+        slamfoundry_vs_hand=float(np.abs(features.epipolar_distance(to_px(E_cv.T), u1, u2) - line_dist(to_px(E_cv.T), u1, u2)).max()))
     # forward motion only: [t]x with t along z is antisymmetric, E^T = -E, so the wrong convention cannot show
     Xf = X2 + np.array([0, 0, 1.0])
     uf = proj(K, Xf)
@@ -97,11 +97,11 @@ def convention_test(K, verbose=True):
     if verbose:
         print("convention test (200 exact matches, R 10 deg, t (0.8, -0.2, 0.5)):", json.dumps(out))
     assert out["true_px"] < 1e-9, "E_true = [t]x R does not satisfy u1^T F u2 = 0: the hand convention is wrong"
-    assert out["sk_px"] < 1e-6 and out["sk_vs_true"] < 1e-6, "slamkit's E is not [t]x R"
+    assert out["sk_px"] < 1e-6 and out["sk_vs_true"] < 1e-6, "slamfoundry's E is not [t]x R"
     assert out["cvT_px"] < 1e-3 and out["cvT_vs_true"] < 1e-4, "OpenCV's E transposed is not [t]x R"
     assert out["cv_swap_vs_true"] < 1e-4, "findEssentialMat(u2, u1) is not [t]x R"
     assert out["cv_wrong_med_px"] > 10 and out["cv_wrong_inl"] < 20, "the wrong convention was not caught"
-    assert out["cvT_inl_slamkit"] == 200 and out["slamkit_vs_hand"] < 1e-9, "slamkit's distance differs from the hand one"
+    assert out["cvT_inl_slamfoundry"] == 200 and out["slamfoundry_vs_hand"] < 1e-9, "slamfoundry's distance differs from the hand one"
     return out
 
 
@@ -116,7 +116,7 @@ def to_x(u):
 
 
 def sk_count(E_cv, u1, u2):
-    """OpenCV's E (u2^T E u1 = 0) scored in slamkit's convention: both epipolar distances <= 1 px. Mask."""
+    """OpenCV's E (u2^T E u1 = 0) scored in slamfoundry's convention: both epipolar distances <= 1 px. Mask."""
     with np.errstate(divide="ignore", invalid="ignore"):
         return features.epipolar_distance(Ki.T @ E_cv.T @ Ki, u1, u2) <= 1.0
 
@@ -152,7 +152,7 @@ def cv_count(u1, u2, **kw):
 
 def ransac_max(u1, u2, solver, n_samples, rng, metric="both"):
     """One RANSAC loop for both solvers: fixed number of samples, same matches. Each sample's model is scored by
-    `metric` (both epipolar distances or the Sampson distance, <= 1 px); returns the best model's count under slamkit's
+    `metric` (both epipolar distances or the Sampson distance, <= 1 px); returns the best model's count under slamfoundry's
     metric (both distances <= 1 px), so only the factor under test differs."""
     x1, x2 = to_x(u1), to_x(u2)
     best, best_sk = -1, 0
@@ -161,7 +161,7 @@ def ransac_max(u1, u2, solver, n_samples, rng, metric="both"):
         idx = rng.choice(len(u1), s, replace=False)
         if solver == 5:
             E5, _ = cv2.findEssentialMat(u1[idx], u2[idx], K, cv2.RANSAC, 0.999, 1.0)
-            Es = [] if E5 is None else [E5[3 * k:3 * k + 3].T for k in range(len(E5) // 3)]   # slamkit convention
+            Es = [] if E5 is None else [E5[3 * k:3 * k + 3].T for k in range(len(E5) // 3)]   # slamfoundry convention
         else:
             Es = [twoview.eight_point(x1[idx], x2[idx], essential=True)]
         for E in Es:
@@ -193,7 +193,7 @@ def pose_check(E_cv, u1, u2, inl):
 
 
 def study(pr):
-    """Every experiment on one pair (i, j). Returns a dict of counts; each count is slamkit's metric unless named."""
+    """Every experiment on one pair (i, j). Returns a dict of counts; each count is slamfoundry's metric unless named."""
     i, j = pr
     rng = np.random.default_rng(i * 7919 + j)
     u1, u2, nn2 = matches(i, j)
@@ -251,7 +251,7 @@ def study(pr):
     if inl.sum() >= 3:
         hull = cv2.convexHull(u1[inl].astype(np.float32))
         r["hull_frac"] = float(cv2.contourArea(hull) / (1241 * 376))
-    # null: the same keypoints with their pairing permuted (no geometry), OpenCV and slamkit as run
+    # null: the same keypoints with their pairing permuted (no geometry), OpenCV and slamfoundry as run
     perm_cv, perm_sk = [], []
     for _ in range(N_PERM):
         q = rng.permutation(len(u2))
@@ -289,19 +289,19 @@ if __name__ == "__main__":
     res = json.loads((HERE / ("results.smoke.json" if SMOKE else "results.json")).read_text())["values"]
     D_F = float(res["d_f"])
     rows = json.loads((base / "data" / "v1r_pairs.json").read_text())
-    # columns: i, j, distance, slamkit, slamkit seed 2, OpenCV Sampson, OpenCV rescored (V1r), the same (V1rb)
+    # columns: i, j, distance, slamfoundry, slamfoundry seed 2, OpenCV Sampson, OpenCV rescored (V1r), the same (V1rb)
     far = [r for r in rows if r[2] > D_F]
     A = [r for r in far if r[6] >= TH and r[3] < TH]               # OpenCV only, unrelated: the 29
-    B = [r for r in far if r[3] >= TH and r[6] < TH]               # slamkit only, unrelated
+    B = [r for r in far if r[3] >= TH and r[6] < TH]               # slamfoundry only, unrelated
     both_far = [r for r in far if r[3] >= TH and r[6] >= TH]
     true_ = [r for r in rows if r[2] <= 4.0 and r[3] >= TH and r[6] >= TH]
     rng = np.random.default_rng(1)
     rej = [far[k] for k in rng.choice(len(far), min(len(far), 40 if SMOKE else 150), replace=False)]
     trs = [true_[k] for k in rng.choice(len(true_), min(len(true_), 20 if SMOKE else 60), replace=False)]
-    print(f"D_F {D_F} m; {len(rows)} held-out candidates, {len(far)} beyond D_F: OpenCV only {len(A)}, slamkit only "
+    print(f"D_F {D_F} m; {len(rows)} held-out candidates, {len(far)} beyond D_F: OpenCV only {len(A)}, slamfoundry only "
           f"{len(B)}, both {len(both_far)}; true (<= 4 m, both accept) {len(true_)}")
     # the measured null on real unrelated candidates, from the run itself
-    for name, c in (("slamkit", 3), ("OpenCV rescored", 6)):
+    for name, c in (("slamfoundry", 3), ("OpenCV rescored", 6)):
         v = np.array([r[c] for r in far])
         t = np.array([r[c] for r in true_ + [r for r in rows if r[2] <= 4.0 and not (r[3] >= TH and r[6] >= TH)]])
         print(f"  {name}: unrelated (> D_F) inlier counts p50 {np.median(v):.0f}, p99 {np.quantile(v, .99):.0f}, "
@@ -309,7 +309,7 @@ if __name__ == "__main__":
               f"p10 {np.quantile(t, .1):.0f}, p50 {np.median(t):.0f}")
     for lo in (30, 50):                          # beyond the verifier's 12 m reach along one street: no shared view
         f_ = [r for r in rows if r[2] > lo]
-        for name, c in (("slamkit", 3), ("OpenCV rescored", 6)):
+        for name, c in (("slamfoundry", 3), ("OpenCV rescored", 6)):
             v = np.array([r[c] for r in f_])
             print(f"  {name}, {len(v)} candidates > {lo} m: p99 {np.quantile(v, .99):.0f}, p99.9 {np.quantile(v, .999):.0f}, "
                   f"max {v.max()}, >= 12 in {int(np.sum(v >= TH))}")
@@ -331,9 +331,9 @@ if __name__ == "__main__":
             line.append(f"{s} {sum(rule(x) for x in o)}/{len(o)}")
         print(f"  {name:<58} " + ", ".join(line))
 
-    print("accepted (>= 12 under slamkit's metric) per set; A = OpenCV only, unrelated:")
+    print("accepted (>= 12 under slamfoundry's metric) per set; A = OpenCV only, unrelated:")
     tally("as run: OpenCV five-point, rescored", "cv", lambda o: o["cv"] >= TH)
-    tally("as run: slamkit eight-point, 2000 samples", "sk", lambda o: o["sk"] >= TH)
+    tally("as run: slamfoundry eight-point, 2000 samples", "sk", lambda o: o["sk"] >= TH)
     tally("(a) harness five-point, 2000 samples, both distances", "h5_2000", lambda o: o["h5_2000"] >= TH)
     tally("(a) harness eight-point, 2000 samples, both distances", "h8_2000", lambda o: o["h8_2000"] >= TH)
     tally("(a)(b) harness eight-point, 20000 samples", "h8_20000", lambda o: o["h8_20000"] >= TH)
@@ -362,7 +362,7 @@ if __name__ == "__main__":
         print(f"  {s}: median matches {med('n'):.0f} (cross-checked {med('n_cross'):.0f}), OpenCV inliers "
               f"{med('cv'):.0f}, distinct {med('distinct2'):.0f}, hull {med('hull_frac'):.3f} of the image, R_H "
               f"{med('rh'):.2f}, parallax {med('par_med'):.2f} deg; permuted null: OpenCV p50 {np.median(pc):.0f} "
-              f"p99 {np.quantile(pc, .99):.0f} >= 12 in {np.mean(pc >= TH):.3f}, slamkit p50 {np.median(ps):.0f} "
+              f"p99 {np.quantile(pc, .99):.0f} >= 12 in {np.mean(pc >= TH):.3f}, slamfoundry p50 {np.median(ps):.0f} "
               f"p99 {np.quantile(ps, .99):.0f} >= 12 in {np.mean(ps >= TH):.3f}")
     # null as a function of the number of matches, over every studied pair's permutations
     allo = [o for o in out.values() if "perm_cv" in o]
@@ -372,7 +372,7 @@ if __name__ == "__main__":
             pc = np.concatenate([o["perm_cv"] for o in g])
             ps = np.concatenate([o["perm_sk"] for o in g])
             print(f"  permuted null, {lo} to {hi} matches ({len(g)} pairs): OpenCV p99 {np.quantile(pc, .99):.0f}, "
-                  f">= 12 in {np.mean(pc >= TH):.3f}; slamkit p99 {np.quantile(ps, .99):.0f}, >= 12 in {np.mean(ps >= TH):.3f}")
+                  f">= 12 in {np.mean(pc >= TH):.3f}; slamfoundry p99 {np.quantile(ps, .99):.0f}, >= 12 in {np.mean(ps >= TH):.3f}")
     Path(base / "data" / "v1_cause.json").write_text(json.dumps(
         {"convention": conv, "sets": {k: [[r[0], r[1]] for r in v] for k, v in sets.items()},
          "pairs": [o for o in out.values()]}, separators=(",", ":")))

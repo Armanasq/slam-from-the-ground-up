@@ -14,10 +14,10 @@ Criteria, written before the first run (2026-12-17):
      relative error below 0.3 % in alpha and beta (printed: "less than 0.3%") and a mean absolute error below 2 px in
      u0 and v0 (printed: "around 1 pixel")
   C1 15 tilted views (20 to 45 deg) rendered through EuRoC cam0 (true K and distortion), corners found by OpenCV:
-     slamkit's calibration and cv2.calibrateCamera on the same corners agree to 0.01 px in fx, fy, cx, cy and to 1e-4
+     slamfoundry's calibration and cv2.calibrateCamera on the same corners agree to 0.01 px in fx, fy, cx, cy and to 1e-4
      in k1, k2, p1, p2
-  C2 that calibration is within 3 sigma of the truth in each of fx, fy, cx, cy, sigma from slamkit's covariance
-  C3 slamkit's standard deviations of fx, fy, cx, cy agree with OpenCV's stdDeviationsIntrinsics within 10 %
+  C2 that calibration is within 3 sigma of the truth in each of fx, fy, cx, cy, sigma from slamfoundry's covariance
+  C3 slamfoundry's standard deviations of fx, fy, cx, cy agree with OpenCV's stdDeviationsIntrinsics within 10 %
   C4 Monte Carlo on the same 15 poses, exact corners plus Gaussian noise of 0.3 px, 200 runs: the spread of fx is
      between 0.8 and 1.25 times the standard deviation predicted by the covariance at the truth
   C5 15 views all parallel to the image plane: at the truth the column-scaled Jacobian has smallest/largest singular
@@ -48,7 +48,7 @@ Registered after the decision of 2026-12-20 (decisions.json), written before it 
      is the standard deviation of |e| over its mean for a Gaussian, sqrt(1 - 2/pi) / sqrt(2/pi); 2.5 is the two-sided
      5 % point for four parameters (Bonferroni). First order holds here: 0.5 px against a pattern about 450 px wide
 Added on 2026-12-22 with the section on rectification, written before it was run:
-  S1 rectification of EuRoC V2_01's raw pair from its sensor.yaml files: slamkit's two rotations and baseline agree
+  S1 rectification of EuRoC V2_01's raw pair from its sensor.yaml files: slamfoundry's two rotations and baseline agree
      with cv2.stereoRectify (through vo.euroc_rectify's own inputs) to 1e-12, and the sampling maps of both cameras
      agree with cv2.initUndistortRectifyMap at every pixel to 6.1e-5 px, one step of float32 at 752 px: both libraries
      round a double to float32, so they can land on neighbouring values and no further apart
@@ -68,7 +68,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import camera as cam, datasets, pose, vo
+from slamfoundry import camera as cam, datasets, pose, vo
 
 R = Results(__file__)
 rng = np.random.default_rng(2026)
@@ -260,7 +260,7 @@ gx, gy = np.meshgrid(np.arange(NX) * SQ, np.arange(NY) * SQ)
 PB = np.c_[gx.ravel(), gy.ravel(), np.zeros(gx.size)]       # OpenCV's corner order: rows of NX, row by row
 SS = 3                                                       # 3 x 3 samples per pixel against aliasing
 sub = np.stack(np.meshgrid(np.arange(W * SS) / SS - (SS - 1) / (2 * SS), np.arange(H * SS) / SS - (SS - 1) / (2 * SS)), -1)
-rays = cv2.undistortPointsIter(sub.reshape(-1, 1, 2), K, D, None, None, CRIT)[:, 0]   # OpenCV, not slamkit
+rays = cv2.undistortPointsIter(sub.reshape(-1, 1, 2), K, D, None, None, CRIT)[:, 0]   # OpenCV, not slamfoundry
 rays = np.c_[rays, np.ones(len(rays))]
 
 
@@ -343,7 +343,7 @@ _, Kc, Dc, _, _, sd_cv, _, _ = cv_out
 pc = np.r_[Kc[0, 0], Kc[1, 1], Kc[0, 2], Kc[1, 2], Dc.ravel()[:4]]
 pm = mine["p"][:n_int]
 dd = np.abs(pm - pc)
-R.check("C1 slamkit calibration = cv2.calibrateCamera", (dd[:4] < 0.01).all() and (dd[4:] < 1e-4).all(),
+R.check("C1 slamfoundry calibration = cv2.calibrateCamera", (dd[:4] < 0.01).all() and (dd[4:] < 1e-4).all(),
         "differences " + ", ".join(f"{n} {d:.1e}" for n, d in zip(names, dd)))
 sd = np.sqrt(np.diag(mine["cov"])[:n_int])
 z_true = (pm - ptrue) / sd
@@ -351,7 +351,7 @@ R.check("C2 calibration within 3 sigma of the truth", (np.abs(z_true[:4]) < 3).a
         ", ".join(f"{n} {e:+.3f} px ({z:+.1f} sigma)" for n, e, z in zip(names[:4], pm[:4] - ptrue[:4], z_true[:4])))
 ratio_sd = sd[:4] / sd_cv.ravel()[:4]
 R.check("C3 standard deviations = OpenCV's", (np.abs(ratio_sd - 1) < 0.10).all(),
-        "slamkit / OpenCV: " + ", ".join(f"{n} {r:.3f}" for n, r in zip(names, ratio_sd)))
+        "slamfoundry / OpenCV: " + ", ".join(f"{n} {r:.3f}" for n, r in zip(names, ratio_sd)))
 R["cal_rms_px"], R["cal_cv_rms_px"] = f"{mine['rms']:.3f}", f"{cv_out[0]:.3f}"
 for i, n in enumerate(names[:4]):
     R[f"cal_{n}"], R[f"cal_{n}_sd"], R[f"cal_{n}_err"] = f"{pm[i]:.2f}", f"{sd[i]:.2f}", f"{pm[i] - ptrue[i]:+.2f}"

@@ -5,7 +5,7 @@ The first smoke run (2026-12-17, 6.5 min, first 2500 KITTI 00 frames) failed D1,
 The tests are in the scratch folder `ch05-tests` (t_gtsam.py, t_robust.py, t_more.py, t_mu0.py, t_huber.py, t_r2.py,
 t_r2b.py); their findings are copied here.
 
-## 2026-12-17 Bug in slamkit.opt: LM's starting damping was scaled twice (D1, R3, the log warning), open
+## 2026-12-17 Bug in slamfoundry.opt: LM's starting damping was scaled twice (D1, R3, the log warning), open
 
 - Symptom: on Gao's curve LM took 27 iterations where GN took 12; in R3 the Geman-McClure solve rejected its first
   step and stopped by the step-size test with a zero shift (mu ended at 3.6e4 and 1.1e3), so log(0) in the slope fit.
@@ -45,13 +45,13 @@ t_r2b.py); their findings are copied here.
 
 ## 2026-12-17 G1, G2: GTSAM 4.2's BetweenFactorPose3 drops Jr^-1(r), open
 
-- Results: positions 5.7e-5 m apart (criterion 1e-6), costs 11.961113927 (slamkit) and 11.961114224 (GTSAM);
+- Results: positions 5.7e-5 m apart (criterion 1e-6), costs 11.961113927 (slamfoundry) and 11.961114224 (GTSAM);
   marginals 7.7e-5 apart (criterion 1e-6).
 - Test (t_gtsam.py, now `test_exact_false_equals_gtsam_between_jacobian`): GTSAM's linearised factor equals (-Ad, I)
   to machine precision, while the exact Jacobian is (-Jr^-1(r) Ad, Jr^-1(r)); the two differ by 0.15 for a residual of
-  0.3 m and 0.2 rad. t_r2.py: GTSAM's Marginals equal the inverse of slamkit's Hessian built with GTSAM's Jacobian
+  0.3 m and 0.2 rad. t_r2.py: GTSAM's Marginals equal the inverse of slamfoundry's Hessian built with GTSAM's Jacobian
   to 9.5e-12. t_r2b.py: GTSAM's LM stops after 4 iterations with lambda at its bound, where the exact gradient is
-  1.7e-2; slamkit's exact LM from there moves 5.7e-5 m and lowers the cost to its own value.
+  1.7e-2; slamfoundry's exact LM from there moves 5.7e-5 m and lowers the cost to its own value.
 - What changed: `PoseGraph(..., exact=False)` reproduces GTSAM's Jacobian. Post hoc checks G1b and G2b test the
   explanation. G1 and G2 stay failed as written: my criteria assumed GTSAM uses the exact Jacobian.
 - Cost: about 45 minutes. Detectable before the run: yes, by linearising one GTSAM factor with a large residual.
@@ -70,13 +70,13 @@ t_r2b.py); their findings are copied here.
 
 ## 2026-12-17 R2: GTSAM's robust solves stall where the exact gradient is not zero, open
 
-- Result: GTSAM against slamkit, Huber 6.7 m, Cauchy 1.9e-2 m, Geman-McClure 3.2e-3 m (criterion 1e-5 m).
-- Test (t_r2.py): with Jr^-1 replaced by I in slamkit, Cauchy matches GTSAM to 2.3e-10 m and Geman-McClure to
+- Result: GTSAM against slamfoundry, Huber 6.7 m, Cauchy 1.9e-2 m, Geman-McClure 3.2e-3 m (criterion 1e-5 m).
+- Test (t_r2.py): with Jr^-1 replaced by I in slamfoundry, Cauchy matches GTSAM to 2.3e-10 m and Geman-McClure to
   4.2e-6 m. Huber stays 4.8 m apart, so t_r2b.py: at GTSAM's Huber answer the exact gradient is 6.1e2 and the cost
-  2917.35; slamkit's exact LM from there reaches cost 2888.61, the same as from dead reckoning. GTSAM's approximate
+  2917.35; slamfoundry's exact LM from there reaches cost 2888.61, the same as from dead reckoning. GTSAM's approximate
   direction stops being a descent direction near the false closure's large residual (u = 913, Jr^-1 far from I).
   Raising GTSAM's lambda bound from 1e5 to 1e12 does not change it (t_more.py).
-- What changed: post hoc check R2b (slamkit from GTSAM's answer reaches slamkit's answer). R2 stays failed.
+- What changed: post hoc check R2b (slamfoundry from GTSAM's answer reaches slamfoundry's answer). R2 stays failed.
 - Cost: 30 minutes. Detectable before the run: partly, by the G1 factor test above.
 
 ## 2026-12-17 R3: Huber's IRLS was still moving at the 300-iteration cap, open
@@ -111,7 +111,7 @@ t_r2b.py); their findings are copied here.
 ## 2026-12-17 Warning in the second smoke run: LM's damping underflowed to zero, open
 
 - Symptom: `RuntimeWarning: invalid value encountered in scalar multiply` at `mu, nu = mu * nu, 2 * nu` in
-  slamkit/opt.py, during R3 (whose solves now get 5000 iterations).
+  slamfoundry/opt.py, during R3 (whose solves now get 5000 iterations).
 - Test (t_warn.py, R3 Huber at m = 5 m on the smoke graph, warnings raised as errors): every step is accepted, so
   Nielsen's rule divides mu by 3 each time; mu is exactly 0 from iteration 671, a later rejected step multiplies 0 by
   nu until nu overflows to inf, and 0 * inf = nan. The solve stopped after 1002 iterations, not converged.
@@ -119,13 +119,13 @@ t_r2b.py); their findings are copied here.
   fixed code, and the smoke run again.
 - Cost: 15 minutes. Detectable before the run: yes; the R3 trace in t_huber.py already showed mu at 1.9e-51.
 
-## 2026-12-17 G1b (post hoc) fails in the full run by slamkit's own stopping accuracy, open
+## 2026-12-17 G1b (post hoc) fails in the full run by slamfoundry's own stopping accuracy, open
 
 - Criterion (post hoc, written before it was run): exact gradient at GTSAM's answer above 1e-6, GTSAM's cost above
-  slamkit's, and slamkit LM started from GTSAM's answer within 1e-6 m of slamkit's answer.
+  slamfoundry's, and slamfoundry LM started from GTSAM's answer within 1e-6 m of slamfoundry's answer.
 - Result (full run, 455 keyframes): gradient 2.1e-2 and costs 28.511033651 (GTSAM) against 28.511031595 hold;
   the end points are 1.3e-6 m apart. Smoke: 5.6e-8 m, pass.
-- Test (t_g1b.py, t_g1b2.py): slamkit LM from dead reckoning stops after 13 iterations with an exact gradient of
+- Test (t_g1b.py, t_g1b2.py): slamfoundry LM from dead reckoning stops after 13 iterations with an exact gradient of
   3.4e-6; from GTSAM's answer it stops with 8.1e-10. Three Gauss-Newton steps from each bring both to 6e-10 and to
   7.4e-13 m of each other, moving the first by 1.4e-6 m. The step LM could not take predicts a cost decrease of
   9.8e-14 on a cost of 28.5, a few units of rounding: the gain-ratio test cannot tell it from zero, rejects it, raises
@@ -138,16 +138,16 @@ t_r2b.py); their findings are copied here.
 ## 2026-12-20 decision: G1, G2, R2 findings; D1 and G1b retired and replaced; R1 open with a harness fix
 
 - G1, G2, R2 ruled findings about GTSAM 4.2: BetweenFactorPose3's Jacobian is (-Ad, I) without Jr^-1(r)
-  (BetweenFactor.h:112-119); G2b reproduces GTSAM's Marginals to 1.2e-11 with that approximation; R2b shows slamkit's
+  (BetweenFactor.h:112-119); G2b reproduces GTSAM's Marginals to 1.2e-11 with that approximation; R2b shows slamfoundry's
   exact LM from GTSAM's robust answers reaches its own.
 - D1r (replaces D1), written before it ran: Madsen et al. Algorithm 3.16 written out in validate.py, D = I, mu_0 =
   1e-3 max a_ii, with update (2.21) Nielsen or (2.20) Marquardt; curve redrawn with noise seed 2, 40 x 40 starts half a
   cell off D1's grid; Nielsen must converge from at least as many starts with a median iteration count not larger.
   Full: both converge from all 1600; medians 21 (Nielsen) and 24 (2.20). PASS (smoke identical: the curve is not cut).
 - G1br (replaces G1b), written before it ran: graph redrawn with noise seed 1; exact gradient at GTSAM's answer above
-  1e-5, GTSAM's cost above slamkit's by more than 1e-12 relative, slamkit LM from GTSAM's answer ends with gradient
-  below 1e-5 and cost within 1e-12 relative of slamkit's. Full: gradient 2.1e-2 at GTSAM's answer and 9.4e-8 after;
-  costs 15.771551808 (GTSAM), 15.771550882108 (slamkit, both starts), relative 2.2e-14. PASS (smoke: 3.2e-3, 6.2e-8,
+  1e-5, GTSAM's cost above slamfoundry's by more than 1e-12 relative, slamfoundry LM from GTSAM's answer ends with gradient
+  below 1e-5 and cost within 1e-12 relative of slamfoundry's. Full: gradient 2.1e-2 at GTSAM's answer and 9.4e-8 after;
+  costs 15.771551808 (GTSAM), 15.771550882108 (slamfoundry, both starts), relative 2.2e-14. PASS (smoke: 3.2e-3, 6.2e-8,
   9.6e-14, PASS).
 - R1 (stays open, D): harness fix. The false-pair selection took keyframe N/2 = 227 and the earlier keyframe nearest
   to 50 m, which was 126.2 m away (no keyframe 50 or more earlier comes closer). Now the first keyframe from N/2 on

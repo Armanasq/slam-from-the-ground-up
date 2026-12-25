@@ -1,8 +1,8 @@
 """Does the measured rotation between EuRoC's cameras improve stereo odometry on V2? The question that decides whether
-slamkit needs the correction, since rows alone left the cause open (stereo_calib_check.py: H2 and H2r fail).
+slamfoundry needs the correction, since rows alone left the cause open (stereo_calib_check.py: H2 and H2r fail).
 Usage: python tools/stereo_calib_odometry.py [--smoke]
 
-Written before the first run (2026-12-22). One arm uses the published calibration and the constant row shift slamkit
+Written before the first run (2026-12-22). One arm uses the published calibration and the constant row shift slamfoundry
 measures on the first pair (today's behaviour). The other rectifies with the rotation w fitted on V2_01's fit frames
 from image rows alone, the same w for every V2 sequence. chapter 10's stereo_vo, n = 1200, otherwise unchanged.
 Metric: translation error of the camera's motion over 2 s, against ground truth, at every frame where both ends are
@@ -25,10 +25,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from slamkit import eval as ev, features as ft, lie, vo
-from slamkit.camera import euroc_camera
-from slamkit.datasets import euroc_dir, yaml_T
-from slamkit.pose import inv_T, make_T
+from slamfoundry import eval as ev, features as ft, lie, vo
+from slamfoundry.camera import euroc_camera
+from slamfoundry.datasets import euroc_dir, yaml_T
+from slamfoundry.pose import inv_T, make_T
 
 SMOKE = "--smoke" in sys.argv
 W = np.array(json.loads((Path(__file__).parent / "stereo_calib_check.json").read_text())["V2_01_easy"]["w_deg"]) * np.pi / 180

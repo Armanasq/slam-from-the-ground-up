@@ -133,13 +133,13 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
   figure eight (ratio 8.4e-5, the bound 4e-2). What is left at constant velocity comes from the lever arm between
   camera and IMU, which rotates with the body
 
-## 2026-12-20 rerun after the slamkit IMU hold and marginalisation fixes (chapter 20's ledger): P2 and P9r FAIL
+## 2026-12-20 rerun after the slamfoundry IMU hold and marginalisation fixes (chapter 20's ledger): P2 and P9r FAIL
 
 - Code changed here, no threshold or criterion: (1) `validate.py` preintegrates `sim.gyro[a:b + 1]` (two sites, D1r
   and the D1 ladder): `preint.preintegrate` now takes both keyframe stamps, n + 1 samples for n intervals.
-  (2) `slamkit/faults.py::_key`: the run cache was keyed on this module's source only, so the first smoke after the
+  (2) `slamfoundry/faults.py::_key`: the run cache was keyed on this module's source only, so the first smoke after the
   fix reused runs made before it (R1 FAIL: 26.18 mm against chapter 20's new 18.8 mm). The key now also hashes the
-  slamkit modules faults imports and vio's own (vio, preint, imu, calib, lie, datasets, graph, opt, repro, vo, pose).
+  slamfoundry modules faults imports and vio's own (vio, preint, imu, calib, lie, datasets, graph, opt, repro, vo, pose).
   Second smoke: R1 18.81 against 18.8 mm, R2 28.23 against 28.2 mm (PASS).
 - Smoke (load 34.8) and full (load 18.0, 10.8 min), full before -> after:
   - P2 median clean offset 0.86 -> -0.12 ms (range -0.19 to 0.04), PASS -> FAIL against [0.7, 2.9]. Cause: P2
@@ -180,7 +180,7 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
 ## 2026-12-21 P2's test checked; rerun after 4820856
 
 - p2_cause.py's L1 and L2 are hand values (forward hold short by alpha T dt / 2, lag dt / 2 = 2.5 ms; centred
-  hold exact), and the window's IMU factors do come from slamkit.preint (vio.py, pre.preintegrate), so the test
+  hold exact), and the window's IMU factors do come from slamfoundry.preint (vio.py, pre.preintegrate), so the test
   targets the integrator P2's derivation used. Rerun (load 5.0/10.5/25.3, 32 cores, -W error): smoke and full
   identical to the entry above, verdict "false".
 - Rerun after 4820856 (the run cache keys on opt.py and lie.py, so every run used was computed after it; 332 runs
@@ -206,12 +206,12 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
 - Mystery run: the text said nothing but the loop is abnormal, while its radial deviation (`myst_radial_dev`) is over the
   threshold `b1_radial_th`. Clean V2_02 runs are over it too, which is now stated.
 - Loop chi²: the chi² with 6 dof belongs to the disagreement before the solve, whitened by the loop's and the odometry's
-  covariance together. `slamkit/faults.py` `loop_stage` whitens the residual after the solve by the loop's covariance
+  covariance together. `slamfoundry/faults.py` `loop_stage` whitens the residual after the solve by the loop's covariance
   alone, which is never larger. Derivation added to the text; the gate is conservative, so P5's excess is a lower bound.
 - P2 was described as proposed for withdrawal; it was withdrawn on 2026-12-21. The printed output of the hand example was
   stale (before the 2026-12-20 fixes) and was replaced by a rerun of the same snippet.
 
-## 2026-12-22 the loop gate's statistic fixed in `slamkit/faults.py` (code bug); P5, A1 and B1 rerun
+## 2026-12-22 the loop gate's statistic fixed in `slamfoundry/faults.py` (code bug); P5, A1 and B1 rerun
 
 - Bug: `loop_stage` returned the loop factor's residual after the solve, whitened by the loop's covariance alone, with
   "dof 6", and `loop_test` compared it with the 6-dof bound. P5's own sentence needs a statistic with 6 dof.
@@ -233,7 +233,7 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
   earlier entry said, and not the statistic. The text says so
 - The times (`ms_*`, `myst_ms_*`) were measured under that load and are cached with the runs: 632 ms per keyframe against 72 ms
   on the quiet machine of 20 December. No check reads them. Remeasure on an idle machine
-- Same defect elsewhere: `slamkit/exam.py` stores each run's loop chi2 from `loop_stage`, so chapter 36's stored files hold the old
+- Same defect elsewhere: `slamfoundry/exam.py` stores each run's loop chi2 from `loop_stage`, so chapter 36's stored files hold the old
   statistic. Not touched here (chapter 36 belongs to no group)
 - P5r, a check of the noise model, is proposed and not run
 

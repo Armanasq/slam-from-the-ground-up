@@ -1,11 +1,11 @@
-"""Chapter 32 checks of slamkit.consistency. Known answers: the hand example of the chapter (NEES 3.375 of
+"""Chapter 32 checks of slamfoundry.consistency. Known answers: the hand example of the chapter (NEES 3.375 of
 e = (0.3, -0.15) against P = [[0.04, 0.02], [0.02, 0.09]]), the closed-form chi-square CDF for an even number of degrees
 of freedom, the dense inverse for the covariance recovery, and Monte Carlo for the expected NEES and the power."""
 import numpy as np
 import scipy.sparse as sp
 from math import exp, factorial
 from scipy.stats import chi2
-from slamkit import consistency as cs
+from slamfoundry import consistency as cs
 
 rng = np.random.default_rng(32)
 

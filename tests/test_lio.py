@@ -1,10 +1,10 @@
-"""Chapter 26 checks of slamkit.lio. Known answers: LAPACK's eigh, a brute-force voxel filter, the exact inverse of the
+"""Chapter 26 checks of slamfoundry.lio. Known answers: LAPACK's eigh, a brute-force voxel filter, the exact inverse of the
 sensor model, the second-order term of a constant twist worked out by hand, chapter 18's strapdown step, finite
 differences, the textbook Kalman update, and the Gauss-Newton solution of the same point-to-plane problem."""
 import numpy as np
 import pytest
-from slamkit import _native, imu, lio, lie, pose
-from slamkit import registration as rg
+from slamfoundry import _native, imu, lio, lie, pose
+from slamfoundry import registration as rg
 
 rng = np.random.default_rng(26)
 

@@ -128,10 +128,10 @@ $0.0275/0.04113$.
 position with one standard deviation on each side. The black line shows where the mean goes for any measured
 position.](figures/two-updates.png){#fig-two-updates}
 
-`slamkit.filters.kf_update` implements @eq-kf-gain and @eq-kf-update. It solves for the gain instead of inverting $S$,
+`slamfoundry.filters.kf_update` implements @eq-kf-gain and @eq-kf-update. It solves for the gain instead of inverting $S$,
 and by default it uses the Joseph form of the covariance update, for the reason measured in @sec-joseph:
 
-```{.python filename="slamkit/estimation/filters.py"}
+```{.python filename="slamfoundry/estimation/filters.py"}
 def kf_update(x, P, z, H, R, form="joseph"):
     """eq-kf-gain, eq-kf-update. form='joseph' (eq-joseph) or 'short' ((I - K H) P).
     Computes in the dtype of P, so float32 inputs show float32 round-off."""
@@ -143,11 +143,11 @@ def kf_update(x, P, z, H, R, form="joseph"):
     return x, P
 ```
 
-The three steps above, run with `slamkit` on the lab's chain, reproduce the hand numbers to the last digit shown. The
+The three steps above, run with `slamfoundry` on the lab's chain, reproduce the hand numbers to the last digit shown. The
 last number printed is the NEES of $\hat x_1$ against the simulated truth, used in @sec-nees-hand.
 
 ```python
-from slamkit import filters as fl
+from slamfoundry import filters as fl
 ch = fl.linear_chain(100, seed=0)                       # the chain of the lab and of exercise.py
 x, P = fl.kf_update(ch["x0"], ch["P0"], ch["zs"][0], ch["H"], ch["R"])
 x, P = fl.kf_predict(x, P, ch["F"], ch["Q"])
@@ -168,7 +168,7 @@ forward pass of the Rauch-Tung-Striebel smoother [@barfoot2026state, pdf p. 96],
 full batch solution with no approximation [@barfoot2026state, pdf p. 77]. Only the last state agrees. Earlier
 filtered states lack the measurements that came after them, and the smoother's backward pass is what adds those.
 
-The lab checks this on a constant-velocity chain of 100 steps with position measurements. `slamkit.filters.batch_chain`
+The lab checks this on a constant-velocity chain of 100 steps with position measurements. `slamfoundry.filters.batch_chain`
 stacks the whitened residuals into a matrix $A$, and `numpy.linalg.lstsq`, which knows nothing of filters, solves it.
 The filter's last state differs from the batch answer by {{< var ch04.l1_dx >}} m and its covariance from the last
 block of $(A^\top A)^{-1}$ by {{< var ch04.l1_dP >}}: round-off. A filter that fails this test on a linear system has
@@ -184,7 +184,7 @@ $$
 $$ {#eq-info-update}
 
 Each measurement adds its own term and touches only the states it involves. The cost moves to the prediction, which
-needs $\check P = F Y^{-1} F^\top + Q$ and then its inverse. `info_predict` in `slamkit` does exactly those two
+needs $\check P = F Y^{-1} F^\top + Q$ and then its inverse. `info_predict` in `slamfoundry` does exactly those two
 inversions, and on the same 100-step chain the information filter agrees with the covariance filter to
 {{< var ch04.l2_d >}}.
 
@@ -321,12 +321,12 @@ $$
 N_{\text{eff}} = \Big(\sum_i w_i^2\Big)^{-1}, \qquad \sum_i w_i = 1,
 $$ {#eq-ess}
 
-is $N$ for equal weights and 1 when one particle carries everything; the lab resamples when it falls below $N/2$, the rule Grisetti et al. use for their particles [@grisetti2007improved, pdf p. 5]. `slamkit` resamples with Madow's systematic method as Barfoot describes it: one uniform draw and $M$
+is $N$ for equal weights and 1 when one particle carries everything; the lab resamples when it falls below $N/2$, the rule Grisetti et al. use for their particles [@grisetti2007improved, pdf p. 5]. `slamfoundry` resamples with Madow's systematic method as Barfoot describes it: one uniform draw and $M$
 equally spaced pointers into the cumulative weights, which guarantees a copy to every particle of weight above
 $1/M$ [@barfoot2026state, pdf p. 152]. The same construction gives a particle of weight $w$ either
 $\lfloor Mw \rfloor$ or $\lceil Mw \rceil$ copies, and the test suite checks that property on random weights.
 
-```{.python filename="slamkit/estimation/filters.py"}
+```{.python filename="slamfoundry/estimation/filters.py"}
 def systematic_resample(w, rng):
     """Madow's systematic resampling (Barfoot, section 4.2.8): one uniform draw, M equally spaced pointers.
     Returns the indices of the chosen particles. A particle of weight w gets floor(M w) or ceil(M w) copies."""
@@ -419,7 +419,7 @@ Gravity fixes roll and pitch but says nothing about rotation about the vertical;
 leaves yaw free for the same reason [@carlone2026handbook, pdf p. 323]. In this filter yaw comes from gyro integration,
 and its variance can only grow.
 
-```{.python filename="slamkit/estimation/filters.py"}
+```{.python filename="slamfoundry/estimation/filters.py"}
 def att_update(R, bg, ba, P, f_meas, sigma_f, g=9.81):
     """Accelerometer as a gravity sensor: f = R^T (0, 0, g) + b_a + n (eq-gravity-meas). Returns the corrected nominal
     state, the covariance, and the normalised innovation squared."""
@@ -598,8 +598,8 @@ with a level truth, an estimate 120° off, and nothing else gives the same two n
 
 ```python
 import numpy as np
-from slamkit import filters as fl
-from slamkit.pose import rotvec_to_R
+from slamfoundry import filters as fl
+from slamfoundry.pose import rotvec_to_R
 R = rotvec_to_R(np.radians([120.0, 0, 0]))              # estimate 120 deg from a level truth
 P0 = np.diag([np.radians(120.0) ** 2] * 3 + [0.005**2] * 3 + [0.2**2] * 3)
 f = np.array([0.0, 0.0, 9.81])                          # what a level accelerometer reads
@@ -1203,7 +1203,7 @@ added after F1 failed, and are labelled post hoc in `results.json`. F1r was regi
 `exercise.py` holds three functions with their bodies removed: the Kalman prediction, the Kalman update in Joseph
 form, and the attitude update of @eq-gravity-meas and @eq-esekf-H. Fill them in and run it. It runs the 100-step chain
 and the full EuRoC attitude filter with your functions and prints your last state, tilt RMS, mean NEES, band fraction
-and mean NIS beside the book's. With `--reference` it uses `slamkit` and prints "all agree"; if yours differ, the key
+and mean NIS beside the book's. With `--reference` it uses `slamfoundry` and prints "all agree"; if yours differ, the key
 in the left column names the quantity, and the batch comparison printed first tells you whether the linear part is
 already right.
 

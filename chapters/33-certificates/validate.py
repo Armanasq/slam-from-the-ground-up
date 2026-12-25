@@ -53,7 +53,7 @@ Checks.
      and on intel at the random-start answer
   G1 chordal rotations equal GTSAM's InitializePose3.computeOrientationsChordal on sphere2500 and garage, given the
      same weights (GTSAM weighs an edge by the first entry of its whitened unit vector), within 1e-8 rad
-  S1 GTSAM's ShonanAveraging3 on garage's rotations: its D - Q equals slamkit's connection Laplacian within 1e-12
+  S1 GTSAM's ShonanAveraging3 on garage's rotations: its D - Q equals slamfoundry's connection Laplacian within 1e-12
      of the largest entry, and its computeMinEigenValue at garage's odometry rotations equals
      certify.min_eigenvalue (rotation-only) within 1e-4, the Lanczos tolerance in ShonanAveraging.cpp
   K1 cube: the mean relative suboptimality bound of SE-Sync's estimate (staircase optimum, rounded by Algorithm 2,
@@ -112,7 +112,7 @@ from threadpoolctl import threadpool_limits
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import graph, lie, opt, certify as cf
+from slamfoundry import graph, lie, opt, certify as cf
 
 G2O = Path(os.environ["SLAM_EXTRA"]) / "g2o"
 SHA = {"intel": "3e0724c048e0ba524be9dd268a8b78e19a2497043143584cbb61310638b15c4b",
@@ -147,7 +147,7 @@ def random_rotations(n, d, seed):
     else:
         q = rng.standard_normal((n, 4))
         q /= np.linalg.norm(q, axis=1, keepdims=True)
-        from slamkit.pose import quat_to_R
+        from slamfoundry.pose import quat_to_R
         R = np.array([quat_to_R(v) for v in q])
     return np.swapaxes(R[0], 0, 1)[None] @ R                 # pose 0 at the identity
 
@@ -492,7 +492,7 @@ def main():
         Srot, _ = cf.certificate_matrix(Lrot, np.concatenate(list(Rodo), axis=1), n, 3, nt=0)
         w, _, _ = cf.min_eigenvalue(Srot, n, 3, translations=False)
         R_.check("S1 GTSAM's Shonan matrix and minimum eigenvalue", dLQ <= 1e-12 and abs(lam_g - w[0]) <= 1e-4,
-                 f"D - Q differs by {dLQ:.1e} of the largest entry; lam_min GTSAM {lam_g:.6e}, slamkit {w[0]:.6e}")
+                 f"D - Q differs by {dLQ:.1e} of the largest entry; lam_min GTSAM {lam_g:.6e}, slamfoundry {w[0]:.6e}")
         R_["s1_dLQ"], R_["s1_lam_g"], R_["s1_lam"] = f"{dLQ:.0e}", f"{lam_g:.4e}", f"{w[0]:.4e}"
         R_["s1_dlam"] = f"{abs(lam_g - w[0]):.0e}"
         print(f"[{time.time() - t_start:.0f} s] checks on benchmarks done", flush=True)

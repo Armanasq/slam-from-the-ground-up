@@ -96,7 +96,7 @@
 
 ## 2026-12-17 library bug found by the full run (fixed, not a check)
 
-- The first full run stopped with a singular normal matrix in slamkit.spline.fit_so3 at dt = 0.02 s. knots_for
+- The first full run stopped with a singular normal matrix in slamfoundry.spline.fit_so3 at dt = 0.02 s. knots_for
   started the knots at the first sample; when the record is just longer than a whole number of segments, the last
   segment holds samples only near u = 0, where the last control point's weight u^3/6 vanishes. The smoke record's
   length happened to avoid it. Fix: centre the knot range on the data. tests/test_spline.py has a case that fails on

@@ -1,7 +1,7 @@
 """Chapter 19, the reader's lab. Fill in the two functions, then run:
 
     python chapters/19-preintegration/exercise.py              # your functions
-    python chapters/19-preintegration/exercise.py --reference  # slamkit's, to check the harness (must print "all agree")
+    python chapters/19-preintegration/exercise.py --reference  # slamfoundry's, to check the harness (must print "all agree")
 
 It preintegrates the chapter's first 0.5 s keyframe interval of V2_01 at the ground-truth biases with your step,
 then moves the gyro bias estimate from the ground truth to zero with your first-order correction, and compares the
@@ -14,7 +14,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, imu, lie, preint
+from slamfoundry import datasets, imu, lie, preint
 
 DT, T = 0.005, 0.5
 
@@ -45,7 +45,7 @@ if "--reference" in sys.argv:
 
 def run(w, a, bg, ba):
     """The samples at both keyframe stamps included, each held over the interval centred on its stamp: per interval,
-    sample k for dt/2, then a turn by sample k+1 over dt/2 and its specific force from there (slamkit.preint)."""
+    sample k for dt/2, then a turn by sample k+1 over dt/2 and its specific force from there (slamfoundry.preint)."""
     dR, dv, dp = np.eye(3), np.zeros(3), np.zeros(3)
     for k in range(len(w) - 1):
         dR, dv, dp = preint_step(dR, dv, dp, w[k] - bg, a[k] - ba, DT / 2)

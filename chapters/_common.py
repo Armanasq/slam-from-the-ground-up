@@ -11,7 +11,7 @@ from pathlib import Path
 import matplotlib
 from cycler import cycler
 
-os.environ.setdefault("SLAMKIT_NATIVE", "0")      # published numbers come from the NumPy code, not the compiled kernels
+os.environ.setdefault("SLAMFOUNDRY_NATIVE", "0")      # published numbers come from the NumPy code, not the compiled kernels
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 

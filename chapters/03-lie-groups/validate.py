@@ -9,7 +9,7 @@ uniform, rho ~ N(0, 2^2 m^2) per axis, sigma ~ U(-1, 1); 200 random elements per
   G2 SO(3) exp and log equal scipy Rotation from_rotvec / as_rotvec: max abs difference <= 1e-12; angles in
      [0, pi - 1e-6] (at pi the sign of the rotation vector is a free choice)
   G3 GTSAM 4.2 Rot3 Expmap/Logmap and Pose3 Expmap, Logmap, ExpmapDerivative, LogmapDerivative, AdjointMap equal
-     slamkit after the tangent order is swapped with GTSAM_PERM: max abs difference <= 1e-9; angles in
+     slamfoundry after the tangent order is swapped with GTSAM_PERM: max abs difference <= 1e-9; angles in
      [1e-3, pi - 1e-3]. ExpmapDerivative is compared with jr_se3, so this also tests that GTSAM's derivative is J_r
   G4 every analytic Jacobian (jr, jl, jr_inv, jl_inv, inverse, compose in X and in Y, action in X and in p) of all three
      groups equals central differences (numdiff, h = 1e-6, right retraction): max abs difference
@@ -82,7 +82,7 @@ from scipy.stats import chi2, norm as _norm
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, lie, pose
+from slamfoundry import datasets, lie, pose
 
 
 def ch01_R_to_rotvec(R):
@@ -352,7 +352,7 @@ p3 = {"course": [], "cos": []}
 with np.errstate(all="ignore"):                 # B = 0 below about 1.5e-8 rad: the division is the failure measured
     for th in tlist:
         xi = np.concatenate([rho, th * u])
-        Tx = expm(lie.hat_se3(xi))              # an exp that shares no code with slamkit
+        Tx = expm(lie.hat_se3(xi))              # an exp that shares no code with slamfoundry
         p3["course"].append(np.abs(lie.log_se3(Tx) - xi).max())
         p3["cos"].append(np.abs(log_se3_cos_form(Tx) - xi).max())
 p3 = {k: np.nan_to_num(np.array(v), nan=np.inf) for k, v in p3.items()}

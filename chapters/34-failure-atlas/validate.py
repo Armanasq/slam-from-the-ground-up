@@ -2,7 +2,7 @@
 signatures in the run's own outputs, the answerability of each at its magnitude, and a blind rule-based diagnosis
 scored on held-out runs. Degenerate motion is shown on simulations (it cannot be injected into a recorded flight).
 
-Development before this script (declared): slamkit/diagnostics/faults.py was run on one clean 30 s segment of V2_01 (keyframes
+Development before this script (declared): slamfoundry/diagnostics/faults.py was run on one clean 30 s segment of V2_01 (keyframes
 100 to 400) to make the plumbing work. That run showed the IMU factor chi^2 of the window's output states, taken
 after the fact, in the thousands (the states leave the window at different times), so the chi^2 is now taken inside
 the window at marginalisation; and no loop came within 0.3 m, so the loop radius became 0.5 m. No fault was run.
@@ -98,7 +98,7 @@ from scipy.stats import chi2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import faults, vio, vo, pose
+from slamfoundry import faults, vio, vo, pose
 
 HERE = Path(__file__).resolve().parent
 TRAIN, TEST = "V2_01_easy", "V2_02_medium"
@@ -342,8 +342,8 @@ rd = sorted(abs(g["radial"] - model["ref"]["radial"]) for g in te_clean)
 R["b1_radial_dev_clean_test"] = f"{rd[2]:.2f} to {rd[-1]:.2f}"
 R["b1_radial_th"] = f"{model['th']['radial_dev']:.2f}"
 R["dyn_max_ate_m"] = f"{max(o['truth']['ate_m'] for c, o in zip(te_cfg, te_o) if c['fault'] == 'dynamic'):.0f}"
-from slamkit import datasets, lie
-from slamkit.pose import inv_T
+from slamfoundry import datasets, lie
+from slamfoundry.pose import inv_T
 tgv, Tgv, rawv = datasets.euroc_groundtruth(TRAIN)
 ratios, ba0, ba1 = [], [], []
 for o in clean_o:
@@ -451,7 +451,7 @@ print(f"[{time.time() - T0:.0f} s] P9r, A1r done", flush=True)
 
 
 # ---------------------------------------------------------------- degenerate motion (simulation)
-from slamkit import preint as pre
+from slamfoundry import preint as pre
 dg = {}
 for kind in ("figure8", "const"):
     ss = []

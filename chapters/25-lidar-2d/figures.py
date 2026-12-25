@@ -7,8 +7,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import scratch                                                  # the simulated building of "Write it yourself"
 from _common import C, REF, Results, plt
-from slamkit import grid as gd
-from slamkit import registration as rg
+from slamfoundry import grid as gd
+from slamfoundry import registration as rg
 
 R = Results(__file__)
 

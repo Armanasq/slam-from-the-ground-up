@@ -14,7 +14,7 @@ overlapped the curves), the tilt angle in the residual figure is read from chapt
 0.54, and the interactive readout interpolates the curves in log-log the way validate.py does (it showed the nearest
 grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and full run were repeated after the change.
 
-## 2026-12-20 centred hold in slamkit.preint.preintegrate (half-sample lag removed); G2 and G3 FAIL
+## 2026-12-20 centred hold in slamfoundry.preint.preintegrate (half-sample lag removed); G2 and G3 FAIL
 
 - Fix: `preintegrate` held each sample forward over [t_k, t_k+1), half a sample (2.5 ms) late. It now takes n + 1
   samples (both keyframe stamps) for n intervals and holds each sample over the cell centred on its stamp: h- before
@@ -70,8 +70,8 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
   dt/2 carries twice the course's variance; at zero rate the gap is dt / (2T - dt) and the bound 10 max|w| dt is zero
   (A). G2 and G3 retired (decisions.json), results kept. Which convention is true depends on use: for one interval the
   course's (C2, C3); for a chain sharing end samples GTSAM's is nearer (C4: the course loses sg^2 dt / 2 per keyframe,
-  GTSAM over-counts sg^2 dt / 2 once). Neither models the cross-factor correlation. Not a slamkit bug; a slamkit
-  option (e.g. give end samples sigma^2 dt / 2, or model the shared sample) stays open, and slamkit was not
+  GTSAM over-counts sg^2 dt / 2 once). Neither models the cross-factor correlation. Not a slamfoundry bug; a slamfoundry
+  option (e.g. give end samples sigma^2 dt / 2, or model the shared sample) stays open, and slamfoundry was not
   edited (it is being refactored separately).
 - G2r, G3r: GTSAM fed the course's convention (one step per cell, end-step covariances halved), G2's bound and halving
   test unchanged, on 515 held-out intervals starting 0.5 s after G2's. Caveat: the review found the G2r/G3r
@@ -99,7 +99,7 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
 - The retirement of G2 and G3 rests on g2_like.py part A (hand values, relative error 7.2e-16), not on G2r's result;
   g2_like.py's criteria were written before its first run (07:36:28 written, 07:36:31 run) and C4 before its own
   (10:15:43 written, 10:15:55 run). decisions.json unchanged.
-- Reruns after 4820856 (no ch19 script imports slamkit.opt; rerun anyway). g2_like.py smoke and full: identical to
+- Reruns after 4820856 (no ch19 script imports slamfoundry.opt; rerun anyway). g2_like.py smoke and full: identical to
   g2_like.log, ALL PASS, -W error. validate.py smoke (load 5.0/10.5/25.3 at start, 12.3/11.5/25.0 at end, 32 cores):
   G2, G3 FAIL as recorded, G2r/G3r gap / bound 0.30 on 50 intervals. Full (load 20.4/13.4/25.4 to 30.0/20.6/24.8):
   every verdict and non-timing value as on 2026-12-21; G2 16.80 / G3 16.79 FAIL as recorded; G2r 2.5e-3 and G3r
@@ -114,7 +114,7 @@ grid point, 0.60 sigma at the EuRoC bias against 0.55 in the table). Smoke and f
 - "Every check in this lab passed, so `ledger.md` has no open entry": false since 20 December, G2 and G3 fail and are
   retired. Rewritten.
 - "Two-sample example" and its halving sequence 1.0e-7, 2.5e-8, 6.2e-9 m/s were left from the forward hold. The example
-  has three samples. Rerun with `slamkit.preint` (bias change 0.01, 0.005, 0.0025 rad/s): 3.00e-7, 7.50e-8, 1.87e-8 m/s.
+  has three samples. Rerun with `slamfoundry.preint` (bias change 0.01, 0.005, 0.0025 rad/s): 3.00e-7, 7.50e-8, 1.87e-8 m/s.
 - "Tilt uncertainty costs g sigma_phi in velocity" lacked the time: it is per second.
 
 ## 2026-12-22 a covariance for the ground-truth residual (review item 7; post hoc values, no check or threshold changed)

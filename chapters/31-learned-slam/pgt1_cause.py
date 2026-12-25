@@ -3,7 +3,7 @@ import os, sys
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from slamkit import datasets
+from slamfoundry import datasets
 from scipy.spatial.transform import Rotation as Rot
 D = os.environ["SLAM_EXTRA"] + "/dpvo/DPVO/datasets/euroc_groundtruth/"
 for s in ["V2_01_easy", "V2_02_medium", "V2_03_difficult"]:
@@ -22,7 +22,7 @@ for s in ["V2_01_easy", "V2_02_medium", "V2_03_difficult"]:
     e_raw = np.abs(a[:, :3] - (p + R_raw @ T_BC[:3, 3])).max(1)
     Tg = datasets.euroc_groundtruth(s)[1][k]
     e_sk = np.abs(a[:, :3] - (Tg @ T_BC)[:, :3, 3]).max(1)
-    print(s, f"|q|-1 max {np.abs(qn-1).max():.1e}  err unit {e_unit.max():.1e}  err raw-q {e_raw.max():.1e}  slamkit {e_sk.max():.1e}",
+    print(s, f"|q|-1 max {np.abs(qn-1).max():.1e}  err unit {e_unit.max():.1e}  err raw-q {e_raw.max():.1e}  slamfoundry {e_sk.max():.1e}",
           "worst row", int(e_sk.argmax()), "of", len(a), f"dt {abs(ns[k]-nt).max()} ns")
 # the loop leaves V2_03's arrays in scope
 bad = np.where(e_sk > 1e-6)[0]

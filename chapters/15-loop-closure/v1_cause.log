@@ -1,16 +1,16 @@
-convention test (200 exact matches, R 10 deg, t (0.8, -0.2, 0.5)): {"true_px": 7.738711390501441e-13, "sk_px": 8.795162670349393e-13, "sk_vs_true": 5.828670879282072e-16, "cvT_px": 3.4301134414364554e-12, "cvT_vs_true": 2.1260770921571748e-14, "cv_swap_vs_true": 2.7755575615628914e-15, "cv_wrong_med_px": 22.126265269601692, "cv_wrong_inl": 4, "cvT_inl_slamkit": 200, "slamkit_vs_hand": 3.048715451002326e-13, "fwd_wrong_inl": 200}
+convention test (200 exact matches, R 10 deg, t (0.8, -0.2, 0.5)): {"true_px": 7.738711390501441e-13, "sk_px": 8.795162670349393e-13, "sk_vs_true": 5.828670879282072e-16, "cvT_px": 3.4301134414364554e-12, "cvT_vs_true": 2.1260770921571748e-14, "cv_swap_vs_true": 2.7755575615628914e-15, "cv_wrong_med_px": 22.126265269601692, "cv_wrong_inl": 4, "cvT_inl_slamfoundry": 200, "slamfoundry_vs_hand": 3.048715451002326e-13, "fwd_wrong_inl": 200}
 Part 1 PASS
-D_F 10.0 m; 4949 held-out candidates, 4332 beyond D_F: OpenCV only 29, slamkit only 2, both 31; true (<= 4 m, both accept) 599
-  slamkit: unrelated (> D_F) inlier counts p50 0, p99 8, p99.9 105, max 153, >= 12 in 0.0076; true (<= 4 m) p10 143, p50 275
+D_F 10.0 m; 4949 held-out candidates, 4332 beyond D_F: OpenCV only 29, slamfoundry only 2, both 31; true (<= 4 m, both accept) 599
+  slamfoundry: unrelated (> D_F) inlier counts p50 0, p99 8, p99.9 105, max 153, >= 12 in 0.0076; true (<= 4 m) p10 143, p50 275
   OpenCV rescored: unrelated (> D_F) inlier counts p50 6, p99 13, p99.9 92, max 153, >= 12 in 0.0139; true (<= 4 m) p10 155, p50 276
-  slamkit, 4265 candidates > 30 m: p99 0, p99.9 18, max 36, >= 12 in 8
+  slamfoundry, 4265 candidates > 30 m: p99 0, p99.9 18, max 36, >= 12 in 8
   OpenCV rescored, 4265 candidates > 30 m: p99 11, p99.9 25, max 34, >= 12 in 29
-  slamkit, 4229 candidates > 50 m: p99 0, p99.9 10, max 19, >= 12 in 4
+  slamfoundry, 4229 candidates > 50 m: p99 0, p99.9 10, max 19, >= 12 in 4
   OpenCV rescored, 4229 candidates > 50 m: p99 11, p99.9 14, max 27, >= 12 in 25
 reproduction: 272 of 272 pairs give validate.py's counts; differing: []
-accepted (>= 12 under slamkit's metric) per set; A = OpenCV only, unrelated:
+accepted (>= 12 under slamfoundry's metric) per set; A = OpenCV only, unrelated:
   as run: OpenCV five-point, rescored                        A 29/29, B 0/2, both_far 31/31, true 60/60, rejected_far 0/150
-  as run: slamkit eight-point, 2000 samples                  A 0/29, B 2/2, both_far 31/31, true 60/60, rejected_far 0/150
+  as run: slamfoundry eight-point, 2000 samples                  A 0/29, B 2/2, both_far 31/31, true 60/60, rejected_far 0/150
   (a) harness five-point, 2000 samples, both distances       A 29/29, B 2/2, both_far 31/31, true 60/60, rejected_far 6/149
   (a) harness eight-point, 2000 samples, both distances      A 1/29, B 0/2, both_far 31/31, true 60/60, rejected_far 0/149
   (a)(b) harness eight-point, 20000 samples                  A 2/29, B 0/2, both_far 31/31, true 60/60, rejected_far 0/149
@@ -31,13 +31,13 @@ accepted (>= 12 under slamkit's metric) per set; A = OpenCV only, unrelated:
   (f) >= 12 in front with parallax >= 1 deg                  A 11/29, B 0/2, both_far 24/31, true 46/60, rejected_far 0/149
   (c)+(f) cross-checked, >= 12 in front of both cameras      A 1/29, B 0/2, both_far 30/31, true 60/60, rejected_far 0/149
   null: observed above every permuted OpenCV count           A 29/29, B 0/2, both_far 31/31, true 60/60, rejected_far 23/149
-  A: median matches 40 (cross-checked 22), OpenCV inliers 13, distinct 8, hull 0.073 of the image, R_H 0.34, parallax 15.08 deg; permuted null: OpenCV p50 5 p99 8 >= 12 in 0.000, slamkit p50 0 p99 0 >= 12 in 0.000
-  true: median matches 412 (cross-checked 346), OpenCV inliers 268, distinct 246, hull 0.251 of the image, R_H 0.37, parallax 0.43 deg; permuted null: OpenCV p50 10 p99 18 >= 12 in 0.309, slamkit p50 8 p99 14 >= 12 in 0.073
-  rejected_far: median matches 21 (cross-checked 16), OpenCV inliers 6, distinct 5, hull 0.063 of the image, R_H 0.36, parallax 38.30 deg; permuted null: OpenCV p50 5 p99 8 >= 12 in 0.000, slamkit p50 0 p99 0 >= 12 in 0.000
-  permuted null, 8 to 30 matches (133 pairs): OpenCV p99 8, >= 12 in 0.000; slamkit p99 0, >= 12 in 0.000
-  permuted null, 30 to 50 matches (42 pairs): OpenCV p99 9, >= 12 in 0.002; slamkit p99 0, >= 12 in 0.000
-  permuted null, 50 to 80 matches (13 pairs): OpenCV p99 10, >= 12 in 0.004; slamkit p99 0, >= 12 in 0.000
-  permuted null, 80 to 2000 matches (83 pairs): OpenCV p99 18, >= 12 in 0.272; slamkit p99 14, >= 12 in 0.058
+  A: median matches 40 (cross-checked 22), OpenCV inliers 13, distinct 8, hull 0.073 of the image, R_H 0.34, parallax 15.08 deg; permuted null: OpenCV p50 5 p99 8 >= 12 in 0.000, slamfoundry p50 0 p99 0 >= 12 in 0.000
+  true: median matches 412 (cross-checked 346), OpenCV inliers 268, distinct 246, hull 0.251 of the image, R_H 0.37, parallax 0.43 deg; permuted null: OpenCV p50 10 p99 18 >= 12 in 0.309, slamfoundry p50 8 p99 14 >= 12 in 0.073
+  rejected_far: median matches 21 (cross-checked 16), OpenCV inliers 6, distinct 5, hull 0.063 of the image, R_H 0.36, parallax 38.30 deg; permuted null: OpenCV p50 5 p99 8 >= 12 in 0.000, slamfoundry p50 0 p99 0 >= 12 in 0.000
+  permuted null, 8 to 30 matches (133 pairs): OpenCV p99 8, >= 12 in 0.000; slamfoundry p99 0, >= 12 in 0.000
+  permuted null, 30 to 50 matches (42 pairs): OpenCV p99 9, >= 12 in 0.002; slamfoundry p99 0, >= 12 in 0.000
+  permuted null, 50 to 80 matches (13 pairs): OpenCV p99 10, >= 12 in 0.004; slamfoundry p99 0, >= 12 in 0.000
+  permuted null, 80 to 2000 matches (83 pairs): OpenCV p99 18, >= 12 in 0.272; slamfoundry p99 14, >= 12 in 0.058
 per pair (A):
    312/  57  136.9 m n  34 cv 13 sk 0 h5 14 h8 4 h8x10 5 f7 15 t07 13 cross 5 uniq 8 shared 9 span 102 distinct 6 rh 0.29 front 13 par 13 perm max 7
    382/  42  196.4 m n  43 cv 14 sk 0 h5 14 h8 7 h8x10 6 f7 15 t07 14 cross 8 uniq 8 shared 10 span 1 distinct 8 rh 0.39 front 11 par 11 perm max 8

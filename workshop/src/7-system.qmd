@@ -48,7 +48,7 @@ Always run the short one first. It takes under a minute and catches most mistake
 | tracking only (`--no-loops --no-ba`) | {{< var ws.vo_ate >}} | {{< var ws.vo_lost >}} | 0 | {{< var ws.vo_ms >}} |
 | with bundle adjustment (`--no-loops`) | {{< var ws.noloops_ate >}} | {{< var ws.noloops_lost >}} | 0 | {{< var ws.noloops_ms >}} |
 | full system | {{< var ws.full_ate >}} | {{< var ws.full_lost >}} | {{< var ws.full_loops >}} | {{< var ws.full_ms >}} |
-| `slamkit`, [chapter 16](../chapters/16-keyframe-slam/index.qmd) | {{< var ch16.k_full_ate >}} | {{< var ch16.k_full_lost >}} | {{< var ch16.k_full_loops >}} | {{< var ch16.k_full_ms >}} |
+| `slamfoundry`, [chapter 16](../chapters/16-keyframe-slam/index.qmd) | {{< var ch16.k_full_ate >}} | {{< var ch16.k_full_lost >}} | {{< var ch16.k_full_loops >}} | {{< var ch16.k_full_ms >}} |
 
 : One run each. The three runs of this system shared the machine, so read the times as rough. {#tbl-ws-runs}
 
@@ -102,7 +102,7 @@ velocity. A larger radius would have hidden this until a faster turn. Step 4 of 
 
 A green test suite says that the tests pass. It does not say what they would catch. You can measure that: put one wrong line into the code, run the tests, and see whether any of them fails. Take the line back out and try the next one.
 
-We did this to `slamkit` on 24 December 2026, with 75 mistakes of the kind people make in this field. Three had no effect that a user could see. Of the other 72, more than 1100 tests caught 31 and missed 41. The faults were chosen by hand, so the share says something about the tests and nothing about how many bugs the library has.
+We did this to `slamfoundry` on 24 December 2026, with 75 mistakes of the kind people make in this field. Three had no effect that a user could see. Of the other 72, more than 1100 tests caught 31 and missed 41. The faults were chosen by hand, so the share says something about the tests and nothing about how many bugs the library has.
 
 These six passed every test:
 
@@ -155,7 +155,7 @@ This test found a real fault in our own library. The simulated satellite fix was
 
 ### Make sure that the test runs what you think it runs
 
-Two of our tests were meant to check the NumPy code and the compiled code. They set the switch after `slamkit` had read it, so both ran the compiled code. In 18 files the tests shared one random generator, so what a test checked depended on the tests before it.
+Two of our tests were meant to check the NumPy code and the compiled code. They set the switch after `slamfoundry` had read it, so both ran the compiled code. In 18 files the tests shared one random generator, so what a test checked depended on the tests before it.
 
 ### What else the search found
 

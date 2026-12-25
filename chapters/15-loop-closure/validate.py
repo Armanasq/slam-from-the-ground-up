@@ -31,7 +31,7 @@ Checks, written before the first run (2026-12-18):
      to the KITTI 00 pose graph of chapter 14
   R1 relocalisation after an induced loss of 30 frames from frame 1000: of the lost frames within 10 m of the last
      map keyframe, >= 90 % are relocalised (>= 30 PnP inliers) within 0.5 m and 1 deg of ground truth
-  R2 slamkit's Gauss-Newton PnP and cv2.solvePnP (iterative) on the same inliers agree to 1 cm and 0.01 deg
+  R2 slamfoundry's Gauss-Newton PnP and cv2.solvePnP (iterative) on the same inliers agree to 1 cm and 0.01 deg
   M1 two sessions (KITTI 00 split in half by frame), anchored and merged through Scan Context loops measured by ICP
      and solved with GNC-TLS: the merged keyframe trajectory is within 3.0 m RMS of ground truth, no alignment
   M2 every inter-session loop accepted at the threshold tuned on session A alone is a true revisit (4 m)
@@ -49,7 +49,7 @@ no detector, verifier or relocaliser of this script has been run on, declared he
   inconsistency at revisits (this docstring, above) gives 6 m, the reference's own floor. The verifier also accepts
   views of one street taken metres apart (8.8 and 9.3 m in the smoke run, ledger.md), so D_F = min(max(6 m, reach),
   10 m), where reach is measured in this run: for 60 random frames i, the first later frame at least s metres away
-  along the trajectory (s = 2, 4, ..., 30 m), verified with slamkit's verifier; reach is the largest s up to which
+  along the trajectory (s = 2, 4, ..., 30 m), verified with slamfoundry's verifier; reach is the largest s up to which
   every bin is accepted in at least half the pairs. 10 m is the upper end of the decision ("false only beyond
   6 to 10 m"); pairs on one street further apart than that are not counted as true
   P1r alpha calibrated on this vocabulary: alpha_cal is the 99th percentile of the normalised score eta of phase-0
@@ -62,14 +62,14 @@ no detector, verifier or relocaliser of this script has been run on, declared he
      1.96 standard errors of a difference of two binomial proportions (pooled p). No published band is used: the
      30-40 % of Campos et al. comes from another system and another recall definition
   V1r like-for-like verification, judged on precision: OpenCV's E from findEssentialMat (RANSAC, 1 px) is rescored with
-     slamkit's metric (both epipolar distances <= 1 px, slamkit.features.epipolar_distance), accept at >= 12. On the
+     slamfoundry's metric (both epipolar distances <= 1 px, slamfoundry.features.epipolar_distance), accept at >= 12. On the
      held-out candidates of every alpha of the grid and alpha_cal that lie more than D_F from their query (the
-     candidates whose acceptance lowers precision), an exact two-sided McNemar test of slamkit against rescored
+     candidates whose acceptance lowers precision), an exact two-sided McNemar test of slamfoundry against rescored
      OpenCV gives p >= 0.05 (neither accepts false candidates more often). Controls, same test on the same pairs:
-     slamkit against slamkit with another RANSAC seed (must pass) and slamkit against OpenCV's own Sampson count
+     slamfoundry against slamfoundry with another RANSAC seed (must pass) and slamfoundry against OpenCV's own Sampson count
      (the V1 comparison; all 58 smoke disagreements went one way, so it must fail). Fix, 2026-12-21 (ledger.md): the first run scored OpenCV's E untransposed. OpenCV's E satisfies
      u2^T E u1 = 0 and epipolar_distance(F, u1, u2) takes u1^T F u2 = 0, so V1r now scores E^T, after
-     v1_cause.convention_test (a known R, t: slamkit's E and OpenCV's E^T equal [t]x R and score zero error, E
+     v1_cause.convention_test (a known R, t: slamfoundry's E and OpenCV's E^T equal [t]x R and score zero error, E
      untransposed fails). Criterion unchanged
   R1r relocalisation judged against the map's own depth floor: over the ten losses, at least 30 lost frames within
      10 m of the last map keyframe (premise), and >= 90 % of them relocalised (>= 30 PnP inliers) with position and
@@ -82,7 +82,7 @@ no detector, verifier or relocaliser of this script has been run on, declared he
   M2r every inter-session loop accepted at the session-A threshold, on keyframes 5, 15, 25, ..., lies within 6 m
      (the label radius plus the ground truth's 2 m inconsistency, computed in code). Control: the same rule on M2's
      keyframes (one loop at 4.0 m, the rest within 4 m) must pass
-  V1rb (post hoc, 2026-12-20, after V1r's full run) V1r rescored OpenCV's E without transposing it into slamkit's
+  V1rb (post hoc, 2026-12-20, after V1r's full run) V1r rescored OpenCV's E without transposing it into slamfoundry's
      convention (ledger.md); V1rb is the same test with E transposed, after a synthetic self-test of the rescorer
 The smoke run uses frames 0 to 1699 (one revisit, 1562 to 1640) and the same code; in the smoke run session A has no
 revisit, so the merge threshold is tuned on the whole smoke stretch (declared deviation, smoke only).
@@ -102,9 +102,9 @@ from scipy.stats import chi2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, features, graph, lie, opt, place, robust, twoview
-from slamkit import registration as rg
-from slamkit.pose import inv_T, make_T, rotation_angle
+from slamfoundry import datasets, features, graph, lie, opt, place, robust, twoview
+from slamfoundry import registration as rg
+from slamfoundry.pose import inv_T, make_T, rotation_angle
 
 t_start = time.time()
 WARN = []
@@ -318,7 +318,7 @@ o_cv = 0
 
 def verify(i, j):
     """Chapter 09's verification: ratio-test matches, RANSAC on E (1 px), accepted with >= 12 inliers. Returns the
-    slamkit inlier count and cv2.findEssentialMat's on the same matches."""
+    slamfoundry inlier count and cv2.findEssentialMat's on the same matches."""
     if (i, j) in GV:
         return GV[(i, j)]
     Hd = features.hamming(DS[i], DS[j])
@@ -436,9 +436,9 @@ R.check("V1 verification decisions against OpenCV", dec.mean() >= 0.95,
 
 # ================= P1r, P2r, V1r (registered after the decision of 2026-12-20; docstring) =================
 def verify_r(prs):
-    """Per pair: slamkit inliers (seed i, as verify), slamkit inliers (seed i + 10^6), OpenCV's Sampson inlier count,
-    OpenCV's E rescored with slamkit's metric (both epipolar distances <= 1 px; V1r), and (V1rb, post hoc) the same.
-    OpenCV's E satisfies x2^T E x1 = 0 and slamkit's epipolar_distance takes F with x1^T F x2 = 0, so both score E^T
+    """Per pair: slamfoundry inliers (seed i, as verify), slamfoundry inliers (seed i + 10^6), OpenCV's Sampson inlier count,
+    OpenCV's E rescored with slamfoundry's metric (both epipolar distances <= 1 px; V1r), and (V1rb, post hoc) the same.
+    OpenCV's E satisfies x2^T E x1 = 0 and slamfoundry's epipolar_distance takes F with x1^T F x2 = 0, so both score E^T
     (V1r's first run scored E untransposed; fixed 2026-12-21, ledger.md)."""
     out = []
     Ki = np.linalg.inv(K)
@@ -562,9 +562,9 @@ R["v1r_samp_b"], R["v1r_samp_c"], R["v1r_samp_p"] = v1r_samp[0], v1r_samp[1], f"
 R["v1r_prec_sk"], R["v1r_prec_cv"], R["v1r_prec_samp"] = f"{prec_(0):.3f}", f"{prec_(3):.3f}", f"{prec_(2):.3f}"
 R.data("v1r_pairs", [[*k, round(gt_dist(*k), 2), *v] for k, v in GVR.items() if k[0] % 5 != 0])  # for v1_cause.py
 R["v1r_agree"] = f"{100 * np.mean([(v[0] >= 12) == (v[3] >= 12) for v in hold_all]):.1f}"
-R.check("V1r (registered after the decision of 2026-12-20) verification against OpenCV's E under slamkit's metric, "
+R.check("V1r (registered after the decision of 2026-12-20) verification against OpenCV's E under slamfoundry's metric, "
         "judged on false candidates", v1r[2] >= 0.05,
-        f"{len(hold)} held-out candidates beyond D_F: slamkit-only accepts {v1r[0]}, OpenCV-only {v1r[1]}, McNemar p "
+        f"{len(hold)} held-out candidates beyond D_F: slamfoundry-only accepts {v1r[0]}, OpenCV-only {v1r[1]}, McNemar p "
         f"{v1r[2]:.2g}; controls: another seed {v1r_seed[0]}/{v1r_seed[1]} p {v1r_seed[2]:.2g}, OpenCV's Sampson "
         f"count {v1r_samp[0]}/{v1r_samp[1]} p {v1r_samp[2]:.2g}; precision {prec_(0):.3f} against {prec_(3):.3f}")
 # the strict verifier on every held-out candidate, and on the pairs OpenCV alone accepts beyond D_F (values only)
@@ -582,7 +582,7 @@ R["vs_strict_cv29"], R["vs_cv29_n"] = sum(GVS[k] >= 12 for k in cv29), len(cv29)
 log(f"strict verifier on held-out candidates: beyond D_F {R.values['vs_strict_far']} (raw {R.values['vs_raw_far']}) of "
     f"{len(far_)}, within {RAD:.0f} m {R.values['vs_strict_near']} (raw {R.values['vs_raw_near']}) of {len(near_)}")
 # V1rb (post hoc, added 2026-12-20 after V1r failed; ledger.md): V1r rescored OpenCV's E without transposing it into
-# slamkit's convention, so its rescored counts were near zero on every pair. The same test with E transposed, after a
+# slamfoundry's convention, so its rescored counts were near zero on every pair. The same test with E transposed, after a
 # self-test of the rescorer on a synthetic pair with a known 15 deg rotation (all 200 matches must score as inliers).
 rng_s = np.random.default_rng(0)
 Xs_ = rng_s.uniform([-10, -3, 8], [10, 3, 40], (200, 3))
@@ -599,9 +599,9 @@ R["v1rb_self_t"], R["v1rb_self_n"] = self_t, self_n
 R["v1rb_b"], R["v1rb_c"], R["v1rb_p"] = v1rb[0], v1rb[1], f"{v1rb[2]:.2g}"
 R["v1rb_prec_cv"] = f"{prec_(4):.3f}"
 R["v1rb_agree"] = f"{100 * np.mean([(v[0] >= 12) == (v[4] >= 12) for v in hold_all]):.1f}"
-R.check("V1rb (post hoc) V1r with OpenCV's E transposed into slamkit's convention", self_t == 200 and v1rb[2] >= 0.05,
+R.check("V1rb (post hoc) V1r with OpenCV's E transposed into slamfoundry's convention", self_t == 200 and v1rb[2] >= 0.05,
         f"rescorer self-test {self_t} of 200 (untransposed {self_n}); {len(hold)} held-out candidates beyond D_F: "
-        f"slamkit-only {v1rb[0]}, OpenCV-only {v1rb[1]}, McNemar p {v1rb[2]:.2g}; precision {prec_(0):.3f} against "
+        f"slamfoundry-only {v1rb[0]}, OpenCV-only {v1rb[1]}, McNemar p {v1rb[2]:.2g}; precision {prec_(0):.3f} against "
         f"{prec_(4):.3f}; all held-out candidates decided alike {R.values['v1rb_agree']} %")
 log(f"P1r {n_false}/{n_acc} false at alpha_cal {ALPHA_CAL:.2f}; P2r recall {r1_:.3f} vs {r0_:.3f}; V1r p {v1r[2]:.2g}")
 

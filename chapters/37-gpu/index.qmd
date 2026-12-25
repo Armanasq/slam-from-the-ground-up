@@ -43,7 +43,7 @@ With $p = 0.33$ and $s = 10$ it is $1 / (0.67 + 0.033) = 1.42$, before a single 
 The first GPU version of this matcher moved the search alone. It was correct, it was faster than the compiled search, and the
 match as a whole became only 1.1 to 1.2 times faster (`docs/native-kernels.md`).
 
-The version that `slamkit` has now moves the whole match: the points go over once, and the card builds the lookup table, turns
+The version that `slamfoundry` has now moves the whole match: the points go over once, and the card builds the lookup table, turns
 the scan to every angle, searches, and sends one pose back. That takes {{< var ch37.job_gpu_ms >}} ms, a factor of
 {{< var ch37.job_gain >}}. The arithmetic on the card is no cleverer than before. What changed is $p$.
 
@@ -134,9 +134,9 @@ which do not exist. They must notice it themselves and return. Nobody else will,
 when they do not.
 
 Now a job from a SLAM front end. Image 1 has $n$ ORB descriptors of 256 bits, image 2 has $m$, and for each of the $n$ we want
-the two nearest of the $m$ by Hamming distance, for the ratio test. This is the kernel in `slamkit`:
+the two nearest of the $m$ by Hamming distance, for the ratio test. This is the kernel in `slamfoundry`:
 
-```{.cpp filename="slamkit/_native/features_cuda.cu"}
+```{.cpp filename="slamfoundry/_native/features_cuda.cu"}
 __global__ void nearest(const uint64_t *a, const uint64_t *b, int n, int m,
                         int64_t *out) {
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -337,13 +337,13 @@ plants this bug and checks that exactly the two expected threads are named, and 
 your tests under it once for every kernel you write. The tests alone will not do: take the same guard out of the descriptor kernel of @sec-gpu-write, and both of its tests
 still pass.
 
-## Using it from slamkit {#sec-gpu-use}
+## Using it from slamfoundry {#sec-gpu-use}
 
 `python setup.py build_ext --inplace` builds the CUDA kernels when it finds `nvcc`, and skips them when it does not. They run only if you ask:
 
 ```python
 import cv2
-from slamkit import datasets, features, vo
+from slamfoundry import datasets, features, vo
 
 def orb(k):
     path = datasets.kitti_dir("00") / "image_0" / f"{k:06d}.png"
@@ -356,21 +356,21 @@ print(idx.shape, dist[:3].tolist(), int(keep.sum()))
 ```
 
 ```text
-$ SLAMKIT_CUDA=1 python call.py
+$ SLAMFOUNDRY_CUDA=1 python call.py
 (2000, 2) [[17, 46], [35, 55], [26, 29]] 923
-$ SLAMKIT_CUDA=0 python call.py
+$ SLAMFOUNDRY_CUDA=0 python call.py
 (2000, 2) [[17, 46], [35, 55], [26, 29]] 923
 ```
 
 It is off by default because every process that uses the card pays for its start in time and memory. Results are the same either way, so a
 published number does not depend on who has a card. Errors do not fall back quietly: with CUDA asked for and no card present,
 the call raises with CUDA's own message, and with a kernel that was never built it raises and says so. The second is easy to meet: the `nvcc` that a Linux
-distribution installs can be older than your card, and then it builds nothing. `python -m slamkit` prints which compiler was found, which kernels were built, and whether
+distribution installs can be older than your card, and then it builds nothing. `python -m slamfoundry` prints which compiler was found, which kernels were built, and whether
 your BLAS knows the processor.
 
 ## Lab {#sec-gpu-lab}
 
-`validate.py` builds the files of @sec-gpu-write, runs them and `slamkit`'s kernels on KITTI 00 and BAL 21-11315, and takes well under a
+`validate.py` builds the files of @sec-gpu-write, runs them and `slamfoundry`'s kernels on KITTI 00 and BAL 21-11315, and takes well under a
 minute. Checks: {{< var ch37.status >}}. The thresholds were written before the first run. No time is checked against a limit;
 G2 checks a ratio that can be worked out by hand.
 
@@ -394,7 +394,7 @@ look at how you settle ties.
 ## Write it yourself {#sec-gpu-write}
 
 Now both sides from an empty file: `scratch.cu`, which `nvcc` compiles, and `scratch.py`, which calls it with `ctypes` from the
-standard library. No binding generator and no `slamkit`. The point of the Python side is that you can test a kernel in three
+standard library. No binding generator and no `slamfoundry`. The point of the Python side is that you can test a kernel in three
 lines, against code that somebody else wrote.
 
 ### Step 1: a kernel that says who it is
@@ -837,7 +837,7 @@ injection library, you have an incomplete installation: the one from the Linux d
 ## Where this stops {#sec-gpu-stops}
 
 The assumption that breaks first is that the work divides into equal, independent pieces. Descriptors do. The Cholesky
-factorisation inside bundle adjustment does not, since each column waits for the ones before it, and `slamkit` leaves it on the processor. With 21 cameras that is a small matrix. Its cost grows with the cube of
+factorisation inside bundle adjustment does not, since each column waits for the ones before it, and `slamfoundry` leaves it on the processor. With 21 cameras that is a small matrix. Its cost grows with the cube of
 the number of cameras, so with many cameras and few points it becomes the $1 - p$ of @eq-gpu-amdahl, and most of the gain is gone. The second is that the card is free. On a robot it is shared with a detector or a planner, and
 the best time of thirty says nothing about the worst one, which is what a deadline cares about (@sec-rt-budget).
 

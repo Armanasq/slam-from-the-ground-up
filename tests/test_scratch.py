@@ -1,4 +1,4 @@
-"""Every chapter's "Write it yourself" section shows its whole scratch.py, and that file runs alone, without slamkit."""
+"""Every chapter's "Write it yourself" section shows its whole scratch.py, and that file runs alone, without slamfoundry."""
 import subprocess
 import sys
 from pathlib import Path

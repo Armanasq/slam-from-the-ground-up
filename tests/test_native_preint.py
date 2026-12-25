@@ -1,13 +1,13 @@
-"""The compiled loop of slamkit.preint.preintegrate (slamkit/_native/preint.cpp) against the NumPy code, on random input
+"""The compiled loop of slamfoundry.preint.preintegrate (slamfoundry/_native/preint.cpp) against the NumPy code, on random input
 and on the edges. Skipped where it was not built. tests/test_preint.py holds whichever of the two is on to hand-derived
 covariances and Forster's batch sums; the closed form below is for the smallest interval."""
 import numpy as np
 import pytest
 
-from slamkit import _native, preint, vio
+from slamfoundry import _native, preint, vio
 
 K = _native.load("preint")
-pytestmark = pytest.mark.skipif(K is None, reason="slamkit._native.preint is not built or is switched off")
+pytestmark = pytest.mark.skipif(K is None, reason="slamfoundry._native.preint is not built or is switched off")
 DT, NOISE, WALK = 0.005, (1.7e-4, 2.0e-3), (1.9e-5, 3.0e-3)
 
 

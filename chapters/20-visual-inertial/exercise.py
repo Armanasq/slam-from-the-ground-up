@@ -1,7 +1,7 @@
 """Chapter 20, the reader's lab. Fill in the two functions, then run:
 
     python chapters/20-visual-inertial/exercise.py              # your functions
-    python chapters/20-visual-inertial/exercise.py --reference  # slamkit's, to check the harness (must print "all agree")
+    python chapters/20-visual-inertial/exercise.py --reference  # slamfoundry's, to check the harness (must print "all agree")
 
 It reads data/exercise.json, written by validate.py: the first 2 s of V2_01 as the stereo-only window saw them (21
 keyframes, body rotations, camera positions, the IMU preintegrated between them) and one feature track of the
@@ -16,7 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import vio
+from slamfoundry import vio
 
 HERE = Path(__file__).resolve().parent
 

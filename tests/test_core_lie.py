@@ -1,4 +1,4 @@
-"""slamkit.core.lie against an independent reference (tests/lie_reference.py: definitions in mpmath at 50 digits),
+"""slamfoundry.core.lie against an independent reference (tests/lie_reference.py: definitions in mpmath at 50 digits),
 on fresh seeds and at every branch point, plus the convention it states and the batching promise.
 
 Bound 1e-13 relative was set before the first run; the
@@ -7,7 +7,7 @@ correct implementation reaches and seven below what a lost branch gives (the mus
 import numpy as np
 import pytest
 import lie_reference as R
-from slamkit.core import lie as L
+from slamfoundry.core import lie as L
 
 GROUPS = {"SO(3)": L.SO3, "SE(3)": L.SE3, "Sim(3)": L.Sim3, "SE(2)": L.SE2, "SE_2(3)": L.SE23}
 FUNCS = ("exp", "log", "Ad", "jl", "jr", "jl_inv", "jr_inv")
@@ -43,7 +43,7 @@ BRANCHES = [1e-12, 1e-8 * (1 - 1e-9), 1e-8 * (1 + 1e-9), 1e-4, L.SERIES_BELOW * 
 
 @pytest.mark.parametrize("G", list(GROUPS))
 def test_branch_points(G):
-    """Both sides of every threshold in the code and in slamkit 1's copies (1e-8, 1e-4, 0.2), of log's 90-degree
+    """Both sides of every threshold in the code and in slamfoundry 1's copies (1e-8, 1e-4, 0.2), of log's 90-degree
     switch, and up to pi - 1e-9."""
     worst = _worst(G, [_at(G, th) for th in BRANCHES])
     assert max(worst.values()) <= 1e-13, worst

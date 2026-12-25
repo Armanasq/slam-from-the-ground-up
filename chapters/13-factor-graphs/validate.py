@@ -14,8 +14,8 @@ Answerability, before building (A0).
 - GTSAM is a second implementation of the same cost. Its BetweenFactor linearises without the Jacobian of Log unless
   built with GTSAM_SLOW_BUT_CORRECT_BETWEENFACTOR (gtsam/slam/BetweenFactor.h at tag 4.2, read for this chapter;
   chapter 05 measured the effect). So GTSAM's Gauss-Newton converges to the point where its approximate gradient is
-  zero, and the independent answer for slamkit with exact=False is GTSAM's Gauss-Newton fixed point, to the solvers'
-  convergence (1e-6 in position units, 1e-8 rad), not slamkit's exact optimum.
+  zero, and the independent answer for slamfoundry with exact=False is GTSAM's Gauss-Newton fixed point, to the solvers'
+  convergence (1e-6 in position units, 1e-8 rad), not slamfoundry's exact optimum.
 - Timing is reported, not checked, except for the growth exponents of I2, whose bands come from the complexity argument
   of Kaess et al. 2012 (pdf p. 11): a batch solve on a graph whose fill grows linearly costs O(n) per step, an
   incremental step without a loop closure O(1). Over steps 50 to 4541 a slope of 1 against 0 is 1.7 decades apart in
@@ -28,19 +28,19 @@ Data. KITTI 00 graph A: opt.kitti_pose_graph(T, stride 10, seed 0), as chapter 0
 KITTI 00 graph B: stride 1, odometry noise 0.02 m and 0.001 rad per frame, loop closures 0.1 m and 0.005 rad between
 frames at least 500 apart and within 5 m, at most one per 20 frames, seed 0. g2o: intel, manhattan (M3500),
 sphere2500, parking-garage from the SE-Sync repository, sha256 checked against $SLAM_EXTRA/g2o/SOURCE.yaml. Starts:
-the file's vertices, or the composed odometry for manhattan, which has none. Gauge: pose 0 held (slamkit), or a prior
+the file's vertices, or the composed odometry for manhattan, which has none. Gauge: pose 0 held (slamfoundry), or a prior
 of sigma 1e-3 on all six (three) axes of pose 0 (GTSAM); both fix only the gauge, so the optimum is the same.
 
 Checks.
-  R1 slamkit.graph.read_g2o against gtsam.readG2o on every benchmark: the same poses and factors, measurements equal
+  R1 slamfoundry.graph.read_g2o against gtsam.readG2o on every benchmark: the same poses and factors, measurements equal
      within 1e-12, information within 1e-9 relative (GTSAM's R^T R, tangent order swapped for Pose3), vertices within
      1e-12
-  B1 slamkit LM with the exact Jacobian from the start: the largest gradient entry falls to 1e-6 of its start value or
+  B1 slamfoundry LM with the exact Jacobian from the start: the largest gradient entry falls to 1e-6 of its start value or
      below, on every benchmark
-  B2 SE-Sync's objective (its eq. 12, with its reader's kappa and tau), minimised locally from slamkit's solution,
+  B2 SE-Sync's objective (its eq. 12, with its reader's kappa and tau), minimised locally from slamfoundry's solution,
      equals the published optimum within half a unit of the last printed digit: sphere |F - 1687| <= 0.5, garage
      |F - 1.263| <= 0.0005
-  B3 slamkit Gauss-Newton with exact=False, started at slamkit's solution, reaches GTSAM 4.2's GaussNewtonOptimizer
+  B3 slamfoundry Gauss-Newton with exact=False, started at slamfoundry's solution, reaches GTSAM 4.2's GaussNewtonOptimizer
      answer from the same start: positions within 1e-6, rotations within 1e-8 rad, on every benchmark and on KITTI A
   K1 KITTI A, nothing fixed: the Jacobian has exactly 6 singular values at or below 1e-8 sigma_max, the 7th smallest is
      at least 1e3 times the 6th smallest, and the numerical null space is the span of Ad(T_k^-1) (rigid motion applied
@@ -77,7 +77,7 @@ Post hoc, added on 2026-12-17 after the first smoke run failed R1 and B3; R1 and
   B3b (post hoc) two tests found the causes of B3: GTSAM's GaussNewtonOptimizer stops after one iteration when the
      error rises, and it does rise from the exact optimum; and GTSAM 4.2's Pose2 residual is (x, y, theta) of
      Z^-1 T_i^-1 T_j, not Log (Pose2.cpp ChartAtOrigin::Local, lines 111 to 121), while Pose3's is Log. B3b: GTSAM run
-     one iteration per optimizer call for 30 iterations, against slamkit exact=False Gauss-Newton (30 iterations) with
+     one iteration per optimizer call for 30 iterations, against slamfoundry exact=False Gauss-Newton (30 iterations) with
      GTSAM's residual on SE(2) and Log on SE(3); positions within 1e-6, rotations within 1e-8 rad, every benchmark and
      KITTI A, the thresholds of B3
   I2b (post hoc, added after the first full run failed I2 at 0.60) a test found that the batch LM solve, warm-started
@@ -116,8 +116,8 @@ import gtsam_unstable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, graph, lie, opt
-from slamkit.pose import inv_T
+from slamfoundry import datasets, graph, lie, opt
+from slamfoundry.pose import inv_T
 
 R = Results(__file__)
 EPS = np.finfo(float).eps
@@ -302,10 +302,10 @@ for name in BENCH:
         bench[name].update(F0=F0, Fs=Fs)
         R[f"b2_{key}_F0"], R[f"b2_{key}_F"], R[f"b2_{key}_fstar"] = f"{F0:.6g}", f"{Fs:.6g}", f"{FSTAR[name][0]:g}"
         R[f"b2_{key}_move"] = f"{pose_diff(G, X, Xs)[0]:.2g}"
-        print(f"B2 {name}: SE-Sync objective at slamkit's answer {F0:.7g}, after local refinement {Fs:.7g}, "
+        print(f"B2 {name}: SE-Sync objective at slamfoundry's answer {F0:.7g}, after local refinement {Fs:.7g}, "
               f"published {FSTAR[name][0]}")
 
-    # B3: GTSAM's Gauss-Newton fixed point, and slamkit with GTSAM's Jacobian
+    # B3: GTSAM's Gauss-Newton fixed point, and slamfoundry with GTSAM's Jacobian
     gr = gtsam_graph(G, fac, X[0])
     Xg = from_values(G, gtsam_gn(gr, gvalues(G, X)), n)
     Xa, ha = opt.solve(graph.PoseGraph(G, n, fac, fixed=[0], exact=False), X, method="gn", g_tol=0, dx_tol=1e-13,
@@ -314,14 +314,14 @@ for name in BENCH:
     bench[name].update(Xg=Xg, b3=(dp, dr))
     dpb, drb, Xg2 = b3b(G, n, fac, X)
     bench[name].update(b3b=(dpb, drb))
-    # B4 (measurement): how far GTSAM's answer (B3b, iterated to its fixed point) is from slamkit's exact optimum,
-    # and how much higher slamkit's cost is there
+    # B4 (measurement): how far GTSAM's answer (B3b, iterated to its fixed point) is from slamfoundry's exact optimum,
+    # and how much higher slamfoundry's cost is there
     c_ex, c_g = h["cost"][-1], opt._cost(pg.residual(Xg2), opt.L2)
     R[f"b3_{key}_dp"], R[f"b3_{key}_dr"] = f"{dp:.0e}", f"{dr:.0e}"
     R[f"b3b_{key}_dp"], R[f"b3b_{key}_dr"] = f"{dpb:.0e}", f"{drb:.0e}"
     R[f"b4_{key}_dp"], R[f"b4_{key}_dcost"] = f"{pose_diff(G, X, Xg2)[0]:.1e}", f"{c_g - c_ex:.1e}"
     R[f"b4_{key}_dr"] = f"{pose_diff(G, X, Xg2)[1]:.0e}"
-    print(f"B3 {name}: slamkit exact=False GN vs GTSAM GN: {dp:.1e}, {dr:.1e} rad ({len(ha['cost']) - 1} it); "
+    print(f"B3 {name}: slamfoundry exact=False GN vs GTSAM GN: {dp:.1e}, {dr:.1e} rad ({len(ha['cost']) - 1} it); "
           f"B3b {dpb:.1e}, {drb:.1e} rad; exact optimum vs GTSAM: {pose_diff(G, X, Xg2)[0]:.1e}, "
           f"cost higher by {c_g - c_ex:.2e}", flush=True)
 
@@ -329,7 +329,7 @@ R.check("R1 g2o reader equals gtsam.readG2o", not r1_bad, f"all four agree" if n
 R.check("R1b (post hoc) GTSAM's vertices for a file without them are the composed odometry",
         r1b[0] <= 1e-9 and r1b[1] <= 1e-9, f"manhattan {r1b[0]:.1e}, {r1b[1]:.1e} rad from graph.odometry_chain")
 R["r1b_dp"], R["r1b_dr"] = sci(r1b[0]), sci(r1b[1])
-R.check("B1 slamkit LM converges on every benchmark",
+R.check("B1 slamfoundry LM converges on every benchmark",
         all(b["g1"] <= 1e-6 * b["g0"] for b in bench.values()),
         "; ".join(f"{k} {b['g1'] / b['g0']:.0e}" for k, b in bench.items()))
 R.check("B2 SE-Sync's certified optimum", all(abs(bench[k]["Fs"] - FSTAR[k][0]) <= FSTAR[k][1] for k in FSTAR),
@@ -365,7 +365,7 @@ R["b3b_kitti_dp"], R["b3b_kitti_dr"] = f"{dpAb:.0e}", f"{drAb:.0e}"
 R["b4_kitti_dp"] = f"{pose_diff(lie.SE3, XA, XgA2)[0]:.1e}"
 print(f"KITTI A: {NA} keyframes, {len(GA['loops'])} loops, LM {len(hA['cost']) - 1} it; B3 {dpA:.1e} m, {drA:.1e} rad")
 b3 = [(k, *b["b3"]) for k, b in bench.items()] + [("kitti A", dpA, drA)]
-R.check("B3 slamkit with GTSAM's Jacobian reaches GTSAM's Gauss-Newton answer",
+R.check("B3 slamfoundry with GTSAM's Jacobian reaches GTSAM's Gauss-Newton answer",
         all(dp <= 1e-6 and dr <= 1e-8 for _, dp, dr in b3),
         "; ".join(f"{k} {dp:.0e} / {dr:.0e} rad" for k, dp, dr in b3))
 b3x = [(k, *b["b3b"]) for k, b in bench.items()] + [("kitti A", dpAb, drAb)]
@@ -787,7 +787,7 @@ for ax, name in zip(axs, BENCH):
     i0, i1 = (0, 1) if name != "sphere2500" else (0, 2)
     d = 2 if b["g"]["G"].dim == 3 else 3
     ax.plot(b["X0"][:, i0, d], b["X0"][:, i1, d], color="#aaaaaa", lw=0.5, label="start")
-    ax.plot(b["X"][:, i0, d], b["X"][:, i1, d], color=REF, lw=0.6, label="slamkit LM")
+    ax.plot(b["X"][:, i0, d], b["X"][:, i1, d], color=REF, lw=0.6, label="slamfoundry LM")
     ax.set_title(f"{name}: {b['g']['n']} poses, {len(b['g']['factors'])} factors", fontsize=8)
     ax.set_aspect("equal", "datalim")
     ax.tick_params(labelsize=7)

@@ -37,7 +37,7 @@ chapter 02's scores, ATE after alignment (@eq-umeyama) and RPE (@eq-rpe). If @eq
 with the point of @sec-vo-pnp-by-hand below before reading the tracker: every pose in this chapter comes out of that
 Jacobian.
 
-To write this from nothing, without `slamkit`, go on to [session 4](../../workshop/4-tracking.qmd) of the workshop after the chapter: the tracker.
+To write this from nothing, without `slamfoundry`, go on to [session 4](../../workshop/4-tracking.qmd) of the workshop after the chapter: the tracker.
 
 ## From two views to a trajectory
 
@@ -52,7 +52,7 @@ map update runs at keyframe rate instead of at every frame [@carlone2026handbook
 tracked every frame against a map and built that map from keyframes by batch optimisation in a second thread
 [@klein2007ptam, pdf p. 1 and 2].
 
-This chapter builds that system in `slamkit/frontend/vo.py`, about 400 lines of Python, for a stereo camera and for a single
+This chapter builds that system in `slamfoundry/frontend/vo.py`, about 400 lines of Python, for a stereo camera and for a single
 camera. It has no bundle adjustment and no loop closure; later chapters add them. It is milestone M1 of the course,
 defined before the first full run in `validate.py`:
 
@@ -214,10 +214,10 @@ reproduces the hand numbers. `vo.PnP(X, u, K, 1.0)` built on this one point retu
 
 ### The refinement, and lost frames
 
-```{.python filename="slamkit/frontend/vo.py"}
+```{.python filename="slamfoundry/frontend/vo.py"}
 def refine_pose(T_cw, X, u, K, sigma=1.0, k=2.0, iters=10):
     """eq-vo-robust: Gauss-Newton on the reprojection error, each point's residual divided by its pixel sigma
-    (1.2^level for ORB), with a Huber kernel at k sigma (IRLS, slamkit.opt.solve), from the RANSAC pose.
+    (1.2^level for ORB), with a Huber kernel at k sigma (IRLS, slamfoundry.opt.solve), from the RANSAC pose.
     Returns T_CW and the per-point whitened reprojection error at the result."""
     T, _ = solve(PnP(X, u, K, sigma), T_cw, method="gn", kernel=huber(k), max_iter=iters, dx_tol=1e-10)
     return T, np.linalg.norm(PnP(X, u, K, sigma).residual(T), axis=1)
@@ -228,7 +228,7 @@ A call site with real arguments, the steps of one tracked frame without the map:
 
 ```python
 import cv2, numpy as np
-from slamkit import camera as cam, datasets, vo
+from slamfoundry import camera as cam, datasets, vo
 
 read = lambda i, c=0: cv2.imread(str(datasets.kitti_dir() / f"image_{c}" / f"{i:06d}.png"), cv2.IMREAD_GRAYSCALE)
 cal = datasets.kitti_calib("00")
@@ -304,7 +304,7 @@ map, and relocalises when tracking fails [@murartal2015orbslam, p. 8]; the cours
 the moment it most needs new points. And $\tau$ was set to 0.7 on the development frames, where 0.5, 0.7 and 0.9 gave
 nearly the same error; the local map mattered more.
 
-```{.python filename="slamkit/frontend/vo.py"}
+```{.python filename="slamfoundry/frontend/vo.py"}
     if b_over_z < 0.02:
         return False
     if n_inl < 50:
@@ -1130,7 +1130,7 @@ it on KITTI 00 frames 1000 to 1299 (about 30 s), then scores the trajectory:
 
 ```
 python chapters/10-visual-odometry/exercise.py              # yours
-python chapters/10-visual-odometry/exercise.py --reference  # slamkit's, prints "all agree"
+python chapters/10-visual-odometry/exercise.py --reference  # slamfoundry's, prints "all agree"
 ```
 
 The book's numbers are {{< var ch10.ex_kf >}} keyframes, {{< var ch10.ex_lost >}} lost frames,

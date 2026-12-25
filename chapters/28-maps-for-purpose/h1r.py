@@ -7,7 +7,7 @@ it belongs and moved 0.2 m to its left. Called by validate.py, which owns the ch
 import numpy as np
 
 import h1_cause as hc
-from slamkit import datasets, maps
+from slamfoundry import datasets, maps
 
 NEW = [0, 1180, 3420]                                     # first frames of the three stretches, 1120 frames each
 OLD = [hc.A0]                                             # the lab's own stretch, for the smoke run

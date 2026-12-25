@@ -16,7 +16,7 @@ for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 import cv2
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from slamkit import camera as cam, datasets, eval as ev, place, system
+from slamfoundry import camera as cam, datasets, eval as ev, place, system
 HERE, SMOKE = Path(__file__).parent, "--smoke" in sys.argv
 FACTORS = [0.0, 1.0] if SMOKE else [0.0] + [round(float(x), 2) for x in np.arange(0.70, 1.31, 0.04)]
 

@@ -1,9 +1,9 @@
 """Chapter 02 checks. Known answers: the worked example in Umeyama (1991, section III), brute-force search,
-and evo, a scorer written independently of slamkit."""
+and evo, a scorer written independently of slamfoundry."""
 import copy
 import numpy as np
 from scipy.spatial.transform import Rotation
-from slamkit import eval as ev, pose
+from slamfoundry import eval as ev, pose
 
 rng = np.random.default_rng(4)
 

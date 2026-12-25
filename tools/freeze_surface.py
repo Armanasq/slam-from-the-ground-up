@@ -1,23 +1,23 @@
-"""Freeze the slamkit surface that chapters use, from a reference tree, for tests/test_surface.py (the migration guard).
+"""Freeze the slamfoundry surface that chapters use, from a reference tree, for tests/test_surface.py (the migration guard).
 
-    python tools/freeze_surface.py <reference_course_root>      # e.g. a `git archive HEAD` copy
+    python tools/freeze_surface.py <reference_course_root>      # e.g. a `git archive HEAD` copy, of a commit that has slamfoundry/
 
 Writes tests/surface.json and tests/surface_golden.npz in the current course tree:
-- surface.json: every module.name that tools/slamkit_surface.py finds in the reference chapters, with its kind
+- surface.json: every module.name that tools/slamfoundry_surface.py finds in the reference chapters, with its kind
   (function, class, or the type of a constant), its call signature, and a digest of a constant's value;
-- surface_golden.npz: the outputs of every Lie-group function that slamkit 2 turns into an alias of slamkit.core.lie,
+- surface_golden.npz: the outputs of every Lie-group function that slamfoundry 2 turns into an alias of slamfoundry.core.lie,
   on fixed inputs that include the small-angle and near-pi branches, computed by the reference code.
-The test then imports the current slamkit and checks the same facts and the same outputs."""
+The test then imports the current slamfoundry and checks the same facts and the same outputs."""
 import hashlib, importlib, inspect, json, pathlib, re, subprocess, sys
 import numpy as np
 import scipy.linalg
 
 here = pathlib.Path(__file__).resolve().parents[1]
-FALSE_POSITIVES = {"py", "json", "seg", "traj", "ev"}          # design appendix: regex hits that are not slamkit names
+FALSE_POSITIVES = {"py", "json", "seg", "traj", "ev"}          # design appendix: regex hits that are not slamfoundry names
 
 
 def surface(root):
-    out = subprocess.run([sys.executable, str(here / "tools/slamkit_surface.py"), str(root / "chapters")],
+    out = subprocess.run([sys.executable, str(here / "tools/slamfoundry_surface.py"), str(root / "chapters")],
                          capture_output=True, text=True, check=True).stdout
     names = {}
     for line in out.splitlines():
@@ -165,13 +165,13 @@ if __name__ == "__main__":
     facts, absent = {}, []
     for full in sorted(names):
         mod, name = full.split(".")
-        m = importlib.import_module("slamkit." + mod)
+        m = importlib.import_module("slamfoundry." + mod)
         assert pathlib.Path(m.__file__).resolve().is_relative_to(ref), m.__file__   # the reference tree, not ours
         if not hasattr(m, name):
             absent.append(full)
             continue
         facts[full] = describe(getattr(m, name)) | {"chapters": names[full]}
-    sk = {m: importlib.import_module("slamkit." + m) for m in ("lie", "graph", "vio", "calib", "spline", "imu", "pose")}
+    sk = {m: importlib.import_module("slamfoundry." + m) for m in ("lie", "graph", "vio", "calib", "spline", "imu", "pose")}
     g = golden(sk)
     (here / "tests/surface.json").write_text(json.dumps({"reference": str(ref), "names": facts, "absent": absent, "arithmetic": arithmetic()},
                                                          indent=1, sort_keys=True))

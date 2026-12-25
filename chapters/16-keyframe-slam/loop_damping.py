@@ -15,9 +15,9 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import eigsh
 from _common import C, REF, diagnostic, plt
-from slamkit import datasets, lie, opt, system
-from slamkit.graph import PoseGraph
-from slamkit.pose import inv_T
+from slamfoundry import datasets, lie, opt, system
+from slamfoundry.graph import PoseGraph
+from slamfoundry.pose import inv_T
 
 BIAS = (0.002, 0.004, 0.01)                              # yaw error per keyframe, deg
 OLD, NEW = 1e-3, 1e-12

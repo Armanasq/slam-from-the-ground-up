@@ -6,7 +6,7 @@ scale for both basins, and compare the cost at the two minima. Result 2026-12-20
 about 211.3 and 213.5-213.7 ms; the lower cost is at 211.3 ms (Huber 904.8 against 906.9), and validate.py's start
 (the coarse grid, 210 ms) lies in that basin. So the solver reaches the global minimum: not a solver defect."""
 import numpy as np, os
-from slamkit import calib, datasets, features as ft
+from slamfoundry import calib, datasets, features as ft
 print("load", os.getloadavg(), flush=True)
 SEQ = "V2_01_easy"
 ti, gy, ac = datasets.euroc_imu(SEQ)

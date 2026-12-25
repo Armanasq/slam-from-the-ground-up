@@ -1,4 +1,4 @@
-"""The Jacobians of bundle adjustment (slamkit.ba.bal_blocks) and Hamming distances in C, C++, Rust and Go, called through
+"""The Jacobians of bundle adjustment (slamfoundry.ba.bal_blocks) and Hamming distances in C, C++, Rust and Go, called through
 ctypes on the same real arrays.
 
 Run on an idle core: taskset -c 6 python tools/language_trial/compare.py [repeats]
@@ -16,7 +16,7 @@ import cv2
 import gtsam
 import numpy as np
 
-from slamkit import _native, ba, datasets, features
+from slamfoundry import _native, ba, datasets, features
 
 HERE = Path(__file__).resolve().parent
 BUILD = {

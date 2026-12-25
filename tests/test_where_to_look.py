@@ -4,17 +4,17 @@ import re
 from pathlib import Path
 
 import numpy as np
-from slamkit import graph, opt
-from slamkit.factors import Noise
+from slamfoundry import graph, opt
+from slamfoundry.factors import Noise
 
 PAGE = (Path(__file__).resolve().parents[1] / "docs/where-to-look.md").read_text()
 
 
 def test_every_name_exists():
-    names = set(re.findall(r"`(?:slamkit\.)?([a-z_]+(?:\.[a-z_]+)*?)\.([A-Za-z_]\w*)\b", PAGE)) - {("cv2", "remap"), ("graph", "col"), ("core", "lie")}
+    names = set(re.findall(r"`(?:slamfoundry\.)?([a-z_]+(?:\.[a-z_]+)*?)\.([A-Za-z_]\w*)\b", PAGE)) - {("cv2", "remap"), ("graph", "col"), ("core", "lie")}
     names = {(m, n) for m, n in names if m not in "ab"}            # a and b stand for the reader's two trajectories
     assert len(names) > 40
-    missing = [f"{m}.{n}" for m, n in names if not hasattr(importlib.import_module(f"slamkit.{m}"), n)]
+    missing = [f"{m}.{n}" for m, n in names if not hasattr(importlib.import_module(f"slamfoundry.{m}"), n)]
     assert not missing
 
 

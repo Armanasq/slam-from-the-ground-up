@@ -26,8 +26,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import diagnostic
-from slamkit import datasets, lio, pose
-from slamkit import eval as ev
+from slamfoundry import datasets, lio, pose
+from slamfoundry import eval as ev
 
 SMOKE = "--smoke" in sys.argv
 EVERY = 5                                               # every fifth capped frame is continued to 200 iterations

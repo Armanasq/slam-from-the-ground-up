@@ -91,7 +91,7 @@ everything but the time. Grey: 69 to 75 %, where A1r2's misses fell.](figures/a1
 For an examiner: the estimate, the task and the answer file are unchanged, and the answer is still a time on the
 estimate's clock. What changed is how its error is measured. It is now the length of the ground-truth path between the
 reader's time and the true one, $|s(t) - s(t^*)|$, where $s(t)$ is the distance the drone has flown by time $t$
-(`slamkit.exam.distance_flown`: the polyline through the 200 Hz ground-truth positions, interpolated in time). The
+(`slamfoundry.exam.distance_flown`: the polyline through the 200 Hz ground-truth positions, interpolated in time). The
 previous section gives the reason. A change of scale multiplies distance flown, so the data can place it only to
 within the path the drone covers while the change stays invisible. Scored in seconds, a reader pays for the pause
 between 69 and 75 %; scored in metres, a second there costs {{< var ch36.a1r3_speed_hard >}} m of path, against
@@ -124,7 +124,7 @@ Task 2's second minimiser had to be found the hard way; the next section says ho
 
 The residual computed by hand in @sec-exam-hand is checked against GTSAM's `BetweenFactorPose2` on random poses to $10^{-12}$:
 
-```{.python filename="slamkit/evaluation/exam.py"}
+```{.python filename="slamfoundry/evaluation/exam.py"}
 def spec_residual(x, e):
     """The specification's residual of every edge, e_ij = (dx, dy, wrap(dtheta)) of Z_ij^-1 X_i^-1 X_j, where X is a
     pose (x, y, theta). It is the error g2o's EDGE_SE2 and GTSAM's BetweenFactorPose2 compute."""
@@ -173,7 +173,7 @@ On a flight it was never tuned on, with a bound of four times ORB-SLAM3, will it
 | Task | Pilot | Result |
 |:--|:--|:--|
 | 1 | a script written before the draw, kept with the key | pass: epoch off by {{< var ch36.p1_epoch_err_ms >}} ms, time by {{< var ch36.p1_time_err_s >}} s, size by {{< var ch36.p1_size_err_pct >}} % |
-| 2 | `slamkit.opt.solve` (chapter 05's LM) on a problem object with a hand-derived Jacobian | pass: poses within {{< var ch36.p2_pos_m >}} m |
+| 2 | `slamfoundry.opt.solve` (chapter 05's LM) on a problem object with a hand-derived Jacobian | pass: poses within {{< var ch36.p2_pos_m >}} m |
 | 3 | chapter 20's stereo-inertial window, whole flight | pass: {{< var ch36.p3_ate_mm >}} mm against {{< var ch36.t3_bound_mm >}} mm ({{< var ch36.p3_ratio >}} of the bound), {{< var ch36.p3_cover_pct >}} % covered |
 | 4 | a script written before the draw, kept with the key | pass: {{< var ch36.p4_n >}} of 4 on the draw of 23 December 2026 |
 | 5 | read in full, answered, graded against the key by the same person | {{< var ch36.p5_n >}} of 4 |

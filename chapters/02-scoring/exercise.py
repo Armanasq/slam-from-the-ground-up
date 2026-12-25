@@ -14,8 +14,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, pose
-from slamkit import eval as ev
+from slamfoundry import datasets, pose
+from slamfoundry import eval as ev
 
 
 def umeyama(X, Y, with_scale=True):
@@ -38,7 +38,7 @@ if "--reference" in sys.argv:
 
 
 def align_se3(T_ref, T_est):
-    """T_est moved onto T_ref by your umeyama without scale, positions only, as slamkit.eval.align does."""
+    """T_est moved onto T_ref by your umeyama without scale, positions only, as slamfoundry.eval.align does."""
     c, R, t = umeyama(T_est[:, :3, 3], T_ref[:, :3, 3], with_scale=False)
     out = T_est.copy()
     out[:, :3, :3] = R @ T_est[:, :3, :3]

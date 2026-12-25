@@ -1,10 +1,10 @@
-"""Matching inside a window (slamkit.vo._match_near, _match_rows) against OpenCV's brute-force matcher with the full mask,
+"""Matching inside a window (slamfoundry.vo._match_near, _match_rows) against OpenCV's brute-force matcher with the full mask,
 which is what it replaces, and against matches found by hand."""
 import numpy as np
 import pytest
 from scipy.spatial import cKDTree
 
-from slamkit import vo
+from slamfoundry import vo
 
 
 def bits(*n):

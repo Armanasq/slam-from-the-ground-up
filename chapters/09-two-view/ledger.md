@@ -4,7 +4,7 @@ One entry per failed check or self-found error, newest first.
 
 ## 2026-12-23 the homography is estimated and decomposed; check G1 added
 
-- Defect confirmed in part: `slamkit/camera.py` already had a normalised DLT (`homography`, used for calibration), but the chapter
+- Defect confirmed in part: `slamfoundry/camera.py` already had a normalised DLT (`homography`, used for calibration), but the chapter
   never derived or named it, took R_H's H from OpenCV, and had no RANSAC and no decomposition. The text now derives all three;
   `twoview.ransac_homography` and `twoview.decompose_homography` are new. Tests: known H, OpenCV's `decomposeHomographyMat` on
   20 planes, the hand example of the page.

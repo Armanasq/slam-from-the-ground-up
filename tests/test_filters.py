@@ -1,9 +1,9 @@
-"""Chapter 04 checks of slamkit.filters. Known answers: the Gaussian conditional written out from the joint covariance
+"""Chapter 04 checks of slamfoundry.filters. Known answers: the Gaussian conditional written out from the joint covariance
 (Barfoot eq. 2.52b), numpy least squares on the stacked batch problem, Barfoot's closed-form moments of y = x^2
 (eqs. 4.55, 4.56d), the floor/ceil property of systematic resampling, and central differences for every Jacobian."""
 import numpy as np
 from scipy.stats import chi2
-from slamkit import filters as fl, pose
+from slamfoundry import filters as fl, pose
 
 rng = np.random.default_rng(7)
 
@@ -102,7 +102,7 @@ def test_attitude_error_propagation_jacobian():
 
     J = _num_jac(new_err, np.zeros(9))
     assert np.allclose(J[:3, :3], F[:3, :3], atol=1e-6) and np.allclose(J[3:], F[3:], atol=1e-12)
-    # The bias block: the exact one is -J_r(phi) dt = -dt (I - [phi]x / 2 + [phi]x^2 / 6 - ...); slamkit uses Sola's
+    # The bias block: the exact one is -J_r(phi) dt = -dt (I - [phi]x / 2 + [phi]x^2 / 6 - ...); slamfoundry uses Sola's
     # Euler form -dt I (Sola 2017, p. 62). The first failure of this test measured that difference; it is |phi| dt / 2.
     phi = (w - bg) * dt
     K = pose.hat(phi)

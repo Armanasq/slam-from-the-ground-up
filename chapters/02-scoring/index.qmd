@@ -28,7 +28,7 @@ for why a small error per step becomes a large one at the end. You also need the
 fact ($M = UDV^\top$ with $U, V$ orthogonal and $D$ diagonal and non-negative), not its algorithm; the example in
 @sec-umeyama-by-hand is built so that the decomposition can be read off.
 
-To write this from nothing, without `slamkit`, go on to [session 2](../../workshop/2-data.qmd) of the workshop after the chapter: a reader and a scorer.
+To write this from nothing, without `slamfoundry`, go on to [session 2](../../workshop/2-data.qmd) of the workshop after the chapter: a reader and a scorer.
 
 ## Why evaluation comes before any estimator
 
@@ -36,20 +36,20 @@ The SLAM Handbook names trajectory accuracy, an estimate compared with ground tr
 evaluate a SLAM system [@carlone2026handbook, pdf p. 207]. Every later chapter in this course reports a number of
 that kind, so the scorer has to be right before anything it scores is worth reading. A scorer can be wrong in ways
 that make a bad estimator look good: it can pair the wrong samples, align away an error, or average a failure into
-a small number. This chapter builds `slamkit.eval` and breaks it on purpose, on trajectories whose errors we know
+a small number. This chapter builds `slamfoundry.eval` and breaks it on purpose, on trajectories whose errors we know
 because we made them.
 
 ## Pairing samples in time
 
 An estimate and its ground truth rarely share timestamps. Sturm et al. assume equal sampling for their definitions
 and note that in practice "an additional data association and interpolation step is required"
-[@sturm2012benchmark, pdf p. 6]. `slamkit.eval.associate` uses the simplest rule: pair each estimate with the
+[@sturm2012benchmark, pdf p. 6]. `slamfoundry.eval.associate` uses the simplest rule: pair each estimate with the
 nearest ground-truth time, accept the pair if the gap is below `max_dt`, and use each ground-truth sample once. When
 two estimates claim the same ground-truth sample it keeps the earlier one, which is not always the closer one; the TUM
 tools sort all candidate pairs by gap and take the smallest first. The two rules differ only when the estimate is sampled
 faster than the reference.
 
-```{.python filename="slamkit/evaluation/eval.py"}
+```{.python filename="slamfoundry/evaluation/eval.py"}
 def associate(t_ref, t_est, max_dt, offset=0.0):
     """Match each estimate time (shifted by offset) to the nearest reference time within max_dt.
     Each reference time is used at most once, by the estimate nearest to it. Returns index arrays (i_ref, i_est), in
@@ -70,7 +70,7 @@ def associate(t_ref, t_est, max_dt, offset=0.0):
     return i_ref[keep], i_est[keep]
 ```
 
-The two lines at the top are for trajectories that `slamkit.io` has read. Their stamps are whole nanoseconds, and both must be turned
+The two lines at the top are for trajectories that `slamfoundry.io` has read. Their stamps are whole nanoseconds, and both must be turned
 into seconds from the same start. With each counted from its own first stamp, a delay between the two would disappear.
 
 The last four lines matter when the estimate runs faster than the reference. Take a reference at 1.0 s and estimates at 0.96
@@ -177,7 +177,7 @@ residual. After SE(3) alignment the two centres coincide and the square is still
 Before running the code, write down $c$, $R$ and $t$ for both alignments, and the four residuals of each.
 :::
 
-```{.python filename="slamkit/core/pose.py"}
+```{.python filename="slamfoundry/core/pose.py"}
 def umeyama(X, Y, with_scale=True):
     """Least-squares (c, R, t) minimising sum ||y_i - (c R x_i + t)||^2 for point sets X, Y of shape (n, m).
     Equations (34) to (43) of Umeyama [@umeyama1991]. The sign matrix S keeps R a rotation, never a reflection."""
@@ -200,8 +200,8 @@ def umeyama(X, Y, with_scale=True):
 
 ```python
 import numpy as np
-from slamkit import pose
-from slamkit import eval as ev
+from slamfoundry import pose
+from slamfoundry import eval as ev
 np.set_printoptions(precision=4, suppress=True)
 
 Y = np.array([[1.0, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]])   # ground truth
@@ -265,9 +265,9 @@ $$ {#eq-rpe}
 
 [@sturm2012benchmark, pdf p. 6]. RPE needs no rigid alignment, because a change of world frame cancels in
 $P_i^{-1}P_{i+\Delta}$. A change of scale does not cancel: a monocular estimate must be scaled before its RPE means
-anything. ATE measures global consistency; RPE measures drift over $\Delta$. In `slamkit` both are a few lines:
+anything. ATE measures global consistency; RPE measures drift over $\Delta$. In `slamfoundry` both are a few lines:
 
-```{.python filename="slamkit/evaluation/eval.py"}
+```{.python filename="slamfoundry/evaluation/eval.py"}
 def ate(T_ref, T_est):
     """Absolute trajectory error: per-pose position error (m) after alignment, and its RMSE."""
     e = np.linalg.norm(T_ref[:, :3, 3] - T_est[:, :3, 3], axis=1)
@@ -347,7 +347,7 @@ equals 0.01° at every frame, to $10^{-16}$ rad, while the ATE after SE(3) align
 {{< var ch02.s2_heading_total_deg >}}° of accumulated heading.
 
 The first run of this check failed at $2 \times 10^{-9}$ rad against a $10^{-9}$ bound. The cause was in
-`slamkit`: `rotation_angle` computed $\arccos\!\big((\operatorname{tr} R - 1)/2\big)$, and near zero the arccos turns a
+`slamfoundry`: `rotation_angle` computed $\arccos\!\big((\operatorname{tr} R - 1)/2\big)$, and near zero the arccos turns a
 $10^{-13}$ error in the trace into a $10^{-9}$ error in the angle. It now uses
 $\operatorname{atan2}(\|\text{vee}(R - R^\top)\|/2,\ (\operatorname{tr}R - 1)/2)$, which is accurate at every angle,
 and a test guards it.
@@ -446,7 +446,7 @@ frame and for each length $L$ from 100 to 800 m, the segment ends at the first f
 exceeds $L$; the error of the relative pose over the segment is divided by $L$, and the benchmark reports the mean
 translation error as a fraction of distance and the mean rotation error per metre [@kittidevkit,
 `evaluate_odometry.cpp`].
-`slamkit.eval.kitti_segment_errors` re-implements it.
+`slamfoundry.eval.kitti_segment_errors` re-implements it.
 
 @fig-eight-segments does this for one start. The estimate is laid on the truth at the black square, position and heading, and the eight orange gaps are the errors at 100 to 800 m.
 Each is divided by its length and becomes one point of the orange curve on the right. For an odometer with a steady heading drift the
@@ -475,7 +475,7 @@ passes at {{< var ch02.s3_rel_t >}} in translation and {{< var ch02.s3_rel_r >}}
 per frame, so moving a segment's end by one frame changes its error per metre very little, and its rotation error of
 {{< var ch02.s3_rerr_deg100m >}}° per 100 m is about twice chapter 10's {{< var ch10.st_rerr >}}, so the file's
 rounding weighs half as much. A third limit shows only on very good estimates. The devkit takes the segment's angle
-from the arccos of a single-precision trace, the formula this chapter removed from `slamkit`. Near a trace of 3 a
+from the arccos of a single-precision trace, the formula this chapter removed from `slamfoundry`. Near a trace of 3 a
 `float` steps by $2.4 \times 10^{-7}$, so the smallest angle it can report above zero is
 $\arccos(1 - 1.2 \times 10^{-7}) = 4.9 \times 10^{-4}$ rad, 0.028°, and a segment whose true error is below about
 0.02° scores zero. When the two disagree in the fourth digit, compare with the devkit's in-memory means,
@@ -516,7 +516,7 @@ The functions above in the order a reader uses them, on the first 500 frames of 
 0.05° too far at every frame:
 
 ```python
-from slamkit import datasets
+from slamfoundry import datasets
 # the first 500 frames
 T, t = datasets.kitti_poses("00")[:500], datasets.kitti_times("00")[:500]
 dT = pose.inv_T(T[:-1]) @ T[1:]
@@ -1029,7 +1029,7 @@ RPE rotation equal to the injected 0.01° to within $10^{-9}$ rad, the bound of 
 (ATE RMSE {{< var ch02.s5_rmse_m >}} m, median {{< var ch02.s5_median_m >}} m, and exactly two one-frame RPE
 translation errors above 1 m). On EuRoC it scores the Vicon marker poses before and after the lever-arm correction
 ({{< var ch02.s6_ate_raw_mm >}} mm and {{< var ch02.s6_ate_cor_mm >}} mm). Each number is printed beside the book's;
-with `--reference` the script uses `slamkit.eval` and prints "all agree". A rotation deviation near $10^{-9}$ rad
+with `--reference` the script uses `slamfoundry.eval` and prints "all agree". A rotation deviation near $10^{-9}$ rad
 means the angle was taken with the arccos of the trace (@sec-scoring-disagree); ATE values far above the book's (207 m instead of
 97 m for the half-scale copy) mean a transposed $R$.
 

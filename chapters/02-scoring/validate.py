@@ -5,7 +5,7 @@ Criteria, written before the first run (2026-12-17):
      ATE RMSE < 1e-6 m; SE(3) alignment leaves ATE RMSE > 100 m
   S2 a heading drift of 0.01 deg per frame injected into every relative motion: the one-frame RPE rotation error
      equals 0.01 deg for every frame, to 1e-9 rad
-  S3 on the S2 trajectory, slamkit's KITTI segment metric and the devkit's own C++ (calcSequenceErrors) give the
+  S3 on the S2 trajectory, slamfoundry's KITTI segment metric and the devkit's own C++ (calcSequenceErrors) give the
      same number of segments, and mean t_err and r_err agree to 1e-4 relative (the devkit computes in float)
   S4 estimate timestamps shifted by +0.30 s: the association offset minimising ATE, searched over -0.5 to 0.5 s in
      0.01 s steps, is -0.30 s within 0.01 s
@@ -42,8 +42,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, pose
-from slamkit import eval as ev
+from slamfoundry import datasets, pose
+from slamfoundry import eval as ev
 
 R = Results(__file__)
 HERE = Path(__file__).resolve().parent

@@ -7,7 +7,7 @@ from matplotlib.patches import Rectangle
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, Results, plt
-from slamkit import lie, maps
+from slamfoundry import lie, maps
 
 R = Results(__file__)
 

@@ -91,9 +91,9 @@ One entry per failed check or self-found error, newest first.
 - Test (scratch `diag_v3.py`, ORB-SLAM3 stereo run_01 on KITTI 00): the devkit's own output file differs from the
   means it computes in memory (printed by `tools/kitti_devkit/driver.cpp` with nine decimals) by 9.4e-5. The devkit
   computes `rotationError` in single precision and writes r_err with `%f`, six decimals, for values of 5e-5 to 1e-4
-  rad/m. slamkit against the in-memory means: 4.9e-5; a single-precision copy of the devkit's formula against
-  slamkit: 1.2e-5. Cause: the output format, not slamkit.
-- Added V3b (post hoc): slamkit against the devkit's in-memory means, 1e-4. V3 unchanged. Full run 3 repeated
+  rad/m. slamfoundry against the in-memory means: 4.9e-5; a single-precision copy of the devkit's formula against
+  slamfoundry: 1.2e-5. Cause: the output format, not slamfoundry.
+- Added V3b (post hoc): slamfoundry against the devkit's in-memory means, 1e-4. V3 unchanged. Full run 3 repeated
   everything with V3b and two figure changes (legend placement, scale against distance).
 
 ## 2026-12-17 full run 1: stopped (no result used)
@@ -129,7 +129,7 @@ One entry per failed check or self-found error, newest first.
   had 400 points in front of both cameras and the right one 396. Cause: the twofold ambiguity of a plane seen from two
   views; counting points in front cannot separate the two solutions, which explain the plane equally well
   (Mur-Artal et al. 2015, pdf p. 7, describe it and refuse to initialise without a clear winner).
-- Fix in `slamkit/vo.py::two_view_init`: count points in front with reprojection error below 2 px and return no pose
+- Fix in `slamfoundry/vo.py::two_view_init`: count points in front with reprojection error below 2 px and return no pose
   when the second best count is at least 0.75 of the best (ORB-SLAM3 v1.0, `TwoViewReconstruction.cc` line 725). A
   first version also required 1 deg parallax in the count; that favoured the wrong solution (its translation is
   sideways, so it has more parallax) and was removed. The test now expects no initialisation on the plane.

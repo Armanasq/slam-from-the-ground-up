@@ -1,5 +1,5 @@
 # Run: set -a; source .env.local; set +a; python chapters/19-preintegration/g2_like.py [--smoke]
-"""Like-for-like comparison of GTSAM and slamkit.preint under one stated convention, and which convention the truth
+"""Like-for-like comparison of GTSAM and slamfoundry.preint under one stated convention, and which convention the truth
 supports (2026-12-21 on G2/G3). Written before the first run, 2026-12-21.
 
 Convention C (the course's, stated): n + 1 samples at t_0 ... t_n = t_0 + T, spacing dt = 5 ms; sample k is the rate and
@@ -24,9 +24,9 @@ Criteria (each must hold, else work stops):
      course: max |lambda - 1| <= 10 max|w| dt (G2's bound unchanged) on every interval, 9 x 9 and 15 x 15.
   C  truth: an analytic continuous-time trajectory, constant body rate w = (0.3, -0.6, 0.8) rad/s and constant body
      specific force a = (0.4, -0.3, 9.81) m/s^2; truth Delta R = Exp(w T), Delta v = int_0^T Exp(w s) a ds, Delta p =
-     int_0^T (T - s) Exp(w s) a ds by scipy quad_vec and scipy Rotation (no slamkit). The sensor: continuous white noise
+     int_0^T (T - s) Exp(w s) a ds by scipy quad_vec and scipy Rotation (no slamfoundry). The sensor: continuous white noise
      of density sigma simulated on M = 10 sub-steps per dt, each sample the average of it over its own sampling period
-     [t_k - dt/2, t_k + dt/2] (integrate-and-dump), plus the exact rate and force. Estimator: slamkit.preint.preintegrate.
+     [t_k - dt/2, t_k + dt/2] (integrate-and-dump), plus the exact rate and force. Estimator: slamfoundry.preint.preintegrate.
      Error e = (Log(dR_true^T dR), dv - dv_true, dp - dp_true), N = 20000 draws.
      C0 the noise-free estimate's error alone has e0^T Sigma_course^-1 e0 < 0.05 (the discretisation cannot move the
         mean NEES by a detectable amount; its standard error is sqrt(18 / N) = 0.03)
@@ -57,7 +57,7 @@ from scipy.integrate import quad_vec
 from scipy.linalg import eigh
 from scipy.spatial.transform import Rotation
 
-from slamkit import preint, imu, datasets, lie
+from slamfoundry import preint, imu, datasets, lie
 
 SMOKE = "--smoke" in sys.argv
 DT, G = 0.005, imu.GRAVITY

@@ -28,7 +28,7 @@ Answerability, before building (A0).
   data. 20 draws of the KITTI graph give 20 x 3321 pairs (1560 in the smoke cut), a binomial standard error of 0.04 %
   (0.25 %); pairs that share a loop closure are correlated, which inflates it. A covariance wrong by 30 % in scale puts
   the rate at 0.13 % or 4.5 %, outside the band [0.5, 2] %, so M2 can detect that much and not less.
-- G1, G2 run GTSAM and slamkit on the same cost (SE(3), residual Log, GTSAM's Jacobian through exact=False);
+- G1, G2 run GTSAM and slamfoundry on the same cost (SE(3), residual Log, GTSAM's Jacobian through exact=False);
   differences come only from solver tolerances (1e-10 and tighter), so 1e-4 m and 1e-5 m leave a wide margin.
 - P1 to P4 test published claims on a setup that differs from the authors' (start, file version, local solver in GNC
   where Yang et al. use SE-Sync). A failure says the claim does not carry over to this setup; the initialisation study
@@ -50,15 +50,15 @@ Rejected: chi2 at the final estimate above chi2_d(0.99) (every method but PCM; e
 with chi2, so this is a threshold on the final weight); for PCM, not in the clique.
 
 Checks.
-  K1 slamkit's Huber, Cauchy, Geman-McClure and DCS weights equal GTSAM 4.2's mEstimator weights within 1e-12 relative
+  K1 slamfoundry's Huber, Cauchy, Geman-McClure and DCS weights equal GTSAM 4.2's mEstimator weights within 1e-12 relative
      on u from 1e-3 to 1e3
   K2 KITTI, 10 % random, seed 0: switchable constraints started at the GM (c^2 = Phi) answer with s = Phi / (Phi + chi2)
      stay there: poses within 1e-6 m, s^2 equal to the GM weights within 1e-6 (the duality, a hand derivation)
-  G1 KITTI, 10 % random, seed 0, from dead reckoning: slamkit GNC-TLS in GTSAM's form (warm=False, exact=False) and
+  G1 KITTI, 10 % random, seed 0, from dead reckoning: slamfoundry GNC-TLS in GTSAM's form (warm=False, exact=False) and
      GTSAM 4.2's GncLMOptimizer (TLS, odometry and prior known inliers) accept the same loop closures (weight > 0.5) and
      their poses agree within 1e-4 m
   G2 the same graph: GTSAM's LevenbergMarquardtOptimizer with DCS(Phi = 1) robust noise models on the loop closures,
-     started at slamkit's DCS answer (exact=False), moves no pose by more than 1e-5 m
+     started at slamfoundry's DCS answer (exact=False), moves no pose by more than 1e-5 m
   M1 every KITTI consistency graph of the sweep: the greedy clique has the size of networkx's exact maximum clique
   M2 KITTI, no false loop closures, 20 noise draws (seeds 1 to 20): the fraction of true pairs whose PCM statistic
      exceeds chi2_6(0.99) lies in [0.5, 2] %
@@ -114,7 +114,7 @@ import gtsam
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, graph, lie, opt, robust
+from slamfoundry import datasets, graph, lie, opt, robust
 from bench import *  # noqa: F403  graphs, methods and scoring, shared with b1.py, b2.py and b3.py
 import b1
 import b2
@@ -198,7 +198,7 @@ for K, Gk in ((opt.huber(2.5), mE.Huber.Create(2.5)), (opt.cauchy(2.5), mE.Cauch
               (opt.geman_mcclure(1.0), mE.GemanMcClure.Create(1.0)), (robust.dcs(PHI), mE.DCS.Create(PHI))):
     gw = np.array([Gk.weight(x) for x in u])
     k1.append((K.name, float(np.max(np.abs(K.weight(u) - gw) / gw))))
-R.check("K1 slamkit's kernel weights equal GTSAM's mEstimators", all(e <= 1e-12 for _, e in k1),
+R.check("K1 slamfoundry's kernel weights equal GTSAM's mEstimators", all(e <= 1e-12 for _, e in k1),
         "; ".join(f"{k} {e:.0e}" for k, e in k1))
 
 
@@ -286,9 +286,9 @@ with warnings.catch_warnings(record=True) as wl:
 note_warnings(wl, "G1")
 g1_same = bool(np.array_equal(wg1[no:] > 0.5, wg1t > 0.5))
 g1_dp = float(np.abs(Xg1[:, :3, 3] - Xg1t[:, :3, 3]).max())
-R.check("G1 slamkit GNC-TLS in GTSAM's form equals GTSAM's GncLMOptimizer", g1_same and g1_dp <= 1e-4,
+R.check("G1 slamfoundry GNC-TLS in GTSAM's form equals GTSAM's GncLMOptimizer", g1_same and g1_dp <= 1e-4,
         f"accepted sets {'equal' if g1_same else 'differ'} ({int(np.sum(wg1[no:] > 0.5))} and {int(np.sum(wg1t > 0.5))} "
-        f"of {len(allf10) - no}), poses {g1_dp:.1e} m; slamkit {len(hg1['mu'])} outer iterations")
+        f"of {len(allf10) - no}), poses {g1_dp:.1e} m; slamfoundry {len(hg1['mu'])} outer iterations")
 R["g1_dp"], R["g1_outer"], R["g1_acc"] = f"{g1_dp:.0e}", len(hg1["mu"]), int(np.sum(wg1t > 0.5))
 R["g1_dev"] = f"{dev(dk, Xg1t):.2g}"
 
@@ -299,8 +299,8 @@ with warnings.catch_warnings(record=True) as wl:
                                                          tight_lm()).optimize(), nK)
 note_warnings(wl, "G2")
 g2_dp = float(np.abs(Xd2t[:, :3, 3] - Xd2[:, :3, 3]).max())
-R.check("G2 GTSAM with DCS noise models stays at slamkit's DCS answer", g2_dp <= 1e-5,
-        f"largest move {g2_dp:.1e} m (slamkit {len(hd2['cost']) - 1} iterations, converged {hd2['converged']})")
+R.check("G2 GTSAM with DCS noise models stays at slamfoundry's DCS answer", g2_dp <= 1e-5,
+        f"largest move {g2_dp:.1e} m (slamfoundry {len(hd2['cost']) - 1} iterations, converged {hd2['converged']})")
 R["g2_dp"] = f"{g2_dp:.0e}"
 
 

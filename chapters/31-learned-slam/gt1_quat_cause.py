@@ -15,7 +15,7 @@ import numpy as np
 HERE=Path(__file__).resolve().parent
 src=open(HERE/'gt1_reconstruct.py').read().split('data = {s: load(s)')[0]
 g={'__file__':str(HERE/'gt1_reconstruct.py'),'__name__':'g'}; exec(src,g)
-from slamkit import datasets
+from slamfoundry import datasets
 from scipy.spatial.transform import Rotation as Rot
 def qmul(a,b):
     w1,x1,y1,z1=a.T; w2,x2,y2,z2=b.T

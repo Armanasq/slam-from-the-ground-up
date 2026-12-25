@@ -1,6 +1,6 @@
 """Known answers for branches of the vision modules that easy inputs do not reach: a camera that has turned, a local map
 that has lost its first keyframe, a scan too large for the box, errors that are not white. The expected values come from
-hand calculations, SciPy and simulations with a known truth, never from slamkit itself."""
+hand calculations, SciPy and simulations with a known truth, never from slamfoundry itself."""
 from decimal import Decimal
 
 import numpy as np
@@ -9,9 +9,9 @@ from scipy import ndimage
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
-from slamkit import direct, dynamic, features, maps, place, repro, system, twoview, vo
-from slamkit.io import tum
-from slamkit.types import Trajectory
+from slamfoundry import direct, dynamic, features, maps, place, repro, system, twoview, vo
+from slamfoundry.io import tum
+from slamfoundry.types import Trajectory
 
 
 def rigid(rv, t):

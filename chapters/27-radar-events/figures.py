@@ -8,7 +8,7 @@ from matplotlib.patches import Ellipse
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import scratch                                                  # the event film of "Write it yourself"
 from _common import C, REF, Results, plt
-from slamkit import exotic as ex
+from slamfoundry import exotic as ex
 
 R = Results(__file__)
 

@@ -3,7 +3,7 @@ a hand calculation for KITTI's depth, and the known truth for Zhang's closed for
 import cv2
 import numpy as np
 import pytest
-from slamkit import camera as cam, pose
+from slamfoundry import camera as cam, pose
 
 rng = np.random.default_rng(7)
 K = np.array([[458.654, 0, 367.215], [0, 457.296, 248.375], [0, 0, 1.0]])   # EuRoC cam0 sensor.yaml

@@ -1,11 +1,11 @@
-"""slamkit.factors, design row 2.1. Known answers: central differences for every Jacobian at random and near-singular
+"""slamfoundry.factors, design row 2.1. Known answers: central differences for every Jacobian at random and near-singular
 points (<= 1e-6), GTSAM 4.2's own factor Jacobians (<= 1e-9), and a planted wrong Jacobian that the checker must catch."""
 import gtsam
 import numpy as np
 import pytest
 import lie_reference as ref
-from slamkit import ba, factors as fa, lie, opt
-from slamkit.core import lie as cl
+from slamfoundry import ba, factors as fa, lie, opt
+from slamfoundry.core import lie as cl
 
 M = 200                                                          # instances per case
 P = lie.GTSAM_PERM
@@ -193,7 +193,7 @@ def test_reprojection_against_central_differences(kind, where):
 @pytest.mark.parametrize("where", ["random", "small", "near plane"])
 @pytest.mark.parametrize("kind", ["pinhole", "stereo", "bal"])
 def test_reprojection_against_gtsam(kind, where):
-    """GTSAM moves T_WC, slamkit T_CW: T_CW Exp(d) = (T_WC Exp(-Ad(T_CW) d))^-1, so J_CW = -J_WC Ad(T_CW). GTSAM's stereo
+    """GTSAM moves T_WC, slamfoundry T_CW: T_CW Exp(d) = (T_WC Exp(-Ad(T_CW) d))^-1, so J_CW = -J_WC Ad(T_CW). GTSAM's stereo
     rows are (u_L, u_R, v); its Bundler camera looks along +z, so BAL's axes and the measured y are flipped."""
     f, v = reprojection(kind, where, np.random.default_rng([2120, len(kind), len(where)]))
     x = f.gather(v)

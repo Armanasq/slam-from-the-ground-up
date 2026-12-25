@@ -2,10 +2,10 @@
 
 Fill in the two functions below, then run
     python chapters/16-keyframe-slam/exercise.py              (your functions)
-    python chapters/16-keyframe-slam/exercise.py --reference  (slamkit's, must print "all agree")
+    python chapters/16-keyframe-slam/exercise.py --reference  (slamfoundry's, must print "all agree")
 It checks your culling rule on four cases worked in the text, then corrects the four-keyframe loop of the text and the
 last loop the lab closed on KITTI 00 (data/ex_loop.json, written by validate.py), with your propagation as the start of
-slamkit's pose graph, and prints your numbers beside the book's. It runs in a few seconds.
+slamfoundry's pose graph, and prints your numbers beside the book's. It runs in a few seconds.
 """
 import json
 import sys
@@ -14,9 +14,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, system
-from slamkit import eval as ev
-from slamkit.pose import make_T
+from slamfoundry import datasets, system
+from slamfoundry import eval as ev
+from slamfoundry.pose import make_T
 
 REF = "--reference" in sys.argv
 
@@ -43,7 +43,7 @@ def propagate(Twc, neighbours, k, T_k_new):
 
 
 def solve(Twc, edges, loops, l, X0, iters=20):
-    """slamkit's essential-graph solve from your start X0 (the same as system.correct_loop after its first lines)."""
+    """slamfoundry's essential-graph solve from your start X0 (the same as system.correct_loop after its first lines)."""
     meas = [(i, j, np.linalg.inv(Twc[i]) @ Twc[j]) for i, j in edges]
     import scipy.sparse as sp
     from scipy.sparse.csgraph import connected_components

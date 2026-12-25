@@ -1,7 +1,7 @@
 """Chapter 18, the reader's lab. Fill in the two functions, then run:
 
     python chapters/18-imu/exercise.py              # your functions
-    python chapters/18-imu/exercise.py --reference  # slamkit's, to check the harness (must print "all agree")
+    python chapters/18-imu/exercise.py --reference  # slamfoundry's, to check the harness (must print "all agree")
 
 It computes the Allan deviation of the V2_01 x gyroscope on the ground and in flight, integrates the first 1 s
 window of the chapter from the ground-truth state, and flips the sign of gravity, then prints your numbers beside
@@ -13,7 +13,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, imu
+from slamfoundry import datasets, imu
 
 FS, DT, G = 200.0, 0.005, 9.81
 

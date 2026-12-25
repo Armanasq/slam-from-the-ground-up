@@ -1,11 +1,11 @@
-"""slamkit._native.maps_cuda, the occupancy map built on the GPU, against the CPU code. Known answers that are not slamkit's:
+"""slamfoundry._native.maps_cuda, the occupancy map built on the GPU, against the CPU code. Known answers that are not slamfoundry's:
 beams counted by hand, dense sampling of the beams. Skipped where the kernel is not built or there is no card."""
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from slamkit import _native, maps
+from slamfoundry import _native, maps
 from test_cuda import cuda, usable  # noqa: F401
 
 pytestmark = pytest.mark.skipif(not usable("maps"), reason="maps_cuda is not built, or there is no card")
@@ -28,7 +28,7 @@ def both(poses, scans, v, *ranges):
 
 def drive(n, points, spread, seed=0):
     """n random scans from random poses."""
-    from slamkit.pose import rotvec_to_R
+    from slamfoundry.pose import rotvec_to_R
     rng = np.random.default_rng(seed)
     T = np.tile(np.eye(4), (n, 1, 1))
     T[:, :3, :3] = [rotvec_to_R(w) for w in rng.normal(size=(n, 3))]

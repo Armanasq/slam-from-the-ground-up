@@ -27,7 +27,7 @@ smoke, then fly: the filter on the six flights with a = 13.237, right images cor
   F2 on no other flight is the median ATE over the 8 seeds more than 20 % above the one without correction
   V2_03 is no fresh flight; a pass on it is not a confirmation.
   Outcome: F1 and F2 PASS (131 mm, NEES 5.89, close to the limit; the others -2.7 to +3.2 %).
-library: smoke and fly again with what went into slamkit, klt_tracks(equal_exposure=False), whose first matches are at the tracked points; same conditions.
+library: smoke and fly again with what went into slamfoundry, klt_tracks(equal_exposure=False), whose first matches are at the tracked points; same conditions.
   Outcome: F2 PASS (-2.7 to +4.0 %), **F1 FAIL**: V2_03 137.5 mm (limit 150), but NEES 6.14 (limit 6). The two versions differ only in the points that set the gain.
 cause: why V2_03 stays overconfident, library version. Written before running; its band is 2.08 to 4.08, and only a NEES of at most 4.08 counts as explained.
   C1 the exposure also changes in time: with every tracking step corrected too, forwards and backwards, a = 13.237

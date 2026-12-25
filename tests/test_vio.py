@@ -1,4 +1,4 @@
-"""Tests of slamkit.vio against independent answers: finite differences, slamkit.lie and slamkit.preint, hand
+"""Tests of slamfoundry.vio against independent answers: finite differences, slamfoundry.lie and slamfoundry.preint, hand
 calculations, and the exact truth of the simulator."""
 import contextlib
 import warnings
@@ -6,8 +6,8 @@ import warnings
 import numpy as np
 import pytest
 from scipy.linalg import subspace_angles
-from slamkit import _native, vio, preint as pre
-from slamkit.lie import exp_so3, jr_so3, log_so3
+from slamfoundry import _native, vio, preint as pre
+from slamfoundry.lie import exp_so3, jr_so3, log_so3
 
 
 def test_body_rate_matches_rotation_derivative():
@@ -58,7 +58,7 @@ def test_exact_imu_jacobian_against_central_differences(spread):
 
 
 def _gtsam_factor(seed, spread):
-    """A GTSAM CombinedImuFactor on random IMU data with the same preintegration as a slamkit Preint, and two states."""
+    """A GTSAM CombinedImuFactor on random IMU data with the same preintegration as a slamfoundry Preint, and two states."""
     import gtsam
     rng = np.random.default_rng(seed)
     I3, B = np.eye(3), gtsam.imuBias.ConstantBias
@@ -184,7 +184,7 @@ def test_simulated_truth_is_second_order_against_the_analytic_trajectory():
 
 
 def test_noise_free_simulation_is_reproduced_by_preintegration_and_the_filter():
-    """The simulator, slamkit.preint (via imu_between) and the filter's propagation share one hold, so with noise-free
+    """The simulator, slamfoundry.preint (via imu_between) and the filter's propagation share one hold, so with noise-free
     samples the IMU factor is zero at the truth and the filter lands on the truth at the next frame."""
     sim = vio.simulate(1.0, noise=None, sigma_px=0.0, walk=False, n_landmarks=10)
     imu = (sim.t, sim.gyro, sim.acc)

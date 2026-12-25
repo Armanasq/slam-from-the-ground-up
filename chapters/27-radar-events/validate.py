@@ -37,7 +37,7 @@ import cv2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C as COL, REF, SMOKE, Results, plt
-from slamkit import datasets, exotic as ex
+from slamfoundry import datasets, exotic as ex
 
 R = Results(__file__)
 cfg = ex.RADAR

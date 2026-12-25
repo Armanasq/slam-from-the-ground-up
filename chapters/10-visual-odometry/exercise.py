@@ -1,9 +1,9 @@
 """Chapter 10, the reader's lab. Fill in the two functions, then run:
 
     python chapters/10-visual-odometry/exercise.py               # your functions
-    python chapters/10-visual-odometry/exercise.py --reference   # slamkit's, which must print "all agree"
+    python chapters/10-visual-odometry/exercise.py --reference   # slamfoundry's, which must print "all agree"
 
-It runs the course's stereo VO (slamkit.vo.stereo_vo) on KITTI 00 frames 1000 to 1299 with your pose refinement
+It runs the course's stereo VO (slamfoundry.vo.stereo_vo) on KITTI 00 frames 1000 to 1299 with your pose refinement
 inside the tracking step and your keyframe rule, then scores the trajectory with the KITTI segment error and prints
 your numbers beside the book's (results.json). Everything else (features, stereo, RANSAC, the map) is the book's.
 About 30 s.
@@ -16,20 +16,20 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import camera as cam, datasets, vo
-from slamkit import eval as ev
+from slamfoundry import camera as cam, datasets, vo
+from slamfoundry import eval as ev
 
 
 def refine_pose(T_cw, X, u, K, sigma=1.0, k=2.0, iters=10):
     """Gauss-Newton on the reprojection error with a Huber kernel at k (whitened pixels), started at T_cw (4 x 4).
     X (N, 3) world points, u (N, 2) pixels, sigma (N,) or a scalar: each residual is divided by its sigma.
     p = vo.PnP(X, u, K, sigma) gives p.residual(T) (N, 2) and p.jacobian(T) (2N, 6) for the right perturbation
-    T Exp(d), d = (rho, theta), with slamkit.lie.exp_se3. Each iteration:
+    T Exp(d), d = (rho, theta), with slamfoundry.lie.exp_se3. Each iteration:
     1. e_i = |r_i| (whitened), Huber weight w_i = min(1, k / e_i)
     2. H = J^T W J and g = J^T W r with W repeating each w_i for both rows of point i
     3. d = solve(H, -g); T = T Exp(d); stop when |g| <= 1e-10 (before solving) or |d| <= 1e-10 (after the step).
     Return T and the whitened error norms |r_i| at T. With iters=0, return T_cw unchanged and its norms."""
-    raise NotImplementedError("eq-vo-robust: the IRLS form of Gauss-Newton; slamkit.opt.huber has the weight")
+    raise NotImplementedError("eq-vo-robust: the IRLS form of Gauss-Newton; slamfoundry.opt.huber has the weight")
 
 
 def need_keyframe(rule, n_inl, n_ref, since, b_over_z=np.inf):

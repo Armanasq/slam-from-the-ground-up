@@ -140,9 +140,9 @@ are wall-clock.
   tracked places on KITTI 00 (lost at 0.5 m and 3.3 deg on a straight, tracked at 1.8 m and 13 deg in a turn), so
   loss cannot be predicted from the poses; it was not used to change L
 - Tracker code (task 4): f1r2.py gives step() every frame index and asserts v_gap = L + 1 after each gap (4b2fcb0's
-  path); the smoke's B check shows indices change nothing without a gap (0.0 m). slamkit's working tree has
+  path); the smoke's B check shows indices change nothing without a gap (0.0 m). slamfoundry's working tree has
   uncommitted edits by others (lie.py, vo.py and more): 07 frames 0 to 139 with 60 to 74 dropped give a trajectory
-  identical to HEAD's slamkit (git archive) to 0.0 m. validate.py's F1 and F1r ran through system.run, which passes
+  identical to HEAD's slamfoundry (git archive) to 0.0 m. validate.py's F1 and F1r ran through system.run, which passes
   no index: their gaps were bridged by the one-frame velocity, the pre-4b2fcb0 behaviour. Their results stand as
   measured for that tracker
 
@@ -152,7 +152,7 @@ are wall-clock.
   window looks like one frame: the prediction across F1's and F1r's gaps was the plain one-frame motion. Since 4b2fcb0
   `step(k=...)` raises the motion to the frames elapsed. F1 (retired) and F1r (failed) are results for the old
   prediction and stand as measured; they are not re-scored, and F1r's 0 of 4 is not used as a comparison arm for F1r2.
-  Evidence: `system.run` (slamkit/system.py line 465) passes no `k`. At F1r's gap 579 the same 15 frames dropped, with
+  Evidence: `system.run` (slamfoundry/system.py line 465) passes no `k`. At F1r's gap 579 the same 15 frames dropped, with
   relocalisation off, lost tracking in F1r (no index) and kept it with 30 inliers in revisits.py's probe (index
   given; the probe's map holds only the 60 frames before the gap, so this is one place and not a controlled pair)
 - Status: open
@@ -210,7 +210,7 @@ are wall-clock.
   points of these keyframes were overwritten), so a point keeps the look of the last frame that tracked it, not of
   the keyframe; returning to a place from the keyframe's viewpoint finds fewer matches. ORB-SLAM keeps the most
   representative descriptor of all observations instead (MapPoint::ComputeDistinctiveDescriptors). Not fixed:
-  slamkit is not edited here; diag_reloc.py is the failing test for a slamkit issue. Capture check: points made at
+  slamfoundry is not edited here; diag_reloc.py is the failing test for a slamfoundry issue. Capture check: points made at
   the last frame equal at creation where any were made (2 of 4 cases; the other 2 made none at that frame)
 - What F1r2 shows: with a real revisit and a gap that removes the recent map, the relocaliser finds the earlier pass
   and its pose is within 0.33 m; it failed where the stored descriptors had drifted from the place's appearance.
@@ -218,7 +218,7 @@ are wall-clock.
 - Hours: about 2.5 h wall-clock today including two discarded 07 smokes (65 min each at load 100); no commits
 - Status: F1r2 open (FAIL stands)
 
-## Descriptor fix in slamkit/system.py, and F1r3 registered (2026-12-21), before any F1r3 run
+## Descriptor fix in slamfoundry/system.py, and F1r3 registered (2026-12-21), before any F1r3 run
 
 - Fix (system.py, `distinctive`, `_update_descriptors`): tracking no longer writes map-point descriptors; every
   keyframe observation's descriptor is kept (`obD`, 32 bytes per observation row, uncapped as in ORB-SLAM3), and at
@@ -265,7 +265,7 @@ are wall-clock.
   jumped segment (16 vs 17 keyframes, parent -1 after the failed relocalisation) reaches the old map only through
   the loop edge. Moving that whole component with the correction converges at iteration 0 (cost 1e-26) in both;
   moving k alone takes 95 vs 169 iterations; as run, 14 vs 105 (cap 20). The covisible-neighbour propagation is
-  already ORB-SLAM3's CorrectLoop (LoopClosing.cc 1008-1009, KeyFrame.cc 421, th 15); what slamkit lacked is the
+  already ORB-SLAM3's CorrectLoop (LoopClosing.cc 1008-1009, KeyFrame.cc 421, th 15); what slamfoundry lacked is the
   merge case (MergeLocal: whole current map, LoopClosing.cc 1641-1695 monocular; 25-keyframe window, 1217 and
   1310-1330 stereo). The descriptor fix only exposed it, through a sparser graph
 - Added (system.correct_loop): when k's part of the graph reaches the loop keyframe only through the new loop edge,
@@ -313,7 +313,7 @@ are wall-clock.
   to the smoke's k_full/k_noloop (107 keyframes, 3 loops at 4458, 4493, 4529, ATE 0.40 m; 58.1 m), as a standalone
   run of the same code gave. validate.py also reads data/gapL*.json, f1r2.json, f1r3.json and diag_reloc*.json into
   values (no check)
-- diag_reloc.py now writes data/diag_reloc.json and counts raw ORB matches. Known answer: run against slamkit at
+- diag_reloc.py now writes data/diag_reloc.json and counts raw ORB matches. Known answer: run against slamfoundry at
   4820856 (git archive, PYTHONPATH) it reproduced the recorded counts exactly (overwritten 52, 21, 137, 149; first
   descriptors 107, 96, 200, 179) -> data/diag_reloc_overwrite.json; on a9a7953, 112, 62, 257, 236 as recorded. Raw
   ORB gave 512 and 300 against the docstring's 497 and 272. Cause, by test: the one-to-one matcher depends on which
@@ -326,7 +326,7 @@ are wall-clock.
   pre-a9a7953 overwrite: tracking writes the descriptor, no representative update). Default bit-identical: the 14
   earlier tests of tests/test_system.py pass, and a smoke run of this script on the edited system.py gave every check
   line and every non-timing value equal to the smoke run on a9a7953 (results.smoke.json of 2026-12-21 16:51). Known
-  answer for "newest": test_newest_policy_is_the_code_before_a9a7953 runs a9a7953^'s slamkit (git archive,
+  answer for "newest": test_newest_policy_is_the_code_before_a9a7953 runs a9a7953^'s slamfoundry (git archive,
   PYTHONPATH) and this one on KITTI 06 frames 0 to 39: trajectory, map descriptors and keyframe frames equal bit for
   bit; "representative" differs on the same run (the test is not vacuous)
 - B0r registered before its first run (docstring): base with "newest" against ba.stereo_vo_ba run in the same script,

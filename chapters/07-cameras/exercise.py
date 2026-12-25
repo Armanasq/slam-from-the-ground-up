@@ -1,7 +1,7 @@
 """Chapter 07, the reader's lab. Fill in the four functions, then run:
 
     python chapters/07-cameras/exercise.py               # your functions
-    python chapters/07-cameras/exercise.py --reference   # slamkit's, which must print "all agree"
+    python chapters/07-cameras/exercise.py --reference   # slamfoundry's, which must print "all agree"
 
 It projects a point through EuRoC cam0, undistorts the image corner, and scores stereo depth on KITTI 00 frame 0
 against the Velodyne, then prints your numbers beside the book's (results.json).
@@ -12,7 +12,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import camera as cam, datasets, pose
+from slamfoundry import camera as cam, datasets, pose
 
 
 def distort(xn, dist):

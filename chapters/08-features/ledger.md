@@ -11,7 +11,7 @@ One entry per failed check or self-found error, newest first.
   on V2 is +1.6 to +2.3 px in every frame, with a spread of 0.3 to 0.5 px where matches are many.
 - So the code is right (V1, MH), and on V2 the relative pose of the two cameras differs from the published one, mostly in
   pitch: 1.9 px / 458 px = 0.24 deg. The horizontal disparity offset was not measured.
-- Reaches: `slamkit.vo.euroc_rectify`, whose default sequence is V2_01, and every chapter that uses it.
+- Reaches: `slamfoundry.vo.euroc_rectify`, whose default sequence is V2_01, and every chapter that uses it.
 
 ## 2026-12-22 self-found errors in the text (chapter review, fixed)
 
@@ -30,7 +30,7 @@ One entry per failed check or self-found error, newest first.
 
 ## 2026-12-17 K2: FAIL, open
 
-- Check (written before the first run): slamkit.klt on KITTI 00 frame 1000 and a copy moved by a Fourier shift of
+- Check (written before the first run): slamfoundry.klt on KITTI 00 frame 1000 and a copy moved by a Fourier shift of
   (2.3, -1.6) px; error median below 0.02 px and 95th percentile below 0.1 px over 300 corners.
 - Result (smoke): median 0.0284 px, 95th percentile 0.0504 px. The median bound fails.
 - Tests that found the cause: (1) eps 1e-6 and 300 iterations instead of 0.01 and 30: median 0.0281 px, so the

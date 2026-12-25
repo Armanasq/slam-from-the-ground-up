@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from _common import compare
 import cv2
-from slamkit import ba, datasets, vo
+from slamfoundry import ba, datasets, vo
 
 source = HERE / ("scratch.cu" if "--reference" in sys.argv else "exercise.cu")
 with tempfile.TemporaryDirectory() as tmp:

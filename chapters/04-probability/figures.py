@@ -7,7 +7,7 @@ from scipy.stats import chi2, norm
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, Results, plt
-from slamkit import filters as fl
+from slamfoundry import filters as fl
 
 R = Results(__file__)
 

@@ -17,7 +17,7 @@ import scipy.sparse as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import graph, certify as cf
+from slamfoundry import graph, certify as cf
 
 REF_RUN = "--reference" in sys.argv
 

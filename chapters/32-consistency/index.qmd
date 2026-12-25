@@ -105,7 +105,7 @@ finds 0.025 and 0.975 to {{< var ch32.h1b_dev >}}. The code reproduces the NEES 
 
 ```python
 import numpy as np
-from slamkit import consistency as cs
+from slamfoundry import consistency as cs
 P = np.array([[0.04, 0.02], [0.02, 0.09]])
 E = np.array([[0.3, -0.15], [-0.1, -0.2], [0.1, 0.1]])      # three runs, metres
 n = cs.nees(E, P)
@@ -141,7 +141,7 @@ $$
 \lambda \ \le\ \frac{Q_{\chi^2_{nd}}\!\left(\tfrac{1-p}{2}\right)}{Q_{\chi^2_{nd}}(\beta)} .
 $$ {#eq-cons-mde}
 
-```{.python filename="slamkit/diagnostics/consistency.py"}
+```{.python filename="slamfoundry/diagnostics/consistency.py"}
 def mde(n, d, p=0.95, power=0.8):
     """Smallest variance factor lambda the band of `band(n, d, p)` detects with the given power, when the true error
     covariance is lambda P: the mean NEES is then lambda chi2(n d) / n, so it leaves the top of the band with
@@ -237,7 +237,7 @@ them, so they are never computed.
 elimination filled it in, with row 3 framed. Right: the entries of $\Sigma$ the recursion computes (blue), the ones row 3
 reads (orange) and the ones it writes (=).](figures/recursion.png){#fig-cons-recursion}
 
-```{.python filename="slamkit/diagnostics/consistency.py"}
+```{.python filename="slamfoundry/diagnostics/consistency.py"}
     for i in range(n - 1, -1, -1):
         cols, vals = R.indices[R.indptr[i]:R.indptr[i + 1]], R.data[R.indptr[i]:R.indptr[i + 1]]
         rii = vals[cols == i][0]
@@ -1141,7 +1141,7 @@ answerability arithmetic of @tbl-cons-mde is in the script's header and was done
 `exercise.py` holds two functions with their bodies removed: the band of @eq-cons-band and the recursion of
 @eq-cons-recursion. It prints your band for the hand example and for the simulator's 32 runs, then recovers the
 covariance of the linear position graph from its Cholesky factor with your recursion and prints the variance of the
-last keyframe's $x$ coordinate beside the book's. With `--reference` it uses `slamkit.consistency` and prints "all
+last keyframe's $x$ coordinate beside the book's. With `--reference` it uses `slamfoundry.consistency` and prints "all
 agree". A lower band end near 0.4122 for three runs means the division was rounded early, as in H1; a last-keyframe
 variance that is too small by a large factor usually means the sum over $J$ was dropped from the diagonal formula.
 

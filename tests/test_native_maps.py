@@ -1,12 +1,12 @@
-"""slamkit._native.maps against its twin in slamkit.maps. Known answers that are not slamkit's: rays counted by hand, dense
+"""slamfoundry._native.maps against its twin in slamfoundry.maps. Known answers that are not slamfoundry's: rays counted by hand, dense
 sampling of the beams. Skipped where the kernel was not built."""
 import numpy as np
 import pytest
 
-from slamkit import _native, maps
+from slamfoundry import _native, maps
 
 kernel = _native.load("maps")
-pytestmark = pytest.mark.skipif(kernel is None, reason="slamkit._native.maps is not built or is switched off")
+pytestmark = pytest.mark.skipif(kernel is None, reason="slamfoundry._native.maps is not built or is switched off")
 ODDS = maps.L_OCC, maps.L_FREE, maps.L_MIN, maps.L_MAX
 
 

@@ -4,7 +4,7 @@ Fill in doppler_ls below, then run
     python chapters/27-radar-events/exercise.py
 It simulates the same radar returns as the chapter (every 50th frame of KITTI 00, same random seeds), solves for the
 sensor velocity with your function, once on all returns and once on the returns RANSAC kept, and prints your median
-errors against the ground truth beside the book's. With --reference it uses slamkit's function; that run must print
+errors against the ground truth beside the book's. With --reference it uses slamfoundry's function; that run must print
 "all agree".
 """
 import os
@@ -15,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, exotic as ex
+from slamfoundry import datasets, exotic as ex
 
 
 def doppler_ls(u, vr):

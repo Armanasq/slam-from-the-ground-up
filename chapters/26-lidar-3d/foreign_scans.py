@@ -15,8 +15,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import numpy as np
 from _common import C, REF, diagnostic, plt
-from slamkit import datasets, lio
-from slamkit.pose import inv_T
+from slamfoundry import datasets, lio
+from slamfoundry.pose import inv_T
 
 TR = datasets.kitti_calib("00")["T_cam0_velo"]
 TV = inv_T(TR) @ datasets.kitti_poses("00") @ TR

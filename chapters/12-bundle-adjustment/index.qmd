@@ -40,9 +40,9 @@ Prerequisites: the right perturbation $T\,\mathrm{Exp}(\xi)$ (@sec-conventions, 
 (@sec-damping, @sec-robust, @sec-gauge), and the keyframe odometry this chapter extends (@sec-vo-keyframes). If
 forming $H = J^\top J$ from residual blocks is not yet routine, redo the step by hand in @sec-batch-hand-gn first: the
 whole chapter is about the shape of that matrix when every residual touches one camera and one point. The code is
-`slamkit/estimation/ba.py`.
+`slamfoundry/estimation/ba.py`.
 
-To write this from nothing, without `slamkit`, go on to [session 5](../../workshop/5-mapping.qmd) of the workshop after the chapter: a map and its bundle adjustment.
+To write this from nothing, without `slamfoundry`, go on to [session 5](../../workshop/5-mapping.qmd) of the workshop after the chapter: a map and its bundle adjustment.
 
 ## What is adjusted {#sec-ba-what}
 
@@ -102,7 +102,7 @@ The stereo row uses the first row of $\Pi$ at $X_c - (b, 0, 0)$; the factors $[R
 because the baseline is a constant shift in the camera frame. The code computes all observations at once, and a
 missing right-image column (NaN) zeroes the third row and its Jacobian instead of dropping the observation:
 
-```{.python filename="slamkit/estimation/ba.py"}
+```{.python filename="slamfoundry/estimation/ba.py"}
     dXc = np.concatenate([R, -R @ lie.hat(X)], 2)                              # (N, 3, 6), eq-pnp-jac
     rows, P = [project(Xc, K) - z[:, :2]], [project_jacobian(Xc, K)]
     if b is not None:
@@ -290,7 +290,7 @@ dropped from $S$, and $S$ is scaled to a unit diagonal before the Cholesky facto
 BAL, some of whose parameters are up to 20 orders of magnitude more sensitive than others, radial distortion against
 rotation [@agarwal2010bal, pdf p. 9].
 
-```{.python filename="slamkit/estimation/ba.py"}
+```{.python filename="slamfoundry/estimation/ba.py"}
 def _solve_cameras(S, rhs, free):
     """S dc = rhs with the coordinates outside `free` held at 0, S scaled to a unit diagonal for the factorisation."""
     dc = np.zeros(len(rhs))
@@ -304,7 +304,7 @@ def _solve_cameras(S, rhs, free):
 
 `schur_solve` forms the reduced system, calls this, and substitutes back:
 
-```{.python filename="slamkit/estimation/ba.py"}
+```{.python filename="slamfoundry/estimation/ba.py"}
     S, Y, E, Vi = reduced_camera_matrix(U, V, W, ci, pj)
     rhs = -gc.ravel() + Y @ gp.ravel()                                         # -g_c + H_cp H_pp^-1 g_p
     dc = _solve_cameras(S, rhs, free)
@@ -314,7 +314,7 @@ def _solve_cameras(S, rhs, free):
 
 Four checks pin it down. The Schur step equals a sparse solve of the full system to {{< var ch12.s1_syn >}} on a
 synthetic stereo scene and {{< var ch12.s1_real >}} on the KITTI window of @fig-ba-arrow (S1). The whole
-Levenberg-Marquardt loop, run with the Schur solve, gives the same cost at every iteration as `slamkit.opt.solve` run
+Levenberg-Marquardt loop, run with the Schur solve, gives the same cost at every iteration as `slamfoundry.opt.solve` run
 on the full sparse system, to {{< var ch12.s4_cost >}} (S4); after the Jacobi scaling of $S$ was added the two can
 differ by one iteration at convergence, which the check allows.
 
@@ -337,7 +337,7 @@ Barfoot gives the cost of one solve as $O(C^3 + C^2 P)$ with the arrow exploited
 The Schur solve grows with slope {{< var ch12.t1_slope_schur >}} on log-log axes, a dense Cholesky of $H$ with slope
 {{< var ch12.t1_slope_dense >}}, and at {{< var ch12.t1_n >}} points the dense solve takes
 {{< var ch12.t1_ms_dense >}} ms against {{< var ch12.t1_ms_schur >}} ms (T1). A general sparse factorisation of the full
-$H$ (SuperLU with a minimum-degree ordering, what `slamkit.opt` uses) sits between them, slope
+$H$ (SuperLU with a minimum-degree ordering, what `slamfoundry.opt` uses) sits between them, slope
 {{< var ch12.t1_slope_sparse >}}, {{< var ch12.t1_ms_sparse >}} ms: an ordering heuristic finds part of the structure
 that the Schur complement is told. On the KITTI window one Schur solve takes {{< var ch12.snap_ms_schur >}} ms and the
 sparse full solve {{< var ch12.snap_ms_sparse >}} ms.
@@ -352,7 +352,7 @@ To use the module on a problem of your own, build a `ba.BA` from observation ind
 
 ```python
 import numpy as np
-from slamkit import ba
+from slamfoundry import ba
 ex = ba.synthetic_scene(n_cams=6, n_pts=100, seed=3)  # 1 px noise
 prob, s0, X = ex["prob"], ex["init"], ex["truth"].X
 s1, h = ba.solve(prob, s0, fixed=[0, 1])  # cameras 0, 1 held
@@ -674,8 +674,8 @@ reported a cost of {{< var ch12.b49_default_cost >}}, with {{< var ch12.b49_defa
 graph from our numbers, drops the behind-camera observations before either solver starts, and checks the cheirality of
 both answers.
 
-![Convergence on {{< var ch12.bal_name >}}: $F / F_{\min} - 1$ against the iteration, for slamkit with the gauge held
-(solid), GTSAM (dashed) and slamkit with nothing held (dotted, which ends on its step test). GTSAM's graph has no gauge
+![Convergence on {{< var ch12.bal_name >}}: $F / F_{\min} - 1$ against the iteration, for slamfoundry with the gauge held
+(solid), GTSAM (dashed) and slamfoundry with nothing held (dotted, which ends on its step test). GTSAM's graph has no gauge
 constraint either.](figures/bal.png){#fig-ba-bal width=65%}
 
 ## The lab {#sec-ba-lab}
@@ -693,7 +693,7 @@ adjustment has a median of {{< var ch12.kb_ba_cams >}} keyframes, {{< var ch12.k
 | S1 | Schur step | sparse full solve | $10^{-9}$ | pass |
 | S2 | $S^{-1}$ | camera block of $H^{-1}$ | $10^{-8}$ | pass |
 | S3 | $\kappa(S)$ | $\kappa(H)$ | $\le$ | pass |
-| S4 | Schur LM, cost per iteration | `slamkit.opt.solve` | $10^{-9}$, $\pm 1$ iteration | pass |
+| S4 | Schur LM, cost per iteration | `slamfoundry.opt.solve` | $10^{-9}$, $\pm 1$ iteration | pass |
 | T1 | time against points | slopes 1 and 3 | Schur $\le 1.3$, dense $\ge 2$, ratio $\ge 10$ | pass (failed on 20 December 2026, under load) |
 | G1 | final cost, poses, points | GTSAM projection factors | $10^{-6}$, $10^{-6}$, $10^{-5}$ m | pass |
 | C1 | mean $2F$ over 50 draws | $\chi^2$ degrees of freedom | 3 standard errors | pass |
@@ -727,7 +727,7 @@ same data in the smoke and the full run and gave the same results in both.
 ### Your turn
 
 `exercise.py` holds `pinhole_blocks`, the residual and Jacobians of @eq-ba-jac for a monocular camera, and
-`schur_solve`, @eq-ba-schur and @eq-ba-back, with their bodies removed. It puts them inside `slamkit.ba`'s solver on a
+`schur_solve`, @eq-ba-schur and @eq-ba-back, with their bodies removed. It puts them inside `slamfoundry.ba`'s solver on a
 fixed synthetic scene (6 cameras, 100 points, cameras 0 and 1 held) and prints the sum of the Jacobian entries, the
 length of the first Gauss-Newton step, the final cost, the iteration count and the point error beside the book's.
 `python chapters/12-bundle-adjustment/exercise.py --reference` must print "all agree"; your version should too. A

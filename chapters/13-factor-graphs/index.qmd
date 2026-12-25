@@ -34,7 +34,7 @@ covariance propagation along a chain (@sec-banana). If $H = J^\top J$ for a spar
 sketch by eye, redo the KITTI 00 solve of @sec-batch-estimation first: everything below is about the pattern of that
 matrix.
 
-To write this from nothing, without `slamkit`, go on to [session 6](../../workshop/6-loops.qmd) of the workshop after the chapter: a sparse pose graph.
+To write this from nothing, without `slamfoundry`, go on to [session 6](../../workshop/6-loops.qmd) of the workshop after the chapter: a sparse pose graph.
 
 @sec-batch-estimation solved a pose graph in one batch: build $J$, form $H = J^\top J$, factor it, step, repeat. It
 left the factorisation to SuperLU and its column ordering. Here the factorisation is done on the graph. The order in
@@ -42,7 +42,7 @@ which unknowns are eliminated decides how much memory and time the factor needs,
 operation stopped halfway, and an incremental solver keeps the factor from one measurement to the next because a new
 measurement changes only a small part of it. Each of these is measured on KITTI 00 and on four public pose-graph
 benchmarks, with GTSAM 4.2 and SE-Sync's certified optima as the independent answers. The code is
-`slamkit/optim/graph.py`, built on `slamkit/optim/opt.py` from @sec-batch-estimation.
+`slamfoundry/optim/graph.py`, built on `slamfoundry/optim/opt.py` from @sec-batch-estimation.
 
 ## The factor graph is a picture of the MAP problem {#sec-graph-picture}
 
@@ -100,7 +100,7 @@ $\operatorname{Log}(E \operatorname{Exp}(\delta)) \approx r + J_r^{-1}(r)\,\delt
 $\operatorname{Exp}(-\delta_i)$ between $Z_{ij}^{-1}$ and $T_i^{-1} T_j$; moving it to the right end with the adjoint
 gives $E \operatorname{Exp}(-\operatorname{Ad}(T_j^{-1} T_i)\,\delta_i)$, and the same first-order rule applies.
 
-```{.python filename="slamkit/optim/graph.py"}
+```{.python filename="slamfoundry/optim/graph.py"}
 def between(G, Ti, Tj, Z, exact=True):
     """r = Log(Z^-1 T_i^-1 T_j) and its right Jacobians on group G (SE2 or lie.SE3). # eq-graph-between
     T_j Exp(d) gives E Exp(d), so dr/dT_j = Jr^-1(r); T_i Exp(d) gives E Exp(-Ad(T_j^-1 T_i) d), so
@@ -110,7 +110,7 @@ def between(G, Ti, Tj, Z, exact=True):
     return r, -Jinv @ G.Ad(G.inv(Tj) @ Ti), Jinv
 ```
 
-The same function serves SE(3), with `slamkit.lie` from @sec-lie, and SE(2), which `slamkit/optim/graph.py` adds because
+The same function serves SE(3), with `slamfoundry.lie` from @sec-lie, and SE(2), which `slamfoundry/optim/graph.py` adds because
 two of the benchmarks are planar. With tangent $\xi = (\rho_x, \rho_y, \theta)$, $a = \sin\theta/\theta$ and
 $b = (1-\cos\theta)/\theta$, SE(2) has [@sola2018micro, pdf p. 16, eqs. 158 to 163]
 
@@ -164,7 +164,7 @@ longest side is {{< var ch13.q_parki_size >}} m, they move by {{< var ch13.q_par
 with somebody's published one, find out which reader produced it. Every comparison in this chapter reads $\Omega$ as
 the information of $\operatorname{Log}$ on both sides.
 
- R1 compares `slamkit.graph.read_g2o` with `gtsam.readG2o` on every file; the poses and measurements agree to
+ R1 compares `slamfoundry.graph.read_g2o` with `gtsam.readG2o` on every file; the poses and measurements agree to
 {{< var ch13.r1_spher_dz >}} on sphere2500 and the information matrices to $10^{-9}$ relative. R1 still fails, on a wrong
 expectation: manhattan has no vertices, the check required GTSAM's reader to return none, and it returns 3500, made
 by composing the odometry from the identity [@gtsam42between, dataset.cpp lines 536 to 541]. They equal
@@ -195,11 +195,11 @@ it solves a convex relaxation, certifies when the relaxation is tight, and publi
 objective for sphere2500 and parking-garage [@rosen2019sesync, pdf p. 24, Table 1]. Its objective weighs rotations by the chordal
 distance $\lVert R_j - R_i \tilde R_{ij}\rVert_F^2$ with isotropic weights taken from the file, so it is a different
 cost from ours with a nearby minimiser. B2 starts a local solve of SE-Sync's objective, written in
-`graph.SyncProblem`, from slamkit's answer. On sphere2500 it ends at {{< var ch13.b2_spher_F >}} against the published
+`graph.SyncProblem`, from slamfoundry's answer. On sphere2500 it ends at {{< var ch13.b2_spher_F >}} against the published
 {{< var ch13.b2_spher_fstar >}}, and on parking-garage at {{< var ch13.b2_parki_F >}} against
 {{< var ch13.b2_parki_fstar >}}. The poses move by up to {{< var ch13.b2_spher_move >}} and
 {{< var ch13.b2_parki_move >}} m on the way, because the two costs weigh rotation and translation differently. This
-does not prove that slamkit's answer is the global minimum of its own cost, which is a different function. It shows
+does not prove that slamfoundry's answer is the global minimum of its own cost, which is a different function. It shows
 that the answer lies in the basin of SE-Sync's certified optimum: from a point in another basin the local solve would
 end above the published value.
 
@@ -222,7 +222,7 @@ optimum the approximate step always raises it, so GTSAM ran a single iteration. 
 is not Log: the Pose2 chart returns $(x, y, \theta)$ of the error pose [@gtsam42pose2, Pose2.cpp lines 111 to 121], so on intel
 and manhattan GTSAM minimises a different cost. g2o's planar edge uses the same three numbers
 (`g2o/types/slam2d/edge_se2.h:46--52`). For Pose3 the residual is Log. With GTSAM iterated one step at a time
-and slamkit given GTSAM's Pose2 residual, the two fixed points agree within {{< var ch13.b3b_manha_dp >}} m on
+and slamfoundry given GTSAM's Pose2 residual, the two fixed points agree within {{< var ch13.b3b_manha_dp >}} m on
 manhattan, {{< var ch13.b3b_spher_dp >}} on sphere2500 and {{< var ch13.b3b_kitti_dp >}} m on KITTI 00 (B3b, post
 hoc).
 
@@ -336,7 +336,7 @@ eliminating $x_0$. Right: after eliminating $x_1$, with the two fill-in edges da
 
 `graph.eliminate` plays the same game on bitsets and counts the off-diagonal blocks of the factor:
 
-```{.python filename="slamkit/optim/graph.py"}
+```{.python filename="slamfoundry/optim/graph.py"}
     adj = list(adj)
     gone, sep = 0, []
     for v in map(int, order):
@@ -363,7 +363,7 @@ a factor of two [@dellaert2017factor, pdf pp. 61 to 63]; every order in this cha
 `graph.min_degree_order` is the plain greedy rule with exact degrees. With `largest=True` it picks the pose with the
 most neighbours first, a deliberately bad order:
 
-```{.python filename="slamkit/optim/graph.py"}
+```{.python filename="slamfoundry/optim/graph.py"}
     adj, s = list(adj), -1 if largest else 1
     gone, order = 0, []
     heap = [(s * a.bit_count(), k) for k, a in enumerate(adj)]
@@ -388,7 +388,7 @@ On the four poses of @sec-graph-hand-elim the library reproduces the hand result
 
 ```python
 import numpy as np
-from slamkit import graph
+from slamfoundry import graph
 
 adj = graph.adjacency(4, [(0, 1), (1, 2), (2, 3), (3, 1)])   # odometry x0-x1-x2-x3, loop closure x3-x1
 print(graph.min_degree_order(adj), graph.min_degree_order(adj, largest=True))
@@ -502,7 +502,7 @@ the error of the old pose is still in it. A window that keeps the slice reports 
 ![Two scalar poses. Top: the 1σ ellipse of their joint Gaussian, with the slice at $x_0 = 0$ in orange. Bottom: the density of
 $x_1$ from the Schur complement (solid) and from $H_{kk}$ alone (dashed). The vertical lines are at ±1σ of each.](figures/shadow-and-slice.png){#fig-graph-shadow}
 
-```{.python filename="slamkit/optim/graph.py"}
+```{.python filename="slamfoundry/optim/graph.py"}
     H = sp.csc_matrix(H)
     drop = np.asarray(drop)
     keep = np.setdiff1d(np.arange(H.shape[0]), drop)
@@ -730,9 +730,9 @@ ground-truth trajectory, so they test the solver and not the accuracy of what it
 | R1 | `graph.read_g2o` on all four files | `gtsam.readG2o` | $10^{-12}$; information $10^{-9}$ relative; no vertices where the file has none | fail, finding about GTSAM |
 | R1b (post hoc) | GTSAM's vertices for manhattan | `graph.odometry_chain` | $10^{-9}$ m, $10^{-9}$ rad | pass |
 | B1 | LM from the file's start | its own start gradient | gradient $\le 10^{-6}$ of start | pass |
-| B2 | SE-Sync's objective from slamkit's answer | published certified optimum | half a unit in the last digit | pass |
-| B3 | slamkit `exact=False` GN | GTSAM 4.2 `GaussNewtonOptimizer` | $10^{-6}$ m, $10^{-8}$ rad | fail, finding about GTSAM |
-| B3b (post hoc) | the same, GTSAM's Pose2 residual in slamkit | GTSAM GN one iteration at a time | $10^{-6}$ m, $10^{-8}$ rad | pass |
+| B2 | SE-Sync's objective from slamfoundry's answer | published certified optimum | half a unit in the last digit | pass |
+| B3 | slamfoundry `exact=False` GN | GTSAM 4.2 `GaussNewtonOptimizer` | $10^{-6}$ m, $10^{-8}$ rad | fail, finding about GTSAM |
+| B3b (post hoc) | the same, GTSAM's Pose2 residual in slamfoundry | GTSAM GN one iteration at a time | $10^{-6}$ m, $10^{-8}$ rad | pass |
 | K1 | SVD of $J$, KITTI 00, nothing held | rigid motions $\operatorname{Ad}(T_k^{-1})$ | 6 values $\le 10^{-8}\sigma_{\max}$, gap $\ge 10^3$, angle $\le 10^{-6}$ | pass |
 | K2 | SVD of $J$, intel, 500 poses | rigid motions | 3 values, same gap and angle | pass |
 | O1 | symbolic fill, six orders, two graphs | SuperLU's factor in the same order | exact | pass |
@@ -755,7 +755,7 @@ its Jacobians (@eq-graph-expse2 to @eq-graph-jrse2), and the minimum-degree orde
 intel from the file's vertices with your factor, scores your order by the fill it causes on intel and on KITTI 00
 graph A, and prints the three numbers beside the book's ({{< var ch13.ex_gn_cost >}},
 {{< var ch13.o_intel_mindegree_fill >}} and {{< var ch13.o_kitti_mindegree_fill >}}). With `--reference` it uses
-`slamkit` and prints "all agree". If the cost is close but not equal, look at $J_r^{-1}$: with $J_r^{-1} = I$ the
+`slamfoundry` and prints "all agree". If the cost is close but not equal, look at $J_r^{-1}$: with $J_r^{-1} = I$ the
 iteration converges to a different point, as GTSAM's does. If the fill is close but not equal, look at ties: the book breaks them towards
 the lowest index.
 
@@ -1248,7 +1248,7 @@ Two things are missing. `fluid` still eliminates all variables in every round. i
 
 ## When your numbers disagree {#sec-graph-disagree}
 
-Three checks of this lab failed, and none of the failures was a bug in slamkit or GTSAM. Each time the first question
+Three checks of this lab failed, and none of the failures was a bug in slamfoundry or GTSAM. Each time the first question
 was whether the two sides of the check measure the same quantity, and the smallest test answered it by printing one
 intermediate that the check had folded into a single number. The entries are from `ledger.md`.
 
@@ -1259,7 +1259,7 @@ from the odometry when a file has none [@gtsam42between, dataset.cpp lines 536 t
 The fix is a check of what the library does (R1b: its vertices equal `graph.odometry_chain` within
 {{< var ch13.r1b_dp >}}), not a change to either reader.
 
-Two solvers from the same start end at different points. B3 put slamkit with GTSAM's simplified Jacobian beside
+Two solvers from the same start end at different points. B3 put slamfoundry with GTSAM's simplified Jacobian beside
 GTSAM's Gauss-Newton and found {{< var ch13.b3_manha_dp >}} m on manhattan. Two tests separate the causes a reader
 should suspect. First, count the iterations each solver ran: GTSAM ran one and stopped because the error rose, which
 its convergence test treats as converged, so run it one iteration per call. Second, evaluate both residual functions

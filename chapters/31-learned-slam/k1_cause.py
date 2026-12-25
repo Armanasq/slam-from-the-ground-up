@@ -4,9 +4,9 @@ import os, sys
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from slamkit import datasets
-from slamkit import eval as ev
-from slamkit.pose import quat_to_R
+from slamfoundry import datasets
+from slamfoundry import eval as ev
+from slamfoundry.pose import quat_to_R
 
 R = Path(os.environ["SLAM_EXTRA"]) / "dpvo" / "runs" / "ch31"
 t_k, T_k = datasets.kitti_times("00"), datasets.kitti_poses("00")

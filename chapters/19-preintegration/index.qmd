@@ -43,7 +43,7 @@ preintegration. They parametrised rotation with Euler angles; Forster et al., wh
 the rotation group itself [@forster2017preintegration, pdf p. 4].
 
 How much that costs depends on what is integrated again. The floating-point operations per IMU sample in
-`slamkit.preint` were counted by hand (a multiply or an add is one, sines and cosines are not counted): the mean takes
+`slamfoundry.preint` were counted by hand (a multiply or an add is one, sines and cosines are not counted): the mean takes
 {{< var ch19.op_mean >}}, the bias Jacobians {{< var ch19.op_jac >}}, and one step of the 9 × 9 covariance
 {{< var ch19.op_cov >}}. The first-order bias correction derived below takes {{< var ch19.op_corr >}} for the whole
 interval.
@@ -120,7 +120,7 @@ held for the whole interval. Green: free fall. Blue: the preintegrated $\Delta p
 $i$. On the right the attitude was moved by 20° and the velocity by 0.7 m/s along $x$ and 0.2 m/s along $z$.](figures/one-increment-two-starts.png){#fig-preint-two-starts}
 
 The sums above hold sample $k$ over $[t_k, t_{k+1})$, after its stamp. A sample is the rate and specific force at its
-stamp, so that rule lags by half a sample, 2.5 ms at 200 Hz (@sec-imu-strapdown). `slamkit.preint` holds each sample
+stamp, so that rule lags by half a sample, 2.5 ms at 200 Hz (@sec-imu-strapdown). `slamfoundry.preint` holds each sample
 over the interval centred on its stamp, as chapter 18's strapdown does: it takes the samples at both keyframe stamps,
 $k = i, \dots, j$, and gives sample $k$ a cell of $h^-_k = \Delta t/2$ before its stamp and $h^+_k = \Delta t/2$ after
 it, except that the end samples keep only the half inside $[t_i, t_j]$. One step per sample turns $\Delta R$ by
@@ -137,7 +137,7 @@ Halve the sample spacing and the first error halves, the second falls to a quart
 unused. Middle: each held over the cell around its stamp, with half a cell at both ends. The shaded area is the error in the turn. Right: that
 error over the whole 0.5 s, for sample spacings from 2.5 to 100 ms.](figures/what-a-sample-covers.png){#fig-preint-cells}
 
-```{.python filename="slamkit/sensors/preint.py"}
+```{.python filename="slamfoundry/sensors/preint.py"}
         # eq-preint: the measurements themselves
         dp = dp + dv * H + 0.5 * _mv(Rc, a) * H ** 2
         dv = dv + _mv(Rc, a) * H
@@ -192,11 +192,11 @@ smaller turn swings less of the 2 m/s² into $y$, so $\Delta v_y$ must fall; a J
 rise. Integrating again at the new bias gives the same change to $3.0\times10^{-7}$ m/s, which is
 $\tfrac12(0.001)^2(2)(0.1) + \tfrac12(0.002)^2(2)(0.05)$, the second-order term @sec-preint-second derives.
 
-`slamkit.preint` reproduces every number above to the printed digits:
+`slamfoundry.preint` reproduces every number above to the printed digits:
 
 ```python
 import numpy as np
-from slamkit import preint, lie
+from slamfoundry import preint, lie
 np.set_printoptions(precision=6, suppress=True)
 z = np.zeros(3)                                  # zero biases, start at rest
 w, a = np.array([[0, 0, 0.5]] * 3), np.array([[2, 0, 9.81]] * 3)
@@ -346,7 +346,7 @@ and position collects the velocity Jacobians once more, $\partial\Delta\bar p_{i
 \Delta t^2\big]$ [@forster2017preintegration, pdf p. 17]. All five are sums over samples and grow one sample at a time,
 in the same loop as @eq-preint:
 
-```{.python filename="slamkit/sensors/preint.py"}
+```{.python filename="slamfoundry/sensors/preint.py"}
         # eq-bias-jac, incrementally; position first, because it uses the values before this sample
         dRc_dbg = EmT @ dR_dbg - Jc
         dp_dba = dp_dba + dv_dba * H - 0.5 * Rc * H ** 2
@@ -368,7 +368,7 @@ $$ {#eq-bias-update}
 
 and the same for position [@carlone2026handbook, pdf p. 331, eq. 11.30].
 
-```{.python filename="slamkit/sensors/preint.py"}
+```{.python filename="slamfoundry/sensors/preint.py"}
 def correct(pim, bg, ba):
     """First-order bias correction (eq-bias-update): the preintegrated (dR, dv, dp) at new biases, without
     integrating again."""
@@ -538,7 +538,7 @@ comparison means anything. Each was read from its source [@gtsam42tangent] and t
 | factor error | $(\operatorname{Log}(R_j^\top\hat R_j),\ R_j^\top(\hat p_j - p_j),\ R_j^\top(\hat v_j - v_j))$ | @eq-residual: $r_\phi = -e_R$, $r_v = -R_i^\top R_j e_v$, $r_p = -R_i^\top R_j e_p$ |
 | combined, initial-bias covariance | identity by default | not modelled; set to zero for the comparison |
 
-: GTSAM 4.2 against the course. `GTSAM_PERM9` and `GTSAM_PERM15` in `slamkit.preint` hold the reorderings. {#tbl-gtsam}
+: GTSAM 4.2 against the course. `GTSAM_PERM9` and `GTSAM_PERM15` in `slamfoundry.preint` hold the reorderings. {#tbl-gtsam}
 
 The tangent-space rotation is the source of @sec-imu's failed check S1. This time the expected disagreement was
 derived before the run. Each GTSAM step differs from the product of exponentials by
@@ -604,7 +604,7 @@ and the 9 × 9 one does not, adds {{< var ch19.walk_pos_pct >}} % to the positio
 
 Forster et al. print the inverse right Jacobian with $+\frac{1+\cos\|\phi\|}{2\|\phi\|\sin\|\phi\|}$ in the
 coefficient of $(\phi^\wedge)^2$ [@forster2017preintegration, pdf p. 5, below eq. 9]. Solà et al. have a minus there
-[@sola2018micro, p. 15, eq. 144], as does `slamkit.lie`. With the printed sign, $J_r^{-1}(\phi)J_r(\phi)$ differs from
+[@sola2018micro, p. 15, eq. 144], as does `slamfoundry.lie`. With the printed sign, $J_r^{-1}(\phi)J_r(\phi)$ differs from
 the identity by {{< var ch19.forster_sign_err >}} in its largest element at 0.5 rad; with the minus, by
 {{< var ch19.course_sign_err >}}. The error is in the text only: GTSAM's `ImuFactor`, whose authors include Carlone and Dellaert, passes G1 and G4.
 A reader who copies the printed formula gets every Jacobian that uses it wrong, at every angle.
@@ -626,7 +626,7 @@ $$ {#eq-residual}
 with $\Delta\tilde v_{ij}(b)$ and $\Delta\tilde p_{ij}(b)$ from @eq-bias-update. It is zero when the states agree with
 the measurements, and the factor's cost is $\|r\|^2_{\Sigma_{ij}}$.
 
-```{.python filename="slamkit/sensors/preint.py"}
+```{.python filename="slamfoundry/sensors/preint.py"}
     dR, dv, dp = correct(pim, bg, ba)
     gW, T = np.array([0.0, 0.0, -g]), pim.dt
     RiT = np.swapaxes(Ri, -1, -2)
@@ -705,7 +705,7 @@ For a body that does not turn, the added velocity and position part is $\sigma_\
 $\begin{bmatrix}T^2 & T^3/2\\ T^3/2 & T^4/4\end{bmatrix}$ on each axis. With $\sigma_\delta = 0.07$ m/s² and $T = 0.5$ s that is
 35 mm/s of velocity and 8.75 mm of position, fully correlated. The white part of @tbl-residual is a few mm/s.
 
-```{.python filename="slamkit/sensors/preint.py"}
+```{.python filename="slamfoundry/sensors/preint.py"}
     J = np.concatenate([np.concatenate([pim.dR_dbg, np.zeros_like(pim.dR_dbg)], -1),
                         np.concatenate([pim.dv_dbg, pim.dv_dba], -1),
                         np.concatenate([pim.dp_dbg, pim.dp_dba], -1)], -2)
@@ -853,7 +853,7 @@ The reader's lab is `exercise.py`. Write `preint_step` (@eq-preint) and `bias_co
 with your correction and compares it with integrating again. Agreement means the rotation vector of $\Delta R$ and
 the two increments within $2\times10^{-6}$ of the book's (for example $\Delta v$ =
 ({{< var ch19.ex_dv_x >}}, {{< var ch19.ex_dv_y >}}, {{< var ch19.ex_dv_z >}}) m/s), and correction errors of
-{{< var ch19.ex_corr_err_v_mms >}} mm/s and {{< var ch19.ex_corr_err_p_mm >}} mm. `--reference` runs slamkit's
+{{< var ch19.ex_corr_err_v_mms >}} mm/s and {{< var ch19.ex_corr_err_p_mm >}} mm. `--reference` runs slamfoundry's
 functions through the same harness and must print "all agree".
 
 ## Write it yourself {#sec-preint-write}

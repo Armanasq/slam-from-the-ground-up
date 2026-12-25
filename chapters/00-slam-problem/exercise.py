@@ -14,8 +14,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, pose
-from slamkit import eval as ev
+from slamfoundry import datasets, pose
+from slamfoundry import eval as ev
 
 
 def dead_reckon(T0, dT, noise_t, noise_yaw):

@@ -4,7 +4,7 @@ import numpy as np
 import gtsam
 from scipy.linalg import expm
 from scipy.spatial.transform import Rotation
-from slamkit import lie
+from slamfoundry import lie
 
 rng = np.random.default_rng(3)
 ANGLES = [0.0, 1e-12, 1e-8, 1e-4, lie.SERIES_BELOW * (1 - 1e-12), lie.SERIES_BELOW, 0.5, 2.0, np.pi - 1e-9]
@@ -151,7 +151,7 @@ def test_first_order_covariance_matches_monte_carlo_on_a_straight_line():
 
 def test_coefficients_are_even_in_the_angle():
     # chapter 13 found _A/_B wrong for negative angles: the closed-form branch tested th, not |th|
-    from slamkit import lie
+    from slamfoundry import lie
     th = np.array([-3.0, -0.5, -1e-6, 1e-6, 0.5, 3.0])
     for f in (lie._A, lie._B, lie._C, lie._D):
         assert np.allclose(f(th), f(-th), rtol=1e-12, atol=0)

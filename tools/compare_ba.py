@@ -1,4 +1,4 @@
-"""Design row 2.4: slamkit.solve on a BAL problem against GTSAM 4.2's LM, and the time of a Schur step against v1's.
+"""Design row 2.4: slamfoundry.solve on a BAL problem against GTSAM 4.2's LM, and the time of a Schur step against v1's.
 
     python tools/compare_ba.py problem-21-11315 problem-16-22106      # development
     python tools/compare_ba.py problem-49-7776                        # held out: the acceptance run
@@ -10,10 +10,10 @@ most a third of ba.solve's. As in chapter 12, observations behind their camera a
 GTSAM gives them zero error, and no point may be behind a camera at either answer. GTSAM runs with diagonal damping, as
 there: its default damping throws points behind the cameras on Ladybug problems. Both graphs come from the same doubles."""
 import os, sys, time
-os.environ["SLAMKIT_NATIVE"] = "0"                    # the row was registered against ba.solve's NumPy code
+os.environ["SLAMFOUNDRY_NATIVE"] = "0"                    # the row was registered against ba.solve's NumPy code
 import gtsam
 import numpy as np
-from slamkit import ba, solve
+from slamfoundry import ba, solve
 
 FLIP = np.diag([1.0, -1, -1, 1])                       # BAL looks along -z with y up, GTSAM along +z with y down
 MAX_ITER = 2000
@@ -70,7 +70,7 @@ def bal(name):
     dF = Fg / rep.cost[-1] - 1
     behind = (depth(p, sg) >= 0).sum()
     ok = abs(dF) <= 1e-6 and behind == 0 and (depth(p, sc) >= 0).sum() == 0
-    print(f"  GTSAM F = {Fg:.10g}, {it} iterations, {t:.1f} s, {behind} behind; F at its answer by slamkit "
+    print(f"  GTSAM F = {Fg:.10g}, {it} iterations, {t:.1f} s, {behind} behind; F at its answer by slamfoundry "
           f"{prob.cost(dict(zip('TXc', sg))):.10g}\n  (F_gtsam - F)/F = {dF:.1e}: {'PASS' if ok else 'FAIL'}", flush=True)
 
 

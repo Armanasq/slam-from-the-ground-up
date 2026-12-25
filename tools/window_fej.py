@@ -20,12 +20,12 @@ import os
 import sys
 import multiprocessing as mp
 
-os.environ["SLAMKIT_NATIVE"] = "0"                                 # the hooks are in the Python window
+os.environ["SLAMFOUNDRY_NATIVE"] = "0"                                 # the hooks are in the Python window
 import numpy as np
 from scipy.stats import t as t_dist
 
-from slamkit import consistency as cs, vio
-from slamkit.lie import exp_so3, log_so3
+from slamfoundry import consistency as cs, vio
+from slamfoundry.lie import exp_so3, log_so3
 from window_nees import SD
 
 

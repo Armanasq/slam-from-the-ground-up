@@ -10,10 +10,10 @@ from multiprocessing import get_context
 
 import cv2
 import numpy as np
-from slamkit import dynamic as dy
-from slamkit import eval as ev
-from slamkit import vo
-from slamkit.pose import inv_T
+from slamfoundry import dynamic as dy
+from slamfoundry import eval as ev
+from slamfoundry import vo
+from slamfoundry.pose import inv_T
 
 SEQS, G, K, BLOCK, RESAMPLES, SEED = ["sitting_static", "walking_static", "walking_xyz", "walking_halfsphere"], 5, dy.K_FR3, 60, 10000, 29
 KNOWN = {"sitting_static": (671, 6.3, 0.21), "walking_static": (709, 12.3, -0.33), "walking_xyz": (759, 32.9, 1.06),

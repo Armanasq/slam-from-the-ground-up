@@ -223,7 +223,7 @@ frame-1 coordinates a static point moves 5 cm to the left: $R = I$, $\mathbf{t} 
 The code reproduces it: the lab prints $\hat u$ = {{< var ch29.hand_pred_u >}}, $|\mathbf{r}|$ =
 {{< var ch29.hand_r_px >}} px and $d^2$ = {{< var ch29.hand_d2 >}}.
 
-```{.python filename="slamkit/mapping/dynamic.py"}
+```{.python filename="slamfoundry/mapping/dynamic.py"}
 def mc_test(u0, z0, s0, u1, s1, T10, K, alpha=0.01):
     """eq-dyn-d2: the squared Mahalanobis norm of the motion-consistency residual under the static hypothesis,
     Sigma = (s0^2 + s1^2) I + sigma_z^2 j j^T with s the keypoint's pixel sigma (1.2^level for ORB), sigma_z =
@@ -241,7 +241,7 @@ The call that reproduces the hand example, and what it prints:
 
 ```python
 import numpy as np
-from slamkit import dynamic as dy
+from slamfoundry import dynamic as dy
 T10 = np.eye(4); T10[0, 3] = -0.05              # the camera moved 5 cm to the right
 r, j = dy.mc_residual(np.array([[400.0, 300.0]]), np.array([2.0]), np.array([[393.0, 300.0]]), T10, dy.K_FR3)
 d2, ok = dy.mc_test(np.array([[400.0, 300.0]]), np.array([2.0]), np.array([1.0]),
@@ -1078,7 +1078,7 @@ gap, showed the recall rising with the person's image motion (@tbl-dyn-gap). The
 
 ### Two tools, two definitions
 
-slamkit's ATE equals TUM's `evaluate_ate.py` on every sequence, and its RPE differs from `evaluate_rpe.py` by up to
+slamfoundry's ATE equals TUM's `evaluate_ate.py` on every sequence, and its RPE differs from `evaluate_rpe.py` by up to
 {{< var ch29.e1_rpe_diff_max_pct >}} %, most on walking_halfsphere (E1). Recomputing by hand in both orders found it: the
 paper defines the error as $(Q_i^{-1}Q_{i+\Delta})^{-1}(P_i^{-1}P_{i+\Delta})$ [@sturm2012benchmark, pdf p. 6], while the
 script builds it from the backward motions, $(P_{i+\Delta}^{-1}P_i)^{-1}(Q_{i+\Delta}^{-1}Q_i)$, whose translation
@@ -1128,7 +1128,7 @@ Checks, written before the first run unless marked post hoc; D2r and F2r were re
 | D2 | background depth 1 s apart, placed by ground truth | the motion capture | median NN distance ≤ 2 cm | fail (statistic's floor), retired, replaced by D2r |
 | D2b (post hoc) | the same, where both frames saw background | the motion capture | ≤ 5 cm | pass |
 | D2r | D2b's statistic on 40 held-out pairs | depth noise, 20 ms delay, motion capture | the bound derived per pair | pass |
-| E1 | ATE and RPE of slamkit | TUM `evaluate_ate.py`, `evaluate_rpe.py` | 0.5 mm, 2 % | fail, finding (RPE definition) |
+| E1 | ATE and RPE of slamfoundry | TUM `evaluate_ate.py`, `evaluate_rpe.py` | 0.5 mm, 2 % | fail, finding (RPE definition) |
 | O1 | ORB-SLAM3 RGB-D, 3 runs | ORB-SLAM2 0.090 to 0.459 m [@bescos2018dynaslam, pdf p. 6] | > 5 cm walking, < 3 cm sitting | pass |
 | F1 | static method, walking_xyz against sitting_static | | ≥ 5 cm and ≥ 3 × | pass |
 | F2 | 30-frame RPE with ≥ 20 % person against < 5 % | | median ≥ 2 × | fail (episode), retired, replaced by F2r |
@@ -1154,7 +1154,7 @@ of @sec-dyn-seeds, which made the pre-registered comparisons look settled.
 keypoints. Fill them in and run it. It runs the motion-consistency odometry on the first
 {{< var ch29.ex_frames >}} frames of walking_xyz with your test in place of the library's and prints your numbers beside the book's: a
 threshold of {{< var ch29.chi2_99 >}} at α = 0.01, {{< var ch29.ex_tested >}} tested keypoints, a rejection rate of
-{{< var ch29.ex_rate_pct >}} % and an ATE of {{< var ch29.ex_ate_cm >}} cm. With `--reference` it uses `slamkit` and
+{{< var ch29.ex_rate_pct >}} % and an ATE of {{< var ch29.ex_ate_cm >}} cm. With `--reference` it uses `slamfoundry` and
 prints "all agree". If your rate is far higher, check the sign of $\mathbf{t}$: $T_{10}$ maps frame-0 coordinates into
 frame 1. If it is slightly off, check that the depth term uses $z_0^2$ and the Jacobian at the predicted point.
 

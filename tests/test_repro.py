@@ -1,8 +1,8 @@
-"""slamkit.repro against answers worked out by hand: a quaternion whose matrix is known, a trajectory moved by a
+"""slamfoundry.repro against answers worked out by hand: a quaternion whose matrix is known, a trajectory moved by a
 known transform, and the verdict rule on cases small enough to check by eye."""
 import numpy as np
 import pytest
-from slamkit import repro, pose
+from slamfoundry import repro, pose
 
 
 def test_reader_quaternion_order_and_units(tmp_path):

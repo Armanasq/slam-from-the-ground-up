@@ -6,7 +6,7 @@ motion since the last tracked frame.
 
 Expected relation, written before the first run: the per-call model predicts one frame of motion whatever the gap, so
 its translation error after a gap of g frames is (g - 1) d, d the distance driven in one frame (from the ground truth,
-independent of slamkit). Pass for the reproduction: for g = 2, 4, 8 the median error is within 30 % of the median
+independent of slamfoundry). Pass for the reproduction: for g = 2, 4, 8 the median error is within 30 % of the median
 (g - 1) d and it grows with g. With the frame index passed to step(), the prediction scales the velocity by the gap,
 and the median error for g = 4 and 8 must fall below 25 % of (g - 1) d.
 
@@ -23,8 +23,8 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from slamkit import camera as cam, datasets, eval as ev, place, system, vo
-from slamkit.pose import inv_T
+from slamfoundry import camera as cam, datasets, eval as ev, place, system, vo
+from slamfoundry.pose import inv_T
 
 warnings.simplefilter("error")
 cv2.setNumThreads(1)

@@ -21,7 +21,7 @@ KEYDIR = EXTRA / "exam_key"
 os.environ["SLAM_EUROC"] = str(EXTRA / "euroc_heldout")
 sys.path.insert(0, str(HERE.parents[1]))
 import numpy as np                                                    # noqa: E402
-from slamkit import datasets, exam                                    # noqa: E402
+from slamfoundry import datasets, exam                                    # noqa: E402
 
 TOL = json.loads((HERE / "tolerances.json").read_text())
 

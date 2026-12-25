@@ -2,7 +2,7 @@
 makes observable, the pixel model with a time offset, and what injected calibration errors do to chapter 20's
 visual-inertial window on EuRoC V2_01.
 
-Development before this script (declared): slamkit/estimation/calib.py was tried once on a noise-free simulation (S1's setting)
+Development before this script (declared): slamfoundry/estimation/calib.py was tried once on a noise-free simulation (S1's setting)
 to confirm the Gauss-Newton converges; nothing on EuRoC was run before the criteria below were written.
 
 Criteria, written before the first run of this script (2026-12-18). Independent answers in brackets.
@@ -63,9 +63,9 @@ from scipy.stats import chi2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import calib, vio, vo, datasets, repro, features as ft
-from slamkit.lie import exp_so3, log_so3
-from slamkit.pose import inv_T
+from slamfoundry import calib, vio, vo, datasets, repro, features as ft
+from slamfoundry.lie import exp_so3, log_so3
+from slamfoundry.pose import inv_T
 
 HERE = Path(__file__).resolve().parent
 SEQ = "V2_01_easy"
@@ -262,8 +262,8 @@ mv = (tv > tk[0] - 1) & (tv < tk[-1] + 1)
 tv_, Rv = tv[mv][::10], Tv[mv][::10, :3, :3]
 g_td, g_cost = calib.coarse_offset(tv_, Rv, (ti, gy, ac), np.arange(-0.5, 0.5, 0.005))
 ov = calib.calibrate_rotation(tv_, Rv, (ti, gy, ac), T_BS[:3, :3], td0=g_td)
-from slamkit import eval as ev
-from slamkit.pose import project_to_SO3
+from slamfoundry import eval as ev
+from slamfoundry.pose import project_to_SO3
 ig, jv = ev.associate(tg, tv[mv], 0.0025, float(CH22["offset_s"]))
 R_BS_gt = project_to_SO3(np.einsum("nji,njk->ik", Tg[ig, :3, :3], Tv[mv][jv, :3, :3]) / len(ig))
 v1 = abs(ov["td"] - float(CH22["offset_s"]))

@@ -55,9 +55,9 @@ from scipy.stats import chi2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, pose
-from slamkit import eval as ev
-from slamkit import filters as fl
+from slamfoundry import datasets, pose
+from slamfoundry import eval as ev
+from slamfoundry import filters as fl
 
 R = Results(__file__)
 HERE = Path(__file__).resolve().parent

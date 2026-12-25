@@ -1,15 +1,15 @@
 """Every compiled kernel against its NumPy twin, on random input and on the edges where compiled code goes wrong: empty
 arrays, strided views, odd sizes, wrong shapes. Skipped, kernel by kernel, where the kernels were not built.
-The known answers that do not come from slamkit are marked as such."""
+The known answers that do not come from slamfoundry are marked as such."""
 import numpy as np
 import pytest
 
-from slamkit import _native, features
+from slamfoundry import _native, features
 
 
 def built(name):
     if _native.load(name) is None:
-        pytest.skip(f"slamkit._native.{name} is not built (python setup.py build_ext --inplace) or is switched off")
+        pytest.skip(f"slamfoundry._native.{name} is not built (python setup.py build_ext --inplace) or is switched off")
     return _native.load(name)
 
 

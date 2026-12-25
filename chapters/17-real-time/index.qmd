@@ -40,7 +40,7 @@ Chapter 16 ran its loops one after the other and gave each frame all the time it
 {{< var ch16.ms_frame_full >}} ms per KITTI frame, and KITTI's camera delivers one about every 100 ms, so that system
 could not have run on the car. This chapter asks what "real time" means for that system, measures where its time goes,
 and shows what happens to the trajectory when frames arrive faster than the system finishes them. The library is
-`slamkit/pipeline/profile.py`; it changes nothing that chapter 16's system computes.
+`slamfoundry/pipeline/profile.py`; it changes nothing that chapter 16's system computes.
 
 ## Budgets: frame rate, latency and throughput {#sec-rt-budget}
 
@@ -95,7 +95,7 @@ and the frame closes at 10. The intervals are [0, 1) other, [1, 3) A, [3, 6) B, 
 $2 + 1 = 3$ ms, B has 3 ms and other has $1 + 3 = 4$ ms, and $3 + 3 + 4 = 10$. `tests/test_profile.py` feeds exactly
 these six clock readings to `profile.Profiler` through a fake clock and gets 3, 3, 4 and 10.
 
-```{.python filename="slamkit/pipeline/profile.py"}
+```{.python filename="slamfoundry/pipeline/profile.py"}
     @contextmanager
     def stage(self, name):
         t = self._tls
@@ -152,7 +152,7 @@ average of the machine, which other jobs share, was {{< var ch17.load_profile >}
 
 ```python
 import time
-from slamkit import profile, system
+from slamfoundry import profile, system
 prof = profile.instrument(profile.Profiler())
 slam = system.KeyframeSLAM(K, b, voc)               # chapter 16's system and vocabulary
 for k in range(20):
@@ -264,7 +264,7 @@ time on the newest frame there is, so its poses come out earlier after their ima
 ![The seven frames. A dot is an arrival, a dotted line a wait, a bar the service, a cross a frame that is dropped. "Late" is the time from
 the arrival to the end of the service.](figures/seven-frames.png){#fig-rt-seven}
 
-```{.python filename="slamkit/pipeline/profile.py"}
+```{.python filename="slamfoundry/pipeline/profile.py"}
     for i in range(n):
         serve_until(arrive[i])
         if depth is not None and len(waiting) >= depth and free > arrive[i]:
@@ -468,7 +468,7 @@ are accepted and start at 250, 500, 750, 1000 and 1250 ms, so their latencies gr
 seventh is refused. The last latency equals the bound $4 \times 0.25 = 1.0$ s. `test_keyframe_queue_by_hand` gets
 the same list from `profile.KeyframeQueue`.
 
-```{.python filename="slamkit/pipeline/profile.py"}
+```{.python filename="slamfoundry/pipeline/profile.py"}
     def waiting(self, t):
         """Keyframes accepted before t that the mapper has not started at t (ORB-SLAM3's KeyframesInQueue)."""
         return sum(1 for s in self.start if s > t)

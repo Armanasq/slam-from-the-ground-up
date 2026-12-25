@@ -25,7 +25,7 @@
 
 ### B3 fails on all four benchmarks (first smoke run, 2026-12-17)
 
-- What failed: slamkit's `exact=False` Gauss-Newton and GTSAM's `GaussNewtonOptimizer`, both from slamkit's exact
+- What failed: slamfoundry's `exact=False` Gauss-Newton and GTSAM's `GaussNewtonOptimizer`, both from slamfoundry's exact
   optimum, differed by 6e-4 m (intel), 5e-3 m (manhattan), 4e-4 (sphere2500) and 1e-5 m (parking-garage), against a
   threshold of 1e-6; KITTI A passed at 1.0e-6 m
 - Tests that found two causes:
@@ -37,7 +37,7 @@
     it to 1e-16 on random poses and different from Log by up to 0.5; Pose3's is Log. Source: `Pose2.cpp`,
     `ChartAtOrigin::Local`, lines 111 to 121 (read at tag 4.2.0). On SE(2) GTSAM minimises a different cost, so B3's
     expectation was wrong there too
-- Post hoc: B3b runs GTSAM without the early stop and gives slamkit GTSAM's Pose2 residual
+- Post hoc: B3b runs GTSAM without the early stop and gives slamfoundry GTSAM's Pose2 residual
 - Status: open
 
 ### A measurement that looked wrong: online iSAM2 worse than dead reckoning (smoke, seed 0)

@@ -1,7 +1,8 @@
-# How slamkit is put together
+# How SLAMFoundry is put together
 
 For someone who wants to change or extend the library. [Which function do I call?](where-to-look.md) is for using it. What a function computes
-is explained in its chapter, how it is tested in [CONTRIBUTING.md](../CONTRIBUTING.md).
+is explained in its chapter, how it is tested in [CONTRIBUTING.md](../CONTRIBUTING.md). Commits before 25 December 2026 have the library under its
+former name, in `slamkit/`.
 
 ## The layers
 
@@ -21,23 +22,23 @@ exceptions: `tests/test_layers.py` reads this table and every import, those insi
 | `evaluation` | `eval`, `repro`, `exam` | a finished trajectory and a reference; it never feeds a result back | `core` |
 | `diagnostics` | `consistency`, `faults` | whole runs, with or without a reference | up to `evaluation` |
 
-`_native` holds the compiled kernels. Any layer may call it, and it imports nothing from slamkit.
+`_native` holds the compiled kernels. Any layer may call it, and it imports nothing from slamfoundry.
 
 Some places are less obvious:
 
 - `ba` holds the solver of bundle adjustment and also chapter 12's odometry, which is `vo` with an adjustment after each keyframe. That
   puts the whole module above `frontend`
 - `umeyama` lives in `core.pose`, because scoring a trajectory and registering point clouds both need it. `eval.umeyama` is the same function
-- `lie_single` is `slamkit.lie`, the functions the chapters use. Most take one element at a time. `core.lie` takes stacks and rounds its
+- `lie_single` is `slamfoundry.lie`, the functions the chapters use. Most take one element at a time. `core.lie` takes stacks and rounds its
   logarithm differently, so the two are not interchangeable
 
 ## Names
 
-The public name of a module is flat: `slamkit.vio` is `slamkit.estimation.vio`, one object under two names. Replacing a function in
-one replaces it in the other, and a pickle that names `slamkit.vio.State` still loads. Chapters, tools and tests use the flat names. Code inside the library
+The public name of a module is flat: `slamfoundry.vio` is `slamfoundry.estimation.vio`, one object under two names. Replacing a function in
+one replaces it in the other, and a pickle that names `slamfoundry.vio.State` still loads. Chapters, tools and tests use the flat names. Code inside the library
 imports the real place, `from ..frontend import vo`, so that the layers can be read and checked.
 
-The table of flat names, `_LAYERS`, and the few lines that resolve them are in `slamkit/__init__.py`. `import slamkit` loads no module. SciPy comes
+The table of flat names, `_LAYERS`, and the few lines that resolve them are in `slamfoundry/__init__.py`. `import slamfoundry` loads no module. SciPy comes
 with the first module that needs it, and OpenCV, PyTorch, GTSAM and Numba with the first function that needs them (`core/_lazy.py`).
 
 An editor or a type checker that does not run the code cannot follow a flat name. It can follow the real one.
@@ -47,8 +48,8 @@ An editor or a type checker that does not run the code cannot follow a flat name
 A module:
 
 1. Choose the lowest layer that has everything it needs. If it needs something from a higher one, move that small function down, or the module up
-2. Add its name to `_LAYERS` in `slamkit/__init__.py`
-3. Write `tests/test_<name>.py` with an answer that does not come from slamkit
+2. Add its name to `_LAYERS` in `slamfoundry/__init__.py`
+3. Write `tests/test_<name>.py` with an answer that does not come from slamfoundry
 
 A factor:
 
@@ -76,11 +77,11 @@ They meet in plain NumPy arrays, never in tensors of a network:
 - `learned` goes the other way: it differentiates a Gauss-Newton solution with respect to its weights and measurements, which is how a network learns through a solver. It is PyTorch
   from end to end, made for one small problem, and calls no solver of `optim`
 
-To use another network, return the same arrays from it. No module trains a network. DPVO in chapter 31 runs outside slamkit.
+To use another network, return the same arrays from it. No module trains a network. DPVO in chapter 31 runs outside slamfoundry.
 
 ## What has been checked, and what has not
 
-slamkit has no label such as "stable" or "experimental" on a module. The evidence is in four places:
+slamfoundry has no label such as "stable" or "experimental" on a module. The evidence is in four places:
 
 - the test of the module names its independent answer in the first lines: SciPy, GTSAM, OpenCV, evo, a value worked out by hand or a finite difference
 - the chapter says how it does on real data, with failed checks named at the top

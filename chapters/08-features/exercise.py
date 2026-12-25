@@ -1,7 +1,7 @@
 """Chapter 08, the reader's lab. Fill in the two functions, then run:
 
     python chapters/08-features/exercise.py               # your functions
-    python chapters/08-features/exercise.py --reference   # slamkit's, which must print "all agree"
+    python chapters/08-features/exercise.py --reference   # slamfoundry's, which must print "all agree"
 
 It computes the Harris response of KITTI 00 frame 1000 and counts its corners, then matches ORB features between
 EuRoC V2_01 cam0 frames 700 and 701, labels every candidate match by the ground-truth epipolar geometry, and scores
@@ -15,7 +15,7 @@ from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import camera as cam, datasets, features as ft, pose
+from slamfoundry import camera as cam, datasets, features as ft, pose
 
 
 def harris_response(img, block=3, k=0.04):

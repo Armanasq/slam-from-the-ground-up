@@ -4,8 +4,8 @@
 
 A course in simultaneous localization and mapping that you follow by building the system. In 38 chapters it goes from
 coordinate frames to visual-inertial and LiDAR odometry, maps, and the question of when to believe an estimate. Most
-chapters add a module to one Python library, `slamkit`, run it on recorded data, and compare the result with an answer
-that `slamkit` did not produce.
+chapters add a module to one Python library, SLAMFoundry (`import slamfoundry`), run it on recorded data, and compare
+the result with an answer that `slamfoundry` did not produce.
 
 **[Read the book online](https://armanasq.github.io/slam-from-the-ground-up/)** ·
 [PDF](https://armanasq.github.io/slam-from-the-ground-up/SLAM-from-the-Ground-Up.pdf) ·
@@ -44,11 +44,11 @@ By the end you should be able to
 | Maps and the world in them | 28–31 | occupancy and semantic maps, dynamic scenes, learned front ends |
 | Trust and independence | 32–36 | consistency tests, certified optimality, a failure atlas, a reproduced paper, a final exam with graders |
 | Speed | 37 | programming a GPU in CUDA: when it pays, honest timing, sums that repeat |
-| Workshop | 7 sessions | a complete stereo SLAM system in under 900 lines, from an empty folder and without `slamkit` |
+| Workshop | 7 sessions | a complete stereo SLAM system in under 900 lines, from an empty folder and without `slamfoundry` |
 
 Every chapter from 00 to 35, and 37, has a section "Write it yourself": you write its method from an empty file with NumPy, SciPy and
 OpenCV, test it against an answer you know, watch it fail, and repair it. The result is a `scratch.py` of 140 to 350 lines
-that never imports `slamkit`. In the
+that never imports `slamfoundry`. In the
 [workshop](https://armanasq.github.io/slam-from-the-ground-up/workshop/) you write the whole system yourself: each function with
 its test first, then the reasons for the code, then ten planted bugs to learn debugging on.
 
@@ -64,21 +64,21 @@ git clone --depth 1 https://github.com/Armanasq/slam-from-the-ground-up.git     
 cd slam-from-the-ground-up
 uv venv --python 3.10 .venv && source .venv/bin/activate
 uv pip install -e ".[check,labs]"
-python -m slamkit                    # what is installed and built, and what would make it slow
+python -m slamfoundry                # what is installed and built, and what would make it slow
 python tools/smoke_install.py        # GTSAM and evo against answers worked out by hand
 ```
 
-The installation compiles the kernels, which takes a few minutes without printing anything. To use `slamkit` in a project of
-your own, without the course: `uv pip install "slamkit @ git+https://github.com/Armanasq/slam-from-the-ground-up.git"`.
+The installation compiles the kernels, which takes a few minutes without printing anything. To use `slamfoundry` in a project of
+your own, without the course: `uv pip install "slamfoundry @ git+https://github.com/Armanasq/slam-from-the-ground-up.git"`.
 
 This example needs no dataset. A robot drives one lap and its odometry drifts; one loop closure pulls the path back.
 
 ```python
 import numpy as np
-from slamkit import eval as ev, lie, opt
-from slamkit.factors import Noise
-from slamkit.graph import PoseGraph, odometry_chain
-from slamkit.pose import inv_T
+from slamfoundry import eval as ev, lie, opt
+from slamfoundry.factors import Noise
+from slamfoundry.graph import PoseGraph, odometry_chain
+from slamfoundry.pose import inv_T
 
 rng = np.random.default_rng(0)
 n = 100                                                        # one lap of a circle, 100 poses
@@ -119,12 +119,12 @@ Chapter 13 builds this solver, and chapter 14 shows what one false loop closure 
 
 | Extra | Adds | Needed for |
 |---|---|---|
-| `check` | GTSAM 4.2, evo 1.38.0, pytest and a few smaller ones; NumPy below 2, which GTSAM 4.2 needs | the tests and labs; used to check `slamkit`, and by the few chapters that solve a graph in GTSAM |
+| `check` | GTSAM 4.2, evo 1.38.0, pytest and a few smaller ones; NumPy below 2, which GTSAM 4.2 needs | the tests and labs; used to check `slamfoundry`, and by the few chapters that solve a graph in GTSAM |
 | `labs` | OpenCV, Open3D | chapters 07 onward |
 | `fast` | Numba | compiled LiDAR kernels (chapter 26) |
 | `learned` | PyTorch | chapter 31 |
 
-`slamkit` by itself needs only NumPy, SciPy and Matplotlib. It is tested with NumPy 1.26 on Python 3.10, which the published
+`slamfoundry` by itself needs only NumPy, SciPy and Matplotlib. It is tested with NumPy 1.26 on Python 3.10, which the published
 numbers use, and with NumPy 2 on Python 3.12.
 
 Chapters 10, 16, 20, 29, 31 and 35 also compare with ORB-SLAM3 or DPVO, which you build yourself.
@@ -133,17 +133,17 @@ Chapters 10, 16, 20, 29, 31 and 35 also compare with ORB-SLAM3 or DPVO, which yo
 
 ### Compiled kernels
 
-`slamkit` is written in NumPy, so that you can read it. The slowest loops also exist in C++, and four whole jobs in CUDA:
+`slamfoundry` is written in NumPy, so that you can read it. The slowest loops also exist in C++, and four whole jobs in CUDA:
 matching descriptors, matching 2D scans, building an occupancy map, and bundle adjustment. The C++ kernels are built during
 the installation if there is a compiler, the CUDA ones if there is also an `nvcc` that knows your card (a Linux distribution's
-often does not). `python -m slamkit` lists what was built. To build them again and see what the compilers say:
+often does not). `python -m slamfoundry` lists what was built. To build them again and see what the compilers say:
 
 ```bash
 python setup.py build_ext --inplace
 ```
 
-The C++ kernels are used when they are there; `SLAMKIT_NATIVE=0` turns them off, and the labs run without them. The CUDA
-kernels run only with `SLAMKIT_CUDA=1`, and it is an error to ask for one that was not built. Tests hold each kernel to the NumPy code, either bit for bit or within a stated rounding
+The C++ kernels are used when they are there; `SLAMFOUNDRY_NATIVE=0` turns them off, and the labs run without them. The CUDA
+kernels run only with `SLAMFOUNDRY_CUDA=1`, and it is an error to ask for one that was not built. Tests hold each kernel to the NumPy code, either bit for bit or within a stated rounding
 error. [The kernel notes](docs/native-kernels.md) give the measured gains, held-out data included, and the
 kernels that were dropped because they did not pay.
 
@@ -176,7 +176,7 @@ other values should agree with the book, and the chapter says how closely.
 
 ## How the results are checked
 
-A lab compares `slamkit` with something independent of it: a second library, a hand calculation, a number printed in a
+A lab compares `slamfoundry` with something independent of it: a second library, a hand calculation, a number printed in a
 paper, or another sensor. A threshold is written down before the run it judges, and a check added after a result was seen
 is marked "post hoc".
 
@@ -196,7 +196,7 @@ wrong, untested or limited beyond that.
 
 ## The library
 
-`slamkit` depends on NumPy, SciPy and Matplotlib; the heavier packages are imported only by the functions that use
+`slamfoundry` depends on NumPy, SciPy and Matplotlib; the heavier packages are imported only by the functions that use
 them. It is written to be read beside the chapters. It is not a production SLAM system, and names can still change
 between versions.
 
@@ -211,7 +211,7 @@ between versions.
 | Evaluation and diagnosis | `eval`, `consistency`, `faults`, `repro`, `exam` |
 | Readers | `datasets`, `io` (KITTI, EuRoC, TUM) |
 
-The files sit in layers, each of which uses only the ones below it: `slamkit.vio` is `slamkit/estimation/vio.py`. [The architecture](docs/architecture.md) lists
+The files sit in layers, each of which uses only the ones below it: `slamfoundry.vio` is `slamfoundry/estimation/vio.py`. [The architecture](docs/architecture.md) lists
 them and says how to add a module, a factor, a sensor or a kernel.
 
 $T_{AB}$ maps coordinates in frame B to frame A, quaternions are Hamilton and scalar first, and SE(3) tangent vectors
@@ -223,10 +223,10 @@ are ordered translation first, with perturbations on the right.
 chapters/NN-slug/   index.qmd (text), scratch.py (the method from an empty file), validate.py (lab),
                     exercise.py, results.json, figures/, ledger.md
 workshop/           seven sessions, the system they build (myslam/) and its tests
-slamkit/            the library, one folder per layer
-tests/              slamkit against SciPy, GTSAM, evo, hand values and finite differences
+slamfoundry/        the library, one folder per layer
+tests/              slamfoundry against SciPy, GTSAM, evo, hand values and finite differences
 tools/              data download, result collection, citation, snippet and prose checks
-docs/               the architecture of slamkit, known issues, the rules and gains of the compiled kernels, a diagnosis log
+docs/               the architecture of slamfoundry, known issues, the rules and gains of the compiled kernels, a diagnosis log
 CONTRIBUTING.md     how a change is tested, and how a check is written
 LEDGER.md           index of every failure and what was learned from it
 ```
@@ -260,7 +260,7 @@ GitHub's "Cite this repository" button reads [CITATION.cff](CITATION.cff). In Bi
   title  = {{SLAM} from the Ground Up: Localization and Mapping, Built and Checked One Piece at a Time},
   year   = {2026},
   url    = {https://armanasq.github.io/slam-from-the-ground-up/},
-  note   = {Online book and the slamkit Python library}
+  note   = {Online book and the slamfoundry Python library}
 }
 ```
 

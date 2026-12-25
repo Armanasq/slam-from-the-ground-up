@@ -102,7 +102,7 @@ One entry per failed check or false premise, newest last.
   rotation metric (RPE, evo's full-pose APE) computed with this file is wrong. Our stereo scoring does not use it.
 - Not done: the criterion was not changed.
 
-## 9. 2026-12-17 F1 (file accounting) and E1 (slamkit equals evo): FAIL, open
+## 9. 2026-12-17 F1 (file accounting) and E1 (slamfoundry equals evo): FAIL, open
 
 - F1 failed on 10 of 60 files, all stereo (V2_01 and V2_03): timestamps not strictly increasing.
 - Test that found the cause: the repeated rows are exact copies of the previous row (same time, same pose), and they
@@ -110,10 +110,10 @@ One entry per failed check or false premise, newest last.
   the last timestamp again for a frame that was not tracked, and mark it lost only if the state is LOST, not
   RECENTLY_LOST, so `SaveTrajectoryEuRoC` writes it.
 - E1 failed by up to 61 mm with unequal pair counts, on the same stereo files. Test: with the repeated rows removed,
-  evo equals slamkit exactly on all 15 stereo runs, pairs included. slamkit pairs each ground-truth sample once and
+  evo equals slamfoundry exactly on all 15 stereo runs, pairs included. slamfoundry pairs each ground-truth sample once and
   keeps the first copy; evo pairs every copy. The authors' script reads the file into a dictionary keyed by time, so
   it also keeps one. This test now runs inside `validate.py` (value `e1_dedup_max_diff_m`: 7e-16 m, pairs equal).
-- Not done: neither check was changed; the stereo ATE in the chapter is slamkit's, which matches the authors' rule.
+- Not done: neither check was changed; the stereo ATE in the chapter is slamfoundry's, which matches the authors' rule.
 
 ## 10. 2026-12-17 R-mi_v201, R-st_v202, R-st_v203: FAIL, open
 
@@ -130,7 +130,7 @@ One entry per failed check or false premise, newest last.
 
 - Findings (`decisions.json`): G2 (the authors' left-camera file pairs R_CW with the camera's world position), F1
   (ORB-SLAM3 rewrites the last pose for RECENTLY_LOST frames), E1 (the duplicate rows; deduplicated, evo equals
-  slamkit to 7e-16 m), R-st_v203 (every stereo run of V2_03 loses tracking; Table II most likely scored a partial
+  slamfoundry to 7e-16 m), R-st_v203 (every stereo run of V2_03 loses tracking; Table II most likely scored a partial
   trajectory)
 - Retired and replaced, the replacements written in `validate.py` before any of their runs: P-YAW by P-YAWr (the
   first-pose bound derived from float32 round-off, 280 u (1 + L)); R-si_v203 and R-st_v202 by R-si_v203r and

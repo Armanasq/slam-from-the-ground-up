@@ -15,8 +15,8 @@ import numpy as np
 from scipy.spatial import cKDTree
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, SMOKE, Results, diagnostic, plt
-from slamkit import datasets, grid, lio
-from slamkit.pose import transform
+from slamfoundry import datasets, grid, lio
+from slamfoundry.pose import transform
 
 STARTS = [1000] if SMOKE else [*range(100, 4301, 350), 1000]
 CLOUDS = ("raw", "thin", "map")

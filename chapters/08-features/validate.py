@@ -1,25 +1,25 @@
 """Chapter 08 lab: corners, descriptors and tracks on KITTI 00 and EuRoC V2_01, every match labelled by known geometry.
 
 Criteria, written before the first run (2026-12-17):
-  F1 slamkit's FAST segment test (t = 20, n = 9, no suppression) flags exactly the pixels OpenCV's FAST (TYPE_9_16,
+  F1 slamfoundry's FAST segment test (t = 20, n = 9, no suppression) flags exactly the pixels OpenCV's FAST (TYPE_9_16,
      nonmaxSuppression off) returns, on KITTI 00 frame 1000 and EuRoC cam0 frame 700, at every pixel at least 4 px
      from the border
-  H1 slamkit's smaller eigenvalue and Harris response (block 3, k = 0.04) times the OpenCV scale derived in the text
+  H1 slamfoundry's smaller eigenvalue and Harris response (block 3, k = 0.04) times the OpenCV scale derived in the text
      equal cv2.cornerMinEigenVal and cv2.cornerHarris on the same two images to 1e-4 of the largest response
-  H2 slamkit.shi_tomasi(2000, quality 0.01, min distance 7) and cv2.goodFeaturesToTrack with the same settings:
-     at least 95 % of slamkit's corners are OpenCV corners at the same pixel, and the counts agree within 2 %
-  O1 slamkit's intensity-centroid angle equals OpenCV's ORB keypoint angle for level-0 keypoints of both images,
+  H2 slamfoundry.shi_tomasi(2000, quality 0.01, min distance 7) and cv2.goodFeaturesToTrack with the same settings:
+     at least 95 % of slamfoundry's corners are OpenCV corners at the same pixel, and the counts agree within 2 %
+  O1 slamfoundry's intensity-centroid angle equals OpenCV's ORB keypoint angle for level-0 keypoints of both images,
      99 % within 0.5 deg (OpenCV's fastAtan2 is good to about 0.3 deg)
   O2 rotating the images by 30 deg (counter-clockwise on screen, cv2.getRotationMatrix2D): the angle of the same
      level-0 keypoints changes by -30 +- 3 deg (median), and with the moment names swapped as in the listing printed
      by Gao and Zhang (pdf p. 155) by +30 +- 3 deg
-  M1 slamkit's Hamming matcher and cv2.BFMatcher(NORM_HAMMING).knnMatch(k=2) on ORB descriptors of KITTI 1000 and
+  M1 slamfoundry's Hamming matcher and cv2.BFMatcher(NORM_HAMMING).knnMatch(k=2) on ORB descriptors of KITTI 1000 and
      1001: the two nearest distances are identical for every query, and the nearest index identical wherever the two
      distances differ
-  K1 slamkit.klt (pyramidal Gauss-Newton) and cv2.calcOpticalFlowPyrLK (window 21, 3 levels, 30 iterations,
+  K1 slamfoundry.klt (pyramidal Gauss-Newton) and cv2.calcOpticalFlowPyrLK (window 21, 3 levels, 30 iterations,
      eps 0.01) on Shi-Tomasi corners of KITTI 1000 -> 1001 and EuRoC 700 -> 701, points OpenCV tracks and that lie
      30 px or more inside the image: median difference below 0.05 px, 95th percentile below 0.25 px
-  K2 slamkit.klt on KITTI frame 1000 and a copy moved by a Fourier shift of (2.3, -1.6) px (the image mirrored to
+  K2 slamfoundry.klt on KITTI frame 1000 and a copy moved by a Fourier shift of (2.3, -1.6) px (the image mirrored to
      make it periodic first), 300 corners at least 60 px inside: error median below 0.02 px, 95th percentile 0.1 px
   K3 the precision of a Lucas-Kanade track predicted by eq-klt-cov, sqrt(2) sigma_n / sqrt(lambda_min(H)) along the
      weakest direction, against 100 Monte Carlo runs with Gaussian noise sigma_n = 2 grey levels on both images,
@@ -56,7 +56,7 @@ from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import camera as cam, datasets, features as ft, pose
+from slamfoundry import camera as cam, datasets, features as ft, pose
 
 T0 = time.time()
 tick = lambda name: print(f"TIME {name}: {time.time() - T0:.0f} s", flush=True)
@@ -336,7 +336,7 @@ if __name__ == "__main__":
         ok = (st.ravel() == 1) & (cvp[:, 0, 0] > 30) & (cvp[:, 0, 0] < w - 30) & (cvp[:, 0, 1] > 30) & (cvp[:, 0, 1] < h - 30)
         dd = np.linalg.norm(mine[ok] - cvp[ok, 0], axis=1)
         k1r.append((np.median(dd), np.percentile(dd, 95), int(ok.sum())))
-    R.check("K1 slamkit KLT = OpenCV pyramidal LK", all(m < 0.05 and q < 0.25 for m, q, _ in k1r),
+    R.check("K1 slamfoundry KLT = OpenCV pyramidal LK", all(m < 0.05 and q < 0.25 for m, q, _ in k1r),
             ", ".join(f"median {m:.3f} px, P95 {q:.3f} px over {n}" for m, q, n in k1r))
     R["k1_median"], R["k1_p95"] = f"{max(m for m, _, _ in k1r):.3f}", f"{max(q for _, q, _ in k1r):.2f}"
 

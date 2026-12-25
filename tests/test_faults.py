@@ -1,8 +1,8 @@
-"""slamkit.faults against hand answers: no dataset needed."""
+"""slamfoundry.faults against hand answers: no dataset needed."""
 import numpy as np
 from scipy.stats import chi2
 
-from slamkit import faults
+from slamfoundry import faults
 
 
 def _flow(x, y, f):
@@ -12,7 +12,7 @@ def _flow(x, y, f):
 
 def test_rotflow_is_the_flow_of_a_small_rotation():
     # a point at (x, y, 1) seen by a camera rotated by delta: X' = Exp(-delta) X; compare with J delta
-    from slamkit.lie import exp_so3
+    from slamfoundry.lie import exp_so3
     f, x, y, d = 458.0, 0.3, -0.2, np.array([1e-6, -2e-6, 3e-6])     # small: the flow is first order
     X = np.array([x, y, 1.0]) * 4.0
     Xn = exp_so3(-d) @ X
@@ -97,7 +97,7 @@ def test_loop_chi2_has_six_degrees_of_freedom_when_the_noise_is_the_stated_one()
     """One true loop per run, odometry noise drawn from the model the gate assumes: the statistic must be chi^2 with 6
     dof (mean 6, 1 % above the 99 % bound), and to first order the cost of the solved graph, which for a single loop is
     the innovation's Mahalanobis distance. The residual after the solve, whitened by the loop alone, is far below."""
-    from slamkit import lie
+    from slamfoundry import lie
     n, sig = 60, (2e-3, 5e-3)
     t = 0.2 * np.arange(n)                                                 # two laps of 6 s, so laps meet after > 5 s
     a = 2 * np.pi * t / 6.0

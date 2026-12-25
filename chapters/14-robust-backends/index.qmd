@@ -42,8 +42,8 @@ Huber on every block down-weighted a true closure between the same pair of poses
 opened the solver. Here the false loop closure is the problem, and five answers to it are built and measured:
 M-estimators on the loop closures, switchable constraints, dynamic covariance scaling (DCS), graduated non-convexity
 (GNC) and pairwise consistency maximisation (PCM). The false closures are injected into three pose graphs at known
-rates from 1 % to 70 %, so every rejection is scored against the truth. The code is `slamkit/optim/robust.py`, built on `slamkit/optim/opt.py` and
-`slamkit/optim/graph.py`.
+rates from 1 % to 70 %, so every rejection is scored against the truth. The code is `slamfoundry/optim/robust.py`, built on `slamfoundry/optim/opt.py` and
+`slamfoundry/optim/graph.py`.
 
 ## Where false loop closures come from {#sec-robust-sources}
 
@@ -211,7 +211,7 @@ $$ {#eq-robust-dcs-rho}
 
 which is continuous at $u^2 = \Phi$ and bounded by $\tfrac32 \Phi$.
 
-```{.python filename="slamkit/optim/robust.py"}
+```{.python filename="slamfoundry/optim/robust.py"}
 def dcs_scale(chi2, phi):
     """Dynamic covariance scaling: s = min(1, 2 Phi / (Phi + chi2)); the residual is multiplied by s. # eq-robust-dcs"""
     return np.minimum(1.0, 2.0 * phi / (phi + chi2))
@@ -228,7 +228,7 @@ $4\Phi^2(\Phi - \chi^2)/(\Phi + \chi^2)^3$ as the weight (RainerKuemmerle/g2o, c
 $\chi^2 > \Phi$, so a closure just outside the cap enters $H$ with negative information; the older g2o bundled with
 ORB-SLAM3 uses $s^2$ (`Thirdparty/g2o/g2o/core/robust_kernel_impl.cpp:160`). "DCS" in a results table therefore needs a
 library and a version beside it. `tests/test_robust.py` records the GTSAM case. Check G2 in the lab shows that it does not move GTSAM away from
-slamkit's DCS answer on KITTI 00, where both stop on the weight. @fig-robust-kernels compares the kernels of this section.
+slamfoundry's DCS answer on KITTI 00, where both stop on the weight. @fig-robust-kernels compares the kernels of this section.
 
 ![Left and middle: cost $\rho(u)$ and IRLS weight $w(u)$ against the Mahalanobis norm $u$ of a 3-dof block (intel,
 M3500), with Huber and Cauchy at $\sqrt{\chi^2_3(0.95)}$, Geman-McClure with $c = 1$ (the switch-eliminated SC cost)
@@ -277,7 +277,7 @@ the first, smooth cost must lean towards the true closures. When enough false on
 orange crosses: the false ones. The dot is the estimate after each stage, one weighted solve, so it can lag behind the minimum. The
 square in the last panel is the same kernel minimised directly from dead reckoning.](figures/gnc-landscape.png){#fig-robust-landscape}
 
-```{.python filename="slamkit/optim/robust.py"}
+```{.python filename="slamfoundry/optim/robust.py"}
     r2 = np.asarray(r2, float)
     if loss == "gm":
         return (mu * c2 / (r2 + mu * c2)) ** 2
@@ -290,7 +290,7 @@ previous solution as the start [@yang2020gnc, pdf pp. 3, 4, 6]. `robust.gnc` sol
 method, from the previous answer. GTSAM 4.2's `GncOptimizer` makes two different choices: every variable update
 starts from the initial values rather than the previous answer, and $\mu$ is set from the residuals at the initial
 values rather than after the first solve (`GncOptimizer.h`, lines 188 to 190, 239, 285 and 299 [@gtsam42gnc]). With
-`warm=False` slamkit does the same, and check G1 compares that form with `GncLMOptimizer` itself. The initialisation
+`warm=False` slamfoundry does the same, and check G1 compares that form with `GncLMOptimizer` itself. The initialisation
 study in @sec-robust-init runs both forms.
 
 ### One loop closure by hand {#sec-robust-hand}
@@ -316,7 +316,7 @@ that bias shows up in the 0 % rows of the lab. The library gives the same number
 ```python
 import numpy as np
 from scipy.stats import chi2
-from slamkit import opt, robust
+from slamfoundry import opt, robust
 
 r = np.array([0.4, 0.3, 0.02])                  # loop-closure residual: x, y (m), heading (rad)
 L = np.diag([1 / 0.2, 1 / 0.2, 1 / 0.05])       # whitening for sigma 0.2 m, 0.2 m, 0.05 rad
@@ -419,7 +419,7 @@ odometry as two independent draws and gets $\Sigma_{ab}$ wrong for every nested 
 `tests/test_robust.py` checks @eq-robust-pcm-cov by Monte Carlo on random chains in SE(2) and SE(3): $q$ has mean
 $d$ and the right tail. Check M2 does the same on KITTI 00.
 
-```{.python filename="slamkit/optim/robust.py"}
+```{.python filename="slamfoundry/optim/robust.py"}
         p1, q1 = np.minimum(i1[a], i1[b]), np.maximum(i1[a], i1[b])
         p2, q2 = np.minimum(i0[a], i0[b]), np.maximum(i0[a], i0[b])
         lo, hi = np.maximum(p1, p2), np.minimum(q1, q2)
@@ -829,7 +829,7 @@ cause, and an entry for a runtime change that was tried and reverted because it 
 | K1 | Huber, Cauchy, Geman-McClure and DCS weights, $u$ from $10^{-3}$ to $10^3$ | GTSAM 4.2 `mEstimator` | $10^{-12}$ relative | pass |
 | K2 | SC started at the Geman-McClure answer, KITTI 00 at 10 % | @eq-robust-sc-elim | poses $10^{-6}$ m, $s^2$ $10^{-6}$ | pass |
 | G1 | GNC-TLS in GTSAM's form, KITTI 00 at 10 % | GTSAM 4.2 `GncLMOptimizer` | same accepted set, poses $10^{-4}$ m | pass |
-| G2 | slamkit's DCS answer, same graph | GTSAM LM with `DCS` noise models | moves $\le 10^{-5}$ m | pass |
+| G2 | slamfoundry's DCS answer, same graph | GTSAM LM with `DCS` noise models | moves $\le 10^{-5}$ m | pass |
 | M1 | greedy clique on every KITTI 00 consistency graph | networkx exact maximum clique | same size | pass |
 | M2 | true pairs above the 99 % gate, 20 noise draws | $\chi^2_6$ | 0.5 to 2 % | pass |
 | M2b (post hoc) | the same over 400 draws | $\chi^2_6$ | 0.5 to 2 % | pass |
@@ -844,9 +844,9 @@ cause, and an entry for a runtime change that was tried and reverted because it 
 answer; P tests a published claim on this setup. {#tbl-robust-checks}
 
 K1, K2, G1 and G2 tie the implementation to GTSAM and to the hand derivation: the kernel weights agree to rounding,
-switchable constraints rest at the Geman-McClure answer (poses {{< var ch14.k2_dp >}} m), slamkit's GNC in GTSAM's
+switchable constraints rest at the Geman-McClure answer (poses {{< var ch14.k2_dp >}} m), slamfoundry's GNC in GTSAM's
 form accepts the same {{< var ch14.g1_acc >}} closures as `GncLMOptimizer` with poses {{< var ch14.g1_dp >}} m apart,
-and GTSAM started at slamkit's DCS answer does not move ({{< var ch14.g2_dp >}} m). M1 finds the greedy clique of
+and GTSAM started at slamfoundry's DCS answer does not move ({{< var ch14.g2_dp >}} m). M1 finds the greedy clique of
 exact size on every KITTI 00 consistency graph. M2 passes on the full graph ({{< var ch14.m2_pct >}} % of
 {{< var ch14.m2_pairs >}} pairs, mean statistic {{< var ch14.m2_mean >}}); M2b, over 400 draws, gives
 {{< var ch14.m2b_pct >}} % with mean {{< var ch14.m2b_mean >}}, and its 20-draw blocks spread by
@@ -877,7 +877,7 @@ graph with 20 % grouped false closures (seed 0), runs DCS with your scale and GN
 reckoning, and prints your rejection precision, recall and distance from $X^\star$ beside the book's: precision
 {{< var ch14.ex_dcs_prec >}}, recall {{< var ch14.ex_dcs_rec >}} and {{< var ch14.ex_dcs_dev >}} m for DCS, and
 {{< var ch14.ex_gnctls_prec >}}, {{< var ch14.ex_gnctls_rec >}} and {{< var ch14.ex_gnctls_dev >}} m for GNC-TLS.
-With `--reference` it uses `slamkit` and prints "all agree". If DCS is close but not equal, look at the cap at 1 and the
+With `--reference` it uses `slamfoundry` and prints "all agree". If DCS is close but not equal, look at the cap at 1 and the
 factor 2. If GNC-TLS differs, check the two band edges of @eq-robust-gnc-tls: a weight that is 1 or 0 on the wrong side
 of an edge changes which closures survive the first iterations, and the run diverges from there.
 

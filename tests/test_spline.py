@@ -1,9 +1,9 @@
-"""slamkit.spline against answers that do not come from slamkit: hand-derived matrices, closed-form motions,
+"""slamfoundry.spline against answers that do not come from slamfoundry: hand-derived matrices, closed-form motions,
 scipy's BSpline, and central differences."""
 import numpy as np
 from scipy.interpolate import BSpline
-from slamkit import spline
-from slamkit.lie import exp_so3
+from slamfoundry import spline
+from slamfoundry.lie import exp_so3
 
 
 def test_cumulative_matrix_cubic_by_hand():

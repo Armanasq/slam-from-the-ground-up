@@ -5,7 +5,7 @@ against 0.01 +- 0.010 deg. H2 had too little power against zero; its FAIL stays,
 import numpy as np
 from scipy.optimize import least_squares
 
-from slamkit import lie
+from slamfoundry import lie
 from stereo_calib_check import DEG, fit, matches, med, rows
 
 

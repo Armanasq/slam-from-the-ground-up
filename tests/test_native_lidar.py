@@ -1,4 +1,4 @@
-"""slamkit._native.lidar against its twins in slamkit.lio. Known answers that are not slamkit's: SciPy's k-d tree and brute
+"""slamfoundry._native.lidar against its twins in slamfoundry.lio. Known answers that are not slamfoundry's: SciPy's k-d tree and brute
 force for the neighbours, voxels and ranges counted by hand. Skipped where the kernel was not built."""
 import copy
 import pickle
@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 from scipy.spatial import cKDTree
 
-from slamkit import _native, lio, pose
+from slamfoundry import _native, lio, pose
 
-pytestmark = pytest.mark.skipif(_native.load("lidar") is None, reason="slamkit._native.lidar is not built or is switched off")
+pytestmark = pytest.mark.skipif(_native.load("lidar") is None, reason="slamfoundry._native.lidar is not built or is switched off")
 O = np.zeros(3)
 
 

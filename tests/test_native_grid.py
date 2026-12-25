@@ -1,13 +1,13 @@
-"""slamkit._native.grid against its twin in slamkit.grid, and both against every pose scored one by one. Skipped where the
+"""slamfoundry._native.grid against its twin in slamfoundry.grid, and both against every pose scored one by one. Skipped where the
 kernel was not built."""
 import numpy as np
 import pytest
 from scipy import ndimage
 
-from slamkit import _native, grid
+from slamfoundry import _native, grid
 
 kernel = _native.load("grid")
-native = pytest.mark.skipif(kernel is None, reason="slamkit._native.grid is not built or is switched off")
+native = pytest.mark.skipif(kernel is None, reason="slamfoundry._native.grid is not built or is switched off")
 
 
 def table(rng, shape=(60, 47), n=25):

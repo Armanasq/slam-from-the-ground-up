@@ -28,7 +28,7 @@ it says so.
      30 points; sigma_px for the prediction is the RMS Sampson residual of the pair's own inliers (no Velodyne input);
      the log-log slope of spread against predicted sigma lies in [0.8, 1.2]. Points used: Velodyne depth 3 to 60 m
      and predicted sigma below 0.3 z
-  N1 PnP: Gauss-Newton on SE(3) (slamkit) and OpenCV's SOLVEPNP_ITERATIVE (Levenberg-Marquardt), both from the
+  N1 PnP: Gauss-Newton on SE(3) (slamfoundry) and OpenCV's SOLVEPNP_ITERATIVE (Levenberg-Marquardt), both from the
      same EPnP RANSAC start on the same inliers, agree to 1e-6 m and 1e-5 deg on every KITTI pair
   N2 PnP against ground truth, KITTI gap 1 (stereo depth from frame i, pixels in frame i + 1): median translation
      error <= 0.05 m and rotation error <= 0.1 deg
@@ -92,7 +92,7 @@ from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import camera as cam, datasets, features as ft, lie, pose, twoview as tv
+from slamfoundry import camera as cam, datasets, features as ft, lie, pose, twoview as tv
 
 T0 = time.time()
 tick = lambda name: print(f"TIME {name}: {time.time() - T0:.0f} s", flush=True)

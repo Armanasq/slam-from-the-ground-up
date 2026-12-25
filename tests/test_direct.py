@@ -1,8 +1,8 @@
-"""slamkit.direct against independent answers: images rendered analytically from a known warp or a known pose (no
+"""slamfoundry.direct against independent answers: images rendered analytically from a known warp or a known pose (no
 image interpolation in the data), Baker and Matthews' printed inverse of an affine warp, and a known gain and bias."""
 import numpy as np
 
-from slamkit import direct, lie, pose
+from slamfoundry import direct, lie, pose
 
 
 def texture(x, y):

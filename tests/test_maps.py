@@ -1,8 +1,8 @@
-"""slamkit.maps against answers that do not come from its own code: hand-built rays, brute-force sampling of the
+"""slamfoundry.maps against answers that do not come from its own code: hand-built rays, brute-force sampling of the
 segment, OctoMap's printed parameters, Open3D's VoxelGrid, and a hand-counted octree."""
 import numpy as np
 import pytest
-from slamkit import maps
+from slamfoundry import maps
 
 
 def test_pack_roundtrip():

@@ -64,7 +64,7 @@ Follow-up test, 2026-12-17: the exercise-pair gap is reference error, and the ba
   preprocessed. The basin paragraph's earlier claim that the reference's error set the threshold was wrong and was
   corrected.
 - Residual risk: the VO is course code checked against ground truth on frames where ICP and ground truth agree, not
-  against a published VO. slamkit's conversion (eq-kitti-velo) is correct.
+  against a published VO. slamfoundry's conversion (eq-kitti-velo) is correct.
 
 ## 2026-12-20 decision: R1 stays open, R6 retired and replaced by R6r
 
@@ -76,7 +76,7 @@ the known transform, NDT cell 2.0 m, solved to an update below 1e-11):
 
 | NDT variant | error |
 |---|---|
-| k = 2, 3 or 7 nearest cell means (slamkit uses 3) | 2.20, 2.22, 2.22 cm |
+| k = 2, 3 or 7 nearest cell means (slamfoundry uses 3) | 2.20, 2.22, 2.22 cm |
 | each point scored only against the cell that contains it | 2.13 cm, 0.021 deg |
 | own cell, eigenvalue floor 1e-6 instead of 0.01 | 1.20 cm |
 | own cell, weights exp(-m/2) replaced by 1 (floor 0.01 or 1e-6) | 7e-14 cm |
@@ -86,7 +86,7 @@ with every weight 1 the cost is a sum of quadratics whose gradient at the truth 
 the mean of its own points), and the solver returns the truth to 1e-13. The NDT score weights each point by
 exp(-m/2), unequal within a cell, so the weighted mean no longer sits at the cell mean and the minimum moves. The
 covariance floor changes the size of the shift (1.2 cm without it), not its existence. A 2 m cell of a 1 m voxel cloud
-holds at most eight points, which is where unequal weights move a mean most. Also found: `slamkit.registration.ndt_step`
+holds at most eight points, which is where unequal weights move a mean most. Also found: `slamfoundry.registration.ndt_step`
 fails with k = 1 (cKDTree returns 1-D arrays), a latent bug, not used anywhere in the course; reported, not changed.
 Status: R1 open, cause located (the score's own weighting).
 

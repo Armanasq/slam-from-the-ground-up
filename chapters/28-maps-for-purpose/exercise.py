@@ -2,7 +2,7 @@
 of KITTI 00 (ground truth and dead reckoning, 14 scans, 0.8 m voxels) and compare your numbers with the book's.
 
     python chapters/28-maps-for-purpose/exercise.py              # your functions
-    python chapters/28-maps-for-purpose/exercise.py --reference  # slamkit's functions; must print "all agree"
+    python chapters/28-maps-for-purpose/exercise.py --reference  # slamfoundry's functions; must print "all agree"
 """
 import sys
 from pathlib import Path
@@ -10,8 +10,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, maps
-from slamkit import eval as ev
+from slamfoundry import datasets, maps
+from slamfoundry import eval as ev
 
 L_OCC, L_FREE, L_MIN, L_MAX = 0.85, -0.4, -2.0, 3.5      # OctoMap's values, as in the chapter
 
@@ -37,7 +37,7 @@ if REFERENCE:
 
 
 def build(S, idx, frames, v=0.8):
-    """Same evidence rule as slamkit.maps.scan_update: one beam per hit voxel; a voxel hit in a scan is not freed."""
+    """Same evidence rule as slamfoundry.maps.scan_update: one beam per hit voxel; a voxel hit in a scan is not freed."""
     grid = {}
     for k in idx:
         X = datasets.kitti_velodyne(frames[k])[:, :3].astype(float)
@@ -45,7 +45,7 @@ def build(S, idx, frames, v=0.8):
         X = X[(r > 3.0) & (r < 50.0)] @ S[k, :3, :3].T + S[k, :3, 3]
         ijk, first = np.unique(np.floor(X / v).astype(np.int64), axis=0, return_index=True)
         hits = set(map(tuple, ijk))
-        if REFERENCE:                                     # slamkit casts all beams of a scan at once
+        if REFERENCE:                                     # slamfoundry casts all beams of a scan at once
             free = set(map(tuple, maps.unpack(maps.traverse(S[k, :3, 3], X[first], v))))
         else:
             free = set()

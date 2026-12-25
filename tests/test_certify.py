@@ -1,9 +1,9 @@
-"""slamkit.certify against independent answers: noise-free graphs (exact solutions), dense LAPACK eigenvalues of the
+"""slamfoundry.certify against independent answers: noise-free graphs (exact solutions), dense LAPACK eigenvalues of the
 explicitly formed reduced certificate, graph.SyncProblem (chapter 13's evaluation of SE-Sync's objective), and the
 von Mises variance for the Langevin sampler."""
 import numpy as np
 import scipy.linalg as sla
-from slamkit import certify as cf, graph
+from slamfoundry import certify as cf, graph
 
 
 def _graph(d=3, seed=0, kappa=200.0, tau=100.0, noise=True):

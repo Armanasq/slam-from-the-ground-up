@@ -1,14 +1,14 @@
-"""slamkit._native.window against its NumPy twin in slamkit.vio (with the closed-form IMU Jacobian, which is what the
+"""slamfoundry._native.window against its NumPy twin in slamfoundry.vio (with the closed-form IMU Jacobian, which is what the
 kernel computes), on simulated windows with every special case planted, and against the simulator's exact truth.
 Skipped where the kernel was not built. The Jacobian itself is checked against GTSAM in tests/test_vio.py."""
 import numpy as np
 import pytest
 
-from slamkit import _native, imu as im, vio
-from slamkit.lie import exp_so3
+from slamfoundry import _native, imu as im, vio
+from slamfoundry.lie import exp_so3
 
 if _native.load("window") is None:
-    pytest.skip("slamkit._native.window is not built (python setup.py build_ext --inplace) or is switched off",
+    pytest.skip("slamfoundry._native.window is not built (python setup.py build_ext --inplace) or is switched off",
                 allow_module_level=True)
 
 
@@ -156,7 +156,7 @@ def test_bad_input_is_refused(sims):
         k.cost(*args[:2], args[2].astype(float), *args[3:])
 
 
-def test_gravity_is_slamkits():
+def test_gravity_is_slamfoundrys():
     """The kernel holds its own copy of the constant: a body at rest that feels +g for one second."""
     x = np.zeros((2, 21)); x[:, [0, 4, 8]] = 1
     pim = np.zeros((1, 148)); pim[0, [0, 4, 8]] = 1

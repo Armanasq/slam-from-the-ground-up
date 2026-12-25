@@ -1,9 +1,9 @@
-"""slamkit.exam against independent answers: a published hash, GTSAM's own residual, finite differences, and
+"""slamfoundry.exam against independent answers: a published hash, GTSAM's own residual, finite differences, and
 trajectories moved by a known similarity."""
 import numpy as np
 import pytest
 
-from slamkit import exam, lie
+from slamfoundry import exam, lie
 
 
 def test_digest_of_empty_object_is_the_sha256_of_braces():

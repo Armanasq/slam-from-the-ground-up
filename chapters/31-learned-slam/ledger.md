@@ -54,7 +54,7 @@ One entry per failed check, false premise or warning, newest last.
 ## 5. 2026-12-19 smoke checks GT1, E1 and R (V2_01) FAIL: DPVO's ground truth is the camera's, not the IMU body's (open)
 
 - Criteria (written before the run): GT1, DPVO's ground-truth files are rows of `state_groundtruth_estimate0`; E1,
-  evo on the authors' file and slamkit on EuRoC's ground truth agree to 1e-6 m; R, the paper's 0.057 m inside our
+  evo on the authors' file and slamfoundry on EuRoC's ground truth agree to 1e-6 m; R, the paper's 0.057 m inside our
   range with our median within 1.5 times it.
 - Results: GT1 672 of 2240 V2_01 rows unmatched, positions off by up to 66 mm; E1 differences up to 27 mm with the
   same pairs; R our median 73 mm, range 67 to 79 mm.
@@ -67,11 +67,11 @@ One entry per failed check, false premise or warning, newest last.
   on the float64 grid (256 ns at 1.4e18 ns, 2^8 by hand), so float64 reads them exactly. The 256 ns are in the
   authors' file text, one float64 step from EuRoC's value, most likely written through a float conversion on their
   side. No code change; GT1 stays failed on both counts, stamps and the lever arm.] So the authors scored DPVO's camera trajectory against the camera's
-  ground truth, and slamkit, given the body's ground truth, scored the same trajectory against a reference that
-  moves the lever arm with every rotation. evo and slamkit were never comparing the same thing (E1), and R measured
+  ground truth, and slamfoundry, given the body's ground truth, scored the same trajectory against a reference that
+  moves the lever arm with every rotation. evo and slamfoundry were never comparing the same thing (E1), and R measured
   the protocol difference, not DPVO.
 - Not done: GT1, E1 and R were not changed and stay failed. Post hoc checks P-GT1 (positions against $T_{WB}T_{BC}$,
-  1e-6 m), P-E1 (slamkit on the camera's ground truth against evo, 1e-6 m) and P-R (the same rule on the camera's
+  1e-6 m), P-E1 (slamfoundry on the camera's ground truth against evo, 1e-6 m) and P-R (the same rule on the camera's
   ground truth) record what the test found.
 - Cost: 15 minutes. Detectable before the run: yes, by comparing one row of the authors' file with EuRoC's csv; the
   chapter text had listed "which point of the body the ground truth follows" as an open item of the protocol.
@@ -129,7 +129,7 @@ One entry per failed check, false premise or warning, newest last.
 ## 9. 2026-12-20 decision: G3, E1, K1, R-V2_01, R-V2_02 retired and replaced; P-GT1 a finding; GT1 open
 
 - Decision (2026-12-20; `decisions.json`): G3 retired (relative error at zero residual is rounding over
-  rounding, entry 2); E1 retired (evo on the camera's reference, slamkit on the body's, entry 5); K1 retired (three
+  rounding, entry 2); E1 retired (evo on the camera's reference, slamfoundry on the body's, entry 5); K1 retired (three
   runs, entry 7); R-V2_01 and R-V2_02 retired (scored against the body's ground truth, entry 5); P-GT1 a finding
   about the authors' file (one row of 1890, entry 6); GT1 no ruling (entry 8). Each class was checked against the
   code and the earlier entries before acting; no disagreement. `results.json` keeps every check as measured.

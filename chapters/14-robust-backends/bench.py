@@ -16,7 +16,7 @@ from scipy.stats import chi2
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import SMOKE, _plain
-from slamkit import datasets, graph, lie, opt, robust
+from slamfoundry import datasets, graph, lie, opt, robust
 
 HERE = Path(__file__).resolve().parent
 G2O = Path(os.environ["SLAM_EXTRA"]) / "g2o"

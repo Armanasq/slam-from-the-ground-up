@@ -20,8 +20,8 @@ SMOKE = "--smoke" in sys.argv
 g = {"__file__": str(HERE / "validate.py"), "__name__": "setup"}
 exec(compile((HERE / "validate.py").read_text().split("\nS = system.Settings\n")[0], "validate.py", "exec"), g)       # data and calibration of the lab
 from _common import diagnostic                                   # noqa: E402
-from slamkit import eval as ev, graph, lie, opt, system          # noqa: E402
-from slamkit.pose import inv_T, rotation_angle                   # noqa: E402
+from slamfoundry import eval as ev, graph, lie, opt, system          # noqa: E402
+from slamfoundry.pose import inv_T, rotation_angle                   # noqa: E402
 
 TG, OLD, NEW = g["TG"], 1e-3, 1e-12
 GAP = range(3545, 3560)

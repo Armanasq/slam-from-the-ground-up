@@ -1,14 +1,14 @@
-"""The compiled kernel of the MSCKF (slamkit/_native/msckf.cpp) against the NumPy code in slamkit.vio, on simulated and
+"""The compiled kernel of the MSCKF (slamfoundry/_native/msckf.cpp) against the NumPy code in slamfoundry.vio, on simulated and
 random input and on the edges. Skipped when it was not built.
-The known answers that do not come from slamkit are marked as such."""
+The known answers that do not come from slamfoundry are marked as such."""
 import numpy as np
 import pytest
 
-from slamkit import _native, vio
-from slamkit.lie import exp_so3
+from slamfoundry import _native, vio
+from slamfoundry.lie import exp_so3
 
 K = _native.load("msckf")
-pytestmark = pytest.mark.skipif(K is None, reason="slamkit._native.msckf is not built or is switched off")
+pytestmark = pytest.mark.skipif(K is None, reason="slamfoundry._native.msckf is not built or is switched off")
 
 
 def both(f):
@@ -33,7 +33,7 @@ def views(seed, m=6, mono=()):
     return cam, R, p, z, X
 
 
-# ---------------------------------------------------------------- known answers from outside slamkit
+# ---------------------------------------------------------------- known answers from outside slamfoundry
 def test_triangulate_by_hand():
     """f = 500, c = 0, baseline 0.1, camera = body, unrotated at (0, 0, 0) and (1, 0, 0). The landmark (1, 2, 10) projects
     to (500 x / 10, 500 y / 10, 500 (x - 0.1) / 10) = (50, 100, 45) and (0, 100, -5)."""

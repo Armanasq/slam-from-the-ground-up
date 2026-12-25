@@ -24,7 +24,7 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   it (`tools/window_nees.py`); longer flights and real ones have not been tested for this
 - Chapters 10, 12 and 29: a tracked point keeps its latest descriptor. For odometry this is no loss that one run per dataset shows: chapter 16's
   system without loops has an ATE of 8.74 m with it and 7.04 m with a representative descriptor on KITTI 00, and 0.049 and 0.064 m on EuRoC V2_01.
-  It costs matches when the camera comes back to a place, which these odometries never use; `slamkit.system` keeps the representative one
+  It costs matches when the camera comes back to a place, which these odometries never use; `slamfoundry.system` keeps the representative one
 - Chapter 06, N1: an EKF told odometry 4 times too noisy and measurements 4 times too precise is worse than the linear prediction allows
 - Chapter 07: beside the road, stereo and Velodyne differ by a median of 7 to 8 cm at 3 to 7.5 m, on hedges and parked cars; why is only partly known
 - Chapter 11: no semi-direct odometry works. The direct alignment without a motion prediction loses to features at low contrast (X2r); started from the previous motion, as `direct_vo` does, it does not
@@ -42,7 +42,7 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 ## Numbers
 
 - Chapter 25: `csm_ms`, `brute_s`, `two_level_s` and `runtime_s` were timed before the NumPy code became faster and are too high. The results are unchanged.
-  They are to be measured again with 8 workers and `SLAMKIT_NATIVE=0` on a machine that does nothing else
+  They are to be measured again with 8 workers and `SLAMFOUNDRY_NATIVE=0` on a machine that does nothing else
 - The OpenBLAS in NumPy 1.26 takes an i9-13980HX for a much older processor and runs matrix products at less than half speed. Published
-  times with large dense products include this. `python -m slamkit` says whether it happens on your machine
-- Chapter 19 gives GTSAM the gyro noise without the half cell before each stamp, 2.1e-3 of the covariance at rest. `slamkit` equals a sum by hand there
+  times with large dense products include this. `python -m slamfoundry` says whether it happens on your machine
+- Chapter 19 gives GTSAM the gyro noise without the half cell before each stamp, 2.1e-3 of the covariance at rest. `slamfoundry` equals a sum by hand there

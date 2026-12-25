@@ -1,8 +1,8 @@
 # Which function do I call?
 
-For someone who has a task and does not know the library yet. Each name is written as you import it: `vio.run_window` is `from slamkit import vio`,
+For someone who has a task and does not know the library yet. Each name is written as you import it: `vio.run_window` is `from slamfoundry import vio`,
 then `vio.run_window(...)`. The docstring says what goes in and in which units, and the chapter explains why it works. Where the files
-are, and which module may use which, is in [How slamkit is put together](architecture.md).
+are, and which module may use which, is in [How slamfoundry is put together](architecture.md).
 
 ## Sensors to motion
 
@@ -40,7 +40,7 @@ are, and which module may use which, is in [How slamkit is put together](archite
 
 | I want | Call | Chapter |
 |---|---|---|
-| to read or write a TUM trajectory | `slamkit.io.tum.read_trajectory`, `write_trajectory` | 02 |
+| to read or write a TUM trajectory | `slamfoundry.io.tum.read_trajectory`, `write_trajectory` | 02 |
 | to pair two trajectories in time | `eval.associate`; it takes two trajectories, or two arrays of seconds on the same clock | 02 |
 | the ATE with alignment and pairing done | `repro.score(a.seconds(t0), a.T, b.seconds(t0), b.T)` with one `t0`, say `a.stamps[0]`. Otherwise each trajectory counts from its own first stamp, and a perfect estimate that starts late scores badly | 35 |
 | the parts | `eval.align`, `eval.ate`, `eval.rpe`, `eval.kitti_score` | 02 |
@@ -57,5 +57,5 @@ These pairs exist because the chapters build the first and the library outgrew i
 |---|---|---|
 | `graph.PoseGraph` | `opt.PoseGraph` | it does both SE(2) and SE(3) and accepts a `Noise` |
 | `solve.solve` | `opt.solve` | for anything that is not a pose graph: several variable types, a rank test, a report object |
-| `slamkit.core.lie` | `lie` | it takes stacks of poses, and SE(2), Sim(3) and SE_2(3) as well |
+| `slamfoundry.core.lie` | `lie` | it takes stacks of poses, and SE(2), Sim(3) and SE_2(3) as well |
 | `consistency.marginals` | `opt.marginal_cov` | for many poses of a large graph: it works from the sparse factor |

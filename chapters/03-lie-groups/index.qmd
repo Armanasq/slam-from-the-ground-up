@@ -30,7 +30,7 @@ Prerequisites: rotation vectors and Rodrigues' formula (@eq-rodrigues) and the c
 the [introduction](../00-slam-problem/index.qmd) (@eq-drift-sum). If @eq-rodrigues is shaky, build a 90° rotation
 about $z$ from it by hand before reading on; the worked example below assumes you can.
 
-To write this from nothing, without `slamkit`, go on to [session 1](../../workshop/1-geometry.qmd) of the workshop after the chapter: `exp`, `log` and the adjoint for whole arrays.
+To write this from nothing, without `slamfoundry`, go on to [session 1](../../workshop/1-geometry.qmd) of the workshop after the chapter: `exp`, `log` and the adjoint for whole arrays.
 
 ## Why a rotation cannot be optimised as nine numbers
 
@@ -111,10 +111,10 @@ $$ {#eq-exp-so3}
 
 which is @eq-rodrigues of @sec-frames [@sola2018micro, p. 15, eq. 134]. The same folding produces every coefficient in this
 chapter: write a power series in $K$, reduce it with @eq-k-cubed, and name the two sums that are left. Both coefficients are $0/0$ at $\theta = 0$,
-so `slamkit.lie` replaces every such coefficient by its Taylor series to $\theta^8$ when $|\theta| < 0.2$ rad
+so `slamfoundry.lie` replaces every such coefficient by its Taylor series to $\theta^8$ when $|\theta| < 0.2$ rad
 (@sec-threshold explains the number):
 
-```{.python filename="slamkit/core/lie_single.py"}
+```{.python filename="slamfoundry/core/lie_single.py"}
 def _coef(th, closed, taylor):
     """closed(th) above SERIES_BELOW, else the series sum taylor[k] th^(2k). Works on arrays."""
     th = np.asarray(th, float)
@@ -144,7 +144,7 @@ $\cos 0.1$ and $\sin 0.1$, as a rotation about $z$ must be.
 Now cut the exponential's own series [@sola2018micro, p. 5, eq. 16] after the cubic term, $I + K + K^2/2 + K^3/6$
 with $K^3 = -\theta^2 K$. It gives $R_{11} = 1 - 0.01/2 = 0.995$, short by $\theta^4/24 - \theta^6/720 = 4.17\times
 10^{-6}$, and $R_{21} = 0.1 - 0.001/6 = 0.0998333$, short by $\theta^5/120 = 8.3\times10^{-8}$. That is why
-`slamkit` keeps terms up to $\theta^8$: at the switch, $\theta = 0.2$, the first term it drops from
+`slamfoundry` keeps terms up to $\theta^8$: at the switch, $\theta = 0.2$, the first term it drops from
 $\sin\theta/\theta$ is $0.2^{10}/11! = 2.6\times10^{-15}$, about a dozen units of rounding of a number near 1. The
 closed form is not exact either. At $\theta = 0.1$, $(1 - \cos\theta)/\theta^2$ evaluated in float64 is
 0.49958347219741783, while the series, and exact rational arithmetic, give 0.4995834721974234. The difference,
@@ -169,7 +169,7 @@ $$
 a a^\top = \frac{\tfrac12(R + R^\top) - \cos\theta\, I}{1 - \cos\theta}.
 $$ {#eq-log-so3}
 
-```{.python filename="slamkit/core/lie_single.py"}
+```{.python filename="slamfoundry/core/lie_single.py"}
 def log_so3(R):
     """Rotation vector of R with angle in [0, pi]. # eq-log-so3
     The angle comes from atan2 of the antisymmetric and symmetric
@@ -195,7 +195,7 @@ A call site, with the hand example, a rotation $10^{-6}$ rad short of a half tur
 
 ```python
 import numpy as np
-from slamkit import lie
+from slamfoundry import lie
 
 w = np.array([0.0, 0.0, 0.1])            # 0.1 rad about z
 print(lie.exp_so3(w).round(8))
@@ -293,7 +293,7 @@ world's origin, by more the farther away it stands. The two end with the same he
 ![One tangent vector, 0.8 m along $x$ and a turn of 30° to the left, applied to the pose X. Right: along the axes of X.
 Left: along the axes of the world, whose own motion is the dotted line at the origin.](figures/which-side.png){#fig-which-side}
 
-```{.python filename="slamkit/core/lie_single.py"}
+```{.python filename="slamfoundry/core/lie_single.py"}
 def numdiff(f, X, plus, minus, dim, h=1e-6):
     """Central-difference Jacobian of f at X.
     Column i is (f(X + h e_i) - f(X - h e_i)) / 2h, where '+' is the
@@ -337,7 +337,7 @@ this line.
 
 ## The Jacobians
 
-Every Jacobian in `slamkit.lie` is one of a short list, and all of them come from two moves. The first is to perturb the
+Every Jacobian in `slamfoundry.lie` is one of a short list, and all of them come from two moves. The first is to perturb the
 input on the right, push the perturbation to the right end of the expression with the adjoint, and read off what
 multiplies it. The second handles a perturbation inside Exp, and it needs an integral.
 
@@ -408,7 +408,7 @@ $$ {#eq-jacobians-so3}
 
 [@sola2018micro, p. 15, eqs. 143–147; @barfoot2026state, pdf p. 318, eq. 8.82]. The coefficient of $K^2$ in
 $J_r^{-1}$ contains $1 + \cos\theta$, which cancels near $\pi$: a unit test of the SE(3) log at $\pi - 10^{-9}$ found
-the round trip off by $8\times10^{-10}$. `slamkit` evaluates it as $1/\theta^2 - 1/(2\theta\tan(\theta/2))$, the same
+the round trip off by $8\times10^{-10}$. `slamfoundry` evaluates it as $1/\theta^2 - 1/(2\theta\tan(\theta/2))$, the same
 number without the cancellation.
 
 ### The coupling block of SE(3) {#sec-q-block}
@@ -476,7 +476,7 @@ $0.1\,C = 0.016658$, and the one in row 2, column 3 is $-\tfrac12 - 0.01\,D = -0
 
 ```python
 import numpy as np
-from slamkit import lie
+from slamfoundry import lie
 
 def q_block(rho, th):                                      # eq-q-se3
     P, W, a = lie.hat(rho), lie.hat(th), np.linalg.norm(th)
@@ -499,12 +499,12 @@ print(np.abs(Q - lie.jl_se3(np.r_[rho, th])[:3, 3:]).max())
 1.1657341758564144e-14
 ```
 
-The disagreement with `slamkit` is $10^{-14}$, a hundred times more than rounding should leave. It comes from the closed
+The disagreement with `slamfoundry` is $10^{-14}$, a hundred times more than rounding should leave. It comes from the closed
 forms of $C$, $D$ and $E$, which cancel at small angles. The function above is correct algebra and must not be used below
 about 0.2 rad; at $\theta = 0$ it returns NaN. @sec-threshold explains why the switch to a series has to be so early.
 `tests/test_lie.py` compares @eq-q-se3 with the integral evaluated by quadrature at random tangents.
 
-For Sim(3), `slamkit` uses the defining series
+For Sim(3), `slamfoundry` uses the defining series
 $J_l(\tau) = \sum_{n\ge0}\operatorname{ad}_\tau^n/(n+1)!$ [@barfoot2026state, pdf p. 319, eq. 8.90b] with the
 $7\times7$ $\operatorname{ad}$ of sim(3).
 
@@ -536,7 +536,7 @@ central differences with the course's retraction. The largest relative differenc
 ## Where the numbers go wrong
 
 The lab measured three places where a closed form loses digits in float64, each against an answer that shares no
-code with `slamkit`. Those errors are small, and an optimiser usually survives them. A fourth trouble is not rounding and is
+code with `slamfoundry`. Those errors are small, and an optimiser usually survives them. A fourth trouble is not rounding and is
 much larger: the log jumps at a half turn, in exact arithmetic too (@sec-log-jump).
 
 ::: {.callout-tip}
@@ -596,7 +596,7 @@ step, $37.82$°. Its cost is higher, because 200° of misfit had to be shared an
 
 ```python
 import numpy as np
-from slamkit import lie
+from slamfoundry import lie
 
 def turn(deg):
     return lie.exp_so3(np.radians([0, 0, deg]))
@@ -684,10 +684,10 @@ evaluates at every step near convergence, has an angle as close to zero as the f
 
 ### The reference that was wrong {#sec-gtsam-pi}
 
-Check G3 compared `slamkit` with GTSAM on 200 random poses with angles from $10^{-3}$ to $\pi - 10^{-3}$ and expected
+Check G3 compared `slamfoundry` with GTSAM on 200 random poses with angles from $10^{-3}$ to $\pi - 10^{-3}$ and expected
 agreement to $10^{-9}$. Exp, its derivative and the adjoint met that bound; the log and its derivative did not,
 and differed by up to {{< var ch03.g3_max >}}. Rebuilding a rotation from a known vector at $\pi - 0.03$ settled which side was wrong:
-GTSAM's `Rot3.Logmap` misses it by {{< var ch03.p4_gtsam_known >}} rad, while `slamkit` and scipy recover it to
+GTSAM's `Rot3.Logmap` misses it by {{< var ch03.p4_gtsam_known >}} rad, while `slamfoundry` and scipy recover it to
 $10^{-15}$. Split by angle, GTSAM agrees to {{< var ch03.p4_far >}} below $\pi - 0.04$ and differs by up to
 {{< var ch03.p4_near >}} within 0.04 rad of $\pi$ (post hoc check P4), the range where its near-$\pi$ branch is active.
 I recorded G3 as a finding on 20 December 2026: GTSAM 4.2's `Rot3::Logmap` is inaccurate within about
@@ -715,7 +715,7 @@ because $\operatorname{Exp}(\delta_k)\,\Delta T_k = \Delta T_k \operatorname{Exp
 \delta_k)$ and the two small exponentials combine by addition when both are small. Barfoot derives the same rule for the
 left perturbation, and the fourth-order terms this one drops [@barfoot2026state, pdf p. 368].
 
-```{.python filename="slamkit/core/lie_single.py"}
+```{.python filename="slamfoundry/core/lie_single.py"}
 def propagate_cov(dT, Q):
     """First-order covariance of T_N = T_0 prod_k dT_k Exp(n_k),
     n_k ~ N(0, Q), in the right tangent space at the noise-free end
@@ -1290,13 +1290,13 @@ road, and the runs end 3 m short of it on average. If you need more than this, d
 Every failure in this chapter's ledger came down to one move: find the smallest input whose right answer is known
 without either of the two things that disagree, and ask both.
 
-Your code and a reference library agree almost everywhere and differ in a band of inputs. That was check G3: `slamkit`
+Your code and a reference library agree almost everywhere and differ in a band of inputs. That was check G3: `slamfoundry`
 and GTSAM agreed on exp, its derivative and the adjoint within $10^{-9}$, and their logs differed by up to
 {{< var ch03.g3_max >}} near $\pi$. A disagreement does not say which side is wrong, so build an input from a known answer: a rotation made by
 scipy from a chosen vector at $\pi - 0.03$. GTSAM's `Rot3.Logmap` missed that vector by
-{{< var ch03.p4_gtsam_known >}} rad and `slamkit` recovered it to $10^{-15}$. Then split the comparison at the
+{{< var ch03.p4_gtsam_known >}} rad and `slamfoundry` recovered it to $10^{-15}$. Then split the comparison at the
 suspected boundary; the disagreement sat entirely within 0.04 rad of $\pi$, where GTSAM 4.2 switches to its
-near-$\pi$ branch (P4). Nothing in `slamkit` changed, and I recorded G3 as a finding about GTSAM. If the disagreement is large everywhere instead, suspect a
+near-$\pi$ branch (P4). Nothing in `slamfoundry` changed, and I recorded G3 as a finding about GTSAM. If the disagreement is large everywhere instead, suspect a
 convention before a bug: an unswapped tangent costs {{< var ch03.g3_noswap_m >}} m at half a radian
 (@sec-conventions), and `GTSAM_PERM` removes it.
 
@@ -1368,7 +1368,7 @@ hoc were added after the smoke run failed, record what the tests of the failures
 | U4 | tangent coverage, high noise, last frame | $\chi^2$, 0.95 | ±0.02 | {{< var ch03.hi_cov_t >}}, pass |
 | U5 | Cartesian coverage, high noise, last frame | $\chi^2$, 0.95 | off by $\ge 0.03$ | {{< var ch03.hi_cov_c >}}, fail; retired, see U5r |
 | P3 (post hoc) | SE(3) log with $1-\cos\theta$ | the generating vector | $\ge 10^{-6}$ somewhere | infinite at $10^{-8}$ rad, pass |
-| P4 (post hoc) | GTSAM log near and far from $\pi$ | the slamkit log | $10^{-9}$ far, $>10^{-6}$ near | {{< var ch03.p4_far >}} and {{< var ch03.p4_near >}}, pass |
+| P4 (post hoc) | GTSAM log near and far from $\pi$ | the slamfoundry log | $10^{-9}$ far, $>10^{-6}$ near | {{< var ch03.p4_far >}} and {{< var ch03.p4_near >}}, pass |
 | P5 (post hoc) | covariance against shape, last frame | own-moment Gaussian | shortfall $> 3$ s.e. | {{< var ch03.p5_own_t >}}, fail; retired, see P5r |
 | P6 (post hoc) | coverage every 100 frames | $\chi^2$, 0.95 | Cartesian spread $\ge 2\times$ tangent | pass in full run, fail in smoke |
 | P2r | $J_r$ error at the $10^{-8}$ threshold | coefficients' rounding | $10^{-14}$ | {{< var ch03.p2r_res_max >}}, fail: grid below the threshold |

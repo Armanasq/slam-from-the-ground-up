@@ -3,7 +3,7 @@
 Criteria, written 2026-12-19 before the first run of this script and before any DPVO trajectory existed:
   Part 1, the differentiable solver (float64, CPU; the GPU only for M1)
   H1 the hand example: x* = weighted mean of y = (1, 3) with w = (1, 3); dx*/dw = (-0.375, 0.125) and
-     dx*/dy = (0.25, 0.75) from slamkit.learned.implicit_grad, to 1e-12
+     dx*/dy = (0.25, 0.75) from slamfoundry.learned.implicit_grad, to 1e-12
   G1 range problem (6 beacons, noisy ranges): dU/dw and dU/dz by unrolled autograd through 30 Gauss-Newton steps
      agree with central finite differences of the converged solve (h = 1e-6), largest relative error < 1e-6
   G2 the implicit function theorem with the exact Hessian agrees with finite differences, relative error < 1e-6
@@ -25,8 +25,8 @@ Criteria, written 2026-12-19 before the first run of this script and before any 
   GT1 DPVO's ground-truth files (datasets/euroc_groundtruth) are rows of EuRoC's state_groundtruth_estimate0: every row
      matches the same timestamp, position within 1e-9 m and quaternion (w first) within 1e-9
   E1 evo 1.38 (its own association within 10 ms and Umeyama with scale, as in evaluate_euroc.py, on the authors'
-     ground-truth file) gives the same Sim(3) ATE as slamkit within 1e-6 m with the same pairs, every EuRoC run
-  R  reproduction (slamkit.repro.verdict, chapter 35's rule): the paper's value (DPVO Table 2, pdf p. 7: V2_01 0.057,
+     ground-truth file) gives the same Sim(3) ATE as slamfoundry within 1e-6 m with the same pairs, every EuRoC run
+  R  reproduction (slamfoundry.repro.verdict, chapter 35's rule): the paper's value (DPVO Table 2, pdf p. 7: V2_01 0.057,
      V2_02 0.049, V2_03 0.211 m, median of 5) lies inside [min, max] of our runs and our median is within 1.5 times it
   K1 KITTI 00, stride 2: the same rule against DPV-SLAM's Table 2(b) value for DPVO, 113.21 m (pdf p. 12)
   K2 KITTI 00, the cause of the failure. Hypothesis, written before the runs: the failure is the scale drift of any
@@ -51,14 +51,14 @@ finding), written here before any of them ran and before the K1r runs existed:
      (sigma 0.3): the J^T W J error exceeds 100 times the exact-H error. Expected ratio from the dropped term
      sum w r d2r against J^T W J, of order sigma / range = 0.3 / 3, over an fd floor near 1e-9: about 1e7, so 100
      leaves five orders of margin; the noisy J^T W J gradient is also the known-fail control for (a)'s bound.
-  E1r evo 1.38 and slamkit given the same reference arrays (same frame, same stamps): Sim(3) ATE within 1e-6 m and
+  E1r evo 1.38 and slamfoundry given the same reference arrays (same frame, same stamps): Sim(3) ATE within 1e-6 m and
      the same number of pairs. Derivation: both are float64 RMSEs after Umeyama on the same pairs, so rounding is near
      1e-15 x ATE; one pair more or less moves the RMSE by about ATE / N, 3e-5 m at N = 2000, so 1e-6 m sees a
      different pairing and is far below the 27 mm lever-arm effect that failed E1. Data: held out, chapter 35's
      ORB-SLAM3 stereo-inertial runs on V2_01..V2_03 ($SLAM_EXTRA/orbslam3_runs/si, body trajectories, never scored
      by E1) against EuRoC's body ground truth; and every DPVO EuRoC run against T_WB T_BC handed to both tools (evo
      no longer reads the authors' file). Known-fail control: DPVO V2_01 run_00 with evo on the camera reference and
-     slamkit on the body reference must differ by more than 1e-6 m.
+     slamfoundry on the body reference must differ by more than 1e-6 m.
   K1r KITTI 00, stride 2, 10 new runs, seeds 10 to 19 (K1 used 0 to 2, k1_cause.py 3 to 5), written by run_dpvo.py
      to kitti_00_k1r. DPV-SLAM does not say whether 113.21 m is one run or a median (pdf p. 12), so the conservative
      case, one run, is tested: 113.21 m inside the 99 % prediction interval of one new run from ours,
@@ -109,9 +109,9 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, learned, repro
-from slamkit import eval as ev
-from slamkit.pose import quat_to_R
+from slamfoundry import datasets, learned, repro
+from slamfoundry import eval as ev
+from slamfoundry.pose import quat_to_R
 
 torch.set_default_dtype(torch.float64)
 R = Results(__file__)
@@ -464,11 +464,11 @@ for s in EUROC:
 R["pgt1_body_mm"], R["pgt1_cam_m"] = f"{1e3 * pgt1_body:.1f}", f"{pgt1_cam:.1e}"
 R.check("P-GT1 (post hoc) authors' file is the camera's ground truth", pgt1_dt <= 1000 and pgt1_cam < 1e-6,
         f"stamps within {pgt1_dt} ns; positions against T_WB T_BC {pgt1_cam:.1e} m (against the body {pgt1_body:.3f} m)")
-R.check("P-E1 (post hoc) evo against slamkit on the camera's ground truth", pe1_worst < 1e-6 and f1_n > 0,
+R.check("P-E1 (post hoc) evo against slamfoundry on the camera's ground truth", pe1_worst < 1e-6 and f1_n > 0,
         f"largest ATE difference {pe1_worst:.1e} m")
 R.check("GT1 authors' ground truth", gt1_missing == 0 and gt1_worst < 1e-9,
         f"{gt1_missing} rows without a match; largest difference {gt1_worst:.1e}")
-R.check("E1 evo against slamkit", e1_worst < 1e-6 and e1_pairs_ok and f1_n > 0,
+R.check("E1 evo against slamfoundry", e1_worst < 1e-6 and e1_pairs_ok and f1_n > 0,
         f"largest ATE difference {e1_worst:.1e} m over {sum(len(v) for v in scores.values())} runs; same pairs {e1_pairs_ok}")
 
 
@@ -496,14 +496,14 @@ for s in EUROC:
         e1r_diff = max(e1r_diff, abs(e_evo - r_["ate"]))
         e1r_pairs &= n_evo == r_["pairs"]
         e1r_n[kind] += 1
-# known-fail control: evo on the camera reference, slamkit on the body reference, DPVO V2_01 run_00
+# known-fail control: evo on the camera reference, slamfoundry on the body reference, DPVO V2_01 run_00
 t_gt, T_body, _ = datasets.euroc_groundtruth(EUROC[0])
 x0 = scores[EUROC[0]][0]
 e1r_ctl = abs(evo_ate(t_gt, T_body @ datasets._yaml_T(datasets.euroc_dir(EUROC[0]) / "cam0" / "sensor.yaml"), x0["t"], x0["T"])[0]
               - repro.score(t_gt, T_body, x0["t"], x0["T"], mode="sim3", max_dt=0.01)["ate"])
 R["e1r_diff"], R["e1r_ctl_mm"] = f"{e1r_diff:.0e}", f"{1e3 * e1r_ctl:.0f}"
 R["e1r_n_orb"], R["e1r_n_dpvo"] = e1r_n["orb"], e1r_n["dpvo"]
-R.check("E1r (registered after the decision of 2026-12-20) evo against slamkit on the same reference",
+R.check("E1r (registered after the decision of 2026-12-20) evo against slamfoundry on the same reference",
         e1r_diff < 1e-6 and e1r_pairs and e1r_n["orb"] > 0 and e1r_ctl > 1e-6,
         f"largest ATE difference {e1r_diff:.1e} m over {e1r_n['orb']} ORB-SLAM3 SI runs (held out, body) and "
         f"{e1r_n['dpvo']} DPVO runs (camera); same pairs {e1r_pairs}; known-fail control (mixed references) {e1r_ctl:.1e} m")

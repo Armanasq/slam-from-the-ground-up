@@ -79,7 +79,7 @@
   weights, differ by up to 4.3e-3 rad on sphere2500 against a threshold of 1e-8; parking-garage passed at 9.8e-9
 - Test that found the cause: `scratch/ch33-fail/t_g1.py`. GTSAM's `buildLinearOrientationGraph`
   (`InitializePose3.cpp`, lines 38 to 71, read at 4.3.2) ties pose 0 to an extra anchor key, and the anchor to the
-  identity by a prior of precision 1 written into the code; slamkit holds R_0 = I exactly. A numpy replica of
+  identity by a prior of precision 1 written into the code; slamfoundry holds R_0 = I exactly. A numpy replica of
   GTSAM's soft-anchored system equals GTSAM's output to 7e-15 rad on sphere2500 (3e-13 on garage), so the replica is
   GTSAM's system and the 4.2 wheel behaves as the 4.3.2 source reads. The same replica with both anchor weights set
   to 1e10 equals `chordal_rotations` to 5e-11 rad (5e-14 on garage). A stiffer prior on pose 0 alone (sigma 1e-6)

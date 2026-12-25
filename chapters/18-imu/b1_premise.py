@@ -34,7 +34,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from slamkit import datasets, imu, pose
+from slamfoundry import datasets, imu, pose
 
 SEQS = ["V1_01_easy"] if "--smoke" in sys.argv else ["V1_01_easy", "V1_03_difficult"]
 DT, FS, NG = 0.005, 200.0, 1.6968e-4

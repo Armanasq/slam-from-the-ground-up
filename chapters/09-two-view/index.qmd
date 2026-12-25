@@ -182,7 +182,7 @@ $$ {#eq-hartley-T}
 
 solve for $\hat F$ on the transformed points, then undo it with $F = T_1^\top \hat F\, T_2$.
 
-```{.python filename="slamkit/frontend/twoview.py"}
+```{.python filename="slamfoundry/frontend/twoview.py"}
 def eight_point(x1, x2, normalise=True, essential=False):
     """eq-eight-point: F (or E for normalised coordinates with essential=True) with x1~^T F x2~ = 0 from N >= 8
     matches. normalise applies hartley_T to each image first. The smallest singular value is set to zero (rank 2);
@@ -287,7 +287,7 @@ course's function returns the same (check R1). One numerical detail matters: for
 $10^{-16}$, `1 - w**s` rounds to exactly 1 and the logarithm returns 0. The first smoke run crashed on exactly this
 (ledger.md); `log1p` keeps the digits.
 
-```{.python filename="slamkit/frontend/twoview.py"}
+```{.python filename="slamfoundry/frontend/twoview.py"}
     ws = w ** s
     if ws >= 1:
         return 1.0
@@ -351,7 +351,7 @@ four, and the two rays, prolonged backwards if need be, meet in all four. They m
 ![The four poses of one $E$ from above, each with the same match. A ray is solid where the point lies in front of its camera and
 dashed where it lies behind. In the last two, camera 2 is turned half way around the baseline (dotted).](figures/four-poses.png){#fig-four-poses}
 
-```{.python filename="slamkit/frontend/twoview.py"}
+```{.python filename="slamfoundry/frontend/twoview.py"}
 def decompose_essential(E):
     """eq-e-decomp: the four (R, t) with E ~ [t]x R, |t| = 1: R in {U W V^T, U W^T V^T}, t = +-u3."""
     U, _, Vt = np.linalg.svd(E)
@@ -372,7 +372,7 @@ cheirality test and the parallax flag of @sec-pure-rotation.
 
 ```python
 import cv2, numpy as np
-from slamkit import camera as cam, datasets, twoview as tv
+from slamfoundry import camera as cam, datasets, twoview as tv
 
 read = lambda i: cv2.imread(str(datasets.kitti_dir() / "image_0" / f"{i:06d}.png"), cv2.IMREAD_GRAYSCALE)
 sift = cv2.SIFT_create(2000)
@@ -421,7 +421,7 @@ $$
 \min_{s_1, s_2} \big\| s_1 \tilde x_1 - (t + s_2 R\, \tilde x_2) \big\|^2 .
 $$ {#eq-tri-mid}
 
-```{.python filename="slamkit/frontend/twoview.py"}
+```{.python filename="slamfoundry/frontend/twoview.py"}
 def triangulate_linear(T12, x1, x2):
     """eq-tri-linear: points in camera 1 from normalised coordinates, by the null vector of the 4 x 4 DLT system
     of P1 = [I | 0] and P2 = [R^T | -R^T t] (camera 2 sees X_2 = R^T (X_1 - t))."""
@@ -503,7 +503,7 @@ is again the singular vector of the smallest singular value. Gao calls this the 
 normalisation of @eq-hartley-T is applied to both images and undone at the end. Chapter 07 needed the same function for
 calibration boards, so it lives there:
 
-```{.python filename="slamkit/sensors/camera.py"}
+```{.python filename="slamfoundry/sensors/camera.py"}
     A = np.zeros((2 * len(P), 9))
     A[0::2, 0:3], A[0::2, 6:9] = a, -b[:, :1] * a
     A[1::2, 3:6], A[1::2, 6:9] = a, -b[:, 1:2] * a
@@ -566,7 +566,7 @@ $$
 R = \big[\,Hv_2\;\; Hw\;\; Hv_2 \times Hw\,\big]\,\big[\,v_2\;\; w\;\; n\,\big]^\top, \qquad \frac{t}{d} = (H - R)\,n .
 $$ {#eq-h-pose}
 
-```{.python filename="slamkit/frontend/twoview.py"}
+```{.python filename="slamfoundry/frontend/twoview.py"}
         w = (a * Vt[0] + sg * c * Vt[2]) / np.hypot(a, c)      # with Vt[1], spans a plane that H maps without stretch
         n = np.cross(Vt[1], w)
         Hv, Hw = H @ Vt[1], H @ w
@@ -583,7 +583,7 @@ wins clearly [@murartal2015orbslam, pdf p. 7]; a third view decides.
 
 ```python
 import numpy as np
-from slamkit import camera as cam, twoview as tv
+from slamfoundry import camera as cam, twoview as tv
 
 x2 = np.array([[0, 0], [1, 0], [1, 1], [0, 1.0]])          # four matches, camera 2, normalised
 H = cam.homography(x2, x2 + [0.25, 0])                     # maps camera 2 to camera 1
@@ -709,7 +709,7 @@ Two flags do respond. ORB-SLAM's $R_H$ was derived above. The other is the derot
 rotation from each match and measure how far the points still move, which is the motion a translation has to explain.
 On the warped pair its median is {{< var ch09.w_par >}} px.
 
-```{.python filename="slamkit/frontend/twoview.py"}
+```{.python filename="slamfoundry/frontend/twoview.py"}
 def derotated_parallax(R, x1, x2, K):
     """Pixel distance between each u1 and where u2 lands after the rotation alone is removed (x2 rotated into camera
     1): the part of the image motion a translation has to explain."""
@@ -813,7 +813,7 @@ $$
 \frac{\partial r}{\partial \delta} = \frac{\partial \pi}{\partial X_c}\, \big[\, R \;\; -R\, X^\wedge \,\big] .
 $$ {#eq-pnp-jac}
 
-```{.python filename="slamkit/frontend/twoview.py"}
+```{.python filename="slamfoundry/frontend/twoview.py"}
     def jacobian(self, T):
         from ..sensors.camera import project_jacobian
         R = T[:3, :3]
@@ -1504,7 +1504,7 @@ ground-truth pose. It runs in a few seconds, and the reference run prints "all a
 
 ```
 python chapters/09-two-view/exercise.py              # yours
-python chapters/09-two-view/exercise.py --reference  # slamkit's
+python chapters/09-two-view/exercise.py --reference  # slamfoundry's
 ```
 
 The book's numbers are {{< var ch09.ex_n_inl >}} inliers, a median epipolar distance of {{< var ch09.ex_epi >}} px, a

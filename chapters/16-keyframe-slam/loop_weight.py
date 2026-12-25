@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 sys.path.insert(0, str(HERE.parent))
 from _common import diagnostic
-from slamkit import datasets, eval as ev, graph, lie, opt, system
+from slamfoundry import datasets, eval as ev, graph, lie, opt, system
 
 g = np.load(HERE / "data" / "bent_loop.npz")
 truth, active = datasets.kitti_poses("00")[g["frames"]], g["active"]

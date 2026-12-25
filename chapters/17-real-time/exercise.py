@@ -2,7 +2,7 @@
 
 Fill in the three methods and the function below, then run
     python chapters/17-real-time/exercise.py              (yours)
-    python chapters/17-real-time/exercise.py --reference  (slamkit's, must print "all agree")
+    python chapters/17-real-time/exercise.py --reference  (slamfoundry's, must print "all agree")
 It first runs your profiler on the hand example of the text (frame 0 to 10, A from 1 to 7, B inside A from 3 to 6)
 and on 200 frames of nested stages read from a seeded fake clock, and compares the per-stage sums with the book's.
 Then it replays the profile's service times of KITTI 00 frames 0 to 599 (data/queue.json, written by validate.py)
@@ -17,7 +17,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import profile
+from slamfoundry import profile
 
 REF = "--reference" in sys.argv
 HERE = Path(__file__).resolve().parent
@@ -55,7 +55,7 @@ def offer(waiting, i, depth, policy):
 
 
 if REF:
-    class Exclusive(Exclusive):                                   # slamkit's Profiler, through the same interface
+    class Exclusive(Exclusive):                                   # slamfoundry's Profiler, through the same interface
         def begin_frame(self):
             self.p = profile.Profiler(self.clock)
             self.cm = self.p.frame()

@@ -1,7 +1,7 @@
 """Chapter 04, the reader's lab. Fill in the three functions below, then run
 
     python chapters/04-probability/exercise.py              # your functions
-    python chapters/04-probability/exercise.py --reference  # slamkit's, which must print "all agree"
+    python chapters/04-probability/exercise.py --reference  # slamfoundry's, which must print "all agree"
 
 It runs the chapter's linear chain and the error-state EKF on EuRoC V2_01 (tuning B) with your functions and prints
 your numbers beside the book's (chapters/04-probability/results.json)."""
@@ -11,9 +11,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, pose
-from slamkit import eval as ev
-from slamkit import filters as fl
+from slamfoundry import datasets, pose
+from slamfoundry import eval as ev
+from slamfoundry import filters as fl
 
 
 def kf_predict(x, P, F, Q):

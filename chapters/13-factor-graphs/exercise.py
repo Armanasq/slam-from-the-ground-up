@@ -17,7 +17,7 @@ from scipy.sparse.linalg import spsolve
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, graph, opt
+from slamfoundry import datasets, graph, opt
 
 REF_RUN = "--reference" in sys.argv
 

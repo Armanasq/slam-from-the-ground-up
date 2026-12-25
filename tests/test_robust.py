@@ -1,4 +1,4 @@
-"""Chapter 14 checks of slamkit.robust. Known answers: GTSAM 4.2's mEstimator::DCS, a brute-force minimisation over the
+"""Chapter 14 checks of slamfoundry.robust. Known answers: GTSAM 4.2's mEstimator::DCS, a brute-force minimisation over the
 switch or weight for the switchable constraints and for both GNC outlier processes [@yang2020gnc, eqs. 11 and 13],
 central differences for the switchable-constraint Jacobian, a Monte Carlo of the odometry and loop noise for the PCM
 cycle statistic (chi-square with d degrees of freedom), and networkx's exact maximum clique."""
@@ -6,7 +6,7 @@ import numpy as np
 import networkx as nx
 import gtsam
 from scipy.stats import chi2
-from slamkit import graph, opt, robust
+from slamfoundry import graph, opt, robust
 
 rng = np.random.default_rng(14)
 
@@ -74,7 +74,7 @@ def test_pcm_statistic_is_chi_square_under_the_noise_model():
     """Monte Carlo: odometry and loop noise drawn exactly; for pairs of loops whose odometry stretches are disjoint,
     nested and overlapping, the cycle statistic has mean d and exceeds chi2_d(0.9) one time in ten."""
     for G in (graph.SE2, None):
-        G = G or __import__("slamkit.lie", fromlist=["SE3"]).SE3
+        G = G or __import__("slamfoundry.lie", fromlist=["SE3"]).SE3
         d, n = G.dim, 60
         if d == 3:
             Xt = np.array([graph.exp_se2_params(0.5 * k, 2 * np.sin(0.1 * k), 0.05 * k) for k in range(n)])
@@ -144,7 +144,7 @@ def test_gnc_rejects_gross_outliers_in_a_line_fit():
 def test_gtsam_dcs_loss_is_the_switch_eliminated_cost_not_the_integral_of_its_weight():
     """GTSAM 4.2 LossFunctions.cpp, DCS::loss (lines 364 to 372) returns Phi d^2 / (Phi + d^2), the switchable-constraint
     cost with the switch at its stationary value; DCS::weight (lines 353 to 362) is eq-robust-dcs squared. In GTSAM's
-    convention (loss d^2/2 for weight 1) a loss consistent with that weight would be slamkit's dcs rho. They differ."""
+    convention (loss d^2/2 for weight 1) a loss consistent with that weight would be slamfoundry's dcs rho. They differ."""
     D = gtsam.noiseModel.mEstimator.DCS.Create(1.0)
     d = np.array([0.1, 0.5, 1.0, 2.0, 5.0])
     assert np.allclose([D.loss(x) for x in d], d**2 / (1 + d**2), rtol=1e-12)

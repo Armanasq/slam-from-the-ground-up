@@ -25,9 +25,9 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from _common import C, REF, diagnostic, plt
-from slamkit import datasets, maps
-from slamkit import grid as gd
-from slamkit import registration as rg
+from slamfoundry import datasets, maps
+from slamfoundry import grid as gd
+from slamfoundry import registration as rg
 
 cv2.setNumThreads(1)
 T = datasets.kitti_poses("00")

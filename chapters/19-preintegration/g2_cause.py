@@ -6,7 +6,7 @@ Carlo mean NEES at T = 0.1 s under both models."""
 import sys, inspect, textwrap
 import numpy as np
 
-from slamkit import preint, imu, datasets, lie
+from slamfoundry import preint, imu, datasets, lie
 src = inspect.getsource(preint.preintegrate).replace("noise[0] ** 2 / dt", "noise[0] ** 2 / H").replace("noise[1] ** 2 / dt", "noise[1] ** 2 / H").replace("def preintegrate", "def preint_cont")
 ns = dict(vars(preint)); exec(src, ns); preint_cont = ns["preint_cont"]
 import gtsam

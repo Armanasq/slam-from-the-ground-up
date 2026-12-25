@@ -1,9 +1,9 @@
-"""slamkit._native.grid_cuda, a whole scan match on the GPU, against the CPU code and against poses scored one by one. Skipped
+"""slamfoundry._native.grid_cuda, a whole scan match on the GPU, against the CPU code and against poses scored one by one. Skipped
 where it is not built or there is no card."""
 import numpy as np
 import pytest
 
-from slamkit import _native, grid
+from slamfoundry import _native, grid
 from test_cuda import cuda, usable                            # cuda: a fixture that switches the CUDA kernels on
 
 pytestmark = pytest.mark.skipif(not usable("grid"), reason="grid_cuda is not built, or there is no card")

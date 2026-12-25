@@ -184,12 +184,12 @@ the test found. The median smoke ATE over the scored frames was {{< var ch35.smo
 
 ## Scoring as the paper did
 
-`slamkit.repro` adds three small functions to the chapter 02 scorer: a reader for the file ORB-SLAM3 writes, a
+`slamfoundry.repro` adds three small functions to the chapter 02 scorer: a reader for the file ORB-SLAM3 writes, a
 per-run score, and the verdict rule.
 
-```{.python filename="slamkit/evaluation/repro.py"}
+```{.python filename="slamfoundry/evaluation/repro.py"}
 def score(t_gt, T_gt, t_est, T_est, mode="se3", max_dt=0.01, offset=0.0):
-    """ATE RMSE of one run after pairing by time and aligning with `mode` (see slamkit.eval.align).
+    """ATE RMSE of one run after pairing by time and aligning with `mode` (see slamfoundry.eval.align).
     Returns a dict: ate (m), pairs, scale (the Sim(3) scale c, also when mode is not sim3), errors, indices."""
     i, j = ev.associate(t_gt, t_est, max_dt, offset)
     A, _ = ev.align(T_gt[i], T_est[j], mode)
@@ -205,9 +205,9 @@ reader on a quaternion whose matrix is known by hand.
 
 Each item of the protocol becomes a check in `validate.py`:
 
-- the ground truth `slamkit` reads is the authors' own: all {{< var ch35.n_runs_total >}} runs are scored against
+- the ground truth `slamfoundry` reads is the authors' own: all {{< var ch35.n_runs_total >}} runs are scored against
   `state_groundtruth_estimate0`, and every row of it matches a row of the repository's `V2_GT.txt` exactly
-- evo, a scorer written independently of `slamkit`, reads the same files with its own readers, pairs within 10 ms and
+- evo, a scorer written independently of `slamfoundry`, reads the same files with its own readers, pairs within 10 ms and
   aligns with its own Umeyama; on the {{< var ch35.e1_f1ok_n >}} of {{< var ch35.e1_n >}} files without repeated
   timestamps the largest difference in ATE is {{< var ch35.e1_f1ok_max_diff_m >}} m with the same number of pairs, and
   on the other files the two disagree by up to {{< var ch35.e1_max_diff_m >}} m, for a reason found below
@@ -379,7 +379,7 @@ of freedom the factor is $\exp(2.92 \times 0.203 \times \sqrt{0.587}) = 1.57$ ei
 The first version of `repro.compare` was just that, and on smooth distributions it kept its promise of 5% errors. On the real runs of V2_03 it was wrong three times as often. They come in two groups, five
 at 20 to 24 mm and five at 34 to 55 mm, and a median that can jump the gap scatters far more than a normal one. So the function also draws both medians from our own runs, again and again, and uses the wider bounds:
 
-```{.python filename="slamkit/evaluation/repro.py"}
+```{.python filename="slamfoundry/evaluation/repro.py"}
     n, y, g = len(x), np.log(x), np.random.default_rng(0)
     t_n = t.ppf(1 - level, n - 1)
     v = median_variance(n) + median_variance(n_paper)
@@ -402,12 +402,12 @@ What would it have said here? This comes after the fact and changes no verdict. 
 {{< var ch35.ta_v202_low >}} and {{< var ch35.ta_v202_high >}}. For V2_03 it cannot tell, neither from the first ten runs ({{< var ch35.ta_v203_low >}} to {{< var ch35.ta_v203_high >}}) nor from the ten serial ones
 ({{< var ch35.ta_v203r_low >}} to {{< var ch35.ta_v203r_high >}}). Those two sets got opposite verdicts from the declared rule, and that is what a rule does when it has to answer a question the data leave open.
 
-`slamkit.repro` scores one file and applies the declared rule to a list of runs:
+`slamfoundry.repro` scores one file and applies the declared rule to a list of runs:
 
 ```python
 import json
 from pathlib import Path
-from slamkit import datasets, repro
+from slamfoundry import datasets, repro
 
 here = Path("chapters/35-reproducing-a-paper")
 t_gt, T_gt, _ = datasets.euroc_groundtruth("V2_02_medium")
@@ -535,10 +535,10 @@ refuses to count as a success.
 The stereo files also broke two of our own checks. When stereo tracking fails, ORB-SLAM3 repeats the last pose with
 the last timestamp for each untracked frame (`src/Tracking.cc`, lines 2313 to 2317), up
 to {{< var ch35.st_v203_dup_rows_max >}} repeated rows in one file. Check F1 caught them. evo pairs every copy and
-`slamkit` pairs each ground-truth sample once, so the two scorers disagreed (check E1). The test of that cause: with
-the repeated rows dropped from those files, evo and `slamkit` differ by at most {{< var ch35.e1_dedup_max_diff_m >}} m
+`slamfoundry` pairs each ground-truth sample once, so the two scorers disagreed (check E1). The test of that cause: with
+the repeated rows dropped from those files, evo and `slamfoundry` differ by at most {{< var ch35.e1_dedup_max_diff_m >}} m
 with the same number of pairs, and the authors' own script, which reads the file into a dictionary keyed by time, keeps
-one copy as `slamkit` does. The left-camera ground truth in the repository has its own surprise: its positions match
+one copy as `slamfoundry` does. The left-camera ground truth in the repository has its own surprise: its positions match
 ours to a fraction of a micrometre, but its quaternions are the world-to-camera rotation paired with the camera's
 position in the world (check G2). ATE never looks at rotations, so the authors' numbers are unaffected; a reader
 computing rotation errors from that file would not be. I decided on 20 December 2026 that G2, F1 and E1
@@ -1011,7 +1011,7 @@ that the item caught or would have prevented.
   timestamp files and the repository's left-camera ground truth pairs a camera position with a world-to-camera
   rotation (G2)
 - The scorer: pairing tolerance, alignment, the frame the file is written in and the treatment of repeated rows, each
-  checked against an independent scorer, because evo and `slamkit` differed by up to {{< var ch35.e1_max_diff_m >}} m
+  checked against an independent scorer, because evo and `slamfoundry` differed by up to {{< var ch35.e1_max_diff_m >}} m
   until the repeated rows were found (E1)
 - The failure rule: which runs count as failed, because the file keeps only the largest map and starts after the
   initialisation wait, so an ATE over the file can be an ATE over part of the sequence without any warning
@@ -1081,7 +1081,7 @@ smoke result and say so in their names.
 
 | Check | What is compared | Independent answer | Threshold | Outcome |
 |---|---|---|---|---|
-| G1 | ground truth read by `slamkit` | the authors' `V2_GT.txt` | every row, 1e-6 | {{< var ch35.chk_g1 >}} |
+| G1 | ground truth read by `slamfoundry` | the authors' `V2_GT.txt` | every row, 1e-6 | {{< var ch35.chk_g1 >}} |
 | F1 | rows, columns and timestamps of every file | the timestamp files given to the program | 8 columns, 1 µs, increasing | {{< var ch35.chk_f1 >}}, a finding |
 | E1 | SE(3) ATE of every run | evo 1.38 on the same files | 1e-6 m, same pairs | {{< var ch35.chk_e1 >}}, a finding |
 | A1 | ATE under sim3, se3, yaw, none | nesting of the four models | non-decreasing | {{< var ch35.chk_a1 >}} |

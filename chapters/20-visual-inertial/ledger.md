@@ -115,7 +115,7 @@ fix and the post hoc diagnostics) give the same pattern.
 M1. LinAlgError "Singular matrix" in the window's landmark-block inverse on V2_02 (the smoke run covers only V2_01's
 first 30 s). Test: a wrapper on np.linalg.inv printed the failing 3x3 blocks: finite, rank-deficient, entries 1e7 to
 1e8 (a lone mono observation of a point close to the camera). Cause: the ridge of 1e-9 was absolute and vanished in
-rounding against entries of that size. Fix: a ridge of 1e-9 (1 + trace) per block (slamkit/vio.py, _inv3). The
+rounding against entries of that size. Fix: a ridge of 1e-9 (1 + trace) per block (slamfoundry/vio.py, _inv3). The
 same window then ran V2_02 to the end. This moved the smoke's V2_01 window ATE from 23.0 to 26.2 mm. Closed.
 
 ## Full run 2 (2026-12-18)
@@ -151,7 +151,7 @@ lies below zero. Smoke (15 s flights): mean +0.1 mm, interval [-5.5, +5.7] mm, F
 script, the same seeds and flights): the per-seed differences run from -13.1 to +27.7 mm, sd 10.5 mm, median -3.4 mm,
 window lower on 10 of 16. Seeds 502 and 504 have the window 17 and 28 mm worse; without the largest, mean -1.7 mm, sd
 7.7 mm. No code fault: at 15 s the two estimators do not differ by more than the seed-to-seed spread. The full run
-uses 60 s flights. Its result predates the slamkit IMU hold fix (below), like every estimator number in this chapter.
+uses 60 s flights. Its result predates the slamfoundry IMU hold fix (below), like every estimator number in this chapter.
 
 M3r (milestone M3; I kept the factor 4 and changed only the reference protocol and the run count): ORB-SLAM3
 stereo-inertial with loop closing off (the authors' EuRoC.yaml plus `loopClosing: 0`, written to
@@ -160,8 +160,8 @@ started only when the 1-minute load is below the 32 cores and run serially (`--j
 ATE over the median of the runs' ATE, with the distribution-free 95 % interval (x_(3), x_(10)) for 12 runs, coverage
 0.961; pass if the interval's upper end, window / x_(3), is at most 4 and no log reports a loop or merge.
 
-Status of M3r: not yet measured: slamkit IMU hold fix pending. The chapter 21 fixer measured a 2.48 ms forward-hold
-lag in slamkit's IMU integration (imu.py, preint.py, vio.py); on V2_02 frames 0 to 400 the window's ATE is 58.6 mm as
+Status of M3r: not yet measured: slamfoundry IMU hold fix pending. The chapter 21 fixer measured a 2.48 ms forward-hold
+lag in slamfoundry's IMU integration (imu.py, preint.py, vio.py); on V2_02 frames 0 to 400 the window's ATE is 58.6 mm as
 shipped and 25.0 mm with the lag removed. M3r is judged after that fix and a rerun of this chapter. No ruling for M3
 is recorded in `decisions.json` until M3r has a result, so M3 stays listed as open.
 
@@ -172,18 +172,18 @@ reported a loop or merge). Serial quiet-machine runs are queued (`--jobs 1 --qui
 `score_noloop.py` writes each run's ATE, loads and validity to ch20_noloop/[smoke/]ates.json for reuse (checked
 against the five ch20_si V2_01 ATEs in results.json: identical to 0.1 mm).
 
-Separate finding (not fixed; slamkit/vio.py, `Window.marginalize`, lines 588 to 595): after the oldest
+Separate finding (not fixed; slamfoundry/vio.py, `Window.marginalize`, lines 588 to 595): after the oldest
 keyframe is marginalised, a track that the remaining keyframes still see continues as a new landmark with its later
 observations, which are then counted twice, once inside the prior and once as factors (entry D3). The prior is
 therefore over-confident; W1 and M3's window numbers carry this approximation.
 
-Full run, 2026-12-20 (slamkit's files byte-identical before the smoke and after the full run): I2r PASS, smallest
+Full run, 2026-12-20 (slamfoundry's files byte-identical before the smoke and after the full run): I2r PASS, smallest
 singular value 2.5e-16 against a rounding bound of 1.1e-13 (control with acceleration 1.1e-2). W1r FAIL on 60 s
 flights: mean window minus MSCKF -6.5 mm, 95 % interval [-13.7, +0.7] mm, window lower on 11 of 16 seeds; the
-interval crosses zero, so the claim is not shown. This result predates the slamkit IMU hold fix. M3r: not yet
+interval crosses zero, so the claim is not shown. This result predates the slamfoundry IMU hold fix. M3r: not yet
 measured (status recorded in results.json); M3 itself stays FAIL on V2_02 and open. I2, W1 and M3 fail as before.
 
-## 2026-12-20 centred IMU hold and exact marginalisation in slamkit.vio; M3r measured
+## 2026-12-20 centred IMU hold and exact marginalisation in slamfoundry.vio; M3r measured
 
 - Fix 1, centred hold: `vio.simulate` builds its truth with `imu.strapdown` (centred hold, chapter 18's ledger), the
   filter propagates each interval in two half steps (`Filter.propagate_interval`, the product of the two Jacobians,

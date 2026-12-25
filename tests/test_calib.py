@@ -1,8 +1,8 @@
-"""slamkit.calib against answers that do not come from slamkit.calib: closed-form rotations, hand-computed pixel
+"""slamfoundry.calib against answers that do not come from slamfoundry.calib: closed-form rotations, hand-computed pixel
 shifts, central differences, an explicit matrix inverse, and simulations with exact truth."""
 import numpy as np
-from slamkit import calib
-from slamkit.lie import exp_so3, log_so3
+from slamfoundry import calib
+from slamfoundry.lie import exp_so3, log_so3
 
 
 def test_gyro_delta_constant_rate_is_exp():

@@ -7,10 +7,10 @@ until each failure had a test that found its cause.
 
 C1. t_d = 2.41 ms (sd 0.07 ms) against |t_d| <= 2 ms. Test: the same solve with the IMU stamps moved back by half a
 sample (2.5 ms) gives -0.09 ms; with the ground-truth orientations in place of the camera rotations, 3.06 ms becomes
-0.56 ms under the same change. Cause: slamkit.calib integrates the gyro with a zero-order hold, each sample applied
+0.56 ms under the same change. Cause: slamfoundry.calib integrates the gyro with a zero-order hold, each sample applied
 over the interval that follows it. If a sample is the rate at its own stamp, the hold delays the integrated rotation by
 half a sample, and the estimator puts that 2.5 ms into t_d. The rotation estimate does not move (0.2617 deg either
-way). The integration scheme was kept, because it is the one slamkit.imu and slamkit.preint use and the simulations
+way). The integration scheme was kept, because it is the one slamfoundry.imu and slamfoundry.preint use and the simulations
 are built on; the shifted solve is recorded as the post hoc value c1_mid_td_ms. Status: cause found, open (it is
 undecided whether the library's convention or the check's expectation is the one to change).
 
@@ -21,7 +21,7 @@ initialisation gives 45.0 mm, and the shifted initialisation followed by the win
 so the window, not the initialisation, carries the damage; (c) a 0.01 deg extrinsic perturbation leaves 26.2 mm, so
 the window is not chaotic and the change belongs to the offset; (d) -10 ms gives 32.5 mm. If the window adds an error
 proportional to the effective offset in quadrature, and the effective offset already includes the 2.5 ms of C1
-(slamkit.preint uses the same zero-order hold), then +10 ms and -10 ms are 12.5 and 7.5 ms effective; a single
+(slamfoundry.preint uses the same zero-order hold), then +10 ms and -10 ms are 12.5 and 7.5 ms effective; a single
 coefficient fitted to +10 ms predicts 33.6 mm for -10 ms, against 32.5 measured. The dose response over 5, 10, 20 and
 40 ms is 34.4, 45.0, 65.6 and 127.6 mm. Cause found at the level of the check: the prediction left out the
 conflict between the IMU factors and the vision inside the window. Which residual carries that conflict was not
@@ -70,7 +70,7 @@ unaffected.
 
 Cost: two full runs (8 min each, one killed by a pkill that matched its own shell) and one more for the post hoc value.
 
-## Fix of C1's cause (2026-12-20): slamkit.calib.gyro_delta integrates with a centred hold
+## Fix of C1's cause (2026-12-20): slamfoundry.calib.gyro_delta integrates with a centred hold
 
 C1, root cause. `gyro_delta` held each gyro sample over [t_k, t_k+1), the interval after its stamp. For a sample
 that is the rate at its stamp, that is a rectangle rule with a first-order error: the integrated rotation lags by half
@@ -116,8 +116,8 @@ integrated solve) is not separated. Status: open.
 ## Sibling modules with the same forward hold (measured; not changed in this task)
 
 Each holds sample k over [t_k, t_k+1). Effective lag on the analytic signal above, 5 ms samples over 1 s: 2.48 ms in
-every case. slamkit/imu.py:75 (`strapdown_step`, R @ so3_exp(w dt) and the velocity and position updates) and
-slamkit/preint.py:66 and 97-99 (dR, dv, dp; the dv lag is also 2.48 ms). In slamkit/vio.py, `imu_between` (268-273)
+every case. slamfoundry/imu.py:75 (`strapdown_step`, R @ so3_exp(w dt) and the velocity and position updates) and
+slamfoundry/preint.py:66 and 97-99 (dR, dv, dp; the dv lag is also 2.48 ms). In slamfoundry/vio.py, `imu_between` (268-273)
 passes the samples to preint, `simulate` (152) and the MSCKF `propagate` (710) call `strapdown_step`. Chapter 20's
 window therefore sees the IMU 2.5 ms late. Short test on V2_02, first 400 frames, chapter 20's window, ATE at SE(3):
 IMU as shipped 58.6 mm; samples replaced by (g_k + g_k+1)/2, so the forward hold becomes the midpoint rule (checked:
@@ -128,7 +128,7 @@ much of chapter 20's 72.3 mm on the whole V2_02 flight comes from this lag was n
 
 Cost: smoke 4 min, full run 39 min (shared machine, load above 100), about 25 min of tests.
 
-## 2026-12-20 V1: solver ruled out by a test; rerun after the slamkit IMU hold and marginalisation fixes
+## 2026-12-20 V1: solver ruled out by a test; rerun after the slamfoundry IMU hold and marginalisation fixes
 
 V1 cause test (`v1_cause.py`, Vicon V2_01, the stamps validate.py uses; numbers 2026-12-20 at loads 26 to 65):
 - Huber, scale frozen after the first iteration: starts 206, 210 ms -> 211.31 ms; 214, 218 ms -> 213.51 ms.
@@ -144,7 +144,7 @@ the second minimum. Untested hypothesis: the Vicon stamps' median phase on the 5
 rate, that synchronised kink can make the second dip. A test would redo the profile with a rate model that is not
 piecewise constant (linear between samples).
 
-Rerun after the fixes of chapter 20's ledger (slamkit.imu, preint, vio; this chapter's code and thresholds unchanged;
+Rerun after the fixes of chapter 20's ledger (slamfoundry.imu, preint, vio; this chapter's code and thresholds unchanged;
 calib.py changed only in its module docstring):
 - Smoke (load 18.7): same outcomes as before (V1, V2, M2 FAIL in the smoke as before). M1 26.2 -> 18.8 mm (chapter
   20's smoke value), M2 change +18.8 -> +9.4 mm (floor 9.3, FAIL).
@@ -161,8 +161,8 @@ calib.py changed only in its module docstring):
 
 ## 2026-12-22 review: two statements corrected in the text (no code, check or result changed)
 
-- "Chapter 20's preintegration still uses the forward hold": stale. `slamkit.preint` and `slamkit.vio` have used the centred
-  hold since 20 December 2026 (`slamkit/calib.py`, docstring lines 11-13; `slamkit/preint.py:49`).
+- "Chapter 20's preintegration still uses the forward hold": stale. `slamfoundry.preint` and `slamfoundry.vio` have used the centred
+  hold since 20 December 2026 (`slamfoundry/calib.py`, docstring lines 11-13; `slamfoundry/preint.py:49`).
 - "The one state that can absorb a constant body-frame offset is the accelerometer bias": a constant tilt of the whole
   window by R_WB delta absorbs it too, as long as R_WB delta stays constant (no yaw). Derivation: with
   R' = Exp(e) R Exp(-delta) and a = 0, the predicted specific force is Exp(delta) R^T Exp(-e)(-g), equal to R^T(-g) when
@@ -171,7 +171,7 @@ calib.py changed only in its module docstring):
 ## 2026-12-23 stamps between IMU samples: a library bug this chapter should have caught (`stamps.py`, diagnostic, no check changed)
 
 - `vio.imu_between` integrated only the samples between two stamps; off the 5 ms grid each 100 ms interval lost 5 ms. Found through the exam's practice
-  draws (chapter 36's ledger), fixed in `slamkit/vio.py`. This chapter injects 5, 10, 20, 40 and -10 ms, all on the grid, so its checks could not see it and
+  draws (chapter 36's ledger), fixed in `slamfoundry/vio.py`. This chapter injects 5, 10, 20, 40 and -10 ms, all on the grid, so its checks could not see it and
   its numbers do not change (bit-identical on 250 frames of V2_01).
 - `calib.gyro_delta`, written for this chapter, already handled partial intervals; the window did not use it. Two implementations of one idea, one tested.
 - Smoke: first run failed its known answer (equal on the grid) because the copy of the old code used 0.005 s where the library used the median

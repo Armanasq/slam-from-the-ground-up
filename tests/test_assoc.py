@@ -1,11 +1,11 @@
-"""Chapter 06 checks of slamkit.assoc. Known answers: central differences for every Jacobian, the dense Kalman update of
-chapter 04 (slamkit.filters.kf_update) for the structured EKF-SLAM update, scipy's chi-square quantile for the gate,
+"""Chapter 06 checks of slamfoundry.assoc. Known answers: central differences for every Jacobian, the dense Kalman update of
+chapter 04 (slamfoundry.filters.kf_update) for the structured EKF-SLAM update, scipy's chi-square quantile for the gate,
 exhaustive search over all hypotheses for JCBB, exact zero residuals on noise-free data for the least-squares problem,
 and a hand-traced ancestry for distinct_ancestors."""
 import itertools
 import numpy as np
 from scipy.stats import chi2
-from slamkit import assoc, filters
+from slamfoundry import assoc, filters
 
 rng = np.random.default_rng(6)
 

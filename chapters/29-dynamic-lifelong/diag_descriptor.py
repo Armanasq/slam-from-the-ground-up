@@ -19,7 +19,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from slamkit import dynamic as dy, eval as ev
+from slamfoundry import dynamic as dy, eval as ev
 
 HERE = Path(__file__).resolve().parent
 SMOKE = "--smoke" in sys.argv

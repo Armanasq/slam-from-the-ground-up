@@ -8,7 +8,7 @@ Seen before this was written (prototypes in a scratch folder, all on development
     sizes 6 and 7, and the step identity G^T D dx = 0 on that scene;
   - BAL problem-49-7776 (Ladybug): its start has 31 observations behind their camera; GTSAM 4.2's default LM throws
     the points behind the cameras (cost 2399, 31737 of 31812 observations behind), its diagonal-damping LM reaches
-    13308.96; slamkit.ba reaches 13308.41 with the gauge held and ends with a failed factorisation when nothing is
+    13308.96; slamfoundry.ba reaches 13308.41 with the gauge held and ends with a failed factorisation when nothing is
     held (that is why K4 is labelled post hoc). Problem-16-22106 (Dubrovnik) was downloaded and never opened: B1 runs
     on it first in the full run;
   - KITTI 00 frames 0 to 999 (development frames, as in chapter 10): mean t_err 1.40 % without local BA, 1.08 % with
@@ -32,7 +32,7 @@ is answerable, only just: a gain between 0 and 0.2 points would be reported as u
 Smoke (--smoke): KITTI and EuRoC frames 0 to 299 (as chapter 10's smoke), BAL problem-49 in place of problem-16, every
 synthetic check at full size. It passes when every check passes; B1, B2 and E1 are reported but not checked in the
 smoke, because 300 frames hold too few held-out segments to resolve 0.2 points. Known answers from independent
-sources: central differences (J1), the dense full solve (S1, S2), slamkit.opt.solve (S4), GTSAM (G1, B0, B1), the
+sources: central differences (J1), the dense full solve (S1, S2), slamfoundry.opt.solve (S4), GTSAM (G1, B0, B1), the
 chi-square distribution (C1, C2), the analytic gauge (K1, K2) and chapter 10's numbers (KB0).
 
 Checks:
@@ -41,7 +41,7 @@ Checks:
   S1 the Schur step equals the full solve: 1e-9 relative (synthetic stereo, damped; and a real KITTI window)
   S2 S^-1 equals the camera block of H^-1 (the marginal covariance of the cameras): 1e-8 relative
   S3 cond(S) <= cond(H) (Cauchy interlacing)
-  S4 slamkit.ba.solve equals slamkit.opt.solve on the full sparse system: costs at common iterations 1e-9 relative,
+  S4 slamfoundry.ba.solve equals slamfoundry.opt.solve on the full sparse system: costs at common iterations 1e-9 relative,
      iteration counts within 1, final states 1e-8
   T1 time of one solve against the number of points (10 cameras): log-log slope of the Schur solve <= 1.3, of the
      dense solve >= 2, dense / Schur >= 10 at the largest size; the sparse full solve (SuperLU) is reported
@@ -62,7 +62,7 @@ Checks:
   R1 10 % outliers (synthetic monocular, cameras 0 and 1 held): point RMS error with L2 > 2 x clean, Huber < L2,
      Cauchy <= 1.5 x clean, k = c = sqrt(5.991)
   B0 BAL start cost equals GTSAM's GeneralSFMFactorCal3Bundler graph built from the same numbers: 1e-12 relative
-  B1 BAL problem-16 (smoke: 49): slamkit.ba with the gauge held and GTSAM's LM (diagonal damping, lambda_0 1e-3)
+  B1 BAL problem-16 (smoke: 49): slamfoundry.ba with the gauge held and GTSAM's LM (diagonal damping, lambda_0 1e-3)
      from the same start reach the same cost within 1e-4 relative, with no point behind a camera in either
   KB0 window 0 reproduces chapter 10: the same number of keyframes and t_err within 0.005 points; EuRoC ATE within
      0.0005 m
@@ -132,10 +132,10 @@ from scipy.linalg import cho_factor, cho_solve
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import ba, datasets, lie, opt, pose, vo
-from slamkit import camera as cam
-from slamkit import eval as ev
-from slamkit import features as ft
+from slamfoundry import ba, datasets, lie, opt, pose, vo
+from slamfoundry import camera as cam
+from slamfoundry import eval as ev
+from slamfoundry import features as ft
 
 R = Results(__file__)
 DEV = {"w0": 1.40, "ba": 1.08}              # KITTI frames 0 to 999, prototype runs before this script (docstring)
@@ -182,7 +182,7 @@ def euroc_frames(maps, files):
 
 def bal_problem(path):
     """A BAL problem without the observations whose point is behind the camera at the start (BAL's camera looks
-    down -z, so P_z >= 0; GTSAM's factor gives them zero error, slamkit.ba would not) and without the points left
+    down -z, so P_z >= 0; GTSAM's factor gives them zero error, slamfoundry.ba would not) and without the points left
     with fewer than two observations. Returns (problem, start, observations dropped, points dropped)."""
     p, s = ba.read_bal(path)
     Pz = np.einsum("nij,nj->ni", s.T[p.ci, :3, :3], s.X[p.pj])[:, 2] + s.T[p.ci, 2, 3]
@@ -703,7 +703,7 @@ R.check("B0 BAL start cost equals GTSAM's", b0 <= 1e-12, f"{ba.cost(p, s):.6f} a
 fm, fg = Gm["hist"]["cost"][-1], Gg["hist"]["cost"][-1]
 b1 = abs(fm / fg - 1)
 R.check(f"B1 BAL {R.values['bal_name']}: the same minimum as GTSAM", b1 <= 1e-4 and Gm["behind"] == 0 and
-        Gg["behind"] == 0, f"slamkit.ba {fm:.4f} ({len(Gm['hist']['cost']) - 1} iterations), GTSAM {fg:.4f} "
+        Gg["behind"] == 0, f"slamfoundry.ba {fm:.4f} ({len(Gm['hist']['cost']) - 1} iterations), GTSAM {fg:.4f} "
         f"({len(Gg['hist']['cost']) - 1}); relative {b1:.1e}; behind a camera {Gm['behind']}, {Gg['behind']}")
 R["bal_start"], R["bal_mine"], R["bal_gtsam"], R["bal_rel"] = f"{ba.cost(p, s):.1f}", f"{fm:.3f}", f"{fg:.3f}", f"{b1:.0e}"
 R["bal_iters_mine"], R["bal_iters_gtsam"] = len(Gm["hist"]["cost"]) - 1, len(Gg["hist"]["cost"]) - 1
@@ -934,8 +934,8 @@ R.fig(f, "kitti")
 
 f, ax = plt.subplots(figsize=(5.2, 3.6))
 Fstar = min(fm, fg, Gf["hist"]["cost"][-1])
-for j, (h_, lab, ls) in enumerate(((Gm, "slamkit.ba, gauge held", "-"), (Gg, "GTSAM LM, diagonal damping", "--"),
-                                   (Gf, "slamkit.ba, nothing held", ":"))):
+for j, (h_, lab, ls) in enumerate(((Gm, "slamfoundry.ba, gauge held", "-"), (Gg, "GTSAM LM, diagonal damping", "--"),
+                                   (Gf, "slamfoundry.ba, nothing held", ":"))):
     ax.semilogy(np.maximum(np.array(h_["hist"]["cost"]) / Fstar - 1, 1e-16), color=C[j], ls=ls, label=lab)
 ax.set(xlabel="iteration", ylabel="cost above the minimum, relative")
 ax.set_title(f"{R.values['bal_cams']} cameras, {R.values['bal_pts']} points", loc="left")

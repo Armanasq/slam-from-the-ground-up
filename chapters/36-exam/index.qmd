@@ -36,7 +36,7 @@ and below the error of a typical wrong answer. Where that check failed, the chap
 
 ## How to take it {#sec-exam-rules}
 
-Allowed: this course, its code (`slamkit`), the papers and books it cites, library documentation, and your own
+Allowed: this course, its code (`slamfoundry`), the papers and books it cites, library documentation, and your own
 notes. Not allowed: another person's help, searching for solutions to these particular data, and four public files that
 describe the tasks from the inside: [the examiner's page](examiner.qmd), and `ledger.md`, `validate.py` and `results.json` in
 this chapter's folder. Read them after you hand in. They hold no answer, but they do say how the author looked for one. There are no hints:
@@ -114,7 +114,7 @@ without the ground truth, and hand in the body (IMU) frame trajectory in TUM for
 visual-only.
 
 Code from the course is allowed for all of it but one module. Pick one of these three and write it yourself, without
-importing it from `slamkit` or from any other library: the tracker with its outlier rejection, the IMU
+importing it from `slamfoundry` or from any other library: the tracker with its outlier rejection, the IMU
 preintegration with its bias Jacobians and covariance, or the marginalisation that turns old states into a prior.
 Hand it in as `task3_module.py` with `test_task3_module.py`, a test that compares it with an answer your code did not
 produce: a hand calculation, a finite difference, another library, or a long simulation. The submitted
@@ -126,9 +126,9 @@ commit, so that the grader can run it again.
 `exam-data/task4/` holds the logged outputs of seven runs of chapter 34's instrumented window on 30 s segments of
 V1_02_medium: `clean_1` to `clean_3` have no fault, and `run_a` to `run_d` have one each. The four faults are a moving object, texture
 loss, a dropped stream and a false loop, each used once, in a secret order. Chapter 34's other three are left out: its outputs
-hide the focal-length error and the bias step (@tbl-atlas-summary), and the time offset is kept for the next exam. `slamkit.exam.load_run(path)` returns the dict
-`slamkit.faults.signature` reads; ground truth and the configuration are not in the files. Hand in `task4.json`,
-`{"run_a": label, "run_b": label, "run_c": label, "run_d": label}` with labels as in `slamkit.faults.FAULTS`, and in `task4.md` the
+hide the focal-length error and the bias step (@tbl-atlas-summary), and the time offset is kept for the next exam. `slamfoundry.exam.load_run(path)` returns the dict
+`slamfoundry.faults.signature` reads; ground truth and the configuration are not in the files. Hand in `task4.json`,
+`{"run_a": label, "run_b": label, "run_c": label, "run_d": label}` with labels as in `slamfoundry.faults.FAULTS`, and in `task4.md` the
 output that decided each one.
 
 ### Task 5: a paper you have not read {#sec-exam-task5}
@@ -230,7 +230,7 @@ solver on it.
 
 ## How grading works {#sec-exam-grading}
 
-The graders are `slamkit/evaluation/exam.py`, and `exercise.py` runs them on a submission folder:
+The graders are `slamfoundry/evaluation/exam.py`, and `exercise.py` runs them on a submission folder:
 
 ```bash
 python chapters/36-exam/exercise.py --task 2 --dir submission/
@@ -246,7 +246,7 @@ task 2: PASS
 
 That is the pilot's answer. A task passes when every row passes; task 4 passes on its count. Each reference is
 computed where it can be: task 2's from the graph with GTSAM and the exact Jacobian, task 3's from the EuRoC ground
-truth with `slamkit.repro.score`, which agrees with evo to rounding on the five ORB-SLAM3 runs (G3); task 1's
+truth with `slamfoundry.repro.score`, which agrees with evo to rounding on the five ORB-SLAM3 runs (G3); task 1's
 scale and ATE the same way at the key's epoch, against evo again (G1).
 
 Task 1's epoch and hidden defect, and task 4's labels, must stay secret, so they are in an answer key outside the
@@ -283,7 +283,7 @@ The module of task 3 and the design of task 6 are graded the same way: each item
 | Task | Item | Scores 1 when |
 |:--|:--|:--|
 | 3 | Own code | the module imports nothing that does its job, and the submitted pipeline calls it |
-| 3 | Test | the test compares it with an answer that does not come from the module or from `slamkit`, and fails when the grader flips one sign in the module |
+| 3 | Test | the test compares it with an answer that does not come from the module or from `slamfoundry`, and fails when the grader flips one sign in the module |
 | 3 | Rerun | the command in `task3.md` gives a trajectory that passes the script again |
 | 6 | Error budget | the drift over 80 m and over 160 m follows from a stated rate with its source, is compared with both limits, and the design does something about each limit it exceeds |
 | 6 | Resources | the time per frame and the power add up, part by part, and fit |

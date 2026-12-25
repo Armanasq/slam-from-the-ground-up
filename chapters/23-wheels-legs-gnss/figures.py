@@ -7,7 +7,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, Results, plt
-from slamkit import fusion, lie
+from slamfoundry import fusion, lie
 
 R = Results(__file__)
 GREY = "#666666"

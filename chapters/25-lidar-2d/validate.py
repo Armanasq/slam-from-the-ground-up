@@ -67,10 +67,10 @@ import numpy as np
 warnings.simplefilter("error", RuntimeWarning)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, GRID, SMOKE, Results, plt
-from slamkit import datasets, maps
-from slamkit import eval as ev
-from slamkit import grid as gd
-from slamkit import registration as rg
+from slamfoundry import datasets, maps
+from slamfoundry import eval as ev
+from slamfoundry import grid as gd
+from slamfoundry import registration as rg
 
 R = Results(__file__)
 HERE = Path(__file__).resolve().parent
@@ -213,7 +213,7 @@ R.check("C3 consecutive scans against ground truth", mt < 0.05 and mr < 0.07,
         f"median {100 * mt:.2f} cm, {mr:.4f} deg over {len(pairs)} pairs")
 R["c3_t_cm"], R["c3_r_deg"], R["n_pairs"] = f"{100 * mt:.1f}", f"{mr:.3f}", len(pairs)
 od = E["o3d_diff"]
-R.check("C4 slamkit point-to-point ICP agrees with Open3D on the 2D points",
+R.check("C4 slamfoundry point-to-point ICP agrees with Open3D on the 2D points",
         np.median(tn(od)) < 0.01 and np.degrees(np.median(np.abs(od[:, 2]))) < 0.05,
         f"median {1000 * np.median(tn(od)):.3f} mm, {np.degrees(np.median(np.abs(od[:, 2]))):.5f} deg; largest {1000 * tn(od).max():.1f} mm")
 R["c4_med_um"], R["c4_max_um"] = f"{1e6 * np.median(tn(od)):.2g}", f"{1e6 * tn(od).max():.2g}"

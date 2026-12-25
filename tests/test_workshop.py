@@ -1,4 +1,4 @@
-"""The code printed in the workshop is complete: rebuilt from the pages, in a folder without slamkit, it passes the reader's tests."""
+"""The code printed in the workshop is complete: rebuilt from the pages, in a folder without slamfoundry, it passes the reader's tests."""
 import os
 import subprocess
 import sys

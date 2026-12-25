@@ -36,8 +36,8 @@ from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, diagnostic, plt
-from slamkit import camera as cam
-from slamkit import datasets, pose
+from slamfoundry import camera as cam
+from slamfoundry import datasets, pose
 
 CAL = datasets.kitti_calib("00")
 F, B = cam.stereo_from_P(CAL["P0"], CAL["P1"])

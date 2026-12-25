@@ -15,7 +15,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation as Rot
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from slamkit import datasets
+from slamfoundry import datasets
 
 DPVO = Path(os.environ.get("DPVO_DIR", Path(os.environ["SLAM_EXTRA"]) / "dpvo" / "DPVO"))
 TOL = 1e-9

@@ -4,7 +4,7 @@ data/orbslam3_si_V2_02.txt is the median stereo-inertial run on EuRoC V2_02 from
 ORB-SLAM3's SaveTrajectoryEuRoC wrote it. Fill in the three functions from your reading of the protocol (the paper,
 pdf p. 11 and p. 12, and the code that wrote the file), then run
     python chapters/35-reproducing-a-paper/exercise.py
-Your numbers are printed beside the book's. With --reference the slamkit functions are used; that run must print
+Your numbers are printed beside the book's. With --reference the slamfoundry functions are used; that run must print
 "all agree", which is how we know this harness is right.
 """
 import sys
@@ -13,8 +13,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, pose, repro
-from slamkit import eval as ev
+from slamfoundry import datasets, pose, repro
+from slamfoundry import eval as ev
 
 REFERENCE = "--reference" in sys.argv
 RUN = Path(__file__).resolve().parent / "data" / "orbslam3_si_V2_02.txt"
@@ -26,7 +26,7 @@ def read_run(path):
     if REFERENCE:
         return repro.read_orbslam3_euroc(path)
     raise NotImplementedError("protocol-data: read System::SaveTrajectoryEuRoC in src/System.cc; "
-                              "slamkit.pose.quat_to_R wants (w, x, y, z)")
+                              "slamfoundry.pose.quat_to_R wants (w, x, y, z)")
 
 
 def pair(t_gt, t_est):
@@ -35,7 +35,7 @@ def pair(t_gt, t_est):
     rates (camera 20 Hz, ground truth 200 Hz) and say why it cannot change the result here."""
     if REFERENCE:
         return ev.associate(t_gt, t_est, max_dt=0.01)
-    raise NotImplementedError("protocol-metric: slamkit.eval.associate(t_gt, t_est, max_dt)")
+    raise NotImplementedError("protocol-metric: slamfoundry.eval.associate(t_gt, t_est, max_dt)")
 
 
 def ate_as_published(T_gt, T_est):
@@ -45,7 +45,7 @@ def ate_as_published(T_gt, T_est):
     if REFERENCE:
         A, _ = ev.align(T_gt, T_est, "se3")
         return ev.ate(T_gt, A)[1], ev.umeyama(T_est[:, :3, 3], T_gt[:, :3, 3])[0]
-    raise NotImplementedError("protocol-alignment: slamkit.eval.align(T_gt, T_est, mode), then slamkit.eval.ate")
+    raise NotImplementedError("protocol-alignment: slamfoundry.eval.align(T_gt, T_est, mode), then slamfoundry.eval.ate")
 
 
 if __name__ == "__main__":

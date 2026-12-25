@@ -1,8 +1,8 @@
-"""Chapter 15 checks of slamkit.place. Known answers: hand calculations (the tf-idf example and the 3 x 4 Scan Context
+"""Chapter 15 checks of slamfoundry.place. Known answers: hand calculations (the tf-idf example and the 3 x 4 Scan Context
 example of the text), DBoW2's L1 score written directly, the paper's Scan Context sums written as loops, a brute-force
 bitwise median, and a point cloud rotated by a known yaw."""
 import numpy as np
-from slamkit import place
+from slamfoundry import place
 
 rng = np.random.default_rng(15)
 
@@ -78,7 +78,7 @@ def test_pr_curve_and_recall_at_full_precision():
 
 
 def test_anchor_from_loop_recovers_the_session_offset():
-    from slamkit.lie import exp_se3
+    from slamfoundry.lie import exp_se3
     T_AB = exp_se3(np.array([3.0, -1.0, 0.5, 0.1, -0.2, 0.3]))
     Xa = exp_se3(rng.standard_normal(6))
     Xb_true = exp_se3(rng.standard_normal(6))           # B's pose in A's frame

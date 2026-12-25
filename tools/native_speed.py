@@ -12,7 +12,7 @@ import timeit
 
 import numpy as np
 
-from slamkit import _native, ba, datasets, features, lie, lio, vio
+from slamfoundry import _native, ba, datasets, features, lie, lio, vio
 
 
 def race(f, n=7):
@@ -79,7 +79,7 @@ def run_features_cuda():
 
 
 def _gtsam_normal_equations(p, s):
-    """H, g and the cost of a BAL problem from GTSAM's own factor, in the coordinates of slamkit.ba (cameras first).
+    """H, g and the cost of a BAL problem from GTSAM's own factor, in the coordinates of slamfoundry.ba (cameras first).
     GTSAM's camera looks along +z, so its pose is the inverse of F T_CW with F = diag(1, -1, -1, 1), and the measured y
     changes sign. A step d = (rho, theta) of T_CW moves that inverse by -Ad(F T_CW) d, rotation first in GTSAM."""
     import gtsam
@@ -322,7 +322,7 @@ def run_msckf():
 
     What each comparison asks: Phi and P 1e-12 relative; the landmarks what landmarks_over says; the positions of the job
     1e-6 m. A track of wrong matches can run off to 1e4 m and more, where the answer is not defined to 1e-12."""
-    import slamkit_pipelines as sp
+    import slamfoundry_pipelines as sp
     tr, cam, x0, imu, ref = sp._euroc(200)
     calls, tri, rows, prop = {"tri": [], "rows": [], "prop": []}, vio.triangulate, vio.Filter._feature_rows, vio.Filter.propagate
 
@@ -387,7 +387,7 @@ def run_lidar(first=0, n=60, every=6):
     """Odometry over n scans of KITTI 00. The map updates and registrations of every sixth scan are taken from the run
     and repeated alone; both of these rows contain the search structure over the map (grid or k-d tree)."""
     from scipy.spatial import cKDTree
-    from slamkit import eval as ev
+    from slamfoundry import eval as ev
     scans = [datasets.kitti_velodyne(i, "00")[:, :3].astype(float) for i in range(first, first + n)]
     adds, regs, queries = [], [], []
 
@@ -455,8 +455,8 @@ def run_window():
     """One full window of EuRoC V2_01 before its solve, and the run over the first 200 keyframes. The NumPy side of the
     first two rows has the closed-form IMU Jacobian (what the kernel computes, and the faster one); the job has the
     central difference, as published. The bar on the job's result is 1 % of its error (plan, rule 4)."""
-    from slamkit import vio
-    from slamkit_pipelines import X0_SD, _euroc, ate
+    from slamfoundry import vio
+    from slamfoundry_pipelines import X0_SD, _euroc, ate
     tr, cam, x0, imu, ref = _euroc(400)
     w = vio.Window(cam)
     for k, (t, ids, z) in enumerate(tr[:11]):
@@ -486,7 +486,7 @@ def run_window():
 
 
 def _preint_by_definition(w, a, dt, bg, ba, sig, h=1e-5):
-    """(dR, dv, dp, cov) of slamkit.preint from the definition, with SciPy's rotations and without a recursion for the
+    """(dR, dv, dp, cov) of slamfoundry.preint from the definition, with SciPy's rotations and without a recursion for the
     covariance: hold each sample over its cell, add up, and differentiate the result by every noise (h: central
     differences). sig = (sigma_g, sigma_a, sigma_bg, sigma_ba); a step of the walk at the end of a cell moves all later
     samples. It holds for a body at rest too, where chapter 19's bound for GTSAM, 10 |w| dt, is zero: GTSAM has no
@@ -511,8 +511,8 @@ def _preint_by_definition(w, a, dt, bg, ba, sig, h=1e-5):
 def run_preint(n=400, seq="V2_01_easy"):
     """Every interval that the sliding window preintegrates in the first n frames of a EuRoC sequence, and that run. In
     the NumPy side of the job only this kernel is off, so that the window's own kernel does not count for this one."""
-    from slamkit import preint
-    from slamkit_pipelines import X0_SD, _euroc, ate
+    from slamfoundry import preint
+    from slamfoundry_pipelines import X0_SD, _euroc, ate
     tr, cam, x0, imu, ref = _euroc(n, seq)
     calls, twin, walk = [], preint.preintegrate, (vio.Noise().bg, vio.Noise().ba)
 
@@ -565,7 +565,7 @@ def run_preint(n=400, seq="V2_01_easy"):
 
 def _kitti_map(first, n):
     """n scans of KITTI 00, every fifth from `first`, in the frame of the first, with the pose and points of chapter 28."""
-    import slamkit_pipelines as sp
+    import slamfoundry_pipelines as sp
     k = np.arange(first, first + 5 * n, 5)
     T, scans = sp._velo_poses(k), [datasets.kitti_velodyne(i)[:, :3].astype(float) for i in k]
     return T, scans
@@ -573,9 +573,9 @@ def _kitti_map(first, n):
 
 def run_maps(first=2300, n=10):
     """Chapter 28's map at its smallest voxel size. The answer that is not ours: every place on a beam, sampled without a
-    ray traversal, must lie in a voxel that the map knows (slamkit_pipelines._unknown)."""
-    from slamkit import maps
-    import slamkit_pipelines as sp
+    ray traversal, must lie in a voxel that the map knows (slamfoundry_pipelines._unknown)."""
+    from slamfoundry import maps
+    import slamfoundry_pipelines as sp
     T, scans = _kitti_map(first, n)
     W = []
     for S, X in zip(T, scans):
@@ -603,8 +603,8 @@ def _same_matches(x, y):
 
 def run_maps_cuda(first=2300, n=10):
     """Chapter 28's map with the whole map on the device, against the C++ code. The answer that is not ours: as in run_maps."""
-    from slamkit import maps
-    import slamkit_pipelines as sp
+    from slamfoundry import maps
+    import slamfoundry_pipelines as sp
     T, scans = _kitti_map(first, n)
     ok = True
     for v, bar in ((0.8, None), (0.4, None), (0.2, 1.5)):
@@ -623,8 +623,8 @@ def run_maps_cuda(first=2300, n=10):
 def run_grid(first=100, n=10):
     """Scan matching as chapter 25 does it: consecutive scans from n places, and its loop closures. The answer that is not
     ours: the ground truth, median error at most 0.05 m for consecutive scans."""
-    from slamkit import grid
-    import slamkit_pipelines as sp
+    from slamfoundry import grid
+    import slamfoundry_pipelines as sp
     ok, two = True, grid._two_level
     for what, n, (run, *_) in (("pairs", n, sp.match(first, n, 15)), ("loops", 6, sp.loop())):
         calls = []
@@ -645,8 +645,8 @@ def run_grid(first=100, n=10):
 def run_grid_cuda(first=100, n=10):
     """The whole match on the GPU, for the scans of run_grid and for scans four frames apart with a window of 8 m and no motion
     guess. The C++ search alone is less than any CPU code around it has to do. Answer: as in run_grid."""
-    from slamkit import grid
-    import slamkit_pipelines as sp
+    from slamfoundry import grid
+    import slamfoundry_pipelines as sp
     ok, gpu, two = True, _native.load("grid_cuda"), grid._two_level
     far = sp._matches([(i, i + 4) for i in range(first, first + 150, 50)], lambda gt: np.zeros(3), win_xy=8.0)
     for what, (run, m, _) in (("pairs", sp.match(first, n, 15)), ("loops", sp.loop()), ("pairs, 4 frames, 8 m", far)):

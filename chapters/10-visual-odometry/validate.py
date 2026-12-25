@@ -20,7 +20,7 @@ compares 2 % and a factor 3 against a reference near 1 %: both are an order of m
 EuRoC's Vicon ground truth is good to millimetres (chapter 35 found clock offsets matter at the 10 mm level); M1b
 compares decimetres. Segment errors are also reported without the segments that touch frames 0 to 13 or 346 to 360.
 
-Development and held-out data. The settings of slamkit.vo (keyframe rule, local map, depth limit) were chosen on KITTI
+Development and held-out data. The settings of slamfoundry.vo (keyframe rule, local map, depth limit) were chosen on KITTI
 00 frames 0 to 999. Claims about which setting is better (K1, D1, S2) are tested only on segments starting at
 frame 1000 or later. EuRoC was used while debugging (row offset, velocity reset), so it is not held out.
 
@@ -35,7 +35,7 @@ Checks:
      is within +-0.25 px, and the median depth ratio within 1 +- 0.02
   V2 robust Gauss-Newton (refine_pose, 10 iterations, as run) equals scipy.optimize.least_squares with the Huber
      loss on the per-point whitened norms, on 5 (smoke) or 20 frames: 1e-4 m and 1e-3 deg
-  V3 slamkit's KITTI segment metric equals the devkit's on the course stereo trajectory: same segment count, mean
+  V3 slamfoundry's KITTI segment metric equals the devkit's on the course stereo trajectory: same segment count, mean
      t_err and r_err within 1e-4 relative
   V3b (post hoc, added after V3 failed in full run 1) the same against the means the devkit prints, which are not
      rounded to the six decimals of its output file
@@ -73,8 +73,8 @@ from scipy.stats import truncnorm
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import camera as cam, datasets, features as ft, lie, pose, repro, vo
-from slamkit import eval as ev
+from slamfoundry import camera as cam, datasets, features as ft, lie, pose, repro, vo
+from slamfoundry import eval as ev
 
 R = Results(__file__)
 HERE = Path(__file__).resolve().parent
@@ -112,7 +112,7 @@ def euroc_frames(maps, files):
         yield cv2.remap(L, *maps[0], cv2.INTER_LINEAR), cv2.remap(Rr, *maps[1], cv2.INTER_LINEAR)
 
 
-JOBS = {   # name: (kind, keyword arguments of slamkit.vo); st_main and mo_g1 are the chapter's configurations
+JOBS = {   # name: (kind, keyword arguments of slamfoundry.vo); st_main and mo_g1 are the chapter's configurations
     "st_main": ("kitti_stereo", {}),
     "st_f2f": ("kitti_stereo", {"rule": "every", "n_local": 1}),
     "st_kf1": ("kitti_stereo", {"n_local": 1}),

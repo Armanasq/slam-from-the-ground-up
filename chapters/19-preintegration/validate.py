@@ -30,7 +30,7 @@ Criteria, written before the first run (2026-12-17):
      Written for the forward hold as sg^2 T I and sa^2 T I + sg^2 dt^3 (n-1) n (2n-1) / 6 (|a|^2 I - a a^T); since
      2026-12-20 (centred hold, 101 samples, end cells dt/2, ledger.md) the hand calculation is sg^2 (T - dt/2) I and
      sa^2 (T - dt/2) I + sg^2 dt^3 (sum_{j<n} j^2 + (n - 1/2)^2 / 4 + 1/16) (|a|^2 I - a a^T) (tests/test_preint.py)
-  B1 brute force: predict(state_i, preintegration) equals slamkit.imu.strapdown from the ground-truth state over the
+  B1 brute force: predict(state_i, preintegration) equals slamfoundry.imu.strapdown from the ground-truth state over the
      same samples within 1e-10 (rad, m/s, m), at b_bar and again after integrating anew at b_bar + 0.1 rad/s u
   G1 GTSAM PreintegratedImuMeasurements, same samples, biases and hold (since 2026-12-20 two half steps per interval,
      gtsam_steps), the sums below over GTSAM's steps: rotation gap <= 2 D + 1e-10 rad with
@@ -54,7 +54,7 @@ Criteria, written before the first run (2026-12-17):
      the hand case (A) passes, the half-step feed fails (gap / bound 11.5)
   G4 the IMU factor: GTSAM ImuFactor.evaluateError on ground-truth states, mapped to the course by
      r_phi = -e_R, r_v = -R_i^T R_j e_v, r_p = -R_i^T R_j e_p, equals preint.residual within G1's bounds
-  J1 bias Jacobians against central differences (slamkit.lie.numdiff, h = 1e-6, right retraction on Delta R):
+  J1 bias Jacobians against central differences (slamfoundry.lie.numdiff, h = 1e-6, right retraction on Delta R):
      max |difference| <= 1e-6 max(1, max |J|) on every interval
   N1 Monte Carlo at the start 10 s after take-off, one interval per T, N = 2000: the true samples are the IMU samples
      minus the ground-truth biases, each draw adds white noise of std sigma / sqrt(dt); error (Log(dR0^T dR), dv - dv0,
@@ -90,7 +90,7 @@ from scipy.stats import chi2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, imu, lie, preint
+from slamfoundry import datasets, imu, lie, preint
 
 R = Results(__file__)
 SEQ, DT, G = "V2_01_easy", 0.005, imu.GRAVITY
@@ -379,7 +379,7 @@ for i in range(len(d["t0"])):
     th5.append(np.linalg.norm(pg.preintegrated()[:3]))
 R["nojr_med"], R["nojr_max"] = f"{np.median(nojr):.1e}", f"{np.max(nojr):.1e}"
 R["theta5_med"], R["theta5_max"] = f"{np.median(th5):.2f}", f"{np.max(th5):.2f}"
-# Forster et al. print J_r^-1 with + (1 + cos)/(2 th sin) (printed just below their eq. 9); Sola's eq. 144 and slamkit have minus.
+# Forster et al. print J_r^-1 with + (1 + cos)/(2 th sin) (printed just below their eq. 9); Sola's eq. 144 and slamfoundry have minus.
 # Size of J_r^-1 J_r - I with the printed sign at 0.5 rad about an arbitrary axis (diagnostic, not a check)
 phi = 0.5 * np.array([1.0, 2.0, 2.0]) / 3
 K, th = lie.hat(phi), 0.5

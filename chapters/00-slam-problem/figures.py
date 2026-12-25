@@ -6,8 +6,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, Results, plt
-from slamkit import datasets, lie, opt, pose
-from slamkit.eval import path_length
+from slamfoundry import datasets, lie, opt, pose
+from slamfoundry.eval import path_length
 
 R = Results(__file__)
 

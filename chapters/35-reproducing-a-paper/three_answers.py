@@ -23,7 +23,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, diagnostic, plt
-from slamkit import repro
+from slamfoundry import repro
 
 HERE = Path(__file__).resolve().parent
 BOOK = json.loads((HERE / "results.json").read_text())["values"]

@@ -42,7 +42,7 @@ One entry per failed check or self-found error, newest first.
   on sharp texture cubic warpAffine against Scharr gradients sampled bilinearly sets a floor of 0.14 to 0.16 at every
   eps up to 1 px); X2 and X2b retired (19/20 against 20/20 on one noise draw: one pair decides at n = 20).
   `decisions.json` records them; `results.json` keeps L3, X2, X2b as measured. Triage verified against the code
-  (`slamkit/direct.py` `align_affine`: FA samples Scharr of the warped image bilinearly, IC Scharr of the template)
+  (`slamfoundry/direct.py` `align_affine`: FA samples Scharr of the warped image bilinearly, IC Scharr of the template)
   and the earlier entries below; no disagreement.
 - L3r, written in the docstring before its first run: rel(eps) = a + b eps; the log-log slope of the median rel from
   1 to 4 px is at least 0.5 (exactly when the second-order term at 2 px is at least the floor) and rel(4) > rel(0.25),
@@ -110,7 +110,7 @@ One entry per failed check or self-found error, newest first.
   term (`diag_step2b.py`), so KITTI's per-step ground truth cannot serve as a sub-pixel known answer for step 2.
   (4) Variants without step 3, and with step 1 against the keyframe (`diag_semi8.py`), also diverged, but that
   script's two error columns came out identical, so the script itself is suspect and its result is not used.
-- Decision: cut the semi-direct odometry, `patch_align` and `affine_warps` from `slamkit.direct`, the run from
+- Decision: cut the semi-direct odometry, `patch_align` and `affine_warps` from `slamfoundry.direct`, the run from
   `validate.py`, and the trajectory from the figure. SVO is explained in the text without a measurement of it. About
   1.5 h, no commits. The cause is open.
 

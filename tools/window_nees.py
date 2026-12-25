@@ -1,4 +1,4 @@
-"""Is the covariance of the sliding window (slamkit.vio.Window, chapter 20) honest? Its NEES on simulated flights.
+"""Is the covariance of the sliding window (slamfoundry.vio.Window, chapter 20) honest? Its NEES on simulated flights.
 Usage: python tools/window_nees.py [--smoke]
 
 Written before the first run (2026-12-24). Simulator of chapter 20, 15 s, 10 Hz keyframes, window of 10, so 141 keyframes are
@@ -26,8 +26,8 @@ from pathlib import Path
 import numpy as np
 from scipy.stats import chi
 
-from slamkit import consistency as cs, vio
-from slamkit.lie import exp_so3, log_so3
+from slamfoundry import consistency as cs, vio
+from slamfoundry.lie import exp_so3, log_so3
 
 SMOKE = "--smoke" in sys.argv
 N, T = (4, 3.0) if SMOKE else (64, 15.0)

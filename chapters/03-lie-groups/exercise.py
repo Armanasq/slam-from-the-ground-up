@@ -7,7 +7,7 @@
 Your functions are checked three ways: your J_r against central differences built from your own exp and log, your
 exp and log on every relative rotation of KITTI 00, and the 95 % coverage of the tangent Gaussian at 10 mrad of heading
 noise per frame, where your log turns the Monte Carlo end poses into tangent vectors. The simulation itself uses
-slamkit's batched exp_se3, so that it runs in seconds; the seed is the book's, so the samples are the book's.
+slamfoundry's batched exp_se3, so that it runs in seconds; the seed is the book's, so the samples are the book's.
 """
 import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")   # 4000 stacked 4x4 products: 20x faster on one thread
@@ -19,7 +19,7 @@ from scipy.stats import chi2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, lie, pose
+from slamfoundry import datasets, lie, pose
 
 hat, vee = lie.hat, lie.vee      # hat(w) @ v == cross(w, v); vee is its inverse
 

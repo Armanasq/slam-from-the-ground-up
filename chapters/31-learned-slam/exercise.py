@@ -15,7 +15,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import learned
+from slamfoundry import learned
 
 torch.set_default_dtype(torch.float64)
 REF_RUN = "--reference" in sys.argv

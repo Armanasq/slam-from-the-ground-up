@@ -42,9 +42,9 @@ import open3d as o3d
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, pose
-from slamkit import registration as rg
-from slamkit.eval import umeyama
+from slamfoundry import datasets, pose
+from slamfoundry import registration as rg
+from slamfoundry.eval import umeyama
 
 R = Results(__file__)
 HERE = Path(__file__).resolve().parent

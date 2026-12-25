@@ -1,4 +1,4 @@
-"""Tests of slamkit.system against answers worked by hand (chapter 16) and against numerical differences."""
+"""Tests of slamfoundry.system against answers worked by hand (chapter 16) and against numerical differences."""
 import os
 import sys
 from pathlib import Path
@@ -6,8 +6,8 @@ from pathlib import Path
 import gtsam
 import numpy as np
 import pytest
-from slamkit import _native, lie, system
-from slamkit.pose import make_T
+from slamfoundry import _native, lie, system
+from slamfoundry.pose import make_T
 
 
 def chain(xs):
@@ -200,7 +200,7 @@ def test_revisit_matches_the_keyframe_map(seq, t, c_frame, monkeypatch):
     # raw ORB on the same image pairs matches 497 and 272
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "chapters" / "16-keyframe-slam"))
     import revisits as rv
-    from slamkit import vo
+    from slamfoundry import vo
     K, b = rv.calib(seq)
     sl = system.KeyframeSLAM(K, b, rv.vocabulary(), system.Settings(reloc=False))
     s0 = max(0, c_frame - 60)
@@ -234,7 +234,7 @@ _OLD_RUN = """
 import sys, numpy as np
 sys.path.insert(0, sys.argv[1])
 import revisits as rv
-from slamkit import system
+from slamfoundry import system
 assert system.__file__.startswith(sys.argv[2]), system.__file__
 K, b = rv.calib("06")
 sl = system.KeyframeSLAM(K, b, rv.vocabulary(), system.Settings())
@@ -247,7 +247,7 @@ np.savez(sys.argv[3], T=sl.trajectory(), D=sl.M.D, kf=np.array(sl.kf_frame))
 @pytest.mark.skipif(not (_EXTRA / "kitti/06/image_0/000040.png").exists() or
                     not (_EXTRA / "ch16_cache/voc_euroc.npz").exists(), reason="KITTI 06 or chapter 16's cache missing")
 def test_newest_policy_is_the_code_before_a9a7953(tmp_path, monkeypatch):
-    # descriptor_policy="newest" must be slamkit/system.py at a9a7953^ (tracking overwrote descriptors, no
+    # descriptor_policy="newest" must be slamfoundry/system.py at a9a7953^ (tracking overwrote descriptors, no
     # representative), bit for bit: 40 frames of KITTI 06, default Settings (no loop closes this early, so the merge
     # case of correct_loop, also new in a9a7953, is not reached). The old code runs from git archive, PYTHONPATH
     import subprocess
@@ -255,8 +255,8 @@ def test_newest_policy_is_the_code_before_a9a7953(tmp_path, monkeypatch):
     if subprocess.run(["git", "-C", str(root), "cat-file", "-e", "a9a7953^:slamkit/system.py"], capture_output=True).returncode:
         pytest.skip("the old commit is not here: a clone with --depth 1, or no repository")
     old = tmp_path / "old"
-    old.mkdir()
-    subprocess.run(f"git -C {root} archive a9a7953^ slamkit | tar -x -C {old}", shell=True, check=True)
+    (old / "slamfoundry").mkdir(parents=True)              # the library had its former name in that commit
+    subprocess.run(f"git -C {root} archive a9a7953^:slamkit/ | tar -x -C {old / 'slamfoundry'}", shell=True, check=True)
     ch16 = root / "chapters" / "16-keyframe-slam"
     env = dict(os.environ, PYTHONPATH=str(old))
     subprocess.run([sys.executable, "-c", _OLD_RUN, str(ch16), str(old), str(tmp_path / "old.npz")], cwd=tmp_path,

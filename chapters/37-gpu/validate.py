@@ -1,13 +1,13 @@
 """Chapter 37 lab: a CUDA kernel on real descriptors, what its time depends on, and sums that repeat.
 
-Needs an NVIDIA card, nvcc and compute-sanitizer. The kernels are those of scratch.cu and slamkit/_native/features_cuda.cu.
-Unlike the other chapters this one runs slamkit's compiled code: it is the subject, and the CPU side of a comparison has to
+Needs an NVIDIA card, nvcc and compute-sanitizer. The kernels are those of scratch.cu and slamfoundry/_native/features_cuda.cu.
+Unlike the other chapters this one runs slamfoundry's compiled code: it is the subject, and the CPU side of a comparison has to
 be the fastest there is.
 
 Criteria, written before the first run of this file (2026-12-24). The kernels had been tried on random descriptors before,
 which gave the spread used in G2; no run on the data below had been made with scratch.cu.
   G1 the two nearest descriptors for every ORB descriptor of 20 pairs of consecutive KITTI 00 images (frames 0, 10, ...,
-     190 and the next one): the distances equal those of OpenCV's brute-force matcher and the indices those of slamkit's
+     190 and the next one): the distances equal those of OpenCV's brute-force matcher and the indices those of slamfoundry's
      CPU code (a stable sort, so the lower index wins a tie). All integers, so no tolerance
   G2 one thread compares its descriptor with all m others, one after the other, so with n = 2000 fixed the time above that
      of a kernel with m = 1 grows with m: from m = 2000 to 20000 by a factor of 10. Tolerance 20 %: on random descriptors two
@@ -41,14 +41,14 @@ import tempfile
 import time
 from pathlib import Path
 
-os.environ["SLAMKIT_NATIVE"], os.environ["SLAMKIT_CUDA"] = "1", "1"
+os.environ["SLAMFOUNDRY_NATIVE"], os.environ["SLAMFOUNDRY_CUDA"] = "1", "1"
 os.environ["OPENBLAS_NUM_THREADS"] = os.environ["OMP_NUM_THREADS"] = "1"        # the CPU side is one core throughout
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from _common import C, REF, SMOKE, Results, plt
 import cv2
 import numpy as np
-from slamkit import _native, ba, datasets, features, grid, maps, vo
+from slamfoundry import _native, ba, datasets, features, grid, maps, vo
 
 assert all(_native.cuda(k) and _native.load(k) for k in ("features", "grid", "maps", "ba")), "build the kernels: python setup.py build_ext --inplace"
 R = Results(__file__)
@@ -169,7 +169,7 @@ R["ns_step"] = f"{1e6 * min(S.lib.spin_float(1, 50000) for _ in range(REPS)) / 5
 R["lib_gain_least"] = f"{float(R.values['ham_cpu_ms']) / gpu[-1]:.0f}"     # against a CPU loop that only computes the distances
 
 # the first call of a process, which starts CUDA and loads the kernel
-first = subprocess.run([sys.executable, "-c", "import time, numpy as np\nfrom slamkit import features\nd = np.zeros((2, 32), np.uint8)\n"
+first = subprocess.run([sys.executable, "-c", "import time, numpy as np\nfrom slamfoundry import features\nd = np.zeros((2, 32), np.uint8)\n"
                         "t = time.perf_counter(); features.nearest(d, d); print(time.perf_counter() - t)"],
                        capture_output=True, text=True, check=True, cwd=HERE.parents[1])
 R["first_s"] = f"{float(first.stdout):.1f}"

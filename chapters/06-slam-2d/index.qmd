@@ -28,7 +28,7 @@ the EKF is worse than the linear prediction allows, and the cause is the lineari
 - say what a wrong $Q$ or $R$ does to a SLAM filter, why the NIS can miss it, and find both from the innovations of one drive
 - run FastSLAM 1.0 and measure particle depletion by the effective sample size and by the ancestry of the particle set
 - gate a measurement with a chi-square test, associate with nearest neighbour and with JCBB, and predict when each fails
-- write the same data as a factor graph and solve it with `slamkit.opt`
+- write the same data as a factor graph and solve it with `slamfoundry.opt`
 :::
 
 Prerequisites: the Kalman update @eq-kf-update and the Joseph form (@sec-joseph), NEES and its band
@@ -40,7 +40,7 @@ band.
 A robot that builds a map while it locates itself in that map has to estimate both at once, because each landmark is
 placed from wherever the robot believed it was. This chapter does that for a planar robot measuring range and bearing
 to point landmarks, a problem small enough to keep the true error at every step and still large enough to show the
-three failures measured here: overconfidence from linearisation, particle depletion and wrong association. It builds `slamkit/estimation/assoc.py`: a simulator,
+three failures measured here: overconfidence from linearisation, particle depletion and wrong association. It builds `slamfoundry/estimation/assoc.py`: a simulator,
 EKF-SLAM, FastSLAM 1.0, three ways to decide which landmark a measurement belongs to, and the same problem as a factor
 graph for the solver of @sec-batch-estimation.
 
@@ -211,7 +211,7 @@ estimate, drawn three times as long as it is, before the measurement (blue, dots
 grey triangle is the true robot. Left, the update with the full covariance. Right, the same update after the
 correlations were deleted.](figures/one-measurement.png){#fig-one-measurement}
 
-```{.python filename="slamkit/estimation/assoc.py"}
+```{.python filename="slamfoundry/estimation/assoc.py"}
 def ekf_update(mu, P, z, j, R, lin=None):
     """One range-bearing measurement z of landmark slot j. H has non-zero columns only for the robot and slot j, so
     P H^T takes five columns of P, O(n); the covariance update P - K S K^T touches all of P, O(n^2).
@@ -315,11 +315,11 @@ $z = (4\ \text{m}, 0)$; orange dots are robots turned to the left, blue crosses 
 ellipses hold 95 %. Right, the 99 % gate for the second measurement with the correlations (solid) and without them
 (dashed).](figures/inherited-error.png){#fig-inherited-error}
 
-`slamkit` reproduces every number above to $10^{-12}$:
+`slamfoundry` reproduces every number above to $10^{-12}$:
 
 ```python
 import numpy as np
-from slamkit import assoc
+from slamfoundry import assoc
 R = np.diag([0.1**2, np.radians(1.0)**2])
 Pxx, z, z2 = np.diag([0.01, 0.01, 0.05**2]), np.array([4.0, 0.0]), np.array([4.1, 0.08])
 mu, P = assoc.ekf_augment(np.zeros(3), Pxx, z, R)
@@ -613,7 +613,7 @@ $$ {#eq-fastslam-weight}
 
 [@durrantwhyte2006slam, pdf p. 7, eqs. 16 and 17]. Each landmark update is a $2 \times 2$ filter, so a step costs
 $O(MK)$ for $M$ particles and $K$ landmarks, and $O(M\log K)$ with the tree Montemerlo et al. use to avoid copying
-maps on resampling [@montemerlo2002fastslam, pdf pp. 2 and 4]. `slamkit` copies the arrays, vectorised over particles; at
+maps on resampling [@montemerlo2002fastslam, pdf pp. 2 and 4]. `slamfoundry` copies the arrays, vectorised over particles; at
 30 landmarks the tree would save nothing.
 
 The weakness is in the resampling. Durrant-Whyte and Bailey put it as FastSLAM's inability to forget the past: the map
@@ -673,7 +673,7 @@ $$ {#eq-assoc-gate}
 
 [@neira2001jcbb, pdf p. 2, eq. 4], with $\alpha$ = 0.99 in this chapter.
 
-```{.python filename="slamkit/estimation/assoc.py"}
+```{.python filename="slamfoundry/estimation/assoc.py"}
 def gate(nu, S, alpha=0.99):
     """Squared Mahalanobis distance of an innovation and whether it lies inside the chi-square gate of probability
     alpha for its dimension. # eq-assoc-gate"""
@@ -705,7 +705,7 @@ $$ {#eq-assoc-jc}
 [@neira2001jcbb, pdf p. 4, eqs. 9 and 10]. The off-diagonal blocks of $H_{\mathcal H} P H_{\mathcal H}^\top$ are the
 correlations that nearest neighbour ignores. Joint compatibility branch and bound (JCBB) searches the tree of
 hypotheses for the one with the most jointly compatible pairings, and stops exploring a branch that cannot beat the
-best found so far [@neira2001jcbb, pdf p. 5]. `slamkit` adds two rules common in implementations: a landmark is used at
+best found so far [@neira2001jcbb, pdf p. 5]. `slamfoundry` adds two rules common in implementations: a landmark is used at
 most once per hypothesis, and among hypotheses with equally many pairings the smaller $D_{\mathcal H}^2$ wins. It
 computes $D_{\mathcal H}^2$ directly rather than with Neira and Tardós's incremental update (p. 5, eq. 12): with ten
 measurements or fewer at a pose, the direct form is cheap. The test suite checks the search against an exhaustive
@@ -862,7 +862,7 @@ measurement with residual $h(x_k, l_j) - z$. Each is whitened by its noise, and 
 squares with Levenberg-Marquardt, as in @sec-batch-estimation. `LandmarkGraph` supplies the residual, the sparse
 Jacobian (checked against central differences) and the retraction, which wraps the headings.
 
-```{.python filename="slamkit/estimation/assoc.py"}
+```{.python filename="slamfoundry/estimation/assoc.py"}
     def residual(self, v):
         X, L = self.split(v)
         rp = self.Lp @ np.r_[X[0, :2] - self.x0[:2], wrap(X[0, 2] - self.x0[2])]
@@ -893,7 +893,7 @@ covariance, normalised to correlations, on a log scale. Right: its inverse, norm
 
 ## Write it yourself {#sec-slam2d-write}
 
-You now write EKF-SLAM from an empty file, `scratch.py`, with numpy and without `slamkit`: the models, the filter, and the
+You now write EKF-SLAM from an empty file, `scratch.py`, with numpy and without `slamfoundry`: the models, the filter, and the
 association that decides which landmark was seen. Put each test in your file, watch it fail, write the
 function, and open ours only when yours passes or you are stuck.
 
@@ -1356,7 +1356,7 @@ keeps the measurements, with the robust costs of @sec-robust-backends.
 
 ## When your numbers disagree {#sec-slam2d-disagree}
 
-Ten checks of this chapter failed, and none of the failures was a bug in `slamkit`. Each time the code was right and
+Ten checks of this chapter failed, and none of the failures was a bug in `slamfoundry`. Each time the code was right and
 the prediction had assumed something about the data that the data did not do. The habit that found every cause was
 the same: before changing anything, write down what each candidate cause predicts for one more measurement, then make
 that measurement.
@@ -1473,7 +1473,7 @@ it. {#tbl-slam2d-checks}
 @eq-assoc-gate. It runs your update in 50 runs of the loop world at 0.4° per step and prints the mean NEES of the final
 pose beside the book's ({{< var ch06.ex_nees >}}); then it carries 50 runs of the twin world at 0.7 m to the loop
 closure with your update and pairs the measurements there by nearest neighbour with your gate, and prints the fraction
-of wrong scans beside the book's ({{< var ch06.ex_nn_wrong >}}). With `--reference` it uses `slamkit` and prints "all
+of wrong scans beside the book's ({{< var ch06.ex_nn_wrong >}}). With `--reference` it uses `slamfoundry` and prints "all
 agree". If the NEES agrees and the rate does not, look at the gate's threshold and its degrees of freedom; if the NEES
 is far too large, look for an unwrapped bearing in the innovation.
 

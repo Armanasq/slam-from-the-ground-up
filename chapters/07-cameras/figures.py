@@ -6,7 +6,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, Results, plt
-from slamkit import camera as cam, pose
+from slamfoundry import camera as cam, pose
 
 R = Results(__file__)
 EUROC = np.array([-0.28340811, 0.07395907, 0.00019359, 1.76187114e-05])   # V2_01 cam0, sensor.yaml

@@ -1,7 +1,7 @@
 """Chapter 25, the reader's lab. Fill in the two functions below, then run
 
     python chapters/25-lidar-2d/exercise.py              # your functions
-    python chapters/25-lidar-2d/exercise.py --reference  # slamkit's, which must print "all agree"
+    python chapters/25-lidar-2d/exercise.py --reference  # slamfoundry's, which must print "all agree"
 
 It builds a 0.4 m occupancy grid from 20 KITTI 00 scans (frames 1000 to 1038, every second one) placed with ground-truth
 poses, using your log-odds update, and matches scan 1001 to 1000 and 1301 to 1300 with your brute-force correlative
@@ -12,8 +12,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, maps
-from slamkit import grid as gd
+from slamfoundry import datasets, maps
+from slamfoundry import grid as gd
 
 
 def update(l, hit, free, l_occ=maps.L_OCC, l_free=maps.L_FREE, l_min=maps.L_MIN, l_max=maps.L_MAX):

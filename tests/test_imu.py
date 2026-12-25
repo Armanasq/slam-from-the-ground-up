@@ -1,9 +1,9 @@
-"""Chapter 18 checks of slamkit.imu against answers that do not come from slamkit: closed-form Allan deviations of
+"""Chapter 18 checks of slamfoundry.imu against answers that do not come from slamfoundry: closed-form Allan deviations of
 white noise and a random walk (IEEE Std 952 via Hou 2004), a hand-computed Allan variance, scipy's rotations, and
 closed-form motions."""
 import numpy as np
 from scipy.spatial.transform import Rotation
-from slamkit import imu
+from slamfoundry import imu
 
 rng = np.random.default_rng(18)
 

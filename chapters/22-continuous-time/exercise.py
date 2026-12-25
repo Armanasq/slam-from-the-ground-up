@@ -1,9 +1,9 @@
 """Chapter 22, the reader's lab. Fill in the two functions, then run:
 
     python chapters/22-continuous-time/exercise.py              # your functions
-    python chapters/22-continuous-time/exercise.py --reference  # slamkit's, to check the harness (must print "all agree")
+    python chapters/22-continuous-time/exercise.py --reference  # slamfoundry's, to check the harness (must print "all agree")
 
-It fits a rotation spline (knots 0.1 s apart) to 20 s of the V2_01 Vicon record with slamkit, evaluates the angular
+It fits a rotation spline (knots 0.1 s apart) to 20 s of the V2_01 Vicon record with slamfoundry, evaluates the angular
 velocity with your code at the IMU times shifted by the book's clock offset, fits the gyro bias and the frame rotation,
 and prints the residual beside the book's (results.json). Needs SLAM_EUROC (set -a; source .env.local).
 """
@@ -14,9 +14,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, pose, spline
-from slamkit import eval as ev
-from slamkit.lie import exp_so3
+from slamfoundry import datasets, pose, spline
+from slamfoundry import eval as ev
+from slamfoundry.lie import exp_so3
 
 
 def cumulative_basis(u):

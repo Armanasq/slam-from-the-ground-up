@@ -11,7 +11,7 @@ Data: fr3 sitting_static (the control: two people sit and talk, the camera is al
 walking_xyz, walking_halfsphere (two people walk through the view). Every associated frame is used (smoke: the first
 200 of each). Methods: 'static' (no rejection), 'mc' (motion consistency, alpha = 0.01, a map point leaves after 2
 flags), 'mask' (DeepLab person mask dilated by 5 px). Each (sequence, method) runs with RANSAC seeds 0, 1, 2. ATE is
-the RMSE after SE(3) alignment (slamkit.eval, frames paired to the ground truth within 0.02 s); RPE over 30 frames.
+the RMSE after SE(3) alignment (slamfoundry.eval, frames paired to the ground truth within 0.02 s); RPE over 30 frames.
 Label for precision and recall: a tested keypoint is 'person' inside the DeepLab mask eroded by 5 px, 'background'
 outside the mask dilated by 5 px; keypoints in the 10 px band are not scored.
 
@@ -29,7 +29,7 @@ Checks:
   D2b (post hoc, after D2 failed in the first smoke run; ledger.md) the same pairs scored only where both frames saw
       background, as the depth difference at the pixel a point lands on: worst median at most 0.05 m; the identity
       placement is reported as the control
-  E1  slamkit.eval against TUM's evaluate_ate.py and evaluate_rpe.py (Python 3 ports) on the static seed-0 trajectory
+  E1  slamfoundry.eval against TUM's evaluate_ate.py and evaluate_rpe.py (Python 3 ports) on the static seed-0 trajectory
       of every sequence: ATE RMSE within 0.5 mm; RPE translation RMSE over 30 frames (--fixed_delta --delta 30
       --delta_unit f) within 2 %
   O1  ORB-SLAM3 RGB-D (authors' TUM3.yaml), median of 3 runs: ATE above 0.05 m on each walking sequence (ORB-SLAM2
@@ -122,9 +122,9 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
 import r3
-from slamkit import dynamic as dy, maps, vo
-from slamkit import eval as ev
-from slamkit.pose import inv_T, rotation_angle
+from slamfoundry import dynamic as dy, maps, vo
+from slamfoundry import eval as ev
+from slamfoundry.pose import inv_T, rotation_angle
 
 t_start = time.time()
 R = Results(__file__)
@@ -377,9 +377,9 @@ for s in SEQS:
 R["runtime_per_frame_ms"] = f"{1000 * np.median([OUT[k][1]['wall_s'] / NFR[k[0]] for k in OUT if len(k) == 3 and k[1] == 'static']):.0f}"
 
 
-# ================================================================ E1: slamkit.eval against TUM's scripts
+# ================================================================ E1: slamfoundry.eval against TUM's scripts
 def write_tum(path, t, T):
-    from slamkit.pose import R_to_quat
+    from slamfoundry.pose import R_to_quat
     rows = []
     for ti, Ti in zip(t, T):
         w, x, y, z = R_to_quat(Ti[:3, :3])
@@ -404,7 +404,7 @@ for s in SEQS:
     e1.append((s, SC[s, "static", 0]["ate"], a, SC[s, "static", 0]["rpe30"], r))
 R["e1_ate_diff_max_mm"] = f"{1000 * max(abs(x[1] - x[2]) for x in e1):.3f}"
 R["e1_rpe_diff_max_pct"] = f"{100 * max(abs(x[3] - x[4]) / x[4] for x in e1):.2f}"
-R.check("E1 slamkit.eval equals TUM evaluate_ate/evaluate_rpe",
+R.check("E1 slamfoundry.eval equals TUM evaluate_ate/evaluate_rpe",
         all(abs(x[1] - x[2]) <= 5e-4 and abs(x[3] - x[4]) <= 0.02 * x[4] for x in e1),
         "; ".join(f"{s}: ATE {1000 * a:.2f}/{1000 * b:.2f} mm, RPE {1000 * c:.2f}/{1000 * d:.2f} mm" for s, a, b, c, d in e1))
 

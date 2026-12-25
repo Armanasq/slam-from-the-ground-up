@@ -90,11 +90,11 @@ offset multiplies the motion, so a camera that stands still has no error at all.
 ![How far each point has moved when the image is taken 10 ms after its stamp, from @eq-td-pixel with V2_01's rectified camera. The arrows are 15 times longer
 than the shift. Blue: points 3 m away. Orange: 9 m away.](figures/offset-in-the-image.png){#fig-calib-flow}
 
-`slamkit.calib.project_td` is the general form of this calculation, and run on the worked example it prints the same
+`slamfoundry.calib.project_td` is the general form of this calculation, and run on the worked example it prints the same
 number:
 
 ```python
-from slamkit import calib
+from slamfoundry import calib
 z, dz_dtd = calib.project_td(K, np.eye(3), np.zeros(3), np.array([0.0, 1.0, 0.0]), np.zeros(3),
                              np.array([0.0, 0.0, 3.0]), td=0.0)          # K: V2_01's rectified intrinsics
 print(f"z = ({z[0]:.2f}, {z[1]:.2f}) px, dz/dt_d = ({dz_dtd[0]:.2f}, {dz_dtd[1]:.2f}) px/s")
@@ -191,7 +191,7 @@ in the other. Check J2 measures the difference on 50 random configurations: Qin 
 whole 50 ms frame period agrees with @eq-td-jac within {{< var ch21.j2_pct >}} %, and check J1 confirms @eq-td-jac
 against central differences of @eq-td-pixel to {{< var ch21.j1_err >}}.
 
-```{.python filename="slamkit/estimation/calib.py"}
+```{.python filename="slamfoundry/estimation/calib.py"}
     E = exp_so3(np.asarray(w_C) * td)
     Xc = E.T @ R_WC.T @ (X - p_WC - v_W * td)
     dXc = -np.cross(w_C, Xc) - E.T @ R_WC.T @ v_W               # eq-td-jac: -w x Xc - R(t + td)^T v
@@ -231,11 +231,11 @@ turn at constant rate (dashed).](figures/two-slivers.png){#fig-calib-slivers}
 `calib.calibrate_rotation` minimises the sum of Huber-weighted $\lVert r_k\rVert^2$ by Gauss-Newton. A gyro sample is
 the rate at its own stamp, so each sample is held constant over the interval centred on that stamp, from halfway after
 the previous sample to halfway before the next (the midpoint rule). Holding it over the interval after its stamp
-instead, the scheme of `slamkit.imu.strapdown_step`, delays the integrated rotation by half a sample, and that half
+instead, the scheme of `slamfoundry.imu.strapdown_step`, delays the integrated rotation by half a sample, and that half
 sample lands in $t_d$ (ledger C1). The simulations are built with the same centred hold, so a noise-free simulation is
 reproduced exactly at any offset, including offsets between IMU samples:
 
-```{.python filename="slamkit/estimation/calib.py"}
+```{.python filename="slamfoundry/estimation/calib.py"}
     td, phi, bg = x[0], x[1:4], x[4:7]
     R_BC = exp_so3(phi) @ R_BC0
     dC = np.einsum("nji,njk->nik", R_WC[:-1], R_WC[1:])
@@ -293,7 +293,7 @@ One microsecond is enough. The error does not grow with the offset: it is there 
 a wrong clock. The remedy is the one Li and Mourikis describe, to interpolate the IMU sample at the image's instant
 [@li2014online, pdf p. 5]. A filter does it with one shorter step at each end:
 
-```{.python filename="slamkit/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/vio.py"}
     if i1 == i0 or t[0] > t0 + _ON:
         wa = at(t0); t, w, a = np.r_[t0, t], np.vstack([wa[0], w]), np.vstack([wa[1], a])
     if t[-1] < t1 - _ON:
@@ -397,7 +397,7 @@ weakest and strongest direction.](figures/windows.png){#fig-calib-windows}
 The lab runs chapter 20's window on V2_01 eleven times: once with the `sensor.yaml` calibration, then with $R_{BC}$
 rotated by 1, 2 and 5° and $t_{BC}$ moved by 2, 5 and 10 cm, both along the body axis $(1,1,1)/\sqrt3$, and with the
 image stamps shifted by 5, 10, 20 and 40 ms. The extrinsic errors reach the estimator everywhere a calibrated system
-would use $T_{BC}$, including its initialisation. Rebuilt in `slamkit.calib`, the baseline reproduces chapter 20's
+would use $T_{BC}$, including its initialisation. Rebuilt in `slamfoundry.calib`, the baseline reproduces chapter 20's
 {{< var ch20.v201_tight_mm >}} mm as {{< var ch21.base_mm >}} mm (check M1). Offsets are multiples of the 5 ms IMU
 period because the window's preintegration picks whole samples.
 
@@ -568,7 +568,7 @@ runs a one-parameter Gauss-Newton on 40 simulated observations taken 15 ms after
 Agreement means {{< var ch21.h1_hand >}} and {{< var ch21.h1_exact >}} px for the worked example,
 {{< var ch21.ex_jac0 >}} px/s for the first observation's $u$ derivative, and $t_d$ = {{< var ch21.ex_td_ms >}} ms
 (its standard deviation is {{< var ch21.ex_sd_ms >}} ms, so the gap to 15 ms is noise, not a bug).
-`--reference` runs slamkit's function through the same harness and must print "all agree".
+`--reference` runs slamfoundry's function through the same harness and must print "all agree".
 
 ## Write it yourself {#sec-calib-write}
 

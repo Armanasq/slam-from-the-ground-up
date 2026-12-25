@@ -30,7 +30,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import diagnostic
-from slamkit import datasets, lio, maps, pose
+from slamfoundry import datasets, lio, maps, pose
 
 SMOKE = "--smoke" in sys.argv
 A0, A1, STRIDE = 2300, 3420, 20 if SMOKE else 5

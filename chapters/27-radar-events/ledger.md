@@ -11,7 +11,7 @@ test had found each cause. No check or threshold was changed.
   returned to an earlier grey level (one went 81, 36, 81, 81), most in the linear segment below 20 DN where 4 DN is
   exactly C = 0.2. Such a pixel sits an exact multiple of C from its stored level, and floating-point rounding made
   `floor(|d| / C)` fire the last event one interval late, when L0 == L1, hence 0/0 and a level trailing by C. The unit
-  test `test_events_fire_on_an_exact_tie` reproduced it before the fix. Fix in `slamkit.exotic.events_from_frames`:
+  test `test_events_fire_on_an_exact_tie` reproduced it before the fix. Fix in `slamfoundry.exotic.events_from_frames`:
   `floor(|d| / C + 1e-9)` and a guard on the division. E2 and E4 pass with the checks unchanged. Closed.
 - R2 (median 3D velocity error below 0.05 m/s, and plain least squares at least 5 times worse): smoke 0.0655 m/s,
   full run 0.0633 m/s (907 frames; plain least squares 3.733 m/s). Test: the same scans with the simulation's parts switched off one at a time

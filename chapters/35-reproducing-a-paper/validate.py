@@ -6,19 +6,19 @@ Criteria, written 2026-12-17 before the first ORB-SLAM3 run (smoke or full):
   trajectory, or the trajectory pairs with ground truth for fewer than 90 % of the given frames that lie inside the
   ground-truth time span. Scoring as the paper states (pdf p. 11): RMS ATE, SE(3) alignment for every mode used here,
   against the processed ground truth (state_groundtruth_estimate0), pairing within 10 ms, all frames of the file.
-  G1 the ground truth slamkit reads for V2_01..V2_03 is the authors' own: every row matches a row of the repository's
+  G1 the ground truth slamfoundry reads for V2_01..V2_03 is the authors' own: every row matches a row of the repository's
      evaluation/Ground_truth/EuRoC_imu/V2_GT.txt with the same timestamp, positions and quaternion within 1e-6
   F1 file accounting, every run: 8 columns, at most as many rows as frames given, every timestamp equal to a given
      image timestamp within 1 microsecond, timestamps strictly increasing
   E1 evo 1.38 (its own readers, association with t_max_diff 0.01 s and Umeyama) gives the same SE(3) ATE RMSE as
-     slamkit within 1e-6 m and the same number of pairs, for every run
+     slamfoundry within 1e-6 m and the same number of pairs, for every run
   A1 alignment nesting, every run: ATE sim3 <= ATE se3 <= ATE yaw <= ATE none (each model contains the next)
   T1 clock: for the median run of each si sequence, the association offset minimising SE(3) ATE, searched over
      -100..+100 ms in 5 ms steps, lies within +-10 ms of zero (camera, IMU and processed ground truth share a clock;
      chapter 02 found the raw Vicon clock about 0.2 s away)
   V1 raw ground truth: for the median si run of V2_01, the SE(3) ATE against the raw Vicon poses moved to the body
      frame (T_RS T_BS^-1, no time shift) is more than 1.5 times its ATE against the processed ground truth
-  R  reproduction, per mode and sequence (slamkit.repro.verdict, factor 1.5): the paper's value lies inside
+  R  reproduction, per mode and sequence (slamfoundry.repro.verdict, factor 1.5): the paper's value lies inside
      [min, max] of our runs, and our median is within a factor 1.5 of it
   Smoke (--smoke, 10 si runs on the first 600 frames of V2_01): G1, F1, E1, A1, T1, V1 as above; R is replaced by
      RS: no run fails and the median SE(3) ATE is below 0.1 m (three times the paper's largest V2 si value, 0.032 m)
@@ -50,7 +50,7 @@ original runs used (si: Examples/Stereo-Inertial; st and mi: the copies built wi
      the translation by at most 8 u L; seven operations: 7 x 40 u = 280 u. The quaternion part is bounded by the
      same 280 u (unit-norm entries). Printing with 9 decimals adds 5e-10, below the bound
   R-si_v203r, R-st_v202r (replace R-si_v203 and R-st_v202): 10 new runs each, judged with the rule declared before
-     the first runs (slamkit.repro.verdict: the paper's value inside [min, max] of our runs and our median within a
+     the first runs (slamfoundry.repro.verdict: the paper's value inside [min, max] of our runs and our median within a
      factor 1.5 of it; a run with under 90 % coverage fails, ATE = inf)
   R-mi_v201r (replaces R-mi_v201): the same rule on 15 new runs. Multiple verdicts: nine Table II values are judged
      (3 modes x 3 sequences), so the range rule is held to 0.05 / 9 = 0.0056 per verdict (Bonferroni). If our runs and
@@ -73,8 +73,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, pose, repro
-from slamkit import eval as ev
+from slamfoundry import datasets, pose, repro
+from slamfoundry import eval as ev
 
 R = Results(__file__)
 HERE = Path(__file__).resolve().parent
@@ -209,14 +209,14 @@ R.check("F1 trajectory files account for the frames given", all(r.get("f1", Fals
         f"{sum(r.get('f1', False) for r in scored)} of {len(scored)} files pass, {len(allruns)} runs")
 d_evo = max(abs(r["evo"] - r["ate_se3"]) for r in scored)
 same_pairs = all(r["evo_pairs"] == r["pairs"] for r in scored)
-R.check("E1 slamkit equals evo", d_evo <= 1e-6 and same_pairs, f"largest difference {d_evo:.1e} m, pair counts equal: {same_pairs}")
+R.check("E1 slamfoundry equals evo", d_evo <= 1e-6 and same_pairs, f"largest difference {d_evo:.1e} m, pair counts equal: {same_pairs}")
 # diagnostic (after E1 failed): the same comparison over the files F1 passes, which have no repeated timestamps
 f1ok = [r for r in scored if r.get("f1", False)]
 R["e1_f1ok_max_diff_m"] = f"{max(abs(r['evo'] - r['ate_se3']) for r in f1ok):.0e}"
 R["e1_f1ok_pairs_equal"] = "yes" if all(r["evo_pairs"] == r["pairs"] for r in f1ok) else "no"
 R["e1_f1ok_n"], R["e1_n"] = len(f1ok), len(scored)
 # the test of the cause: evo on the F1-failing files with repeated timestamps dropped (first copy kept, as the
-# authors' dict-based script does) against slamkit on the original files
+# authors' dict-based script does) against slamfoundry on the original files
 import tempfile
 d_dedup = 0.0
 with tempfile.TemporaryDirectory() as tmp:

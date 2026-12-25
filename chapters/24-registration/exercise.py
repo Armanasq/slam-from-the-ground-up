@@ -1,7 +1,7 @@
 """Chapter 24, the reader's lab. Fill in the two functions below, then run
 
     python chapters/24-registration/exercise.py              # your functions
-    python chapters/24-registration/exercise.py --reference  # slamkit's, which must print "all agree"
+    python chapters/24-registration/exercise.py --reference  # slamfoundry's, which must print "all agree"
 
 It registers KITTI 00 scan 1 to scan 0 and scan 2 to scan 0 with point-to-plane ICP from the identity, using your
 association and your Gauss-Newton step, and prints the errors against ground truth beside the book's
@@ -12,8 +12,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, pose
-from slamkit import registration as rg
+from slamfoundry import datasets, pose
+from slamfoundry import registration as rg
 
 
 def associate(P, tree, max_dist):
@@ -34,7 +34,7 @@ if "--reference" in sys.argv:
 
 
 def icp(src, tgt, max_dist=2.0, max_iter=60, tol=1e-6):
-    """The loop of slamkit.registration.register for method 'point_to_plane', written out."""
+    """The loop of slamfoundry.registration.register for method 'point_to_plane', written out."""
     T = np.eye(4)
     for _ in range(max_iter):
         P = pose.transform(T, src.P)

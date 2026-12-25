@@ -61,7 +61,7 @@ ENTRIES = [
     {**_euroc("MH_03_medium", HALL, "machine_hall"),
      "sha256": "0f1707dfd6c9cda2c38302f4f7a47abb9a01a622a515dcbd6863730f0990f442"},
     # KITTI odometry (Geiger et al., CVPR 2012): grayscale stereo, times.txt, calib.txt of one sequence; poses zip whole.
-    # The gray zip's calib.txt lacks Tr (T_cam0_velo, needed by slamkit.datasets.kitti_calib): calib.txt comes from
+    # The gray zip's calib.txt lacks Tr (T_cam0_velo, needed by slamfoundry.datasets.kitti_calib): calib.txt comes from
     # data_odometry_calib.zip instead (its P0..P3 are byte-equal to the gray zip's; tools/smoke_fetch_data.py checks).
     *[dict(name=f"kitti_{s}", url=GRAY[0], size=GRAY[1], prefix=f"dataset/sequences/{s}/", strip="dataset/sequences/",
            exclude=("calib.txt",), dest="kitti", sha256=h) for s, h in (

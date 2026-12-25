@@ -4,7 +4,7 @@ Written before the kernels below were started. The inner loops move to a lower-l
 
 ## Where the time goes
 
-`tools/slamkit_pipelines.py`, real data, one core each, one run on 2026-12-24. Every pipeline first had to land on its known answer (ground truth, or the reprojection error for bundle adjustment), and all five did.
+`tools/slamfoundry_pipelines.py`, real data, one core each, one run on 2026-12-24. Every pipeline first had to land on its known answer (ground truth, or the reprojection error for bundle adjustment), and all five did.
 
 | Pipeline | Data | Time | Known answer | Share a kernel could remove |
 |---|---|---|---|---|
@@ -79,8 +79,8 @@ Rules, on top of the ones for every kernel:
 
 1. Compared with the fastest CPU code there is, transfer included, after one call to warm up. The whole job is at least 1.5 times faster, or the kernel is deleted
 2. The same results: integers and indices exact, sums of floats to 1e-12, pipelines on their known answers
-3. Real CUDA C++ in `slamkit/_native/<name>_cuda.cu`, built only where nvcc is found. No torch, no other new dependency
-4. Off unless `SLAMKIT_CUDA=1`: a process pays for a CUDA context in time and memory, and the chapters run up to 24 at once
+3. Real CUDA C++ in `slamfoundry/_native/<name>_cuda.cu`, built only where nvcc is found. No torch, no other new dependency
+4. Off unless `SLAMFOUNDRY_CUDA=1`: a process pays for a CUDA context in time and memory, and the chapters run up to 24 at once
 5. An error on the GPU raises, with CUDA's own message. It never returns a wrong or a partial result
 6. The size from which the GPU wins is measured and written down; below it the C++ kernel runs
 
@@ -101,7 +101,7 @@ The new C++ and NumPy code for the same jobs, against the code before it: `maps.
 
 On V1_03 the gradient b of the reduced system differs from NumPy by more than 1e-12 in 12 of 599 windows, by at most 3.8e-9; the matrix and the cost pass in every window, and the trajectory moves by at most 2.5e-9 m with the same error, 0.0423 m. Cause, by test on the 12 windows: a last-bit change of the landmarks moves NumPy's own b by between 0.8 and 20 times as much as the kernel differs. Near the optimum b is a small sum of large terms, and the worst window holds a landmark block with condition number 1e8.
 
-The extended rule clears 11 of the 12. In the last one the kernel differs by 1.1e-12 and NumPy moves by 9.1e-13, just under the limit, so that window stays a FAIL. The kernel is in the library all the same; `SLAMKIT_NATIVE=0` gives the NumPy code, and published numbers do not use the kernel.
+The extended rule clears 11 of the 12. In the last one the kernel differs by 1.1e-12 and NumPy moves by 9.1e-13, just under the limit, so that window stays a FAIL. The kernel is in the library all the same; `SLAMFOUNDRY_NATIVE=0` gives the NumPy code, and published numbers do not use the kernel.
 
 ## A test that asked for more than arithmetic gives
 
@@ -129,6 +129,6 @@ Reading files is not a target: the slowest reader, a g2o graph of 2500 poses, ta
 | Rust | 0.94 to 0.99 | 0.95 to 1.01 | 1.00 |
 | Go (gccgo) | 1.39 to 1.46 | 1.30 to 1.40 | 1.02 to 1.05 |
 
-Time divided by the time of the best C++ version; below 1 is faster. No language reaches 1.2 times, so both kernels stay in C++. Against the plain C++ loop, which is what slamkit ships, Rust is 1.17 to 1.23 times faster, right at the bar; that is 0.1 ms of a 23 ms iteration. Sources and limits: `tools/language_trial/`.
+Time divided by the time of the best C++ version; below 1 is faster. No language reaches 1.2 times, so both kernels stay in C++. Against the plain C++ loop, which is what slamfoundry ships, Rust is 1.17 to 1.23 times faster, right at the bar; that is 0.1 ms of a 23 ms iteration. Sources and limits: `tools/language_trial/`.
 
 Threads FAIL the rule: the results are equal bit for bit, but four cores make `ba.solve` only 0.99 to 1.26 times faster on the two BAL problems. They reach 1.5 to 2.0 times where 80 cameras see every point. The code was removed.

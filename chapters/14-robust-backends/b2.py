@@ -37,7 +37,7 @@ from scipy.stats import binomtest, chi2
 
 import bench
 from bench import HERE, SMOKE
-from slamkit import graph, lie, robust
+from slamfoundry import graph, lie, robust
 
 KS, SEEDS_B2 = (0.25, 1.0, 4.0), range(10, 30)
 CELLS = [("random", 0.0), ("random", 0.3), ("group", 0.3), ("random", 0.5), ("group", 0.5)]

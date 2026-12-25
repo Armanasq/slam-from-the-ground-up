@@ -11,7 +11,7 @@ description: "Gauss-Newton and Levenberg-Marquardt on manifolds, robust kernels,
 Status of this chapter's lab: {{< var ch05.status >}}. I went through the failed checks on 20 December 2026.
 G1, G2 and R2 are findings about GTSAM rather than this chapter's solver: GTSAM 4.2, as built by default, linearises a
 between factor without the inverse right Jacobian, so it stops at a different point (@sec-gtsam). D1, which tested a claim the source never
-made (@sec-damping), and G1b, whose bound sat below slamkit's own stopping accuracy, were retired and replaced by D1r
+made (@sec-damping), and G1b, whose bound sat below slamfoundry's own stopping accuracy, were retired and replaced by D1r
 and G1br. R1 stays open: a redescending kernel started too far from the answer lands in a wrong minimum
 (@sec-robust).
 
@@ -38,12 +38,12 @@ Prerequisites: the right retraction $T\operatorname{Exp}(\delta)$ and the tangen
 Jacobian is shaky, redo the central-difference check of chapter 03's lab before reading @eq-between; if NEES is, reread
 chapter 04's section on it, because @sec-covariance scores a covariance the same way.
 
-To write this from nothing, without `slamkit`, go on to [session 4](../../workshop/4-tracking.qmd) of the workshop after the chapter: a robust Gauss-Newton solver for a camera pose.
+To write this from nothing, without `slamfoundry`, go on to [session 4](../../workshop/4-tracking.qmd) of the workshop after the chapter: a robust Gauss-Newton solver for a camera pose.
 
 The filter of @sec-probability keeps only the newest state and pays for it: every linearisation it made is frozen into
 its covariance. A batch estimator keeps all the states and all the measurements and relinearises every one of them on
 each iteration, so an early linearisation error is corrected at the next one instead of carried forward. This chapter
-builds one, `slamkit/optim/opt.py`, and runs it on a KITTI 00 pose graph against GTSAM.
+builds one, `slamfoundry/optim/opt.py`, and runs it on a KITTI 00 pose graph against GTSAM.
 
 ## From MAP to weighted least squares
 
@@ -136,13 +136,13 @@ section shortens steps before it gives up on them.
 ![The cost of the example along its first Gauss-Newton step, from the start at 0 to the full step at 1, and the quadratic model of
 the same line. Note the log scale.](figures/along-the-step.png){#fig-along-the-step}
 
-`slamkit.opt.solve` reproduces both: one Gauss-Newton step from $(0, 0)$ ends at $(3.2, -0.5)$ with the cost above,
+`slamfoundry.opt.solve` reproduces both: one Gauss-Newton step from $(0, 0)$ ends at $(3.2, -0.5)$ with the cost above,
 and a full solve reaches the minimum, which scipy's `least_squares` confirms to $6 \times 10^{-12}$. A problem is a
 residual function and a Jacobian; `solve` returns the estimate and a history:
 
 ```python
 import numpy as np
-from slamkit import opt
+from slamfoundry import opt
 
 x, y = np.array([0.0, 1.0, 2.0]), np.array([1.0, 2.7, 7.4])
 prob = opt.VectorProblem(
@@ -178,7 +178,7 @@ $$
 \frac{\partial e}{\partial T_i} = -J_r^{-1}(e)\,\operatorname{Ad}\!\left(T_j^{-1}T_i\right).
 $$ {#eq-between}
 
-```{.python filename="slamkit/optim/opt.py"}
+```{.python filename="slamfoundry/optim/opt.py"}
 def between_residual(Ti, Tj, Z, exact=True):
     """r = Log(Z^-1 T_i^-1 T_j) and its right Jacobians with respect to T_i and T_j. # eq-between
     T_j Exp(d) turns E = Z^-1 T_i^-1 T_j into E Exp(d), so dr/dT_j = Jr^-1(r). T_i Exp(d) turns T_i^-1 T_j into
@@ -247,7 +247,7 @@ $-\tfrac12 g^\top\delta$: on an exactly quadratic cost, where the step is perfec
 grows only above ¾ never grows. The course follows Madsen et al., whose definition is explicit and whose
 denominator @eq-gain can be computed from quantities the solver already has.
 
-Nielsen's rule, the default in `slamkit.opt`, replaces Marquardt's jumps at 0.25 and 0.75 by a smooth curve, and
+Nielsen's rule, the default in `slamfoundry.opt`, replaces Marquardt's jumps at 0.25 and 0.75 by a smooth curve, and
 doubles the factor $\nu$ after each consecutive failure so that a run of bad steps raises $\mu$ quickly. Madsen et al.
 report that the jumps can make $\mu$ flutter and that the smooth rule generally does better than eq. 2.20
 [@madsen2004methods, pdf p. 8]. The Handbook's $\times 10$ rule is coarser still. @fig-damping-rules shows the three side by side. They agree on
@@ -256,7 +256,7 @@ the direction and differ in how much a single good step is worth.
 ![The factor applied to $\mu$ after a trial with gain ratio $\varrho$. Nielsen's curve on the rejected side is for a first
 failure; each further one doubles it.](figures/damping-rules.png){#fig-damping-rules}
 
-```{.python filename="slamkit/optim/opt.py"}
+```{.python filename="slamfoundry/optim/opt.py"}
         if mu is None:
             mu = tau if scaling == "marquardt" else tau * H.diagonal().max()   # eq-mu0
             mu_min = 1e-20 * mu      # a long run of good steps would otherwise take mu to 0, where a rejection cannot raise it
@@ -456,7 +456,7 @@ Monte Carlo check of @sec-covariance confirms that the inverse Hessian predicts 
 The whole solve is four calls. This is the main run of the lab, from dead reckoning:
 
 ```python
-from slamkit import datasets, opt
+from slamfoundry import datasets, opt
 
 G = opt.kitti_pose_graph(datasets.kitti_poses("00"), seed=0)   # every 10th pose, noisy odometry, loop closures
 graph = opt.PoseGraph(len(G["X"]), G["factors"], fixed=[0])    # keyframe 0 held: the gauge
@@ -647,8 +647,8 @@ length is wrong at another, since @eq-common-bias grows as $n^2$ and an inflated
 
 The same graph with a tight prior on keyframe 0 goes into GTSAM 4.2's `LevenbergMarquardtOptimizer` [@gtsam42], with
 the tangent order swapped to GTSAM's $(\theta, \rho)$. I expected agreement to $10^{-6}$ m (G1). The positions differ
-by {{< var ch05.g1_dp >}} m, and GTSAM's final cost is higher than slamkit's. GTSAM's marginal covariances differ from
-slamkit's inverse Hessian by {{< var ch05.g2_max >}} (G2) where I expected $10^{-6}$.
+by {{< var ch05.g1_dp >}} m, and GTSAM's final cost is higher than slamfoundry's. GTSAM's marginal covariances differ from
+slamfoundry's inverse Hessian by {{< var ch05.g2_max >}} (G2) where I expected $10^{-6}$.
 
 Linearising one GTSAM `BetweenFactorPose3` with a large residual found the cause. Its Jacobians are $-\operatorname{Ad}$
 and $I$, to machine precision: @eq-between without the factor $J_r^{-1}(e)$. Near the solution $e$ is small and the
@@ -656,20 +656,20 @@ approximation is close, but not exact. This is a choice made when the library is
 Jacobian behind the flag `GTSAM_SLOW_BUT_CORRECT_BETWEENFACTOR`, which is off by default [@gtsam42between,
 BetweenFactor.h lines 112 to 119]. Two post hoc checks test this explanation:
 
-- GTSAM's Marginals equal the inverse of slamkit's Hessian built with GTSAM's Jacobian (`exact=False`) to
+- GTSAM's Marginals equal the inverse of slamfoundry's Hessian built with GTSAM's Jacobian (`exact=False`) to
   {{< var ch05.g2b_max >}} (G2b)
 - at GTSAM's answer the exact gradient is {{< var ch05.g1b_grad >}}, not zero; the approximate step there is no longer
-  a descent direction, so GTSAM's damping climbs to its limit and it stops, and slamkit's exact solver started from
-  that point moves to slamkit's answer (G1b). On the full graph it ends a little more than the $10^{-6}$ m I allowed
+  a descent direction, so GTSAM's damping climbs to its limit and it stops, and slamfoundry's exact solver started from
+  that point moves to slamfoundry's answer (G1b). On the full graph it ends a little more than the $10^{-6}$ m I allowed
   from it, so G1b fails: the last step either run would need changes the cost by less than its rounding, and
   `ledger.md` has the test
 
 I recorded G1 and G2 as findings on 20 December 2026: they are facts about GTSAM 4.2's `BetweenFactor`
 (its default Jacobian omits the inverse right Jacobian), and G2b reproduces GTSAM from
-slamkit with that approximation switched on. G1b was retired because its $10^{-6}$ m sat below what an LM run on this
+slamfoundry with that approximation switched on. G1b was retired because its $10^{-6}$ m sat below what an LM run on this
 cost can resolve. Its replacement G1br, on the graph redrawn with noise seed 1, compares gradients and costs instead:
 the exact gradient is {{< var ch05.g1br_grad_gtsam >}} at GTSAM's answer and {{< var ch05.g1br_grad_after >}} after
-slamkit's LM continues from there, and slamkit's cost from there equals its cost from dead reckoning to
+slamfoundry's LM continues from there, and slamfoundry's cost from there equals its cost from dead reckoning to
 {{< var ch05.g1br_rel >}} relative.
 
 On a clean graph the difference is {{< var ch05.g1_dp >}} m; with the large residual of the Huber solve in @sec-robust it is {{< var ch05.r2_huber_m >}} m.
@@ -691,7 +691,7 @@ $$ {#eq-irls}
 
 held fixed at the current estimate [@barfoot2026state, pdf p. 210, eqs. 5.69 to 5.72]. That is iteratively reweighted
 least squares (IRLS): each Gauss-Newton or LM step scales block $i$ of $r$ and $J$ by $\sqrt{w_i}$. The three kernels
-in `slamkit.opt`, with $k$ and $c$ the scale:
+in `slamfoundry.opt`, with $k$ and $c$ the scale:
 
 $$
 \begin{aligned}
@@ -753,10 +753,10 @@ and sharpens it [@barfoot2026state, pdf p. 211].
 minima.](figures/two-minima.png){#fig-two-minima}
 
 GTSAM's robust noise models on the same problem (R2) end {{< var ch05.r2_huber_m >}} m (Huber),
-{{< var ch05.r2_cauchy_m >}} m (Cauchy) and {{< var ch05.r2_geman_m >}} m (Geman-McClure) from slamkit's answers. The
+{{< var ch05.r2_cauchy_m >}} m (Cauchy) and {{< var ch05.r2_geman_m >}} m (Geman-McClure) from slamfoundry's answers. The
 false closure's residual is huge, $J_r^{-1}$ is far from the identity, and GTSAM's approximate step stalls: its Huber
-answer has cost {{< var ch05.r2_cost_gtsam_huber >}} against {{< var ch05.r2_cost_slamkit_huber >}} at slamkit's, and
-slamkit's exact solver started from GTSAM's answer goes on to its own (R2b, post hoc).
+answer has cost {{< var ch05.r2_cost_gtsam_huber >}} against {{< var ch05.r2_cost_slamfoundry_huber >}} at slamfoundry's, and
+slamfoundry's exact solver started from GTSAM's answer goes on to its own (R2b, post hoc).
 
 For the influence test (R3) the outlier is a copy of the true loop closure between keyframes {{< var ch05.r3_pair >}}
 with its translation offset by $m$ = 5, 10, 20 and 50 m (@fig-robust, bottom right). The fitted slopes are {{< var ch05.r3_slope_l2 >}} for least
@@ -789,7 +789,7 @@ shift caused by an offset loop closure against the offset, with the fitted slope
 
 ## Write it yourself {#sec-batch-write}
 
-You now write this chapter's solver from an empty file, `scratch.py`, with numpy and scipy and without `slamkit`. It ends as a robust
+You now write this chapter's solver from an empty file, `scratch.py`, with numpy and scipy and without `slamfoundry`. It ends as a robust
 pose graph for a robot in the plane. Two dimensions keep the matrices small enough to print, and nothing in the solver
 depends on that choice.
 
@@ -1249,13 +1249,13 @@ apart before anything was changed.
 
 Your solver and a reference library stop at different points (G1, G2). Three causes fit: your solver stopped early,
 the library did, or the two minimise different costs. Evaluate the exact gradient at each answer: at GTSAM's it is {{< var ch05.g1b_grad >}}, thousands of times
-larger than at slamkit's, so GTSAM stopped somewhere that is not a minimum of the exact cost. Then linearise one of the library's factors at a residual of a few tenths of a radian and
+larger than at slamfoundry's, so GTSAM stopped somewhere that is not a minimum of the exact cost. Then linearise one of the library's factors at a residual of a few tenths of a radian and
 compare its Jacobian block by block with yours. GTSAM's came out as $(-\operatorname{Ad}, I)$, @eq-between without
 $J_r^{-1}$. The confirmation is to reproduce the library from your own code with its approximation switched on: with
 `exact=False` the marginals agree to {{< var ch05.g2b_max >}} (G2b). Nothing in either library was fixed; what
 changed is knowing which cost each one minimises, and I recorded G1, G2 and R2 as findings about GTSAM.
 
-A post hoc check fails by a hair: G1b confirmed the gradient at GTSAM's answer but found slamkit's two end points a
+A post hoc check fails by a hair: G1b confirmed the gradient at GTSAM's answer but found slamfoundry's two end points a
 little more than $10^{-6}$ m apart. Before doubting the explanation, ask what the stopping rule can resolve. The step Levenberg-Marquardt refused at the
 end predicted a cost decrease a few units of rounding on a cost of {{< var ch05.main_cost >}}, so the gain ratio
 could not tell it from zero; three plain Gauss-Newton steps from both end points brought them together. A tolerance
@@ -1282,7 +1282,7 @@ R1 stays open: it shows a real limit of the method. Check also that the test bui
 
 Two robust solvers disagree, and the factor test explains only part of it (R2). Replace $J_r^{-1}$ by $I$ in your
 solver: Cauchy and Geman-McClure then match GTSAM, Huber does not. For the remainder, start your exact solver from
-the library's answer. It went on to its own answer, at cost {{< var ch05.r2_cost_slamkit_huber >}} against GTSAM's
+the library's answer. It went on to its own answer, at cost {{< var ch05.r2_cost_slamfoundry_huber >}} against GTSAM's
 {{< var ch05.r2_cost_gtsam_huber >}} (R2b), so the library stalled rather than found another minimum.
 
 A warning in a run is a finding. The second smoke run printed one `RuntimeWarning` in a multiplication inside the
@@ -1315,10 +1315,10 @@ far outside that band.
 | F2 | LM where GN fails | | converges from at least 95 % | pass |
 | D1 | Nielsen against $\times 10$ | | as many starts, median iterations not larger | fail; retired, see D1r |
 | D1r | Nielsen (2.21) against (2.20), new data | Madsen et al., pdf p. 8 | as many starts, median iterations not larger | {{< var ch05.d1r_med_nielsen >}} against {{< var ch05.d1r_med_220 >}} |
-| G1 | pose graph, slamkit LM | GTSAM 4.2 LM | $10^{-6}$ m, $10^{-8}$ rad, cost $10^{-12}$ | fail; finding about GTSAM |
+| G1 | pose graph, slamfoundry LM | GTSAM 4.2 LM | $10^{-6}$ m, $10^{-8}$ rad, cost $10^{-12}$ | fail; finding about GTSAM |
 | G2 | inverse-Hessian blocks | GTSAM Marginals | $10^{-6}$ relative | fail; finding about GTSAM |
-| G1b (post hoc) | GTSAM's answer | exact gradient; slamkit from there | gradient above $10^{-6}$, ends within $10^{-6}$ m | fail; retired, see G1br |
-| G1br | GTSAM's answer, seed-1 graph | exact gradient; slamkit from there | gradient above $10^{-5}$ there, below after; cost $10^{-12}$ relative | pass |
+| G1b (post hoc) | GTSAM's answer | exact gradient; slamfoundry from there | gradient above $10^{-6}$, ends within $10^{-6}$ m | fail; retired, see G1br |
+| G1br | GTSAM's answer, seed-1 graph | exact gradient; slamfoundry from there | gradient above $10^{-5}$ there, below after; cost $10^{-12}$ relative | pass |
 | G2b (post hoc) | Hessian with GTSAM's Jacobian | GTSAM Marginals | $10^{-6}$ relative | pass |
 | S1 | non-zero blocks of $H$ | hand count $3N - 2 + 2L$ | exact | pass |
 | S2 | sparse and dense solve | each other; time slopes | $10^{-8}$; slopes $\ge 2$ and $\le 1.5$; $\ge 10\times$ | pass |
@@ -1331,7 +1331,7 @@ far outside that band.
 | V5 | pose graph, 5 % of the odometry variance common to the run | @eq-cov-sandwich against 1000 solves | ratios, coverage and mean cost as predicted | pass |
 | R1 | one false loop closure | clean least-squares ATE | Cauchy and GM within 1.2×, Huber below L2 | fail |
 | R2 | robust kernels | GTSAM robust noise models | $10^{-5}$ m | fail; finding about GTSAM |
-| R2b (post hoc) | GTSAM's robust answers | slamkit started there | ends at slamkit's answer, cost not higher | pass |
+| R2b (post hoc) | GTSAM's robust answers | slamfoundry started there | ends at slamfoundry's answer, cost not higher | pass |
 | R3 | shift against outlier offset | influence function $\psi(u)$ | slopes $0, -1, -3$ within 0.15, 0.15, 0.3 | pass, iteration cap raised after the smoke failure, provisional |
 
 : Checks of the chapter 5 lab. The outcome column is that of the full run; the status line above is generated from it.
@@ -1342,7 +1342,7 @@ far outside that band.
 steps on the full KITTI 00 graph from dead reckoning, then ten IRLS steps with your Huber weight on the graph with the
 false loop closure, and prints your final cost and both position errors beside the book's
 ({{< var ch05.ex_gn_cost >}}, {{< var ch05.ex_gn_ate_m >}} m and {{< var ch05.ex_huber_ate_m >}} m). With
-`--reference` it uses `slamkit` and prints "all agree". If the cost agrees and the Huber error does not, the weight
+`--reference` it uses `slamfoundry` and prints "all agree". If the cost agrees and the Huber error does not, the weight
 is wrong; if neither agrees, check the sign of the step and the order of the tangent $(\rho, \theta)$.
 
 ## Exercises

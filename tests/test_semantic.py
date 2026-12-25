@@ -1,9 +1,9 @@
-"""slamkit.semantic against answers that do not come from its own code: hand calculations, brute-force Bayes by
+"""slamfoundry.semantic against answers that do not come from its own code: hand calculations, brute-force Bayes by
 enumeration, collections.Counter, scikit-learn's confusion matrix, scipy.ndimage.label and OpenCV's projectPoints."""
 from collections import Counter
 import numpy as np
 import pytest
-from slamkit import maps, semantic as se
+from slamfoundry import maps, semantic as se
 
 
 def test_logprob_fusion_by_hand():

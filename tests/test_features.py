@@ -4,7 +4,7 @@ and a Fourier shift of known size."""
 import cv2
 import numpy as np
 from scipy import ndimage
-from slamkit import features as ft, pose
+from slamfoundry import features as ft, pose
 
 rng = np.random.default_rng(8)
 

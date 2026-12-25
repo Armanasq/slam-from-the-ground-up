@@ -15,8 +15,8 @@ sys.path.insert(0, str(HERE.parent))
 import cv2
 import numpy as np
 from _common import diagnostic
-from slamkit import datasets, features as ft, repro, vio, vo
-from slamkit.pose import inv_T
+from slamfoundry import datasets, features as ft, repro, vio, vo
+from slamfoundry.pose import inv_T
 
 SEQ, NF, N_INIT, SIGMAS = "V2_01_easy", 600, 21, (0.05, 0.1, 0.2, 0.5)
 src = (HERE / "validate.py").read_text()                            # the lab's own reader, front end and start

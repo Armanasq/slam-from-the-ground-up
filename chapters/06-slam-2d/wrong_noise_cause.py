@@ -8,7 +8,7 @@ and the Jacobians at the true state, the NEES falls most of the way back to the 
 from multiprocessing import Pool
 import numpy as np
 import wrong_noise as w
-from slamkit import assoc, filters
+from slamfoundry import assoc, filters
 
 Q = (4.0, 0.25)
 

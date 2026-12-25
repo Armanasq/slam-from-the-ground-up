@@ -50,8 +50,8 @@ non-convex, that point can be the wrong one. A back end can do two things about 
 is what the chordal initialisation does, and check afterwards whether the answer is the global optimum, which is what
 a certificate does. The check is the stronger guarantee, and it costs one sparse eigenvalue computation. That is
 not always cheap: with a standard Lanczos method it can take longer than the optimisation it checks
-[@rosen2022eigensolvers, pdf p. 1], which is why @sec-certify-certificate uses a shift. The code is `slamkit/optim/certify.py`, built on
-`slamkit/optim/graph.py` and `slamkit/optim/opt.py`; the independent answers are SE-Sync's published optima, a brute-force search,
+[@rosen2022eigensolvers, pdf p. 1], which is why @sec-certify-certificate uses a shift. The code is `slamfoundry/optim/certify.py`, built on
+`slamfoundry/optim/graph.py` and `slamfoundry/optim/opt.py`; the independent answers are SE-Sync's published optima, a brute-force search,
 LAPACK, and GTSAM's chordal initialiser and Shonan certificate.
 
 ## A pose graph with two minima {#sec-certify-toy}
@@ -113,7 +113,7 @@ $$
 F(Y) = \lVert Y B^\top \rVert_F^2 = \operatorname{tr}\!\left(Y M Y^\top\right), \qquad M = B^\top B \succeq 0 .
 $$ {#eq-certify-M}
 
-```{.python filename="slamkit/optim/certify.py"}
+```{.python filename="slamfoundry/optim/certify.py"}
 def cost(M, Y):
     """F = tr(Y M Y^T)."""
     return float(np.sum(Y * (M @ Y.T).T))
@@ -216,7 +216,7 @@ chordal start.](figures/chordal-triangle.png){#fig-certify-chordal-triangle}
 
 The same solve on $n$ poses has $d$ right-hand sides and one factorisation:
 
-```{.python filename="slamkit/optim/certify.py"}
+```{.python filename="slamfoundry/optim/certify.py"}
     d, n = e["d"], e["n"]
     rot = measurement_matrix(e)[np.arange(len(e["I"]) * (d + 1)) % (d + 1) < d][:, n:]     # rotation rows only
     L = (rot.T @ rot).tocsc()                                                                # connection Laplacian
@@ -404,7 +404,7 @@ $3.89 \times 10^{-5}$. The bound need not be this close: on intel, in the call b
 The code never forms $\tilde Q$. It builds $S = M - \operatorname{Diag}(0_n, \Lambda_0, \dots)$ on the sparse $M$,
 with the multipliers computed from $Y$ with optimal translations, where the rotation columns of $YM$ equal $R\tilde Q$:
 
-```{.python filename="slamkit/optim/certify.py"}
+```{.python filename="slamfoundry/optim/certify.py"}
     nt = n if nt is None else nt
     G = (M @ Y.T).T[:, nt:]                               # (r, d n)
     r = Y.shape[0]
@@ -440,7 +440,7 @@ rotations, finish with Newton, and certify both the start and the end.
 import os
 from pathlib import Path
 from scipy.sparse.linalg import eigsh
-from slamkit import graph, certify as cf
+from slamfoundry import graph, certify as cf
 
 g = graph.read_g2o(Path(os.environ["SLAM_EXTRA"]) / "g2o" / "intel.g2o")
 e = cf.sync_edges(g["factors"], g["info"], 2)                 # kappa, tau as SE-Sync weighs them
@@ -472,9 +472,9 @@ chordal answer's and fails wherever it is higher (C2), and it passes at the chor
 LAPACK on the dense $\tilde S$, formed explicitly, gives the same $d + 2$ smallest eigenvalues as the pencil within
 {{< var ch33.c3_intel_chordal_diff >}} on intel and {{< var ch33.c3_parki_chordal_diff >}} on parking-garage, and
 {{< var ch33.c3_intel_random_diff >}} at the random-start answer on intel, where the eigenvalues are large and
-negative (C3). GTSAM's `ShonanAveraging3` implements the rotation-only certificate: its $D - Q$ equals slamkit's
+negative (C3). GTSAM's `ShonanAveraging3` implements the rotation-only certificate: its $D - Q$ equals slamfoundry's
 connection Laplacian to {{< var ch33.s1_dLQ >}} of the largest entry, and at parking-garage's odometry rotations, not a
-critical point, its smallest eigenvalue is {{< var ch33.s1_lam_g >}} against slamkit's {{< var ch33.s1_lam >}}
+critical point, its smallest eigenvalue is {{< var ch33.s1_lam_g >}} against slamfoundry's {{< var ch33.s1_lam >}}
 (S1). The difference, {{< var ch33.s1_dlam >}}, is inside the $10^{-4}$ tolerance its Lanczos iteration is run to
 [@gtsam43shonan].
 
@@ -514,7 +514,7 @@ solves again at rank $r$. When the certificate passes at rank $r$, $Y^\top Y$ so
 estimate comes from the top $d$ singular directions of $Y$, each block projected onto $SO(d)$
 [@rosen2019sesync, pdf p. 18, Algorithm 2]:
 
-```{.python filename="slamkit/optim/certify.py"}
+```{.python filename="slamfoundry/optim/certify.py"}
     U, s, Vt = np.linalg.svd(Y[:, n:], full_matrices=False)
     R = (s[:d, None] * Vt[:d]).reshape(d, n, d).transpose(1, 0, 2)
     if np.sum(np.linalg.det(R) > 0) < np.ceil(n / 2):

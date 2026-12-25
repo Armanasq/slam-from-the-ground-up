@@ -30,7 +30,7 @@
   V2_01 passed at 8.5e-6 rad, because V2_02 and V2_03 rotate faster).
 - Test: integrate the same segments with each sample split into two and four half-steps. The gap halves each time
   (ratio 2.000), so it is a first-order discretisation difference: GTSAM 4.2 integrates the rotation in the tangent
-  space (theta + J_r^-1(theta) w dt), slamkit as a product of exponentials. slamkit's rotation equals scipy's product
+  space (theta + J_r^-1(theta) w dt), slamfoundry as a product of exponentials. slamfoundry's rotation equals scipy's product
   of the same constant-rate rotations to 5e-15 rad. My 1e-4 bound was a guess, not derived.
 - Post hoc check PS1 records the test. S1 stays failed as written.
 - Cost: about 10 minutes. Detectable before the run: yes, by reading TangentPreintegration.cpp before writing the bound.
@@ -54,9 +54,9 @@
   replacement for a retired check). Other still data (EuRoC MH or V1 ground segments) would make it answerable.
 - Self-reported for review: none of the above changed an existing check or threshold. Cost: about 30 minutes.
 
-## 2026-12-20 centred hold in slamkit.imu.strapdown (half-sample lag removed)
+## 2026-12-20 centred hold in slamfoundry.imu.strapdown (half-sample lag removed)
 
-- Fix: `slamkit.imu.strapdown` held each sample forward over [t_k, t_k+1), half a sample (2.5 ms) late. It now holds
+- Fix: `slamfoundry.imu.strapdown` held each sample forward over [t_k, t_k+1), half a sample (2.5 ms) late. It now holds
   each sample over the interval centred on its stamp (midpoint rule): from t_k to t_k+1, `strapdown_step` with sample
   k for dt/2, then a turn Exp(w_k+1 dt/2) and `strapdown_step` with sample k+1 and zero rate for dt/2. n samples now
   give n states, index k at sample k's stamp. `strapdown_step` itself is unchanged.
@@ -67,7 +67,7 @@
   updated for n samples spanning n - 1 intervals.
 - validate.py: every segment now carries the sample at its end; GTSAM is fed the same hold (two half steps per
   sample, the second sample's specific force turned to its stamp first, `gtsam_steps`). PS1 and S1r split each half
-  step into 2 and 4 sub-steps of the same rate for GTSAM; slamkit's product of exponentials does not change under the
+  step into 2 and 4 sub-steps of the same rate for GTSAM; slamfoundry's product of exponentials does not change under the
   split, so it is computed once. No threshold or criterion changed.
 - Full run, values that moved (before -> after): S1 (retired) rotation 1.3e-4 -> 6.5e-5 rad, position 0.088 ->
   0.044 mm; it now passes because GTSAM's first-order gap halves with its half steps (PS1 again), not because the old

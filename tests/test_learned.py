@@ -1,8 +1,8 @@
-"""slamkit.learned against independent answers: a closed form by hand and central finite differences."""
+"""slamfoundry.learned against independent answers: a closed form by hand and central finite differences."""
 import pytest
 
 torch = pytest.importorskip("torch", reason="the extra `learned` is not installed")
-from slamkit import learned
+from slamfoundry import learned
 
 torch.set_default_dtype(torch.float64)
 B = torch.tensor([[0.0, 0.0], [6.0, 0.0], [0.0, 5.0], [6.0, 5.0], [3.0, -2.0], [-2.0, 3.0]])

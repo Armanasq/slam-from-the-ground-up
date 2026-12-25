@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from slamkit import datasets
+from slamfoundry import datasets
 
 D = Path(os.environ["SLAM_EXTRA"]) / "dpvo" / "DPVO" / "datasets" / "euroc_groundtruth"
 for s in ["MH_01_easy", "MH_03_medium"]:

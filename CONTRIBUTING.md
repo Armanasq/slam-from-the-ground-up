@@ -5,7 +5,7 @@ error in the text, name the section and, if you have one, the source and its pag
 
 ## A change to the library
 
-- a test compares with an answer that does not come from `slamkit`: a hand calculation, a closed form, SciPy, GTSAM,
+- a test compares with an answer that does not come from `slamfoundry`: a hand calculation, a closed form, SciPy, GTSAM,
   evo, or data with a known truth
 - its input is one for which right and wrong differ: $f_x \ne f_y$, a turned camera, a weight that is not 1, a covariance
   that is not diagonal. `python tools/plant_faults.py tests/test_yours.py` shows which of 75 known mistakes a test sees
@@ -17,7 +17,7 @@ error in the text, name the section and, if you have one, the source and its pag
 python -m pytest -q
 python tools/smoke_install.py
 python tools/lint_prose.py
-python tools/check_snippets.py       # the code on the page is the code in slamkit
+python tools/check_snippets.py       # the code on the page is the code in slamfoundry
 ```
 
 Run these before a push. GitHub only checks that a clean install works and that the main tests pass, and publishes the web pages. The PDF

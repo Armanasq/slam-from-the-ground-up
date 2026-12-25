@@ -1,7 +1,7 @@
 """Chapter 23, the reader's lab. Fill in the two functions, then run:
 
     python chapters/23-wheels-legs-gnss/exercise.py              # your functions
-    python chapters/23-wheels-legs-gnss/exercise.py --reference  # slamkit's, to check the harness ("all agree")
+    python chapters/23-wheels-legs-gnss/exercise.py --reference  # slamfoundry's, to check the harness ("all agree")
 
 It simulates the chapter's first three runs of scenario H on KITTI 00 (odometry with translation and heading noise,
 GNSS fixes of 1 m every 10 frames, no fixes for frames 800 to 1299), solves your graph with GTSAM, and prints the
@@ -15,7 +15,7 @@ import gtsam
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import datasets, fusion
+from slamfoundry import datasets, fusion
 
 SIG_T, SIG_R, SIG_G, EVERY, GAP = 0.02, 0.001, 1.0, 10, (800, 1300)
 

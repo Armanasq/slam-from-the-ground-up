@@ -1,4 +1,4 @@
-"""Every code block shown with a filename (```{.python filename="slamkit/core/lie_single.py"}, or .cpp) must appear verbatim in that file,
+"""Every code block shown with a filename (```{.python filename="slamfoundry/core/lie_single.py"}, or .cpp) must appear verbatim in that file,
 so the book cannot show code the library does not run. Usage: python tools/check_snippets.py [qmd files]. Exit 1 on drift."""
 import re, sys, textwrap
 from pathlib import Path

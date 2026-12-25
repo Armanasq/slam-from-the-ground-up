@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import diagnostic
-from slamkit import datasets, lio, vo
+from slamfoundry import datasets, lio, vo
 
 N = 31
 cal = datasets.kitti_calib()

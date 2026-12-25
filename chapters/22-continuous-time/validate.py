@@ -10,21 +10,21 @@ to the data, no IMU compared with the Vicon):
   nor any smooth trajectory can follow. sensor.yaml white noise is 2.4 mrad/s per sample, 20 times smaller. So the
   TOC's "residual at the level of sensor.yaml noise plus bias" cannot be reached on this data, and the success level
   is instead predicted from the parts the residual is made of (below). Prediction with scipy's B-splines (not
-  slamkit): minimum near dt = 0.1 to 0.15 s, about 42, 67, 44 mrad/s, Vicon noise dominating below 0.05 s and model
+  slamfoundry): minimum near dt = 0.1 to 0.15 s, about 42, 67, 44 mrad/s, Vicon noise dominating below 0.05 s and model
   error above 0.3 s. The ground-truth body orientation differs from the Vicon one, converted with vicon0/sensor.yaml,
   by a nearly constant 3.3 deg rotation (spread 0.2 to 0.3 deg), which a gyroscope comparison will see.
 
 Definitions. Clocks: t_imu = t_vicon + delta. The spline is fitted to T_RB = T_RS T_BS^-1 (vicon0/sensor.yaml). The IMU
 is compared over its samples inside the ground-truth flight (speed > 0.1 m/s, as chapter 18) and at least 1 s inside
 the Vicon record for every delta in 0.15 to 0.28 s. Calibration, at dt_ref = 0.1 s only, then frozen: for each delta on
-a 1 ms grid, gyro = Q omega_spline + b_g fitted by Umeyama without scale (slamkit.eval.umeyama); delta at the minimum
+a 1 ms grid, gyro = Q omega_spline + b_g fitted by Umeyama without scale (slamfoundry.eval.umeyama); delta at the minimum
 RMS, refined by a parabola. Predicted floor per axis: sqrt( sum_f E1(f, dt) P_gyro(f) df + sigma_vicon,omega(dt)^2 ),
 E1 the relative error of a scipy least-squares cubic spline's derivative on sinusoids sampled like the Vicon, P_gyro
 the gyro PSD over the same samples, sigma_vicon,omega the measured rotation noise through the same fit (Monte Carlo);
 E2 and the position noise likewise for the accelerometer.
 
 Criteria, written before the first run (2026-12-17):
-  D1 slamkit.spline.cumulative_matrix(4) equals the hand-derived (1/6)[[6,0,0,0],[5,3,-3,1],[1,3,3,-2],[0,0,0,1]]
+  D1 slamfoundry.spline.cumulative_matrix(4) equals the hand-derived (1/6)[[6,0,0,0],[5,3,-3,1],[1,3,3,-2],[0,0,0,1]]
      within 1e-15, and its first row is (1, 0, .., 0) for k = 2..6 (Sommer et al., eq. 20)
   D2 the R^3 part of the fitted spline (dt_ref) equals scipy.interpolate.BSpline on the same control points (x axis):
      position, velocity and acceleration within 1e-9 of the largest value
@@ -55,8 +55,8 @@ from scipy.signal import butter, sosfiltfilt, welch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, pose, spline
-from slamkit import eval as ev
+from slamfoundry import datasets, pose, spline
+from slamfoundry import eval as ev
 
 R = Results(__file__)
 G = spline.GRAVITY
@@ -404,7 +404,7 @@ jc = np.clip(np.searchsorted(t_imu_all, tc), 1, len(t_imu_all) - 1)
 gapc = np.minimum(np.abs(tc - t_imu_all[jc - 1]), np.abs(t_imu_all[jc] - tc))
 R["cam_on_imu_pct"] = f"{100 * np.mean(gapc < 1e-6):.1f}"
 
-# ---- exercise reference: a 20 s window, fitted by slamkit, omega evaluated by the reader's code ----
+# ---- exercise reference: a 20 s window, fitted by slamfoundry, omega evaluated by the reader's code ----
 kx = (tv >= 20.0) & (tv <= 40.0)
 t0x, Rx, _ = spline.fit_so3(tv[kx], T_RB[kx, :3, :3], DT_REF)
 dx = float(R.values["offset_s"])          # the rounded offset exercise.py reads; the unrounded one moves omega by ~1e-4 rad/s

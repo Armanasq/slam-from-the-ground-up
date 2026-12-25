@@ -1,7 +1,7 @@
 """Chapter 26, the reader's lab. Fill in the two functions below, then run
 
     python chapters/26-lidar-3d/exercise.py              # your functions
-    python chapters/26-lidar-3d/exercise.py --reference  # slamkit's, which must print "all agree"
+    python chapters/26-lidar-3d/exercise.py --reference  # slamfoundry's, which must print "all agree"
 
 It runs scan-to-map odometry over KITTI 00 frames 100 to 159 after giving every scan one sweep of skew (the motion
 taken from the ground truth), de-skews each scan with your constant-velocity function and registers it with your
@@ -11,10 +11,10 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from slamkit import datasets, lio, pose
-from slamkit import eval as ev
-from slamkit import registration as rg
-from slamkit.lie import log_so3
+from slamfoundry import datasets, lio, pose
+from slamfoundry import eval as ev
+from slamfoundry import registration as rg
+from slamfoundry.lie import log_so3
 
 
 def deskew_cv(P, s, T_delta, alpha=1.0, s_ref=0.5):

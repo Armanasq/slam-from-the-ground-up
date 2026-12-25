@@ -1,4 +1,4 @@
-"""Pre-registered acceptance 1.1 of the slamkit 2 design (C.6): the worst relative error of exp, log, Ad, Jl, Jr and
+"""Pre-registered acceptance 1.1 of the slamfoundry 2 design (C.6): the worst relative error of exp, log, Ad, Jl, Jr and
 their inverses for SO(3), SE(3), Sim(3), SE(2) and SE_2(3) over 10^4 tangents per group whose angle sweeps
 [1e-12, pi - 1e-6] on a log scale, against mpmath at 50 digits (tests/lie_reference.py). Seeds 1100-1104 are used
 nowhere else. Pass: every worst error <= 1e-13.
@@ -11,7 +11,7 @@ import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tests"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import lie_reference as R                     # noqa: E402
-from slamkit.core import lie as L             # noqa: E402
+from slamfoundry.core import lie as L             # noqa: E402
 
 GROUPS = list(R.HAT)
 SEEDS = dict(zip(GROUPS, range(1100, 1105)))

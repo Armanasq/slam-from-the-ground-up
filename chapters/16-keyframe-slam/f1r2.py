@@ -53,8 +53,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import revisits as rv                                           # noqa: E402  (loaders only; its main does not run)
-from slamkit import system, vo                                  # noqa: E402
-from slamkit.pose import inv_T, rotation_angle                  # noqa: E402
+from slamfoundry import system, vo                                  # noqa: E402
+from slamfoundry.pose import inv_T, rotation_angle                  # noqa: E402
 
 SMOKE = rv.SMOKE
 RV = json.loads((rv.HERE / "data" / "revisits.json").read_text())

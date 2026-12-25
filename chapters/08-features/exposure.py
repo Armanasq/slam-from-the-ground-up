@@ -14,8 +14,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, diagnostic, plt
-from slamkit import features as ft
-from slamkit import vio, vo
+from slamfoundry import features as ft
+from slamfoundry import vio, vo
 
 HERE = Path(__file__).resolve().parent
 FLIGHTS = ("V2_01_easy", "V2_02_medium", "V1_01_easy", "MH_01_easy", "MH_03_medium")

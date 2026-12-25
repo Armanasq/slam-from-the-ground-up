@@ -1,10 +1,10 @@
-"""slamkit/_native/ba_cuda.cu, the whole of ba.solve on a BAL problem, against the NumPy code and a dense solve of the full
+"""slamfoundry/_native/ba_cuda.cu, the whole of ba.solve on a BAL problem, against the NumPy code and a dense solve of the full
 system. Tolerances are those of tests/test_native_ba.py: a sum to 1e-12 of sqrt(H_ii H_jj) or sqrt(H_ii) |r|, a step to
 1e-10 in units where the diagonal of H is 1, a cost to 1e-9 relative. Skipped where it is not built or there is no card."""
 import numpy as np
 import pytest
 
-from slamkit import _native, ba, lie, opt
+from slamfoundry import _native, ba, lie, opt
 from test_cuda import usable
 
 pytestmark = pytest.mark.skipif(not usable("ba"), reason="ba_cuda is not built, or there is no card")

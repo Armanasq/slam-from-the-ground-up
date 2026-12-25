@@ -1,4 +1,4 @@
-"""slamkit.dynamic against answers that do not come from its own code: the chi-square tail in closed form, OpenCV's
+"""slamfoundry.dynamic against answers that do not come from its own code: the chi-square tail in closed form, OpenCV's
 projectPoints, finite differences, a Monte Carlo of the static hypothesis, the epipolar constraint, TUM's own
 associate.py, a hand-written quaternion and hand-built occupancy maps."""
 import importlib.util
@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy as np
 import cv2
 import pytest
-from slamkit import dynamic as dy, maps
-from slamkit.pose import make_T, rotvec_to_R
+from slamfoundry import dynamic as dy, maps
+from slamfoundry.pose import make_T, rotvec_to_R
 
 K = dy.K_FR3
 

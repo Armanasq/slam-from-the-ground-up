@@ -1,6 +1,6 @@
 """MSCKF diagnosis harness: chapter 20's front end, start and filter, with one change at a time.
 
-FilterX is slamkit.vio.Filter with 11 optional calibration states between the IMU state and the clones:
+FilterX is slamfoundry.vio.Filter with 11 optional calibration states between the IMU state and the clones:
   a (3) R_BC <- R_BC Exp(a), b (3) t_BC + b, c (3) right-camera rotation X_R = Exp(c) X_L - (base, 0, 0), db baseline, td (s)
 Their Jacobians are central differences of the projection. With a zero prior it must reproduce vio.Filter (smoke.py).
 """
@@ -10,9 +10,9 @@ from functools import lru_cache
 from pathlib import Path
 import numpy as np, cv2
 from scipy.stats import chi2
-from slamkit import vio, vo, datasets, repro, consistency as cs, features as ft, eval as ev
-from slamkit.lie import exp_so3, log_so3, hat
-from slamkit.pose import inv_T
+from slamfoundry import vio, vo, datasets, repro, consistency as cs, features as ft, eval as ev
+from slamfoundry.lie import exp_so3, log_so3, hat
+from slamfoundry.pose import inv_T
 cv2.setNumThreads(1)
 CACHE = Path(os.environ["SLAM_EXTRA"]) / "msckf_diag"; CACHE.mkdir(exist_ok=True)
 SIG_EU = np.array([0.01] * 3 + [1e-3] * 3 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3)      # chapter 20

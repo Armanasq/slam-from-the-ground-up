@@ -99,7 +99,7 @@ if __name__ == "__main__":
         print("warnings:", [r["warn"] for r in rows if r["warn"]])
         sys.exit()
 
-    from slamkit import datasets, graph, lie, opt, robust
+    from slamfoundry import datasets, graph, lie, opt, robust
     ok = {}
     BOOK = json.loads((HERE / "results.json").read_text())["values"]
     Tk, c = datasets.kitti_poses("00"), []

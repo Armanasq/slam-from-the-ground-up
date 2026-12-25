@@ -38,7 +38,7 @@ from scipy.stats import chi2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import diagnostic
-from slamkit import assoc, filters
+from slamfoundry import assoc, filters
 
 HERE = Path(__file__).resolve().parent
 SMOKE = "--smoke" in sys.argv

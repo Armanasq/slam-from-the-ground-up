@@ -2,7 +2,7 @@
 Usage: python chapters/20-visual-inertial/window_damping.py [smoke]
 
 The 64 simulated flights of tools/window_nees.py (seeds 900 on) and 64 others (2000 on), 15 s, least squares, each solved twice:
-with the damping on the keyframes' states only, as slamkit.vio.Window had it until 2026-12-24, and on the landmarks too. A third
+with the damping on the keyframes' states only, as slamfoundry.vio.Window had it until 2026-12-24, and on the landmarks too. A third
 pair of arms marginalises nothing (5 s). The criteria and the search for the cause are in tools/window_fej.py; this script measures again what
 the chapter quotes. A solve counts as stuck when a full step still promises to lower the cost by more than 1.
 smoke: 8 flights of 5 s at a tenth of the noise. Nothing gets stuck, so both solvers have to agree (to 1 micrometre)."""
@@ -15,8 +15,8 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE.parents[1] / "tools")]
 import numpy as np
 from _common import diagnostic
-from slamkit import consistency as cs, vio
-from slamkit.lie import exp_so3, log_so3
+from slamfoundry import consistency as cs, vio
+from slamfoundry.lie import exp_so3, log_so3
 from window_nees import SD
 
 REDUCED = vio.Window._reduced, vio._Flat._reduced

@@ -19,7 +19,7 @@ from scipy.stats import mannwhitneyu
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import diagnostic
-from slamkit import eval as ev, system
+from slamfoundry import eval as ev, system
 from diag_spread import setup
 SMOKE = "--smoke" in sys.argv
 S = system.Settings

@@ -1,4 +1,4 @@
-"""The kernels of slamkit/_native/ba.cpp against slamkit.ba's NumPy code, exact derivatives and an exact solution in
+"""The kernels of slamfoundry/_native/ba.cpp against slamfoundry.ba's NumPy code, exact derivatives and an exact solution in
 rational arithmetic, and a dense solve of the whole system.
 
 Sums are compared to 1e-12 of a stated scale, because an entry can be small by cancellation: an entry (i, j) of J^T J or
@@ -10,10 +10,10 @@ from fractions import Fraction
 import numpy as np
 import pytest
 
-from slamkit import _native, ba, lie, opt
+from slamfoundry import _native, ba, lie, opt
 
 kernel = _native.load("ba")
-pytestmark = pytest.mark.skipif(kernel is None, reason="slamkit._native.ba is not built or is switched off")
+pytestmark = pytest.mark.skipif(kernel is None, reason="slamfoundry._native.ba is not built or is switched off")
 
 
 class Blocks:
@@ -94,7 +94,7 @@ def test_jacobians_equal_numpy(kind, f):
 @pytest.mark.parametrize("kind, f", CAMERAS)
 def test_jacobians_equal_exact_difference_quotients(kind, f):
     """The projection written out again in fractions, where a difference quotient with a step of 1e-30 has no rounding
-    error. No slamkit code takes part in the reference."""
+    error. No slamfoundry code takes part in the reference."""
     a = cameras(kind, 3, seed=2)
     out = f(*a)
     h = Fraction(1, 10 ** 30)
@@ -242,7 +242,7 @@ def test_inverse_of_a_block_equals_the_exact_one():
 
 def test_step_equals_the_exact_rational_solution():
     """Two cameras, two points, small integer Jacobians: H + 40 I and g are integers, formed and solved without
-    rounding by Gaussian elimination on fractions. No slamkit code takes part in the reference."""
+    rounding by Gaussian elimination on fractions. No slamfoundry code takes part in the reference."""
     rng = np.random.default_rng(5)
     ci, pj = np.array([0, 0, 1, 1, 1]), np.array([0, 1, 0, 1, 1])            # camera 1 sees point 1 twice
     r, Jc, Jp = rng.integers(-3, 4, (5, 2)), rng.integers(-3, 4, (5, 2, 6)), rng.integers(-3, 4, (5, 2, 3))

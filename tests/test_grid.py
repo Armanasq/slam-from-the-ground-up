@@ -1,9 +1,9 @@
-"""Tests of slamkit.grid against answers that do not come from its own code: hand calculations, brute-force loops,
+"""Tests of slamfoundry.grid against answers that do not come from its own code: hand calculations, brute-force loops,
 synthetic scenes with known geometry, and GTSAM's own exponential map."""
 import numpy as np
 import pytest
-from slamkit import grid as gd
-from slamkit import maps
+from slamfoundry import grid as gd
+from slamfoundry import maps
 
 
 def test_ring_index_synthetic_spinning_scan():

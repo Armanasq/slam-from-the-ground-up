@@ -3,7 +3,7 @@
 Entries D1 to D3 are from development, before `validate.py` was first run. L1 is from the first smoke run, K1 from the full run. No git
 commits were made for this chapter.
 
-## K1 The devkit's rotational mean differs from slamkit's by 1.6e-4 relative (full run, finding)
+## K1 The devkit's rotational mean differs from slamfoundry's by 1.6e-4 relative (full run, finding)
 
 What failed: K1, bound 1e-4 relative, written before the run (the same bound chapter 02 uses). Full run: 3283
 segments in both, translational means 4.9e-6 apart, rotational means 1.6e-4 apart. The smoke run (frames 0 to 1199)
@@ -11,8 +11,8 @@ passed at 5.5e-5.
 
 Tests that found the cause (the course trajectory re-run with `validate.py`'s own `run("lo")`, then per segment):
 1. The difference is not spread evenly. One segment, first frame 2720 and 100 m, carries most of it: devkit 8e-6 rad/m,
-   slamkit 2.96e-5 rad/m.
-2. The devkit (evaluate_odometry.cpp, `trajectoryDistances`) sums the ground-truth path length in float; slamkit sums
+   slamfoundry 2.96e-5 rad/m.
+2. The devkit (evaluate_odometry.cpp, `trajectoryDistances`) sums the ground-truth path length in float; slamfoundry sums
    it in double. In double, frame 2834 is 0.36 mm past the 100 m; in float it is not, so the devkit ends that segment
    at frame 2835. The course error over 2720 to 2835 is 9.9e-4 rad against 3.0e-3 rad over 2720 to 2834.
    `k1_cause.py` (ground truth only) lists the four segments of 00 where the two end on different frames: 2720/100,
@@ -21,11 +21,11 @@ Tests that found the cause (the course trajectory re-run with `validate.py`'s ow
    that alone moves the mean by about 1e-5, below the bound.
 
 So the two programs compute the same metric and disagree on which frame ends four segments. Neither is wrong by its
-own definition; the double-precision one is the one slamkit keeps. The bound of 1e-4 did not allow for a segment
+own definition; the double-precision one is the one slamfoundry keeps. The bound of 1e-4 did not allow for a segment
 boundary flipping, and a single flip on a sequence with small rotational errors is enough to exceed it.
 
 Status: finding, by the decision of 2026-12-20 (`decisions.json`): the float path length is a property of the
-devkit, not a fault of slamkit's metric. K1 stays FAIL in results.json. The same bound in chapter 02 (S3) can fail the same way on other
+devkit, not a fault of slamfoundry's metric. K1 stays FAIL in results.json. The same bound in chapter 02 (S3) can fail the same way on other
 trajectories; reported, not changed here.
 
 ## L1 Own error: an answerability rule that ignored the reference's own error (smoke run, open)
@@ -46,7 +46,7 @@ Why this is an own error: the answerability rule written before the run ("answer
 reaches 0.1 deg at its 95th percentile") compared the effect with nothing but itself. It left out the reference error,
 which the rule has to include. A one-minute check of the reference's vertical against the scans (the road-normal
 test above) was possible before any LIO code was written.
-Time spent on the LIO line before the stop: about 1.5 hours (derivation, `slamkit.lio` LIO code, tests, one smoke
+Time spent on the LIO line before the stop: about 1.5 hours (derivation, `slamfoundry.lio` LIO code, tests, one smoke
 run). Earliest point it was detectable: before the first line of LIO code. No commits.
 
 Consequences: L1 stays as written and stays FAIL wherever it fails. The LIO line stops: no further LIO experiment or
@@ -79,7 +79,7 @@ Status: cause found (D3), fixed.
 ## D2 A wrong explanation, recorded as such
 
 During D1 the working note said "tiny numeric differences decide whether a run slips". It was wrong. The differences
-were not tiny: they were being doubled every frame (D3). The `slamkit.lio.Odometry` class, which inverts with
+were not tiny: they were being doubled every frame (D3). The `slamfoundry.lio.Odometry` class, which inverts with
 `np.linalg.inv`, never slipped; the note had put that down to chance.
 
 ## D3 Cause: the rotation left SO(3) and the error roughly doubled every frame (test found it, fixed)
@@ -104,7 +104,7 @@ deviation obeys $e_k \approx e_{k-1} + 2e_{k-2}$ and grows like $2^k$. `apply_ab
 and so keeps whatever deviation it is given. A scan rotated by a matrix 1 % off orthonormal is sheared by about 12 cm
 at 12 m, the distance of the street walls at frame 38.
 
-Fix: `slamkit.lio.apply_about` projects $R$ to the nearest rotation (SVD) after every update.
+Fix: `slamfoundry.lio.apply_about` projects $R$ to the nearest rotation (SVD) after every update.
 Regression test: `tests/test_lio.py::test_apply_about_keeps_rotation_orthonormal_under_cv_chaining`.
 After the fix, the hand-written loop ran frames 0 to 299, 100 to 399 and 400 to 699 with worst one-frame errors of
 0.087, 0.126 and 0.094 m, and the swap of transpose and `np.linalg.inv` changed nothing.
@@ -112,12 +112,12 @@ After the fix, the hand-written loop ran frames 0 to 299, 100 to 399 and 400 to 
 Development data: frames 0 to 699 were used to find this, so the smoke frames (0 to 1199) are not held out. The
 settings in `validate.py` were the ones in use before D1 and were not tuned after the fix.
 
-Shared code: `slamkit.pose.inv_T` is used in other chapters. Any loop there that composes inverted estimates without
+Shared code: `slamfoundry.pose.inv_T` is used in other chapters. Any loop there that composes inverted estimates without
 re-projecting can show the same growth; reported, not changed here.
 
-## 2026-12-20 rerun after the slamkit IMU hold fix (chapters 18 to 20): nothing moved
+## 2026-12-20 rerun after the slamfoundry IMU hold fix (chapters 18 to 20): nothing moved
 
-This chapter imports `slamkit.imu` only for `GRAVITY`; `slamkit.lio` has its own IMU propagation (a forward hold
+This chapter imports `slamfoundry.imu` only for `GRAVITY`; `slamfoundry.lio` has its own IMU propagation (a forward hold
 that its synthetic IMU matches, not changed). Smoke (load 62.1) and full (load 18.6, 25 min) give the same checks,
 outcomes and details as before (K1 and L1 FAIL as before). Only timings changed, and `kiss_deskew_effect`
 1.5e-12 -> 8.5e-13 (rounding level).

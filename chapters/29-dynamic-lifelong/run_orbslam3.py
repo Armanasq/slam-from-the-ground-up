@@ -7,7 +7,7 @@ and meta.json. Existing runs with exit code 0 are kept.
 
 The binary is $SLAM_EXTRA/orbslam3_runs/ch29/bin/rgbd_tum: the authors' Examples/RGB-D/rgbd_tum.cc with the viewer
 off (README.txt there). Settings: the authors' Examples/RGB-D/TUM3.yaml unchanged (loop closing on). The association
-file is written by TUM's own associate.py ($SLAM_EXTRA/tum/tools/py3), not by slamkit.
+file is written by TUM's own associate.py ($SLAM_EXTRA/tum/tools/py3), not by slamfoundry.
 
 Usage: python chapters/29-dynamic-lifelong/run_orbslam3.py [--runs 3] [--smoke]
 --smoke runs walking_xyz once on its first 300 associated frames.

@@ -129,10 +129,10 @@ $$
 $$
 
 Raising the weight of the measurement at 1 pulls the mean towards 1, and the measurement with three times the
-weight moves the mean three times as much. `slamkit.learned` implements @eq-learned-gn-step and @eq-learned-ift for
+weight moves the mean three times as much. `slamfoundry.learned` implements @eq-learned-gn-step and @eq-learned-ift for
 any residual function:
 
-```{.python filename="slamkit/optim/learned.py"}
+```{.python filename="slamfoundry/optim/learned.py"}
     x = x_star.detach().clone().requires_grad_(True)
     z = z.detach().clone().requires_grad_(True)
     w = w.detach().clone().requires_grad_(True)
@@ -154,7 +154,7 @@ hand example:
 
 ```python
 import torch
-from slamkit import learned
+from slamfoundry import learned
 torch.set_default_dtype(torch.float64)
 
 res = lambda x, y: x[0] - y                       # r_i = x - y_i
@@ -474,7 +474,7 @@ here processes {{< var ch31.v201_fps >}} frames per second on V2_01 and peaks at
 memory, on a laptop {{< var ch31.gpu >}} that two other course jobs were also using. The paper's 60 frames per second
 on a desktop RTX-3090 is a property of that machine as much as of the method.
 
-`validate.py` scores each file with `slamkit.repro.score` in Sim(3) mode, the chapter 02 scorer, and evo 1.38 scores
+`validate.py` scores each file with `slamfoundry.repro.score` in Sim(3) mode, the chapter 02 scorer, and evo 1.38 scores
 the same files against the authors' ground-truth file as their script does (check E1, retired). Its replacement E1r
 hands both tools the same reference arrays and adds data E1 never saw, chapter 35's ORB-SLAM3 stereo-inertial runs
 scored against the body: the largest difference over {{< var ch31.e1r_n_orb >}} ORB-SLAM3 and
@@ -751,7 +751,7 @@ read against them, gives this:
 
 ## Write it yourself {#sec-learned-write}
 
-`slamkit.learned` asks PyTorch for its derivatives. Here you write the part PyTorch does, in numpy, and then learn six
+`slamfoundry.learned` asks PyTorch for its derivatives. Here you write the part PyTorch does, in numpy, and then learn six
 range weights through a Gauss-Newton solve. We choose the noise of the ranges, so the right weights are known. Work as in
 @sec-batch-write. Six beacons stand on a circle of 4 m, and every second one is six times noisier than its neighbours:
 
@@ -1268,7 +1268,7 @@ before their first run.
 | E1 | Sim(3) ATE of every EuRoC run | evo 1.38 on the authors' ground-truth file | $10^{-6}$ m, same pairs | {{< var ch31.chk_e1 >}}, retired, replaced by E1r |
 | E1r | Sim(3) ATE, same reference to both tools, DPVO and chapter 35's ORB-SLAM3 runs | evo 1.38 | $10^{-6}$ m, same pairs | {{< var ch31.chk_e1r >}} |
 | P-GT1 (post hoc) | DPVO's ground-truth files | EuRoC's body poses moved to the camera, $T_{WB}T_{BC}$ | $10^{-6}$ m, stamps 1 µs | {{< var ch31.chk_p_gt1 >}}, a finding about the authors' file |
-| P-E1 (post hoc) | as E1, slamkit given the camera's ground truth | evo 1.38 | $10^{-6}$ m | {{< var ch31.chk_p_e1 >}} |
+| P-E1 (post hoc) | as E1, slamfoundry given the camera's ground truth | evo 1.38 | $10^{-6}$ m | {{< var ch31.chk_p_e1 >}} |
 | R | median and range per sequence, body ground truth | Table 2 [@teed2023dpvo, pdf p. 7] | inside range, factor 1.5 | @tbl-learned-dpvo; V2_01 and V2_02 retired |
 | P-R (post hoc) | as R, camera ground truth | Table 2 | inside range, factor 1.5 | @tbl-learned-dpvo |
 | R-V2_01r, R-V2_02r | as P-R, the same runs rescored (rescoring, not held out) | Table 2 | inside range, factor 1.5 | @tbl-learned-dpvo |

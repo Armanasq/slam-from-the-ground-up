@@ -1,7 +1,7 @@
 """Chapter 09, the reader's lab. Fill in the two functions, then run:
 
     python chapters/09-two-view/exercise.py               # your functions
-    python chapters/09-two-view/exercise.py --reference   # slamkit's, which must print "all agree"
+    python chapters/09-two-view/exercise.py --reference   # slamfoundry's, which must print "all agree"
 
 It matches SIFT features between KITTI 00 frames 1000 and 1002, keeps the inliers of the course's RANSAC, fits the
 fundamental matrix to them with your normalised eight-point algorithm, turns it into a pose and scores that pose
@@ -15,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import camera as cam, datasets, features as ft, pose, twoview as tv
+from slamfoundry import camera as cam, datasets, features as ft, pose, twoview as tv
 
 
 def eight_point(u1, u2):

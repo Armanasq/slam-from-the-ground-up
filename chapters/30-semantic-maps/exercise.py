@@ -1,7 +1,7 @@
 """Chapter 30, the reader's lab. Fill in the two fusion updates, then run:
 
     python chapters/30-semantic-maps/exercise.py              # your functions
-    python chapters/30-semantic-maps/exercise.py --reference  # slamkit's, to check the harness (must print "all agree")
+    python chapters/30-semantic-maps/exercise.py --reference  # slamfoundry's, to check the harness (must print "all agree")
 
 It reads the network's class probabilities for every LiDAR point seen by camera 2 in KITTI 00 frames 600-799, the
 voxel each point fell into and its SemanticKITTI class, all written by validate.py to $SLAM_EXTRA/ch30/exercise.npz
@@ -15,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import semantic as se
+from slamfoundry import semantic as se
 
 
 def fuse_logprob(vox, logp, n_vox):

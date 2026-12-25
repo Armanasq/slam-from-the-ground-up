@@ -1,7 +1,7 @@
 """The compiled kernels. Everything else about the package is in pyproject.toml.
 
-Each slamkit/_native/<name>.cpp becomes the module slamkit._native.<name>, and each <name>_cuda.cu the module
-slamkit._native.<name>_cuda when nvcc is on the PATH. They are optional: without a compiler the install goes on and slamkit
+Each slamfoundry/_native/<name>.cpp becomes the module slamfoundry._native.<name>, and each <name>_cuda.cu the module
+slamfoundry._native.<name>_cuda when nvcc is on the PATH. They are optional: without a compiler the install goes on and slamfoundry
 runs on its NumPy code. Build them in a checkout with `python setup.py build_ext --inplace`.
 -ffp-contract=off and -fmad=false keep the compilers from fusing a*b+c, so that a result does not depend on the machine."""
 import shutil
@@ -15,7 +15,7 @@ from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
 from setuptools.errors import CompileError
 
-HERE = Path("slamkit/_native")
+HERE = Path("slamfoundry/_native")
 
 
 class Build(build_ext):
@@ -33,9 +33,9 @@ class Build(build_ext):
 
 
 headers = [str(p) for p in HERE.glob("*.h")]
-ext = [Pybind11Extension(f"slamkit._native.{p.stem}", [str(p)], cxx_std=17, optional=True, depends=headers,
+ext = [Pybind11Extension(f"slamfoundry._native.{p.stem}", [str(p)], cxx_std=17, optional=True, depends=headers,
                          extra_compile_args=["-O3", "-ffp-contract=off"]) for p in sorted(HERE.glob("*.cpp"))]
 if shutil.which("nvcc"):
-    ext += [Extension(f"slamkit._native.{p.stem}", [str(p)], optional=True, depends=headers)
+    ext += [Extension(f"slamfoundry._native.{p.stem}", [str(p)], optional=True, depends=headers)
             for p in sorted(HERE.glob("*_cuda.cu"))]
 setup(ext_modules=ext, cmdclass={"build_ext": Build})

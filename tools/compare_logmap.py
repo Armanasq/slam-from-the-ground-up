@@ -1,16 +1,16 @@
-"""Row 2.1, cause of the GTSAM disagreement at small angles and near pi: slamkit's Jr^-1 and GTSAM 4.2's
+"""Row 2.1, cause of the GTSAM disagreement at small angles and near pi: slamfoundry's Jr^-1 and GTSAM 4.2's
 Pose3.LogmapDerivative against mpmath at 50 digits, at the same group elements. Whoever is off mpmath is wrong."""
 import sys, pathlib
 import gtsam
 import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tests"))
 import lie_reference as ref
-from slamkit import lie
-from slamkit.core import lie as cl
+from slamfoundry import lie
+from slamfoundry.core import lie as cl
 
 P = lie.GTSAM_PERM
 rng = np.random.default_rng(1)
-print("angle       slamkit vs mpmath   GTSAM LogmapDerivative vs mpmath   GTSAM Logmap vs exact tangent")
+print("angle       slamfoundry vs mpmath   GTSAM LogmapDerivative vs mpmath   GTSAM Logmap vs exact tangent")
 for th in (1e-12, 1e-9, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3, 0.1, 1.0, 3.0, np.pi - 1e-2, np.pi - 1e-3, np.pi - 1e-4):
     e = np.zeros(3)
     for _ in range(20):

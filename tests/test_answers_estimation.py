@@ -1,4 +1,4 @@
-"""Checks of the estimators against answers from outside slamkit: hand calculations, closed forms, SciPy, simulated truth and
+"""Checks of the estimators against answers from outside slamfoundry: hand calculations, closed forms, SciPy, simulated truth and
 symmetries that hold exactly. Each one covers a place where a wrong sign, unit or stale value left all other tests green."""
 import cv2
 import numpy as np
@@ -8,7 +8,7 @@ from scipy.signal import lfilter
 from scipy.spatial.transform import Rotation
 from scipy.stats import chi2
 
-from slamkit import assoc, calib, consistency, filters, lio, registration as rg, vio
+from slamfoundry import assoc, calib, consistency, filters, lio, registration as rg, vio
 
 PRIOR = np.r_[[1e-3] * 6, [0.05] * 3, [5e-3] * 3, [0.05] * 3]
 rot = lambda w: Rotation.from_rotvec(w).as_matrix()

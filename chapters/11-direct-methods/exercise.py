@@ -1,13 +1,13 @@
 """Chapter 11, the reader's lab. Fill in the three functions, then run:
 
     python chapters/11-direct-methods/exercise.py               # your functions
-    python chapters/11-direct-methods/exercise.py --reference   # slamkit's, which must print "all agree"
+    python chapters/11-direct-methods/exercise.py --reference   # slamfoundry's, which must print "all agree"
 
 Part 1 aligns five 96 x 96 templates of KITTI 00 frame 1000 to an image warped by a known affine warp, with your
-inverse-compositional step and update inside the book's three-level pyramid (slamkit.direct.align_affine), and
+inverse-compositional step and update inside the book's three-level pyramid (slamfoundry.direct.align_affine), and
 scores each result by Baker and Matthews' corner error. Part 2 aligns frame 1000 to frame 1001 darkened by a known
 gain and bias (I' = 0.6 I + 15), with your affine brightness terms inside the book's SE(3) alignment
-(slamkit.direct.align_se3). Your warps, brightness and pose are printed beside the book's (results.json). About 5 s.
+(slamfoundry.direct.align_se3). Your warps, brightness and pose are printed beside the book's (results.json). About 5 s.
 """
 import sys
 from pathlib import Path
@@ -17,8 +17,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import compare
-from slamkit import camera as cam, datasets, direct, pose
-from slamkit import features as ft
+from slamfoundry import camera as cam, datasets, direct, pose
+from slamfoundry import features as ft
 
 
 def ic_step(J, r, H):

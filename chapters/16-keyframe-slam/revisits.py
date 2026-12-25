@@ -1,7 +1,7 @@
 """Chapter 16, F1r2 answerability (2026-12-21, relocalisation at real revisits).
 Written before its first run. Nothing here reads a held-out sequence's images; on 05, 06 and 07 only poses.txt.
 
-1. Working range of slamkit's relocaliser, measured on KITTI 00 (the development sequence, already used by F1/F1r):
+1. Working range of slamfoundry's relocaliser, measured on KITTI 00 (the development sequence, already used by F1/F1r):
    - geometric verification and PnP (KeyframeSLAM._verify, unchanged): a map from the system itself (loops, culling
      and relocalisation off) on frames j-12..j+12, the candidate keyframe c the one made nearest frame j; query frames
      i of a later pass (i >= j + 100, within 30 m of j) and of the same pass (j +- 20..40, for larger view changes).
@@ -50,9 +50,9 @@ import numpy as np
 cv2.setNumThreads(1)                                            # 16 workers on a shared machine
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from slamkit import place, system, vo
-from slamkit import camera as cam
-from slamkit.pose import inv_T, rotation_angle
+from slamfoundry import place, system, vo
+from slamfoundry import camera as cam
+from slamfoundry.pose import inv_T, rotation_angle
 
 SMOKE = "--smoke" in sys.argv
 HERE = Path(__file__).resolve().parent

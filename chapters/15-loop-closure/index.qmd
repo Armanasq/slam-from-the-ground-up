@@ -14,7 +14,7 @@ behind the camera, and M2 because its one false loop lay at 4.0 m, inside the la
 December 2026 I retired all five. Their replacements, written before they ran on frames none of the
 originals had used, split: P1r and P2r pass (a threshold calibrated on this vocabulary accepts no false loop and keeps
 its recall), and V1r, R1r and M2r fail and stay open. V1r, after a fix to how it read OpenCV's essential matrix, finds OpenCV
-accepting 29 unrelated pairs that slamkit rejects; most of them rest on duplicated matches and points behind a camera,
+accepting 29 unrelated pairs that slamfoundry rejects; most of them rest on duplicated matches and points behind a camera,
 which an inlier count cannot see. R1r finds relocalisation short of what the map's depth
 noise allows, partly because some losses were placed on a revisit where the ground truth disagrees with itself. M2r
 finds an inter-session loop {{< var ch15.m2r_dmax >}} m from its query.
@@ -40,12 +40,12 @@ matrix and PnP (@sec-ransac, @sec-pnp), point-to-plane ICP on KITTI scans (@sec-
 section defines them; if the robust back ends are shaky, reread @sec-robust-fold, because the failure section here
 ends in it.
 
-To write this from nothing, without `slamkit`, go on to [session 6](../../workshop/6-loops.qmd) of the workshop after the chapter: place recognition and its verification.
+To write this from nothing, without `slamfoundry`, go on to [session 6](../../workshop/6-loops.qmd) of the workshop after the chapter: place recognition and its verification.
 
 A pose graph built from odometry alone drifts, and chapter 14 showed what one wrong loop closure does to it. This
 chapter builds the front end that proposes loop closures. It is a retrieval problem: for the current image or scan,
 find an earlier one taken at the same place, then decide whether to believe it. Every method below is measured on
-KITTI 00 against labels from ground-truth positions that the detectors never see. The code is `slamkit/frontend/place.py`.
+KITTI 00 against labels from ground-truth positions that the detectors never see. The code is `slamfoundry/frontend/place.py`.
 
 ## Loop closure as retrieval, and what KITTI 00 can resolve {#sec-place-retrieval}
 
@@ -150,7 +150,7 @@ a histogram intersection. Only words the two images share contribute, which is w
 is exact and not an approximation. `place.similarity_matrix` scores all pairs this way, word by word; check B1 compares
 it with @eq-bow-l1 written directly on 200 KITTI pairs.
 
-```{.python filename="slamkit/frontend/place.py"}
+```{.python filename="slamfoundry/frontend/place.py"}
     tf = np.bincount(words, minlength=len(idf)) / max(len(words), 1)
     v = tf * idf
     s = v.sum()
@@ -182,7 +182,7 @@ library reproduces the example (check H1).
 
 ```python
 import numpy as np
-from slamkit import place
+from slamfoundry import place
 
 idf = np.log(100 / np.array([40, 20, 20, 10, 10]))        # 100 training descriptors over five words
 vA = place.bow(np.array([0, 0, 1, 3]), idf)               # word ids of image A's descriptors
@@ -277,14 +277,14 @@ Check V1 asks OpenCV's `findEssentialMat` the same question on the same matches.
 in the smoke run went one way: OpenCV, with the five-point solver, finds 12 inliers on pairs that are not revisits and
 the eight-point RANSAC does not (`ledger.md`, V1). Why it does so is taken apart below.
 
-V1 also compared two different inlier tests: OpenCV counts a match whose Sampson distance is within 1 px, slamkit one
-whose distances to both epipolar lines are. I retired V1, and V1r scored OpenCV's $E$ with slamkit's test on
+V1 also compared two different inlier tests: OpenCV counts a match whose Sampson distance is within 1 px, slamfoundry one
+whose distances to both epipolar lines are. I retired V1, and V1r scored OpenCV's $E$ with slamfoundry's test on
 candidates the detector had not produced before, asking with a paired McNemar test whether either accepts more pairs
 more than 10 m apart. Its first run scored OpenCV's $E$ the wrong way round: OpenCV's $E$ satisfies
-$x_2^\top E x_1 = 0$ and slamkit's distance takes the transpose, which gave three inliers instead of 113 on two
+$x_2^\top E x_1 = 0$ and slamfoundry's distance takes the transpose, which gave three inliers instead of 113 on two
 consecutive frames. The fix was tested before the rerun on a pair built from a known $R$ and $t$, where $[t]_\times R$,
-slamkit's $E$ and OpenCV's $E^\top$ give zero epipolar error and OpenCV's $E$ untransposed a median of 22 px. Rerun,
-V1r fails on its own terms: OpenCV alone accepts {{< var ch15.v1r_c >}} pairs more than 10 m apart and slamkit alone
+slamfoundry's $E$ and OpenCV's $E^\top$ give zero epipolar error and OpenCV's $E$ untransposed a median of 22 px. Rerun,
+V1r fails on its own terms: OpenCV alone accepts {{< var ch15.v1r_c >}} pairs more than 10 m apart and slamfoundry alone
 {{< var ch15.v1r_b >}}, $p$ = {{< var ch15.v1r_p >}} (`ledger.md`).
 
 `v1_cause.py` changes one thing at a time on the same matches. A typical one of the 29 has 40 ratio-test matches and 13
@@ -302,7 +302,7 @@ So verification has to check more than a count: that the count is of distinct ma
 in front of both cameras, and that the count is above what unrelated images give. `place.verify_pair` does the first
 two:
 
-```{.python filename="slamkit/frontend/place.py"}
+```{.python filename="slamfoundry/frontend/place.py"}
     a, b = vo.match(d1, d2, None, max_dist=256, ratio=ratio)
     if len(a) < 8:
         return 0, len(a)
@@ -332,7 +332,7 @@ while its smallest value within 4 m is {{< var ch15.vs_strict_near_min >}}. Use 
 expect it to replace the temporal check or a robust back end.
 
 The third number, what unrelated images give, is measured, not borrowed. On the 4229 held-out candidates more than 50 m apart, OpenCV's rescored count reaches 14 at the 99.9th
-percentile and 27 at most, slamkit's 19 at most, while every one of the 599 candidates within 4 m has 30 or more.
+percentile and 27 at most, slamfoundry's 19 at most, while every one of the 599 candidates within 4 m has 30 or more.
 Twelve sits inside this null; 30 sits above it on this data, a value read after the fact and not a check. Parallax
 is no help here: a revisit sees from almost the same place (median 0.43°), and a 1° rule rejects 14 of 60 true
 loops.
@@ -676,7 +676,7 @@ cores; no check here is timed.
 | B1 | inverted-index score | @eq-bow-l1 written directly | $10^{-6}$ | pass |
 | S1 | FFT distance and shift | the paper's sums as loops; a scan rotated by 36° | $10^{-9}$ | pass |
 | V1 | verification decisions | OpenCV `findEssentialMat` | 95 % alike | fail, retired, replaced by V1r |
-| V1r | the same on held-out candidates more than 10 m apart | OpenCV's $E$ scored with slamkit's metric | McNemar $p \ge 0.05$ | fail |
+| V1r | the same on held-out candidates more than 10 m apart | OpenCV's $E$ scored with slamfoundry's metric | McNemar $p \ge 0.05$ | fail |
 | V1rb (post hoc) | V1r with $E$ transposed | the same, after a synthetic self-test | McNemar $p \ge 0.05$ | fail |
 | P1 | DBoW2's working point | 100 % precision [@galvezlopez2012dbow, pdf p. 7] | no false loop | fail, retired, replaced by P1r |
 | P1r | $\alpha$ calibrated on this vocabulary, held-out frames | ground-truth distance | no loop beyond 10 m | pass |

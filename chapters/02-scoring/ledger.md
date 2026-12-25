@@ -6,7 +6,7 @@ All four failed in the smoke run; each cause was found by a test before anything
 
 - S2 (one-frame RPE must equal the injected 0.01 deg drift to 1e-9 rad): error 2.2e-9 rad. Test: the chained poses
   stay orthogonal to 3e-13, and the same angles computed with atan2 have error 9.2e-17, so the cause was
-  `slamkit.pose.rotation_angle` using arccos of the trace, which is ill-conditioned near zero. Fixed in the library,
+  `slamfoundry.pose.rotation_angle` using arccos of the trace, which is ill-conditioned near zero. Fixed in the library,
   with a regression test; the criterion was not touched. Closed.
 - S1 (SE(3) alignment of a half-scale copy must leave ATE > 100 m): 69.4 m in the smoke run, 96.8 m in the full run.
   Test: the residual equals half the RMS radius of the centred positions to 1e-6 (hand calculation). My 100 m bound

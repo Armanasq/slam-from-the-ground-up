@@ -50,7 +50,7 @@ Registered after the decision of 2026-12-20 (I2, W1 and M3 retired; derivations 
       (loopClosing: 0, run_orbslam3.py --mode si_noloop), at least 10 runs; the window's ATE over the median of those
       runs, with the median's distribution-free 95 % interval, must have its upper end at most 4 (the factor and its
       derivation unchanged); no run may report a loop or a merge; only runs that started with the 1-minute load below
-      the core count count. Judged since the slamkit IMU hold fix of 2026-12-20 (ledger.md); before it the script
+      the core count count. Judged since the slamfoundry IMU hold fix of 2026-12-20 (ledger.md); before it the script
       recorded the reference runs and the status only
 Smoke: V2_01's first 600 frames (30 s) and the ORB-SLAM3 smoke runs, simulations of 15 s, the same 16 NEES runs, the
 same 16 W1r seeds and the same number of ORB-SLAM3 runs for M3r.
@@ -73,9 +73,9 @@ from scipy.stats import binom, chi2, t as student_t
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import vio, vo, datasets, repro, preint as pre, features as ft
-from slamkit.lie import log_so3, exp_so3
-from slamkit.pose import inv_T
+from slamfoundry import vio, vo, datasets, repro, preint as pre, features as ft
+from slamfoundry.lie import log_so3, exp_so3
+from slamfoundry.pose import inv_T
 
 HERE = Path(__file__).resolve().parent
 EXTRA = Path(os.environ["SLAM_EXTRA"]) / "orbslam3_runs"
@@ -86,7 +86,7 @@ N_MC = 16
 REC_T = 3.0 if SMOKE else 5.0
 N_INIT = 21                          # keyframes in an initialisation window: 2 s at 10 Hz
 FACTOR = 4.0
-M3R_JUDGE = True                     # the slamkit IMU hold fix is in (ledger.md, 2026-12-20); False skipped M3r
+M3R_JUDGE = True                     # the slamfoundry IMU hold fix is in (ledger.md, 2026-12-20); False skipped M3r
 P0_SD = np.r_[np.full(3, 1e-3), np.full(3, 1e-3), np.full(3, 1e-2), np.full(3, 1e-3), np.full(3, 1e-2)]
 # first-keyframe prior on EuRoC. sigma_ba from 0.05 to 0.5 changes the ATE by about 1 mm (bias_prior.py; ledger.md, 2026-12-25)
 SIG_EU = [0.01] * 3 + [1e-3] * 3 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3
@@ -497,7 +497,7 @@ def tilt_deg(s, t, T):
 
 
 def datasets_assoc(tg, t):
-    from slamkit import eval as ev
+    from slamfoundry import eval as ev
     return ev.associate(tg, t, 0.01)
 
 
@@ -599,10 +599,10 @@ for s in SEQS:
         hi_r = lo_r = cover = np.nan
     ok_m3r = n_nl >= 10 and nloop == 0 and r_nl > 0 and hi_r <= FACTOR
     R[f"{k}_m3r_invalid"] = n_invalid
-    # Judged after the slamkit IMU hold fix (2026-12-20; before it the forward hold's 2.48 ms lag moved the window's
+    # Judged after the slamfoundry IMU hold fix (2026-12-20; before it the forward hold's 2.48 ms lag moved the window's
     # ATE, ledger.md), on the same design.
     if not M3R_JUDGE or n_nl < 10:
-        R[f"{k}_m3r_status"] = ("not yet measured: slamkit IMU hold fix pending (ledger)" if not M3R_JUDGE else
+        R[f"{k}_m3r_status"] = ("not yet measured: slamfoundry IMU hold fix pending (ledger)" if not M3R_JUDGE else
                                 f"not yet measured: {n_nl} runs on a quiet machine, 10 needed")
         print(f"M3r {s}: {R.values[f'{k}_m3r_status']} ({n_nl} valid runs, {n_invalid} started under load)")
     else:
@@ -711,7 +711,7 @@ for a, s in zip(ax[0], SEQS):
 ax[0, 0].legend(loc="lower left")
 R.fig(f, "euroc")
 
-# ---- exercise reference: the same inputs exercise.py reads, through slamkit ----
+# ---- exercise reference: the same inputs exercise.py reads, through slamfoundry ----
 ex = {"init": EST[("V2_01_easy", "tight")]["init"]["ex"], "msckf": OBS["ex"]}
 (R.out("data") / "exercise.json").write_text(json.dumps(ex))
 ex = json.loads((R.out("data") / "exercise.json").read_text())

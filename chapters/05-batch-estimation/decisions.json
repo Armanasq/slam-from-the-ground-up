@@ -1,7 +1,7 @@
 {
  "D1": {"ruling": "retired", "date": "2026-12-20", "reason": "the premise that Nielsen's update is never slower than x10 was unsourced; Madsen et al. (pdf p. 8) compare it with eq. 2.20, and on this surface x10 reaches undamped steps sooner (median 15 against 12 iterations)", "replaced_by": "D1r"},
  "G1": {"ruling": "finding", "date": "2026-12-20", "reason": "GTSAM 4.2's BetweenFactorPose3 Jacobian is (-Ad, I) without Jr^-1(r) (BetweenFactor.h:112-119), so its LM stops where the exact gradient is 2.1e-2 (G1b, G2b)"},
- "G2": {"ruling": "finding", "date": "2026-12-20", "reason": "GTSAM's Marginals use the same approximate Jacobian: they equal slamkit's inverse Hessian built with it to 1.2e-11 (G2b), and differ from the exact one by 8.2e-5"},
- "R2": {"ruling": "finding", "date": "2026-12-20", "reason": "GTSAM's robust solves inherit the approximate BetweenFactor Jacobian and stall where the exact gradient is not zero; slamkit's exact LM from GTSAM's answers reaches its own (R2b)"},
- "G1b": {"ruling": "retired", "date": "2026-12-20", "reason": "slamkit LM stops by rounding about 1.4e-6 m from the minimum (last untaken step predicts a 9.8e-14 decrease on a cost of 28.5); the 1e-6 m bound sat below that floor", "replaced_by": "G1br"}
+ "G2": {"ruling": "finding", "date": "2026-12-20", "reason": "GTSAM's Marginals use the same approximate Jacobian: they equal slamfoundry's inverse Hessian built with it to 1.2e-11 (G2b), and differ from the exact one by 8.2e-5"},
+ "R2": {"ruling": "finding", "date": "2026-12-20", "reason": "GTSAM's robust solves inherit the approximate BetweenFactor Jacobian and stall where the exact gradient is not zero; slamfoundry's exact LM from GTSAM's answers reaches its own (R2b)"},
+ "G1b": {"ruling": "retired", "date": "2026-12-20", "reason": "slamfoundry LM stops by rounding about 1.4e-6 m from the minimum (last untaken step predicts a 9.8e-14 decrease on a cost of 28.5); the 1e-6 m bound sat below that floor", "replaced_by": "G1br"}
 }

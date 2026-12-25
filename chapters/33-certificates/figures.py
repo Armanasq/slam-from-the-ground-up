@@ -6,8 +6,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, Results, plt
-from slamkit import certify as cf
-from slamkit import lie
+from slamfoundry import certify as cf
+from slamfoundry import lie
 
 R = Results(__file__)
 GREY = "#8a8a8a"

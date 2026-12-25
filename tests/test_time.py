@@ -1,4 +1,4 @@
-"""slamkit.core.time: exact stamps, and design row 1.3 (C.6).
+"""slamfoundry.core.time: exact stamps, and design row 1.3 (C.6).
 
 Known answers: decimal digits written by hand; the float64 grid (2^-22 s at 1.4e9 s); the injected offset.
 """
@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import numpy as np
 import pytest
-from slamkit.core import time as tm
+from slamfoundry.core import time as tm
 
 EXTRA = Path(os.environ.get("SLAM_EXTRA", "/nonexistent")) / "euroc"
 
@@ -33,7 +33,7 @@ def test_the_docstring_numbers_on_euroc():
     """time.py states: EuRoC ns stamps are multiples of 256 (float-safe), and stamp * 1e-9 moves them by up to 205 ns
     (measured once on V2_01_easy imu0). Exact arithmetic with fractions is the independent answer."""
     from fractions import Fraction
-    from slamkit.io import euroc
+    from slamfoundry.io import euroc
     t = np.array([m.stamp for m in euroc.imu("V2_01_easy", EXTRA)])
     assert np.all(t % 256 == 0)
     err = max(abs(Fraction(float(x) * 1e-9) - Fraction(int(x), 10**9)) for x in t[::50])
@@ -52,8 +52,8 @@ def test_1_3_injected_offset_recovered_within_3_sigma():
     Known before this run (development data V2_01_easy, scratch scripts in the report): the pipeline is unbiased to
     0.05 us in an independent simulation, but the estimator's sigma is ~2.5x overconfident on real data (window scatter
     chi2/dof 6.4), so this check may fail for that reason; its result stands either way."""
-    from slamkit.io import euroc
-    from slamkit import calib
+    from slamfoundry.io import euroc
+    from slamfoundry import calib
     tf = euroc.transforms("V1_03_difficult", EXTRA)
     gt = euroc.groundtruth("V1_03_difficult", EXTRA)
     imu = euroc.imu("V1_03_difficult", EXTRA)

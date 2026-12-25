@@ -1,9 +1,9 @@
-"""Chapter 16 lab: the keyframe SLAM system (slamkit.system) on KITTI 00 and EuRoC V2_01, its ablations, a tracking
+"""Chapter 16 lab: the keyframe SLAM system (slamfoundry.system) on KITTI 00 and EuRoC V2_01, its ablations, a tracking
 loss on a fast turn, and milestone M2 against ORB-SLAM3 with loop closure on.
 
 Pre-registration, written 2026-12-18 before the first run of this script.
 Seen before this was written (development probes in a scratch folder):
-  - unit tests of slamkit.system (tests/test_system.py), all on hand examples and synthetic graphs;
+  - unit tests of slamfoundry.system (tests/test_system.py), all on hand examples and synthetic graphs;
   - the tracker (loops, culling and relocalisation off) on KITTI 00 frames 3500 to 3584 with frames dropped after 3544,
     to find a gap that loses tracking: 10 dropped frames are not a loss (32 inliers by the whole-map fallback), 15 and
     20 are. The failure below therefore drops frames 3545 to 3559 (15 frames, 1.5 s, in the turn at frame 3542). No
@@ -95,11 +95,11 @@ import scipy.sparse as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import ba, datasets, graph, lie, opt, place, pose, repro, system, vo
-from slamkit import camera as cam
-from slamkit import eval as ev
-from slamkit import features as ft
-from slamkit.pose import inv_T, make_T, rotation_angle
+from slamfoundry import ba, datasets, graph, lie, opt, place, pose, repro, system, vo
+from slamfoundry import camera as cam
+from slamfoundry import eval as ev
+from slamfoundry import features as ft
+from slamfoundry.pose import inv_T, make_T, rotation_angle
 
 t_start = time.time()
 R = Results(__file__)

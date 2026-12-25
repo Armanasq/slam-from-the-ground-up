@@ -1,9 +1,9 @@
-"""slamkit.ba against independent answers: central differences, the dense full solve, slamkit.opt.solve, the
+"""slamfoundry.ba against independent answers: central differences, the dense full solve, slamfoundry.opt.solve, the
 synthetic ground truth and the gauge's known null space."""
 import numpy as np
 import pytest
 
-from slamkit import ba, lie, opt
+from slamfoundry import ba, lie, opt
 
 
 def numdiff(f, x0, steps):
@@ -88,7 +88,7 @@ def test_gauge_is_the_null_space():
 def test_core_reaches_the_minimum_of_the_schur_and_full_solvers():
     """to_core against ba.solve and opt.solve on the full sparse system: pinhole, and stereo with a fifth of the u_R
     missing, 5 % outliers and a Huber kernel."""
-    from slamkit import solve
+    from slamfoundry import solve
     for stereo, kernel in ((False, opt.L2), (True, opt.huber(2.8))):
         sc = ba.synthetic_scene(n_cams=6, n_pts=80, stereo=stereo, outliers=0.05 if stereo else 0.0, seed=2401)
         p, s = sc["prob"], sc["init"]

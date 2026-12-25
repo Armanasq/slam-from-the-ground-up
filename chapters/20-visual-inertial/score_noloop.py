@@ -1,7 +1,7 @@
 """Chapter 20, M3r reference: score the ORB-SLAM3 stereo-inertial no-loop runs (run_orbslam3.py --mode si_noloop) the
-way validate.py does (slamkit.repro.score, SE(3) alignment, pairing within 10 ms) and save one row per run, with its
+way validate.py does (slamfoundry.repro.score, SE(3) alignment, pairing within 10 ms) and save one row per run, with its
 exit code, the load before and after it, whether it counts (started below the core count) and loops or merges in its
-log, to $SLAM_EXTRA/orbslam3_runs/ch20_noloop/[smoke/]ates.json, so the reference can be reused after the slamkit IMU
+log, to $SLAM_EXTRA/orbslam3_runs/ch20_noloop/[smoke/]ates.json, so the reference can be reused after the slamfoundry IMU
 fix without rerunning ORB-SLAM3. The smoke runs cover V2_01's first 600 frames; their ATE is against that stretch.
   python chapters/20-visual-inertial/score_noloop.py [--smoke]
 """
@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from slamkit import datasets, repro
+from slamfoundry import datasets, repro
 
 smoke = "--smoke" in sys.argv
 root = Path(os.environ["SLAM_EXTRA"]) / "orbslam3_runs" / "ch20_noloop" / ("smoke" if smoke else "")

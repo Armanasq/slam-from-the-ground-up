@@ -50,8 +50,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, GRID, SMOKE, Results, plt
 import h1r
-from slamkit import datasets, maps, pose
-from slamkit import eval as ev
+from slamfoundry import datasets, maps, pose
+from slamfoundry import eval as ev
 
 R = Results(__file__)
 HERE = Path(__file__).resolve().parent

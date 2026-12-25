@@ -2,14 +2,14 @@
 
 ## G3 GTSAM agrees after the tangent swap (smoke, 2026-12-17)
 
-What failed: Rot3 Logmap, Pose3 Logmap and Pose3 LogmapDerivative differed from slamkit by up to 2e-4 against a
+What failed: Rot3 Logmap, Pose3 Logmap and Pose3 LogmapDerivative differed from slamfoundry by up to 2e-4 against a
 1e-9 bound. Expmap, ExpmapDerivative and AdjointMap agreed to 3e-12 or better.
 
 Test that found the cause: rotations built by scipy from a known rotation vector at pi - d. For d = 0.03, GTSAM's
-Rot3.Logmap misses the known vector by 5.2e-4 rad; slamkit.lie.log_so3 and scipy both recover it to 1e-15. Split by
-angle, over 300 random poses each: below pi - 0.04 every GTSAM log agrees with slamkit to 9e-12; within 0.04 of pi
+Rot3.Logmap misses the known vector by 5.2e-4 rad; slamfoundry.lie.log_so3 and scipy both recover it to 1e-15. Split by
+angle, over 300 random poses each: below pi - 0.04 every GTSAM log agrees with slamfoundry to 9e-12; within 0.04 of pi
 the differences reach 1.7e-3. The disagreement is GTSAM 4.2's near-pi branch of the rotation log (it switches when
-trace + 1 < 1e-3, that is within about 0.032 rad of pi), and slamkit is the one that matches the known answer.
+trace + 1 < 1e-3, that is within about 0.032 rad of pi), and slamfoundry is the one that matches the known answer.
 The check compared against GTSAM over [1e-3, pi - 1e-3] and is not changed. Post hoc check P4 records the split.
 
 Status: open
@@ -124,4 +124,4 @@ Status: open
 
 - The jump was stated only in the module docstring, and "Where the numbers go wrong" treated rounding as the main trouble. New section
   @sec-log-jump: why every single-valued log jumps, what it does to a residual and its gradient, and a ten-step turn whose closure pulls the
-  wrong way. The hand values (70.55 and 37.82 deg) and the printed output come from the block on the page, run with `slamkit.lie`.
+  wrong way. The hand values (70.55 and 37.82 deg) and the printed output come from the block on the page, run with `slamfoundry.lie`.

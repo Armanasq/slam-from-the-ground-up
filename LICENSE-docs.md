@@ -4,7 +4,7 @@ This repository holds material under several licences.
 
 | Material | Where | Licence |
 |---|---|---|
-| Code | `slamkit/`, `tests/`, `tools/`, the scripts in `chapters/`, the code shown in the text, and the site's scripts and styles | MIT, see [LICENSE](LICENSE) |
+| Code | `slamfoundry/`, `tests/`, `tools/`, the scripts in `chapters/`, the code shown in the text, and the site's scripts and styles | MIT, see [LICENSE](LICENSE) |
 | Course text, and figures that use no dataset below | the `.qmd` and `.md` files, `chapters/*/figures/` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Figures, videos and data files made from KITTI | `figures/`, `media/` and `data/` of the chapters that use KITTI | [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/) |
 | Figures and data files that show SemanticKITTI labels | chapter 30 | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) for the labels, and KITTI's licence for the images and scans |

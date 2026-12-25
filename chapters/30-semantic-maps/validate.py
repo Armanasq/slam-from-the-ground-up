@@ -4,7 +4,7 @@ Pipeline: camera-2 images labelled by torchvision's DeepLabV3-ResNet101 (COCO_WI
 20 Pascal VOC classes plus background), Velodyne points projected into them with P2 T_cam0_velo (chapter 01),
 points placed in a 0.2 m voxel map with the ground-truth poses, labels fused per voxel by counts and by summed
 log-probabilities, every point scored before and after fusion against SemanticKITTI (Behley et al. 2019), whose
-labels for sequence 00 are fetched by slamkit.semantic.fetch_semantickitti into $SLAM_EXTRA.
+labels for sequence 00 are fetched by slamfoundry.semantic.fetch_semantickitti into $SLAM_EXTRA.
 
 Stretch, chosen on the SemanticKITTI labels alone before the network was run (2026-12-17): of the 1000-frame
 windows starting at multiples of 200, frames 600-1599 hold the most two-wheeler instances. Instances with at least
@@ -26,7 +26,7 @@ Criteria, written before the first run (2026-12-17):
   D3 the projection puts SemanticKITTI's labels where the network sees them: single-view car accuracy >= 0.5, and
      at most 5 % of SemanticKITTI background points get a non-background label
   F1 the count fusion is the Bayesian posterior under a symmetric confusion model: for every voxel, the argmax of
-     slamkit.semantic.symmetric_posterior (a = the measured single-view overall accuracy) equals the majority label
+     slamfoundry.semantic.symmetric_posterior (a = the measured single-view overall accuracy) equals the majority label
   F2 no per-voxel labelling beats the voxel oracle (each voxel takes the majority of its true labels): overall
      accuracy after count and after log-probability fusion (all views) <= the oracle's
   F3 fusion helps overall: log-probability fusion over all views raises overall per-point accuracy over the single
@@ -36,7 +36,7 @@ Criteria, written before the first run (2026-12-17):
   F5 errors are correlated across views: the overall gain of count fusion (all views minus single view) is smaller
      than the gain of the same fusion applied to labels drawn independently from the measured single-view
      confusion matrix, conditioned on each point's true class
-  G1 slamkit.semantic.components on the fused car voxels gives the same partition as scipy.ndimage.label with full
+  G1 slamfoundry.semantic.components on the fused car voxels gives the same partition as scipy.ndimage.label with full
      26-connectivity on a dense grid of the same voxels
 Smoke run (frames 600-639): the same code and checks, except that F3, F4 and F5 are statements about the full
 stretch's sample, so in the smoke they only have to produce finite numbers (their values are printed).
@@ -53,8 +53,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
-from slamkit import datasets, maps, pose
-from slamkit import semantic as se
+from slamfoundry import datasets, maps, pose
+from slamfoundry import semantic as se
 
 R = Results(__file__)
 FIRST, N = 600, (40 if SMOKE else 1000)

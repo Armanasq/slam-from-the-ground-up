@@ -16,7 +16,7 @@ window lower: the mean difference is {{< var ch20.w1r_d_mm >}} mm with a 95 % in
 off over {{< var ch20.v201_m3r_n >}} runs per flight on a quiet machine, passes: the window's ATE is
 {{< var ch20.v201_m3r_ratio >}} and {{< var ch20.v202_m3r_ratio >}} times ORB-SLAM3's median, with 95 % intervals
 up to {{< var ch20.v201_m3r_hi >}} and {{< var ch20.v202_m3r_hi >}} against the bound of 4. Every estimator number
-here was measured after the fix of 20 December 2026 to how `slamkit` integrates each IMU sample (it lagged half a
+here was measured after the fix of 20 December 2026 to how `slamfoundry` integrates each IMU sample (it lagged half a
 sample, 2.5 ms) and to the window's marginalisation (it counted continuing tracks twice); see `ledger.md`.
 :::
 
@@ -64,7 +64,7 @@ Two families do the estimation. A sliding-window smoother keeps a fixed number o
 course) and their landmarks as unknowns, solves the whole nonlinear problem again at every keyframe, and summarises what leaves the window as a
 Gaussian prior [@qin2018vinsmono, pdf p. 8]. The multi-state constraint Kalman filter (MSCKF) keeps the current IMU state and
 a window of past camera poses in its state, and uses a feature track when it ends or when old poses are pruned; it
-triangulates the point only to linearise and never adds it to the state [@mourikis2007msckf, pdf pp. 2 and 4 to 5]. This chapter builds both in `slamkit/estimation/vio.py` on the same front end, the same IMU
+triangulates the point only to linearise and never adds it to the state [@mourikis2007msckf, pdf pp. 2 and 4 to 5]. This chapter builds both in `slamfoundry/estimation/vio.py` on the same front end, the same IMU
 model and the same keyframes, so their differences come from the estimators.
 
 The two systems this chapter would naturally compare with, OpenVINS (an MSCKF) and VINS-Mono (a window), are not
@@ -160,7 +160,7 @@ The library reproduces the hand result:
 
 ```python
 import numpy as np
-from slamkit import vio, preint as pre
+from slamfoundry import vio, preint as pre
 pim = pre.preintegrate(np.zeros((100, 3)), np.tile([2.0, 0.0, 9.81], (100, 1)), 0.005, np.zeros(3), np.zeros(3))
 out = vio.align(np.tile(np.eye(3), (3, 1, 1)), np.array([[0, 0, 0], [0.125, 0, 0], [0.5, 0, 0.0]]), [pim, pim],
                 np.zeros(3), g=vio.GW)
@@ -174,7 +174,7 @@ s = 2.000000, v_x = [-0.0, 1.0, 2.0] m/s
 Check H1 runs the same call in the lab: {{< var ch20.h1_out >}}. The core of `align`, one interval's two block rows
 of @eq-align with $g$ and $s$ unknown:
 
-```{.python filename="slamkit/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/vio.py"}
             yp = m.dp + RiT @ (R_B[j] - R_B[i]) @ t_BC
             yv = m.dv.copy()
             Ap[:, 3 * i:3 * i + 3] = -RiT * T
@@ -296,7 +296,7 @@ once inside $H_0'$ and once as factors. That shortcut had been kept because dele
 keyframes with too few points (ledger entry D3); with the corrected IMU integration that loss did not recur. Dropping
 instead of marginalising removed the prior's pose block and made the system singular (D3).
 
-```{.python filename="slamkit/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/vio.py"}
         Hmm, Hmr, Hrr = Hcc[:15, :15], Hcc[:15, 15:], Hcc[15:, 15:]
         Hmm_i = np.linalg.inv(Hmm + 1e-12 * np.eye(15))
         Hp = Hrr - Hmr.T @ Hmm_i @ Hmr
@@ -347,7 +347,7 @@ noise it practically never is, and in that test the window was honest.
 The repair is the rule of @eq-lm: the damping belongs on the diagonal of the whole matrix, so on the landmarks' blocks before
 they are eliminated. @sec-bundle-adjustment does that in `bundle_adjust`, and `Window` does now:
 
-```{.python filename="slamkit/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/vio.py"}
             for _try in range(8):
                 S, b, cost, el = w._reduced(lam)
                 A = S + lam * np.diag(np.diag(S)) + 1e-9 * np.eye(len(S))
@@ -450,7 +450,7 @@ course gates them with a $\chi^2$ test at 95 %, where the paper only names a Mah
 wrong positions of the point, about 10 cm off in depth and 3 cm across. Orange dots: the point at its true
 position. Left: as measured. Right: after @eq-nullspace.](figures/projected-residual.png){#fig-vio-nullspace}
 
-```{.python filename="slamkit/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/vio.py"}
 def nullspace_project(Hx, Hf, r):
     """Project a feature's stacked residual onto the left null space of Hf (eq-nullspace): Q2^T r and Q2^T Hx, with
     Q2 the last rows - 3 columns of the full QR factor of Hf [@mourikis2007msckf, pdf p. 4, eq. 23]."""
@@ -526,7 +526,7 @@ and each clone's measurement Jacobian uses the clone's estimate from the moment 
 estimates these products telescope to the true-state ones and the null space is back, to
 {{< var ch20.o_fej_angle >}} rad.
 
-```{.python filename="slamkit/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/vio.py"}
         if self.fej:                                                   # eq-fej
             F[6:9, 0:3] = -hat(v1 - self.v_fe - GW * dt)
             F[3:6, 0:3] = -hat(p1 - self.p_fe - self.v_fe * dt - 0.5 * GW * dt**2)
@@ -559,14 +559,14 @@ The front end is the rectified stereo pair of @sec-visual-odometry with KLT trac
 forward-backward check at 1 px, a fundamental-matrix RANSAC between keyframes, and stereo matching by LK along the
 row offset measured there (check E1: {{< var ch20.e1_row_offset >}} px). A keyframe is every second image,
 10 Hz, and carries about {{< var ch20.fe_v201_tracks >}} tracks on V2_01, {{< var ch20.fe_v201_stereo_pct >}} % of
-them with a right-image match. The IMU between keyframes is preintegrated with `slamkit.preint` (check E2 accounts
+them with a right-image match. The IMU between keyframes is preintegrated with `slamfoundry.preint` (check E2 accounts
 for every sample). The estimators start from @sec-vio-init with $s = 1$.
 
 Before the run, the bound. Geneva et al. report a mean ATE over ten runs of 53 and 48 mm on V2_01 and V2_02 for
 OpenVINS stereo VIO, 83 and 164 mm for S-MSCKF, and 71 and 74 mm for VINS-Fusion's stereo VIO, all without loop
 closure [@geneva2020openvins, pdf p. 6, Table II]. From those numbers and chapter 35's ORB-SLAM3 runs, the factor
 was set at 4 before this chapter's first run: M3 asks the window to be within 4 times the median ATE of five ORB-SLAM3
-stereo-inertial runs, both scored by `slamkit.repro.score` with an SE(3) alignment and every keyframe paired with
+stereo-inertial runs, both scored by `slamfoundry.repro.score` with an SE(3) alignment and every keyframe paired with
 ground truth within 10 ms. Whether that comparison can be decided depends on the reference: the EuRoC ground truth is
 Vicon at the marker, {{< var ch20.lever_m >}} m from the IMU, and @sec-continuous-time found the extrinsic between
 them to {{< var ch22.extr_deg >}}°, which puts the reference floor at {{< var ch20.v201_floor_mm >}} mm, against a
@@ -673,7 +673,7 @@ Agreement means $s$ = {{< var ch20.ex_s_lin >}} and $\lvert g\rvert$ = {{< var c
 $2\times10^{-4}$, {{< var ch20.ex_rows >}} rows after projection, and the norms of $Q_2^\top r$ and
 $(Q_2^\top H_x)^\top Q_2^\top r$, {{< var ch20.ex_ro_norm >}} and {{< var ch20.ex_hro_norm >}}, which do not depend
 on which basis of the null space you chose. The scale is not 1, and that is the point: this is the stationary start
-of @sec-vio-init-fail. `--reference` runs slamkit's functions through the same harness and must print "all agree".
+of @sec-vio-init-fail. `--reference` runs slamfoundry's functions through the same harness and must print "all agree".
 
 ## Write it yourself {#sec-vio-write}
 

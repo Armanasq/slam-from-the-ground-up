@@ -1,11 +1,11 @@
-"""slamkit.solve, design rows 2.2 (development graphs) and 2.3. Known answers: nullities derived by hand from the
-symmetries of each problem, a dense solve of the same normal equations, opt.solve and ba.solve (slamkit 1, another
+"""slamfoundry.solve, design rows 2.2 (development graphs) and 2.3. Known answers: nullities derived by hand from the
+symmetries of each problem, a dense solve of the same normal equations, opt.solve and ba.solve (slamfoundry 1, another
 path to the same minimum), the noise-free truth, and the scipy solution of a linear problem."""
 import numpy as np
 import pytest
-from slamkit import ba, factors as fa, opt, solve
-from slamkit.core import lie as cl
-from slamkit.graph import SE2, PoseGraph
+from slamfoundry import ba, factors as fa, opt, solve
+from slamfoundry.core import lie as cl
+from slamfoundry.graph import SE2, PoseGraph
 
 SEEDS = (1, 2301, 2302)            # 1 was used during development; the other two were first run for row 2.3
 
@@ -144,7 +144,7 @@ def test_a_step_solves_the_full_normal_equations():
         assert np.abs(dx[free] - x).max() < 1e-9 * np.abs(x).max() and not dx[~free].any()
 
 
-def test_pose_graph_reaches_slamkit_1s_minimum():
+def test_pose_graph_reaches_slamfoundry_1s_minimum():
     for d, seed in ((2, 2311), (3, 2312)):
         r = np.random.default_rng(seed)
         p, v = graph_(r, S2 if d == 2 else S3, 80, 25)
@@ -161,7 +161,7 @@ def test_pose_graph_reaches_slamkit_1s_minimum():
 
 def test_two_factors_with_their_own_kernels_equal_opt_with_a_mask():
     """A false closure under Cauchy, odometry under least squares: robust.on_loops does it with a mask."""
-    from slamkit import robust
+    from slamfoundry import robust
     r = np.random.default_rng(2313)
     p, v = graph_(r, S3, 40, 6, hold=True)
     f, I = p.factors[0], fa.Noise.sigmas(np.full(6, 0.02))
@@ -199,7 +199,7 @@ def test_the_report_names_a_failure_instead_of_inventing_a_step():
 
 def test_a_sign_flipped_jacobian_is_not_reported_as_convergence():
     """Every step then climbs: LM rejects until the damped step is below dx_tol. Known answers: the right Jacobian on
-    the same data converges, in slamkit 1 (opt and ba) and in the core."""
+    the same data converges, in slamfoundry 1 (opt and ba) and in the core."""
     r = np.random.default_rng(2315)
     p, v = graph_(r, S3, 40, 10, hold=True)
 
@@ -244,7 +244,7 @@ def test_noise_free_problems_converge_with_and_without_a_gauge():
 def test_a_real_graph_converges():
     """parking-garage from its file's start, cost of design row 2.2 (GTSAM's exact-Jacobian LM: 0.634192399632)."""
     import os
-    from slamkit.graph import read_g2o
+    from slamfoundry.graph import read_g2o
     path = os.path.join(os.environ.get("SLAM_EXTRA", ""), "g2o", "parking-garage.g2o")
     if not os.path.exists(path):
         pytest.skip("SLAM_EXTRA/g2o is not there")

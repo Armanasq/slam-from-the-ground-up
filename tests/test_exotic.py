@@ -1,7 +1,7 @@
 """Chapter 27 checks. Known answers: hand calculations, the geometry of a rotating sensor, and Monte Carlo."""
 import numpy as np
-from slamkit import exotic as ex
-from slamkit.pose import hat
+from slamfoundry import exotic as ex
+from slamfoundry.pose import hat
 
 rng = np.random.default_rng(27)
 

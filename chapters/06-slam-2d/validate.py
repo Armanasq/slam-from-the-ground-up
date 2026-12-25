@@ -1,5 +1,5 @@
 """Chapter 06 lab: 2D landmark SLAM in a simulator whose ground truth is exact. EKF-SLAM against batch least squares
-(slamkit.opt, chapter 05) on the same data, its inconsistency measured with NEES, FastSLAM 1.0's particle depletion,
+(slamfoundry.opt, chapter 05) on the same data, its inconsistency measured with NEES, FastSLAM 1.0's particle depletion,
 and data association (chi-square gating, nearest neighbour, JCBB) with ambiguous landmarks placed on purpose.
 
 Criteria, written before the first run (2026-12-17).
@@ -15,7 +15,7 @@ noises is well above this floor; at the smallest it may lie below it, and a pass
 Association rates use 200 trials per spacing: a rate of 0.2 has a 95 % half-width of 0.055, so a halving from 0.2 or
 more is detectable.
 
-World and data (slamkit.assoc). 30 landmark sites 1.5 to 5 m from a circular route of radius 15 m, at least 3 m apart
+World and data (slamfoundry.assoc). 30 landmark sites 1.5 to 5 m from a circular route of radius 15 m, at least 3 m apart
 (make_world, seed 0). 235 steps of 0.5 m, 188 per lap, so the robot closes the loop and drives on for a quarter lap.
 Odometry noise per step 0.02 m along, 0.01 m across, sigma_theta deg in heading; range-bearing noise 0.1 m and 1 deg;
 every landmark within 6 m is measured at every pose. The start is known to 1e-3. Heading noise levels sigma_theta =
@@ -164,7 +164,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _common import C, REF, SMOKE, Results, plt
 import matplotlib
 import matplotlib.ticker
-from slamkit import assoc, filters, opt
+from slamfoundry import assoc, filters, opt
 
 R = Results(__file__)
 HERE = Path(__file__).resolve().parent
