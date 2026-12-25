@@ -993,13 +993,13 @@ window.Quarto = {
 </section>
 <section id="scoring-as-the-paper-did" class="level2 page-columns page-full" data-number="35.6">
 <h2 data-number="35.6" class="anchored" data-anchor-id="scoring-as-the-paper-did"><span class="header-section-number">35.6</span> Scoring as the paper did</h2>
-<p><code>slamkit.repro</code> adds three small functions to the chapter 02 scorer: a reader for the file ORB-SLAM3 writes, a per-run score, and the verdict rule.</p>
+<p><code>slamfoundry.repro</code> adds three small functions to the chapter 02 scorer: a reader for the file ORB-SLAM3 writes, a per-run score, and the verdict rule.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/evaluation/repro.py</strong></pre>
+<pre><strong>slamfoundry/evaluation/repro.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/evaluation/repro.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> score(t_gt, T_gt, t_est, T_est, mode<span class="op">=</span><span class="st">"se3"</span>, max_dt<span class="op">=</span><span class="fl">0.01</span>, offset<span class="op">=</span><span class="fl">0.0</span>):</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""ATE RMSE of one run after pairing by time and aligning with `mode` (see slamkit.eval.align).</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamfoundry/evaluation/repro.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> score(t_gt, T_gt, t_est, T_est, mode<span class="op">=</span><span class="st">"se3"</span>, max_dt<span class="op">=</span><span class="fl">0.01</span>, offset<span class="op">=</span><span class="fl">0.0</span>):</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""ATE RMSE of one run after pairing by time and aligning with `mode` (see slamfoundry.eval.align).</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">    Returns a dict: ate (m), pairs, scale (the Sim(3) scale c, also when mode is not sim3), errors, indices."""</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    i, j <span class="op">=</span> ev.associate(t_gt, t_est, max_dt, offset)</span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    A, _ <span class="op">=</span> ev.align(T_gt[i], T_est[j], mode)</span>
@@ -1010,8 +1010,8 @@ window.Quarto = {
 <p>The reader has one trap. ORB-SLAM3 writes the quaternion scalar-last, <code>qx qy qz qw</code>, the order of the TUM tools; EuRoC’s own csv files put <code>w</code> first. Read in the wrong order, every rotation is wrong and ATE does not notice at all, because it uses positions only; a rotation error does, and <code>exercise.py</code> prints one. <code>tests/test_repro.py</code> checks the reader on a quaternion whose matrix is known by hand.</p>
 <p>Each item of the protocol becomes a check in <code>validate.py</code>:</p>
 <ul>
-<li>the ground truth <code>slamkit</code> reads is the authors’ own: all 60 runs are scored against <code>state_groundtruth_estimate0</code>, and every row of it matches a row of the repository’s <code>V2_GT.txt</code> exactly</li>
-<li>evo, a scorer written independently of <code>slamkit</code>, reads the same files with its own readers, pairs within 10 ms and aligns with its own Umeyama; on the 50 of 60 files without repeated timestamps the largest difference in ATE is 1e-15 m with the same number of pairs, and on the other files the two disagree by up to 6e-02 m, for a reason found below</li>
+<li>the ground truth <code>slamfoundry</code> reads is the authors’ own: all 60 runs are scored against <code>state_groundtruth_estimate0</code>, and every row of it matches a row of the repository’s <code>V2_GT.txt</code> exactly</li>
+<li>evo, a scorer written independently of <code>slamfoundry</code>, reads the same files with its own readers, pairs within 10 ms and aligns with its own Umeyama; on the 50 of 60 files without repeated timestamps the largest difference in ATE is 1e-15 m with the same number of pairs, and on the other files the two disagree by up to 6e-02 m, for a reason found below</li>
 <li>pairing within 10 ms cannot change the result: the camera runs at 20 Hz and the ground truth at 200 Hz, so every frame has a ground-truth sample within 2.5 ms</li>
 </ul>
 <section id="sec-clock-35" class="level3 page-columns page-full">
@@ -1222,9 +1222,9 @@ Figure&nbsp;35.4: How often the rule says “reproduced” when our method is re
 <p>The first version of <code>repro.compare</code> was just that, and on smooth distributions it kept its promise of 5% errors. On the real runs of V2_03 it was wrong three times as often. They come in two groups, five at 20 to 24 mm and five at 34 to 55 mm, and a median that can jump the gap scatters far more than a normal one. So the function also draws both medians from our own runs, again and again, and uses the wider bounds:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/evaluation/repro.py</strong></pre>
+<pre><strong>slamfoundry/evaluation/repro.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamkit/evaluation/repro.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>    n, y, g <span class="op">=</span> <span class="bu">len</span>(x), np.log(x), np.random.default_rng(<span class="dv">0</span>)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="slamfoundry/evaluation/repro.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>    n, y, g <span class="op">=</span> <span class="bu">len</span>(x), np.log(x), np.random.default_rng(<span class="dv">0</span>)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    t_n <span class="op">=</span> t.ppf(<span class="dv">1</span> <span class="op">-</span> level, n <span class="op">-</span> <span class="dv">1</span>)</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> median_variance(n) <span class="op">+</span> median_variance(n_paper)</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    half <span class="op">=</span> t_n <span class="op">*</span> np.std(y, ddof<span class="op">=</span><span class="dv">1</span>) <span class="op">*</span> np.sqrt(v)         <span class="co"># eq-repro-q</span></span>
@@ -1247,10 +1247,10 @@ Figure&nbsp;35.5: The answers of <code>repro.compare</code> with ten runs on eac
 </figure>
 </div>
 <p>What would it have said here? This comes after the fact and changes no verdict. V2_01 and V2_02 are reproduced (V2_01 a little worse than the paper, and well within the factor), with <span class="math inline">\(q\)</span> between 1.03 and 1.33 and between 0.68 and 1.46. For V2_03 it cannot tell, neither from the first ten runs (0.72 to 3.31) nor from the ten serial ones (0.62 to 2.41). Those two sets got opposite verdicts from the declared rule, and that is what a rule does when it has to answer a question the data leave open.</p>
-<p><code>slamkit.repro</code> scores one file and applies the declared rule to a list of runs:</p>
+<p><code>slamfoundry.repro</code> scores one file and applies the declared rule to a list of runs:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> json</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> datasets, repro</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamfoundry <span class="im">import</span> datasets, repro</span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>here <span class="op">=</span> Path(<span class="st">"chapters/35-reproducing-a-paper"</span>)</span>
 <span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>t_gt, T_gt, _ <span class="op">=</span> datasets.euroc_groundtruth(<span class="st">"V2_02_medium"</span>)</span>
@@ -1494,7 +1494,7 @@ Figure&nbsp;35.7: The median stereo-inertial V2_02 run (run 3, the file <code>ex
 <p>Both modes ran 5 times per sequence with the authors’ settings, through copies of their example programs that differ in one argument, the viewer switched off (the stereo-inertial example already has it off). Five runs make the range condition stricter than it looks: with a tight spread, the paper’s value can fall just outside it while our median agrees within a few millimetres.</p>
 <p>Monocular-inertial reproduces on V2_02 and V2_03 and fails on V2_01, where the paper’s 42 mm lies below all five of our runs (53.3, 43.9, 59.8, 51.1, 50.5 mm). One V2_02 run discarded its first map and initialised again later, which left too few frames in the file; it counts as failed, as the worst of the five, and the median still reproduces.</p>
 <p>Pure stereo is the weakest. On V2_01 it passes the rule with a ratio of 1.40. On V2_02 our median is 2.27 times the paper’s and every run lies above it. On V2_03 every run lost tracking and started new maps (up to 3), and no file kept 90 % of the frames (median coverage 85.0 %), so all five count as failed. Scored over the frames that are in the files, their ATEs are 1008, 574, 888, 341, 349 mm, a range that contains the paper’s 521 mm. The paper says the stereo system solves V2_03 “in most executions” by starting new maps <span class="citation" data-cites="campos2021orbslam3"><a href="../../references.html#ref-campos2021orbslam3" role="doc-biblioref">[38]</a>, pdf p.&nbsp;11</span>; its number is most likely an ATE over a partial trajectory too, which our rule refuses to count as a success.</p>
-<div class="no-row-height column-margin column-container"></div><p>The stereo files also broke two of our own checks. When stereo tracking fails, ORB-SLAM3 repeats the last pose with the last timestamp for each untracked frame (<code>src/Tracking.cc</code>, lines 2313 to 2317), up to 130 repeated rows in one file. Check F1 caught them. evo pairs every copy and <code>slamkit</code> pairs each ground-truth sample once, so the two scorers disagreed (check E1). The test of that cause: with the repeated rows dropped from those files, evo and <code>slamkit</code> differ by at most 7e-16 m with the same number of pairs, and the authors’ own script, which reads the file into a dictionary keyed by time, keeps one copy as <code>slamkit</code> does. The left-camera ground truth in the repository has its own surprise: its positions match ours to a fraction of a micrometre, but its quaternions are the world-to-camera rotation paired with the camera’s position in the world (check G2). ATE never looks at rotations, so the authors’ numbers are unaffected; a reader computing rotation errors from that file would not be. I decided on 20 December 2026 that G2, F1 and E1 are findings about the authors’ file, ORB-SLAM3’s output and evo’s pairing, and that the stereo V2_03 verdict is a finding about what Table II scored: none of them is an error in this chapter’s code.</p>
+<div class="no-row-height column-margin column-container"></div><p>The stereo files also broke two of our own checks. When stereo tracking fails, ORB-SLAM3 repeats the last pose with the last timestamp for each untracked frame (<code>src/Tracking.cc</code>, lines 2313 to 2317), up to 130 repeated rows in one file. Check F1 caught them. evo pairs every copy and <code>slamfoundry</code> pairs each ground-truth sample once, so the two scorers disagreed (check E1). The test of that cause: with the repeated rows dropped from those files, evo and <code>slamfoundry</code> differ by at most 7e-16 m with the same number of pairs, and the authors’ own script, which reads the file into a dictionary keyed by time, keeps one copy as <code>slamfoundry</code> does. The left-camera ground truth in the repository has its own surprise: its positions match ours to a fraction of a micrometre, but its quaternions are the world-to-camera rotation paired with the camera’s position in the world (check G2). ATE never looks at rotations, so the authors’ numbers are unaffected; a reader computing rotation errors from that file would not be. I decided on 20 December 2026 that G2, F1 and E1 are findings about the authors’ file, ORB-SLAM3’s output and evo’s pairing, and that the stereo V2_03 verdict is a finding about what Table II scored: none of them is an error in this chapter’s code.</p>
 </section>
 <section id="sec-repro-serial" class="level3">
 <h3 class="anchored" data-anchor-id="sec-repro-serial">The serial reruns</h3>
@@ -2016,7 +2016,7 @@ false alarms with 15: t 4.2 %, bootstrap 7.5 %, sign flips 4.0 %</code></pre>
 <li>The code: the commit and its date against the paper’s, because V1.0 came eight months after the paper with a changelog of fixes</li>
 <li>The build: the language standard of every library linked into the program, because g2o as C++17 and ORB-SLAM3 as C++14 allocated and freed one object under two rules and aborted every run</li>
 <li>The inputs: settings, timestamp and ground-truth files, each from the authors’ tree, because V2_03 has two timestamp files and the repository’s left-camera ground truth pairs a camera position with a world-to-camera rotation (G2)</li>
-<li>The scorer: pairing tolerance, alignment, the frame the file is written in and the treatment of repeated rows, each checked against an independent scorer, because evo and <code>slamkit</code> differed by up to 6e-02 m until the repeated rows were found (E1)</li>
+<li>The scorer: pairing tolerance, alignment, the frame the file is written in and the treatment of repeated rows, each checked against an independent scorer, because evo and <code>slamfoundry</code> differed by up to 6e-02 m until the repeated rows were found (E1)</li>
 <li>The failure rule: which runs count as failed, because the file keeps only the largest map and starts after the initialisation wait, so an ATE over the file can be an ATE over part of the sequence without any warning</li>
 <li>The verdict rule and the number of runs, from <a href="#eq-repro-median-ci" class="quarto-xref">Equation&nbsp;<span>35.1</span></a>, because five runs and ten runs make different promises</li>
 </ul>
@@ -2068,7 +2068,7 @@ false alarms with 15: t 4.2 %, bootstrap 7.5 %, sign flips 4.0 %</code></pre>
 <tbody>
 <tr class="odd">
 <td>G1</td>
-<td>ground truth read by <code>slamkit</code></td>
+<td>ground truth read by <code>slamfoundry</code></td>
 <td>the authors’ <code>V2_GT.txt</code></td>
 <td>every row, 1e-6</td>
 <td>pass</td>

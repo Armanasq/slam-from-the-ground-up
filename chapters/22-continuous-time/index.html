@@ -918,9 +918,9 @@ Figure&nbsp;22.3: Two splines with the same nine control points 0.1 s apart, the
 \tag{22.3}\]</span></span></p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/core/spline.py</strong></pre>
+<pre><strong>slamfoundry/core/spline.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamkit/core/spline.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lambdas(u, k<span class="op">=</span><span class="dv">4</span>):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="slamfoundry/core/spline.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lambdas(u, k<span class="op">=</span><span class="dv">4</span>):</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Cumulative basis lambda_j(u) and its first and second derivatives with respect to u, each (n, k). # eq-lambda"""</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> np.asarray(u, <span class="bu">float</span>)[:, <span class="va">None</span>]</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> np.arange(k)</span>
@@ -995,9 +995,9 @@ Figure&nbsp;22.4: Left: the four cubic B-spline weights over one segment; each c
 <p><span class="citation" data-cites="sommer2020efficient"><a href="../../references.html#ref-sommer2020efficient" role="doc-biblioref">[185]</a>, pdf p.&nbsp;5, eq. 46</span>. Both are derivatives with respect to <span class="math inline">\(u\)</span>; divide by <span class="math inline">\(\Delta\)</span> and <span class="math inline">\(\Delta^2\)</span> for time. The cost is linear in <span class="math inline">\(k\)</span>, where the product rule on <a href="#eq-so3-spline" class="quarto-xref">Equation&nbsp;<span>22.4</span></a> needs <span class="math inline">\((k-1)^2 + 1\)</span> matrix products <span class="citation" data-cites="sommer2020efficient"><a href="../../references.html#ref-sommer2020efficient" role="doc-biblioref">[185]</a>, pdf p.&nbsp;4</span>.</p>
 <div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/core/spline.py</strong></pre>
+<pre><strong>slamfoundry/core/spline.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamkit/core/spline.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> log_so3_batch(np.swapaxes(R[:<span class="op">-</span><span class="dv">1</span>], <span class="dv">1</span>, <span class="dv">2</span>) <span class="op">@</span> R[<span class="dv">1</span>:])        <span class="co"># d for every pair of neighbours</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="slamfoundry/core/spline.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>    D <span class="op">=</span> log_so3_batch(np.swapaxes(R[:<span class="op">-</span><span class="dv">1</span>], <span class="dv">1</span>, <span class="dv">2</span>) <span class="op">@</span> R[<span class="dv">1</span>:])        <span class="co"># d for every pair of neighbours</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    Rt <span class="op">=</span> R[i].copy()</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    w <span class="op">=</span> np.zeros((<span class="bu">len</span>(u), <span class="dv">3</span>))</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    a <span class="op">=</span> np.zeros((<span class="bu">len</span>(u), <span class="dv">3</span>))</span>
@@ -1021,17 +1021,17 @@ Figure&nbsp;22.4: Left: the four cubic B-spline weights over one segment; each c
 <div class="csl-left-margin">[132] </div><div class="csl-right-inline">S. Lovegrove, A. Patron-Perez, and G. Sibley, <span>‘Spline fusion: A continuous-time representation for visual-inertial fusion with application to rolling shutter cameras’</span>, in <em>British machine vision conference (BMVC)</em>, 2013. Available: <a href="http://www.bmva.org/bmvc/2013/Papers/paper0093/paper0093.pdf">http://www.bmva.org/bmvc/2013/Papers/paper0093/paper0093.pdf</a></div>
 </div></div><div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamkit/core/spline.py</strong></pre>
+<pre><strong>slamfoundry/core/spline.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamkit/core/spline.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> predict_imu(s, t, g<span class="op">=</span>GRAVITY):</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="slamfoundry/core/spline.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> predict_imu(s, t, g<span class="op">=</span>GRAVITY):</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Gyroscope and accelerometer readings the trajectory implies, without bias or noise, in the body frame:</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">    omega_B, and specific force R^T (a_W - g_W) with g_W = (0, 0, -g), as in slamkit.imu. # eq-imu-pred"""</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">    omega_B, and specific force R^T (a_W - g_W) with g_W = (0, 0, -g), as in slamfoundry.imu. # eq-imu-pred"""</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    R, w, _, _, _, a <span class="op">=</span> evaluate(s, t)</span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> w, np.einsum(<span class="st">"nji,nj-&gt;ni"</span>, R, a <span class="op">+</span> np.array([<span class="fl">0.0</span>, <span class="fl">0.0</span>, g]))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>A call site: fit the spline to 20 s of V2_01 Vicon poses, converted to the body frame as in <a href="../02-scoring/index.html#sec-euroc-clock" class="quarto-xref"><span>Section 2.6</span></a>, and ask it what the IMU should read at one sample, with the IMU clock shifted by the offset of <a href="#sec-ct-lab-offset" class="quarto-xref"><span>Section 22.5.1</span></a>. Each printed line is <span class="math inline">\(\boldsymbol\omega_B\)</span> (rad/s) then <span class="math inline">\(\mathbf f_B\)</span> (m/s²).</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamkit <span class="im">import</span> datasets, pose, spline</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slamfoundry <span class="im">import</span> datasets, pose, spline</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>tv, Tv, T_BS <span class="op">=</span> datasets.euroc_vicon()            <span class="co"># V2_01</span></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>ti, gyro, acc <span class="op">=</span> datasets.euroc_imu()</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>T_RB <span class="op">=</span> Tv <span class="op">@</span> pose.inv_T(T_BS)                     <span class="co"># marker to body</span></span>
@@ -1047,7 +1047,7 @@ Figure&nbsp;22.4: Left: the four cubic B-spline weights over one segment; each c
 spline [ 0.045  0.192 -0.011] [ 9.18 -0.3  -3.63]
 IMU    [0.086 0.172 0.055] [ 8.36  1.38 -2.99]</code></pre>
 <p>Twenty seconds at 0.1 s is 200 segments, and a cubic needs three more control points than segments. The gyro differs from the prediction by 0.02 to 0.07 rad/s, of which the <span class="math inline">\(z\)</span> component is mostly the bias the lab finds (-2.3, 25.0, 81.6 mrad/s); the rest is vibration and the frame rotation of <a href="#sec-ct-extrinsic" class="quarto-xref"><span>Section 22.5.2</span></a>. The accelerometer differs by up to 1.7 m/s² on one axis of one sample. That is the size of its residual over the whole flight, 1.65 m/s² over the three axes and mostly vibration, which is why the lab compares the accelerometer only below 5 Hz.</p>
-<p>The fit itself is least squares on the Vicon poses: linear for the position control points, Gauss-Newton on right perturbations for the rotations. Control points <span class="math inline">\(c, c+k, c+2k, \ldots\)</span> never share a sample, so one pair of evaluations gives <span class="math inline">\(k\)</span> Jacobian columns at once and the banded normal equations are solved directly (<code>slamkit.spline.fit_so3</code>). On V2_01 it converges in about three iterations.</p>
+<p>The fit itself is least squares on the Vicon poses: linear for the position control points, Gauss-Newton on right perturbations for the rotations. Control points <span class="math inline">\(c, c+k, c+2k, \ldots\)</span> never share a sample, so one pair of evaluations gives <span class="math inline">\(k\)</span> Jacobian columns at once and the banded normal equations are solved directly (<code>slamfoundry.spline.fit_so3</code>). On V2_01 it converges in about three iterations.</p>
 </section>
 <section id="how-the-residual-should-depend-on-the-knot-spacing" class="level2 page-columns page-full" data-number="22.4">
 <h2 data-number="22.4" class="anchored" data-anchor-id="how-the-residual-should-depend-on-the-knot-spacing"><span class="header-section-number">22.4</span> How the residual should depend on the knot spacing</h2>
@@ -1378,7 +1378,7 @@ Figure&nbsp;22.9: The trajectory between five measured positions, each good to 2
 </table>
 <section id="your-turn-exercise.py" class="level3">
 <h3 class="anchored" data-anchor-id="your-turn-exercise.py">Your turn: <code>exercise.py</code></h3>
-<p>The exercise fits the rotation spline to 20 s of the Vicon record with <code>slamkit</code>, then evaluates the angular velocity with your code at the IMU times, fits the rotation and bias, and prints your residual beside the book’s. Write two functions:</p>
+<p>The exercise fits the rotation spline to 20 s of the Vicon record with <code>slamfoundry</code>, then evaluates the angular velocity with your code at the IMU times, fits the rotation and bias, and prints your residual beside the book’s. Write two functions:</p>
 <ul>
 <li><code>cumulative_basis(u)</code>: <span class="math inline">\(\lambda_0 \ldots \lambda_3\)</span> from <a href="#eq-lambda" class="quarto-xref">Equation&nbsp;<span>22.3</span></a></li>
 <li><code>angular_velocity(R, t0, dt, t)</code>: <a href="#eq-omega-rec" class="quarto-xref">Equation&nbsp;<span>22.5</span></a>, divided by <span class="math inline">\(\Delta\)</span></li>

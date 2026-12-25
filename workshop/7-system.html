@@ -1018,7 +1018,7 @@ Table&nbsp;1: One run each. The three runs of this system shared the machine, so
 <td>277</td>
 </tr>
 <tr class="even">
-<td><code>slamkit</code>, <a href="../chapters/16-keyframe-slam/index.html">chapter 16</a></td>
+<td><code>slamfoundry</code>, <a href="../chapters/16-keyframe-slam/index.html">chapter 16</a></td>
 <td>1.94</td>
 <td>0</td>
 <td>21</td>
@@ -1178,7 +1178,7 @@ matches from prediction 8, from the true pose 614</code></pre>
 <section id="would-your-tests-notice" class="level2">
 <h2 class="anchored" data-anchor-id="would-your-tests-notice">Would your tests notice?</h2>
 <p>A green test suite says that the tests pass. It does not say what they would catch. You can measure that: put one wrong line into the code, run the tests, and see whether any of them fails. Take the line back out and try the next one.</p>
-<p>We did this to <code>slamkit</code> on 24 December 2026, with 75 mistakes of the kind people make in this field. Three had no effect that a user could see. Of the other 72, more than 1100 tests caught 31 and missed 41. The faults were chosen by hand, so the share says something about the tests and nothing about how many bugs the library has.</p>
+<p>We did this to <code>slamfoundry</code> on 24 December 2026, with 75 mistakes of the kind people make in this field. Three had no effect that a user could see. Of the other 72, more than 1100 tests caught 31 and missed 41. The faults were chosen by hand, so the share says something about the tests and nothing about how many bugs the library has.</p>
 <p>These six passed every test:</p>
 <div id="tbl-ws-missed" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -1277,7 +1277,7 @@ Table&nbsp;3: Six of the 41 wrong lines that the test suite let through.
 </section>
 <section id="make-sure-that-the-test-runs-what-you-think-it-runs" class="level3">
 <h3 class="anchored" data-anchor-id="make-sure-that-the-test-runs-what-you-think-it-runs">Make sure that the test runs what you think it runs</h3>
-<p>Two of our tests were meant to check the NumPy code and the compiled code. They set the switch after <code>slamkit</code> had read it, so both ran the compiled code. In 18 files the tests shared one random generator, so what a test checked depended on the tests before it.</p>
+<p>Two of our tests were meant to check the NumPy code and the compiled code. They set the switch after <code>slamfoundry</code> had read it, so both ran the compiled code. In 18 files the tests shared one random generator, so what a test checked depended on the tests before it.</p>
 </section>
 <section id="what-else-the-search-found" class="level3">
 <h3 class="anchored" data-anchor-id="what-else-the-search-found">What else the search found</h3>
