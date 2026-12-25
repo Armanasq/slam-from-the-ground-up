@@ -405,7 +405,12 @@ nothing worth matching, and the odometry begins again with the first scan that h
 
 The share is blind to one failure. In a long corridor every point lies on a wall that is in the map, and the pose can still slide along
 it. That is a property of the geometry and shows in the eigenvalues of $H$. `registration.register` returns the direction it holds least as
-`weakest`. `lio.LIO`, the version with an IMU, has no such flag yet, and a covered scan does enter its map.
+`weakest`.
+
+`lio.LIO`, the version with an IMU, keeps the same `share` and `lost`. A scan that matches nothing stays out of its map too, and there the pose has
+something better to rest on than the last speed: the IMU carries it, and its covariance grows until a scan matches again. The limit is the one of
+`Odometry`. On {{< var ch26.tj_right_n >}} scans of ten new stretches it flagged {{< var ch26.tj_flagged >}}, and none of {{< var ch26.tj_foreign_n >}} foreign scans
+passed; the nearest had a share of {{< var ch26.tj_foreign_high >}}.
 
 ## Milestone M4 on KITTI 00 {#sec-lab-m4}
 
@@ -775,8 +780,19 @@ apart. In the sensor frame, with no rotation at all, the normal moves by only {{
 sensor barely tilted relative to the road, while the reference says it tilted by about a degree. The scans and the two
 odometries tell one story and the reference another. Which is right in absolute terms needs a third reference this
 data does not have. What is settled is that this reference cannot measure tilt to better than about a degree here,
-and L1 needed much less than that. The shared spikes later in the drive point the same way: two independent
+and L1 needed much less than that.
+
+The shared spikes later in the drive point the same way: two independent
 odometries do not make the same sudden error at the same frame, so the spikes are more likely in the reference.
+
+One of them can be settled. From frame {{< var ch26.tj_from >}} to {{< var ch26.tj_to >}} the ground truth and the course odometry disagree by {{< var ch26.tj_mm >}} mm and
+{{< var ch26.tj_deg >}}° in a single step. The stereo camera of chapter 10 shares no measurement with either. It is {{< var ch26.tj_cam_mm >}} mm away from the ground truth
+there and {{< var ch26.tj_camlidar_mm >}} mm from the LiDAR, so the ground truth jumped (`truth_jump.py`).
+
+An IMU made from such a reference is worse than no IMU. The jump becomes an acceleration of {{< var ch26.tj_acc >}} m/s², which no car reaches, and the filter
+trusts it to 2 cm/s². Started at frame 2120, it ends {{< var ch26.tj_filter_m >}} m from the ground truth after 60 scans, where plain odometry ends
+{{< var ch26.tj_plain_m >}} m away. With the IMU made from the path of the LiDAR odometry instead, and nothing else changed, it stays within {{< var ch26.tj_own_m >}} m of that path. The filter
+was right to believe its IMU; the IMU was wrong. Before you build a sensor from a reference, look at the reference's largest acceleration.
 
 The answerability rule was the mistake. It compared the LiDAR-only error with a threshold and never with the error of
 the reference, and a one-minute look at the road normal before writing any filter code would have shown the problem.

@@ -272,3 +272,38 @@ def test_the_share_counts_the_points_that_match():
         od.step(room(20000, 2))
         od.step(far, src=far)
         assert od.lost[1] == lost, (f, od.share)
+
+
+def _shell(seed):
+    d = np.random.default_rng(seed).normal(size=(4000, 3))
+    return 0.5 * d / np.linalg.norm(d, axis=1)[:, None]
+
+
+def _filter(v0):
+    q = np.diag([1e-6] * 3 + [1e-4] * 3 + [1e-12] * 6)
+    return lio.LIO([0, 0, -9.81], q, np.diag([1e-8] * 6 + [1e-4] * 3 + [1e-8] * 6), v0=np.array(v0, float))
+
+
+def test_lio_flies_on_its_imu_through_blocked_scans_and_says_so():
+    """The sensor moves at 5 m/s along x, 0.5 m per scan, and scans 4 to 6 are blocked. Known answer: x = 0.5 i at every scan. In the blocked
+    ones the state and its covariance are the ones that the IMU alone gives, and no blocked point enters the map."""
+    f, w, a = _filter([5, 0, 0]), np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1))
+    for i in range(10):
+        P = _shell(i) if i in (4, 5, 6) else room(20000, i) - [0.5 * i, 0, 0]
+        x, cov = f.x, f.P
+        T = f.step(P, w, a, 0.01)
+        assert np.abs(T[:3, 3] - [0.5 * i, 0, 0]).max() < 0.02, i
+        if i in (4, 5, 6):
+            for _ in range(10):
+                x, cov = lio.imu_propagate(x, cov, w[0], a[0], 0.01, f.Q, f.g)
+            assert np.allclose(f.P, cov, rtol=1e-9, atol=1e-18) and np.allclose(f.x[1], x[1], atol=1e-12)
+    assert [i for i, s in enumerate(f.lost) if s] == [4, 5, 6] and len(f.share) == len(f.poses) == 10
+    assert np.linalg.norm(f.lmap.P - [2.5, 0, 0], axis=1).min() > 1.0
+
+
+def test_lio_starts_its_map_over_when_the_first_scan_was_blocked():
+    """The first scan is blocked, the rest see the room from a sensor at rest. The map begins again with scan 1, and both are marked."""
+    f, w, a = _filter([0, 0, 0]), np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1))
+    for i in range(5):
+        T = f.step(_shell(0) if i == 0 else room(20000, i), w, a, 0.01)
+    assert np.abs(T[:3, 3]).max() < 0.02 and [i for i, s in enumerate(f.lost) if s] == [0, 1]

@@ -197,3 +197,15 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
 - Repair: a scan that matches nothing and has more points than the whole map begins the map again, and the scan before it is marked as lost too. Tests: first
   scan covered, first scan empty
 - The same review broke the limit and the share on purpose and no test noticed. One does now
+
+## 2026-12-25 The filter with an IMU let covered scans into its map, and a jump of the ground truth looked like a fault of the filter
+
+- `lio.LIO` now reports `share` and `lost`, and a scan that matches nothing stays out of its map. Tests: covered scans in flight and at the start. On three
+  stretches of 60 scans the paths are bit for bit those of the code before
+- The limit: planned as the middle of the gap on frames 0 to 600, about 0.445. It failed on frames 3120 to 3180, where a foreign scan had 0.45. The 0.49 of
+  `Odometry` was then tested as it stands on ten stretches not looked at before: 1 of 590 right scans flagged (bar 3 %), 0 of 150 foreign ones silent (bar 0)
+- One of the first 20 stretches ended 32 m off, plain odometry 1.0 m. Tested before anything was tuned: the same filter with an IMU made from the LiDAR path stays
+  within 0.01 m of it. The ground truth moves 276 mm and 0.94 degrees away from the LiDAR between frames 2129 and 2130, and the stereo camera sides with
+  the LiDAR (`truth_jump.py`). It also explains the 3.6 m against 1.9 m of the stretch from frame 0, where `gt_start.py` had found the ground truth wrong
+- The mistake was mine: a reference was turned into a sensor without looking at its accelerations. The published run over the whole drive has the same jump in its
+  IMU and gets past it; its numbers are unchanged

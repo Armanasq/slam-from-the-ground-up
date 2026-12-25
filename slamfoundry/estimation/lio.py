@@ -424,34 +424,51 @@ def p2pl_rows(Pw, Ps, R, lmap, max_dist, k=5):
 class LIO:
     """LiDAR-inertial odometry after FAST-LIO2: IMU propagation between scans (eq-lio-prop) and the iterated update
     eq-iekf against the same local map as Odometry. The LiDAR frame is the IMU frame (extrinsic identity) and gravity
-    g (world frame) is given. sigma: standard deviation of one point-to-plane residual (m)."""
+    g (world frame) is given. sigma: standard deviation of one point-to-plane residual (m).
+    share and lost are Odometry's: the matched fraction of every scan, and whether it fell below min_share. With fewer than
+    six matched points the scan stays out of the map (chapter 26, sec-lidar-lost). The pose then rests on the IMU, and P grows as it should; the state is
+    good for as long as the IMU is."""
 
     def __init__(self, g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0,
-                 first_max_dist=2.0, lmap=None):
+                 first_max_dist=2.0, lmap=None, min_share=0.49):
         self.g, self.Q, self.sigma = np.asarray(g, float), Q, sigma
         self.x = (np.eye(3), np.zeros(3), np.asarray(v0, float), np.zeros(3), np.zeros(3))
         self.P = P0.copy()
         self.voxel_src, self.voxel_merge, self.max_dist, self.first_max_dist = voxel_src, voxel_merge, max_dist, first_max_dist
         self.lmap = lmap if lmap is not None else LocalMap()
         self.poses, self.iters, self.states = [], [], []
+        self.min_share, self.share, self.lost = min_share, [], []
+        self.start = 0                                               # the scan the map begins with
 
     def step(self, P, gyro=None, acc=None, dt=None):
         """P: scan (N, 3); gyro, acc (n, 3): IMU samples since the previous scan, each held for dt seconds."""
         merge = P[keep_first_per_voxel(P, self.voxel_merge)]
         src = merge[keep_first_per_voxel(merge, self.voxel_src)]
+        n = len(src)                                                 # the first scan is the map
         if self.poses:
             for w, a in zip(gyro, acc):
                 self.x, self.P = imu_propagate(self.x, self.P, w, a, dt, self.Q, self.g)
-            md = self.first_max_dist if len(self.poses) == 1 else self.max_dist
+            md = self.first_max_dist if len(self.poses) == self.start + 1 else self.max_dist
 
             def residuals(x):
+                nonlocal n
                 z, H, wgt = p2pl_rows(src @ x[0].T + x[1], src, x[0], self.lmap, md)
+                n = len(z)
                 return z, H, self.sigma ** 2 / wgt
             self.x, self.P, it = iekf_update(self.x, self.P, residuals)
             self.iters.append(it)
         T = np.eye(4)
         T[:3, :3], T[:3, 3] = self.x[0], self.x[1]
-        self.lmap.add(transform(T, merge), T[:3, 3])
+        share, registered = n / max(len(src), 1), n >= 6
+        if not registered and len(merge) > len(self.lmap.P):         # as in Odometry: the scan that the map began with was blocked
+            if all(self.lost[self.start + 1:]):
+                self.lost[self.start] = True
+            self.lmap.P, self.start = np.zeros((0, 3)), len(self.poses)
+            registered = True
+        if registered:
+            self.lmap.add(transform(T, merge), T[:3, 3])
+        self.share.append(share)
+        self.lost.append(share < self.min_share)
         self.poses.append(T)
         self.states.append(self.x)
         return T

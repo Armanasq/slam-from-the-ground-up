@@ -30,7 +30,7 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - Chapter 11: no semi-direct odometry works. The direct alignment without a motion prediction loses to features at low contrast (X2r); started from the previous motion, as `direct_vo` does, it does not
 - Chapter 26: `lio.Odometry` flags a scan that matches too little of the map, but still puts it into the map unless nothing matched. The limit, 0.49, comes from one drive
 - `lio.Odometry` runs on at its last speed while nothing matches. After a long blocked stretch it is too far from its map to find it again, and every later scan is flagged
-- `lio.LIO` has no such flag, and a blocked scan enters its map
+- `lio.LIO` does not check its IMU. One impossible acceleration (55 m/s², from a jump of the ground truth) sent it 32 m off within 60 scans of KITTI 00; `share` fell from 0.6 to below 0.45, so `lost` says that something is wrong, not what
 - `exotic.doppler_ransac`: with few static returns a chance agreement is as large as the true one. At one static return in ten the velocity was wrong in 86 % of simulated scans with 50 returns, 53 % with 100, 9 % with 200 and none with 500. A mask of a dozen returns proves nothing: right and wrong answers have masks of the same size there
 - `vio.run_msckf` warns when its gate refuses more than half of the tracks. A smaller fault passes unseen: on V2_02 a start velocity wrong by 1 m/s kept about 90 % of the tracks in three of four directions, with an ATE of 0.4 to 0.7 m instead of below 0.1
 - `direct.align_affine` does not say whether it converged, and a wrong minimum of `align_se3` shows only in a large RMS
@@ -41,8 +41,6 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 
 ## Numbers
 
-- Chapter 25: `csm_ms`, `brute_s`, `two_level_s` and `runtime_s` were timed before the NumPy code became faster and are too high. The results are unchanged.
-  They are to be measured again with 8 workers and `SLAMFOUNDRY_NATIVE=0` on a machine that does nothing else
 - The OpenBLAS in NumPy 1.26 takes an i9-13980HX for a much older processor and runs matrix products at less than half speed. Published
   times with large dense products include this. `python -m slamfoundry` says whether it happens on your machine
 - Chapter 19 gives GTSAM the gyro noise without the half cell before each stamp, 2.1e-3 of the covariance at rest. `slamfoundry` equals a sum by hand there

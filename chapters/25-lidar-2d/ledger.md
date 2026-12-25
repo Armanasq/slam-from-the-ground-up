@@ -131,3 +131,9 @@ C9r open. Nothing was adjusted after the result.
 - Not rerun: the full `validate.py` (43 min on 24 workers, over the budget of this task). The `cr_` values in `results.json` were
   written by the script; `validate.py` now reads them back, and nothing else in it changed.
 - Open: a replacement, C6s, is not written.
+
+## 2026-12-25 Timings measured again
+
+- The published times came from before the NumPy code of the matcher became faster. Again with 8 workers and `SLAMFOUNDRY_NATIVE=0`: brute force 18.4 to 1.1 s
+  per scan pair, two levels 1.41 to 0.09 s, the whole run 2582 to 309 s. Every other value is the same, and the same four checks fail
+- The machine was not idle (load 13 to 20 on 32 threads), so a quiet one may be a little faster

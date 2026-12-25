@@ -420,5 +420,6 @@ if __name__ == "__main__":
         R.add_diagnostic("cap_cause")           # what the iteration cap costs, M4 on frames >= 1200 (post hoc, not a check)
         R.add_diagnostic("neighbours")          # five nearest neighbours in the previous scan and in the map (not a check)
         R.add_diagnostic("foreign_scans")       # which number tells a foreign scan from a right one (not a check)
+        R.add_diagnostic("truth_jump")          # an IMU made from a ground truth that jumps; the limit of a lost scan for LIO (not a check)
         R.add_diagnostic("gt_start")            # speed in the first frames: ground truth, stereo and LiDAR (not a check)
     R.write()
