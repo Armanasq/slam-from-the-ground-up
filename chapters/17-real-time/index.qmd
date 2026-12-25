@@ -10,7 +10,7 @@ description: "Chapter 16's system on a clock: per-stage profiling, frame and key
 
 Checks: {{< var ch17.status >}}. See the lab section (@sec-rt-lab) and `ledger.md`. D3 expects frames dropped by a
 keep-last queue to be hidden from everything downstream, so that poses read one per frame are five times worse than
-the same poses placed at their own frames. It passes in the run this page shows: placed correctly, the poses are {{< var ch17.r_s3_ate >}} m off. In the run before
+the same poses placed at their own frames. It passes in the run this page shows: placed correctly, the poses are {{< var ch17.r_s3_ate >}} m off. On 23 December
 it failed, because the drops had damaged the trajectory itself, 8.13 m. Which of the two happens depends on which frames are dropped, and repeated runs give both
 (@sec-rt-drops).
 :::
@@ -567,36 +567,38 @@ halving the bundle adjustment window, or a keyframe rule that fires less often (
 : The time of each setting, alone on frames 0 to 599, and its keyframes over all of KITTI 00. The base has 2000 features, a bundle adjustment window of 10 and a
 keyframe ratio of 0.7, and each row changes one of them. {#tbl-rt-sweep}
 
-Two changes met the whole budget (@fig-rt-budget): 1000 features, at {{< var ch17.sw_n1000_ms >}} ms on average and {{< var ch17.sw_n1000_p99 >}} ms at the 99th percentile, and
-500 features, at {{< var ch17.sw_n500_ms >}} and {{< var ch17.sw_n500_p99 >}} ms. The means of the window of 3, of the keyframe ratio 0.5 and, only just, of the base are below 50 ms too, but their
-99th percentiles are above the period. That percentile is set by keyframe frames, and only fewer features brought those under one period here.
+Only 500 features met the whole budget (@fig-rt-budget), at {{< var ch17.sw_n500_ms >}} ms on average and {{< var ch17.sw_n500_p99 >}} ms at the 99th percentile. 1000 features
+stay well below 50 ms on average, at {{< var ch17.sw_n1000_ms >}} ms, and miss the second condition with {{< var ch17.sw_n1000_p99 >}} ms. That verdict turns with the day. Four runs on a quiet machine gave 114.6, 92.8, 105.8 and
+{{< var ch17.sw_n1000_p99 >}} ms, so this setting lies on the limit, and one run cannot tell you on which side. The window of 3 and the ratio 0.5 have means below 50 ms too, and 99th percentiles far above the period.
+That percentile is set by keyframe frames, and only fewer features bring those near one period here.
 
 What does it cost? Until December 2026 this page answered from one run per setting. In three full runs, with small changes of the program between them, 1000 features gave
-an ATE of 2.70, 4.04 and {{< var ch17.sw_n1000_ate >}} m. The base was 1.77, 1.74 and {{< var ch17.sw_base_ate >}} m. So the table said "resolved" or "unresolved" for the same setting, depending on the day.
+an ATE of 2.70, 4.04 and 2.47 m. The base was 1.77, 1.74 and 1.94 m. So the table said "resolved" or "unresolved" for the same setting, depending on the day.
 The rule behind the word was at fault. It measured the spread between runs on the base system only, and assumed that a weakened system scatters no more than that.
 
 `diag_sweep.py` runs every setting from {{< var ch17.ds_n >}} start frames. A change is resolved when the medians differ by more than the ground truth can be trusted,
 {{< var ch17.floor_ate >}} m or {{< var ch17.floor_terr >}} points, and a rank-sum test finds the two groups of runs too far apart for chance (@tbl-rt-accuracy).
 
-| setting | ATE (m) | range (m) | segment error (%) | ATE change (m) | error change | resolved |
+| setting | ATE (m) | range (m) | segment error (%) | ATE change (m) | error change | verdict |
 |:---|---:|:---:|---:|---:|---:|:---:|
 | base | {{< var ch17.ds_base_ate >}} | {{< var ch17.ds_base_range >}} | {{< var ch17.ds_base_terr >}} |  | | |
-| 1000 features | {{< var ch17.ds_n1000_ate >}} | {{< var ch17.ds_n1000_range >}} | {{< var ch17.ds_n1000_terr >}} | {{< var ch17.ds_n1000_date >}} | {{< var ch17.ds_n1000_dterr >}} | yes |
-| 500 features | {{< var ch17.ds_n500_ate >}} | {{< var ch17.ds_n500_range >}} | {{< var ch17.ds_n500_terr >}} | {{< var ch17.ds_n500_date >}} | {{< var ch17.ds_n500_dterr >}} | yes |
-| window 3 | {{< var ch17.ds_win3_ate >}} | {{< var ch17.ds_win3_range >}} | {{< var ch17.ds_win3_terr >}} | {{< var ch17.ds_win3_date >}} | {{< var ch17.ds_win3_dterr >}} | no |
-| ratio 0.5 | {{< var ch17.ds_rule05_ate >}} | {{< var ch17.ds_rule05_range >}} | {{< var ch17.ds_rule05_terr >}} | {{< var ch17.ds_rule05_date >}} | {{< var ch17.ds_rule05_dterr >}} | yes |
+| 1000 features | {{< var ch17.ds_n1000_ate >}} | {{< var ch17.ds_n1000_range >}} | {{< var ch17.ds_n1000_terr >}} | {{< var ch17.ds_n1000_date >}} | {{< var ch17.ds_n1000_dterr >}} | {{< var ch17.ds_n1000_res >}} |
+| 500 features | {{< var ch17.ds_n500_ate >}} | {{< var ch17.ds_n500_range >}} | {{< var ch17.ds_n500_terr >}} | {{< var ch17.ds_n500_date >}} | {{< var ch17.ds_n500_dterr >}} | {{< var ch17.ds_n500_res >}} |
+| window 3 | {{< var ch17.ds_win3_ate >}} | {{< var ch17.ds_win3_range >}} | {{< var ch17.ds_win3_terr >}} | {{< var ch17.ds_win3_date >}} | {{< var ch17.ds_win3_dterr >}} | {{< var ch17.ds_win3_res >}} |
+| ratio 0.5 | {{< var ch17.ds_rule05_ate >}} | {{< var ch17.ds_rule05_range >}} | {{< var ch17.ds_rule05_terr >}} | {{< var ch17.ds_rule05_date >}} | {{< var ch17.ds_rule05_dterr >}} | {{< var ch17.ds_rule05_res >}} |
 
 : The accuracy of each setting over all of KITTI 00, medians and ranges of {{< var ch17.ds_n >}} runs from start frames 0 to 7. {#tbl-rt-accuracy}
 
-- 1000 features cost {{< var ch17.ds_n1000_date >}} m and {{< var ch17.ds_n1000_dterr >}} points. The segment error resolves it. The ATE difference alone is below what this ground truth can show
-- 500 features cost {{< var ch17.ds_n500_date >}} m, with runs from {{< var ch17.ds_n500_range >}} m. The single run in the old table, {{< var ch17.sw_n500_ate >}} m, was the best of the {{< var ch17.ds_n >}}
-- the ratio 0.5 removes about a third of the keyframes, closes {{< var ch17.sw_rule05_loops >}} loops instead of {{< var ch17.sw_base_loops >}}, and costs about as much as 1000 features, without meeting the budget
+- 500 features cost {{< var ch17.ds_n500_date >}} m and {{< var ch17.ds_n500_dterr >}} points, the only change here that this ground truth can show
+- 1000 features cost {{< var ch17.ds_n1000_date >}} m and {{< var ch17.ds_n1000_dterr >}} points. Every one of the {{< var ch17.ds_n >}} runs is worse than every run of the base, so the loss is real. It is also smaller than the errors of
+  the ground truth itself, so do not trust its size
+- the ratio 0.5 removes about a third of the keyframes and closes {{< var ch17.sw_rule05_loops >}} loops instead of {{< var ch17.sw_base_loops >}}. It costs less than 1000 features, and it does not meet the budget
 - the window of 3 costs nothing that {{< var ch17.ds_n >}} runs can see
 
-With 500 features the runs that close fewer loops tend to end worse: 14 loops in the run that ends at 19.1 m, 17 in the run that ends at 4.1 m. The number of loops is not the whole story, because a
-run with 17 loops also ended at 8.7 m.
+These numbers come from after a change of the loop correction (@sec-sys-units). Before it, on the same day, the same {{< var ch17.ds_n >}} starts gave 7.17 m with 500 features, with runs from 4.11 to 19.14 m, and
+1000 features and the ratio 0.5 were resolved too. Part of what looked like the price of fewer features was the price of a loop correction that bent the map.
 
-For this machine and this budget the choice is 1000 features, with little margin: in the run of 23 December its 99th percentile was 114.6 ms, and it missed. The other remedy is that of @sec-rt-threads. Moving local mapping off the tracking thread attacks the same tail, and the two-thread
+For this machine and this budget there is no comfortable choice among the features. 500 meet it and cost accuracy that shows; 1000 cost little and meet it on some days. A budget needs a margin, and neither has both. The better remedy is that of @sec-rt-threads. Moving local mapping off the tracking thread attacks the same tail, and the two-thread
 model's tracking latency, {{< var ch17.m_slow1_track_lat_ms >}} ms at the 99th percentile, is inside the budget's second condition without any loss of keyframes.
 
 Read the 99th-percentile column again with @eq-rt-nodrop in mind. The window of 3 and the ratio 0.5 miss 100 ms and stay below 200 ms, so at most one frame in a hundred can cost a drop on
@@ -1269,7 +1271,7 @@ on present hardware, frame by frame, with checks whose truth does not depend on 
 4. In @sec-rt-drops, a subscriber has only stamps, no frame numbers. Write the test that finds the gaps from the KITTI
    timestamps, with a tolerance that never fires on KITTI's own interval jitter
    ({{< var ch17.dt_min_ms >}} to {{< var ch17.dt_max_ms >}} ms)
-5. The window of 3 cost nothing, and 1000 features met the budget by a few milliseconds. Combine the two. Predict the 99th percentile and the median ATE, then run
+5. The window of 3 cost nothing, and 1000 features lie at the limit of the budget. Combine the two. Predict the 99th percentile and the median ATE, then run
    the combination from the eight start frames of `diag_sweep.py`
 6. Rerun the pose-graph timing with a dense matrix of 2400 poses. Predict its memory from @eq-rt-nnz and its time from
    the measured slope before you start it, and stop if the prediction exceeds your machine's memory

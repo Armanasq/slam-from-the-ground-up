@@ -46,6 +46,9 @@ class Settings(NamedTuple):
     descriptor_policy: str = "representative"  # map-point descriptor: "representative" (ORB-SLAM3, set at keyframes)
     #                               or "newest" (before a9a7953: tracking overwrites it; chapter 12's policy)
     keep_velocity: bool = False # after a loss or a relocalisation, predict on with the last tracked motion instead of standing still
+    eg_depth: float | None = None  # metres that weigh one radian there; None: the map's median depth, 1: identity (ORB-SLAM3)
+    loop_agree: float = 0.1     # two verifications of one loop agree within this share of the median depth; np.inf: not compared,
+    #                             and EuRoC MH_03 from frame 6 closes a wrong loop (chapter 16, loop_units.py)
 
 
 # ---------------------------------------------------------------- covisibility and the spanning tree
@@ -71,16 +74,18 @@ def essential_edges(W, parent, active, theta):
     return sorted(E)
 
 
-def pose_graph(X0, edges, fixed, iters=20):
-    """Pose-graph optimisation of eq-sys-graph on SE(3) with identity information (ORB-SLAM's choice), from X0, edges
-    (i, j, Z), the poses in `fixed` held. Returns the solved poses (n, 4, 4) and the LM history. The damping starts at
+def pose_graph(X0, edges, fixed, iters=20, depth=1.0):
+    """Pose-graph optimisation of eq-sys-graph on SE(3), from X0, edges (i, j, Z), the poses in `fixed` held. Every edge
+    has the same information, and a rotation error of 1 rad costs as much as a translation error of `depth` metres: it
+    moves a scene point at that depth by that much. depth=1 is identity information, ORB-SLAM's choice, with which two
+    loops that disagree by a metre bend the map. Returns the solved poses (n, 4, 4) and the LM history. The damping starts at
     1e-12 (ORB-SLAM3 sets 1e-16 here, Optimizer.cc line 1514): a long chain bends as a whole with a stiffness far below 1e-3 of the diagonal, opt.solve's usual start, and
     the damping falls only threefold per step, so 20 iterations ended before the far side of a long loop had moved."""
-    pg = graph.PoseGraph(lie.SE3, len(X0), [(i, j, Z, np.eye(6)) for i, j, Z in edges], fixed=fixed)
+    pg = graph.PoseGraph(lie.SE3, len(X0), [(i, j, Z, np.diag([1.0] * 3 + [depth] * 3)) for i, j, Z in edges], fixed=fixed)
     return opt.solve(pg, X0, max_iter=iters, tau=1e-12)
 
 
-def correct_loop(Twc, Twc_meas, edges, loops, loop_kf, neighbours, T_k_new, k, iters=20):
+def correct_loop(Twc, Twc_meas, edges, loops, loop_kf, neighbours, T_k_new, k, iters=20, depth=1.0):
     """Loop correction (eq-sys-propagate, then eq-sys-graph). Twc: keyframe poses before the correction (n, 4, 4).
     edges: (i, j) pairs measured by Twc_meas (the poses before the correction); loops: (i, j, Z) loop edges including
     the new one. The current keyframe k gets its corrected pose T_k_new; each neighbour i of k is moved with it,
@@ -90,8 +95,8 @@ def correct_loop(Twc, Twc_meas, edges, loops, loop_kf, neighbours, T_k_new, k, i
     relocalisation), moves that whole part with k: the two maps share no other measurement, so this rigid move
     satisfies every edge inside k's part (ORB-SLAM3 LoopClosing::MergeLocal moves the whole current map, lines
     1641-1695, monocular; a 25-keyframe covisibility window for stereo, lines 1217 and 1310-1330). The loop keyframe
-    is held, and one keyframe in every part of the graph not connected to it. Returns the solved poses and the LM
-    history."""
+    is held, and one keyframe in every part of the graph not connected to it. depth: see pose_graph. Returns the solved
+    poses and the LM history."""
     X0 = Twc.copy()
     D = T_k_new @ inv_T(Twc[k])
     n = len(Twc)
@@ -107,7 +112,7 @@ def correct_loop(Twc, Twc_meas, edges, loops, loop_kf, neighbours, T_k_new, k, i
     G = sp.csr_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(n, n))
     _, lab = connected_components(G, directed=False)
     fixed = [loop_kf] + [int(np.flatnonzero(lab == c)[0]) for c in np.unique(lab) if c != lab[loop_kf]]
-    return pose_graph(X0, meas + list(loops), fixed, iters)
+    return pose_graph(X0, meas + list(loops), fixed, iters, depth)
 
 
 # ---------------------------------------------------------------- culling rules
@@ -196,6 +201,13 @@ class KeyframeSLAM:
         while self.culled[k]:
             k = self.T_pc[k][0]
         return k
+
+    def _scene_depth(self):
+        """Median depth of the map's points in the keyframes that see them: how far a turn of 1 rad moves the scene."""
+        ob = self.ob
+        r = np.flatnonzero(ob.good[:ob.n])
+        T = np.array(self.kfT)[ob.kf[r]]
+        return float(np.median(np.einsum("ni,ni->n", T[:, 2, :3], self.M.X[ob.pt[r]]) + T[:, 2, 3]))
 
     def _kf_points(self, ks):
         """Alive map points observed (good observations) by keyframes ks: ids, world positions, descriptors."""
@@ -433,6 +445,15 @@ class KeyframeSLAM:
                 self.parent[j] = p
 
     # -------------------------------------------- loop closing
+    def _agrees(self, before, fix, k):
+        """Do two verifications of a loop put keyframe k in the same place? before and fix are their corrections of the map.
+        Repeated structure gives enough inliers to a wrong pose, but seldom to the same wrong pose twice. The scene, at its
+        median depth, may move by loop_agree of that depth. ORB-SLAM3 also carries the last pose over to the next keyframe
+        (LoopClosing::DetectAndReffineSim3FromLastKF)."""
+        depth, T_wc = self._scene_depth(), inv_T(self.kfT[k])
+        d = lie.SE3.log(inv_T(before @ T_wc) @ fix @ T_wc)
+        return np.linalg.norm(d[:3]) + depth * np.linalg.norm(d[3:]) <= self.cfg.loop_agree * depth
+
     def _loop(self, k, w, pts, desc, oc):
         cfg = self.cfg
         if k - self.last_loop < cfg.cooldown:
@@ -449,11 +470,12 @@ class KeyframeSLAM:
         r = self._verify(cands[np.argsort(-s[cands])[:cfg.n_cand]], pts, desc, oc) if len(cands) else None
         if r is None:                                   # ORB-SLAM3: two keyframes in a row that fail reset the candidate
             if self.pending is not None:
-                self.pending = None if self.pending[2] >= 1 else (self.pending[0], self.pending[1], 1)
+                self.pending = None if self.pending[2] >= 1 else (*self.pending[:2], 1, self.pending[3])
             return
         T_cw_new, n_inl, c, _, _ = r
-        same = self.pending is not None and abs(self.pending[0] - c) <= cfg.cooldown
-        self.pending = (c, self.pending[1] + 1 if same else 1, 0)
+        fix = inv_T(T_cw_new) @ self.kfT[k]                              # what the loop does to the map's pose of k
+        same = self.pending is not None and abs(self.pending[0] - c) <= cfg.cooldown and self._agrees(self.pending[3], fix, k)
+        self.pending = (c, self.pending[1] + 1 if same else 1, 0, fix)
         self.events.append(dict(kf=k, frame=self.kf_frame[k], cand=c, inliers=n_inl, count=self.pending[1]))
         if self.pending[1] >= cfg.n_consistent:
             self.close(k, c, T_cw_new, n_inl)
@@ -475,16 +497,17 @@ class KeyframeSLAM:
         self.loops.append((l, k, Z))
         t0 = time.time()
         edges = essential_edges(W, self.parent, act, cfg.theta)
-        X, h = correct_loop(Twc, Twc, edges, self.loops, l, nb, T_k_new, k, cfg.eg_iters)
+        depth = self._scene_depth() if cfg.eg_depth is None else cfg.eg_depth
+        X, h = correct_loop(Twc, Twc, edges, self.loops, l, nb, T_k_new, k, cfg.eg_iters, depth)
         ev = dict(k=k, l=l, frame=self.kf_frame[k], frame_l=self.kf_frame[l], inliers=n_inl, n_edges=len(edges),
                   n_nodes=int(act.sum()), sec=time.time() - t0, iters=len(h["cost"]) - 1, converged=h["converged"],
                   jump=float(np.linalg.norm(T_k_new[:3, 3] - Twc[k][:3, 3])),
                   before=Twc[:, :3, 3].copy(), after=X[:, :3, 3].copy(), active=act.copy(), sweep={}, Z=Z,
-                  inputs=dict(Twc=Twc, edges=edges, loops=list(self.loops), nb=nb, T_k_new=T_k_new))
+                  inputs=dict(Twc=Twc, edges=edges, loops=list(self.loops), nb=nb, T_k_new=T_k_new, depth=depth))
         for th in cfg.sweep:                                              # the same loop, other graphs, not applied
             t1 = time.time()
             Xs, _ = correct_loop(Twc, Twc, essential_edges(W, self.parent, act, th), self.loops, l, nb, T_k_new, k,
-                                 cfg.eg_iters)
+                                 cfg.eg_iters, depth)
             ev["sweep"][th] = (Xs[:, :3, 3].copy(), len(essential_edges(W, self.parent, act, th)), time.time() - t1)
         # apply: keyframes, then every map point with the correction of the keyframe that created it
         D = np.array([X[j] @ inv_T(Twc[j]) for j in range(n)])

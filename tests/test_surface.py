@@ -30,9 +30,11 @@ def test_surface_size_is_the_design_count():
 ADDED = {
     "lio.LIO": ", min_share=0.49",                                                                    # 2026-12-25
     "lio.Odometry": ", min_share=0.49",                                                               # 2026-12-25
-    "system.Settings": ", descriptor_policy: str = 'representative', keep_velocity: bool = False",   # 2026-12-22 (B0r), 2026-12-23 (ch 17)
-    "system.KeyframeSLAM": ", descriptor_policy='representative', keep_velocity=False",
-    "system.run": ", descriptor_policy='representative', keep_velocity=False",
+    "system.Settings": ", descriptor_policy: str = 'representative', keep_velocity: bool = False, eg_depth: float | None = None, loop_agree: float = 0.1",   # 2026-12-22 (B0r), 2026-12-23 (ch 17)
+    "system.pose_graph": ", depth=1.0",                                      # 2026-12-25, metres that weigh one radian
+    "system.correct_loop": ", depth=1.0",
+    "system.KeyframeSLAM": ", descriptor_policy='representative', keep_velocity=False, eg_depth=None, loop_agree=0.1",
+    "system.run": ", descriptor_policy='representative', keep_velocity=False, eg_depth=None, loop_agree=0.1",
     "graph.read_g2o": ", rot_info='log'",                                    # 2026-12-22, g2o's own convention
     "vio.run_loose": ", cov=False",                                          # 2026-12-25, the covariance of every pose
     "vio.klt_tracks": ", equal_exposure=True",                               # 2026-12-24, cameras with separate exposure (V2_03)

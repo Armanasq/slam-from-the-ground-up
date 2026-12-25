@@ -309,3 +309,55 @@ def test_a_long_loop_is_closed_all_the_way():
     prm.setAbsoluteErrorTol(1e-14)
     ref = gtsam.LevenbergMarquardtOptimizer(G, v, prm).optimize()
     assert max(np.linalg.norm(X[i, :3, 3] - ref.atPose3(i).translation()) for i in range(n)) < 1e-3
+
+
+def _lane(scale=1.0):
+    """Sixty keyframes along x, 1 m apart, exact odometry, and two loops back to the start that contradict each other: from
+    keyframe 59, exact, and from 55, half a metre to the side."""
+    Twc = np.array([make_T(np.eye(3), [scale * x, 0, 0]) for x in range(60)])
+    side = make_T(np.eye(3), [scale * 55, scale * 0.5, 0])
+    return Twc, [(i, i + 1) for i in range(59)], [(0, 59, Twc[59]), (0, 55, side)]
+
+
+def test_loops_that_disagree_do_not_turn_the_map():
+    # If the chain could not turn, its edges would be springs in a row, and keyframe 55 would hang between the wrong loop (one
+    # spring), the 4 edges and the loop of 59 (five in a row) and the 55 edges back to the start: 0.5 / (1 + 1/5 + 1/55) = 0.410 m.
+    # With identity information a turn costs almost nothing beside metres, and the map swings further than any loop asks for.
+    Twc, edges, loops = _lane()
+    off = {}
+    for depth in (1.0, 15.0):
+        X, h = system.correct_loop(Twc, Twc, edges, loops, 0, [], Twc[55] @ make_T(np.eye(3), [0, 0.5, 0]), 55, depth=depth)
+        assert h["converged"]
+        off[depth] = np.abs(X[:, 1, 3]).max()
+    assert abs(off[15.0] - 0.5 / (1 + 1 / 5 + 1 / 55)) < 0.01, off
+    assert off[1.0] > 0.6, off
+
+
+def test_the_map_does_not_depend_on_the_unit_of_length():
+    # The same places written in centimetres must give the same map. Identity information fails this: it adds metres to radians.
+    def solve(scale, depth):
+        Twc, edges, loops = _lane(scale)
+        return system.correct_loop(Twc, Twc, edges, loops, 0, [], loops[1][2], 55, iters=200, depth=depth)[0][:, :3, 3] / scale
+    assert np.abs(solve(1.0, 15.0) - solve(100.0, 1500.0)).max() < 1e-6
+    assert np.abs(solve(1.0, 1.0) - solve(100.0, 1.0)).max() > 1e-2
+
+
+def test_a_loop_needs_verifications_that_agree(monkeypatch):
+    """Three keyframes in a row recognise the same place. With one pose for the place the loop closes at the third; when the
+    third pose is 1.35 m off, as on EuRoC MH_03 from frame 6, it does not, and the count starts again."""
+    def attempt(shifts, **kw):
+        slam = system.KeyframeSLAM(np.eye(3), 0.1, None, system.Settings(cooldown=10, theta_score=30, **kw))
+        n, closed = 60, []
+        slam.kfT = [make_T(np.eye(3), [-0.1 * i, 0, 0]) for i in range(n)]
+        slam.culled, slam.bow, slam.kf_frame, slam.last_loop = [False] * n, np.ones((n, 4)), list(range(n)), -99
+        monkeypatch.setattr(slam, "_scene_depth", lambda: 5.0)
+        monkeypatch.setattr(slam, "close", lambda k, *a: closed.append(k))
+        w = np.r_[np.zeros(40), np.full(n - 41, 50)]                     # shared points with the recent keyframes only
+        for k, dx in zip(range(n - len(shifts), n), shifts):
+            truth = slam.kfT[k] @ make_T(np.eye(3), [0.3 + dx, 0, 0])    # the loop moves the map by 0.3 m, plus this error
+            monkeypatch.setattr(slam, "_verify", lambda *a, T=truth: (T, 60, 5, None, None))
+            slam._loop(k, np.resize(w[-k:], k) if k < n - 1 else w, None, None, None)
+        return closed
+    assert attempt([0, 0.05, 0]) == [59]
+    assert attempt([0, 0, 1.35]) == []
+    assert attempt([0, 0, 1.35], loop_agree=np.inf) == [59]              # not compared: the wrong pose closes the loop

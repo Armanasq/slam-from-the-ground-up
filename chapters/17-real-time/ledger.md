@@ -185,3 +185,10 @@ Result (2026-12-23, `data/velocity.json`; the smoke run repeated the recorded 0.
 - The rule is not met (median 2.86 m, not below 2 m; 11 improve, not 12), so the default stays. The unseen stretches meet their part.
 - The frames lost in the turn are the same with both: the reset makes a loss cost more and does not cause it. Why the first frame after a gap is lost in the turn is open.
 - D3 stays FAIL and open. The rest of the full run: idle machine, 22 min, mean 74.3 ms per frame; at speed 1 one frame is dropped (33 on the loaded run).
+
+## 2026-12-25 1000 features do not meet the budget reliably, and D3 follows the draw again
+
+- Two full runs on a quiet machine after the change of the loop correction (chapter 16): 99th percentile of 1000 features 105.8 and 116.7 ms, limit 100. Earlier runs gave 114.6 and 92.8 ms. The text had
+  called this setting the choice after the one run that passed. It now says that the setting lies on the limit
+- D3 failed in the first of them (155 frames dropped, 6.28 m placed correctly) and passed in the second (143 dropped, 1.16 m). Between the two only `loop_agree` changed, and no other result on KITTI 00 moved. One replay is one
+  draw, as found on 23 December. The criterion is unchanged

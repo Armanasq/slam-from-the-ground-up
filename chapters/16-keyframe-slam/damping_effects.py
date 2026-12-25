@@ -30,7 +30,7 @@ STARTS, END = (range(2), 120) if SMOKE else (range(5), 3700)
 
 def pose_graph(tau, w_rot=1.0, n_loops=0, cap=None):
     """system.pose_graph with another start damping, weight of the rotations and iteration cap."""
-    def f(X0, edges, fixed, iters=20):
+    def f(X0, edges, fixed, iters=20, depth=1.0):
         L = np.diag(np.sqrt([1, 1, 1, w_rot, w_rot, w_rot]))
         return opt.solve(graph.PoseGraph(lie.SE3, len(X0), [(i, j, Z, L) for i, j, Z in edges], fixed=fixed), X0, max_iter=cap or iters, tau=tau)
     return f

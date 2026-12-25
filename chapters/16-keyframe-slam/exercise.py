@@ -42,7 +42,7 @@ def propagate(Twc, neighbours, k, T_k_new):
     raise NotImplementedError("eq-sys-propagate: D = T_k_new Twc[k]^-1, applied on the left")
 
 
-def solve(Twc, edges, loops, l, X0, iters=20):
+def solve(Twc, edges, loops, l, X0, iters=20, depth=1.0):
     """slamfoundry's essential-graph solve from your start X0 (the same as system.correct_loop after its first lines)."""
     meas = [(i, j, np.linalg.inv(Twc[i]) @ Twc[j]) for i, j in edges]
     import scipy.sparse as sp
@@ -51,7 +51,7 @@ def solve(Twc, edges, loops, l, X0, iters=20):
     pr = np.array([(i, j) for i, j in edges] + [(i, j) for i, j, _ in loops])
     _, lab = connected_components(sp.csr_matrix((np.ones(len(pr)), (pr[:, 0], pr[:, 1])), shape=(n, n)), directed=False)
     fixed = [l] + [int(np.flatnonzero(lab == c)[0]) for c in np.unique(lab) if c != lab[l]]
-    return system.pose_graph(X0, meas + list(loops), fixed, iters)[0]
+    return system.pose_graph(X0, meas + list(loops), fixed, iters, depth)[0]
 
 
 # culling: the four cases of the text
@@ -82,7 +82,8 @@ if not ok_prop:
 d = json.loads((Path(__file__).resolve().parent / "data" / "ex_loop.json").read_text())
 Twc = np.array(d["Twc"])
 loops = [(i, j, np.array(Z)) for i, j, Z in d["loops"]]
-X = solve(Twc, [tuple(e) for e in d["edges"]], loops, d["l"], propagate(Twc, d["nb"], d["k"], np.array(d["T_k_new"])))
+X = solve(Twc, [tuple(e) for e in d["edges"]], loops, d["l"], propagate(Twc, d["nb"], d["k"], np.array(d["T_k_new"])),
+          depth=d["depth"])
 act = np.array(d["active"], bool)
 G = datasets.kitti_poses("00")[np.array(d["kf_frames"])][act]
 Xa = X[act]

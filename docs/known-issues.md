@@ -25,6 +25,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - Chapters 10, 12 and 29: a tracked point keeps its latest descriptor. For odometry this is no loss that one run per dataset shows: chapter 16's
   system without loops has an ATE of 8.74 m with it and 7.04 m with a representative descriptor on KITTI 00, and 0.049 and 0.064 m on EuRoC V2_01.
   It costs matches when the camera comes back to a place, which these odometries never use; `slamfoundry.system` keeps the representative one
+- `slamfoundry.system` asks since 25 December 2026 that the verifications of a loop agree (`Settings.loop_agree`, chapter 16). This refuses the wrong loop that bent EuRoC MH_03 by 24 cm, but the share of 0.1 was
+  chosen on that flight, and a refusal delays a loop: the median of V2_02 rose by 5.6 mm, 0.1 mm more than the limit set before the test. A wrong pose that is confirmed twice still passes
 - Chapter 06, N1: an EKF told odometry 4 times too noisy and measurements 4 times too precise is worse than the linear prediction allows
 - Chapter 07: beside the road, stereo and Velodyne differ by a median of 7 to 8 cm at 3 to 7.5 m, on hedges and parked cars; why is only partly known
 - Chapter 11: no semi-direct odometry works. The direct alignment without a motion prediction loses to features at low contrast (X2r); started from the previous motion, as `direct_vo` does, it does not

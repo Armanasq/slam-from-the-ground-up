@@ -25,7 +25,7 @@ def ate(X):
 
 def solve(information, iters):
     """correct_loop with `information` times the identity on the last loop, the one in question."""
-    def weighted(X0, E, fixed, iters):
+    def weighted(X0, E, fixed, iters, depth):
         root = [np.eye(6)] * (len(E) - 1) + [np.sqrt(information) * np.eye(6)]
         pg = graph.PoseGraph(lie.SE3, len(X0), [(*e, L) for e, L in zip(E, root)], fixed=fixed)
         return opt.solve(pg, X0, max_iter=iters, tau=1e-12)

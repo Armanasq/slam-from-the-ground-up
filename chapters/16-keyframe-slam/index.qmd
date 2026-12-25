@@ -239,17 +239,20 @@ keyframes (`LoopClosing.cc` line 1054), there as Sim(3) and world-to-camera.
 Second, the rest of the map takes up the error through the essential graph. Every edge $(i, j)$ of the essential graph
 keeps the relative pose it had before the correction, $Z_{ij} = T_i^{-1} T_j$, and the loop edge measures
 $Z_{lk} = T_l^{-1} T_k^{\text{new}}$. The poses then minimise the sum over all edges of the residual of
-@eq-graph-between with identity information and the loop keyframe $l$ held fixed [@murartal2015orbslam, pdf p. 17],
+@eq-graph-between, with the loop keyframe $l$ held fixed [@murartal2015orbslam, pdf p. 17],
 by at most twenty Levenberg-Marquardt iterations starting from @eq-sys-propagate, with hardly any damping
-(@sec-sys-correct-damping). ORB-SLAM3 uses the same information and
-iteration count and holds the map's first keyframe instead (`Optimizer.cc` lines 1558, 1573 and 1731). The residuals
+(@sec-sys-correct-damping). ORB-SLAM3 uses the same iteration count, holds the map's first keyframe instead, and sets $\bar z = 1$
+(`Optimizer.cc` lines 1558, 1573 and 1731). The residuals
 do not change when every pose is multiplied on the left by one transform, so the choice moves the whole map and not
 its shape:
 
 $$
-\{T_i\} = \arg\min \sum_{(i,j)} \left\| \operatorname{Log}\!\left(Z_{ij}^{-1}\, T_i^{-1}\, T_j\right) \right\|^2,
-\qquad T_l \text{ fixed}.
+\{T_i\} = \arg\min \sum_{(i,j)} \left\| \operatorname{Log}\!\left(Z_{ij}^{-1}\, T_i^{-1}\, T_j\right) \right\|^2_{\Omega},
+\qquad \Omega = \operatorname{diag}(I_3,\ \bar z^2 I_3), \qquad T_l \text{ fixed}.
 $$ {#eq-sys-graph}
+
+The first three entries of the residual are metres and the last three radians, so a sum of their squares needs a rate of exchange. $\bar z$ is the median depth of
+the map's points: a turn of 1 rad moves a point at that depth by $\bar z$ metres. @sec-sys-units shows what happens without it.
 
 The edges measured before the correction hold what local bundle adjustment estimated: the shape of the trajectory
 between its keyframes. The loop edge disagrees with that shape by the accumulated drift, and the least-squares
@@ -301,9 +304,7 @@ place in the chain, and with more votes keyframe 3 ends closer to the 28 m that 
 ![The four keyframes of the example: how far each one is moved by the start of @eq-sys-propagate (crosses) and by the solution of
 @eq-sys-graph when the loop edge has 1, 3 or 10 votes.](figures/loop-votes.png){#fig-sys-votes}
 
-Identity information also adds metres to radians: an error of 1 rad costs as much as one of 1 m. That is a choice of
-units, not a noise model, and nothing in the derivation supports it. @sec-sys-answer changes both weights at the closure where it
-should matter most.
+The example has no rotations, so $\bar z$ plays no part in it.
 
 ```{.python filename="slamfoundry/pipeline/system.py"}
     X0 = Twc.copy()
@@ -533,10 +534,8 @@ full bundle adjustment; the ablations below do not separate those from the diffe
 
 EuRoC V2_01 says less. The system closes {{< var ch16.n_closures_e >}} loops there, both real, and its ATE is
 {{< var ch16.e_full_ate >}} m against {{< var ch16.e_noloop_ate >}} m without loop closing. Do not read a ranking into
-that. The configurations of @sec-sys-ablations run once each on this sequence and spread from
-{{< var ch16.e_full_ate >}} to {{< var ch16.e_nolba_ate >}} m; removing only the culling, which removes no keyframe,
-gives {{< var ch16.e_nocull_ate >}} m. A change that small in the map moves the result by a factor of about four, so
-one run cannot separate these configurations.
+that. The full system alone spreads from 27 to 80 mm when it starts at eight different frames (`loop_units.py`), and the configurations of @sec-sys-ablations, one run each, lie between
+{{< var ch16.e_full_ate >}} and {{< var ch16.e_nolba_ate >}} m. One run cannot separate them.
 ORB-SLAM3's three runs spread from {{< var ch16.orb_e_ate_runs >}} m, so the ratio of {{< var ch16.m2c_ratio >}}
 compares with a median of three numbers that differ by a factor of four. Every configuration here loses tracking for
 {{< var ch16.e_full_lost >}} frames near the end of the sequence, as chapters 10 and 12 did, and relocalisation never
@@ -611,37 +610,83 @@ little more often.
 One run each is thin evidence. The floors come from two runs of the full system, and a system with a part removed may scatter more. `ablation_starts.py` runs all four from
 the start frames 0 to 7 and calls a change resolved when the medians differ by more than the same floors and a rank-sum test finds the groups too far apart for chance.
 
-| removed | ATE (m) | range (m) | segment error (%) | ATE change (m) | error change | resolved |
+| removed | ATE (m) | range (m) | segment error (%) | ATE change (m) | error change | verdict |
 |:---|---:|:---:|---:|---:|---:|:---:|
 | nothing | {{< var ch16.as_base_ate >}} | {{< var ch16.as_base_range >}} | {{< var ch16.as_base_terr >}} | | | |
-| local BA | {{< var ch16.as_nolba_ate >}} | {{< var ch16.as_nolba_range >}} | {{< var ch16.as_nolba_terr >}} | {{< var ch16.as_nolba_date >}} | {{< var ch16.as_nolba_dterr >}} | yes |
-| loop closing | {{< var ch16.as_noloop_ate >}} | {{< var ch16.as_noloop_range >}} | {{< var ch16.as_noloop_terr >}} | {{< var ch16.as_noloop_date >}} | {{< var ch16.as_noloop_dterr >}} | yes |
-| culling | {{< var ch16.as_nocull_ate >}} | {{< var ch16.as_nocull_range >}} | {{< var ch16.as_nocull_terr >}} | {{< var ch16.as_nocull_date >}} | {{< var ch16.as_nocull_dterr >}} | no |
+| local BA | {{< var ch16.as_nolba_ate >}} | {{< var ch16.as_nolba_range >}} | {{< var ch16.as_nolba_terr >}} | {{< var ch16.as_nolba_date >}} | {{< var ch16.as_nolba_dterr >}} | {{< var ch16.as_nolba_res >}} |
+| loop closing | {{< var ch16.as_noloop_ate >}} | {{< var ch16.as_noloop_range >}} | {{< var ch16.as_noloop_terr >}} | {{< var ch16.as_noloop_date >}} | {{< var ch16.as_noloop_dterr >}} | {{< var ch16.as_noloop_res >}} |
+| culling | {{< var ch16.as_nocull_ate >}} | {{< var ch16.as_nocull_range >}} | {{< var ch16.as_nocull_terr >}} | {{< var ch16.as_nocull_date >}} | {{< var ch16.as_nocull_dterr >}} | {{< var ch16.as_nocull_res >}} |
 
 : The ablations again, medians and ranges of eight runs each. {#tbl-sys-eight}
 
-The three verdicts stand. Loop closing carries the ATE and local bundle adjustment the segment error, both a little less than the single runs said, and culling makes no
-difference that this data can show.
+Loop closing carries the ATE, and culling makes no difference that this data can show. Local bundle adjustment is the case between. The run without it is worse from every start frame, but the differences,
+{{< var ch16.as_nolba_date >}} m and {{< var ch16.as_nolba_dterr >}} points, are smaller than the errors of the ground truth. The single runs of @tbl-sys-ablate said {{< var ch16.k_nolba_dterr >}} points and called it resolved. Eight runs do not.
 
-One of the 32 runs went wrong. Without culling, from frame 5, the ATE is 7.05 m, and the other seven end between 1.64 and 1.88 m. The error doubles at one closure, frame 2481
+The first time these runs were made, one of the 32 went wrong. Without culling, from frame 5, the ATE was 7.05 m, and the other seven ended between 1.64 and 1.88 m. The error doubles at one closure, frame 2481
 to 410. The place is right and the measured pose is poor: {{< var ch16.lw_err >}} m and {{< var ch16.lw_err_deg >}}° off the reference. The two frames are {{< var ch16.lw_apart >}} m apart, and 54 matches carry the pose where 50 are
 required. Two other runs without culling close the same loop from nearly the same frames, measure it 0.7 m off, and take no harm. A loop at such a distance is a matter of luck.
 
-What turns a poor loop into a bent map is its weight. A good loop had been closed 41 frames before, and the two contradict each other. In the graph every edge has the same information, so a loop
-with metres of error counts as much as an odometry step with centimetres. `loop_weight.py` solves the graph of that closure again:
+A good loop had been closed 41 frames before, and the two contradict each other: the new one wants to move the camera by 1.6 m. The map can give way in two ways. It can stretch the edges near the loops, or
+it can turn, because a small turn moves everything far away by a lot. Which one is cheaper depends on the weights in @eq-sys-graph.
 
-| information on the loop | iterations | ATE after the closure (m) |
-|:---|---:|---:|
-| 1, as in the run | {{< var ch16.lw_run_iters >}}, not converged | {{< var ch16.lw_run_ate >}} |
-| 1 | {{< var ch16.lw_long_iters >}} | {{< var ch16.lw_long_ate >}} |
-| 0.1 | {{< var ch16.lw_tenth_iters >}} | {{< var ch16.lw_tenth_ate >}} |
-| 0.01 | {{< var ch16.lw_hundredth_iters >}} | {{< var ch16.lw_hundredth_ate >}} |
+### What a radian weighs {#sec-sys-units}
 
-: One poor loop at four settings. The ATE before the closure was {{< var ch16.lw_before >}} m. {#tbl-sys-loop-weight}
+Until 25 December 2026 this system used identity information, as ORB-SLAM3 does. Then a turn of 0.01 rad costs as much as a shift of 1 cm, although it moves a point
+30 m away by 30 cm. Turning is nearly free, and two loops that disagree by a metre turn the map between them.
 
-The run had stopped at its limit of 20 iterations, which looked like the cause. It is not. The finished solve gives the same map. With a hundredth of the information the loop does almost no harm.
+A chain of 60 keyframes shows it by hand. They stand 1 m apart with exact odometry. Keyframe 59 has an exact loop to the start, and keyframe 55 has one that is wrong by
+0.5 m to the side. If nothing could turn, the edges would be springs in a row, and keyframe 55 would hang at $0.5 / (1 + 1/5 + 1/55) = 0.41$ m. With $\bar z = 15$ m the solver returns
+0.41 m. With identity information the chain swings out to 0.81 m, further than any measurement asks for (`tests/test_system.py`).
 
-The full system met no such loop. In its eight runs every closed loop joins frames less than 8 m apart. Nothing in its code prevents one, so the risk is there.
+The weights also decide what a change of units does. Write the same places in centimetres, and identity information returns another map. With $\bar z$ in
+centimetres too, the map stays the same.
+
+`loop_units.py` runs seven settings of the system over KITTI 00 and the full one over five EuRoC flights, each from eight start frames, with both weights:
+
+| KITTI 00 | $\bar z = 1$, median (m) | worst (m) | median depth, median (m) | worst (m) |
+|:---|---:|---:|---:|---:|
+| full system | {{< var ch16.lu_base_id >}} | {{< var ch16.lu_base_id_max >}} | {{< var ch16.lu_base_dep >}} | {{< var ch16.lu_base_dep_max >}} |
+| 1000 features | {{< var ch16.lu_n1000_id >}} | {{< var ch16.lu_n1000_id_max >}} | {{< var ch16.lu_n1000_dep >}} | {{< var ch16.lu_n1000_dep_max >}} |
+| 500 features | {{< var ch16.lu_n500_id >}} | {{< var ch16.lu_n500_id_max >}} | {{< var ch16.lu_n500_dep >}} | {{< var ch16.lu_n500_dep_max >}} |
+| local BA over 3 keyframes | {{< var ch16.lu_win3_id >}} | {{< var ch16.lu_win3_id_max >}} | {{< var ch16.lu_win3_dep >}} | {{< var ch16.lu_win3_dep_max >}} |
+| keyframes at a ratio of 0.5 | {{< var ch16.lu_rule05_id >}} | {{< var ch16.lu_rule05_id_max >}} | {{< var ch16.lu_rule05_dep >}} | {{< var ch16.lu_rule05_dep_max >}} |
+| no local BA | {{< var ch16.lu_nolba_id >}} | {{< var ch16.lu_nolba_id_max >}} | {{< var ch16.lu_nolba_dep >}} | {{< var ch16.lu_nolba_dep_max >}} |
+| no culling | {{< var ch16.lu_nocull_id >}} | {{< var ch16.lu_nocull_id_max >}} | {{< var ch16.lu_nocull_dep >}} | {{< var ch16.lu_nocull_dep_max >}} |
+
+: ATE of eight runs each, with identity information and with the rotations weighted by the map's median depth, about 30 m here. {#tbl-sys-units}
+
+| EuRoC | $\bar z = 1$, median (mm) | worst (mm) | median depth, median (mm) | worst (mm) |
+|:---|---:|---:|---:|---:|
+| MH_01 | {{< var ch16.lu_MH_01_easy_id >}} | {{< var ch16.lu_MH_01_easy_id_max >}} | {{< var ch16.lu_MH_01_easy_dep >}} | {{< var ch16.lu_MH_01_easy_dep_max >}} |
+| MH_03 | {{< var ch16.lu_MH_03_medium_id >}} | {{< var ch16.lu_MH_03_medium_id_max >}} | {{< var ch16.lu_MH_03_medium_dep >}} | {{< var ch16.lu_MH_03_medium_dep_max >}} |
+| V1_01 | {{< var ch16.lu_V1_01_easy_id >}} | {{< var ch16.lu_V1_01_easy_id_max >}} | {{< var ch16.lu_V1_01_easy_dep >}} | {{< var ch16.lu_V1_01_easy_dep_max >}} |
+| V2_01 | {{< var ch16.lu_V2_01_easy_id >}} | {{< var ch16.lu_V2_01_easy_id_max >}} | {{< var ch16.lu_V2_01_easy_dep >}} | {{< var ch16.lu_V2_01_easy_dep_max >}} |
+| V2_02 | {{< var ch16.lu_V2_02_medium_id >}} | {{< var ch16.lu_V2_02_medium_id_max >}} | {{< var ch16.lu_V2_02_medium_dep >}} | {{< var ch16.lu_V2_02_medium_dep_max >}} |
+
+: The same on EuRoC, where the median depth is between 2 and 6 m. {#tbl-sys-units-euroc}
+
+On KITTI every setting gains, and the weakest one gains most. The run that ended at 7.05 m now ends at 1.48 m. In the rooms
+and the hall of EuRoC a radian is worth only a few metres, and no flight's median changes by more than its runs scatter.
+
+I had looked at this before and missed it. The weights were compared at one closure of the full system, the one with the largest correction, and nothing changed there. A single loop has nothing to contradict.
+At that closure the keyframe ATE is {{< var ch16.a4_100_ate >}} m with the median depth of {{< var ch16.a4_depth >}} m, {{< var ch16.a4_rot100_ate >}} m with 10 m and {{< var ch16.a4_identity_ate >}} m with 1 m. With every loop edge weighted 100 times
+more it is {{< var ch16.a4_loop100_ate >}} m. A test at the healthy place says little about the ill one.
+
+### A loop that three keyframes confirmed {#sec-sys-agree}
+
+One run got much worse. MH_03 from frame 6 ends at {{< var ch16.lu_MH_03_medium_dep_max >}} mm. The weights are not the reason. The run closes a loop, frame 1402 to 525, whose pose is 1.30 m and 6.6° off, and the graph of
+that closure ends at 212 mm with identity information and at 211 mm with the depth.
+
+Three keyframes in a row have to recognise a place before a loop counts, and three did. The first two put the camera in the same place within 8 mm. The third put it 1.35 m from there. The code asked only
+whether the three named neighbouring keyframes, never whether their poses agree. In a machine hall full of repeated structure, 63 matches can support a wrong pose. ORB-SLAM3 carries
+the last pose over to the next keyframe and verifies from there (`LoopClosing::DetectAndReffineSim3FromLastKF`).
+
+`Settings.loop_agree`, 0.1 by default, compares them: two verifications count as one loop only when they agree within a tenth of the scene's depth. I chose the tenth on MH_03. The worst good pair there
+disagrees by 3 % and the wrong one by 37 %. With it the run ends at 46 mm. All 56 runs on KITTI stay the same to the last bit.
+
+It failed one limit that I had set before. The median of V2_02 may rise by 5.5 mm, and it rose by 5.6. One of the eight runs changed there: a pose 218 mm off was refused, the count started
+again, and the loop closed 153 frames later. The refusal was right, and the late loop still cost 17 mm. I turned the comparison on all the same, because a tenth of a millimetre over a limit
+weighs little against a map bent by 24 cm. That is a judgement, not a pass, and the failed limit stays in `ledger.md`. `loop_agree=np.inf` gives the system without it.
 
 ### Which edges the loop correction needs
 
@@ -667,13 +712,8 @@ Over all closures the largest difference from $\theta = 100$ was {{< var ch16.a4
 At the last closure of the run every graph agrees and shows nothing, because the keyframe ATE was
 {{< var ch16.a4_end_before_ate >}} m before it and {{< var ch16.a4_end_100_ate >}} m after.
 
-The same closure tests the identity information. With the rotation residuals weighted 100 times more the keyframe ATE
-after it is {{< var ch16.a4_rot100_ate >}} m, with 100 times less {{< var ch16.a4_rot001_ate >}} m, and with every loop edge
-weighted 100 times more {{< var ch16.a4_loop100_ate >}} m, against {{< var ch16.a4_100_ate >}} m with the identity. None of these differences is resolved.
-Whether identity is also safe in a room, where lever arms are short, was not measured.
-
-Until December 2026 this paragraph said that trusting the rotations a hundred times less costs more than half a metre. The number was measured, and the
-reason was wrong. `damping_effects.py` solves that closure again with those weights. Twenty iterations from the old damping give {{< var ch16.de_rot001_old >}} m and have not converged,
+`damping_effects.py` solves a closure of an earlier run again, with the rotations trusted a hundred times less than with identity information. Until December 2026 this chapter said that this costs more than half a metre.
+The number was measured, and the reason was wrong. Twenty iterations from the old damping give {{< var ch16.de_rot001_old >}} m and have not converged,
 500 iterations from the same start give {{< var ch16.de_rot001_old_500 >}} m, and twenty from the new damping also give {{< var ch16.de_rot001_new >}} m. The half metre was the distance that the
 solver had not travelled yet (@sec-sys-correct-damping). When two settings differ, first ask whether both runs were finished.
 
@@ -735,10 +775,10 @@ less than a factor of two over what the tracker does with every frame present; t
 that (`ledger.md`, F1).
 
 A bound this close to the floor passes or fails by chance, and the later runs show it. In the second full run the angle was 0.63° and F1 passed. In the third,
-after the change of @sec-sys-correct-damping, it was {{< var ch16.k_gap_gap_deg >}}° and F1 failed. Had the change broken relocalisation? `damping_effects.py`
+after the change of @sec-sys-correct-damping, it was 1.51° and F1 failed. In the run shown here it is {{< var ch16.k_gap_gap_deg >}}°. Had the change broken relocalisation? `damping_effects.py`
 repeats the run from {{< var ch16.de_n >}} start frames, with the damping of before and of after. Before, the angles run from {{< var ch16.de_old_deg >}}° and {{< var ch16.de_old_fail >}} of
 the {{< var ch16.de_n >}} runs fails. After, they run from {{< var ch16.de_new_deg >}}° and {{< var ch16.de_new_fail >}} fails, from another start frame. All of them relocalise.
-The change is not the cause: the check measures which frame the run begins with. The same short run with the gap did not relocalise at all: its map held only the
+The change of the damping is not the cause: the check measures which frame the run begins with. The same short run with the gap did not relocalise at all: its map held only the
 keyframes made since frame 3400, and none of them matched frame 3560 with 50 inliers. Relocalisation succeeds only when the
 map already holds a keyframe that saw the place, which is also why the {{< var ch16.e_full_lost >}} lost frames of
 EuRoC stayed lost.
@@ -1443,7 +1483,7 @@ mapping, not the rule, provides.
    a close point
 2. Set `cull_obs = 0`, so that one other keyframe suffices. Predict how many keyframes are culled and whether the
    ATE moves by more than the resolution floor of {{< var ch16.floor_ate >}} m, then run it
-3. Replace identity information in @eq-sys-graph by giving the loop edge ten times the weight of the others. Predict
+3. Give the loop edge in @eq-sys-graph ten times the weight of the others. Predict
    where keyframe 3 of the hand example ends, then check it with `system.correct_loop`
 4. Rerun the induced loss with frames 3545 to 3554 dropped (ten frames). Predict whether tracking is lost and what
    the error across the gap is, then compare with the 0.58° the tracker makes without a gap

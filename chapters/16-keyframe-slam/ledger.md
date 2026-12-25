@@ -427,3 +427,18 @@ are wall-clock.
 - A draft of the text said that no other run closes this loop. Recording the closures of all 16 runs with and without culling refuted it: starts 0 and 1 without culling close it too,
   0.70 and 0.72 m off, without harm. The full system closed 167 loops in eight runs, none between frames more than 8 m apart
 - Status: open. The weights of the graph's edges are the candidate
+
+## 2026-12-25 The rotations in the loop correction get the weight of the scene's depth
+
+- Follows the open entry above. Hypothesis: with identity information a turn is nearly free, so loops that disagree turn the map. First on recorded closures, rule written before: of 532
+  closures, 27 raised the ATE by more than 0.5 m, together by 53.5 m. Rotations weighted by 15 m: 7 and 3.7 m, no new one, at most 7 iterations. 10 and 20 m give the same picture
+- Finishing the 13 solves that had stopped at 20 iterations moved the ATE by more than 0.1 m in two cases only. The cap was not the cause
+- `Settings.eg_depth`: the median depth of the map, or 1 for the old weights. `loop_units.py`, 68 full runs, two known answers reproduced: all seven KITTI settings improve, full system 1.89 to 1.66 m
+  (medians of 8), 500 features 7.17 to 4.56 m. **EuRoC failed the rule** with one run per flight (MH_03 +12 mm, V2_01 +9 mm, limit 5 mm). Eight starts per flight, same limits: all five pass
+- One of those runs, MH_03 from frame 6, ended at 282 mm. Cause: a wrong loop (1402 to 525, 1.30 m, 6.6 deg, 63 inliers). Either weight gives 211 to 212 mm on that graph
+- `Settings.loop_agree`: verifications of one loop must agree within a tenth of the depth, chosen on MH_03 alone. 96 runs: MH_03 from frame 6 46 mm, KITTI unchanged to the last bit.
+  **One limit failed**: median of V2_02 +5.6 mm, limit 5.5. One run of eight, a pose 218 mm off refused at frame 906, the loop closed at 1064. All refused pairs in the changed runs but one held a pose at least 0.18 m off.
+  The option is on by default all the same, a decision and not a pass: 0.1 mm over the limit on one flight, against a map bent by 24 cm on another
+- Full run of this chapter: KITTI ATE 1.94 to 1.52 m, F1 passes (0.24 m, 0.61 deg), F1r, B0 and A3 fail as before. The smoke failures B0 and F1r are the same with the code of before
+- With the default on, the full run again: KITTI unchanged, EuRoC V2_01 of the full system 38 to 27 mm, the same three checks fail (B0, A3, F1r)
+- The sentence of the chapter that none of the weights matters came from one closure of the healthy system

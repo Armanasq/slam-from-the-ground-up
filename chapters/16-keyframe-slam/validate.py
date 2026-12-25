@@ -539,14 +539,14 @@ if sweep_rows:
     R["a4_jump"], R["a4_n_jump1"] = f"{last['jump']:.1f}", sum(r["jump"] > 1 for r in sweep_rows)
     R["a4_no"] = big + 1
     R["a4_end_before_ate"], R["a4_end_100_ate"] = f"{sweep_rows[-1]['before']:.2f}", f"{sweep_rows[-1]['theta100']:.2f}"
-    # identity information, tested at the same closure: the rotation rows or the loop edges at 100 times the weight
+    # the information of the edges, tested at the same closure: the rotation rows at other weights, or the loop edges at 100 times
     c = stF["closures"][big]
 
     def kate_w(w_rot, w_loop):
         """Keyframe ATE after closure c with rotation weighted w_rot and every loop edge w_loop times identity."""
         nl, plain = len(c["inputs"]["loops"]), system.pose_graph
 
-        def weighted(X0, edges, fixed, iters=20):
+        def weighted(X0, edges, fixed, iters=20, depth=1.0):
             L = np.diag(np.sqrt([1, 1, 1, w_rot, w_rot, w_rot]))          # tangent (rho, theta), translation first
             fac = [(i, j, Z, L * (np.sqrt(w_loop) if m >= len(edges) - nl else 1)) for m, (i, j, Z) in enumerate(edges)]
             return opt.solve(graph.PoseGraph(lie.SE3, len(X0), fac, fixed=fixed), X0, max_iter=iters, tau=1e-12)
@@ -560,9 +560,11 @@ if sweep_rows:
         return kate(X[:, :3, 3])                                          # reads act and Gs, set below for c
     act = c["active"]
     Gs = TG[kfr[:len(act)]][act]
-    same = abs(kate_w(1, 1) - last["theta100"])
-    assert same < 1e-9, f"identity weights do not reproduce the closure: {same:.2e} m"
-    for k_, w_ in (("rot100", (100, 1)), ("rot001", (0.01, 1)), ("loop100", (1, 100))):
+    d2 = c["inputs"]["depth"] ** 2                                        # the system's own weight of the rotations
+    same = abs(kate_w(d2, 1) - last["theta100"])
+    assert same < 1e-9, f"the system's weights do not reproduce the closure: {same:.2e} m"
+    R["a4_depth"] = f"{c['inputs']['depth']:.0f}"
+    for k_, w_ in (("identity", (1, 1)), ("rot100", (100, 1)), ("rot001", (0.01, 1)), ("loop100", (d2, 100))):
         R[f"a4_{k_}_ate"] = f"{kate_w(*w_):.2f}"
     R.data("a4_closures", [{k_: round(float(v), 4) for k_, v in r.items()} for r in sweep_rows])
     for th in FULL.sweep:
@@ -820,7 +822,7 @@ if stF["closures"]:
     inp = c["inputs"]
     R.data("ex_loop", dict(Twc=np.round(inp["Twc"], 9).tolist(), edges=[list(map(int, e)) for e in inp["edges"]],
                            loops=[[int(i), int(j), np.round(Z, 9).tolist()] for i, j, Z in inp["loops"]],
-                           nb=[int(x) for x in inp["nb"]], k=int(c["k"]), l=int(c["l"]),
+                           nb=[int(x) for x in inp["nb"]], k=int(c["k"]), l=int(c["l"]), depth=float(inp["depth"]),
                            T_k_new=np.round(inp["T_k_new"], 9).tolist(), active=c["active"].astype(int).tolist(),
                            kf_frames=[int(x) for x in kfr[:len(c["active"])]]))
     R["ex_loop_ate"] = f"{sweep_rows[-1]['theta100']:.3f}"
@@ -869,5 +871,6 @@ if not SMOKE:
     R.add_diagnostic("loop_damping")               # how much damping a loop correction can start with (loop_damping.py, not a check here)
     R.add_diagnostic("ablation_starts")            # the ablation from eight start frames each (not a check)
     R.add_diagnostic("loop_weight")                # the one bent map among those runs (not a check)
+    R.add_diagnostic("loop_units")                 # both weights of the rotations from eight starts, KITTI and EuRoC (not a check)
 R["run_min"] = f"{(time.time() - t_start) / 60:.1f}"
 R.write()
