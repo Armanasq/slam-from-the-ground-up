@@ -74,3 +74,10 @@ def test_1_3_injected_offset_recovered_within_3_sigma():
           f"grid {g * 1e3:.1f} ms; unshifted {base['td'] * 1e3:.4f} ms; shift recovered as a difference "
           f"{(o['td'] - base['td']) * 1e3:.4f} ms")
     assert abs(o["td"] - 0.005) <= 3 * sd
+
+
+def test_a_stamp_that_is_already_in_nanoseconds_is_refused():
+    assert tm.to_ns(9.2e9) == 9_200_000_000_000_000_000                       # 2261, still an int64
+    for bad in (1403636579763555584, [1.0, np.nan], np.inf, -1e10):
+        with pytest.raises(ValueError, match="already"):
+            tm.to_ns(bad)

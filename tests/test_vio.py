@@ -496,3 +496,17 @@ def test_msckf_says_when_it_never_used_a_track():
     fr = [(sim.t[k], ids, np.c_[z[:, :2], np.full(len(z), np.nan)]) for k, ids, z in sim.frames]
     with pytest.warns(RuntimeWarning, match="no track"):
         vio.run_msckf(fr, sim.cam, vio.sim_state(sim, 0), 1e-4 * np.eye(15), (sim.t, sim.gyro, sim.acc))
+
+
+def test_loose_coupling_returns_the_covariance_of_every_pose():
+    """At the first pose nothing has been propagated: each of the six coordinates has the variance of two independent
+    readings of it, 1 / (1 / prior + 1 / measured). Later poses keep it below the measured variance."""
+    sim = vio.simulate(2.0, seed=0)
+    x0, prior = vio.sim_state(sim, 0), 4e-4
+    poses = [(sim.t[k], x0.R, x0.p) for k, *_ in sim.frames]
+    out = vio.run_loose(poses, x0, prior * np.eye(15), (sim.t, sim.gyro, sim.acc), sig_th=0.01, sig_p=0.02, cov=True)
+    t, xs, P = out
+    assert len(vio.run_loose(poses, x0, prior * np.eye(15), (sim.t, sim.gyro, sim.acc))) == 2 and P.shape == (len(t), 6, 6)
+    want = [1 / (1 / prior + 1 / 0.01**2)] * 3 + [1 / (1 / prior + 1 / 0.02**2)] * 3
+    assert np.allclose(np.diag(P[0]), want, rtol=1e-9)
+    assert np.all(np.diagonal(P, axis1=1, axis2=2) < np.array([0.01**2] * 3 + [0.02**2] * 3))

@@ -59,7 +59,11 @@ class SolveReport:
     """How a solve went. nullity is the number of directions at the answer that no factor sees (6 for a 3-D map with
     nothing held, 7 with one camera): when it is not 0 the answer is one of a family, and a covariance does not exist.
     nullity_from says which test gave it, "svd" or "ldl"; nullity_sure is False when an eigenvalue sits where the LDL
-    test cannot tell weak from unseen, or when the two tests disagree."""
+    test cannot tell weak from unseen, or when the two tests disagree.
+    chi2 is the sum of squared whitened residuals at the answer and dof the number of equations minus the unknowns that they
+    determine. With the right noise chi2 / dof is near 1: far above, the stated noise is too small or a factor is wrong, and
+    a covariance from this problem is too small with it. Both are None when a factor has a robust kernel, whose cost is no chi2.
+    With rank=False the nullity is not known and dof is that of a fully determined problem."""
     stop: str = "max_iter"          # why it stopped: "gradient", "step", "cost", "max_iter", "singular" (no damping made
     #                                 H positive definite) or "damping" (none made the cost fall)
     converged: bool = False         # opt.at_minimum at the answer: gradient or undamped step, whatever the stop was
@@ -73,6 +77,8 @@ class SolveReport:
     nullity_from: str = None
     nullity_sure: bool = None
     failures: list = field(default_factory=list)      # (iteration, what happened)
+    chi2: float = None
+    dof: int = None
 
 
 # ---------------- linearisation ----------------
@@ -357,6 +363,9 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
     rep.converged = at_minimum(g, D, rep.cost[-1], lambda m: st.step(H, m, D), g_tol, dx_tol)
     if rank:
         rep.nullity, rep.nullity_from, rep.nullity_sure = nullity(prob, values)
+    if all(f.kernel is L2 for f in prob.factors):
+        rep.chi2 = 2 * rep.cost[-1]
+        rep.dof = sum(f.residual(values).size for f in prob.factors) - rep.unknowns + (rep.nullity or 0)
     return values, rep
 
 

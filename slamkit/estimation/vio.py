@@ -1132,19 +1132,21 @@ def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, r
     return np.array(ts), xs, np.array(Ps), f
 
 
-def run_loose(poses, x0, P0, imu, noise=Noise(), sig_th=0.01, sig_p=0.02):
-    """Loosely coupled EKF: IMU propagation, updated by visual-odometry body poses [(t, R, p)] in the same world."""
+def run_loose(poses, x0, P0, imu, noise=Noise(), sig_th=0.01, sig_p=0.02, cov=False):
+    """Loosely coupled EKF: IMU propagation, updated by visual-odometry body poses [(t, R, p)] in the same world. Returns
+    times and States; with cov=True also the 6 x 6 (theta, p) covariance at every pose, as run_msckf does. The filter takes
+    the errors of the poses as independent. Those of visual odometry are not, so the covariance is then too small."""
     poses = list(poses)
     check_input(poses, imu=imu)
     t_imu, gyro, acc = imu
     f = Filter(x0, P0, noise)
-    ts, xs = [], []
+    ts, xs, Ps = [], [], []
     for t, R, p in poses:
         for s in imu_steps(t_imu, gyro, acc, ts[-1], t) if ts else ():
             f.propagate_interval(*s)
         f.update_pose(R, p, sig_th, sig_p)
-        ts.append(t); xs.append(f.state())
-    return np.array(ts), xs
+        ts.append(t); xs.append(f.state()); Ps.append(f.P[:6, :6].copy())
+    return (np.array(ts), xs, np.array(Ps)) if cov else (np.array(ts), xs)
 
 
 # ---------------------------------------------------------------- observability (eq-obs-matrix)

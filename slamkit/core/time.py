@@ -28,8 +28,13 @@ def parse_sec(text):
 
 def to_ns(seconds):
     """Float seconds to int64 ns, rounded to the nearest nanosecond. Exact only if the float was: a float near 1.4e9 s
-    carries 238 ns of rounding already. Use parse_sec on the text when the text exists."""
-    return np.rint(np.asarray(seconds, float) * NS).astype(np.int64)
+    carries 238 ns of rounding already. Use parse_sec on the text when the text exists. int64 ns end at 9.2e9 s, the year
+    2262: a larger number, which is usually a stamp in ns, us or ms already, or NaN raises ValueError."""
+    ns = np.rint(np.asarray(seconds, float) * NS)
+    if not np.all(np.abs(ns) < 2.0**63):
+        bad = np.asarray(seconds, float)[~(np.abs(ns) < 2.0**63)].flat[0]
+        raise ValueError(f"{bad:g} s does not fit into int64 nanoseconds; is it in ns, us or ms already?")
+    return ns.astype(np.int64)
 
 
 def to_sec(ns, epoch=0):

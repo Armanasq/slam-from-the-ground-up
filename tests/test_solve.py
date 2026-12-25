@@ -259,3 +259,24 @@ def test_a_factor_that_touches_two_eliminated_variables_is_refused():
     f = fa.Between(S3, "x", [0], [1], np.eye(4)[None], fa.Noise.sigmas(np.ones(6)))
     with pytest.raises(ValueError, match="cannot be eliminated"):
         solve.Problem({"x": S3}, [f], eliminate="x")
+
+
+def test_the_report_judges_the_stated_noise():
+    """graph_ draws its errors from the noise that its factors state, so chi2 follows a chi-squared law with dof degrees of
+    freedom: the sum over 40 graphs lies within 4 of its standard deviations. Noise stated a third too small must show."""
+    n, loops, total, free = 30, 12, 0.0, 0
+    for seed in range(40):
+        for hold in (True, False):
+            p, v = graph_(np.random.default_rng(5000 + seed), S2, n, loops, hold=hold)
+            _, rep = solve.solve(p, v)
+            assert rep.converged and rep.dof == 3 * (n - 1 + loops) - 3 * (n - 1)      # 3 per edge, 3 per pose but the gauge
+            assert rep.chi2 == 2 * rep.cost[-1]
+        total, free = total + rep.chi2, free + rep.dof
+    assert abs(total - free) < 4 * np.sqrt(2 * free), (total, free)
+    f = p.factors[0]
+    p.factors[0] = fa.Between(S2, "x", f.keys[0][1], f.keys[1][1], f.G.inv(f.Zinv), fa.Noise.sigmas(1 / f.noise.L / 1.5))
+    _, wrong = solve.solve(p, v)
+    assert abs(wrong.chi2 / rep.chi2 - 1.5**2) < 0.05
+    p.factors[0] = fa.Between(S2, "x", f.keys[0][1], f.keys[1][1], f.G.inv(f.Zinv), f.noise, opt.huber(1.0))
+    _, robust_ = solve.solve(p, v)
+    assert robust_.chi2 is None and robust_.dof is None
