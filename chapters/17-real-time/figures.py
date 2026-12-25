@@ -1,4 +1,5 @@
-"""The drawings of chapter 17 that need no data and no clock. Usage: python chapters/17-real-time/figures.py"""
+"""The drawings of chapter 17 that need no images and no clock. Usage: python chapters/17-real-time/figures.py"""
+import json
 import sys
 from pathlib import Path
 
@@ -113,5 +114,27 @@ def gap_prediction():
     R.fig(f, "gap-prediction")
 
 
-for draw in (seven_frames, depth_trade, same_mean, gap_prediction):
-    draw()
+def budget():
+    """Time against accuracy for each setting: the 99th percentile from validate.py, the ATE of eight starts from diag_sweep.py."""
+    v = json.loads((R.dir / "results.json").read_text())["values"]
+    runs = json.loads((R.dir / "data" / "sweep_starts.json").read_text())
+    f, ax = plt.subplots(figsize=(7, 3.8))
+    for n, lab, at, ha in (("base", "base", (8, -4), "left"), ("n1000", "1000 features", (-8, 0), "right"), ("n500", "500 features", (9, 0), "left"),
+                           ("win3", "window 3", (-8, -4), "right"), ("rule05", "keyframe ratio 0.5", (8, 8), "left")):
+        ate, x, c = [r[2] for r in runs if r[0] == n], float(v[f"sw_{n}_p99"]), C[0] if v[f"sw_{n}_meets"] == "yes" else REF
+        ax.plot([x, x], [min(ate), max(ate)], color=c, lw=1.2)
+        ax.plot(np.full(len(ate), x), ate, "_", color=c, ms=7)
+        ax.plot(x, np.median(ate), "o" if c == C[0] else "s", color=c, ms=7)
+        ax.annotate(lab, (x, np.median(ate)), xytext=at, textcoords="offset points", ha=ha)
+    ax.axvspan(0, 100, color=C[0], alpha=0.08, lw=0)
+    ax.axvline(100, color=C[1], ls="--", lw=1.4)
+    ax.text(102, 0.97, "limit: 100 ms", va="top", color=REF, transform=ax.get_xaxis_transform())
+    ax.set(xlim=(40, 215), ylim=(1.5, 24), yscale="log", xlabel="99th percentile of time per frame (ms)", ylabel="ATE (m)")
+    ax.set_yticks([2, 3, 5, 10, 20], ["2", "3", "5", "10", "20"]); ax.minorticks_off()
+    R.fig(f, "budget")
+
+
+if __name__ == "__main__":
+    for draw in (seven_frames, depth_trade, same_mean, gap_prediction):
+        draw()
+    budget()

@@ -512,21 +512,6 @@ axs[0].set_ylabel("ms")
 axs[0].legend(loc="upper left")
 R.fig(f, "replay")
 
-f, ax = plt.subplots(figsize=(7, 3.8))
-name_ = {"base": ("base", (-8, -13), "right"), "n1000": ("1000 features", (7, 3), "left"), "n500": ("500 features", (-1, -15), "center"),
-         "win5": ("window 5", (-7, 5), "right"), "win3": ("window 3", (-7, -4), "right"), "rule05": ("keyframe ratio 0.5", (7, 3), "left")}
-for n, (lab, at, ha) in name_.items():
-    q = (1000 * sw[n]["p99"], sw[n]["ate"])
-    ax.plot(*q, "o" if sw[n]["meets"] else "s", color=C[0] if sw[n]["meets"] else REF, ms=7)
-    ax.annotate(lab, q, xytext=at, textcoords="offset points", ha=ha)
-ax.axvspan(0, 100, color=C[0], alpha=0.08, lw=0)
-ax.axvline(100, color=C[1], ls="--", lw=1.4)
-ax.text(102, 5.15, "limit: 100 ms", va="center", color=REF)
-ax.set(xlim=(40, 215), ylim=(1.3, 5.4))
-ax.set_xlabel("99th percentile of time per frame (ms)")
-ax.set_ylabel("ATE (m)")
-R.fig(f, "budget")
-
 f, ax = plt.subplots(figsize=(6.5, 3.2))
 for i, s in enumerate(SLOW):
     o = RUNS[f"slow{int(s)}"]
@@ -576,6 +561,10 @@ R["ex_drop_s3"] = int(dre.sum())
 _, _, dre = profile.simulate_queue(arr / 3, svc, 2, "drop_newest")
 R["ex_drop_s3_newest2"] = int(dre.sum())
 log(f"done in {(time.time() - t_start) / 60:.1f} min")
-if (R.dir / "diag_spread.json").exists():
-    R.add_diagnostic("diag_spread")
+for name in ("diag_spread", "diag_sweep"):
+    if (R.dir / f"{name}.json").exists():
+        R.add_diagnostic(name)
 R.write()
+if not SMOKE:
+    from figures import budget
+    budget()                                     # reads what was just written, and data/sweep_starts.json

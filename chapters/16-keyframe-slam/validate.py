@@ -867,5 +867,7 @@ R["ex_hand_p1"], R["ex_hand_p3"], R["ex_hand_point"] = f"{X4[1, 0, 3]:.4f}", f"{
 if not SMOKE:
     R.add_diagnostic("damping_effects")            # what that damping changed in this chapter's own results (not a check)
     R.add_diagnostic("loop_damping")               # how much damping a loop correction can start with (loop_damping.py, not a check here)
+    R.add_diagnostic("ablation_starts")            # the ablation from eight start frames each (not a check)
+    R.add_diagnostic("loop_weight")                # the one bent map among those runs (not a check)
 R["run_min"] = f"{(time.time() - t_start) / 60:.1f}"
 R.write()

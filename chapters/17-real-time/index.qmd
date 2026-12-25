@@ -6,12 +6,12 @@ description: "Chapter 16's system on a clock: per-stage profiling, frame and key
 # Running in real time {#sec-rt}
 
 ::: {.callout-note appearance="simple"}
-## A check that failed first
+## A check that depends on the run
 
 Checks: {{< var ch17.status >}}. See the lab section (@sec-rt-lab) and `ledger.md`. D3 expects frames dropped by a
 keep-last queue to be hidden from everything downstream, so that poses read one per frame are five times worse than
-the same poses placed at their own frames. It fails in the run this page shows: the drops damage the trajectory itself, {{< var ch17.r_s3_ate >}} m when placed
-correctly. It passed in the run before. Which of the two happens depends on which frames are dropped, and repeated runs give both
+the same poses placed at their own frames. It passes in the run this page shows: placed correctly, the poses are {{< var ch17.r_s3_ate >}} m off. In the run before
+it failed, because the drops had damaged the trajectory itself, 8.13 m. Which of the two happens depends on which frames are dropped, and repeated runs give both
 (@sec-rt-drops).
 :::
 
@@ -189,7 +189,7 @@ utilisation is {{< var ch17.p_util >}}: on average the system keeps up with KITT
 {{< var ch17.p_over_period >}} frames, about one for every keyframe, took longer than one period,
 {{< var ch17.p_over_2period >}} longer than two. The hand formula of @sec-rt-budget gives the same mean from the two
 kinds of frame, since that is how the mean is made; what it could not give is the spread. These times were measured
-with no other job on the machine (load average {{< var ch17.load_profile >}} at the end of the run). An earlier run beside other jobs gave 79.6 ms per frame, so read every millisecond in this section as
+with no other heavy job on the machine (load average {{< var ch17.load_profile >}} at the end of the run). An earlier run beside other jobs gave 79.6 ms per frame, so read every millisecond in this section as
 "on this machine", and the shares between stages as the more stable result.
 
 ![Exclusive time per stage, mean over KITTI 00, separately for frames that only track (solid) and frames that make a
@@ -379,7 +379,7 @@ and the reason is not the queue: the mean service time in the replays was {{< va
 {{< var ch17.r_s3_svc_ms >}} ms against {{< var ch17.p_mean_ms >}} ms in the profile. Why the service times differ
 was not separated by a test; the load averages are stored with each run, and the replay also reads images in a second
 thread of the same process. Fed the replays' own send times and
-service times, the model reproduces the threads' dropped frames exactly at speed 1 and differs in one frame of 600 at speed 3 (check D2, at most 1 %), and in both the
+service times, the model reproduces the threads' dropped frames exactly at both speeds (check D2, which allows 1 %), and in both the
 tracked and dropped frames add up to the 600 sent, with the gaps in the tracked frame numbers counting exactly the
 frames the producer dropped (check D1). @fig-rt-replay shows both replays.
 
@@ -391,8 +391,9 @@ lost {{< var ch17.r_s3_drop >}} frames with up to {{< var ch17.r_s3_maxgap >}} i
 field that marks a gap. Check D3 expected the damage to be in the bookkeeping: poses read one per frame should be far
 worse than the same poses placed at the frames they came from. Read one per frame, the ATE is
 {{< var ch17.r_s3_ate_naive >}} m. Placed correctly, it is {{< var ch17.r_s3_ate >}} m, against
-{{< var ch17.r_ref_ate >}} m for the profile's run over the same frames with none dropped. The bookkeeping matters, and here the
-trajectory is damaged as well, so D3's factor of five is missed.
+{{< var ch17.r_ref_ate >}} m for the profile's run over the same frames with none dropped. Here the damage is all in the
+bookkeeping, and D3 passes. In the run of 23 December it was not. The replay dropped 154 frames instead of {{< var ch17.r_s3_drop >}}, others among them, and the poses placed
+correctly were 8.13 m off, so D3 failed.
 
 The first full run placed correctly gave 16.9 m, and the drops had damaged the trajectory
 itself. The cause was in chapter 16's tracker. It predicted each pose with the motion of the last call to `step`, and
@@ -421,7 +422,7 @@ first of them). Orange: the last motion applied once. Blue outline: @eq-rt-cv-ga
 three frames of motion. The turn here is constant, so the second is exact, which a real turn does not
 allow.](figures/gap-prediction.png){#fig-rt-gap}
 
-One replay says little about the next. The day before, D3 had passed with 0.79 m. `diag_spread.py` runs the same queue in virtual time and scales the
+One replay says little about the next. The last three full runs gave 0.79, 8.13 and {{< var ch17.r_s3_ate >}} m. `diag_spread.py` runs the same queue in virtual time and scales the
 processing time by 0.70 to 1.30, which changes the frames that are dropped and nothing else. The {{< var ch17.sp_n >}} runs give ATEs from {{< var ch17.sp_min >}}
 to {{< var ch17.sp_max >}} m with a median of {{< var ch17.sp_med >}} m, and {{< var ch17.sp_bad >}} of them exceed 6 m. The bad ones have one thing in common: tracking is lost two or
 three times in a row in the sharp turn at frames 202 to 217. A single replay of a real-time system is one draw, so report the spread over
@@ -536,13 +537,13 @@ $$ {#eq-rt-nodrop}
 For depth 1 a lone slow frame may take two periods, not one. Two in a row may not: 1.6 periods twice gives
 $\ell = 1.6$, then $0.6 + 1.6 = 2.2$, and a frame is lost. @fig-rt-same-mean has the same forty service times twice, in another order. Their mean and
 all their percentiles are equal, and only one of the two orders loses frames. In the profile {{< var ch17.p_over_period >}} frames ran longer
-than one period and {{< var ch17.p_over_2period >}} longer than two, so a limit of one period counts about eight times as
+than one period and {{< var ch17.p_over_2period >}} longer than two, so a limit of one period counts about nine times as
 many frames as can cost a drop on their own. The budget was fixed before the runs and is kept: it is a budget for latency,
 met by a system whose frames are nearly all done before the next one arrives. A budget for drops alone would
 bound the 99th percentile of $\ell_k$ by two periods. Each
 change below alters one setting of `system.Settings`; its time is measured alone on frames 0 to 599, and its accuracy
-over all of KITTI 00, with a run of the base configuration started at frame 1 (`jitter`) to set the resolution floor
-of chapter 16: {{< var ch17.floor_ate >}} m in ATE and {{< var ch17.floor_terr >}} points in segment error.
+over all of KITTI 00 from {{< var ch17.ds_n >}} start frames. Differences below {{< var ch17.floor_ate >}} m in ATE and {{< var ch17.floor_terr >}} points in segment error stay
+unresolved, because the ground truth cannot show them (chapter 16).
 
 ![Forty frames, seven of them with a service time of 1.6 periods and the others 0.3. Bars: the service time. Line: the latency
 $\ell_k$ in an unbounded queue. The dashed line is the limit $(d + 1)\,T$ of @eq-rt-nodrop for
@@ -555,43 +556,55 @@ Using @tbl-rt-stages, predict which single change brings the 99th percentile und
 halving the bundle adjustment window, or a keyframe rule that fires less often (inlier ratio 0.5 instead of 0.7).
 :::
 
-| change | mean (ms) | 99th pct. (ms) | meets budget | keyframes | ATE (m) | segment error (%) | ATE, error change | resolved |
-|---|---:|---:|:---:|---:|---:|---:|---:|:---:|
-| base (2000 features, window 10, ratio 0.7) | {{< var ch17.sw_base_ms >}} | {{< var ch17.sw_base_p99 >}} | {{< var ch17.sw_base_meets >}} | {{< var ch17.sw_base_kf >}} | {{< var ch17.sw_base_ate >}} | {{< var ch17.sw_base_terr >}} | | |
-| 1000 features | {{< var ch17.sw_n1000_ms >}} | {{< var ch17.sw_n1000_p99 >}} | {{< var ch17.sw_n1000_meets >}} | {{< var ch17.sw_n1000_kf >}} | {{< var ch17.sw_n1000_ate >}} | {{< var ch17.sw_n1000_terr >}} | {{< var ch17.sw_n1000_date >}}, {{< var ch17.sw_n1000_dterr >}} | {{< var ch17.sw_n1000_res >}} |
-| 500 features | {{< var ch17.sw_n500_ms >}} | {{< var ch17.sw_n500_p99 >}} | {{< var ch17.sw_n500_meets >}} | {{< var ch17.sw_n500_kf >}} | {{< var ch17.sw_n500_ate >}} | {{< var ch17.sw_n500_terr >}} | {{< var ch17.sw_n500_date >}}, {{< var ch17.sw_n500_dterr >}} | {{< var ch17.sw_n500_res >}} |
-| BA window 5 | {{< var ch17.sw_win5_ms >}} | {{< var ch17.sw_win5_p99 >}} | {{< var ch17.sw_win5_meets >}} | {{< var ch17.sw_win5_kf >}} | {{< var ch17.sw_win5_ate >}} | {{< var ch17.sw_win5_terr >}} | {{< var ch17.sw_win5_date >}}, {{< var ch17.sw_win5_dterr >}} | {{< var ch17.sw_win5_res >}} |
-| BA window 3 | {{< var ch17.sw_win3_ms >}} | {{< var ch17.sw_win3_p99 >}} | {{< var ch17.sw_win3_meets >}} | {{< var ch17.sw_win3_kf >}} | {{< var ch17.sw_win3_ate >}} | {{< var ch17.sw_win3_terr >}} | {{< var ch17.sw_win3_date >}}, {{< var ch17.sw_win3_dterr >}} | {{< var ch17.sw_win3_res >}} |
-| keyframe ratio 0.5 | {{< var ch17.sw_rule05_ms >}} | {{< var ch17.sw_rule05_p99 >}} | {{< var ch17.sw_rule05_meets >}} | {{< var ch17.sw_rule05_kf >}} | {{< var ch17.sw_rule05_ate >}} | {{< var ch17.sw_rule05_terr >}} | {{< var ch17.sw_rule05_date >}}, {{< var ch17.sw_rule05_dterr >}} | {{< var ch17.sw_rule05_res >}} |
+| setting | mean (ms) | 99th pct. (ms) | meets budget | keyframes |
+|:---|---:|---:|:---:|---:|
+| base | {{< var ch17.sw_base_ms >}} | {{< var ch17.sw_base_p99 >}} | {{< var ch17.sw_base_meets >}} | {{< var ch17.sw_base_kf >}} |
+| 1000 features | {{< var ch17.sw_n1000_ms >}} | {{< var ch17.sw_n1000_p99 >}} | {{< var ch17.sw_n1000_meets >}} | {{< var ch17.sw_n1000_kf >}} |
+| 500 features | {{< var ch17.sw_n500_ms >}} | {{< var ch17.sw_n500_p99 >}} | {{< var ch17.sw_n500_meets >}} | {{< var ch17.sw_n500_kf >}} |
+| window 3 | {{< var ch17.sw_win3_ms >}} | {{< var ch17.sw_win3_p99 >}} | {{< var ch17.sw_win3_meets >}} | {{< var ch17.sw_win3_kf >}} |
+| ratio 0.5 | {{< var ch17.sw_rule05_ms >}} | {{< var ch17.sw_rule05_p99 >}} | {{< var ch17.sw_rule05_meets >}} | {{< var ch17.sw_rule05_kf >}} |
 
-: One change at a time against the budget. Times alone on frames 0 to 599; keyframes, ATE and segment error over all
-of KITTI 00, changes against the base configuration. {#tbl-rt-sweep}
+: The time of each setting, alone on frames 0 to 599, and its keyframes over all of KITTI 00. The base has 2000 features, a bundle adjustment window of 10 and a
+keyframe ratio of 0.7, and each row changes one of them. {#tbl-rt-sweep}
 
-One change met the whole budget (@fig-rt-budget): 500 features, at {{< var ch17.sw_n500_ms >}} ms on average and
-{{< var ch17.sw_n500_p99 >}} ms at the 99th percentile. 1000 features ({{< var ch17.sw_n1000_ms >}} ms) and the
-keyframe ratio 0.5 ({{< var ch17.sw_rule05_ms >}} ms) also cut the mean below 50 ms but left the 99th percentile
-above the period. For drops alone every change is enough: by @eq-rt-nodrop on the measured times the base configuration loses
-{{< var ch17.sw_base_drop >}} frame of 600 and each of the five changes none. Fewer features cost accuracy that one run resolves: 1000 and 500 features changed the ATE by
-{{< var ch17.sw_n1000_date >}} m and {{< var ch17.sw_n500_date >}} m, beyond the floor of {{< var ch17.floor_ate >}} m.
-The two differ from each other by less than the floor, so this run does not order them. The ratio 0.5 changed
-the ATE by {{< var ch17.sw_rule05_date >}} m, which one run does not resolve, although it closed
-{{< var ch17.sw_rule05_loops >}} loops against {{< var ch17.sw_base_loops >}}. Fewer features shorten every frame, as
-@tbl-rt-stages predicts, but they probably also leave fewer matches for loop detection (not tested here); a keyframe rule that fires less often
-removes about a third of the keyframes ({{< var ch17.sw_rule05_kf >}} against {{< var ch17.sw_base_kf >}}). A smaller bundle adjustment window changed the accuracy by less than the floor and shortened the
-mean less than either of those. The 99th percentile is set by keyframe frames, and only the smallest feature count
-brought those under one period here, at the price above; the remedy of @sec-rt-threads, moving local mapping off the tracking thread, attacks
-exactly that tail, and the two-thread model's tracking latency, {{< var ch17.m_slow1_track_lat_ms >}} ms at the
-99th percentile, is inside the budget's second condition without any loss of keyframes.
+Two changes met the whole budget (@fig-rt-budget): 1000 features, at {{< var ch17.sw_n1000_ms >}} ms on average and {{< var ch17.sw_n1000_p99 >}} ms at the 99th percentile, and
+500 features, at {{< var ch17.sw_n500_ms >}} and {{< var ch17.sw_n500_p99 >}} ms. The means of the window of 3, of the keyframe ratio 0.5 and, only just, of the base are below 50 ms too, but their
+99th percentiles are above the period. That percentile is set by keyframe frames, and only fewer features brought those under one period here.
 
-Read the 99th-percentile column again with @eq-rt-nodrop in mind. 1000 features, the window of 3 and the ratio 0.5 miss
-100 ms and stay below 200 ms, so at most one frame in a hundred can cost a drop on its own there; a keep-last queue
-might accept any of the three, and the first and last also meet the condition on the mean. How many frames each would drop depends on whether slow frames
-follow each other, which a percentile cannot say. These runs stored the percentiles and not each frame's time, so the
-count is missing from the table; `validate.py` now records it (`sw_*_drop`) for the next timed run. "Only 500 features
-passed" is a statement about the budget, not about the queue.
+What does it cost? Until December 2026 this page answered from one run per setting. In three full runs, with small changes of the program between them, 1000 features gave
+an ATE of 2.70, 4.04 and {{< var ch17.sw_n1000_ate >}} m. The base was 1.77, 1.74 and {{< var ch17.sw_base_ate >}} m. So the table said "resolved" or "unresolved" for the same setting, depending on the day.
+The rule behind the word was at fault. It measured the spread between runs on the base system only, and assumed that a weakened system scatters no more than that.
 
-![Each configuration's 99th-percentile time per frame against its ATE over KITTI 00. A point that met the whole budget
-(mean and 99th percentile) is a blue dot; only 500 features did. The squares did not. The blue area is below the limit for the 99th
+`diag_sweep.py` runs every setting from {{< var ch17.ds_n >}} start frames. A change is resolved when the medians differ by more than the ground truth can be trusted,
+{{< var ch17.floor_ate >}} m or {{< var ch17.floor_terr >}} points, and a rank-sum test finds the two groups of runs too far apart for chance (@tbl-rt-accuracy).
+
+| setting | ATE (m) | range (m) | segment error (%) | ATE change (m) | error change | resolved |
+|:---|---:|:---:|---:|---:|---:|:---:|
+| base | {{< var ch17.ds_base_ate >}} | {{< var ch17.ds_base_range >}} | {{< var ch17.ds_base_terr >}} |  | | |
+| 1000 features | {{< var ch17.ds_n1000_ate >}} | {{< var ch17.ds_n1000_range >}} | {{< var ch17.ds_n1000_terr >}} | {{< var ch17.ds_n1000_date >}} | {{< var ch17.ds_n1000_dterr >}} | yes |
+| 500 features | {{< var ch17.ds_n500_ate >}} | {{< var ch17.ds_n500_range >}} | {{< var ch17.ds_n500_terr >}} | {{< var ch17.ds_n500_date >}} | {{< var ch17.ds_n500_dterr >}} | yes |
+| window 3 | {{< var ch17.ds_win3_ate >}} | {{< var ch17.ds_win3_range >}} | {{< var ch17.ds_win3_terr >}} | {{< var ch17.ds_win3_date >}} | {{< var ch17.ds_win3_dterr >}} | no |
+| ratio 0.5 | {{< var ch17.ds_rule05_ate >}} | {{< var ch17.ds_rule05_range >}} | {{< var ch17.ds_rule05_terr >}} | {{< var ch17.ds_rule05_date >}} | {{< var ch17.ds_rule05_dterr >}} | yes |
+
+: The accuracy of each setting over all of KITTI 00, medians and ranges of {{< var ch17.ds_n >}} runs from start frames 0 to 7. {#tbl-rt-accuracy}
+
+- 1000 features cost {{< var ch17.ds_n1000_date >}} m and {{< var ch17.ds_n1000_dterr >}} points. The segment error resolves it. The ATE difference alone is below what this ground truth can show
+- 500 features cost {{< var ch17.ds_n500_date >}} m, with runs from {{< var ch17.ds_n500_range >}} m. The single run in the old table, {{< var ch17.sw_n500_ate >}} m, was the best of the {{< var ch17.ds_n >}}
+- the ratio 0.5 removes about a third of the keyframes, closes {{< var ch17.sw_rule05_loops >}} loops instead of {{< var ch17.sw_base_loops >}}, and costs about as much as 1000 features, without meeting the budget
+- the window of 3 costs nothing that {{< var ch17.ds_n >}} runs can see
+
+With 500 features the runs that close fewer loops tend to end worse: 14 loops in the run that ends at 19.1 m, 17 in the run that ends at 4.1 m. The number of loops is not the whole story, because a
+run with 17 loops also ended at 8.7 m.
+
+For this machine and this budget the choice is 1000 features, with little margin: in the run of 23 December its 99th percentile was 114.6 ms, and it missed. The other remedy is that of @sec-rt-threads. Moving local mapping off the tracking thread attacks the same tail, and the two-thread
+model's tracking latency, {{< var ch17.m_slow1_track_lat_ms >}} ms at the 99th percentile, is inside the budget's second condition without any loss of keyframes.
+
+Read the 99th-percentile column again with @eq-rt-nodrop in mind. The window of 3 and the ratio 0.5 miss 100 ms and stay below 200 ms, so at most one frame in a hundred can cost a drop on
+its own there. How many frames each would drop depends on whether slow frames follow each other, which a percentile cannot say. By the queue model on the measured times, none of the
+settings in the table loses a frame of the 600, the base included. The budget asks for more than the queue does.
+
+![Each configuration's 99th-percentile time per frame against its ATE over KITTI 00, on a logarithmic axis. Short bars: the {{< var ch17.ds_n >}} runs. The marker is their median, a blue dot when the
+setting met the whole budget (mean and 99th percentile) and a square when it did not. The blue area is below the limit for the 99th
 percentile.](figures/budget.png){#fig-rt-budget width=70%}
 
 The times in @tbl-rt-sweep are one run each on a shared machine; the load average while they ran is stored with each
@@ -708,14 +721,14 @@ solve is the right tool; the slopes there are why.
 `validate.py` runs, in order and alone on the machine: the clock checks, the profile over all of KITTI 00, three
 real-time replays of frames 0 to 599, the timing of each configuration on the same frames, and the three
 virtual-time runs; then the seven configurations over all of KITTI 00 in parallel for their accuracy only, and the
-pose-graph timing. The whole run took {{< var ch17.run_min >}} min on a machine with no other job. The first full
+pose-graph timing. The whole run took {{< var ch17.run_min >}} min on a machine with no other heavy job. The first full
 run after the fix of @sec-rt-drops ran while other jobs held the load average between 49 and 86; it took 37 min and
 failed P1 and D3 (`ledger.md`). Every timing is stored with the load average at
 the time (`loads` in `results.json`). The smoke run (`--smoke`) uses the same code on frames 0 to 199 and 0 to 149;
 after the fix it failed P1 twice under that load and passed at a load near 4. After the first smoke run, which passed, the timing of the sweep moved out of the parallel
 batch because the base configuration ran 1.66 times slower per frame there than alone; nothing else changed (see
-`ledger.md`). Checks: {{< var ch17.status >}}. D3 fails, and @sec-rt-drops shows why its outcome
-changes from run to run.
+`ledger.md`). Checks: {{< var ch17.status >}}. D3 passes in this run, and @sec-rt-drops shows why its
+outcome changes from run to run.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
@@ -727,7 +740,7 @@ changes from run to run.
 | Q2 | queue model, bounded | M/M/1/K blocking probability | 0.01 | pass |
 | D1 | replay counts | sequence-number gaps | exact | pass |
 | D2 | replay drops | queue model on the replay's times | 1 % of frames | pass |
-| D3 | silent drops | ground truth at the true frames | 5 % dropped, ATE 5 times | fail, open (passed on 2026-12-22) |
+| D3 | silent drops | ground truth at the true frames | 5 % dropped, ATE 5 times | pass (failed on 23 December 2026; changes with the frames dropped) |
 | T1 | keyframe schedule | Lindley's recursion, @eq-rt-bound | exact, bound | pass |
 | S1 | pose-graph $H$ | @eq-rt-nnz; slopes 3 and 1 | exact; $\ge 2$, $\le 1.5$, ratio 10 | pass |
 | W1 | warnings | none | 0 | pass |
@@ -1203,7 +1216,7 @@ is to hold everything fixed except one thing and to read the quantity the compar
 
 A time per frame is several times another chapter's for the same code. Chapter 16 measured
 {{< var ch16.ms_frame_full >}} ms per frame, this chapter {{< var ch17.p_mean_ms >}} ms. Before comparing algorithms,
-compare conditions: chapter 16 ran thirteen configurations at once, each process free to start as many BLAS threads
+compare conditions: chapter 16 runs {{< var ch16.n_jobs >}} configurations at once, each process free to start as many BLAS threads
 as the machine has cores; this chapter runs one process with every library on one thread. The test that would
 separate the two is the same 200 frames alone, once with one BLAS thread and once with the default 32. Run twice each
 after the lab, at load averages between 15 and 19, it gave 194 and 82 ms per frame with one thread and 130 and 89 ms
@@ -1212,7 +1225,7 @@ machine, at that load, the cause is not isolated (`ledger.md`). What the test do
 timing comparison here has to beat.
 
 A queue model's prediction misses the real replay. Feed the model the replay's own measured send and service times.
-If it then reproduces the drops, as it did here to one frame of 600 (check D2), the model is right and the service times changed:
+If it then reproduces the drops, as it did here (check D2), the model is right and the service times changed:
 here the mean went from {{< var ch17.p_mean_ms >}} ms in the profile to {{< var ch17.r_s1_svc_ms >}} ms in the
 replay, for reasons this chapter did not separate. If it still misses, the queue rule in the model and in
 the code differ; test the two on a hand case such as @sec-rt-queue's seven frames.
@@ -1256,7 +1269,7 @@ on present hardware, frame by frame, with checks whose truth does not depend on 
 4. In @sec-rt-drops, a subscriber has only stamps, no frame numbers. Write the test that finds the gaps from the KITTI
    timestamps, with a tolerance that never fires on KITTI's own interval jitter
    ({{< var ch17.dt_min_ms >}} to {{< var ch17.dt_max_ms >}} ms)
-5. Combine the two cheapest changes of @tbl-rt-sweep that each met part of the budget. Predict whether the combination
-   meets all of it and whether its ATE change exceeds the floor, then run it
+5. The window of 3 cost nothing, and 1000 features met the budget by a few milliseconds. Combine the two. Predict the 99th percentile and the median ATE, then run
+   the combination from the eight start frames of `diag_sweep.py`
 6. Rerun the pose-graph timing with a dense matrix of 2400 poses. Predict its memory from @eq-rt-nnz and its time from
    the measured slope before you start it, and stop if the prediction exceeds your machine's memory

@@ -413,3 +413,17 @@ are wall-clock.
 - Wrong since 23 December: "trusting the rotations a hundred times less costs more than half a metre" (2.43 m against 1.76 m). The solve behind it had not converged. The same
   script: 2.48 m after 20 iterations from 1e-3, 1.85 m after 500 and after 20 from 1e-12, against 1.95 m with identity weights. Text corrected
 - One closure still ends unconverged after 20 iterations: the run without relocalisation, from a jump of 261 m. The event and the log now say so
+- Run once more the same morning on a quiet machine: every check and every value is the same, only the times differ (138 ms per frame against 354 ms, 11.8 min against 47 min). The chapter shows these times
+
+## 2026-12-25 The ablation from eight start frames, and one run that went wrong
+
+- Why: chapter 17's sweep showed the same day that one run per setting cannot carry the word "resolved"
+- `ablation_starts.py`, rule written before the run, four known answers reproduced. Local BA +0.23 points (one run said +0.38), loop closing +5.58 m (+6.15), culling
+  -0.08 m and -0.04 points. The three verdicts stand
+- Without culling, start 5: 7.05 m against 1.64 to 1.88 m. Traced to one closure (frame 2481 to 410) by the ATE after every closure. Loop error against the ground truth 1.92 m and
+  0.46 deg, 54 inliers, 18.5 m between the views
+- First suspicion refuted: that closure and the next one ended unconverged at 20 iterations. Finished, the first gives the same map (2.33 m, 36 iterations)
+- `loop_weight.py`: a tenth of the information on that loop gives 1.35 m, a hundredth 1.22 m, against 1.18 m before the closure. The equal weight bends the map
+- A draft of the text said that no other run closes this loop. Recording the closures of all 16 runs with and without culling refuted it: starts 0 and 1 without culling close it too,
+  0.70 and 0.72 m off, without harm. The full system closed 167 loops in eight runs, none between frames more than 8 m apart
+- Status: open. The weights of the graph's edges are the candidate

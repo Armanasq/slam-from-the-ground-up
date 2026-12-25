@@ -3,6 +3,19 @@
 One entry per failed check or finding. Hours
 are wall-clock.
 
+## 2026-12-25 One run per setting could not answer the question of the sweep
+
+- Found when the chapter ran again on a quiet machine: 1000 features went from "+2.30 m, resolved" to "+0.53 m, unresolved". Three full runs with small changes of the
+  program between them had 2.70, 4.04 and 2.47 m
+- Cause: the resolution floor came from two runs of the base system. A weakened system scatters more: from eight start frames the base gives 1.79 to 2.20 m, 1000
+  features 2.41 to 3.99 m, 500 features 4.11 to 19.14 m
+- Test (`diag_sweep.py`, rule written before the run, six known answers reproduced): medians and an exact rank-sum test. 1000 features +0.87 m and +0.26 points,
+  500 features +5.27 m and +1.21 points, ratio 0.5 +0.83 m and +0.29 points, all resolved; window 3 +0.02 m and 0.00 points, not resolved
+- Changed: the table and the text of the sweep. 500 features was the only setting said to meet the budget; 1000 features does too, at 92.8 ms against the limit of 100 ms on a quiet
+  machine (114.6 ms on 23 December), so with little margin
+- The window of 5 left the table, because it was timed and not run from eight starts
+- D3 passed in this run (0.64 m placed correctly, 30.6 m read one per frame), after failing on 23 December. Which frames are dropped decides it (`diag_spread.py`)
+
 ## 2026-12-22 review: text corrections (no code, check or result changed)
 
 - "The second condition is what a keep-last queue of depth 1 needs": it is sufficient, not necessary.

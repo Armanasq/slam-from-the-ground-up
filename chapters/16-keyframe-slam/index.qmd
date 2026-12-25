@@ -95,8 +95,7 @@ exist then depends on how fast the computer is, and two runs on the same images 
 give ATEs of {{< var ch16.orb_k_ate_runs >}} m on KITTI 00. Here every keyframe is processed completely before the
 next frame, so the system is deterministic, and it is slow: {{< var ch16.ms_frame_full >}} ms per frame on KITTI 00,
 of which tracking takes {{< var ch16.ms_track >}} ms, local mapping {{< var ch16.ms_mapping >}} ms and loop closing
-{{< var ch16.ms_loop >}} ms. (This run shared the machine
-with other jobs. The run before it, on a calmer machine, took 210 ms per frame.) Second, a loop correction runs while tracking continues on the uncorrected map, so
+{{< var ch16.ms_loop >}} ms. Second, a loop correction runs while tracking continues on the uncorrected map, so
 ORB-SLAM stops local mapping during the correction and has to merge the keyframes made meanwhile; here nothing moves
 while the correction runs. Third, ORB-SLAM2's full bundle adjustment after each loop runs in its own thread, is
 aborted when a new loop arrives, and its result is merged by propagating each keyframe's correction through the
@@ -607,6 +606,45 @@ keyframe looks redundant. The difference that remains between the two runs comes
 run: points failing the 25 % test leave the tracking map, tracking finds fewer inliers, and the keyframe rule fires a
 little more often.
 
+### The same question from eight starts {#sec-sys-eight}
+
+One run each is thin evidence. The floors come from two runs of the full system, and a system with a part removed may scatter more. `ablation_starts.py` runs all four from
+the start frames 0 to 7 and calls a change resolved when the medians differ by more than the same floors and a rank-sum test finds the groups too far apart for chance.
+
+| removed | ATE (m) | range (m) | segment error (%) | ATE change (m) | error change | resolved |
+|:---|---:|:---:|---:|---:|---:|:---:|
+| nothing | {{< var ch16.as_base_ate >}} | {{< var ch16.as_base_range >}} | {{< var ch16.as_base_terr >}} | | | |
+| local BA | {{< var ch16.as_nolba_ate >}} | {{< var ch16.as_nolba_range >}} | {{< var ch16.as_nolba_terr >}} | {{< var ch16.as_nolba_date >}} | {{< var ch16.as_nolba_dterr >}} | yes |
+| loop closing | {{< var ch16.as_noloop_ate >}} | {{< var ch16.as_noloop_range >}} | {{< var ch16.as_noloop_terr >}} | {{< var ch16.as_noloop_date >}} | {{< var ch16.as_noloop_dterr >}} | yes |
+| culling | {{< var ch16.as_nocull_ate >}} | {{< var ch16.as_nocull_range >}} | {{< var ch16.as_nocull_terr >}} | {{< var ch16.as_nocull_date >}} | {{< var ch16.as_nocull_dterr >}} | no |
+
+: The ablations again, medians and ranges of eight runs each. {#tbl-sys-eight}
+
+The three verdicts stand. Loop closing carries the ATE and local bundle adjustment the segment error, both a little less than the single runs said, and culling makes no
+difference that this data can show.
+
+One of the 32 runs went wrong. Without culling, from frame 5, the ATE is 7.05 m, and the other seven end between 1.64 and 1.88 m. The error doubles at one closure, frame 2481
+to 410. The place is right and the measured pose is poor: {{< var ch16.lw_err >}} m and {{< var ch16.lw_err_deg >}}° off the reference. The two frames are {{< var ch16.lw_apart >}} m apart, and 54 matches carry the pose where 50 are
+required. Two other runs without culling close the same loop from nearly the same frames, measure it 0.7 m off, and take no harm. A loop at such a distance is a matter of luck.
+
+What turns a poor loop into a bent map is its weight. A good loop had been closed 41 frames before, and the two contradict each other. In the graph every edge has the same information, so a loop
+with metres of error counts as much as an odometry step with centimetres. `loop_weight.py` solves the graph of that closure again:
+
+| information on the loop | iterations | ATE after the closure (m) |
+|:---|---:|---:|
+| 1, as in the run | {{< var ch16.lw_run_iters >}}, not converged | {{< var ch16.lw_run_ate >}} |
+| 1 | {{< var ch16.lw_long_iters >}} | {{< var ch16.lw_long_ate >}} |
+| 0.1 | {{< var ch16.lw_tenth_iters >}} | {{< var ch16.lw_tenth_ate >}} |
+| 0.01 | {{< var ch16.lw_hundredth_iters >}} | {{< var ch16.lw_hundredth_ate >}} |
+
+: One poor loop at four settings. The ATE before the closure was {{< var ch16.lw_before >}} m. {#tbl-sys-loop-weight}
+
+The run had stopped at its limit of 20 iterations, which looked like the cause. It is not. The finished solve gives the same map. With a hundredth of the information the loop does almost no harm.
+
+The full system met no such loop. In its eight runs every closed loop joins frames less than 8 m apart. Nothing in its code prevents one, so the risk is there.
+
+### Which edges the loop correction needs
+
 The essential graph's threshold was swept at every one of the {{< var ch16.n_closures_k >}} closures, solving the same
 loop from the same state with each graph and keeping only the $\theta = 100$ result. Most closures have little to correct,
 because an earlier one on the same stretch did the work: {{< var ch16.a4_n_jump1 >}} of them move the current keyframe by
@@ -639,9 +677,8 @@ reason was wrong. `damping_effects.py` solves that closure again with those weig
 500 iterations from the same start give {{< var ch16.de_rot001_old_500 >}} m, and twenty from the new damping also give {{< var ch16.de_rot001_new >}} m. The half metre was the distance that the
 solver had not travelled yet (@sec-sys-correct-damping). When two settings differ, first ask whether both runs were finished.
 
-From the tree to the whole graph the edges grow about
-sevenfold. The solve time grew fivefold in the run before and tenfold in this one, which shared the machine with
-other jobs, so read the column for its order of magnitude only. ORB-SLAM's own sweep on KITTI 09 found the same: RMSE between 8.36 and 8.95 m for $\theta_{\min}$ from 200 to
+From the tree to the whole graph the edges and the solve time both
+grow about six- to sevenfold. ORB-SLAM's own sweep on KITTI 09 found the same: RMSE between 8.36 and 8.95 m for $\theta_{\min}$ from 200 to
 15, with edges from 890 to 6663 [@murartal2015orbslam, pdf p. 15]. In an earlier smoke run, before the merge case of
 @sec-sys-reloc-fail was added, the tree alone did differ by tens of metres at a loop that joined a second map; there
 the sparse graphs had not converged in twenty iterations, and with two hundred they reached the same answer
@@ -805,8 +842,9 @@ through `run_orbslam3.py`, three times per sequence, from the chapter 35 build w
 jump of @sec-sys-callsite, EuRoC frames 0 to 299 and 300-frame ORB-SLAM3 runs. Checks: {{< var ch16.status >}}. The
 checks were written in `validate.py` before the first run, F1r's on 20 December 2026, after I retired F1 and
 before F1r's first run; after the first smoke run one line of L1 changed to read the ground truth at the right frame
-(`ledger.md`), and nothing else. The F1r run shared the machine with other jobs, load averages
-{{< var ch16.f1r_loadavg >}} at its end, which slows it but changes no number.
+(`ledger.md`), and nothing else. The configurations run side by side and slow each other down; the load averages were
+{{< var ch16.f1r_loadavg >}} at the end. Load changes the times and nothing else: a run beside other jobs, at 354 ms per
+frame, gave the same accuracy to the last printed digit.
 
 | check | compared | independent answer | threshold | outcome |
 |---|---|---|---|---|
@@ -1382,7 +1420,8 @@ raising the iteration count, ask what the iterations are spent on (@sec-sys-corr
 
 A configuration seems to beat another by a little. Compare the difference with the jitter run, which changes nothing
 but the first frame. Here that spread was {{< var ch16.jit_date >}} m, smaller than the ground truth's own
-inconsistency at revisits, so the floor of 1 m came from the reference, not from the system.
+inconsistency at revisits, so the floor of 1 m came from the reference, not from the system. Two runs of the good system say nothing about the scatter of the changed one.
+Run both from several starts, as @sec-sys-eight does.
 
 ## Where this stops {#sec-sys-stops}
 

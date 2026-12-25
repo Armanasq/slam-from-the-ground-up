@@ -11,8 +11,8 @@ One entry per failed check or self-found error, newest first.
   gauge held needs 21 iterations instead of 30 and is still the slowest of the three
 - K3 now passes: 136 mm against 114 mm, before 435 mm against 460 mm. The free solutions are the same (K3b still 63 mm and 34 mm); the reference moved from 452 mm to 122 mm.
   So the verdict followed the reference, which is why K3 was retired. It stays retired and K3r, which does not depend on the reference, stays in its place
-- Timings: this run shared the machine with other jobs and took twice as long, so the chapter keeps the timings and the T1 result of the run of 23 December, when nothing
-  else was running. `bal_sec_*` in `results.json` are from the loaded run and are not used in the text
+- Two runs after the repair, one beside other jobs and one on a quiet machine (load average 4 at its start). Every value but the timings is the same in both. The timings are from the
+  second: T1's Schur slope 1.10, and 5.6 min for the whole run
 
 ## 2026-12-22 review: five text errors corrected (no code, check or result changed)
 
