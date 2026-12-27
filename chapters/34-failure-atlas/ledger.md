@@ -244,3 +244,9 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
   B1 goes from 20 to 21 of 48 and still fails. No verdict changed.
 - The statement in chapter 36's ledger and in RECORD.md that no published number depended on the bug was wrong: the comparison behind it used on-grid offsets only.
 - Text: the time offset no longer costs more than the bias step. Time per keyframe on the whole of V2_01: 51 ms on an idle machine.
+
+## 2026-12-27 The full run repeated, nothing replaced
+
+- All runs computed again with the current library (9 min): every check has the verdict and the detail recorded before, and the other values agree within one or two units of their last digit.
+  Apart from the times: 53 ms per keyframe against 51, on the mystery run 203 against 212 (95th percentile 280 against 249)
+- The load was 2.9 at the start, but other programs were at work by the end, so the published times stay those of the idle machine of 23 December
