@@ -840,13 +840,13 @@ window.Quarto = {
 <p>The code runs on an NVIDIA card with NVIDIA’s compiler, <code>nvcc</code>. Without one you can still follow everything here except the timings: the hand examples need only paper. All times come from one laptop, with an RTX 4090 Laptop GPU and an Intel Core i9-13980HX, while other work was running on it. Expect other numbers on yours, and the same shapes.</p>
 <section id="sec-gpu-ceiling" class="level2" data-number="37.1">
 <h2 data-number="37.1" class="anchored" data-anchor-id="sec-gpu-ceiling"><span class="header-section-number">37.1</span> What can it gain at most?</h2>
-<p>The scan matcher of chapter 25 spends 34 % of its time in one place, the search over positions and angles. That is with the search already compiled: 6.9 ms of the 20.3 ms that a match takes. It looks like the part to give to a GPU, since every candidate pose can be scored independently of the others.</p>
-<p>Suppose the GPU did the search in no time at all. The match would still take the other 20.3 − 6.9 ms, so the whole job would gain a factor of 1.5. No kernel, however good, gets past that. In general, if a share <span class="math inline">\(p\)</span> of the time is moved, runs <span class="math inline">\(s\)</span> times faster there, and copying the data back and forth costs a share <span class="math inline">\(c\)</span> of the old time, then the gain is</p>
+<p>The scan matcher of chapter 25 spends 32 % of its time in one place, the search over positions and angles. That is with the search already compiled: 5.2 ms of the 16.3 ms that a match takes. It looks like the part to give to a GPU, since every candidate pose can be scored independently of the others.</p>
+<p>Suppose the GPU did the search in no time at all. The match would still take the other 16.3 − 5.2 ms, so the whole job would gain a factor of 1.5. No kernel, however good, gets past that. In general, if a share <span class="math inline">\(p\)</span> of the time is moved, runs <span class="math inline">\(s\)</span> times faster there, and copying the data back and forth costs a share <span class="math inline">\(c\)</span> of the old time, then the gain is</p>
 <p><span id="eq-gpu-amdahl"><span class="math display">\[
 G = \frac{1}{(1 - p) + p / s + c} \;&lt;\; \frac{1}{1 - p} .
 \tag{37.1}\]</span></span></p>
 <p>With <span class="math inline">\(p = 0.33\)</span> and <span class="math inline">\(s = 10\)</span> it is <span class="math inline">\(1 / (0.67 + 0.033) = 1.42\)</span>, before a single byte is copied. This was learnt the slow way. The first GPU version of this matcher moved the search alone. It was correct, it was faster than the compiled search, and the match as a whole became only 1.1 to 1.2 times faster (<code>docs/native-kernels.md</code>).</p>
-<p>The version that <code>slamfoundry</code> has now moves the whole match: the points go over once, and the card builds the lookup table, turns the scan to every angle, searches, and sends one pose back. That takes 0.8 ms, a factor of 25. The arithmetic on the card is no cleverer than before. What changed is <span class="math inline">\(p\)</span>.</p>
+<p>The version that <code>slamfoundry</code> has now moves the whole match: the points go over once, and the card builds the lookup table, turns the scan to every angle, searches, and sends one pose back. That takes 0.7 ms, a factor of 22. The arithmetic on the card is no cleverer than before. What changed is <span class="math inline">\(p\)</span>.</p>
 <p><a href="#fig-gpu-match" class="quarto-xref">Figure&nbsp;<span>37.1</span></a> draws the four cases as bars of time. Moving the search can only shorten the part of the first bar to the right of the dotted line. The grey part stays where it is, however fast the card gets. Only the last bar gets past the line, because no grey is left in it.</p>
 <div id="fig-gpu-match" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -883,27 +883,27 @@ Table&nbsp;37.1: Whole jobs with the copies included, after one call to warm up.
 <tbody>
 <tr class="odd">
 <td>scan match (chapter 25)</td>
-<td>20.3 ms</td>
-<td>0.8 ms</td>
-<td>25</td>
+<td>16.3 ms</td>
+<td>0.7 ms</td>
+<td>22</td>
 </tr>
 <tr class="even">
 <td>map from 10 scans, 0.2 m voxels (chapter 28)</td>
-<td>150 ms</td>
-<td>35 ms</td>
-<td>4.3</td>
+<td>133 ms</td>
+<td>28 ms</td>
+<td>4.8</td>
 </tr>
 <tr class="odd">
 <td>the same with 0.8 m voxels</td>
-<td>36 ms</td>
-<td>28 ms</td>
-<td>1.3</td>
+<td>32 ms</td>
+<td>23 ms</td>
+<td>1.4</td>
 </tr>
 <tr class="even">
 <td>bundle adjustment, 10 iterations, 21 cameras (chapter 12)</td>
-<td>139 ms</td>
-<td>18 ms</td>
-<td>7.7</td>
+<td>122 ms</td>
+<td>17 ms</td>
+<td>7.4</td>
 </tr>
 </tbody>
 </table>
@@ -1016,7 +1016,7 @@ Figure&nbsp;37.2: The gain of the whole job against the share that was moved, fo
 </div>
 </div>
 <p>The answers are 0.27 ms and 0.28 ms. Sixteen thousand descriptors cost about as much as one.</p>
-<p>A single GPU thread is slow. It needs 0.24 ms for 2000 comparisons, 119 ns each, while one core of the processor needs 1.2 ns with compiled code. Arithmetic is not what takes so long: a multiplication and an addition cost the same thread 4 ns (step 3 of <a href="#sec-gpu-write" class="quarto-xref"><span>Section 37.9</span></a>). Most of the rest is probably waiting for memory, and the card does not make that wait shorter. It gives the time to other threads: the state of the threads that are under way stays on the chip, so switching between them costs nothing <span class="citation" data-cites="nvidia2026cuda"><a href="../../references.html#ref-nvidia2026cuda" role="doc-biblioref">[48]</a>, pdf p.&nbsp;170</span>. This card has 76 processors with up to 2048 threads each <span class="citation" data-cites="nvidia2026cuda"><a href="../../references.html#ref-nvidia2026cuda" role="doc-biblioref">[48]</a>, pdf p.&nbsp;539</span>, 155648 in all. Up to some tens of thousands of threads you mostly fill time that was being wasted, and at 40,000 the curve in <a href="#fig-gpu-size" class="quarto-xref">Figure&nbsp;<span>37.3</span></a> starts to rise.</p>
+<p>A single GPU thread is slow. It needs 0.24 ms for 2000 comparisons, 119 ns each, while one core of the processor needs 1.0 ns with compiled code. Arithmetic is not what takes so long: a multiplication and an addition cost the same thread 4 ns (step 3 of <a href="#sec-gpu-write" class="quarto-xref"><span>Section 37.9</span></a>). Most of the rest is probably waiting for memory, and the card does not make that wait shorter. It gives the time to other threads: the state of the threads that are under way stays on the chip, so switching between them costs nothing <span class="citation" data-cites="nvidia2026cuda"><a href="../../references.html#ref-nvidia2026cuda" role="doc-biblioref">[48]</a>, pdf p.&nbsp;170</span>. This card has 76 processors with up to 2048 threads each <span class="citation" data-cites="nvidia2026cuda"><a href="../../references.html#ref-nvidia2026cuda" role="doc-biblioref">[48]</a>, pdf p.&nbsp;539</span>, 155648 in all. Up to some tens of thousands of threads you mostly fill time that was being wasted, and at 40,000 the curve in <a href="#fig-gpu-size" class="quarto-xref">Figure&nbsp;<span>37.3</span></a> starts to rise.</p>
 <div class="no-row-height column-margin column-container"></div><div id="fig-gpu-size" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-gpu-size-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1040,7 +1040,7 @@ Figure&nbsp;37.3: Left: the kernel with 2000 descriptors in image 2 and more and
 <p>Match 20,000 descriptors against 2000, then 2000 against 20,000. Both make 40 million comparisons. Which one is faster, and by what factor?</p>
 </div>
 </div>
-<p>The first takes 0.29 ms and the second 2.68 ms. In the second each thread’s loop is ten times longer, and a loop inside one thread is the one thing the card cannot spread out. Check G2 puts a number on it: ten times the loop takes 10.0 times as long. So give the threads to the longer side of the problem, and keep what each of them does one after another short. When both sides are long, split the inner loop as well and combine the parts at the end, which is what the scan matcher does with the points of a scan.</p>
+<p>The first takes 0.29 ms and the second 2.39 ms. In the second each thread’s loop is ten times longer, and a loop inside one thread is the one thing the card cannot spread out. Check G2 puts a number on it: ten times the loop takes 8.9 times as long. So give the threads to the longer side of the problem, and keep what each of them does one after another short. When both sides are long, split the inner loop as well and combine the parts at the end, which is what the scan matcher does with the points of a scan.</p>
 <p><a href="#fig-gpu-split" class="quarto-xref">Figure&nbsp;<span>37.4</span></a> draws the two jobs to scale. Each thread is a thin column, and its height is what the thread has to do one step after another. The two coloured areas are equal, but the measured times on the right follow the heights. The grey area is room the card has anyway, so a job should be laid down flat.</p>
 <div id="fig-gpu-split" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -1055,7 +1055,7 @@ Figure&nbsp;37.4: Left: 40 million comparisons split in two ways, to scale. The 
 </section>
 <section id="sec-gpu-time" class="level2 page-columns page-full" data-number="37.3">
 <h2 data-number="37.3" class="anchored" data-anchor-id="sec-gpu-time"><span class="header-section-number">37.3</span> Timing it without fooling yourself</h2>
-<p>Put a clock around the launch of the kernel with 2000 descriptors on each side and it reads 0.001 ms. That is 231 times too good. A launch only hands the work over, and the processor goes on without waiting for the kernel to finish, or even to start <span class="citation" data-cites="nvidia2026cuda"><a href="../../references.html#ref-nvidia2026cuda" role="doc-biblioref">[48]</a>, pdf p.&nbsp;40</span>. To time the kernel, wait for it with <code>cudaDeviceSynchronize()</code> before reading the clock again. A copy back to the processor waits as well, so a badly timed program often shows a kernel that takes nothing and a copy that takes forever.</p>
+<p>Put a clock around the launch of the kernel with 2000 descriptors on each side and it reads 0.001 ms. That is 232 times too good. A launch only hands the work over, and the processor goes on without waiting for the kernel to finish, or even to start <span class="citation" data-cites="nvidia2026cuda"><a href="../../references.html#ref-nvidia2026cuda" role="doc-biblioref">[48]</a>, pdf p.&nbsp;40</span>. To time the kernel, wait for it with <code>cudaDeviceSynchronize()</code> before reading the clock again. A copy back to the processor waits as well, so a badly timed program often shows a kernel that takes nothing and a copy that takes forever.</p>
 <div class="no-row-height column-margin column-container"></div><p><a href="#fig-gpu-clocks" class="quarto-xref">Figure&nbsp;<span>37.5</span></a> puts the processor and the card on one time axis. The first clock stops when the launch has returned, before the kernel has done anything. The second starts after the launch and gets the whole kernel booked on the copy. Only the clock with a wait in it covers the blue bar and nothing else.</p>
 <div id="fig-gpu-clocks" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -1070,11 +1070,12 @@ Figure&nbsp;37.5: Who does what while 2000 descriptors are matched against 2000,
 <p>Two more traps are on the same path:</p>
 <ul>
 <li>The first call is slow. CUDA has to set itself up, and by default a kernel is only loaded when it is first used, so NVIDIA’s own advice is to run once before measuring <span class="citation" data-cites="nvidia2026cuda"><a href="../../references.html#ref-nvidia2026cuda" role="doc-biblioref">[48]</a>, pdf p.&nbsp;348</span>. The first call in a process took 0.1 s here, several hundred times the kernel. Report it on its own: a program that matches one pair of images pays all of it</li>
-<li>The copies count. Here they take 0.021 ms on the way in and 0.007 ms on the way out, little next to the kernel, because the answer is two numbers per descriptor. Sending back the whole <span class="math inline">\(2000 \times 2000\)</span> table of distances, 16 MB of it, to pick the nearest in Python would have been the easy mistake</li>
+<li>The copies count. Here they take 0.021 ms on the way in and 0.006 ms on the way out, little next to the kernel, because the answer is two numbers per descriptor. Sending back the whole <span class="math inline">\(2000 \times 2000\)</span> table of distances, 16 MB of it, to pick the nearest in Python would have been the easy mistake</li>
 </ul>
-<div class="no-row-height column-margin column-container"></div><p>The number to quote is the one a user sees: from a NumPy array to a NumPy array, after one call to warm up, against the best CPU code you have. For 2000 descriptors that is 0.26 ms against 27 ms. The CPU side deserves suspicion too. Its distances alone take 4.8 ms, and the rest goes into finding the nearest two in NumPy. A compiled loop that did both at once could at best get near that, and the card’s lead would shrink from 103 times to about 18. Both statements are true, and only the second one says what the GPU is worth.</p>
-<p>The libraries on the CPU side can be slow without telling you. On this machine the OpenBLAS inside NumPy 1.26 does not recognise the processor and falls back to code for one from 2004. A matrix product then runs at 20 billion operations a second. With <code>OPENBLAS_CORETYPE=Haswell</code> set before Python starts it is 53 billion. The package <code>threadpoolctl</code> prints which code is in use. The kernels of <a href="#tbl-gpu-jobs" class="quarto-xref">Table&nbsp;<span>37.1</span></a> keep their lead with either, but a comparison that did not look could have credited the card with a factor that belongs to an old library.</p>
-<p>Small jobs gain nothing. From 50 descriptors in each image the card is ahead at every size tried (<a href="#fig-gpu-size" class="quarto-xref">Figure&nbsp;<span>37.3</span></a>, right). Below that the copies and the launch cost as much as the whole job does on the processor.</p>
+<div class="no-row-height column-margin column-container"></div><p>The number to quote is the one a user sees: from a NumPy array to a NumPy array, after one call to warm up, against the best CPU code you have. For 2000 descriptors that is 0.25 ms against 21 ms. The CPU side deserves suspicion too. Its distances alone take 4.0 ms, and the rest goes into finding the nearest two in NumPy. A compiled loop that did both at once could at best get near that, and the card’s lead would shrink from 83 times to about 16. Both statements are true, and only the second one says what the GPU is worth.</p>
+<p>The libraries on the CPU side can be slow without telling you. On this machine the OpenBLAS inside NumPy 1.26 does not recognise the processor and falls back to code for one from 2004. A matrix product then runs at 26 billion operations a second. With <code>OPENBLAS_CORETYPE=Haswell</code> set before Python starts it is 59 billion. The package <code>threadpoolctl</code> prints which code is in use. The kernels of <a href="#tbl-gpu-jobs" class="quarto-xref">Table&nbsp;<span>37.1</span></a> keep their lead with either, but a comparison that did not look could have credited the card with a factor that belongs to an old library.</p>
+<p>Other programs distort the comparison too, and not evenly. The first edition of this page was timed while other work was running, and the card came out 103 times faster. Repeated twice on an idle machine, the card needed the same time as before, the processor a quarter less, and the factor was 76 and then 83. A busy processor flatters the card. Two runs that differ by a tenth also show how many digits such a factor has: one.</p>
+<p>Small jobs gain nothing. From 100 descriptors in each image the card is ahead at every size tried (<a href="#fig-gpu-size" class="quarto-xref">Figure&nbsp;<span>37.3</span></a>, right). Below that the copies and the launch cost as much as the whole job does on the processor.</p>
 </section>
 <section id="sec-gpu-sum" class="level2 page-columns page-full" data-number="37.4">
 <h2 data-number="37.4" class="anchored" data-anchor-id="sec-gpu-sum"><span class="header-section-number">37.4</span> Adding numbers so that they add up</h2>
@@ -1084,7 +1085,7 @@ Figure&nbsp;37.5: Who does what while 2000 descriptors are matched against 2000,
 (2^{24} + 1) + 1 = 2^{24}, \qquad 2^{24} + (1 + 1) = 2^{24} + 2 .
 \]</span></p>
 <p>On the left each 1 falls exactly between two floats and is rounded away. The same three numbers give two different sums.</p>
-<p>The lab does it with the 72910 squared residuals of a bundle adjustment problem (BAL 21-11315, chapter 12), which add up to 8826479 px². In 100 runs of the same program on the same data, the floating-point sum took 56 different values, and the worst was 547.6 off (<a href="#fig-gpu-sum" class="quarto-xref">Figure&nbsp;<span>37.6</span></a>). Near 8.8 million two neighbouring floats are 1 apart, so by the end a term under half a pixel² adds nothing, and 32 % of the terms are that small.</p>
+<p>The lab does it with the 72910 squared residuals of a bundle adjustment problem (BAL 21-11315, chapter 12), which add up to 8826479 px². In 100 runs of the same program on the same data, the floating-point sum took 58 different values, and the worst was 541.6 off (<a href="#fig-gpu-sum" class="quarto-xref">Figure&nbsp;<span>37.6</span></a>). Near 8.8 million two neighbouring floats are 1 apart, so by the end a term under half a pixel² adds nothing, and 32 % of the terms are that small.</p>
 <div id="fig-gpu-sum" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-gpu-sum-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1118,7 +1119,7 @@ S = u \sum_i \operatorname{round}(x_i / u), \qquad \Bigl| S - \sum_i x_i \Bigr| 
 <section id="sec-gpu-double" class="level2 page-columns page-full" data-number="37.5">
 <h2 data-number="37.5" class="anchored" data-anchor-id="sec-gpu-double"><span class="header-section-number">37.5</span> What a double costs</h2>
 <p>Gaming cards are built for <code>float</code>. This one does 64 times fewer operations per second in <code>double</code> <span class="citation" data-cites="nvidia2026cuda"><a href="../../references.html#ref-nvidia2026cuda" role="doc-biblioref">[48]</a>, pdf p.&nbsp;539</span>. The lab runs the same loop in both types. With a million threads <code>double</code> is 67 times slower. With a thousand it is 15 times slower, probably because so few threads leave even the few <code>double</code> units partly idle.</p>
-<div class="no-row-height column-margin column-container"></div><p>This matters for SLAM, whose solvers are written in <code>double</code> for good reasons (<a href="../12-bundle-adjustment/index.html#sec-ba-schur" class="quarto-xref"><span>Section 12.4</span></a>). It is tempting to conclude that they belong on the processor. Work it out first. With a million threads this card still makes 296 billion <code>double</code> operations a second, and one core, in a matrix product with the best code, makes 53 billion. A small share of a lot is still a lot. Bundle adjustment on the card is in <code>double</code> from end to end, and it is 7.7 times faster than one core (<a href="#tbl-gpu-jobs" class="quarto-xref">Table&nbsp;<span>37.1</span></a>).</p>
+<div class="no-row-height column-margin column-container"></div><p>This matters for SLAM, whose solvers are written in <code>double</code> for good reasons (<a href="../12-bundle-adjustment/index.html#sec-ba-schur" class="quarto-xref"><span>Section 12.4</span></a>). It is tempting to conclude that they belong on the processor. Work it out first. With a million threads this card still makes 296 billion <code>double</code> operations a second, and one core, in a matrix product with the best code, makes 59 billion. A small share of a lot is still a lot. Bundle adjustment on the card is in <code>double</code> from end to end, and it is 7.4 times faster than one core (<a href="#tbl-gpu-jobs" class="quarto-xref">Table&nbsp;<span>37.1</span></a>).</p>
 <p>So keep <code>double</code> where the method needs it, and use integers, as above, where they do the job. Switching a solver to <code>float</code> because it is faster changes its answers, and then it is a different method that needs its own evidence.</p>
 </section>
 <section id="sec-gpu-silent" class="level2" data-number="37.6">
