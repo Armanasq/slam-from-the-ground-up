@@ -325,11 +325,11 @@ else:
 R.check("M1 memory of unrolling", m1_ok, detail)
 
 # figure: gradient error against iterations, and memory
-f, ax = plt.subplots(1, 2, figsize=(9, 3.4))
+f, ax = plt.subplots(1, 2, figsize=(9, 3.4), layout="constrained")
 k = np.arange(1, 11)
 ax[0].semilogy(k, np.maximum(e_from_start, 1e-17), "o-", color=C[0], label="unrolled from the start $x_0$")
 ax[0].semilogy(np.arange(1, 7), np.maximum(e_trunc, 1e-17), "s--", color=C[1], label="unrolled from detached $x^*$")
-ax[0].semilogy(np.arange(1, 7), e_trunc[0] * rho ** np.arange(6), ":", color=REF, label=r"$\rho^{K-1}$, eq. (truncation)")
+ax[0].semilogy(np.arange(1, 7), e_trunc[0] * rho ** np.arange(6), ":", color=REF, label=r"predicted, $\rho^{K-1}$")
 ax[0].axhline(e_ift, color="#888888", lw=0.8)
 ax[0].text(10, e_ift * 1.6, "implicit, exact H", ha="right", fontsize=8, color="#555555")
 ax[0].set_xlabel("Gauss-Newton steps K"); ax[0].set_ylabel("relative gradient error"); ax[0].legend(fontsize=8)
@@ -337,8 +337,7 @@ if mem:
     ax[1].plot(Ks, [mem[K][0] for K in Ks], "o-", color=C[0], label="unrolled")
     ax[1].axhline(mem["ift"][0], ls="--", color=C[1], label="implicit (16 steps, no graph)")
     ax[1].set_xlabel("Gauss-Newton steps K"); ax[1].set_ylabel("peak GPU memory (MB)"); ax[1].legend(fontsize=8)
-    ax[1].set_title("200 000 range problems at once", fontsize=9)
-f.tight_layout()
+    ax[1].set_title("200 000 range problems at once", fontsize=9); ax[1].set_xticks(Ks)
 R.fig(f, "gradient-cost")
 
 # =============================================================== Part 2: DPVO
@@ -734,19 +733,6 @@ ax.set_xticks(range(len(EUROC))); ax.set_xticklabels([s[:5] for s in EUROC])
 ax.set_yscale("log"); ax.set_yticks([30, 50, 100, 200, 500], ["30", "50", "100", "200", "500"]); ax.minorticks_off(); ax.set_ylim(30, 800)
 ax.set_ylabel("ATE after Sim(3) (mm)"); ax.legend(fontsize=8, loc="upper left")
 R.fig(f, "dpvo-runs")
-
-if scores[EUROC[0]]:
-    s = EUROC[0]
-    t_gt, T_gt, _ = datasets.euroc_groundtruth(s)
-    T_gt = T_gt @ datasets._yaml_T(datasets.euroc_dir(s) / "cam0" / "sensor.yaml")
-    main = sorted([x for x in scores[s] if int(x["run"][4:]) < NRUNS[s]], key=lambda x: x["ate_cam"])
-    med = main[len(main) // 2]
-    A, _ = ev.align(T_gt[med["i_gt"]], med["T"][med["i_est"]], "sim3")
-    f, ax = plt.subplots(figsize=(5, 4))
-    ax.plot(T_gt[:, 0, 3], T_gt[:, 1, 3], color=REF, lw=1, label="ground truth (camera)")
-    ax.plot(A[:, 0, 3], A[:, 1, 3], color=C[0], lw=1.2, label=f"DPVO, median run ({1e3 * med['ate_cam']:.0f} mm)")
-    ax.set_aspect("equal"); ax.set_xlabel("x (m)"); ax.set_ylabel("y (m)"); ax.legend(fontsize=8)
-    R.fig(f, "dpvo-v201")
 
 # ---- R-MH_01, R-MH_03: held-out flights (registered 2026-12-21; docstring) ----
 MH_PAPER = {"MH_01_easy": 0.087, "MH_03_medium": 0.158}          # DPVO Table 2, pdf p. 7, median of 5

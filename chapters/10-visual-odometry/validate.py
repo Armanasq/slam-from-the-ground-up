@@ -561,7 +561,7 @@ ax[1].set(xlabel="x (m)", ylabel="y (m)", title="EuRoC V2_01, SE(3) aligned", as
 if len(lost_e):
     j = lost_e[0]
     ax[1].annotate("tracking lost on landing", xy=(A_eu[min(j, len(A_eu) - 1), 0, 3], A_eu[min(j, len(A_eu) - 1), 1, 3]),
-                   xytext=(0.05, 0.05), textcoords="axes fraction", fontsize=8, arrowprops=dict(arrowstyle="->", lw=0.8))
+                   xytext=(0.27, 0.62), textcoords="axes fraction", fontsize=8, arrowprops=dict(arrowstyle="->", lw=0.8))
 ax[1].legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), fontsize=8)
 R.fig(f, "trajectories")
 
@@ -575,12 +575,12 @@ for k, lab, ls in (("st_f2f", "frame to frame (every frame, map of 1 keyframe)",
     ax[0].plot(Ls, curve(held(var[k])), ls=ls, marker="o", ms=3, label=f"{lab}: {R.values[k + '_kf']} keyframes")
 ax[0].plot(Ls, curve(held(orb_rows[k_med])), color=REF, marker="s", ms=3, label="ORB-SLAM3 stereo, no loops")
 ax[0].set(xlabel="segment length (m)", ylabel="translation error (%)", title="keyframes and local map (held-out)")
-ax[0].legend(fontsize=7)
+ax[0].legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), fontsize=8)
 for k, lab, ls in (("st_z20", "depth capped at 20 m", ":"), ("st_z40", "capped at 40 m", "--"),
                    ("st_main", "disparity of at least 1 px (386 m)", "-")):
     ax[1].plot(Ls, curve(held(var[k])), ls=ls, marker="o", ms=3, label=lab)
 ax[1].set(xlabel="segment length (m)", title="stereo depth limit (held-out)")
-ax[1].legend(fontsize=7)
+ax[1].legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), fontsize=8)
 R.fig(f, "segment-errors")
 
 f, ax = plt.subplots(figsize=(10.5, 3.8), layout="constrained")
