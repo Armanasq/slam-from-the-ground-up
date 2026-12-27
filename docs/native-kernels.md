@@ -46,8 +46,9 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 | `registration.cpp`, `registration.rs` | the sums of a step of NDT and GICP in `registration.register` | on KITTI 00, NDT 23 times and GICP 20 times with the Rust loop, 20 and 17 with the C++ one; `register` 4.2 and 3.5 times. On the held-out scans 2500 and 3500 `register` 4.4 and 5.4 times (NDT), 3.2 times (GICP). Poses differ by at most 2e-16 and lie 5 to 25 mm from the ground truth. What is left is the search in SciPy's k-d tree |
 | `chol.cpp` | SuperLU in a step of `solve.solve` without elimination: a multifrontal sparse Cholesky factorisation whose symbolic step is done once | on four pose graphs 3.2 to 5.1 times faster than SuperLU, on three held-out ones 2.8, 3.7 and 5.4 times. The bar is 1.5 here, because SuperLU is compiled too. See "The graph solver" |
 | `graph.cpp` | residuals and Jacobians of `factors.Between` on SE(2) and SE(3) | 8.6 to 9.8 times, held out 8.0 to 8.8. At most 8e-16 from NumPy. With both kernels `solve.solve` is 1.9 to 3.0 times faster |
+| `tsdf.cpp` | `tsdf.tangent_planes`, `_touched` and `_fuse` for a depth image, `_beams` for a scan | in NumPy they are about 90 % of an image of TUM fr3 at voxels of 1 cm (0.3 s). On sitting_static the normals 5.6 times, the blocks 8.4, the voxels 11, the three together 8.4 times, `integrate_depth` 4.3 times; the beams of KITTI 00 at 0.2 m 10 times, `integrate_scan` 6.1 times. On the held-out walking_static and scans from 1000 the three 11, the beams 8.4, `integrate_depth` 4.0 and `integrate_scan` 6.0 times. Equal bit for bit. All on a busy machine; the normals alone were once at 4.7, before they kept only the rows they need |
 
-Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149.
+Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149, TUM fr3 walking_static for `tsdf`.
 
 ## The graph solver
 
@@ -70,7 +71,7 @@ The last column is with the damping described below; the factorisation was timed
 - The RTAB-Map session FAILED the bar for positions: 3e-6 m between the two codes, where 1e-6 is allowed. The cause was the end of `solve`, not the kernel. Near the minimum the cost changes only by rounding, steps are rejected by chance, the damping grows, and a step that is small because of it counts as an arrival. From ten starts that differ in the last bit NumPy ended 3.4e-6 m from the minimum once, and the kernel at most 1.1e-7 m. Since then the gradient decides where the cost cannot. Ten new starts end 4e-9 m from the minimum with either code, and the two agree to 5e-13 m
 - w10000 did not converge in 100 steps with either code: the damping stayed near 0.3. See the next section
 - A third kernel, for the sums of J^T J into H, was 3.8 to 4.7 times faster than NumPy, under the bar of 5, and was not kept. Memory traffic is the limit, not arithmetic
-- A matrix that is not positive definite, or holds a number that is not finite, gets no answer, as with SuperLU
+- A matrix that is not positive definite, or holds a number that is not finite, gets no answer
 
 CHOLMOD would have been the ready-made choice. Its supernodal part is under the GPL and it would be a new dependency. On the same core, order and matrices this kernel was not slower.
 
