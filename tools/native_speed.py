@@ -26,8 +26,8 @@ def race(f, n=7):
 
 
 def row(name, what, bar, t_nat, t_np, equal):
-    ok = t_np / t_nat >= bar and equal
-    print(f"{name:9s} {what:46s} {1e3 * t_np:9.2f} -> {1e3 * t_nat:8.2f} ms  {t_np / t_nat:5.1f} x (bar {bar})  "
+    ok = t_np / t_nat >= (bar or 0) and equal
+    print(f"{name:9s} {what:46s} {1e3 * t_np:9.2f} -> {1e3 * t_nat:8.2f} ms  {t_np / t_nat:5.1f} x (bar {bar or 'none'})  "
           f"{'equal' if equal else 'DIFFERENT'}  {'PASS' if ok else 'FAIL'}", flush=True)
     return ok
 
@@ -596,6 +596,60 @@ def run_maps(first=2300, n=10):
     return row("maps", f"job: build, {n} scans", 1.5, a, b, same([(x.keys, x.l)], [(y.keys, y.l)])) and ok and miss <= 1e-4
 
 
+def run_tsdf(seq="sitting_static", first=0, scan=2300, n=4):
+    """Depth images of TUM fr3 at voxels of 1 cm and trunc 4 cm. The kernel is all that is compiled of an image: the normals, the blocks it
+    touches, and their voxels. The answer that is not ours is in tools/check_tsdf.py: Open3D's voxels, value by value."""
+    from slamfoundry import dynamic, tsdf
+    S = dynamic.tum_sequence(seq)
+    k = np.arange(first, len(S["t"]), len(S["t"]) // n)[:n]
+    z = [np.where(d <= 4, d, 0).astype(float) for d in (dynamic.tum_frame(S, i)[2] for i in k)]
+    T = S["T_gt"][np.abs(S["t_gt"][:, None] - S["t_depth"][k]).argmin(0)]
+    K, ok = dynamic.K_FR3, True
+    a, b, x, y = race(lambda: [tsdf.tangent_planes(d, K) for d in z])
+    planes = x
+    ok &= row("tsdf", f"tangent_planes, {n} depth images", None, a, b, all(np.array_equal(*p) for q in zip(x, y) for p in zip(*q)))
+    args = [(d, d > 0, P, tsdf._pinhole(K), 0.04, 0.08) for d, P in zip(z, T)]
+    a1, b1, blocks, y = race(lambda: [tsdf._touched(*c) for c in args])
+    ok &= row("tsdf", f"blocks touched, {sum(map(len, y))}", None, a1, b1, all(map(np.array_equal, blocks, y)))
+
+    def fuse():
+        out = []
+        for d, P, c, (m, cos) in zip(z, T, blocks, planes):
+            D, G = np.zeros((2, len(c), 8, 8, 8), np.float32)
+            tsdf._fuse(D, G, np.arange(len(c)), c, 0.01, 0.04, P, tsdf._pinhole(K), d, m, d, cos)
+            out.append((D, G))
+        return out
+    a2, b2, x, y = race(fuse)
+    ok &= row("tsdf", "their voxels", None, a2, b2, all(np.array_equal(*p) for q in zip(x, y) for p in zip(*q)))
+    ok &= row("tsdf", "the three together", 5, a + a1 + a2, b + b1 + b2, ok)
+    for along in ("normal", "z"):
+        def job():
+            m = tsdf.TSDF(0.01, 0.04)
+            for d, P in zip(z, T):
+                m.integrate_depth(P, K, d, along)
+            return m.voxels()
+        a, b, x, y = race(job, 5)
+        ok &= row("tsdf", f'job: integrate_depth along "{along}", {n} images', 1.5, a, b, all(map(np.array_equal, x, y)))
+    T, scans = _kitti_map(scan, 4)
+    scans = [X[(r > 3) & (r < 40)] for X in scans for r in [np.linalg.norm(X, axis=1)]]
+    calls, beams = [], tsdf._beams
+
+    def scan_job():
+        m = tsdf.TSDF(0.2, 0.6)
+        for P, X in zip(T, scans):
+            m.integrate_scan(P, X)
+        return m.voxels()
+    try:
+        tsdf._beams = lambda *a: calls.append(a) or beams(*a)
+        scan_job()
+    finally:
+        tsdf._beams = beams
+    a, b, x, y = race(lambda: [beams(*c) for c in calls], 5)
+    ok &= row("tsdf", "beams of 4 scans, KITTI 00, 0.2 m", 5, a, b, all(np.array_equal(*p) for q in zip(x, y) for p in zip(*q)))
+    a, b, x, y = race(scan_job, 5)
+    return row("tsdf", "job: integrate_scan, 4 scans", 1.5, a, b, all(map(np.array_equal, x, y))) and ok
+
+
 def _same_matches(x, y):
     return all(np.array_equal(p[0], q[0]) and np.array_equal(p[1], q[1]) and p[2].keys() == q[2].keys()
                and all(np.array_equal(p[2][k], q[2][k]) for k in q[2]) for p, q in zip(x, y, strict=True))
@@ -703,7 +757,8 @@ def run_registration(first=100):
 
 
 RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
-        "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration}
+        "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration,
+        "tsdf": run_tsdf}
 CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cuda": run_maps_cuda,
         "ba_cuda": run_ba_cuda}
 

@@ -27,7 +27,7 @@ _LAYERS = {
     "optim": "certify factors graph learned opt robust solve",
     "frontend": "direct features place registration twoview vo",
     "estimation": "assoc ba calib filters fusion lio vio",
-    "mapping": "dynamic grid maps semantic",
+    "mapping": "dynamic grid maps semantic tsdf",
     "pipeline": "profile system",
     "evaluation": "eval exam repro",
     "diagnostics": "consistency faults",

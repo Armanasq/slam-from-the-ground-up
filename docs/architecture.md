@@ -17,7 +17,7 @@ exceptions: `tests/test_layers.py` reads this table and every import, those insi
 | `optim` | `factors`, `solve`, `opt`, `graph`, `robust`, `certify`, `learned` | residuals and Jacobians; it does not know which sensor they come from | `core` |
 | `frontend` | `features`, `twoview`, `direct`, `registration`, `place`, `vo` | images or scans; it gives matches, relative poses and tracks | up to `optim` |
 | `estimation` | `filters`, `assoc`, `ba`, `vio`, `lio`, `fusion`, `calib` | tracks and inertial data; it gives a state and its covariance | up to `frontend` |
-| `mapping` | `maps`, `grid`, `semantic`, `dynamic` | poses are given | `core`, `frontend` |
+| `mapping` | `maps`, `tsdf`, `grid`, `semantic`, `dynamic` | poses are given | `core`, `frontend` |
 | `pipeline` | `system`, `profile` | all of the above | up to `estimation` |
 | `evaluation` | `eval`, `repro`, `exam` | a finished trajectory and a reference; it never feeds a result back | `core` |
 | `diagnostics` | `consistency`, `faults` | whole runs, with or without a reference | up to `evaluation` |
@@ -91,5 +91,5 @@ slamfoundry has no label such as "stable" or "experimental" on a module. The evi
 A setting that is not confirmed is off by default. Two examples are `equal_exposure=False` in `vio.klt_tracks`, and accelerometer noise found from the innovations of
 the MSCKF. The CUDA kernels are off as well, because starting CUDA costs time and memory.
 
-`factors`, `solve`, `types`, `core.time`, `core.frames` and the readers `io.euroc`, `io.kitti` and `io.tum` have tests, but no chapter or pipeline runs on them yet: `graph.PoseGraph`
+`tsdf`, `factors`, `solve`, `types`, `core.time`, `core.frames` and the readers `io.euroc`, `io.kitti` and `io.tum` have tests, but no chapter or pipeline runs on them yet: `graph.PoseGraph`
 accepts a `factors.Noise`, and `ba`, `vio` and `system` still use their own solvers or `opt`.
