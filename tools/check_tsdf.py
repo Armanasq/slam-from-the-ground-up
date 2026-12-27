@@ -129,7 +129,6 @@ def run_tum(seq, smoke):
     print(f"    meshes then: {c[0]:.4f} voxels apart")
     c = apart(ours(depth, T).mesh(SEEN / 2), ref)
     print(f'    along="normal" against Open3D: {c[0]:.3f} voxels ({c[1]:.3f} and {c[2]:.3f})')
-    tsdf.save_ply(f"/tmp/tsdf_{seq}.ply", *mesh) if "--save" in sys.argv else None
     return ok
 
 

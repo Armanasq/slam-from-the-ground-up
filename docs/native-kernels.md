@@ -44,8 +44,9 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 | `maps.cpp` | `maps.scan_update`, the rays of an occupancy map | on KITTI 00 with voxels of 0.2 m 9 times, `maps.build` 2.8 times; on the held-out scans 8.6 and 2.6 times. Equal bit for bit. The NumPy code was rewritten first and is itself about 3 times faster than before |
 | `grid.cpp` | the two-level search of `grid.correlate` | consecutive scans 8 times, `grid.match` 3.5 times; on the held-out scans 6.2 to 7.7 and 2.9 to 3.2 times, the lower values on a busy machine. The loop closures of chapter 25 6 and 4 times. Equal bit for bit. See "Limits of the search kernel" |
 | `registration.cpp`, `registration.rs` | the sums of a step of NDT and GICP in `registration.register` | on KITTI 00, NDT 23 times and GICP 20 times with the Rust loop, 20 and 17 with the C++ one; `register` 4.2 and 3.5 times. On the held-out scans 2500 and 3500 `register` 4.4 and 5.4 times (NDT), 3.2 times (GICP). Poses differ by at most 2e-16 and lie 5 to 25 mm from the ground truth. What is left is the search in SciPy's k-d tree |
+| `tsdf.cpp` | `tsdf.tangent_planes`, `_touched` and `_fuse` for a depth image, `_beams` for a scan | in NumPy they are about 90 % of an image of TUM fr3 at voxels of 1 cm (0.3 s). On sitting_static the normals 5.6 times, the blocks 8.4, the voxels 11, the three together 8.4 times, `integrate_depth` 4.3 times; the beams of KITTI 00 at 0.2 m 10 times, `integrate_scan` 6.1 times. On the held-out walking_static and scans from 1000 the three 11, the beams 8.4, `integrate_depth` 4.0 and `integrate_scan` 6.0 times. Equal bit for bit. All on a busy machine; the normals alone were once at 4.7, before they kept only the rows they need |
 
-Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149.
+Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149, TUM fr3 walking_static for `tsdf`.
 
 ## Limits of the search kernel
 
