@@ -152,7 +152,9 @@ class Segmenter:
 
 def fuse_logprob(vox, logp, n_vox):
     """Per-voxel sum of log-probabilities (eq-fuse-logprob): (n_vox, K).
-    Argmax: the label if views are independent, softmax = likelihood."""
+    Argmax: the label if views are independent, softmax = likelihood.
+    They are not independent: for a confidence, divide each row by its
+    number of views before the softmax (sec-semantic-calibration)."""
     L = np.zeros((n_vox, logp.shape[1]))
     for k in range(logp.shape[1]):
         L[:, k] = np.bincount(vox, weights=logp[:, k], minlength=n_vox)

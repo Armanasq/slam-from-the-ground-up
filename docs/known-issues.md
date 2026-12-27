@@ -37,7 +37,7 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.run_msckf` warns when its gate refuses more than half of the tracks. A smaller fault passes unseen: on V2_02 a start velocity wrong by 1 m/s kept about 90 % of the tracks in three of four directions, with an ATE of 0.4 to 0.7 m instead of below 0.1
 - `direct.align_affine` does not say whether it converged, and a wrong minimum of `align_se3` shows only in a large RMS
 - Chapter 29: masking people who sit still costs 2.5 mm per frame pair, and no gain is shown on walking_static
-- Chapter 30: 73 % of the voxels labelled car are cars, and the fused confidence is far too high
+- Chapter 30: 73 % of the voxels labelled car are cars. The summed log-probabilities of `semantic.fuse_logprob` state too high a confidence, 3.3 points from the truth on average; divided by the number of views they are 1.3 points from it
 - Chapter 35: the declared verdict rule rejects a true reproduction about 30 % of the time and stays, because it was declared. `repro.compare` is the one to use: errors of 5 % by design, up to 8.3 % when the runs
   fall into two groups. Two ORB-SLAM3 configurations have not been run
 
