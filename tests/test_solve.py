@@ -280,3 +280,29 @@ def test_the_report_judges_the_stated_noise():
     p.factors[0] = fa.Between(S2, "x", f.keys[0][1], f.keys[1][1], f.G.inv(f.Zinv), f.noise, opt.huber(1.0))
     _, robust_ = solve.solve(p, v)
     assert robust_.chi2 is None and robust_.dof is None
+
+
+@pytest.mark.parametrize("where", ["start", "later"])
+def test_a_jacobian_that_is_not_finite_ends_the_solve_with_a_report(where):
+    """r = |x - b| - 1 has no Jacobian at x = b. From b itself the solve cannot move; from 0 the step for the other factor, r = 10 (x - b), lands
+    on b exactly, with a finite cost there."""
+    b = np.array([[3.0, 4.0]])
+
+    class Range(fa.Factor):
+        def error(self, x, jac=True):
+            n = np.linalg.norm(x - b, axis=1)[:, None]
+            with np.errstate(invalid="ignore"):
+                return n - 1, [((x - b) / n)[:, None, :]] if jac else None
+
+    class At(fa.Factor):
+        def error(self, x, jac=True):
+            return np.where(np.abs(x - b) < 1e-2, 0.0, x - b), [np.eye(2)[None]] if jac else None
+    f = [At([("x", [0])], fa.Noise.sigmas([1e-6, 1e-6])), Range([("x", [0])], fa.Noise.sigmas([1.0]))]
+    p = solve.Problem({"x": 2}, f)
+    x0 = b if where == "start" else np.zeros((1, 2))
+    if where == "later":                                               # land on b, whatever the damping
+        p.retract = lambda values, dx: {"x": b.copy()}
+    x, rep = solve.solve(p, {"x": x0})
+    assert rep.stop == "not finite" and not rep.converged and rep.nullity is None and rep.chi2 is None
+    assert rep.accepted == (where == "later") and np.array_equal(x["x"], b)
+    assert "factor 1, Range: the Jacobian of its key 0 (x) is not finite in 1 of 1 measurements, first 0" in rep.failures[-1][1]
