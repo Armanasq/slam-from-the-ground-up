@@ -239,6 +239,10 @@ processor and falls back to code for one from 2004. A matrix product then runs a
 {{< var ch37.core_best >}} billion. The package `threadpoolctl` prints which code is in use. The kernels of @tbl-gpu-jobs keep their lead with either, but a comparison that did not look
 could have credited the card with a factor that belongs to an old library.
 
+Other programs distort the comparison too, and not evenly. The first edition of this page was timed while other work was running, and the card came
+out 103 times faster. Repeated twice on an idle machine, the card needed the same time as before, the processor a quarter less, and the factor was 76 and
+then 83. A busy processor flatters the card. Two runs that differ by a tenth also show how many digits such a factor has: one.
+
 Small jobs gain nothing. From {{< var ch37.break_even >}} descriptors in each image the card is ahead at every size tried (@fig-gpu-size, right). Below that the
 copies and the launch cost as much as the whole job does on the processor.
 
