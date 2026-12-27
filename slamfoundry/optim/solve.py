@@ -16,6 +16,7 @@ import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve, svdvals
 from scipy.sparse.linalg import splu
 from . import factors as fa
+from .. import _native
 from .certify import _below
 from ..core import lie
 from .opt import L2, at_minimum
@@ -88,7 +89,7 @@ def _weighted(f, values, free):
     eq-irls), and with the columns of held coordinates set to zero."""
     r, J = f.linearize(values)
     J = np.concatenate([j * free[t][i][:, None, :] if not free[t].all() else j for j, (t, i) in zip(J, f.keys)], 2)
-    if f.kernel is L2:
+    if f.kernel == L2:
         return r, J
     sw = np.sqrt(f.kernel.weight(np.linalg.norm(r, axis=1)))[:, None]
     return r * sw, J * sw[:, :, None]
@@ -101,7 +102,7 @@ class _Structure:
     e x e block per eliminated variable."""
 
     def __init__(self, prob, n):
-        self.n, self.elim = n, prob.eliminate
+        self.n, self.elim, self.chol = n, prob.eliminate, None
         self.dims = {t: fa.dim(M) for t, M in prob.manifolds.items()}
         self.kept = [t for t in prob.manifolds if t != self.elim]
         self.free = {t: _free(prob.fixed.get(t, ()), n[t], self.dims[t]) for t in n}
@@ -114,6 +115,9 @@ class _Structure:
             self._elim_blocks(prob.factors)
         else:
             self._order()
+
+    def __getstate__(self):
+        return {**self.__dict__, "chol": None}                            # compiled, rebuilt at the next step
 
     def _start(self, key):
         t, i = key
@@ -195,9 +199,8 @@ class _Structure:
                 self.chunks.append((slice(a, b), u, pos, where[a:b] % chunk, int(where[b - 1] % chunk) + 1))
 
     def _order(self):
-        """A fill-reducing order (SuperLU's minimum degree) found once, and the CSC pattern of H in that order.
-        ponytail: scipy's SuperLU repeats its symbolic step on every call; only the ordering is saved. CHOLMOD would
-        save both."""
+        """A fill-reducing order (SuperLU's minimum degree) found once, and the CSC pattern of H in that order. The compiled
+        Cholesky factorisation keeps its symbolic step as well; SuperLU, which runs without it, repeats that on every call."""
         d = np.where(self.rows == self.cols, 1.0 + np.bincount(self.rows, minlength=self.N)[self.rows], 1e-3)
         A = sp.csc_matrix((d, (self.rows, self.cols)), shape=(self.N, self.N))
         self.place = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True)).perm_c
@@ -248,12 +251,19 @@ class _Structure:
             e = Hee.shape[1]
             return self._schur(Hkk, Hke, Hee + mu * D[self.N:].reshape(-1, e, 1) * np.eye(e), gk, ge)
         data, ind, ptr = self.csc
+        b = np.empty(self.N)
+        b[self.place] = -gk
+        kernel = _native.load("chol")
+        if kernel:
+            self.chol = self.chol or kernel.Cholesky(ptr, ind)
+            x = self.chol.solve(Hkk[data], b)
+            if x is None:
+                raise np.linalg.LinAlgError("normal matrix is not positive definite")
+            return x[self.place]
         lu = splu(sp.csc_matrix((Hkk[data], ind, ptr), shape=(self.N, self.N)), permc_spec="NATURAL",
                   diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
         if not (lu.U.diagonal() > 0).all():
             raise np.linalg.LinAlgError("normal matrix is not positive definite")
-        b = np.empty(self.N)
-        b[self.place] = -gk
         return lu.solve(b)[self.place]
 
     def _schur(self, Hkk, Hke, Hee, gk, ge):
@@ -363,7 +373,7 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
     rep.converged = at_minimum(g, D, rep.cost[-1], lambda m: st.step(H, m, D), g_tol, dx_tol)
     if rank:
         rep.nullity, rep.nullity_from, rep.nullity_sure = nullity(prob, values)
-    if all(f.kernel is L2 for f in prob.factors):
+    if all(f.kernel == L2 for f in prob.factors):
         rep.chi2 = 2 * rep.cost[-1]
         rep.dof = sum(f.residual(values).size for f in prob.factors) - rep.unknowns + (rep.nullity or 0)
     return values, rep

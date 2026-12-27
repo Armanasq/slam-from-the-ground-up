@@ -17,6 +17,7 @@ The cost is sum over blocks of rho(u); rho(u) = u^2 / 2 without a kernel.
 """
 from typing import NamedTuple
 import numpy as np
+from .. import _native
 from ..core import lie
 from .opt import L2
 
@@ -112,6 +113,10 @@ class Between(Factor):
         self.G, self.Zinv, self.exact = G, G.inv(np.asarray(Z, float)), exact
 
     def error(self, Xi, Xj, jac=True):
+        kernel = _native.load("graph") if self.G in (lie.SE3, lie.SE2) else None
+        if kernel:
+            r, Ji, Jj = kernel.between(self.Zinv, Xi, Xj, self.exact, jac)
+            return r, [Ji, Jj] if jac else None
         r = self.G.log(self.Zinv @ self.G.inv(Xi) @ Xj)
         if not jac:
             return r, None

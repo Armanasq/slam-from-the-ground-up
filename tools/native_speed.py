@@ -16,12 +16,13 @@ from slamfoundry import _native, ba, datasets, features, lie, lio, vio
 
 
 def race(f, n=7):
-    """Best time (s) of f with the kernels and without, interleaved, and the two results."""
+    """Best processor time (s) of f with the kernels and without, interleaved, and the two results. Processor time, because other
+    programs on the core lengthen the wall time of whichever side they meet."""
     t_nat, t_np = [], []
     for _ in range(n):
-        t = time.perf_counter(); a = f(); t_nat.append(time.perf_counter() - t)
+        t = time.process_time(); a = f(); t_nat.append(time.process_time() - t)
         with _native.off():
-            t = time.perf_counter(); b = f(); t_np.append(time.perf_counter() - t)
+            t = time.process_time(); b = f(); t_np.append(time.process_time() - t)
     return min(t_nat), min(t_np), a, b
 
 
@@ -702,14 +703,85 @@ def run_registration(first=100):
     return ok
 
 
+def _gtsam_graph(d, X):
+    """The graph d of read_g2o with GTSAM's own classes, pose 0 held by a tight prior: (graph, values of X, cost of poses X). In the
+    plane GTSAM's BetweenFactorPose2 takes (t, theta) of the error pose as its residual, not Log, so its cost is another one; there
+    the cost is summed here from GTSAM's Pose2.Logmap."""
+    import gtsam
+    d3 = X.shape[-1] == 4
+    pose = gtsam.Pose3 if d3 else lambda T: gtsam.Pose2(T[0, 2], T[1, 2], np.arctan2(T[1, 0], T[0, 0]))
+    swap = [3, 4, 5, 0, 1, 2] if d3 else [0, 1, 2]                         # GTSAM's tangents in 3D: rotation first
+    g, v = gtsam.NonlinearFactorGraph(), gtsam.Values()
+    between, prior = (gtsam.BetweenFactorPose3, gtsam.PriorFactorPose3) if d3 else (gtsam.BetweenFactorPose2, gtsam.PriorFactorPose2)
+    for i, j, Z, L in d["factors"]:
+        g.add(between(i, j, pose(Z), gtsam.noiseModel.Gaussian.Information((L.T @ L)[np.ix_(swap, swap)])))
+    for k, T in enumerate(X):
+        v.insert(k, pose(T))
+
+    def cost(X):
+        x = [pose(T) for T in X]
+        r = ((gtsam.Pose3 if d3 else gtsam.Pose2).Logmap(pose(Z).between(x[i].between(x[j])))[swap] for i, j, Z, _ in d["factors"])
+        return sum(0.5 * np.sum((f[3] @ e) ** 2) for f, e in zip(d["factors"], r))
+    g.add(prior(0, pose(X[0]), gtsam.noiseModel.Isotropic.Sigma(len(swap), 1e-6)))
+    return g, v, cost
+
+
+def run_graph(path=None, max_iter=100):
+    """A pose graph in g2o format, from the poses of its file or its odometry: the parts of a step and the whole `solve`. The bar of
+    the factorisation is 1.5, because its twin, SuperLU in SciPy, is compiled too. The answer that is not ours: the cost by GTSAM's
+    classes and, in 3D, where its optimiser ends."""
+    from slamfoundry import graph, solve
+    path = path or datasets.EXTRA / "g2o" / "sphere2500.g2o"
+    d = graph.read_g2o(path)
+    X = d["X0"] if d["X0"] is not None else graph.odometry_chain(d["G"], d["n"], d["factors"])
+    P = solve.from_pose_graph(graph.PoseGraph(d["G"], d["n"], d["factors"], fixed=[0]))
+    V, f, name = {"x": X}, P.factors[0], os.path.basename(path).split(".")[0]
+    st, x, k = P.structure(V), f.gather(V), X.shape[-1] - 1
+    print(f"graph     {name}: {d['n']} poses, {len(d['factors'])} measurements")
+    a, b, (r, J), (r0, J0) = race(lambda: f.error(*x))
+    apart = max((np.abs(r - r0).max(1) / np.maximum(1, np.abs(r0).max(1))).max(),
+                *((np.abs(p - q).max((1, 2)) / np.abs(q).max((1, 2))).max() for p, q in zip(J, J0)))
+    ok = row("graph", f"residuals and Jacobians ({apart:.0e})", 5, a, b, apart <= 1e-12)
+
+    H0 = st.assemble(P, V)
+    D = st.gradient_and_scale(H0)[1]
+    a, b, dx, dx0 = race(lambda: st.step(H0, 1e-3, D), 5)
+    last = H0[0] * (1 + np.random.default_rng(0).choice([-1, 1], len(H0[0])) * 2.0**-53)
+    with _native.off():
+        moved = np.abs(st.step((last, *H0[1:]), 1e-3, D) - dx0).max()
+    apart = np.abs(dx - dx0).max()
+    ok &= row("graph", f"factor and solve ({apart:.0e}, last bit {moved:.0e})", 1.5, a, b, apart <= max(1e-12 * np.abs(dx0).max(), 10 * moved))
+
+    a, b, (v, rep), (v0, rep0) = race(lambda: solve.solve(P, V, rank=False, max_iter=max_iter), 1)
+    apart = np.abs(v["x"][:, :k, k] - v0["x"][:, :k, k]).max()
+    ok &= row("graph", f"job: solve, {rep.accepted} steps", 1.5, a, b, apart <= 1e-6 and abs(rep.cost[-1] / rep0.cost[-1] - 1) <= 1e-9 and rep.stop == rep0.stop)
+    import gtsam
+    g, start, cost = _gtsam_graph(d, X)
+    theirs = cost(v["x"])
+    same = abs(rep.cost[-1] / theirs - 1) <= 1e-9
+    print(f"graph     cost {rep.cost[-1]:.10g}, by GTSAM's Logmap {theirs:.10g}  {'PASS' if same else 'FAIL'}; stop {rep.stop!r}, converged {rep.converged}, "
+          f"positions differ by {apart:.0e} m")
+    if k == 3:                                      # GTSAM 4.2 leaves out Jr^-1 in its Jacobian and ends beside the minimum; so does exact=False
+        p = gtsam.LevenbergMarquardtParams()
+        p.setRelativeErrorTol(1e-12), p.setAbsoluteErrorTol(1e-12)
+        t = time.process_time()
+        end = g.error(gtsam.LevenbergMarquardtOptimizer(g, start, p).optimize())
+        t = time.process_time() - t
+        f.exact = False
+        same_way = solve.solve(P, V, rank=False, max_iter=max_iter)[1].cost[-1]
+        same &= abs(same_way / end - 1) <= 1e-6
+        print(f"graph     GTSAM ends at {end:.10g} after {1e3 * t:.0f} ms, solve with GTSAM's Jacobian at {same_way:.10g}  {'PASS' if abs(same_way / end - 1) <= 1e-6 else 'FAIL'}")
+    return ok and same
+
+
 RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
-        "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration}
+        "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration, "graph": run_graph}
 CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cuda": run_maps_cuda,
         "ba_cuda": run_ba_cuda}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)          # the CUDA ones only by name
-    missing = [n for n in names if _native.load(n) is None]
+    missing = [n for n in (*names, *(["chol"] if "graph" in names else [])) if _native.load(n) is None]
     if missing:
         sys.exit(f"not built or switched off: {missing}; run python setup.py build_ext --inplace")
     sys.exit(0 if all([{**RUNS, **CUDA}[n]() for n in names]) else 1)

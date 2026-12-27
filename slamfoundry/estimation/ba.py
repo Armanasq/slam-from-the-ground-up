@@ -232,7 +232,7 @@ class _Linear:
         kernels = _native.load("ba")
         p, s = self.prob, self.s
         if kernels is not None and type(p) is BA and p.K is None:             # normal_blocks in one loop
-            w = 1.0 if self.kernel is L2 else np.sqrt(self.kernel.weight(np.linalg.norm(p.residual(s), axis=1)))
+            w = 1.0 if self.kernel == L2 else np.sqrt(self.kernel.weight(np.linalg.norm(p.residual(s), axis=1)))
             self.H = kernels.bal_normal(s.T, s.X, s.c, p.z, w / p.s, p.ci, p.pj)
         else:
             self.H = normal_blocks(p, s, self.kernel, len(s.T), len(s.X))
@@ -329,7 +329,7 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
     solve differs. fixed: see free_mask. Returns the state and a history like opt.solve's; with keep_steps the
     accepted steps (dc, dp, D, mu) are kept, for the gauge identity of eq-ba-gauge-step."""
     free, cuda = free_mask(len(s.T), prob.cdim, fixed), _native.cuda("ba")
-    if cuda and type(prob) is BA and prob.K is None and kernel is L2 and not keep_steps and len(prob.ci) >= _CUDA_MIN:
+    if cuda and type(prob) is BA and prob.K is None and kernel == L2 and not keep_steps and len(prob.ci) >= _CUDA_MIN:
         at = _LinearCuda(cuda, prob, s, free, scaling)
     else:
         at = _Linear(prob, s, kernel, free, scaling)
