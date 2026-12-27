@@ -442,7 +442,8 @@ def test_msckf_warns_when_its_gate_refuses_most_tracks():
         vio.run_msckf(fr, sim.cam, x0._replace(v=x0.v + [3.0, 0, 0]), P0, (sim.t, sim.gyro, sim.acc))
 
 
-@pytest.mark.parametrize("wrong, hint", [("degrees", "rad/s"), ("in g", "m/s"), ("swapped", "m/s"), ("millimetres", "baseline")])
+@pytest.mark.parametrize("wrong, hint", [("degrees", "rad/s"), ("in g", "m/s"), ("swapped", "m/s"), ("millimetres", "baseline"),
+                                         ("cameras swapped", "to the right")])
 def test_input_in_the_wrong_unit_is_said_aloud(wrong, hint):
     """The right input passes without a word; each wrong one gives a warning that names the unit expected. The simulated
     flight turns gently, so degrees are tried on a turn five times as fast: below 35 deg/s nothing can be said."""
@@ -453,6 +454,8 @@ def test_input_in_the_wrong_unit_is_said_aloud(wrong, hint):
         vio.check_input(fr, cam, imu)
     if wrong == "millimetres":
         cam = cam._replace(b=1000 * cam.b)
+    elif wrong == "cameras swapped":
+        cam = cam._replace(b=-cam.b)
     else:
         imu = {"degrees": (sim.t, np.degrees(5 * sim.gyro), sim.acc), "in g": (sim.t, sim.gyro, sim.acc / 9.81),
                "swapped": (sim.t, sim.acc, sim.gyro)}[wrong]
@@ -510,3 +513,18 @@ def test_loose_coupling_returns_the_covariance_of_every_pose():
     want = [1 / (1 / prior + 1 / 0.01**2)] * 3 + [1 / (1 / prior + 1 / 0.02**2)] * 3
     assert np.allclose(np.diag(P[0]), want, rtol=1e-9)
     assert np.all(np.diagonal(P, axis1=1, axis2=2) < np.array([0.01**2] * 3 + [0.02**2] * 3))
+
+
+@pytest.mark.parametrize("clones", [0, 2])
+def test_a_position_fix_is_the_scalar_kalman_update(clones):
+    """Position known to 0.2 m and uncorrelated with the rest, one fix with 0.2, 0.1 and 0.4 m: the gain per axis is 0.04 / (0.04 + s^2)
+    = 1/2, 4/5 and 1/5, by hand. Clones taken before the fix share the error of the position, so they move with it."""
+    P0 = np.diag(np.repeat([0.01, 0.04, 0.09, 1e-4, 1e-2], 3))
+    f = vio.Filter(vio.State(exp_so3([0.1, 0.2, 0.3]), np.array([1.0, 2.0, 3.0]), np.ones(3), np.zeros(3), np.zeros(3)), P0)
+    for k in range(clones):
+        f.clone(k)
+    R = f.R.copy()
+    f.update_position(np.array([2.0, 3.0, 4.0]), [0.2, 0.1, 0.4])
+    assert np.allclose(f.p, [1.5, 2.8, 3.2], atol=1e-14) and np.allclose(np.diag(f.P)[3:6], [0.02, 0.008, 0.032], atol=1e-15)
+    assert np.array_equal(f.R, R) and np.array_equal(f.v, np.ones(3))
+    assert all(np.allclose(c[1], f.p, atol=1e-14) for c in f.clones)

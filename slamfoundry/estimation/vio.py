@@ -288,7 +288,7 @@ def check_input(frames, cam=None, imu=None):
     """Look at the input of an estimator before it runs. IMU stamps spaced wider than the images raise, because the two
     clocks are not in the same unit, and so do stamps more than 1 s apart, which are not in seconds, and a NaN. What a robot seldom does but a wrong unit always does gives a warning: an accelerometer
     whose median is far from gravity, a gyro beyond the 35 rad/s that such sensors reach, a baseline over 2 m or under
-    5 mm. An inverted extrinsic, or a clock that is late, cannot be seen here."""
+    5 mm, or negative, as an inverted transform between the cameras makes it. An inverted extrinsic, or a clock that is late, cannot be seen here."""
     say = functools.partial(warnings.warn, category=RuntimeWarning, stacklevel=3)
     if imu is not None and len(frames) > 1 and len(imu[0]) > 1:
         t_imu, gyro, acc = imu
@@ -304,8 +304,8 @@ def check_input(frames, cam=None, imu=None):
             say(f"the accelerometer's median is {g:.3g}; at rest it reads 9.8 m/s^2")
         if w > 35:
             say(f"the gyro reaches {w:.3g}; it should be in rad/s")
-    if cam is not None and not 0.005 < abs(cam.b) < 2:
-        say(f"the baseline is {cam.b:g}; it should be in metres")
+    if cam is not None and not 0.005 < cam.b < 2:
+        say(f"the baseline is {cam.b:g}; it should be in metres, and positive: the second camera sits to the right")
 
 
 def imu_steps(t_imu, gyro, acc, t0, t1):
@@ -1007,6 +1007,14 @@ class Filter:
         H = np.zeros((6, len(self.P)))
         H[:, :6] = np.eye(6)
         self._update(H, r, np.diag(np.r_[np.full(3, sig_th**2), np.full(3, sig_p**2)]))
+
+    def update_position(self, p_m, sig_p):
+        """A position fix: p_m (3,), the body's position in the world frame in metres, with standard deviation sig_p, one number or (3,).
+        For GNSS convert to the map first (fusion). The antenna is taken to sit at the body origin: one l metres away is wrong
+        by up to l when the body turns. The fix enters without a gate, so an outlier goes straight into the state."""
+        H = np.zeros((3, len(self.P)))
+        H[:, 3:6] = _I3
+        self._update(H, p_m - self.p, np.eye(3) * np.asarray(sig_p, float)**2)
 
     def clone(self, frame):
         n = len(self.P)
