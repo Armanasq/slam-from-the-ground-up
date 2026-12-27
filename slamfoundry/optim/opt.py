@@ -10,6 +10,7 @@ Conventions (those of slamfoundry.lie, chapter 03):
 - The robust weight of a block is w(u) = rho'(u) / u, with u the Mahalanobis norm of the block [@barfoot2026state,
   pdf p. 210, eq. 5.70].
 """
+import warnings
 from typing import Callable, NamedTuple
 import numpy as np
 import scipy.sparse as sp
@@ -182,6 +183,8 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
             D = sp.diags(d) if sp.issparse(H) else np.diag(d)
             hist["converged"] = not hist["singular"] and at_minimum(g, d, cost, lambda m: _solve(H + m * D, -g), g_tol, dx_tol)
             break
+    if kernel is L2 and hasattr(prob, "question_noise"):
+        prob.question_noise(x, 2 * cost, hist["dof"])
     return x, hist
 
 
@@ -197,8 +200,8 @@ def hessian(prob, x, kernel=L2):
 def marginal_cov(H, blocks, dim, joint=False):
     """Diagonal blocks of H^-1 for the variables in blocks (indices into the free variables, each of size dim), by
     solving H X = E for their columns only; with joint=True the whole (len(blocks) dim)^2 joint block. # eq-cov-hinv
-    A block is counted among the free variables: with pose 0 held, pose 10 is block 9 (PoseGraph.col maps one to the
-    other). Raises ValueError when H is singular to rounding, as when nothing holds the graph: H_kk (H^-1)_kk is at
+    A block is counted among the free variables: with pose 0 held, pose 10 is block 9. graph.PoseGraph.covariance takes the numbers of
+    the poses. Raises ValueError when H is singular to rounding, as when nothing holds the graph: H_kk (H^-1)_kk is at
     least 1, and beyond 1e12 rounding has eaten most digits of the variance."""
     cols = np.concatenate([np.arange(b * dim, (b + 1) * dim) for b in blocks])
     E = np.zeros((H.shape[0], len(cols)))
@@ -287,12 +290,42 @@ def _Ad_se3_s(T):
     return out
 
 
+def question_noise(graph, X, chi2, dof):
+    """Warn when the whiteners L of a pose graph look like covariances or informations, which have the same shape and hardly change the
+    poses, while the variances come out wrong by orders of magnitude. chi2 and dof are those at the minimum X, without a robust kernel.
+    A covariance: chi2 / dof is below 1e-4, that is, the errors are 100 times smaller than stated, and between 0.1 and 10 when L is
+    read as a covariance. For a right L that takes a stated deviation above 10 m or rad as well. An information: above 100, and between
+    0.1 and 10 when read as one, and L symmetric with entries off the diagonal, which a Cholesky factor never is.
+    The other reading has its minimum elsewhere, so its chi2 is taken after one Gauss-Newton step with its own weights.
+    What it cannot see: a diagonal information, because a wrong loop closure leaves the same trace (compare chi2 with dof),
+    a covariance with deviations above about 0.2, and data without noise, where every reading gives 0."""
+    if dof is None or dof <= 0 or not 0 < chi2 < np.inf or 1e-4 <= chi2 / dof <= 100:
+        return
+    L = np.array([f[-1] for f in [*graph.factors, *graph.priors]])
+    off = np.abs(L * (1 - np.eye(L.shape[-1]))).max()
+    if np.abs(L - np.swapaxes(L, 1, 2)).max() > 1e-9 * np.abs(L).max() or chi2 > dof and off == 0:
+        return
+    try:
+        A = np.linalg.cholesky(L)
+        name, right = ("covariance", np.linalg.inv(A)) if chi2 < dof else ("information", np.swapaxes(A, 1, 2))
+        W = sp.block_diag(right @ np.linalg.inv(L), format="csr")               # from the whitening given to the other one
+        J, r = W @ graph.jacobian(X), W @ graph.residual(X).ravel()
+        other = np.sum((r - J @ _solve(J.T @ J, J.T @ r))**2)
+    except (np.linalg.LinAlgError, RuntimeError):
+        return
+    if 0.1 < other / dof < 10:
+        warnings.warn(f"chi2 is {chi2:.2g} with {dof} degrees of freedom, and {other:.2g} if L is a{'n' * (name[0] == 'i')} {name}. L must be "
+                      "the whitener, L^T L = information: write factors.Noise.cov(C) or Noise.info(I) in its place", RuntimeWarning, stacklevel=3)
+
+
 class PoseGraph:
     """Poses T_k (N, 4, 4); factors (i, j, Z, L) with L the inverse Cholesky factor of the measurement covariance
     (whitening, r_w = L r); priors (i, Z, L) with r = Log(Z^-1 T_i). Poses in `fixed` are held constant: that is
     how the gauge is fixed without a prior. The tangent of the free poses is stacked in pose order, 6 per pose. exact=False uses
     between_residual's GTSAM-style Jacobian (no Jr^-1) for the between factors. Every between factor is evaluated at
     once, with the same bits as between_residual one factor at a time."""
+
+    question_noise = question_noise
 
     def __init__(self, n, factors, priors=(), fixed=(), exact=True):
         self.n, self.factors, self.priors, self.exact = n, list(factors), list(priors), exact

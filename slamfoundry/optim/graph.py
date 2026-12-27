@@ -8,11 +8,14 @@ problem object for opt.solve. Elimination is analysed at the level of poses (blo
 n Python ints used as bit sets, adj[k] having bit m set when poses k and m share a factor.
 """
 import heapq
+import warnings
 import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import splu
+from scipy.stats import chi2
 from ..core import lie_single as lie
 from ..core.pose import inv_T, quat_to_R
+from . import opt
 from .factors import Noise
 
 
@@ -86,8 +89,11 @@ def _whitener(L):
 class PoseGraph:
     """Poses X (n, k, k) on group G (SE2 or lie.SE3); factors (i, j, Z, L); priors (i, Z, L) with r = Log(Z^-1 T_i);
     poses in `fixed` held constant. L is the whitener itself or, safer, a factors.Noise made from sigmas, a covariance
-    or an information: a covariance given as L finds nearly the same poses and variances wrong by orders of magnitude. The problem interface of opt.PoseGraph (residual, jacobian, retract), for either
-    group; every factor is the `between` above, evaluated for all factors at once."""
+    or an information: a covariance given as L finds nearly the same poses and variances wrong by orders of magnitude, and
+    only opt.question_noise and covariance can notice it, from the residuals. The problem interface of opt.PoseGraph (residual,
+    jacobian, retract), for either group; every factor is the `between` above, evaluated for all factors at once."""
+
+    question_noise = opt.question_noise
 
     def __init__(self, G, n, factors, priors=(), fixed=(), exact=True):
         self.G, self.n, self.exact = G, n, exact
@@ -128,6 +134,29 @@ class PoseGraph:
         X = X.copy()
         X[self.free] = X[self.free] @ self.G.exp(dx.reshape(-1, self.G.dim))
         return X
+
+    def covariance(self, X, poses, kernel=opt.L2):
+        """Marginal covariances (len(poses), d, d) of the poses with these numbers, at the solution X: of the right perturbation
+        X Exp(d), so the translation (rho, first) is in the frame of the pose itself; R C R^T turns it into the map's. A held
+        pose gets zeros. After robust.gnc give kernel=robust.fixed(w), or the rejected loops count again. Raises ValueError when nothing
+        holds the graph. For hundreds of poses consistency.marginals is faster.
+        Warns when chi2 is over 100 times its degrees of freedom or, beyond chance, under a hundredth of them: the stated deviations
+        are then wrong by 10 or more, and the covariance with them. A wrong measurement does this, and so does a covariance or an information in
+        the place of the whitener L. Simulated data without noise, residuals below 1e-5 m and rad, are let through."""
+        poses, d = np.atleast_1d(np.arange(self.n)[poses]), self.G.dim
+        log, _, _, inv = _STACKED[self.G.name]
+        raw = np.abs(log(self.Zinv @ inv(X[self.I]) @ X[self.J])).max()
+        u = np.linalg.norm(self.residual(X), axis=1)
+        w = np.broadcast_to(kernel.weight(u), u.shape)
+        c2, dof = float((w * u**2).sum()), d * (w.sum() - len(self.free))
+        if raw > 1e-5 and dof > 0 and (c2 > 100 * dof or c2 < 0.01 * dof and chi2.cdf(c2, dof) < 1e-6):
+            warnings.warn(f"chi2 is {c2:.2g} with {dof:.0f} degrees of freedom, so this covariance is far too {'small' if c2 > dof else 'large'}. Is a "
+                          "measurement wrong, or is L no whitener (factors.Noise)?", RuntimeWarning, stacklevel=2)
+        out = np.zeros((len(poses), d, d))
+        moves = np.flatnonzero(self.col[poses] >= 0)
+        if len(moves):
+            out[moves] = opt.marginal_cov(opt.hessian(self, X, kernel), self.col[poses[moves]], d)
+        return out
 
 
 # ---------------- the g2o format ----------------
