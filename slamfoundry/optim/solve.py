@@ -6,9 +6,9 @@ Minimises F(x) = sum over blocks of rho(|L r|) over the variables of a Problem. 
 slamfoundry.factors: right perturbations, whitened residuals, one kernel per factor. Unknowns are stacked type by type in
 the order of `manifolds`, the eliminated type last; inside a type, variable by variable.
 
-What it assumes, and what breaks first: the start must lie in the basin of the answer (LM is local); residuals must be
-smooth along the step (not at Log's jump at pi, nor for a point crossing the camera plane, which no factor reports);
-and coordinates should be near the origin, because a position at 10^6 m carries 1e-10 m of rounding.
+What it assumes, and what breaks first: the start must lie in the basin of the answer (LM is local; for a pose graph
+certify.chordal_start gives a good one); residuals must be smooth along the step (not at Log's jump at pi, nor for a point
+crossing the camera plane, which no factor reports); and coordinates should be near the origin, because a position at 10^6 m carries 1e-10 m of rounding.
 """
 from dataclasses import dataclass, field
 import numpy as np
@@ -65,7 +65,7 @@ class SolveReport:
     determine. With the right noise chi2 / dof is near 1: far above, the stated noise is too small or a factor is wrong, and
     a covariance from this problem is too small with it. Both are None when a factor has a robust kernel, whose cost is no chi2.
     With rank=False the nullity is not known and dof is that of a fully determined problem."""
-    stop: str = "max_iter"          # why it stopped: "gradient", "step", "cost", "max_iter", "singular" (no damping made
+    stop: str = "max_iter"          # why it stopped: "gradient", "step", "cost" (it falls no more), "max_iter", "singular" (no damping made
     #                                 H positive definite) or "damping" (none made the cost fall)
     converged: bool = False         # opt.at_minimum at the answer: gradient or undamped step, whatever the stop was
     cost: list = field(default_factory=list)          # at the start and after every accepted step
@@ -311,10 +311,16 @@ def _free(fixed, n, d):
 
 def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol=0.0, rank=True):
     """Minimise prob from values; returns (values, SolveReport). # eq-gn-step
-    Each step solves (H + mu D) dx = -g with D = diag(H) (Marquardt), mu_0 = tau, and Nielsen's update from the gain
-    ratio [@madsen2004nlls], as opt.solve does. A step is accepted only if the cost falls; the fall is summed block by
-    block, which keeps it accurate when it is 1e-12 of the cost. A failed factorisation or a cost that is not finite
-    is a rejected step, recorded in the report, and raises mu: no step is ever invented.
+    Each step solves (H + mu D) dx = -g with D = diag(H) (Marquardt) and mu_0 = tau. The gain ratio r is the fall of the cost
+    over the fall that the model promised. After an accepted step mu falls to a tenth if r > 3/4 and to a third if r > 1/4.
+    Where such a fall was too bold and steps had to be rejected, the next 4 accepted steps (then 16, 64, ...) follow Nielsen's
+    careful rule [@madsen2004nlls]. That rule alone (opt.solve) leaves mu as it is at r = 1/2: on a graph of 10000 poses it stood
+    at 0.3, and the cost was three times what another start reaches after 300 steps.
+    A step is accepted only if the cost falls; the fall is summed block by block. Where the model promises less than 1e-9 of
+    the cost, rounding decides whether it falls, and the gradient is asked instead: smaller, and the step is taken; not
+    smaller, and the solve is over ("cost"). A failed factorisation or a cost that is not finite is a rejected step, recorded
+    in the report, and raises mu: no step is ever invented.
+    tau = 1e-3 suits a start that may be far off. Near the answer (a graph that was solved before and grew) 1e-7 saves steps.
     Stops when max |g_i| / sqrt(H_ii) <= g_tol, |dx| <= dx_tol (its units are mixed), or an accepted step lowers the
     cost by at most f_tol of it (0 runs to rounding; bundle adjustment, whose valley is flat, wants 1e-12). rank=False skips the rank test, which can cost more than the solve.
     None of these is a claim of success: heavy damping also makes dx small. `converged` is decided afterwards, on a
@@ -324,27 +330,34 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
     rep.unknowns = sum(m.size for m in st.free.values()) - rep.held
     rho = prob.block_costs(values)
     rep.cost.append(float(rho.sum()))
-    mu, nu = tau, 2.0
+    mu, nu, careful, calm, H = tau, 2.0, 0, 4, st.assemble(prob, values)
+    scaled = lambda g, D: np.abs(g / np.sqrt(D)).max()
     for it in range(max_iter):
-        H = st.assemble(prob, values)
         g, D = st.gradient_and_scale(H)
-        if np.abs(g / np.sqrt(D)).max() <= g_tol:
+        if scaled(g, D) <= g_tol:
             rep.stop = "gradient"
             break
-        stop = None
+        stop = H_new = None
         while stop is None:
             try:
                 dx = st.step(H, mu, D)
             except (np.linalg.LinAlgError, RuntimeError) as err:
                 rep.failures.append((it, str(err)))
-                dx, gain = None, -1.0
+                dx, gain = None, -np.inf
             else:
                 new = prob.retract(values, st.split(dx))
                 rho_new = prob.block_costs(new)
                 gain = float(np.sum(rho - rho_new))
                 if not np.isfinite(gain):
                     rep.failures.append((it, "the cost is not finite after the step"))
-                    gain = -1.0
+                    gain = -np.inf
+                promised = 0.5 * dx @ (mu * D * dx - g)
+                if max(abs(gain), promised) <= 1e-9 * rep.cost[-1]:
+                    H_new = st.assemble(prob, new)
+                    if scaled(*st.gradient_and_scale(H_new)) >= scaled(g, D):
+                        stop = "cost" if nu == 2.0 else "step"              # small by itself, or by the damping of rejections
+                        break
+                    gain = promised
             if gain > 0:
                 break
             rep.rejected += 1
@@ -356,19 +369,25 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
         if stop:
             rep.stop = stop
             break
-        ratio = gain / (0.5 * dx @ (mu * D * dx - g))                       # eq-gain
+        ratio = gain / promised                                             # eq-gain
         values, rho = new, rho_new
         rep.accepted += 1
         rep.cost.append(float(rho.sum()))
         rep.mu.append(mu)
-        mu, nu = max(mu * max(1 / 3, 1 - (2 * ratio - 1) ** 3), 1e-20 * tau), 2.0
+        if nu > 2.0:                                                        # mu had been lowered too far
+            careful, calm = calm, 4 * calm
+        if careful or ratio <= 0.25:
+            careful, fall = max(careful - 1, 0), max(1 / 3, 1 - (2 * ratio - 1) ** 3)
+        else:
+            fall = 0.1 if ratio > 0.75 else 1 / 3
+        mu, nu = max(mu * fall, 1e-20 * tau), 2.0
+        H = H_new or st.assemble(prob, values)
         if np.linalg.norm(dx) <= dx_tol:
             rep.stop = "step"
             break
         if gain <= f_tol * rep.cost[-2]:
             rep.stop = "cost"
             break
-    H = st.assemble(prob, values)
     g, D = st.gradient_and_scale(H)
     rep.converged = at_minimum(g, D, rep.cost[-1], lambda m: st.step(H, m, D), g_tol, dx_tol)
     if rank:

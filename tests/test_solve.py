@@ -280,3 +280,20 @@ def test_the_report_judges_the_stated_noise():
     p.factors[0] = fa.Between(S2, "x", f.keys[0][1], f.keys[1][1], f.G.inv(f.Zinv), f.noise, opt.huber(1.0))
     _, robust_ = solve.solve(p, v)
     assert robust_.chi2 is None and robust_.dof is None
+
+
+@pytest.mark.parametrize("G", [S2, S3], ids=["SE2", "SE3"])
+def test_the_end_does_not_depend_on_the_last_bit(G):
+    """Near the minimum rounding decides whether the cost falls. Steps rejected for that raised the damping, and the small step that
+    followed passed for an arrival; the distance to the minimum was then a matter of luck."""
+    p, v = graph_(np.random.default_rng(7), G, 60, 25, hold=True)
+    ends = []
+    for k in range(8):
+        x = v["x"].copy()
+        x[1:, :-1, -1] *= 1 + np.random.default_rng(k).choice([-1, 1], x[1:, :-1, -1].shape) * 2.0**-53
+        y, rep = solve.solve(p, {"x": x})
+        assert rep.converged and rep.stop in ("gradient", "cost", "step")
+        st = p.structure(y)
+        H = st.assemble(p, y)
+        ends.append(np.abs(st.step(H, 0.0, st.gradient_and_scale(H)[1])).max())                # what an undamped step still changes
+    assert max(ends) < 1e-9

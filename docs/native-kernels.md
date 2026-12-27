@@ -45,7 +45,7 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 | `grid.cpp` | the two-level search of `grid.correlate` | consecutive scans 8 times, `grid.match` 3.5 times; on the held-out scans 6.2 to 7.7 and 2.9 to 3.2 times, the lower values on a busy machine. The loop closures of chapter 25 6 and 4 times. Equal bit for bit. See "Limits of the search kernel" |
 | `registration.cpp`, `registration.rs` | the sums of a step of NDT and GICP in `registration.register` | on KITTI 00, NDT 23 times and GICP 20 times with the Rust loop, 20 and 17 with the C++ one; `register` 4.2 and 3.5 times. On the held-out scans 2500 and 3500 `register` 4.4 and 5.4 times (NDT), 3.2 times (GICP). Poses differ by at most 2e-16 and lie 5 to 25 mm from the ground truth. What is left is the search in SciPy's k-d tree |
 | `chol.cpp` | SuperLU in a step of `solve.solve` without elimination: a multifrontal sparse Cholesky factorisation whose symbolic step is done once | on four pose graphs 3.2 to 5.1 times faster than SuperLU, on three held-out ones 2.8, 3.7 and 5.4 times. The bar is 1.5 here, because SuperLU is compiled too. See "The graph solver" |
-| `graph.cpp` | residuals and Jacobians of `factors.Between` on SE(2) and SE(3) | 8.6 to 9.8 times, held out 8.0 to 8.8. At most 8e-16 from NumPy. With both kernels `solve.solve` is 2.0 to 3.2 times faster, held out 1.7 to 2.9 times |
+| `graph.cpp` | residuals and Jacobians of `factors.Between` on SE(2) and SE(3) | 8.6 to 9.8 times, held out 8.0 to 8.8. At most 8e-16 from NumPy. With both kernels `solve.solve` is 1.9 to 3.0 times faster |
 
 Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149.
 
@@ -55,22 +55,39 @@ Development graphs: intel, manhattan, parking-garage, sphere2500. Held out: the 
 
 | Graph | Poses, measurements | Factor and solve | Whole solve |
 |---|---|---|---|
-| intel | 1728, 2512 | 11.3 to 2.3 ms | 378 to 132 ms |
-| manhattan | 3500, 5453 | 34 to 6.7 ms | 3.4 to 1.1 s |
-| parking-garage | 1661, 6275 | 55 to 16 ms | 3.0 to 1.5 s |
-| sphere2500 | 2500, 4949 | 214 to 67 ms | 4.9 to 1.7 s |
-| slambook2 sphere, held out | 2500, 9799 | 562 to 204 ms | 14.5 to 5.1 s |
-| w10000, held out | 10000, 64311 | 174 to 47 ms | 48.8 to 28.7 s, 100 steps |
-| RTAB-Map session, held out | 9032, 11949 | 73 to 13 ms | 2.6 to 1.0 s |
+| intel | 1728, 2512 | 11.3 to 2.3 ms | 200 to 70 ms |
+| manhattan | 3500, 5453 | 34 to 6.7 ms | 1.6 to 0.5 s |
+| parking-garage | 1661, 6275 | 55 to 16 ms | 2.0 to 1.0 s |
+| sphere2500 | 2500, 4949 | 214 to 67 ms | 3.5 to 1.3 s |
+| slambook2 sphere, held out | 2500, 9799 | 562 to 204 ms | 9.9 to 3.6 s |
+| w10000, held out | 10000, 64311 | 174 to 47 ms | 14.4 to 7.7 s |
+| RTAB-Map session, held out | 9032, 11949 | 73 to 13 ms | 1.4 to 0.5 s |
+
+The last column is with the damping described below; the factorisation was timed before it and does not depend on it.
 
 - Checked against answers that are not ours: small systems against LAPACK, the final cost against a sum over GTSAM's own `Logmap` (equal to 1e-9 on all seven graphs), and in 3D the end of GTSAM's optimiser
 - The first version of that last check FAILED: GTSAM ended up to 1e-4 higher. In 3D it leaves out the inverse right Jacobian and stops beside the minimum; `solve` with the same Jacobian (`exact=False`) ends where GTSAM does, to 1e-6. In the plane GTSAM's residual is (t, theta) and not Log, which is another cost, so only the cost at our answer is compared there
-- The RTAB-Map session FAILS the bar for positions: 3e-6 m between the two codes, where 1e-6 is allowed. The cause is the end of `solve`, not the kernel. Near the minimum the cost changes only by rounding, steps are rejected by chance, the damping grows, and a step that is small because of it counts as an arrival. From ten starts that differ in the last bit NumPy ended 3.4e-6 m from the minimum once, and the kernel at most 1.1e-7 m
-- w10000 does not converge in 100 steps with either code: the damping stays near 0.3
+- The RTAB-Map session FAILED the bar for positions: 3e-6 m between the two codes, where 1e-6 is allowed. The cause was the end of `solve`, not the kernel. Near the minimum the cost changes only by rounding, steps are rejected by chance, the damping grows, and a step that is small because of it counts as an arrival. From ten starts that differ in the last bit NumPy ended 3.4e-6 m from the minimum once, and the kernel at most 1.1e-7 m. Since then the gradient decides where the cost cannot. Ten new starts end 4e-9 m from the minimum with either code, and the two agree to 5e-13 m
+- w10000 did not converge in 100 steps with either code: the damping stayed near 0.3. See the next section
 - A third kernel, for the sums of J^T J into H, was 3.8 to 4.7 times faster than NumPy, under the bar of 5, and was not kept. Memory traffic is the limit, not arithmetic
 - A matrix that is not positive definite, or holds a number that is not finite, gets no answer, as with SuperLU
 
 CHOLMOD would have been the ready-made choice. Its supernodal part is under the GPL and it would be a new dependency. On the same core, order and matrices this kernel was not slower.
+
+### The damping of the solver
+
+`solve.solve` lowered its damping by Nielsen's rule, which leaves it alone when a step gains half of what the model promised. On w10000 it stood at 0.3, and 300 steps ended at a cost of 461; the lowest known is 144.9. GTSAM divides by ten after every accepted step.
+
+The rule for a change was written before the runs: no higher final cost, at most two thirds of the factorisations on new graphs, at most 1.1 times as many in bundle adjustment. The first candidate, a tenth after a good step and a third after a fair one, passed on 120 graphs and FAILED on BAL 16-22106 with 38 factorisations against 20: after each step the damping fell too far and two factorisations were lost on the way back. The version in the library goes back to Nielsen's rule for a while whenever that happens. On data not used before:
+
+| | Nielsen's rule | Now |
+|---|---|---|
+| 120 made graphs, median ratio of factorisations | 1 | 0.60, and no final cost is higher |
+| BAL 49-7776, factorisations | 61, not converged | 40, converged |
+| BAL 16-22106 (seen before) | 20 | 21 |
+| w20000, cost after 300 steps | 52522 | 10973 |
+
+w20000 does not converge with either from the odometry of its 20000 poses, which is far from the answer. From `certify.chordal_start` it converges in 42 steps, to a cost of 221. The same start shows that w10000 has a local minimum: from the poses of its file `solve` converges at 148.1, from the chordal start at 144.9. Converged means a minimum, not the lowest one. On the other six graphs both starts lead to the same cost.
 
 ## Limits of the search kernel
 

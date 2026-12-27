@@ -29,6 +29,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 |---|---|---|
 | a pose graph in the plane or in space | `graph.PoseGraph` with `factors.Noise`, then `opt.solve` | 13 |
 | to read a g2o file | `graph.read_g2o` | 13 |
+| a start for a pose graph whose odometry is far off, or whose solve does not converge | `certify.chordal_start` | 33 |
 | a problem of my own, with several kinds of variables | a subclass of `factors.Factor`, `solve.Problem`, `solve.solve` | 13 |
 | to know whether my Jacobian is right | `factors.check_factor` | 03 |
 | to know whether the graph holds every variable | the `nullity` in the report of `solve.solve` | 23 |

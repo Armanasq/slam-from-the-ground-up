@@ -10,6 +10,7 @@ F = tr(Y M Y^T) with M = B^T B. B has d + 1 rows per edge: d for the rotation re
 """
 import numpy as np
 import scipy.sparse as sp
+from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import LinearOperator, splu, eigsh
 from . import graph
 
@@ -110,6 +111,21 @@ def from_rotations(M, R, n):
     """Rotations (n, d, d) -> Y = [t | R] with the optimal translations."""
     d = R.shape[1]
     return optimal_translations(M, np.hstack([np.zeros((d, n)), np.concatenate(list(R), axis=1)]), n)
+
+
+def chordal_start(factors, n=None):
+    """Start poses (n, d+1, d+1) for a pose graph, from its measurements alone: chordal rotations, then the best translations
+    for them, two linear solves [@rosen2019sesync]. factors is the list (i, j, Z, L) of graph.read_g2o; pose 0 is the identity.
+    It does not depend on the odometry chain, whose error grows with its length, so take it when the given start is far
+    off or when a solve from it does not converge. A start is all it is: refine it with solve.solve. Every pose has to be
+    connected to pose 0 by measurements. A wrong loop closure pulls on it as on any least-squares estimate."""
+    d = factors[0][2].shape[0] - 1
+    e = sync_edges(factors, np.array([L.T @ L for *_, L in factors]), d)
+    n = max(n or 0, e["n"])
+    parts = connected_components(sp.coo_matrix((np.ones(len(e["I"])), (e["I"], e["J"])), shape=(n, n)), directed=False)[0]
+    if parts > 1:
+        raise ValueError(f"the graph has {parts} parts that no measurement connects, so there is no common frame to start in")
+    return unstack(from_rotations(data_matrix(e), chordal_rotations(e), n), n)
 
 
 # ---------------- the certificate ----------------

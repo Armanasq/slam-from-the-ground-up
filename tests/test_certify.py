@@ -2,8 +2,10 @@
 explicitly formed reduced certificate, graph.SyncProblem (chapter 13's evaluation of SE-Sync's objective), and the
 von Mises variance for the Langevin sampler."""
 import numpy as np
+import pytest
 import scipy.linalg as sla
-from slamfoundry import certify as cf, graph
+from slamfoundry import certify as cf, graph, solve
+from slamfoundry.core import lie
 
 
 def _graph(d=3, seed=0, kappa=200.0, tau=100.0, noise=True):
@@ -143,3 +145,28 @@ def test_langevin_rms_angle():
         w = lambda t: np.exp(lam * (np.cos(t) - 1)) * (1 if d == 2 else 1 - np.cos(t))
         m2 = quad(lambda t: t * t * w(t), 0, np.pi, points=[0.1, 0.5])[0] / quad(w, 0, np.pi, points=[0.1, 0.5])[0]
         assert abs(np.mean(th ** 2) / m2 - 1) < 0.04
+
+
+@pytest.mark.parametrize("d", [2, 3])
+def test_chordal_start(d):
+    """Without noise the start is the answer. With noise it costs far less than a bad odometry chain, and solve goes on from it."""
+    G = lie.SE2 if d == 2 else lie.SE3
+    rng = np.random.default_rng(3)
+    n, L = 150, np.diag(np.full(G.dim, 20.0))
+    X = [np.eye(d + 1)]
+    for _ in range(n - 1):
+        X.append(X[-1] @ G.exp(np.r_[1.0, np.zeros(d - 1), rng.normal(0, 0.3, G.dim - d)]))
+    X = np.array(X)
+    ij = [(k, k + 1) for k in range(n - 1)] + [tuple(sorted(rng.choice(n, 2, replace=False))) for _ in range(60)]
+    made = lambda s: [(int(i), int(j), np.linalg.inv(X[i]) @ X[j] @ G.exp(s * rng.normal(size=G.dim)), L) for i, j in ij]
+    assert np.abs(cf.chordal_start(made(0.0)) - X).max() < 1e-9
+    noisy = made(0.05)
+    P = solve.from_pose_graph(graph.PoseGraph(G, n, noisy, fixed=[0]))
+    start, chain = cf.chordal_start(noisy), graph.odometry_chain(G, n, noisy)
+    assert np.abs(start[0] - np.eye(d + 1)).max() < 1e-12 and P.cost({"x": start}) < 0.01 * P.cost({"x": chain})
+    _, rep = solve.solve(P, {"x": start})
+    assert rep.converged and rep.cost[-1] < rep.cost[0] and rep.rejected == 0
+    with pytest.raises(ValueError, match="2 parts"):
+        cf.chordal_start([f for f in noisy if (f[0] < 70) == (f[1] < 70)])
+    with pytest.raises(ValueError, match="2 parts"):
+        cf.chordal_start(noisy, n + 1)                                                 # a pose that nothing measures

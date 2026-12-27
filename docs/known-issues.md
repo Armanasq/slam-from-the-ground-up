@@ -37,6 +37,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `lio.LIO` does not check its IMU. One impossible acceleration (55 m/s², from a jump of the ground truth) sent it 32 m off within 60 scans of KITTI 00; `share` fell from 0.6 to below 0.45, so `lost` says that something is wrong, not what
 - `exotic.doppler_ransac`: with few static returns a chance agreement is as large as the true one. At one static return in ten the velocity was wrong in 86 % of simulated scans with 50 returns, 53 % with 100, 9 % with 200 and none with 500. A mask of a dozen returns proves nothing: right and wrong answers have masks of the same size there
 - `vio.run_msckf` warns when its gate refuses more than half of the tracks. A smaller fault passes unseen: on V2_02 a start velocity wrong by 1 m/s kept about 90 % of the tracks in three of four directions, with an ATE of 0.4 to 0.7 m instead of below 0.1
+- `solve.solve` finds a minimum near its start, not the lowest one: on GTSAM's w10000 it converges at 148.1 from the poses of the file and at 144.9 from `certify.chordal_start`. From the odometry of w20000 it does not converge in
+  300 steps, from the chordal start in 42
 - `direct.align_affine` does not say whether it converged, and a wrong minimum of `align_se3` shows only in a large RMS
 - Chapter 29: masking people who sit still costs 2.5 mm per frame pair, and no gain is shown on walking_static
 - Chapter 30: 73 % of the voxels labelled car are cars. The summed log-probabilities of `semantic.fuse_logprob` state too high a confidence, 3.3 points from the truth on average; divided by the number of views they are 1.3 points from it
