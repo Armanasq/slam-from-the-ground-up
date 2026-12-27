@@ -137,3 +137,14 @@ def test_ndt_without_overlap_says_too_few_pairs():
     P = np.random.default_rng(0).uniform(-10, 10, (4000, 3))
     T, h = rg.register(rg.Cloud(P + 500), rg.NDTMap(P, 2.0), method="ndt")
     assert h["stopped"] == "too_few_pairs" and h["weakest"] is None and np.array_equal(T, np.eye(4))
+
+
+def test_a_registration_that_gives_up_returns_the_guess():
+    """A few points of a floor leave x, y and yaw to its roughness, and in the 38th step they walk off its edge. What
+    comes back is the guess, not that step."""
+    r = np.random.default_rng(0)
+    floor = rg.Cloud(np.c_[r.uniform(-3, 3, (3000, 2)), r.normal(0, 0.02, 3000)])
+    r = np.random.default_rng(0)
+    src = rg.Cloud(np.c_[r.uniform(-3, 3, (24, 2)), 0.5 + r.normal(0, 0.05, 24)])
+    T, h = rg.register(src, floor, max_dist=0.6)
+    assert h["stopped"] == "too_few_pairs" and h["iterations"] > 1 and np.array_equal(T, np.eye(4))

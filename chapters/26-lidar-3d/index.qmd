@@ -403,6 +403,50 @@ nothing worth matching, and the odometry begins again with the first scan that h
 {{< var ch26.fs_starts >}} fresh starts and {{< var ch26.fs_fresh_n >}} scans it fired {{< var ch26.fs_fresh_flagged >}} times on good scans, both within the first
 {{< var ch26.fs_fresh_last >}} after a start, when the map holds almost nothing.
 
+### Finding the map again {#sec-lidar-again}
+
+Take the hand off the sensor of a car that kept driving. The first good scan starts from a prediction that ran on at the last speed. After
+one second it may be a metre off, after four seconds many metres, and the registration only looks for planes within 1 m.
+Three things have to be right in the few lines that follow, and the library had all three wrong until 27 December 2026.
+
+The first is what a failed registration returns. A covered scan can match a handful of points, take one wild step on them, and find nothing in the next
+iteration. `scan_to_map` said that it had given up, and returned the pose after the wild step. On one drive the odometry then ran on at 245 m per
+scan. A function that gives up has to hand back what it was given.
+
+The second is how far to look. The cure is the one for every registration with a poor start: match at 5 m, then at 2 m, then
+at 1 m, each time from the last result. Doing this for every scan would cost time and invite wrong matches, so only the scan after a blind one gets it.
+
+The third is easy to miss. The odometry takes the step between two poses for its speed. If the last pose was a guess and the new scan
+moves it by 3 m, this step is a correction and not a motion. Taken for the speed, it throws the next prediction 3 m off, and the map that was
+just found is lost again. The last speed that was really measured is the better one to keep:
+
+```{.python filename="slamfoundry/estimation/lio.py"}
+            if not registered:
+                T = T0
+            elif not self.blind:                                     # from a blind pose to T is a correction, not a motion
+                self.delta = np.linalg.inv(self.poses[-1]) @ T
+            self.blind = not registered
+```
+
+`blocked_scans.py` covers the sensor at {{< var ch26.bs_n >}} places of KITTI 00 (@fig-blocked-scans). After 20 covered scans, two seconds, the odometry finds
+its map again at {{< var ch26.bs_plain_20 >}} places when it looks 1 m far, at {{< var ch26.bs_speed_20 >}} with coarse to fine alone, and at
+{{< var ch26.bs_kept_20 >}} when the speed is kept as well. The wider search looked useless until the third fault was repaired. After 40 scans it is
+{{< var ch26.bs_kept_40 >}} of {{< var ch26.bs_n >}}.
+
+![Left: at how many places the odometry is back on its path ten scans after the sensor was uncovered. Right: the matched share of the first good
+scan with the last version, and the limit of `lost` (dashed).](figures/blocked-scans.png){#fig-blocked-scans}
+
+Can the odometry tell whether it is back? Not from this scan. The car has moved on, so even a scan in the right place sees much that the map
+does not hold. Scans that found their place had shares down to {{< var ch26.bs_right_low >}}, and scans that did not had up to {{< var ch26.bs_wrong_high >}}.
+All of the wrong ones lie below the limit and are flagged, and many right ones are flagged with them. The scans after it no longer help: they match what
+the misplaced scan has put into the map, and their shares look healthy. So when `lost` ends, read it as a break in the path. The poses before it agree with
+each other, the poses after it agree with each other, and the step between the two is not certain until something else confirms it, such as a loop closure or another sensor.
+
+A search over many starting poses along the possible paths was tried too, and is not in the library. It found the map as often as coarse to fine
+after two seconds and less often after four. In 28 of its 34 wrong answers after four seconds, the wrong pose matched more points than the right one.
+
+### What the share does not see
+
 The share is blind to one failure. In a long corridor every point lies on a wall that is in the map, and the pose can still slide along
 it. That is a property of the geometry and shows in the eigenvalues of $H$. `registration.register` returns the direction it holds least as
 `weakest`.

@@ -209,3 +209,20 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
   the LiDAR (`truth_jump.py`). It also explains the 3.6 m against 1.9 m of the stretch from frame 0, where `gt_start.py` had found the ground truth wrong
 - The mistake was mine: a reference was turned into a sensor without looking at its accelerations. The published run over the whole drive has the same jump in its
   IMU and gets past it; its numbers are unchanged
+
+## 2026-12-27 After covered scans the odometry seldom found its map again (library faults, no check changed)
+
+- Measured at 40 places of KITTI 00 with 0, 5, 10, 20 and 40 covered scans, against the same odometry with nothing covered: back within 0.5 m and 1 degree ten
+  scans later at 40, 38, 30, 15 and 6 places. Registered from the reference's pose, the first good scan lands within 0.14 m and 0.8 degrees at every place, so it can be done
+- Cause 1: at 15 of the 40 places `scan_to_map` gave up after a step that had thrown the scan up to 245 m away, and returned that pose; the odometry took it for
+  its speed. It returns the guess now, as documented (`registration.register` too), and singular normal equations no longer raise. Alone: 40, 38, 30, 18, 9
+- A search over arcs from the last good pose (0 to 1.5 times the distance expected, 90 degrees to either side) against matching at 5, 2 and 1 m from the
+  prediction, first good scan right: 40, 40, 38, 33, 6 against 40, 40, 37, 31, 15. The search was dropped. No limit on the share separates right from wrong
+- First rule, coarse to fine alone, with the bars written before (at least 38, 34 and 26 places after 5, 10 and 20 scans; every place not recovered has its first good scan flagged): FAIL on 40
+  new places, 18 after 20 scans, and 4 broken links not flagged
+- Cause 2, tested on the first places: 11 of the 31 that were right at the first good scan were lost again, and their next prediction was off by a median of 3.1 m. The
+  correction had been taken for the speed. With the last measured speed kept, none was lost again
+- Second rule, same bars, 40 places not looked at before (`blocked_scans.py`): PASS with 40, 40 and 33, 17 after 40 scans, no broken link without a flag. The code before
+  gives 39, 37, 18 and 3 there. 200 ordinary scans give the same poses to the last bit
+- Correction of an earlier statement in the known issues: after a long covered stretch not every later scan is flagged. The first is, and the later ones match the misplaced scans in the map
+- Limits: one drive, one sensor, a car on roads; `lio.LIO` not measured

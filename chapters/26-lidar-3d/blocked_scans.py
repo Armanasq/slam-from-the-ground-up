@@ -1,0 +1,84 @@
+"""A covered sensor on KITTI 00: how often does lio.Odometry find its map again? At 40 places the map grows over 20 scans, then K scans show
+only points 0.5 m around the sensor while the car drives on, then come 10 good ones. The reference is the same odometry with nothing covered.
+Recovered: at most 0.5 m and 1 degree from the reference at the last scan. Usage: python chapters/26-lidar-3d/blocked_scans.py
+
+Three versions of the first good scan: matched at 1 m as any other scan; coarse to fine (5, 2, 1 m), the correction taken for the speed; coarse to
+fine, the last measured speed kept (the library).
+Known answers: K = 0 gives the reference to the last bit, and no covered scan enters the map.
+Written before the run on these places (27 December 2026): recovered at least 38, 34 and 26 of 40 after 5, 10 and 20 covered scans, and every place that is
+not recovered has its first good scan flagged. The rule was built on 40 other places; its first form failed this test on a second 40 (ledger)."""
+import copy
+import multiprocessing as mp
+
+import numpy as np
+from foreign_scans import C, HERE, REF, diagnostic, inv_T, lio, plt, scan, thin
+from slamfoundry.lie import log_so3
+
+WARM, AFTER, GAPS, LIMIT = 20, 10, (0, 5, 10, 20, 40), 0.49
+PLACES = np.sort(np.random.default_rng(9).choice(4541 - WARM - max(GAPS) - AFTER, 40, replace=False)).tolist()
+WAYS = ("matched at 1 m", "coarse to fine, correction taken for speed", "coarse to fine, last speed kept")
+
+
+def covered(seed):
+    d = np.random.default_rng(seed).normal(size=(4000, 3))
+    return 0.5 * d / np.linalg.norm(d, axis=1)[:, None]
+
+
+def right(A, B):
+    D = inv_T(A) @ B
+    return np.linalg.norm(D[:3, 3]) <= 0.5 and np.degrees(np.linalg.norm(log_so3(D[:3, :3]))) <= 1
+
+
+def place(p):
+    """Rows (K, way, recovered, share of the first good scan, share of the same scan registered from the reference's pose)."""
+    scans = [scan(p + i) for i in range(WARM + max(GAPS) + AFTER)]
+    od, rows = lio.Odometry(lmap=lio.LocalMap(0.5, 2)), []
+    for P in scans[:WARM]:
+        od.step(P)
+    warm = copy.deepcopy(od)
+    for P in scans[WARM:]:
+        od.step(P)
+    for K in GAPS:
+        blind = copy.deepcopy(warm)
+        for k in range(K):
+            blind.step(covered(k))
+        assert len(blind.lmap.P) == len(warm.lmap.P)
+        first, last = WARM + K, WARM + K + AFTER - 1
+        best = lio.scan_to_map(thin(scans[first], blind), blind.lmap, od.poses[first])[1]["share"]
+        for way in range(len(WAYS)):
+            o = copy.deepcopy(blind)
+            o.blind = o.blind and way > 0
+            for i in range(first, last + 1):
+                o.step(scans[i])
+                if K and i == first and way == 1:
+                    o.delta = inv_T(o.poses[-2]) @ o.poses[-1]
+            if K == 0:
+                assert np.array_equal(o.poses, od.poses[:last + 1])
+            rows.append((K, way, right(od.poses[last], o.poses[-1]), o.share[first], best))
+    return rows
+
+
+if __name__ == "__main__":
+    with mp.get_context("fork").Pool(min(20, max(1, mp.cpu_count() - 2))) as pool:
+        r = np.array(sum(pool.map(place, PLACES, chunksize=1), []))
+    n = lambda K, way: int(r[(r[:, 0] == K) & (r[:, 1] == way), 2].sum())
+    v = dict(bs_n=len(PLACES)) | {f"bs_{t}_{K}": n(K, way) for way, t in enumerate(("plain", "speed", "kept")) for K in GAPS}
+    ours = r[r[:, 1] == 2]
+    wrong, found = ours[ours[:, 2] == 0], ours[(ours[:, 2] == 1) & (ours[:, 0] >= 20)]
+    v |= dict(bs_silent=int((wrong[:, 3] >= LIMIT).sum()), bs_wrong_high=f"{wrong[:, 3].max():.2f}", bs_right_low=f"{found[:, 3].min():.2f}",
+              bs_best_low=f"{ours[ours[:, 0] == 40, 4].min():.2f}", bs_best_mid=f"{np.median(ours[ours[:, 0] == 40, 4]):.2f}")
+    v["bs_pass"] = bool(v["bs_kept_5"] >= 38 and v["bs_kept_10"] >= 34 and v["bs_kept_20"] >= 26 and v["bs_silent"] == 0)
+    print(v)
+    f, ax = plt.subplots(1, 2, figsize=(9, 3.4), layout="constrained")
+    for way, (name, mark) in enumerate(zip(WAYS, "os^")):
+        ax[0].plot(GAPS, [n(K, way) for K in GAPS], mark + "-", color=C[way], label=name)
+    ax[0].set(xlabel="covered scans (10 per second)", ylabel=f"found the map again, of {len(PLACES)}", ylim=(0, 42), xticks=GAPS)
+    ax[0].legend(fontsize=8, loc="lower left")
+    for ok, col, lab, dx in ((1, C[0], "found the map again", -0.8), (0, C[1], "did not", 0.8)):
+        s = ours[ours[:, 2] == ok]
+        ax[1].plot(s[:, 0] + dx, s[:, 3], "o", ms=4, alpha=0.6, color=col, label=lab)
+    ax[1].axhline(LIMIT, color=REF, lw=1, ls="--")
+    ax[1].set(xlabel="covered scans", ylabel="share of the first good scan", xticks=GAPS)
+    ax[1].legend(fontsize=8, loc="lower left")
+    f.savefig(HERE / "figures" / "blocked-scans.png")
+    diagnostic(__file__, v)

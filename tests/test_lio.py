@@ -1,6 +1,8 @@
 """Chapter 26 checks of slamfoundry.lio. Known answers: LAPACK's eigh, a brute-force voxel filter, the exact inverse of the
 sensor model, the second-order term of a constant twist worked out by hand, chapter 18's strapdown step, finite
 differences, the textbook Kalman update, and the Gauss-Newton solution of the same point-to-plane problem."""
+import contextlib
+
 import numpy as np
 import pytest
 from slamfoundry import _native, imu, lio, lie, pose
@@ -307,3 +309,50 @@ def test_lio_starts_its_map_over_when_the_first_scan_was_blocked():
     for i in range(5):
         T = f.step(_shell(0) if i == 0 else room(20000, i), w, a, 0.01)
     assert np.abs(T[:3, 3]).max() < 0.02 and [i for i, s in enumerate(f.lost) if s] == [0, 1]
+
+
+@pytest.mark.parametrize("compiled", [True, False])
+def test_a_registration_that_gives_up_returns_the_guess(compiled):
+    """Ten points of the floor alone leave x, y and yaw to the noise: the first step throws the scan 13.6 m, out of the
+    room, and the second finds nothing to match. Known answer: "too_few_pairs" promises the guess itself."""
+    r = np.random.default_rng(8)
+    src = np.c_[r.uniform(-3, 3, (10, 2)), -1.8 + r.normal(0, 0.05, 10)]
+    m = lio.LocalMap(0.2, 5)
+    m.add(room(20000, 1), np.zeros(3))
+    with contextlib.nullcontext() if compiled else _native.off():
+        T, info = lio.scan_to_map(src, m, np.eye(4))
+    assert info["stopped"] == "too_few_pairs" and info["iterations"] == 2 and info["share"] == 0
+    assert np.array_equal(T, np.eye(4))
+
+
+@pytest.mark.parametrize("compiled", [True, False])
+def test_a_perfect_floor_fixes_no_pose(compiled):
+    """All normals are exactly vertical, so the normal equations are singular: no pose, and no crash either."""
+    x, y = np.meshgrid(np.arange(-3, 3, 0.25), np.arange(-3, 3, 0.25))
+    m = lio.LocalMap(0.2, 5)
+    m.add(np.c_[x.ravel(), y.ravel(), np.zeros(x.size)], np.zeros(3))
+    src = np.c_[np.random.default_rng(0).uniform(-2, 2, (50, 2)), np.full(50, 0.1)]
+    with contextlib.nullcontext() if compiled else _native.off():
+        T, info = lio.scan_to_map(src, m, np.eye(4))
+    assert info["stopped"] == "too_few_pairs" and info["share"] == 0 and np.array_equal(T, np.eye(4))
+
+
+def test_a_correction_after_a_blind_stretch_is_no_speed():
+    """The sensor moves 0.25 m per scan, is covered for ten scans and stands still meanwhile, so the prediction ends 2.5 m
+    too far (by hand). The first good scan must find the map again, and the 2.5 m must not become the speed."""
+    def seen(x, seed):
+        return room(20000, seed) - [x, 0, 0]
+    od = lio.Odometry(voxel_src=0.5, voxel_merge=0.2, lmap=lio.LocalMap(0.2, 5))
+    for i in range(6):
+        od.step(seen(0.25 * i, i))
+    speed = od.delta.copy()
+    assert np.abs(speed[:3, 3] - [0.25, 0, 0]).max() < 0.02
+    for i in range(10):
+        od.step(_shell(i))
+    assert abs(od.poses[-1][0, 3] - 1.25 - 2.5) < 0.1 and all(od.lost[6:])
+    for i in range(3):
+        T = od.step(seen(1.25, 20 + i))
+        assert np.abs(T[:3, 3] - [1.25, 0, 0]).max() < 0.02
+        if i == 0:
+            assert np.array_equal(od.delta, speed)
+    assert np.abs(od.delta[:3, 3]).max() < 0.02

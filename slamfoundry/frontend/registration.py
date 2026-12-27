@@ -130,8 +130,8 @@ METHODS = ("point_to_point", "point_to_plane", "gicp", "ndt")
 
 def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=60, tol=1e-6, history=None):
     """Align src (a Cloud) to tgt (a Cloud, or an NDTMap for method 'ndt'). Returns T_tgt_src and a dict: iterations,
-    inliers, H (the last Hessian), stopped ("tol": the update fell below tol, in m and rad; "max_iter"; "too_few_pairs")
-    and weakest, from weakest_direction about the scan's middle: in a corridor every point is an inlier and the pose still slides along it.
+    inliers, H (the last Hessian), stopped ("tol": the update fell below tol, in m and rad; "max_iter"; "too_few_pairs": T
+    is T0 itself) and weakest, from weakest_direction about the scan's middle: in a corridor every point is an inlier and the pose still slides along it.
     Point-to-point has no H here, so weakest is None."""
     T = np.eye(4) if T0 is None else T0.copy()
     H, n, it, stopped = None, 0, 0, "max_iter"
@@ -169,6 +169,8 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
         if np.linalg.norm(xi[:3]) < tol and np.linalg.norm(xi[3:]) < tol:
             stopped = "tol"
             break
+    if stopped == "too_few_pairs":                                     # a step threw the scan off its target: forget it
+        T = np.eye(4) if T0 is None else T0.copy()
     if history is not None:
         history.append(T.copy())
     return T, {"iterations": it, "inliers": n, "H": H, "stopped": stopped, "weakest": None if H is None else weakest_direction(H, P.mean(0))}
