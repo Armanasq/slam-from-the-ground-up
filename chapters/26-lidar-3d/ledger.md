@@ -225,4 +225,6 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
 - Second rule, same bars, 40 places not looked at before (`blocked_scans.py`): PASS with 40, 40 and 33, 17 after 40 scans, no broken link without a flag. The code before
   gives 39, 37, 18 and 3 there. 200 ordinary scans give the same poses to the last bit
 - Correction of an earlier statement in the known issues: after a long covered stretch not every later scan is flagged. The first is, and the later ones match the misplaced scans in the map
-- Limits: one drive, one sensor, a car on roads; `lio.LIO` not measured
+- `lio.LIO` at the same 40 places, with a synthetic IMU made from the odometry's path (bar written before: 36 after 40 scans): 40 of 40 after every gap, blind pose
+  at most 0.7 m off. No wider search is needed there, so none was added
+- Limits: one drive, one sensor, a car on roads, no real IMU

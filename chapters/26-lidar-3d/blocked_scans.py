@@ -6,13 +6,17 @@ Three versions of the first good scan: matched at 1 m as any other scan; coarse 
 fine, the last measured speed kept (the library).
 Known answers: K = 0 gives the reference to the last bit, and no covered scan enters the map.
 Written before the run on these places (27 December 2026): recovered at least 38, 34 and 26 of 40 after 5, 10 and 20 covered scans, and every place that is
-not recovered has its first good scan flagged. The rule was built on 40 other places; its first form failed this test on a second 40 (ledger)."""
+not recovered has its first good scan flagged. The rule was built on 40 other places; its first form failed this test on a second 40 (ledger).
+
+The same with lio.LIO, whose IMU runs on while the sensor is covered. The IMU is synthetic, made from the odometry's own path with the noise of
+truth_jump.py; the reference is the filter with nothing covered. Written before: recovered at 36 of 40 or more after 40 scans."""
 import copy
 import multiprocessing as mp
 
 import numpy as np
 from foreign_scans import C, HERE, REF, diagnostic, inv_T, lio, plt, scan, thin
 from slamfoundry.lie import log_so3
+from truth_jump import DENS, G0, TIMES, TR
 
 WARM, AFTER, GAPS, LIMIT = 20, 10, (0, 5, 10, 20, 40), 0.49
 PLACES = np.sort(np.random.default_rng(9).choice(4541 - WARM - max(GAPS) - AFTER, 40, replace=False)).tolist()
@@ -27,6 +31,32 @@ def covered(seed):
 def right(A, B):
     D = inv_T(A) @ B
     return np.linalg.norm(D[:3, 3]) <= 0.5 and np.degrees(np.linalg.norm(log_so3(D[:3, :3]))) <= 1
+
+
+def with_imu(scans, p, path):
+    """The rows of place() for lio.LIO; the last number is the distance (m) of the last blind pose from the reference."""
+    g = TR[:3, :3].T @ (G0[p, :3, :3].T @ np.array([0, 9.81, 0]))
+    _, gyro, acc, dt, _, _ = lio.synthetic_imu(TIMES[p:p + len(scans)], path, 10, g, DENS, np.random.default_rng(p))
+    d = float(np.median(dt))
+    Q = np.diag(np.r_[[DENS[0]**2 / d] * 3, [DENS[1]**2 / d] * 3, [DENS[2]**2 * d] * 3, [DENS[3]**2 * d] * 3])
+    f = lio.LIO(g, Q, np.diag(np.r_[[1e-8] * 6, [100.0] * 3, [1e-4] * 3, [1e-2] * 3]), lmap=lio.LocalMap(0.5, 2))
+    feed, rows = lambda f, i, P: f.step(P, *(() if i == 0 else (gyro[i - 1], acc[i - 1], d))), []
+    for i in range(WARM):
+        feed(f, i, scans[i])
+    warm = copy.deepcopy(f)
+    for i in range(WARM, len(scans)):
+        feed(f, i, scans[i])
+    for K in GAPS:
+        o, first = copy.deepcopy(warm), WARM + K
+        for k in range(K):
+            feed(o, WARM + k, covered(k))
+        blind = np.linalg.norm(o.poses[-1][:3, 3] - f.poses[first - 1][:3, 3])
+        for i in range(first, first + AFTER):
+            feed(o, i, scans[i])
+        if K == 0:
+            assert np.array_equal(o.poses, f.poses[:first + AFTER])
+        rows.append((K, len(WAYS), right(f.poses[first + AFTER - 1], o.poses[-1]), o.share[first], blind))
+    return rows
 
 
 def place(p):
@@ -55,22 +85,24 @@ def place(p):
             if K == 0:
                 assert np.array_equal(o.poses, od.poses[:last + 1])
             rows.append((K, way, right(od.poses[last], o.poses[-1]), o.share[first], best))
-    return rows
+    return rows + with_imu(scans, p, np.array(od.poses))
 
 
 if __name__ == "__main__":
     with mp.get_context("fork").Pool(min(20, max(1, mp.cpu_count() - 2))) as pool:
         r = np.array(sum(pool.map(place, PLACES, chunksize=1), []))
     n = lambda K, way: int(r[(r[:, 0] == K) & (r[:, 1] == way), 2].sum())
-    v = dict(bs_n=len(PLACES)) | {f"bs_{t}_{K}": n(K, way) for way, t in enumerate(("plain", "speed", "kept")) for K in GAPS}
+    v = dict(bs_n=len(PLACES)) | {f"bs_{t}_{K}": n(K, way) for way, t in enumerate(("plain", "speed", "kept", "imu")) for K in GAPS}
     ours = r[r[:, 1] == 2]
     wrong, found = ours[ours[:, 2] == 0], ours[(ours[:, 2] == 1) & (ours[:, 0] >= 20)]
     v |= dict(bs_silent=int((wrong[:, 3] >= LIMIT).sum()), bs_wrong_high=f"{wrong[:, 3].max():.2f}", bs_right_low=f"{found[:, 3].min():.2f}",
               bs_best_low=f"{ours[ours[:, 0] == 40, 4].min():.2f}", bs_best_mid=f"{np.median(ours[ours[:, 0] == 40, 4]):.2f}")
-    v["bs_pass"] = bool(v["bs_kept_5"] >= 38 and v["bs_kept_10"] >= 34 and v["bs_kept_20"] >= 26 and v["bs_silent"] == 0)
+    v["bs_imu_blind"] = f"{r[(r[:, 1] == len(WAYS)) & (r[:, 0] == 40), 4].max():.1f}"
+    v["bs_pass"] = bool(v["bs_kept_5"] >= 38 and v["bs_kept_10"] >= 34 and v["bs_kept_20"] >= 26 and v["bs_silent"] == 0
+                        and v["bs_imu_40"] >= 36)
     print(v)
     f, ax = plt.subplots(1, 2, figsize=(9, 3.4), layout="constrained")
-    for way, (name, mark) in enumerate(zip(WAYS, "os^")):
+    for way, (name, mark) in enumerate(zip((*WAYS, "with an IMU (lio.LIO)"), "os^D")):
         ax[0].plot(GAPS, [n(K, way) for K in GAPS], mark + "-", color=C[way], label=name)
     ax[0].set(xlabel="covered scans (10 per second)", ylabel=f"found the map again, of {len(PLACES)}", ylim=(0, 42), xticks=GAPS)
     ax[0].legend(fontsize=8, loc="lower left")
