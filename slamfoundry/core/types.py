@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 from . import frames as _frames
 from .pose import rigid_fault
-from .time import to_sec
+from .time import check_step, to_sec
 
 
 @dataclass(frozen=True)
@@ -52,7 +52,9 @@ class Trajectory:
 
     def seconds(self, epoch=None):
         """Float seconds after epoch (default: this trajectory's own first stamp), at full float64 precision. Two
-        trajectories compared in seconds need the same epoch; eval.associate takes care of that."""
+        trajectories compared in seconds need the same epoch; eval.associate takes care of that. Warns when the stamps are too
+        close together to be nanoseconds (core.time.check_step)."""
+        check_step(self.stamps)
         return to_sec(self.stamps, self.stamps[0] if epoch is None else epoch)
 
     def at(self, stamps, method="se3", extrapolate="raise", max_gap_ns=None):

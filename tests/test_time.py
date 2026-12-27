@@ -2,6 +2,7 @@
 
 Known answers: decimal digits written by hand; the float64 grid (2^-22 s at 1.4e9 s); the injected offset.
 """
+import contextlib
 import os
 from pathlib import Path
 import numpy as np
@@ -81,3 +82,23 @@ def test_a_stamp_that_is_already_in_nanoseconds_is_refused():
     for bad in (1403636579763555584, [1.0, np.nan], np.inf, -1e10):
         with pytest.raises(ValueError, match="already"):
             tm.to_ns(bad)
+
+
+@pytest.mark.parametrize("stamps, wrong", [
+    (np.arange(5), True),                                              # whole seconds from zero
+    (1_700_000_000 + np.arange(5), True),                              # Unix time in s, ms at 200 Hz, us at 200 Hz
+    (1_700_000_000_000 + 5 * np.arange(5), True),
+    (1_700_000_000_000_000 + 5000 * np.arange(5), True),
+    (1_700_000_000_000_000_000 + 1_000_000 * np.arange(5), False),     # ns at 1 kHz, at 32 kHz, and from zero
+    (1_700_000_000_000_000_000 + 31_250 * np.arange(5), False),
+    (1_000_000 * np.arange(5), False),
+    (np.array([1_700_000_000]), False)])                               # a single stamp says nothing
+def test_stamps_in_another_unit_are_noticed_when_they_become_seconds(tmp_path, stamps, wrong):
+    from slamfoundry import eval as ev
+    from slamfoundry.io import tum
+    from slamfoundry.types import Trajectory
+    a = Trajectory(stamps, np.tile(np.eye(4), (len(stamps), 1, 1)))    # building it and interpolating need no unit
+    a.at(stamps)
+    for use in (a.seconds, lambda: ev.associate(a, a, 0.01), lambda: tum.write_trajectory(tmp_path / "t.txt", a)):
+        with pytest.warns(RuntimeWarning, match="ns apart") if wrong else contextlib.nullcontext():
+            use()
