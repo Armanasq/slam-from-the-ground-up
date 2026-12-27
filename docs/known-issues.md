@@ -48,3 +48,15 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - The OpenBLAS in NumPy 1.26 takes an i9-13980HX for a much older processor and runs matrix products at less than half speed. Published
   times with large dense products include this. `python -m slamfoundry` says whether it happens on your machine
 - Chapter 19 gives GTSAM the gyro noise without the half cell before each stamp, 2.1e-3 of the covariance at rest. `slamfoundry` equals a sum by hand there
+
+## Mistakes in the input that nothing reports
+
+The library checks what it is given where a wrong value can be told from a right one. These cannot, or are not yet:
+
+- A quaternion with w last given to `pose.quat_to_R`, and an angle in degrees given to an exponential map. Both give a valid rotation
+- `Noise.sigmas(1 / sigma)`, and an information given as `Noise.cov` or the reverse. After the solve chi2 is far from `dof`, and `graph.PoseGraph.covariance` warns
+- A diagonal information given to a `PoseGraph` as the whitener L. The solve is silent, because a wrong loop closure leaves the same trace; `covariance` warns
+  when the deviations are below 0.1 m and rad.
+  A covariance given as L is reported after the solve, unless its deviations are above about 0.2 m or rad
+- `T_BC` inverted, in `calib.run_vio`: an ATE of 54 m on 19 s of EuRoC V2_01 where 0.010 m is right. An IMU clock that is 50 ms late: 0.036 m
+- Integer stamps in milliseconds from zero, and one stamp alone, in any unit
