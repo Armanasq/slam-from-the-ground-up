@@ -1,4 +1,4 @@
-# Native kernels: C++ under Python
+# Native kernels: C++, Rust and CUDA under Python
 
 Written before the kernels below were started. The inner loops move to a lower-level language, Python stays the layer a user works in, and nothing here is a new method.
 
@@ -43,6 +43,7 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 | `lidar.cpp` | nearest neighbours, map upkeep and the normal equations in `lio` | on KITTI 00, map update 5.9 times, registration 6.2 times, odometry 4.3 times; on the held-out scans 1000 to 1149 77.7 to 16.0 ms per scan. Poses are equal bit for bit. The shell search alone was 2.7 to 3.1 times faster and missed the bar; keeping nine candidates per point between iterations, with a distance bound that proves the answer unchanged, passed it. `keep_first_per_voxel` stays in NumPy: compiled it was about 3 times faster |
 | `maps.cpp` | `maps.scan_update`, the rays of an occupancy map | on KITTI 00 with voxels of 0.2 m 9 times, `maps.build` 2.8 times; on the held-out scans 8.6 and 2.6 times. Equal bit for bit. The NumPy code was rewritten first and is itself about 3 times faster than before |
 | `grid.cpp` | the two-level search of `grid.correlate` | consecutive scans 8 times, `grid.match` 3.5 times; on the held-out scans 6.2 to 7.7 and 2.9 to 3.2 times, the lower values on a busy machine. The loop closures of chapter 25 6 and 4 times. Equal bit for bit. See "Limits of the search kernel" |
+| `registration.cpp`, `registration.rs` | the sums of a step of NDT and GICP in `registration.register` | on KITTI 00, NDT 23 times and GICP 20 times with the Rust loop, 20 and 17 with the C++ one; `register` 4.2 and 3.5 times. On the held-out scans 2500 and 3500 `register` 4.4 and 5.4 times (NDT), 3.2 times (GICP). Poses differ by at most 2e-16 and lie 5 to 25 mm from the ground truth. What is left is the search in SciPy's k-d tree |
 
 Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149.
 
@@ -130,5 +131,7 @@ Reading files is not a target: the slowest reader, a g2o graph of 2500 poses, ta
 | Go (gccgo) | 1.39 to 1.46 | 1.30 to 1.40 | 1.02 to 1.05 |
 
 Time divided by the time of the best C++ version; below 1 is faster. No language reaches 1.2 times, so both kernels stay in C++. Against the plain C++ loop, which is what slamfoundry ships, Rust is 1.17 to 1.23 times faster, right at the bar; that is 0.1 ms of a 23 ms iteration. Sources and limits: `tools/language_trial/`.
+
+A third job, on 2026-12-28: the sums of a registration step, in C, C++ and Rust. C takes as long as C++. Rust is 1.21 to 1.27 times faster for NDT, over the bar on all four scans tried, and 1.11 to 1.23 times for GICP, mostly under it. The arithmetic is the same line by line, so this is a difference between compilers (GCC and LLVM). The loop is in Rust where `rustc` is found and in C++ elsewhere. A whole registration takes the same time with either, because the search is most of it.
 
 Threads FAIL the rule: the results are equal bit for bit, but four cores make `ba.solve` only 0.99 to 1.26 times faster on the two BAL problems. They reach 1.5 to 2.0 times where 80 cameras see every point. The code was removed.

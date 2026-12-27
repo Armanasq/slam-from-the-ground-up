@@ -7,6 +7,7 @@ the SE(3) exponential, so Gauss-Newton converges to the same point; it avoids ne
 """
 import numpy as np
 from scipy.spatial import cKDTree
+from .. import _native
 from ..core.pose import hat, inv_T, make_T, rotation_angle, rotvec_to_R, transform, umeyama
 
 
@@ -117,6 +118,10 @@ def ndt_step(P, ndt, k=3):
     d, j = ndt.tree.query(P, k, distance_upper_bound=ndt.cell)
     i, c = np.nonzero(np.isfinite(d))
     j = j[i, c]
+    kernel = _native.load("registration")
+    if kernel:
+        H, g = kernel.ndt(P, ndt.mu, ndt.info, i, j)
+        return -np.linalg.solve(H, g), H, len(i)
     q = P[i] - ndt.mu[j]
     m = np.einsum("ni,nij,nj->n", q, ndt.info[j], q)
     xi, H = information_step(P[i], ndt.mu[j], ndt.info[j], np.exp(-m / 2))
@@ -161,8 +166,13 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
                 T = apply_update(xi, T)
             elif method == "gicp":
                 R = T[:3, :3]
-                M = np.linalg.inv(tgt.C[j] + R @ src.C[i] @ R.T)       # eq-gicp
-                xi, H = information_step(P[i], tgt.P[j], M)
+                kernel = _native.load("registration")
+                sums = kernel and kernel.gicp(P, src.C, R, tgt.P, tgt.C, i, j)
+                if sums:
+                    H, xi = sums[0], -np.linalg.solve(*sums)
+                else:
+                    M = np.linalg.inv(tgt.C[j] + R @ src.C[i] @ R.T)   # eq-gicp
+                    xi, H = information_step(P[i], tgt.P[j], M)
                 T = apply_update(xi, T)
             else:
                 raise ValueError(method)

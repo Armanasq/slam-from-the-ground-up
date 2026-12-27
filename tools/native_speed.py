@@ -668,8 +668,42 @@ def run_grid_cuda(first=100, n=10):
     return ok
 
 
+def run_registration(first=100):
+    """Consecutive scans of KITTI 00, thinned to one point per 0.5 m: the sums of one step on the pairs at the start, and the whole
+    `register`. The answer that is not ours: the motion of the ground truth, to 0.1 m."""
+    from slamfoundry import registration as rg
+    k, ok = _native.load("registration"), True
+    src, tgt = (rg.Cloud(rg.voxel_downsample(datasets.kitti_velodyne(i)[:, :3].astype(float), 0.5)) for i in (first + 1, first))
+    truth = rg.kitti_velo_relative(datasets.kitti_poses(), datasets.kitti_calib()["T_cam0_velo"], first, first + 1)
+    for method, to in (("ndt", rg.NDTMap(tgt.P)), ("gicp", tgt)):
+        if method == "ndt":
+            d, j = to.tree.query(src.P, 3, distance_upper_bound=to.cell)
+            i, c = np.nonzero(np.isfinite(d))
+            j = j[i, c]
+        else:
+            i, j = rg.associate(src.P, to.tree, 2.0)
+
+        def step():
+            if _native.load("registration"):
+                H, g = k.ndt(src.P, to.mu, to.info, i, j) if method == "ndt" else k.gicp(src.P, src.C, np.eye(3), to.P, to.C, i, j)
+                return -np.linalg.solve(H, g)
+            if method == "gicp":
+                return rg.information_step(src.P[i], to.P[j], np.linalg.inv(to.C[j] + src.C[i]))[0]
+            q = src.P[i] - to.mu[j]
+            m = np.einsum("ni,nij,nj->n", q, to.info[j], q)
+            return rg.information_step(src.P[i], to.mu[j], to.info[j], np.exp(-m / 2))[0]
+        a, b, x, y = race(step)
+        ok &= row("register", f"{method}, {len(i)} pairs of scan {first}, {k.language}", 5, a, b, np.abs(x - y).max() < 1e-12)
+        a, b, x, y = race(lambda: rg.register(src, to, method=method), 3)
+        ok &= row("register", f"job: register, {method}", 1.5, a, b, np.abs(x[0] - y[0]).max() < 1e-6 and x[1]["iterations"] == y[1]["iterations"])
+        err = np.linalg.norm(x[0][:3, 3] - truth[:3, 3])
+        print(f"register  {err:.3f} m from the ground truth, poses differ by {np.abs(x[0] - y[0]).max():.0e}, {x[1]['iterations']} steps")
+        ok &= err <= 0.1
+    return ok
+
+
 RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
-        "preint": run_preint, "maps": run_maps, "grid": run_grid}
+        "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration}
 CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cuda": run_maps_cuda,
         "ba_cuda": run_ba_cuda}
 

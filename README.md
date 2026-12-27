@@ -135,7 +135,7 @@ Chapters 10, 16, 20, 29, 31 and 35 also compare with ORB-SLAM3 or DPVO, which yo
 
 `slamfoundry` is written in NumPy, so that you can read it. The slowest loops also exist in C++, and four whole jobs in CUDA:
 matching descriptors, matching 2D scans, building an occupancy map, and bundle adjustment. The C++ kernels are built during
-the installation if there is a compiler, the CUDA ones if there is also an `nvcc` that knows your card (a Linux distribution's
+the installation if there is a compiler (the loop of NDT and GICP is taken from Rust if there is a `rustc`), the CUDA ones if there is also an `nvcc` that knows your card (a Linux distribution's
 often does not). `python -m slamfoundry` lists what was built. To build them again and see what the compilers say:
 
 ```bash
