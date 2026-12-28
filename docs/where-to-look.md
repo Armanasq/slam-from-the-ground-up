@@ -58,7 +58,12 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | I have | I want | Call | Chapter |
 |---|---|---|---|
 | a map in a `system.KeyframeSLAM` | it in a file, and back in another process | its `save(path)`, then `system.KeyframeSLAM.load(path)`; `step` goes on where it stopped | 16 |
-| such a map and one left image | where the camera was | its `localise(image)`, which returns `T_WC` and the number of points; `T_WC` is `None` when the image is not found, which [happens often](known-issues.md) from another viewpoint | 16 |
+| such a map and one left image | where the camera was | its `localise(image)`, which returns `T_WC`, the number of points and the piece of the map; `T_WC` is `None` when the image is not found, which [happens often](known-issues.md) from another viewpoint | 16 |
+| a run that lost its place | which poses belong together | its `pieces()`: frames of two pieces share no world until a loop joins them, and -1 is a lost frame; `trajectory(piece)` gives the poses of one | 16 |
+| two such maps of one place, same camera and vocabulary | one map | `join(other)` of the first; it returns how many keyframes agree, 0 when the maps were not joined | 16 |
+| a depth camera, or a network that gives depth | the same map with loops | `step(image, depth=metres)`, with a baseline of your choice in the constructor | |
+| a place recogniser of my own | loops and relocalisation with it | an object with `W`, `describe(image, desc)` and `scores(v, V)` in place of the vocabulary; see `system.KeyframeSLAM` | 15 |
+| a `place.Vocabulary` | it in a file | its `save(path)`, then `place.Vocabulary.load(path)` | 15 |
 
 ## Graphs and least squares
 

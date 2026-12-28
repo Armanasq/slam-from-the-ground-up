@@ -56,8 +56,15 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   wrong by more than 0.21 m, and none of 200 images of the machine hall was found. Of 100 of those images 64 were missed: 3 of them are found when every keyframe is a candidate instead of the three with the most similar words; for the other 61 no keyframe
   gives the 50 points that are asked for. Their nearest keyframe is 1.4 m and 9 deg away (medians), against 0.5 m and 4 deg for the images that were found. Asking for 12 points gave 29 more right poses and 5 wrong ones.
   All this is one room and one pair of flights
-- `KeyframeSLAM.localise` answers from every piece of the map. When tracking is lost and the place is not recognised, a new piece begins at the predicted pose. After 80 frames of V2_01 and 80 of MH_01 in one run, an image of MH_01 is found, with 410 points,
-  at a pose that means nothing in the room of V2_01. `s.parent.count(-1)` is 1 for a map in one piece; a loop that joins two pieces leaves the count as it is
+- `KeyframeSLAM`: until a loop joins two pieces of a map, nothing says where one lies in the other. After 60 black images from frame 800 of KITTI 00, frames 0 to 1499 come out as two pieces that score 0.99 and 0.63 m each on
+  their own. Before 28 December 2026 they were given as one trajectory, 19.58 m off, without a word. `trajectory()` now gives one piece, NaN for the frames of the others, and a warning; `pieces()` and `localise` name the piece
+- A lost frame keeps a predicted pose, which can be far off: with the 60 dark frames in it, that drive has an ATE of 4.8 m after the loop at frame 1569 joined the pieces, and 2.7 m without them. Score the frames where `pieces()` is not negative
+- `Settings.grace`, 5 lost frames before a new piece may start, and `min_seed`, 100 stereo points, were chosen, not fitted. They cost five frames when the place really changed: chapter 16's jump from frame 199 to 4400 now loses
+  6 frames, not 1, and its ATE with them is 14.3 m, 0.43 m without them (0.41 m before)
+- With `Settings(reloc=False)` a lost frame still becomes a keyframe at its predicted pose, as in chapter 10's odometry, and the map counts as one piece
+- `KeyframeSLAM.join` needs both maps to be good. Of V2_01 and V2_02 in one Vicon frame it found 87 keyframes that agree, each within 0.17 m of the reference, but the second flight begins 0.31 m and 4.8 deg off in the joined map, where 0.21 m
+  and 2.28 deg were allowed before the run: its own map is wrong by 9.5 deg after 300 frames. Points that both maps have are not merged, and of two long maps only the keyframes near the best agreement count
+- `KeyframeSLAM.step` takes depth images, but only for ORB features, and `profile.TwoThreadModel` passes on stereo pairs only
 - `KeyframeSLAM.localise` refuses an image of another size, not one of the same size from another camera or not rectified
 - Chapter 06, N1: an EKF told odometry 4 times too noisy and measurements 4 times too precise is worse than the linear prediction allows
 - Chapter 07: beside the road, stereo and Velodyne differ by a median of 7 to 8 cm at 3 to 7.5 m, on hedges and parked cars; why is only partly known

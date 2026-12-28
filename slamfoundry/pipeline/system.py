@@ -204,16 +204,11 @@ def _check_map(a):
                 raise ValueError(f"{name} points outside the map")
         if dtype == "f8" and name != "obs_pixel" and not np.isfinite(x).all():             # u_R is NaN without a stereo match
             raise ValueError(f"{name} is not finite")
-    (kf, parent), (up, down) = a["culled"].T, a["voc_edge"].T
-    leaf = np.ones(size["n"], bool)
-    leaf[up] = False
+    kf, parent = a["culled"].T
     for bad, what in ((size["k"] == 0, "it has no keyframe"),
                       (np.any(np.diff(a["kf_obs"]) < 0), "kf_obs is not in order"),
                       (np.any(parent >= kf) or not np.array_equal(np.sort(kf), np.flatnonzero(a["kf_culled"])),
-                       "culled does not fit kf_culled"),
-                      (np.any(down <= up) or np.any(np.diff(up) < 0) or np.any(a["voc_word"][leaf] < 0) or
-                       (size["n"] > 0 and not np.array_equal(np.sort(down), np.arange(1, size["n"]))),
-                       "voc_edge is not a tree with words at its leaves")):
+                       "culled does not fit kf_culled")):
         if bad:
             raise ValueError(what)
 
@@ -224,7 +219,10 @@ class KeyframeSLAM:
     """The state of the map and the three loops. One call to step() per stereo frame; trajectory() at the end.
     A map can be in several pieces: when tracking is lost and the place is not recognised, a new piece starts, and nothing measures where
     it lies relative to the older ones until a loop joins them. Poses of two pieces are in two different worlds. pieces() says to which
-    piece each frame belongs, and a piece is named by its first keyframe, so a map in one piece is piece 0."""
+    piece each frame belongs, and a piece is named by its first keyframe, so a map in one piece is piece 0.
+    voc: the place recogniser, a place.Vocabulary or any object with W, the length of its vectors, describe(image, desc) -> (W,) and
+    scores(v, V) -> (n,), larger for places more alike; image is the left image and desc its ORB descriptors. None: no loops, no
+    relocalisation."""
 
     def __init__(self, K, b, voc, cfg=Settings(), max_depth=None, row_offset=None, log=None):
         self.K, self.b, self.voc, self.cfg, self.log = K, b, voc, cfg, log
@@ -246,6 +244,7 @@ class KeyframeSLAM:
         self.k_last, self.v_gap = -1, 1         # frame index of the last step; frames the velocity self.v spans
         self.snaps, self.snap_every = [], 0
         self.shape = None                       # (rows, columns) of the images, set by the first
+        self.image = None                       # the left image at hand, for a place recogniser that looks at it
 
     # -------------------------------------------- helpers
     def kf_pose_wc(self, k):
@@ -303,7 +302,7 @@ class KeyframeSLAM:
         return p, self.M.X[p], self.M.D[p]
 
     def _bow(self, desc):
-        return place.bow(self.voc.transform(desc), self.voc.idf).astype(np.float32)
+        return np.asarray(self.voc.describe(self.image, desc), np.float32)
 
     def _verify(self, cands, pts, desc, oc):
         """Chapter 15's relocalisation as a verification: match the frame's descriptors to the points of each candidate
@@ -329,12 +328,17 @@ class KeyframeSLAM:
         return best
 
     def _scores(self, v, upto):
-        """DBoW2's L1 score of v against keyframes 0..upto-1, as a sum of minima (eq-bow-min)."""
-        b, part = self.bow[:upto], np.empty((32, self.bow.shape[1]), np.float32)       # 32 keyframes at a time stay in the cache
-        return np.concatenate([np.zeros(0, np.float32)] + [np.minimum(x, v, out=part[:len(x)]).sum(1) for x in (b[i:i + 32] for i in range(0, upto, 32))])
+        """The place recogniser's score of v against keyframes 0..upto-1."""
+        return self.voc.scores(v, self.bow[:upto])
 
     def _stereo(self, pts, desc, imL, imR):
-        """vo.stereo with the rows that the first pair with matches disagrees by, if the constructor was not told."""
+        """vo.stereo with the rows that the first pair with matches disagrees by, if the constructor was not told. A depth image, which is
+        of floats, in place of the right one: the depth at each keypoint, and the disparity it would have."""
+        if imR.dtype.kind == "f":
+            v, u = np.rint(pts[:, ::-1]).astype(int).T
+            z = imR[v.clip(0, imR.shape[0] - 1), u.clip(0, imR.shape[1] - 1)]
+            i = np.flatnonzero((z > 0) & (z <= self.max_depth))                       # NaN is neither
+            return i, z[i], self.f * self.b / z[i]
         if self.row_offset is None:
             off = vo.stereo_row_offset(imL, imR, self.cfg.n)
             if np.isnan(off):                                                          # a covered lens says nothing about the rows
@@ -354,14 +358,13 @@ class KeyframeSLAM:
         return self._adrift(cfg.grace) and len(pts) >= cfg.min_seed and len(self._stereo(pts, desc, imL, imR)[0]) >= cfg.min_seed
 
     def relocalise(self, pts, desc, oc):
-        """Bag-of-words query of every active keyframe, the n_cand best verified by _verify."""
+        """The place recogniser asked for every active keyframe, the n_cand best verified by _verify."""
         if self.voc is None or len(self.kfT) == 0:
             return None
         return self._find(self._bow(desc), pts, desc, oc)
 
     def _find(self, v, pts, desc, oc):
-        s = self._scores(v, len(self.kfT))
-        s[~self.active()] = -1
+        s = np.where(self.active(), self._scores(v, len(self.kfT)), -np.inf)
         return self._verify(np.argsort(-s)[:self.cfg.n_cand], pts, desc, oc)
 
     def _check_image(self, im, first=False):
@@ -381,11 +384,15 @@ class KeyframeSLAM:
         if self.voc is None or not self.kfT:
             raise ValueError("localise needs a map with at least one keyframe, made with a vocabulary")
         self._check_image(im)
+        self.image = im
         r = self.relocalise(*vo.orb_features(im, self.cfg.n))
         return (None, 0, None) if r is None else (inv_T(r[0]), r[1], int(self.kf_pieces()[r[2]]))
 
-    def step(self, imL, imR, k=None):
-        """Track one stereo frame. k: its index in the camera's sequence (default: the frame after the last one).
+    def step(self, imL, imR=None, k=None, depth=None):
+        """Track one frame: a stereo pair, or the left image with depth, the distance along the optical axis in metres at every pixel
+        of it, from a depth camera or a network; 0 or NaN where there is none. The baseline is then the user's to choose: a depth z
+        weighs as a disparity f b / z known to a pixel, and points beyond max_depth (f b by default) are left out.
+        k: the frame's index in the camera's sequence (default: the frame after the last one).
         The constant-velocity prediction spans the k - k_last frames elapsed: the last motion, which spanned v_gap
         frames, raised to the power (k - k_last) / v_gap on SE(3). With no frame skipped the power is 1
         and the last motion is used as it is.
@@ -394,8 +401,14 @@ class KeyframeSLAM:
         of map at its predicted pose. Without relocalisation (reloc=False) this is chapter 10's odometry, in which every lost frame
         is a keyframe at the predicted pose."""
         cfg, M, ob, K = self.cfg, self.M, self.ob, self.K
+        if (imR is None) == (depth is None):
+            raise ValueError("step needs either the right image or a depth image")
         self._check_image(imL, first=self.i == 0)
-        t0 = time.time()
+        if depth is not None:
+            imR = np.asarray(depth, float)
+            if imR.shape != self.shape:
+                raise ValueError(f"the depth image is {imR.shape}, the left image {self.shape}")
+        self.image, t0 = imL, time.time()
         k = self.k_last + 1 if k is None else int(k)
         gap, self.k_last = k - self.k_last, k
         pts, desc, oc = vo.orb_features(imL, cfg.n)
@@ -686,8 +699,9 @@ class KeyframeSLAM:
         frame. The world is this map's. Points that both maps have are not merged. A piece of `other` that is not found stays a piece of
         its own. `other` is not changed."""
         mine, its = self.voc, other.voc
-        if mine is None or its is None or not (mine is its or all(np.array_equal(getattr(mine, s), getattr(its, s)) for s in ("centres", "word", "idf"))):
-            raise ValueError("two maps can be joined only when both were made with the same vocabulary")
+        if mine is None or not (mine is its or isinstance(mine, place.Vocabulary) and isinstance(its, place.Vocabulary) and
+                                all(np.array_equal(getattr(mine, s), getattr(its, s)) for s in ("centres", "word", "idf"))):
+            raise ValueError("two maps can be joined only when both were made with the same vocabulary or place recogniser")
         if other is self or other.shape != self.shape or not np.allclose(other.K, self.K) or not np.isclose(other.b, self.b):
             raise ValueError("two maps can be joined only when they are different maps of one camera: the same K, baseline and image size")
         found, ob, oth = {}, self.ob, other.ob
@@ -735,13 +749,16 @@ class KeyframeSLAM:
     def save(self, path):
         """Write the map to one .npz file: numbers only, no pickle, under exactly this name. It holds everything step(), localise() and
         trajectory() use, the calibration, the settings and the vocabulary: without the very same tree the words of the keyframes mean
-        nothing, and it is 0.4 MB of the 9.6 of a flight of EuRoC. Not in it: `log`, and what stats() keeps for figures (closures,
-        events, snaps, timing). The names and types of the arrays are in _ARRAYS, readable with np.load: point_X in metres in the world,
+        nothing, and it is 0.4 MB of the 9.6 of a flight of EuRoC. A place recogniser that is no Vocabulary is not in it, only its vectors
+        are, and load() has to be given it. Not in it either: `log`, and what stats() keeps for figures (closures, events, snaps, timing).
+        The names and types of the arrays are in _ARRAYS, readable with np.load: point_X in metres in the world,
         kf_T_cw world to camera. Each piece of the map has a world of its own: kf_piece and frame_piece name it for every keyframe and
-        frame, as kf_pieces() and pieces() do. They are for readers of the file, load() works them out again. A map already at `path` is replaced only once the new one is complete."""
+        frame, as kf_pieces() and pieces() do. They are for readers of the file, load() works them out again.
+        A map already at `path` is replaced only once the new one is complete."""
         if not self.kfT:
             raise ValueError("the map is empty: nothing to save")
         ob, M, voc, n, nk = self.ob, self.M, self.voc, self.ob.n, len(self.kfT)
+        tree = isinstance(voc, place.Vocabulary)
         a = dict(K=self.K, baseline=self.b, T_cw=self.T_cw, velocity=self.v, point_X=M.X, point_desc=M.D, point_kf=M.kf,
                  point_alive=self.alive, point_visible=self.vis, point_found=self.found, obs_kf=ob.kf[:n], obs_point=ob.pt[:n],
                  obs_pixel=ob.z[:n], obs_sigma=ob.s[:n], obs_good=ob.good[:n], obs_desc=self.obD[:n], kf_T_cw=self.kfT,
@@ -750,13 +767,11 @@ class KeyframeSLAM:
                  culled=[(c, p) for c, (p, _) in self.T_pc.items()], culled_T=[T for _, T in self.T_pc.values()],
                  loop=[(i, j) for i, j, _ in self.loops], loop_Z=[Z for _, _, Z in self.loops],
                  frame_kf=self.ref, frame_T=self.rel, ba_stats=self.ba_stats, **{f"frame_{s}": x for s, x in self.st.items()},
-                 voc_centre=[] if voc is None else voc.centres, voc_word=[] if voc is None else voc.word,
-                 voc_edge=[] if voc is None else [(i, c) for i, ch in enumerate(voc.children) for c in ch],
-                 voc_idf=[0.0] if voc is None else voc.idf)
+                 **(voc._arrays() if tree else dict(voc_centre=[], voc_word=[], voc_edge=[], voc_idf=np.zeros(1 if voc is None else voc.W))))
         a = {s: np.asarray(x, _ARRAYS[s][0]) for s, x in a.items()}
         a = {s: x if x.size else x.reshape([0 if isinstance(d, str) else d for d in _ARRAYS[s][1]]) for s, x in a.items()}
         meta = dict(settings=self.cfg._asdict(), pending=self.pending and (*self.pending[:3], self.pending[3].tolist()),
-                    voc=voc and (voc.k, voc.L), **{s: getattr(self, s) for s in _SCALARS})
+                    voc=(voc.k, voc.L) if tree else None if voc is None else "own", **{s: getattr(self, s) for s in _SCALARS})
         a["meta"] = np.array(json.dumps(meta, default=lambda x: x.item()))                # NumPy's numbers as Python's
         part = f"{path}.part"
         with open(part, "wb") as f:
@@ -764,8 +779,9 @@ class KeyframeSLAM:
         os.replace(part, path)
 
     @classmethod
-    def load(cls, path, **kw):
-        """The map that save() wrote. step() goes on from it as if the run had never stopped, localise() asks it. kw: arguments of the
+    def load(cls, path, voc=None, **kw):
+        """The map that save() wrote. step() goes on from it as if the run had never stopped, localise() asks it. voc: the place
+        recogniser, if the map was made with one that is no place.Vocabulary, which the file brings along. kw: arguments of the
         constructor that are not in the file, `log` and those a subclass adds. A file that is damaged, is no map or has another format
         raises ValueError with its name. A map in several pieces is loaded as such: ask pieces(). Loading runs no code from the file."""
         with open(path, "rb") as f:
@@ -784,15 +800,15 @@ class KeyframeSLAM:
             cfg = Settings(**{s: tuple(x) if isinstance(x, list) else x for s, x in meta["settings"].items()})
             scalars = {s: meta[s] for s in _SCALARS}
             pending, tree = meta["pending"], meta["voc"]
+            if (voc is not None) != (tree == "own"):
+                raise ValueError("it was made with a place recogniser that is not in the file: give it as voc" if voc is None else
+                                 "it was not made with a place recogniser of your own: leave voc out")
+            if tree == "own" and voc.W != len(a["voc_idf"]):
+                raise ValueError(f"its place recogniser gave vectors of {len(a['voc_idf'])} numbers, this one gives {voc.W}")
+            if tree and tree != "own":
+                voc = place.Vocabulary._of(*tree, *(a[s] for s in ("voc_centre", "voc_word", "voc_edge", "voc_idf")))
         except (KeyError, TypeError, ValueError) as e:
             raise ValueError(f"{path} is not a map this version can read: {e}") from e
-        voc = None
-        if tree:
-            voc = place.Vocabulary.__new__(place.Vocabulary)
-            (voc.k, voc.L), voc.centres, voc.word, voc.idf = tree, a["voc_centre"], a["voc_word"], a["voc_idf"]
-            voc.W, (up, down) = len(voc.idf), a["voc_edge"].T
-            cut = np.searchsorted(up, np.arange(len(voc.centres) + 1))
-            voc.children = [down[i:j] for i, j in zip(cut, cut[1:])]
         s = cls(a["K"], float(a["baseline"]), voc, cfg, scalars.pop("max_depth"), scalars.pop("row_offset"), **kw)
         for name, x in scalars.items():
             setattr(s, name, tuple(x) if isinstance(x, list) else x)
