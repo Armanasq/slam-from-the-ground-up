@@ -40,7 +40,7 @@ __attribute__((flatten)) static py::tuple tangent_planes(const Dense &depth, dou
     std::fill(M, M + 3 * n, 0.0);
     std::fill(C, C + n, 0.0);
     // The rows from `from` to `to`; each row is that of one sweep over the whole image, whatever the cut.
-    team.chunks(H, 1 << 30, [&](int64_t, int64_t from, int64_t to) {
+    team.chunks(H, 60, [&](int64_t, int64_t from, int64_t to) {
     // sums along the rows: of the mask times 1, du, du^2, and of the inverse depth times 1, du; of the last 2 r + 1 rows
     const int64_t kept = 2 * r + 1;
     std::vector<double> along[5], one(W + 2 * r), inverse(W + 2 * r);
