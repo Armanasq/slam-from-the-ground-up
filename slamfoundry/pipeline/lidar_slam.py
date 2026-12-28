@@ -15,6 +15,8 @@ non-convexity (robust.gnc), which drops loops that the others contradict.
 
 Where the odometry is lost (`odometry.lost`), no local map reaches across that step, and the graph holds it so loosely that loops between
 before and after put the two parts together. A scan without points makes no keyframe.
+A sensor that does not see all round finds a place again when it looks about the same way: Scan Contexts are compared over the sectors that
+both have (`Settings.min_sectors`), and seen from the other side such a place has nothing in common with itself.
 
 What it cannot do. A place that looks the same in two parts of a building passes the overlap test, and if no other loop contradicts it, it
 stays; a single loop across a lost step has nothing that could contradict it. A wrong pose that the odometry does not report as lost is taken
@@ -41,6 +43,7 @@ class Settings(NamedTuple):
     lmax: float = 80.0                # radius of the Scan Context
     candidates: int = 3               # tried per keyframe, the best by Scan Context first
     max_context: float = 0.45         # Scan Context distance above which nothing is tried
+    min_sectors: int = 10             # sectors of 6 deg that two Scan Contexts have to share; only those are compared. None: all 60
     voxel: float = 0.5                # of the local maps
     max_dist: tuple = (6.0, 2.0, 1.0) # pairs in the registration, coarse to fine
     min_overlap: float = 0.5          # share of the standing surfaces of each map that the other one has too
@@ -144,7 +147,7 @@ class LidarSLAM:
         if not len(old):
             return
         near = old[np.argsort(np.linalg.norm(np.array(self.ring)[old] - self.ring[j], axis=1), kind="stable")[:50]]
-        d, shift = place.sc_distance(self.contexts[j], np.array(self.contexts)[near])
+        d, shift = place.sc_distance(self.contexts[j], np.array(self.contexts)[near], cfg.min_sectors)
         src, tried = None, []
         for c in np.argsort(d, kind="stable"):
             i = int(near[c])

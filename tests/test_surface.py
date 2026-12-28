@@ -38,6 +38,7 @@ ADDED = {
     "graph.read_g2o": ", rot_info='log'",                                    # 2026-12-22, g2o's own convention
     "vio.run_loose": ", cov=False",                                          # 2026-12-25, the covariance of every pose
     "vio.klt_tracks": ", equal_exposure=True",                               # 2026-12-24, cameras with separate exposure (V2_03)
+    "place.sc_distance": ", least=None",                                     # 2026-12-28, sensors that do not see all round
 }
 
 

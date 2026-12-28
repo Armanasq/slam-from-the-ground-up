@@ -2,6 +2,7 @@
 example of the text), DBoW2's L1 score written directly, the paper's Scan Context sums written as loops, a brute-force
 bitwise median, and a point cloud rotated by a known yaw."""
 import numpy as np
+import pytest
 from slamfoundry import place
 
 rng = np.random.default_rng(15)
@@ -148,3 +149,20 @@ def test_verifier_drops_points_behind_the_cameras():
     X1, u1, u2, D = _pair(X2, rng)
     assert (X1[:25, 2] > 0).all() and (X1[25:, 2] < 0).all()
     assert place.verify_pair(u1, D, u2, D, K_V, np.random.default_rng(0)) == (25, 40)
+
+
+@pytest.mark.parametrize("degrees", [90, 120, 180])
+def test_scan_context_of_a_narrow_view_compares_what_both_see(degrees):
+    P = rng.uniform(-40, 40, (30000, 3))
+    P = P[np.abs(np.degrees(np.arctan2(P[:, 1], P[:, 0]))) < degrees / 2]
+    a = place.scan_context(P)
+    seen = {90: 16, 120: 20, 180: 30}[degrees]                  # sectors of 6 deg; the edges of 90 deg fall in the middle of one
+    d, n = place.sc_distance(a, a, least=10)
+    assert n == 0 and abs(d) < 1e-12
+    assert place.sc_distance(a, a)[0] == pytest.approx(1 - seen / 60)             # as before: the empty share counts
+    for k in (3, -7):                                          # the sensor turned by k sectors: sc_distance's shift says so
+        t = np.radians(6 * k)
+        Rz = np.array([[np.cos(t), -np.sin(t), 0], [np.sin(t), np.cos(t), 0], [0, 0, 1]])
+        d, n = place.sc_distance(a, np.stack([place.scan_context(P @ Rz.T), a]), least=10)
+        assert n[0] == k % 60 and abs(d[0]) < 1e-12 and n[1] == 0
+    assert place.sc_distance(a, a, least=seen + 1)[0] == np.inf            # fewer sectors than asked for
