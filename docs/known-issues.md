@@ -12,6 +12,7 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   At frames 100 and 1000 the three agree within about 2 %. How far the fault lasts has not been measured
 - Chapter 15 has no loop-closure data from outside KITTI and EuRoC
 - Chapter 26, M4: rests on the sequence it was developed on, and a third of the frames stop at the iteration cap
+- `io.kalibr` finds a transform that stands under the wrong name only where the file holds `T_cn_cnm1` too. Of the 17 camera chains it was tried on, 8 do
 
 ## Estimators
 
