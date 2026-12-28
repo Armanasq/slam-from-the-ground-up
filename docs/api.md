@@ -1451,7 +1451,7 @@ kitti_times(seq='00')
 
 ~~~~text
 kitti_calib(seq='00')
-    Projection matrices P0..P3 (3x4, rectified) and Tr = T_cam0_velo (4x4) from calib.txt.
+    {"P0".."P3": projection matrices (3x4, rectified), "T_cam0_velo": 4x4, the line Tr} of calib.txt.
 ~~~~
 
 ### `datasets.kitti_velodyne`

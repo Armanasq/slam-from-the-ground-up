@@ -1,30 +1,20 @@
 """ros2/lidar_odometry_node.py without ROS, which has a Python of its own. It takes one message at a time where odometry.lidar takes a bag, so the
 two must give the same poses and stamps, bit for bit, on the same clouds. The clouds are test_odometry's room, laid out as PointCloud2 lays them out."""
-import importlib.util
-import sys
-from pathlib import Path
 from types import SimpleNamespace as Msg
-from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
 
 from slamfoundry import odometry
 from test_odometry import CLOUD, bag, scans
+from test_ros_live_nodes import ROS2, feed, load, work
 
-NODE = Path(__file__).resolve().parents[1] / "ros2/lidar_odometry_node.py"
-pytestmark = pytest.mark.skipif(not NODE.exists(), reason="needs ros2/ of the repository")
+pytestmark = pytest.mark.skipif(not ROS2.exists(), reason="needs ros2/ of the repository")
 
 
 @pytest.fixture
 def node(monkeypatch):
-    for name in ("rclpy", "rclpy.executors", "rclpy.node", "rclpy.qos", "diagnostic_msgs", "diagnostic_msgs.msg", "geometry_msgs", "geometry_msgs.msg",
-                 "nav_msgs", "nav_msgs.msg", "sensor_msgs", "sensor_msgs.msg", "tf2_ros"):
-        monkeypatch.setitem(sys.modules, name, MagicMock(Node=object))
-    spec = importlib.util.spec_from_file_location("lidar_odometry_node", NODE)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return load(monkeypatch, "lidar_odometry_node")
 
 
 def message(m):
@@ -40,18 +30,18 @@ def test_the_node_gives_the_poses_of_the_function(node, monkeypatch, timed):
     room = scans(8, timed)
     bag(monkeypatch, {"/points": CLOUD}, room)
     traj, _ = odometry.lidar("x")
-    live = node.Scans()
-    stamps, poses = zip(*[live.step(message(m)) for m in room])
-    assert np.array_equal(stamps, traj.stamps) and np.array_equal(poses, traj.T)
+    core = node.Scans()
+    feed(core, [("points", message(m)) for m in room])
+    got, _ = core.trajectory()
+    assert np.array_equal(got.stamps, traj.stamps) and np.array_equal(got.T, traj.T)
 
 
 def test_a_message_that_cannot_be_used_changes_nothing(node, monkeypatch):
     room = scans(4, True)
     bag(monkeypatch, {"/points": CLOUD}, room)
     traj, _ = odometry.lidar("x")
-    live = node.Scans()
-    live.step(message(room[0]))
-    live.step(message(room[1]))
+    core = node.Scans()
+    feed(core, [("points", message(m)) for m in room[:2]])
     again, flat, empty = message(room[1]), message(room[2]), message(room[2])
     flat.fields = flat.fields[:2] + flat.fields[3:]                     # no z
     empty.header.stamp = Msg(sec=0, nanosec=0)
@@ -59,5 +49,28 @@ def test_a_message_that_cannot_be_used_changes_nothing(node, monkeypatch):
     cut.data = cut.data[:-1]
     for wrong, says in ((again, "does not come after"), (flat, "z"), (empty, "no stamp"), (cut, "holds")):
         with pytest.raises((ValueError, KeyError), match=says):
-            live.step(wrong)
-    assert np.array_equal([live.step(message(m))[1] for m in room[2:]], traj.T[2:])
+            core.add("points", wrong)
+    feed(core, [("points", message(m)) for m in room[2:]])
+    assert np.array_equal(core.trajectory()[0].T, traj.T) and core.count["refused_points"] == 4
+
+
+def test_a_node_that_is_too_slow_says_what_it_left_out(node):
+    """All the scans arrive before the first is worked on: the last `keep` stay and the others are counted. One that never came is counted as missing."""
+    room = scans(12, False)
+    core = node.Scans(keep=3)
+    for m in room[:8] + room[9:]:
+        core.add("points", message(m))
+    assert core.waiting() == 3 and core.trouble() == {"dropped_scans": 8, "missing_points": 1}
+    work(core)
+    assert core.trajectory()[0].stamps.tolist() == [m.stamp for m in room[9:]] and core.count["poses"] == 3 and not core.waiting()
+
+
+def test_a_scan_without_a_point_in_range(node):
+    """It cannot start the odometry. Later it is a scan like any other, as for the function, and the pose is a guess."""
+    room = scans(4, False)
+    core, far = node.Scans(), node.Scans(nearest=1e6, farthest=2e6)
+    with pytest.raises(ValueError, match="no point between"):
+        far.add("points", message(room[0]))
+    feed(core, [("points", message(m)) for m in room[:3]])
+    core.nearest, core.farthest = 1e6, 2e6
+    assert feed(core, [("points", message(room[3]))])[0].health.state == "lost"

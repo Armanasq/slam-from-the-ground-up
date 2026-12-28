@@ -40,7 +40,7 @@ import numpy as np
 from sensor_msgs.msg import Imu, PointCloud2
 
 import live_node
-from slamfoundry import lio, odometry, vio
+from slamfoundry import lio, vio
 from slamfoundry.core.pose import inv_T, rigid_fault
 from slamfoundry.core.time import NS
 from slamfoundry.core.types import Trajectory
@@ -105,22 +105,7 @@ class Inertial(live_node.Core):
             if not np.isfinite(x).all():
                 raise ValueError("an IMU sample that is not finite, or that says it has no gyroscope or accelerometer")
             return stamp, x
-        points = bag.DECODE["sensor_msgs/msg/PointCloud2"](msg)
-        P = np.stack([points[c] for c in "xyz"], 1).astype(float)
-        r = np.linalg.norm(P, axis=1)
-        good = (r > self.nearest) & (r < self.farthest)                 # false for NaN as well
-        P, s = P[good], None
-        if not len(P):
-            raise ValueError(f"no point between {self.nearest} and {self.farthest} m")
-        if self.timed is not False:
-            try:
-                t = bag.point_times(points[good], stamp)
-                stamp = (int(t.min()) + int(t.max())) // 2
-                s, self.timed = t - stamp, True
-            except ValueError:
-                if self.timed:
-                    raise
-                self.timed = False
+        stamp, P, s, self.timed = live_node.scan(msg, stamp, self.nearest, self.farthest, self.timed)
         return stamp, (P, s)
 
     def put(self, kind, stamp, data):
@@ -167,7 +152,7 @@ class Inertial(live_node.Core):
             self.usual = float(np.median(np.diff(t)))
             dt, n = self.usual / NS, self.noise
             Q = np.diag(np.repeat([white_discrete(n.g, dt), white_discrete(n.a, dt), walk_discrete(n.bg, dt), walk_discrete(n.ba, dt)], 3) ** 2)
-            voxel = self.voxel or next((v for v in odometry.VOXELS if len(odometry._thin(P, v)) >= odometry.LEAST), odometry.VOXELS[-1])
+            voxel = self.voxel or live_node.voxel_size(P)
             self.est = lio.LIO([0, 0, -g], Q, np.diag(np.square(vio.START_SIG)), voxel_src=voxel, voxel_merge=min(0.5, voxel),
                                T_IMU_LIDAR=self.T_IL, imu_range=self.ranges)
             self.est.x = (R, np.zeros(3), np.zeros(3), bg, np.zeros(3))

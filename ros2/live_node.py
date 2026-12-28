@@ -1,4 +1,4 @@
-"""What stereo_inertial_node.py and lidar_inertial_node.py share: stamps and counts of what arrives, a queue between the callbacks and the estimator,
+"""What the three nodes beside it share: stamps and counts of what arrives, a queue between the callbacks and the estimator,
 and what goes out. Not a node by itself.
 
 The callbacks only decode a message and queue it; one thread works through the queue. So a node that is slower than its sensors keeps reading them, and
@@ -30,8 +30,9 @@ from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from tf2_ros import TransformBroadcaster
 
+from slamfoundry import odometry
 from slamfoundry.core.time import NS
-from slamfoundry.io import tum
+from slamfoundry.io import bag, tum
 from slamfoundry.pose import R_to_quat
 
 TROUBLE = "missing_", "refused_", "dropped_", "failed", "lonely", "no_imu", "not_at_rest", "imu_gaps", "before_imu"       # counts that are a WARN
@@ -256,6 +257,33 @@ class LiveNode(Node):
             traj, notes = end
             tum.write_trajectory(self.file, traj)
             print(*notes, f"{len(traj.T)} poses written to {self.file}", sep="\n", flush=True)
+
+
+def scan(msg, stamp, nearest, farthest, timed, empty=False):
+    """A PointCloud2 as odometry.lidar takes a scan: (stamp, points (n, 3) between nearest and farthest, their times, whether they carry times). With
+    times the stamp is the middle of the sweep in ns and the times count from there, else they are None. timed: what the scan before said, None at the
+    first. ValueError without a point in range, unless empty."""
+    points = bag.DECODE["sensor_msgs/msg/PointCloud2"](msg)
+    P = np.stack([points[c] for c in "xyz"], 1).astype(float)
+    r = np.linalg.norm(P, axis=1)
+    good = (r > nearest) & (r < farthest)                               # false for NaN as well
+    P = P[good]
+    if not len(P) and not empty:
+        raise ValueError(f"no point between {nearest} and {farthest} m")
+    if timed is not False:
+        try:
+            t = bag.point_times(points[good], stamp)
+            middle = (int(t.min()) + int(t.max())) // 2 if len(t) else stamp
+            return middle, P, t - middle, True
+        except ValueError:
+            if timed:
+                raise
+    return stamp, P, None, False
+
+
+def voxel_size(P):
+    """The voxel size odometry.lidar chooses for a first scan, in m."""
+    return next((v for v in odometry.VOXELS if len(odometry._thin(P, v)) >= odometry.LEAST), odometry.VOXELS[-1])
 
 
 def main(node):
