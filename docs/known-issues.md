@@ -45,8 +45,11 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.StereoInertial` finds a `T_BC` that is turned round after 2 to 7 s on five EuRoC flights, once the body has turned enough; the states before that are wrong. It cannot find one whose rotation is its own
   inverse, such as none at all, or any other error of `T_BC`
 - One run of the tracker per flight says little about small differences: on MH_01 noise of one grey level in the images moves the MSCKF's ATE by 13.5 % (standard deviation, six runs)
-- Chapter 20: the sliding window does not fix its first estimates (FEJ). On simulated flights of 15 s its covariance is honest without
-  it (`tools/window_nees.py`); longer flights and real ones have not been tested for this
+- `vio.Window` and `vio.run_msckf` gain information along global position and yaw that no measurement gives, unless they are called with `fej=True`: after 20 s of simulated flight
+  211 to 529 times (window) and 1028 to 1632 times (MSCKF) what a start known to 1 rad, 1 m and 10 m/s held, against 1.0002 and 1.0000 at most with it (`tests/test_first_estimates.py`).
+  This list said before that the window's covariance is honest without first estimates. That holds only for a start that is known well, and there the NEES cannot show the fault: over 64 flights of 30 s it is
+  the same with and without (`tools/window_nees.py`), because the start's own information is larger than the one gained. `fej=False` is still the default of `Window`, `run_window`, `StereoInertial`, `Filter` and
+  `run_msckf`, because the chapters' numbers of the window were made with it; their MSCKF runs ask for `fej=True`
 - Chapters 10, 12 and 29: a tracked point keeps its latest descriptor. For odometry this is no loss that one run per dataset shows: chapter 16's
   system without loops has an ATE of 8.74 m with it and 7.04 m with a representative descriptor on KITTI 00, and 0.049 and 0.064 m on EuRoC V2_01.
   It costs matches when the camera comes back to a place, which these odometries never use; `slamfoundry.system` keeps the representative one

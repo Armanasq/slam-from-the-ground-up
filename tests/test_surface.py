@@ -37,6 +37,8 @@ ADDED = {
     "system.run": ", descriptor_policy='representative', keep_velocity=False, eg_depth=None, loop_agree=0.1",
     "graph.read_g2o": ", rot_info='log'",                                    # 2026-12-22, g2o's own convention
     "vio.run_loose": ", cov=False",                                          # 2026-12-25, the covariance of every pose
+    "vio.Window": ", fej=False",                                             # 2026-12-28, first estimates
+    "vio.run_window": ", fej=False",
     "vio.klt_tracks": ", equal_exposure=True",                               # 2026-12-24, cameras with separate exposure (V2_03)
 }
 

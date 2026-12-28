@@ -87,14 +87,20 @@ def test_the_planted_cases_are_there(sims):
     assert mono > 20 and behind > 5 and far > 20
 
 
+@pytest.mark.parametrize("fej", [False, True])
 @pytest.mark.parametrize("imu", [True, False])
-def test_marginalisation_equals_numpy(sims, monkeypatch, imu):
+def test_marginalisation_equals_numpy(sims, monkeypatch, imu, fej):
+    """With first estimates the prior stays where it was made, 3e-3 rad and m from the estimate, and lone mono points are eliminated without a ridge."""
     monkeypatch.setattr(vio, "_imu_jac", vio._imu_jac_exact)
     a, b = window(sims["noisy"], imu), window(sims["noisy"], imu)
+    a.fej = b.fej = fej
+    first = b.prior[2][0].p
     a.marginalize()
     with _native.off():
         b.marginalize()
     assert rel(a.prior[0], b.prior[0]) < 1e-11 and rel(a.prior[1], b.prior[1]) < 1e-11         # after a 15 x 15 inverse
+    if fej:
+        assert np.abs(first - b.out[0][1].p).max() > 1e-4
     assert a.key == b.key and list(a.L) == list(b.L) and len(a.X) == len(b.X)
 
 
@@ -154,6 +160,9 @@ def test_bad_input_is_refused(sims):
             for f in (k.reduce, k.cost):
                 with pytest.raises(ValueError):
                     f(*args[:i], v, *args[i + 1:])
+    for v in (args[0][:-1], args[0][:, :20], args[0][0]):
+        with pytest.raises(ValueError):
+            k.reduce(*args, x_jac=v)
     with pytest.raises(TypeError):
         k.cost(*args[:2], args[2].astype(float), *args[3:])
 

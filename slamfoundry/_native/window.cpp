@@ -11,10 +11,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
 namespace py = pybind11;
 using Doubles = py::array_t<double, py::array::c_style | py::array::forcecast>;
 using Index = py::array_t<int64_t, py::array::c_style>;       // no forcecast: a float index is refused, not cut
@@ -127,19 +129,26 @@ constexpr double BEHIND = 1e3;       // whitened error charged for a point behin
 
 struct Window {
     idx n, m, o, f;
+    const double *xj;                                          // the states where the Jacobians are taken: x, or, with
+    bool first = false;                                        // first, the first estimates
     const double *x, *l, *z, *pim, *walk;
     const int64_t *kf, *lm, *at;
     double fx, fy, cx, cy, base, sigma, huber, RCB[9], tCB[3];
 
-    // Whitened residual r of observation i; false when the point is less than 0.1 m in front of the camera or behind it.
-    // y = R^T (X - p), Xc the point in the camera. A NaN depth counts as in front, as in NumPy: the NaN shows in the cost.
-    bool residual(idx i, double *y, double *Xc, double *r) const {
-        const double *s = x + XS * kf[i], *X = l + 3 * lm[i], *u = z + 3 * i;
+    // y = R^T (X - p) and Xc, the point in the camera, for the pose s; false when it is less than 0.1 m in front of it.
+    bool place(const double *s, const double *X, double *y, double *Xc) const {
         double d[3] = {X[0] - s[P], X[1] - s[P + 1], X[2] - s[P + 2]};
         tmulv(s, d, y);
         mulv(RCB, y, Xc);
         for (int k = 0; k < 3; ++k) Xc[k] += tCB[k];
-        if (Xc[2] < 0.1) return false;
+        return !(Xc[2] < 0.1);
+    }
+
+    // Whitened residual r of observation i; false when the point is less than 0.1 m in front of the camera or behind it.
+    // y = R^T (X - p), Xc the point in the camera. A NaN depth counts as in front, as in NumPy: the NaN shows in the cost.
+    bool residual(idx i, double *y, double *Xc, double *r) const {
+        const double *u = z + 3 * i;
+        if (!place(x + XS * kf[i], l + 3 * lm[i], y, Xc)) return false;
         r[0] = (fx * Xc[0] / Xc[2] + cx - u[0]) / sigma;
         r[1] = (fy * Xc[1] / Xc[2] + cy - u[1]) / sigma;
         r[2] = std::isfinite(u[2]) ? (fx * (Xc[0] - base) / Xc[2] + cx - u[2]) / sigma : 0.0;
@@ -152,7 +161,8 @@ struct Window {
     double imu(idx i, double *rw, double *rb, double *J) const {
         const double *a = x + XS * at[i], *b = a + XS, *q = pim + PS * i, *W = q + WH;
         double r[9], s = std::sqrt(q[DT]), c = 0;
-        imu_factor(a, b, q, r, J);
+        if (J && first) imu_factor(xj + XS * at[i], xj + XS * (at[i] + 1), q, r, J);
+        imu_factor(a, b, q, r, first ? nullptr : J);
         for (int j = 0; j < 9; ++j) {
             rw[j] = 0;
             for (int k = 0; k < 9; ++k) rw[j] += W[9 * j + k] * r[k];
@@ -174,13 +184,14 @@ struct Window {
 
     // S (15n, 15n), b (15n): the normal equations with the landmarks eliminated. The step of the landmarks for a step
     // dx of the poses is -(l0 + Y dx), l0 (m, 3), Y (m, 3, 6n) over (phi, p) of each keyframe. All four start at zero.
-    // lam damps the landmarks' blocks, lam times their diagonal, before they are eliminated.
+    // lam damps the landmarks' blocks, lam times their diagonal, before they are eliminated. With Jacobians taken elsewhere
+    // than at x (first estimates) the landmarks are eliminated without a ridge, which would add information.
     double reduce(double lam, double *S, double *b, double *l0, double *Y) const {
         const idx N = 15 * n, Q = 6 * n;
         std::vector<double> G(9 * n), Hll(9 * m, 0.0), Hlc(18 * n * m, 0.0);            // Hlc[l][k]: 3 x 6
         std::vector<char> seen(n * m, 0);
         for (idx k = 0; k < n; ++k)                                                     // R_CB R^T: world to camera
-            for (int i = 0; i < 3; ++i) mulv(x + XS * k, RCB + 3 * i, &G[9 * k + 3 * i]);
+            for (int i = 0; i < 3; ++i) mulv(xj + XS * k, RCB + 3 * i, &G[9 * k + 3 * i]);
         double c = 0;
         for (idx i = 0; i < o; ++i) {
             double y[3], Xc[3], r[3], Jc[18], Jl[9];
@@ -189,6 +200,7 @@ struct Window {
             if (!residual(i, y, Xc, r)) { c += rho(BEHIND); continue; }                 // pulls on nothing, costs what cost() charges
             const double e = norm3(r), w = e <= huber ? 1.0 : huber / std::max(e, 1e-12);
             c += rho(e);
+            if (first && !place(xj + XS * k, l + 3 * j, y, Xc)) continue;
             const double iz = 1 / Xc[2], D[9] = {fx * iz, 0, -fx * Xc[0] * iz * iz, 0, fy * iz, -fy * Xc[1] * iz * iz,
                                                  fx * iz, 0, -fx * (Xc[0] - base) * iz * iz};
             const int rows = std::isfinite(z[3 * i + 2]) ? 3 : 2;
@@ -222,9 +234,13 @@ struct Window {
             const double *Cj = &Hlc[18 * n * j];
             const char *sj = &seen[n * j];
             for (int d = 0; d < 9; d += 4) H[d] *= 1 + lam;
-            const double ridge = 1e-9 + 1e-9 * (H[0] + H[4] + H[8]);                    // as vio._inv3
-            for (int d = 0; d < 9; d += 4) H[d] += ridge;
-            inverse(H, I);
+            if (first) {
+                generalised(H, I);
+            } else {
+                const double ridge = 1e-9 + 1e-9 * (H[0] + H[4] + H[8]);                // as vio._inv3
+                for (int d = 0; d < 9; d += 4) H[d] += ridge;
+                inverse(H, I);
+            }
             for (idx a = 0; a < n; ++a) {
                 if (!sj[a]) continue;
                 const double *A = Cj + 18 * a;
@@ -283,6 +299,26 @@ struct Window {
         I[5] = I[7] = k * (H[1] * H[2] - H[0] * H[5]);
         I[8] = k * (H[0] * H[4] - H[1] * H[1]);
     }
+
+    // A generalised inverse I (H I H = H) of a positive semidefinite 3x3, by sweeping out the largest diagonal entry left until that
+    // is rounding. The Schur complement is the same for every one of them, because the landmark's rows span H.
+    static void generalised(double *H, double *I) {
+        bool in[3] = {false, false, false};
+        const double least = 1e-12 * std::max({H[0], H[4], H[8]});
+        for (int n = 0; n < 3; ++n) {
+            int p = -1;
+            for (int i = 0; i < 3; ++i)
+                if (!in[i] && H[4 * i] > least && (p < 0 || H[4 * i] > H[4 * p])) p = i;
+            if (p < 0) break;
+            const double d = 1 / H[4 * p], row[3] = {H[3 * p], H[3 * p + 1], H[3 * p + 2]};
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j)
+                    H[3 * i + j] = i == p && j == p ? -d : i == p ? row[j] * d : j == p ? row[i] * d : H[3 * i + j] - row[i] * d * row[j];
+            in[p] = true;
+        }
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) I[3 * i + j] = in[i] && in[j] ? -H[3 * i + j] : 0.0;
+    }
 };
 
 static void need(bool ok, const char *what) {
@@ -303,7 +339,7 @@ static Window view(const Doubles &x, const Doubles &l, const Index &kf, const In
          "K must be (3, 3) and T_BC (4, 4)");
     Window w;
     w.n = x.shape(0); w.m = l.shape(0); w.o = z.shape(0); w.f = at.shape(0);
-    w.x = x.data(); w.l = l.data(); w.z = z.data(); w.pim = pim.data(); w.walk = walk.data();
+    w.x = w.xj = x.data(); w.l = l.data(); w.z = z.data(); w.pim = pim.data(); w.walk = walk.data();
     w.kf = kf.data(); w.lm = lm.data(); w.at = at.data();
     for (idx i = 0; i < w.o; ++i)
         need(w.kf[i] >= 0 && w.kf[i] < w.n && w.lm[i] >= 0 && w.lm[i] < w.m, "an observation points outside x or l");
@@ -327,9 +363,14 @@ static py::array_t<double> zeros(std::vector<idx> shape) {
 PYBIND11_MODULE(window, mod) {
     mod.def("reduce", [](const Doubles &x, const Doubles &l, const Index &kf, const Index &lm, const Doubles &z,
                          const Index &at, const Doubles &pim, const Doubles &walk, const Doubles &K, const Doubles &T_BC,
-                         double base, double sigma, double huber, double lam) {
+                         double base, double sigma, double huber, double lam, const std::optional<Doubles> &x_jac) {
         need(lam >= 0, "lam must not be negative");
-        const Window w = view(x, l, kf, lm, z, at, pim, walk, K, T_BC, base, sigma, huber);
+        Window w = view(x, l, kf, lm, z, at, pim, walk, K, T_BC, base, sigma, huber);
+        if (x_jac) {
+            need(x_jac->ndim() == 2 && x_jac->shape(0) == w.n && x_jac->shape(1) == XS, "x_jac must have the shape of x");
+            w.xj = x_jac->data();
+            w.first = true;
+        }
         auto S = zeros({15 * w.n, 15 * w.n}), b = zeros({15 * w.n}), l0 = zeros({w.m, 3}), Y = zeros({w.m, 3, 6 * w.n});
         double *s = S.mutable_data(), *g = b.mutable_data(), *t = l0.mutable_data(), *y = Y.mutable_data(), c;
         {
@@ -338,7 +379,7 @@ PYBIND11_MODULE(window, mod) {
         }
         return py::make_tuple(S, b, c, l0, Y);
     }, py::arg("x"), py::arg("l"), py::arg("kf"), py::arg("lm"), py::arg("z"), py::arg("at"), py::arg("pim"), py::arg("walk"),
-       py::arg("K"), py::arg("T_BC"), py::arg("b"), py::arg("sigma"), py::arg("huber"), py::arg("lam") = 0.0);
+       py::arg("K"), py::arg("T_BC"), py::arg("b"), py::arg("sigma"), py::arg("huber"), py::arg("lam") = 0.0, py::arg("x_jac") = py::none());
     mod.def("cost", [](const Doubles &x, const Doubles &l, const Index &kf, const Index &lm, const Doubles &z,
                        const Index &at, const Doubles &pim, const Doubles &walk, const Doubles &K, const Doubles &T_BC,
                        double base, double sigma, double huber) {

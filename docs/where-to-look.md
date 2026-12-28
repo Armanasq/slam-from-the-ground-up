@@ -89,6 +89,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | to know whether the noise I gave fits | compare twice the last cost of `opt.solve` with `dof` in its history | 05 |
 | the covariance of a pose | `graph.PoseGraph.covariance(X, [k])` for pose number `k`; it warns when the residuals contradict the noise you gave | 05 |
 | to know whether a covariance is honest | `filters.nees` over many runs, against `consistency.band` | 32 |
+| to know whether an estimator claims a position or yaw it never measured | `consistency.gauge_info` with `vio.null_basis`, from a start that is known badly; the NEES cannot show it | 20 |
 | to compare a published error with repeated runs of my own | `repro.compare`, which can answer "cannot tell" | 35 |
 
 ## Two names for nearly the same thing
