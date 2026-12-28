@@ -251,6 +251,7 @@ Rules, on top of the ones for every kernel:
 | `ba_cuda.cu` | the whole of `ba.solve` for BAL problems with the L2 kernel, but the Cholesky factorisation | 10 iterations, against the C++ kernels: BAL 21-11315 125 to 16 ms (7.6 times), held out 49-7776 140 to 35 ms (4.0 times). Sums within 7.4e-13 of NumPy's, a step within 3e-12 of GTSAM's, the same bits in two runs. Everything is in double. Used from 3000 observations; with 50 to 100 cameras and few points it gains 1.1 to 1.5 times. The first call takes 0.15 to 0.25 s, so one short solve in a new process does not gain |
 | `tsdf_cuda.cu` | the whole of `integrate_depth` and `integrate_scan`, but the norms and rotations of a scan's points | against the C++ kernels, voxels of 1 cm and one reading of all voxels at the end: 68 images of TUM fr3 3.6 to 0.23 s (15 times), along "z" 2.2 to 0.23 s (9.5 times); 50 scans of KITTI 00 at 0.2 m 2.6 to 0.61 s (4.2 times); held out 8.0, 4.3 and 3.8 times. Equal bit for bit. See "The distance map on the GPU" |
 | `orb_cuda.cu` | the whole of `vo.orb_features` but the choice of the best corners, their angles and `grid_select` | against OpenCV on one core of a busy machine, one image at a time: KITTI 00 43 to 4.6 ms (8.8 to 9.4 times), EuRoC MH_01 9.2 to 9.8 times; held out 8.3 and 9.3 times. `KeyframeSLAM.step` 1.9 to 2.2 times, held out 1.7 to 1.8 times. Keypoints, order and descriptors equal bit for bit, and so is the saved map. It wins at every size that can hold a keypoint, 1.2 to 1.3 times at 64 x 64 pixels; an image without a corner is up to 0.1 ms slower below 100 x 100. The first call takes 0.3 s. See "ORB on the GPU" |
+| `klt_cuda.cu` | the image work of `vio.StereoTracker` and `vio.StereoInertial`: rectification, pyramid, Lucas-Kanade both ways, Shi-Tomasi corners. An image is sent once and stays | against OpenCV on one core of a busy machine, EuRoC V2_01: `StereoInertial` 3.5 times by wall clock, held out 2.2 times on MH_01 and 3.7 times on V2_02. Pixels, corners, tracks and flags equal bit for bit, and so are all states of the flight. It wins at every size tried, `StereoTracker.step` 1.3 times at 47 x 30 pixels with 20 corners, 7 times at 752 x 480 with 150. The first image takes 0.1 s, a process 310 MB on the card. See "The tracker on the GPU" |
 | `registration_cuda.cu` | a step of `registration.register`, search and sums, for point-to-plane, GICP and NDT; the scan and the target go over once | against `tree.cpp` and the Rust sums, two scans of KITTI 00: 13 to 2.1 ms, 9.6 to 2.6 ms and 40 to 5.6 ms (6.2, 3.7 and 7.2 times); held out 3.9 to 7.6 times. The search runs the lines of `tree.h`, so the pairs are the same; H within 8e-15, poses within 1e-15, the same bits in two runs. Used from 3500 scan points, where the slowest case, GICP that needs all 60 steps, still gains 1.6 times; with 2500 it gains 1.2 to 1.5 times there, and with 800 points or fewer nothing or less. The first call takes 0.2 s. Point-to-point stays on the processor |
 
 The CPU side was checked on 2026-12-24 for a slow library. The OpenBLAS 0.3.23 inside NumPy 1.26 takes this processor for a Prescott; the one inside SciPy recognises it. With `OPENBLAS_CORETYPE=Haswell` the gains are: scan match 22 to 24 times for the scans of chapter 25, map at 0.2 m 3.8 times, bundle adjustment 7.8 and 4.2 times. No kernel falls under its bar. The published numbers were made with the code OpenBLAS chose, and the setting changes last bits, so it is not set for the chapters.
@@ -295,6 +296,41 @@ of both cameras and 300 images of EuRoC MH_01, and held out on KITTI 00 frames 3
 - This is OpenCV 4.10 on a processor with AVX2 and FMA. Another version, or a processor without FMA, may round differently; `tests/test_cuda_orb.py` compares with the OpenCV that is installed
 - An image with colour, with a side of 62 pixels or less, with more than 32 767 rows or columns or with more than 2^26 pixels runs in OpenCV as before
 - Both images of a keyframe in one call was not tried: the card and the copies are 2.6 of the 7.8 ms, and the right image is needed at one frame in three
+
+### The tracker on the GPU
+
+In `vio.StereoInertial` on EuRoC, OpenCV took 19 of 25 ms per image: optical flow 10.9, corners 4.6, rectification 3.7. The bars were written first: stop if the whole run cannot gain 1.5 times; the same bits as OpenCV, or else an error against known
+positions of at most 1.02 times OpenCV's; the run 1.5 times faster by wall clock.
+
+| One call, 752 x 480 pixels, 150 points, medians at load 37 | OpenCV, one core | Card |
+|---|---|---|
+| an image to the card, rectified, with its pyramid of four levels and their derivatives | 2.5 ms for the rectification alone | 0.16 ms |
+| Lucas-Kanade there and back | 5.8 ms | 0.74 ms |
+| corners | 5.8 ms | 0.5 ms |
+
+The whole of `StereoInertial` by wall clock, whole flights from images in memory, three rounds by turns on a busy machine:
+
+| Flight | OpenCV, ms per image | Card, ms per image | Gain, median and range |
+|---|---|---|---|
+| V2_01, one core, load 51 to 79 | 33 to 42 | 7.4 to 12 | 3.5 (3.4 to 4.4) |
+| V2_01, OpenCV with four threads on four cores, load 39 to 45 | 27 to 31 | 8.1 to 30 | 2.2 (1.0 to 3.7) |
+| the same again, load 22 to 34 | 17 to 25 | 5.3 to 5.8 | 3.2 (3.1 to 4.4) |
+| MH_01, held out, one core, load 16 to 30 | 15 to 22 | 4.4 to 13 | 2.2 (1.7 to 3.9) |
+| V2_02, held out, one core, load 15 to 28 | 16 to 26 | 4.5 to 6.1 | 3.7 (2.6 to 4.3) |
+
+The calls to the card take 1.3 to 2.1 ms of that; the rest is the filter and Python on the processor.
+
+- Every stage is equal to OpenCV 4.10 bit for bit, so the second bar was not needed. It is a test all the same: on images warped by three known homographies the median error is 0.127 px and the 95th percentile 0.466 px with either, for a shift by whole pixels 0.0004 px.
+  The error grows with the angle, 0.07 px at 1 degree and 0.25 px at 4, because the window of Lucas-Kanade moves without turning
+- Lucas-Kanade adds up in single precision, where the order counts. OpenCV sums the first 16 of the 21 columns of its window in four SSE lanes and the rest one by one. The card keeps these five sums, a thread for each, and a warp for each point
+- Sobel's derivatives have fused products on a processor with AVX2 and FMA. The 3 x 3 sums behind a corner run down the columns in double and carry their rounding along. Made afresh for every pixel they are off in the last bit at a few pixels per image, which changed
+  the corners in 1 of 18 images made to show it. Double arithmetic is slow on this card, so the columns are spread over many small blocks: 0.5 instead of 1.3 ms
+- Ranking the corners and keeping them apart stays on the processor, and so do the mask, the fundamental matrix and the filter
+- `equal_exposure=False` and another `StereoTracker.lk` run in OpenCV as before. So does the first pair of a flight, whose row offset is measured on arrays
+- A card that others use is slower: with one more busy CUDA process a call took 5.6 instead of 1.1 ms. In one round of the second row the gain was gone: 30 ms per image, and one call in a hundred took over
+  445 ms. What else ran on the card then was not recorded. In nine later rounds
+  with the calls timed the longest took 52 ms, and a second process that kept the card busy did not bring the stall back, so its cause is not known
+- Another version of OpenCV, or a processor without FMA, may round differently; `tests/test_cuda_klt.py` compares with the OpenCV that is installed
 
 ## The window kernel on held-out data
 

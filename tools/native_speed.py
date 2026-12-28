@@ -88,6 +88,22 @@ def run_orb_cuda(first=1000, n=20):
     return row("orb_cuda", f"job: vo.orb_features, {len(ims)} images of KITTI 00", 5, a, b, all(p.tobytes() == q.tobytes() for u, v in zip(x, y) for p, q in zip(u, v)))
 
 
+def run_klt_cuda(seq="V2_01_easy", n=100):
+    """vio.StereoTracker on n rectified image pairs of a flight, the images sent to the card included. The twin is OpenCV on one core."""
+    import cv2
+    from slamfoundry import vo
+    maps, *_ = vo.euroc_rectify(seq)
+    t, files, *_ = features.euroc_camera_poses(seq)
+    ims = [[cv2.remap(cv2.imread(q, 0), *m, cv2.INTER_LINEAR) for q, m in zip((str(f), str(f).replace("cam0", "cam1")), maps)] for f in files[:n]]
+    off = vo.stereo_row_offset(*ims[0])
+
+    def job():
+        return vio.klt_tracks(((x, *im) for x, im in zip(t, ims)), off)
+    a, b, x, y = race_cuda(job)
+    same = len(x) == len(y) > 0 and all(p[0] == q[0] and all(np.array_equal(u, v) for u, v in zip(p[1:], q[1:])) for p, q in zip(x, y))
+    return row("klt_cuda", f"job: vio.klt_tracks, {n} pairs of {seq}", 1.5, a, b, same)
+
+
 def _gtsam_normal_equations(p, s):
     """H, g and the cost of a BAL problem from GTSAM's own factor, in the coordinates of slamfoundry.ba (cameras first).
     GTSAM's camera looks along +z, so its pose is the inverse of F T_CW with F = diag(1, -1, -1, 1), and the measured y
@@ -1005,7 +1021,8 @@ RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run
         "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration, "graph": run_graph,
         "tsdf": run_tsdf, "tree": run_tree, "direct": run_direct, "place": run_place}
 CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cuda": run_maps_cuda,
-        "ba_cuda": run_ba_cuda, "registration_cuda": run_registration_cuda, "tsdf_cuda": run_tsdf_cuda, "orb_cuda": run_orb_cuda}
+        "ba_cuda": run_ba_cuda, "registration_cuda": run_registration_cuda, "tsdf_cuda": run_tsdf_cuda, "orb_cuda": run_orb_cuda,
+        "klt_cuda": run_klt_cuda}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)          # the CUDA ones only by name

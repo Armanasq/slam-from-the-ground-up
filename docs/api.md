@@ -6131,6 +6131,9 @@ StereoTracker(row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, equal_exp
   .at_keyframe
       Whether the next image will be a keyframe, the only ones whose right image is used.
 
+  .card()
+      The CUDA kernel if it was asked for and does this tracker's work: not another Lucas-Kanade, nor match_exposure, which needs arrays.
+
   .step(t, L, Rr)
       The next rectified pair (uint8), taken at t. Returns the keyframe (t, ids, z (m, 3)), or None between keyframes, where Rr may be None. L is
       kept until the next call and must not be written to.
