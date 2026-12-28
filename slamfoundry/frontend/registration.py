@@ -192,77 +192,71 @@ def _plane_twin(tgt):
 
 def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=60, tol=1e-6, history=None):
     """Align src (a Cloud) to tgt (a Cloud, or an NDTMap for method 'ndt'). Returns T_tgt_src and a dict: iterations,
-    inliers, H (the last Hessian), stopped ("tol": the update fell below tol, in m and rad; "max_iter"; "too_few_pairs": T
-    is T0 itself) and weakest, from weakest_direction about the scan's middle: in a corridor every point is an inlier and the pose still slides along it.
+    inliers, H (the last Hessian), stopped ("tol": the update fell below tol, in m and rad; "max_iter"; "too_few_pairs", or
+    pairs that cannot fix a pose, such as those of a perfect floor: T is T0 itself) and weakest, from weakest_direction about the scan's
+    middle: in a corridor every point is an inlier and the pose still slides along it.
     Point-to-point has no H here, so weakest is None."""
     T = np.eye(4) if T0 is None else T0.copy()
     H, n, it, stopped = None, 0, 0, "max_iter"
     card = _on_card(src, tgt, method, max_dist)
     twin = _plane_twin(tgt) if method == "point_to_plane" else None
     at = T
-    for it in range(1, max_iter + 1):
-        at, sums = T, card and card.sums(T)
-        if sums is None:                                               # also when a matrix has no inverse on the card
-            card, P = None, None if twin else transform(T, src.P)
-        if history is not None:
-            history.append(T.copy())
-        if card:
-            H, g, n = sums
-            if n < (1 if method == "ndt" else 6):
-                H, stopped = None, "too_few_pairs"
-                break
-            try:
+    try:
+        for it in range(1, max_iter + 1):
+            at, sums = T, card and card.sums(T)
+            if sums is None:                                           # also when a matrix has no inverse on the card
+                card, P = None, None if twin else transform(T, src.P)
+            if history is not None:
+                history.append(T.copy())
+            if card:
+                H, g, n = sums
+                if n < (1 if method == "ndt" else 6):
+                    H, stopped = None, "too_few_pairs"
+                    break
                 xi = -np.linalg.solve(H, g)
-            except np.linalg.LinAlgError:
-                if method != "ndt":
-                    raise
-                H, n, stopped = None, 0, "too_few_pairs"
-                break
-            T = apply_update(xi, T)
-        elif method == "ndt":
-            try:
-                xi, H, n = ndt_step(P, tgt)
-            except np.linalg.LinAlgError:                              # no point, or too few, in a cell of the map
-                H, n, stopped = None, 0, "too_few_pairs"
-                break
-            T = apply_update(xi, T)
-        elif twin:
-            N, D, J, n = twin.pairs(src.P @ T[:3, :3].T, T[:3, 3], tgt.N, max_dist)
-            if n < 6:
-                H, stopped = None, "too_few_pairs"
-                break
-            J, r = J[:n], np.einsum("ij,ij->i", N[:n], D[:n])          # the rest of point_to_plane_step
-            H = J.T @ J
-            xi = -np.linalg.solve(H, J.T @ r)
-            T = apply_update(xi, T)
-        else:
-            i, j = associate(P, tgt.tree, max_dist)
-            n = len(i)
-            if n < 6:
-                H, stopped = None, "too_few_pairs"
-                break
-            if method == "point_to_point":
-                _, R, t = umeyama(P[i], tgt.P[j], with_scale=False)     # eq-umeyama, chapter 02
-                xi = np.r_[t, rotation_angle(R)]
-                T = make_T(R, t) @ T
-            elif method == "point_to_plane":
-                xi, H = point_to_plane_step(P[i], tgt.P[j], tgt.N[j])
                 T = apply_update(xi, T)
-            elif method == "gicp":
-                R = T[:3, :3]
-                kernel = _native.load("registration")
-                sums = kernel and kernel.gicp(P, src.C, R, tgt.P, tgt.C, i, j)
-                if sums:
-                    H, xi = sums[0], -np.linalg.solve(*sums)
-                else:
-                    M = np.linalg.inv(tgt.C[j] + R @ src.C[i] @ R.T)   # eq-gicp
-                    xi, H = information_step(P[i], tgt.P[j], M)
+            elif method == "ndt":
+                xi, H, n = ndt_step(P, tgt)
+                T = apply_update(xi, T)
+            elif twin:
+                N, D, J, n = twin.pairs(src.P @ T[:3, :3].T, T[:3, 3], tgt.N, max_dist)
+                if n < 6:
+                    H, stopped = None, "too_few_pairs"
+                    break
+                J, r = J[:n], np.einsum("ij,ij->i", N[:n], D[:n])      # the rest of point_to_plane_step
+                H = J.T @ J
+                xi = -np.linalg.solve(H, J.T @ r)
                 T = apply_update(xi, T)
             else:
-                raise ValueError(method)
-        if np.linalg.norm(xi[:3]) < tol and np.linalg.norm(xi[3:]) < tol:
-            stopped = "tol"
-            break
+                i, j = associate(P, tgt.tree, max_dist)
+                n = len(i)
+                if n < 6:
+                    H, stopped = None, "too_few_pairs"
+                    break
+                if method == "point_to_point":
+                    _, R, t = umeyama(P[i], tgt.P[j], with_scale=False) # eq-umeyama, chapter 02
+                    xi = np.r_[t, rotation_angle(R)]
+                    T = make_T(R, t) @ T
+                elif method == "point_to_plane":
+                    xi, H = point_to_plane_step(P[i], tgt.P[j], tgt.N[j])
+                    T = apply_update(xi, T)
+                elif method == "gicp":
+                    R = T[:3, :3]
+                    kernel = _native.load("registration")
+                    sums = kernel and kernel.gicp(P, src.C, R, tgt.P, tgt.C, i, j)
+                    if sums:
+                        H, xi = sums[0], -np.linalg.solve(*sums)
+                    else:
+                        M = np.linalg.inv(tgt.C[j] + R @ src.C[i] @ R.T)   # eq-gicp
+                        xi, H = information_step(P[i], tgt.P[j], M)
+                    T = apply_update(xi, T)
+                else:
+                    raise ValueError(method)
+            if np.linalg.norm(xi[:3]) < tol and np.linalg.norm(xi[3:]) < tol:
+                stopped = "tol"
+                break
+    except np.linalg.LinAlgError:                                      # the pairs hold no pose: a perfect floor, too few points in the cells of an NDT
+        H, n, stopped = None, 0, "too_few_pairs"
     if card or twin:
         P = transform(at, src.P)                                       # the scan as the last step saw it
     if stopped == "too_few_pairs":                                     # a step threw the scan off its target: forget it

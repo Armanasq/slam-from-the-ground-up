@@ -1,9 +1,10 @@
 """Chapter 24 checks. Known answers: Barfoot's worked Example 9.1 (pdf p. 411), finite differences, transforms we
 apply ourselves, and a corridor whose unobservable direction follows by hand."""
+from contextlib import nullcontext
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from slamfoundry import pose, registration as rg
+from slamfoundry import _native, pose, registration as rg
 from slamfoundry.eval import umeyama
 
 rng = np.random.default_rng(24)
@@ -132,6 +133,16 @@ def test_the_weakest_direction_does_not_depend_on_where_the_world_begins():
         s, v = rg.register(scan(corridor, off), scan(corridor, off))[1]["weakest"]
         assert s < 0.02 and abs(v[0]) > 0.99, off
         assert rg.register(scan(corridor + ((0, 20),), off), scan(corridor + ((0, 20),), off))[1]["weakest"][0] > 0.1, off
+
+
+@pytest.mark.parametrize("compiled", [True, False])
+def test_a_perfect_floor_gives_back_the_guess(compiled):
+    """All normals are (0, 0, 1) to the bit, so the sums hold three of six directions and have no inverse. The guess comes back, with the reason."""
+    P = np.c_[np.random.default_rng(0).uniform(-5, 5, (2000, 2)), np.zeros(2000)]
+    T0 = pose.make_T(np.eye(3), [0.1, 0, 0])
+    with nullcontext() if compiled else _native.off():
+        T, h = rg.register(rg.Cloud(P[:1000]), rg.Cloud(P[1000:]), T0)
+    assert np.array_equal(T, T0) and h["stopped"] == "too_few_pairs" and h["inliers"] == 0 and h["H"] is None and h["weakest"] is None
 
 
 def test_ndt_without_overlap_says_too_few_pairs():

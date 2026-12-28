@@ -3463,7 +3463,7 @@ align_affine(T, I, center, size, p0, method='ic', levels=0, iters=50, eps=0.0001
     the warped pixels, recomputed every iteration), 'ic' the inverse-compositional one (eq-lk-ic, gradient of T,
     Hessian computed once per level). levels > 0 runs coarse to fine on a pyramid. A level stops when the template's
     corners move less than eps pixels in a step. history (a list) receives (level, p at level 0) after each step.
-    Returns p (level-0 units) and the number of iterations per level.
+    Returns p (level-0 units) and the number of iterations per level. A level that took all of `iters` has not settled.
 ~~~~
 
 ### `direct.corner_rms`
@@ -4148,8 +4148,9 @@ ndt_step(P, ndt, k=3)
 ~~~~text
 register(src, tgt, T0=None, method='point_to_plane', max_dist=2.0, max_iter=60, tol=1e-06, history=None)
     Align src (a Cloud) to tgt (a Cloud, or an NDTMap for method 'ndt'). Returns T_tgt_src and a dict: iterations,
-    inliers, H (the last Hessian), stopped ("tol": the update fell below tol, in m and rad; "max_iter"; "too_few_pairs": T
-    is T0 itself) and weakest, from weakest_direction about the scan's middle: in a corridor every point is an inlier and the pose still slides along it.
+    inliers, H (the last Hessian), stopped ("tol": the update fell below tol, in m and rad; "max_iter"; "too_few_pairs", or
+    pairs that cannot fix a pose, such as those of a perfect floor: T is T0 itself) and weakest, from weakest_direction about the scan's
+    middle: in a corridor every point is an inlier and the pose still slides along it.
     Point-to-point has no H here, so weakest is None.
 ~~~~
 
