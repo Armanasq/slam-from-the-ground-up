@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from slamfoundry import _native, consistency, vio
+from slamfoundry.core.lie_single import hat
 
 WIDE = np.repeat([1.0, 1.0, 10.0, 5e-3, 0.05], 3)
 NOISE = vio.Noise()
@@ -141,3 +142,26 @@ def test_a_keyframe_tied_by_one_landmark_leaves_no_false_information(seed):
         least = min(least, np.linalg.eigvalsh(w.prior[0])[0])
     print(least)
     assert least > -1e-2
+
+
+def test_a_stereo_only_window_at_rest_stays_tied_and_keeps_its_gauge():
+    """A camera at rest sees the same points for ever. A window without an IMU that marginalises them with its oldest keyframe leaves nothing to tie
+    the later keyframes to the earlier ones: on V2_01 the information on the global pose fell from 2e3 to 8e-9 at keyframe 20. So neighbours must go
+    on sharing points, and along the six rigid motions the prior must hold what the start's prior said, on the keyframe that is now the oldest."""
+    sim = vio.simulate(0.2, seed=0, n_landmarks=200)
+    k, ids, z = sim.frames[0]
+    w, rng = vio.Window(sim.cam, NOISE, 4, imu=False), np.random.default_rng(0)
+    for i in range(14):
+        w.add(0.1 * i, ids, z + rng.normal(0, 0.3, z.shape), None, None if i else vio.sim_state(sim, k))
+        if i == 0:
+            w.set_prior(np.repeat([1e-3, 1e-3, 0.05, 5e-3, 0.05], 3))
+            continue
+        assert w.report.status != "singular"
+        assert min(len(set(a) & set(b) & set(w.L)) for (a, _), (b, _) in zip(w.obs[:-1], w.obs[1:])) >= 3
+        if i >= w.n_win:
+            H, _, xl = w.prior
+            G = np.zeros((len(H), 6))                             # every keyframe of the prior moved by one translation, one rotation
+            for j, x in enumerate(xl):
+                G[15 * j:15 * j + 3, 3:] = x.R.T
+                G[15 * j + 3:15 * j + 6] = np.hstack([np.eye(3), -hat(x.p)])
+            assert np.allclose(np.linalg.eigvalsh(G.T @ H @ G), np.linalg.eigvalsh(1e6 * G[:6].T @ G[:6]), rtol=1e-6)

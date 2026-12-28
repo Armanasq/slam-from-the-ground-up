@@ -6061,7 +6061,10 @@ Window(cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0,
     walks between consecutive keyframes, stereo reprojection factors with a Huber kernel to world landmarks, and a
     Gaussian prior left by marginalisation. Landmarks are eliminated with the Schur complement in every solve; when
     the window is full, the oldest keyframe and the landmarks it sees are marginalised into the prior (eq-schur-marg).
-    imu=False gives a stereo-only window (visual odometry) on the same code.
+    imu=False gives a stereo-only window (visual odometry) on the same code. Only the images tie its keyframes to each
+    other, so it marginalises only the landmarks that the newest keyframe no longer sees, and drops what the oldest keyframe
+    saw of the others, which stay (see marginalize). Its global pose is a choice, not a measurement: the start's prior on
+    (phi, p) is held on whichever keyframe is the oldest, and covariance() is relative to that, not to the start.
 
     fej: a keyframe that the prior touches keeps the point where its Jacobians are taken, the state it had when it entered
     the prior (first estimates), and landmarks are eliminated without a ridge. Without it every
@@ -6074,8 +6077,7 @@ Window(cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0,
     better (tools/window_flights.py). fej=False is the window as it was before 28 December 2026.
 
     report is the SolveReport of the last optimize: it runs iters iterations without a stopping test, so stop is "max_iter" on a
-    good day and converged is None; "damping" or "singular" when eight dampings of one iteration gave nothing. A stereo-only window
-    holds its global pose only through the prior, and its status is "singular" where marginalisation has rounded that away.
+    good day and converged is None; "damping" or "singular" when eight dampings of one iteration gave nothing.
 
   .add(t, ids, z, pim=None, x_guess=None)
       Add a keyframe at time t with tracks ids (m,) observed at z (m, 3); pim is the preintegration from the
@@ -6098,6 +6100,11 @@ Window(cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0,
       prior, so they leave the window with all their observations: keeping a continuing track's observations as
       factors would count them twice, once in the prior and once as factors, and make the window over-confident
       (tests/test_vio.py). A track that continues starts a new landmark from the next keyframe that sees it.
+
+      With imu=False that cuts the window in two: the next keyframes share no landmark with the older ones, and the prior's hold on
+      them goes with the last old one (on V2_01 at rest, information on the global pose from 2e3 to 8e-9 at keyframe 20, the same in
+      60-digit arithmetic). So only the landmarks the newest keyframe no longer sees are marginalised; what the oldest keyframe saw of
+      the others is dropped, and they stay in the window (Leutenegger et al. 2015, partial marginalisation). Then _anchored.
 
   .covariance(k=-1)
       Covariance (15, 15) of the error of keyframe k of the window, by default the newest, given everything the window
