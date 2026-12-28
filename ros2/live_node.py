@@ -6,11 +6,12 @@ what it cannot work on stays in a queue of its own, of `keep` frames: the oldest
 The subscriptions hold a bounded history of what the node has not taken yet (KEEP_LAST): `keep` messages of a topic with frames, 10 at least, and 100
 times as many of the IMU, whose rate is that much higher at most. So memory stays bounded however fast the messages come, and what the history cannot
 hold, ROS writes over. A message that never reached the node, written over or lost on the way, shows as a step of its topic's stamps above 1.5 times
-the usual one, and is counted as missing. The middleware's own event of lost messages is counted too, as lost: in ROS 2 Humble, Fast DDS raised it
+the usual one, the lower quartile of the last 20, and is counted as missing, from the sixth message of a topic on. The middleware's own event of lost messages is counted too, as lost: in ROS 2 Humble, Fast DDS raised it
 for what the publisher had written over before it was sent (110 of 110) and for some of what a best effort subscription did not get, never for what
 the subscription itself had written over, and Cyclone DDS not at all. Those losses show in the stamps as well, so the two are not to be added.
-What cannot be seen: messages lost before the first that reached the node or after the last one, and losses of half the messages or more, which look
-like a slower topic. Humble gives a subscription no sequence numbers that would show them.
+What cannot be seen: messages lost before the first that reached the node or after the last one, and part of the losses when they are many, because
+long steps then pass for usual ones. With messages taken out of recorded stamps (KITTI, EuRoC, TUM) at random, nothing was missed up to 40 % lost,
+1 to 2 % of them at half, about 10 % at 60 % and 30 % at 70 %. Humble gives a subscription no sequence numbers that would show the rest.
 Each odometry message has the estimator's covariances in the order and frames of nav_msgs/Odometry: the pose's in the header frame, position then
 rotation about that frame's axes; the twist and its covariance in the child frame. Where nothing is estimated the diagonal is 1e6, never zero, which a
 filter would take for exact; the twist is then zero.
@@ -90,7 +91,7 @@ class Core:
         if keep < 1:
             raise ValueError("keep has to be 1 or more")
         self.keep, self.count, self.frames = keep, Counter(), {}
-        self._last, self._steps = {}, {k: deque(maxlen=20) for k in topics}
+        self._last, self._early, self._steps = {}, {}, {k: deque(maxlen=20) for k in topics}
         self.held, self.old, self.back = {}, {}, 0                      # see add and follow
         self.run_number, self.piece, self.next_piece = 1, 0, 0          # which start of the estimator this is, and its pieces in /diagnostics
         self.count.update(dict.fromkeys(("failed", "clock_jumps", "left_waiting", *counts), 0))     # every key from the start: two threads read this dict
@@ -129,18 +130,27 @@ class Core:
         except (ValueError, KeyError):
             self.count[f"refused_{kind}"] += 1
             raise
-        if last:                                                       # the first five steps are judged once the usual step is known
-            step, steps = stamp - last[1], self._steps[kind]
-            judged = [*steps, step] if len(steps) == 4 else [step] if len(steps) > 4 else []
-            steps.append(step)
-            if judged:
-                usual = statistics.median(steps)
-                self.count[f"missing_{kind}"] += sum(round(d / usual) - 1 for d in judged if d > 1.5 * usual)
+        if last:
+            self._judge(kind, stamp - last[1])
         self._last[kind] = head, stamp
         self.frames[kind] = msg.header.frame_id
         self.count[f"received_{kind}"] += 1
         self.put(kind, stamp, data)
         return []
+
+    def _judge(self, kind, step):
+        """Counts the messages that a step between two stamps of topic kind leaves out. A lost message only lengthens a step, so the usual one is the
+        lower quartile of the last 20. Nothing is said before five are known, and the first 20 are judged again with each that comes."""
+        steps = self._steps[kind]
+        early = len(steps) < steps.maxlen
+        steps.append(step)
+        if len(steps) < 5:
+            return
+        usual = sorted(steps)[len(steps) // 4]
+        missed = sum(round(d / usual) - 1 for d in (steps if early else [step]) if d > 1.5 * usual)
+        self.count[f"missing_{kind}"] += missed - (self._early.get(kind, 0) if early else 0)
+        if early:
+            self._early[kind] = missed
 
     def refuse_held(self, keep=()):
         """Count what is held back and is not going to be used."""

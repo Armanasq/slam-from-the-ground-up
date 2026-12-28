@@ -188,6 +188,17 @@ def test_stamps_that_step_over_messages_are_counted(monkeypatch):
     for t in (100, 110, 140, 150, 160, 170, 180, 230, 240):
         core.add("imu", imu_msg(t, [0, 0, 0], [0, 0, 9.81]))
     assert core.count["missing_imu"] == 6 and core.count["received_imu"] == 9
+    # more than half of the first steps have lost a message: the short steps still say how long one is
+    core = node.Stereo(CAMS)
+    for t in (100, 120, 140, 160, 170, 180):
+        core.add("imu", imu_msg(t, [0, 0, 0], [0, 0, 9.81]))
+    assert core.count["missing_imu"] == 3
+    # four of the first five have lost two messages each: counted when the short steps that follow show how long one is
+    core, said = node.Stereo(CAMS), []
+    for t in (100, 130, 160, 190, 220, 230, 240, 250, 260):
+        core.add("imu", imu_msg(t, [0, 0, 0], [0, 0, 9.81]))
+        said.append(core.count["missing_imu"])
+    assert said[5] == 0 and said[-1] == 8
 
 
 # ---------------------------------------------------------------- LiDAR and IMU
