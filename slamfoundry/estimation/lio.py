@@ -284,28 +284,38 @@ def weak_directions(H, P, o, lmap, max_dist, least=10.0, part=0.04):
 
 class _ScanToMap:
     """What Odometry and LIO have in common: the map, and the judgement of every scan."""
-    window = None
+    window, patience = None, 0                                       # patience: scans in a row that _belongs may refuse
 
     def _begin(self, lmap, min_share):
         self.lmap = lmap if lmap is not None else LocalMap()
         self.min_share, self.poses, self.share, self.weak, self.lost = min_share, [], [], [], []
         self.start = 0                                               # the scan the map begins with
         self.fresh = not len(self.lmap.P)                            # nothing but that scan is in the map, and nothing has matched it yet
+        self.good, self.refused = 0.0, 0                             # share of the last scan that went into the map; matching scans refused since
+
+    def _belongs(self, share):
+        """Whether a scan with this share may change the map: not if it is too low and has fallen by a fifth since the last scan that did. A scan from elsewhere
+        does this, and so does one that found the wrong place. After `patience` of them in a row the scan is let in: a fast robot sees new ground, and a
+        map that does not follow is soon lost."""
+        return share > 0 and (share >= self.min_share or share >= 0.8 * self.good or self.refused >= self.patience)
 
     def _finish(self, T, merge, share, weak):
-        """Judge a scan with pose T and put its points `merge` into the map. share is 0 if it could not be registered: then it stays out,
-        unless the map has never matched anything and holds less than this scan. The map then began with a blocked scan, and begins again."""
-        registered = share > 0 or not self.poses
-        if registered:
+        """Judge a scan with pose T and put its points `merge` into the map if they belong there. share is 0 if it could not be registered. It is let in all the
+        same if the map has never matched anything and holds less than this scan: the map then began with a blocked scan, and begins again."""
+        let_in = self._belongs(share) or not self.poses
+        if let_in:
             self.fresh = self.fresh and not self.poses
         elif self.fresh and len(merge) > len(self.lmap.P):
             self.lost[self.start] = True                             # nothing ever matched the scan that the map began with
             self.lmap.P, self.start = np.zeros((0, 3)), len(self.poses)
-            registered = True
-        if registered:
+            let_in = True
+        if let_in:
+            self.good, self.refused = share if self.poses else 0.0, 0
             if self.window == 1:
                 self.lmap.P = np.zeros((0, 3))
             self.lmap.add(transform(T, merge), T[:3, 3])
+        elif share:
+            self.refused += 1
         self.share.append(share)
         self.weak.append(weak if share else np.eye(6))
         self.lost.append(share < self.min_share or len(self.weak[-1]) > 0)
@@ -319,18 +329,21 @@ class Odometry(_ScanToMap):
     The voxel sizes, m, are those of a street. In rooms take 0.25 for both, or too few points are left and the poses jitter.
     Three lists judge every scan. share: the matched fraction. weak: the directions of the pose that the scan does not hold (weak_directions), all six if
     it could not be registered; in a corridor the way along it. lost: whether share fell below min_share or anything is weak. A lost scan's pose is not
-    to be trusted, or not along what is weak. When nothing could be registered at all, the pose is the prediction and the scan stays out of the
-    map. The next scan is then matched coarse to fine, and the step to it is not taken for the speed. If its share is low too, all poses
-    from there on may sit in the wrong place, however well they match each other. A map that nothing ever matched and that holds less than such a scan is thrown away and begins again with it: the first scan was blocked. The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and
-    less) with the settings below; other sensors and settings need their own."""
+    to be trusted, or not along what is weak.
+    When nothing could be registered, the pose is the prediction and the scan stays out of the map. A scan whose share is below min_share and has fallen by a
+    fifth stays out too, for up to `patience` (3) scans in a row. The scan after one that stayed out is matched coarse to fine, and the step to it is not taken for the speed.
+    When these are over the map takes the next one, and all poses from there on may sit in the wrong place, however well they match each other.
+    A map that nothing ever matched and that holds less than such a scan is thrown away and begins again with it: the first scan was blocked.
+    The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and less) with the settings below; other
+    sensors and settings need their own."""
 
     def __init__(self, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0,
                  lmap=None, window=None, min_share=0.49):
         self.voxel_src, self.voxel_merge = voxel_src, voxel_merge
         self.max_dist, self.first_max_dist, self.deskew = max_dist, first_max_dist, deskew
-        self.window, self.delta, self.iters = window, np.eye(4), []
+        self.window, self.patience, self.delta, self.iters = window, 3, np.eye(4), []
         self._begin(lmap, min_share)
-        self.blind = False                                           # whether the last scan could not be registered
+        self.blind = False                                           # whether the last scan stayed out of the map
 
     def _register(self, src, T, dists):
         for d in dists:
@@ -359,11 +372,12 @@ class Odometry(_ScanToMap):
                     T, info = again
             self.iters.append(info["iterations"])
             share, registered = info["share"], info["stopped"] != "too_few_pairs"
+            belongs = self._belongs(share)
             if not registered:
                 T = T0
-            elif not self.blind:                                     # from a blind pose to T is a correction, not a motion
+            elif belongs and not self.blind:                         # from a blind pose to T is a correction, not a motion
                 self.delta = np.linalg.inv(self.poses[-1]) @ T
-            self.blind = not registered
+            self.blind = not belongs
             if registered:
                 weak, _ = weak_directions(info["H"], transform(T, src), T[:3, 3], self.lmap, md)
         self._finish(T, merge, share, weak)
@@ -489,8 +503,9 @@ class LIO(_ScanToMap):
     eq-iekf against the same local map as Odometry. T_IMU_LIDAR maps the LiDAR's points into the IMU's frame; none means that the two are one.
     State, poses and map are the IMU's: the world is its frame at the first scan, gravity g is given there, and the LiDAR's pose is poses[k] @ T_IMU_LIDAR.
     A wrong one is not noticed. sigma: standard deviation of one point-to-plane residual (m).
-    share, weak and lost are Odometry's. A scan changes the state only along what it holds. Along what is weak, and in everything if fewer than six points
-    match, the pose rests on the IMU and P grows as it should; there the state is good for as long as the IMU is (chapter 26, sec-lidar-lost)."""
+    share, weak and lost are Odometry's. A low share keeps no scan out of the map here: the IMU puts it in its place, and after a gap it shows new ground.
+    A scan changes the state only along what it holds. Along what is weak, and in everything if fewer than six points match, the pose rests on the IMU and P
+    grows as it should; there the state is good for as long as the IMU is (chapter 26, sec-lidar-lost)."""
 
     def __init__(self, g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0,
                  first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None):

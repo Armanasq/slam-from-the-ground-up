@@ -530,3 +530,26 @@ def test_lio_finds_the_speed_it_was_not_told():
         E = pose.inv_T(T[i]) @ f.step(scan(i), np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1)), 0.01)
         assert np.linalg.norm(E[:3, 3]) < 0.03, i
     assert not any(f.lost) and np.linalg.norm(f.x[2] - [10, 0, 0]) < 0.3
+
+
+def test_a_scan_from_elsewhere_stays_out_of_the_map_until_the_map_is_the_wrong_one():
+    """Another room with the same floor: longer and wider by 1.6, seen from off its middle. Some of its floor matches, its walls do not. Known answer: the map stays to the last bit
+    and the next scan of the first room is at the origin. After three such scans in a row the robot must be in the other room, and the fourth goes into the map."""
+    od = lio.Odometry()
+    for i in range(3):
+        od.step(room(20000, i))
+    before = od.lmap.P.copy()
+
+    def other(seed):
+        return room(20000, seed) * [1.6, 1.6, 1] + [1.5, 0.7, 0]
+    od.step(other(5))
+    assert 0.1 < od.share[-1] < 0.49 and od.lost[-1] and np.array_equal(od.lmap.P, before)
+    T = od.step(room(20000, 6))
+    assert np.abs(T[:3, 3]).max() < 0.02 and not od.lost[-1]
+    before = od.lmap.P.copy()
+    for i in range(3):
+        od.step(other(10 + i))
+        assert np.array_equal(od.lmap.P, before), i
+    for i in range(3):
+        od.step(other(20 + i))
+    assert all(od.lost[5:9]) and not od.lost[-1] and len(od.lmap.P) > len(before)
