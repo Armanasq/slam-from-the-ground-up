@@ -1,4 +1,5 @@
 """python -m slamfoundry: what this installation can do, and what would make it slow or silent.
+python -m slamfoundry score ref est: how good is one estimate, and does the reference hold? (slamfoundry.score)
 python -m slamfoundry compare runs/ --ref ref/: is one system better than the other? (slamfoundry.compare)
 python -m slamfoundry odometry BAG -o out.txt: from a ROS bag to a trajectory, with a LiDAR or with two cameras and an IMU (slamfoundry.odometry)
 
@@ -143,6 +144,75 @@ def compare_files(argv):
     return 3 if r.answer == "cannot tell" else 0
 
 
+def delta_of(text):
+    """"10f" or "0.5m" as (number, is it metres)."""
+    try:
+        value = float(text[:-1])
+        if text[-1] not in "fm" or not 0 < value < np.inf or text[-1] == "f" and value != int(value):
+            raise ValueError
+    except (ValueError, IndexError):
+        raise argparse.ArgumentTypeError(f"{text!r}: a whole number of frames such as 1f, or metres such as 10m") from None
+    return value, text[-1] == "m"
+
+
+def score_files(argv):
+    p = argparse.ArgumentParser(prog="python -m slamfoundry score", description="How good is an estimate against a reference, and does the reference hold?",
+                                epilog="Files: TUM (stamps in s or ns), a ground truth csv of EuRoC, or KITTI poses. Exit code: 0, 1 if an estimate "
+                                       "could not be read or matched, 2 for a mistake in the call or the reference.")
+    p.add_argument("ref", type=Path, help="the reference")
+    p.add_argument("est", type=Path, nargs="+", help="one or more estimates of it")
+    p.add_argument("--align", default="se3", choices=("se3", "sim3", "yaw", "none"), help="sim3 for one camera without scale, yaw where gravity is known (default %(default)s)")
+    p.add_argument("--delta", type=delta_of, default=(1, False), metavar="1f|10m", help="distance of the two poses of the relative error, frames or metres of path (default 1f)")
+    p.add_argument("--max-diff", type=float, default=0.01, help="poses this close in time are a pair, s (default %(default)s)")
+    p.add_argument("--plot", type=Path, metavar="FILE", help="path and error over time, .pdf or .png (needs Matplotlib)")
+    p.add_argument("--table", type=Path, metavar="FILE", help="one row per estimate, .csv, .md or .tex")
+    a = p.parse_args(argv)
+    if not 0 <= a.max_diff < np.inf:
+        p.error("--max-diff is a time in seconds, not negative")
+    if a.table and a.table.suffix not in (".csv", ".md", ".tex"):
+        p.error(f"{a.table}: a table is .csv, .md or .tex")
+    for out in (a.plot, a.table):
+        if out and not out.resolve().parent.is_dir():
+            p.error(f"{out.resolve().parent} is no folder")
+    if a.plot and importlib.util.find_spec("matplotlib") is None:
+        p.error("--plot needs Matplotlib (the extra `labs`)")
+    from .evaluation import score
+
+    def load(path):
+        poses = score.kitti_file(path)
+        out = read(path) if poses is None else poses
+        if out is None:
+            raise ValueError(f"{path}: no poses")
+        return out
+    try:
+        ref = load(a.ref)
+    except (OSError, ValueError, OverflowError) as e:
+        p.error(f"the reference cannot be read: {e}")
+    results, rows, failed = [], [], 0
+    for path in a.est:
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter("always")
+            try:
+                r = score.score(ref, load(path), a.align, *a.delta, a.max_diff)
+                r.name = str(path)
+                results.append(r)
+                print(r)
+            except (OSError, ValueError, OverflowError, np.linalg.LinAlgError) as e:
+                r, failed = (str(path), str(e)), 1
+                print(f"{path}: FAILED: {e}")
+        rows.append(r)
+        for w in said:
+            print(f"  note    {w.message}")
+    if a.table:
+        score.table(rows, a.table)
+    if a.plot and results:
+        try:
+            score.plot(results, a.plot)
+        except ValueError as e:                                             # an ending Matplotlib cannot write
+            p.error(f"{a.plot}: {e}")
+    return failed
+
+
 def odometry_of(argv):
     p = argparse.ArgumentParser(prog="python -m slamfoundry odometry", description="A trajectory from a ROS bag: from a LiDAR, or from two cameras and an IMU if --cameras is given.",
                                 epilog="Exit code: 0 with a trajectory, 2 for a mistake in the call or a bag that cannot be used. Needs the extra `bags`.")
@@ -178,6 +248,8 @@ def odometry_of(argv):
 
 
 def main(argv=()):
+    if argv and argv[0] == "score":
+        return score_files(argv[1:])
     if argv and argv[0] == "compare":
         return compare_files(argv[1:])
     if argv and argv[0] == "odometry":

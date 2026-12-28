@@ -210,7 +210,7 @@ between versions.
 | Inertial sensors, GNSS and fusion | `imu`, `preint`, `gnss`, `vio`, `calib`, `fusion` |
 | Range sensors | `registration`, `grid`, `lio`, `exotic` |
 | Maps and learned parts | `maps`, `semantic`, `dynamic`, `learned` |
-| Evaluation and diagnosis | `eval`, `compare`, `reference`, `consistency`, `faults`, `repro`, `exam` |
+| Evaluation and diagnosis | `eval`, `score`, `compare`, `reference`, `consistency`, `faults`, `repro`, `exam` |
 | Readers | `datasets`, `io` (KITTI, EuRoC, TUM, ROS bags, Kalibr's calibration files) |
 
 The files sit in layers, each of which uses only the ones below it: `slamfoundry.vio` is `slamfoundry/estimation/vio.py`. [The architecture](docs/architecture.md) lists
@@ -226,6 +226,9 @@ A ROS bag becomes a trajectory without writing code, from a LiDAR, or from two c
 ```
 $ slamfoundry odometry run1.mcap -o run1.txt
 ```
+
+For one estimate, `slamfoundry score ref.csv est.txt` gives ATE and RPE as evo does, the KITTI score, how much of the reference the estimate covers
+and what the reference check finds. It reads TUM, EuRoC and KITTI files, draws a figure with `--plot` and writes a table with `--table`.
 
 A table of medians always names a winner. `slamfoundry compare` also says when the runs do not. It reads trajectory files laid out as `runs/<system>/<sequence>/<run>`, and here it compares ORB-SLAM3 with one camera and an IMU (`mi`) and with two cameras and an IMU (`si`), on the runs of chapter 35:
 
