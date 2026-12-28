@@ -74,11 +74,12 @@ Checks:
       M): the same code, reported as F1r (smoke) and not a pass criterion of the smoke.
   S1  monocular loop correction (synthetic circle, 1 % scale drift per keyframe): the Sim(3) graph leaves a keyframe ATE
       (Sim(3)-aligned) below a third of the SE(3) graph's
-  W1  no warnings in any run
+  W1  no warnings in any run, but for the jump run without loop closing, which has to say that its map is in pieces
 Smoke run: KITTI 00 frames 0 to 199 followed by 4400 to 4540 (the jump between them is a tracking loss; frames 4440 on
 revisit frames 0 to 81), EuRoC V2_01 frames 0 to 299, ORB-SLAM3's 300-frame smoke runs. Its pass criteria, also
 written before running: B0 (smoke form; B0r (smoke form) from 2026-12-21), H1, a loop closed on the jump run and real by L1, the jump run's ATE below 3 m
-and the same run without loop closing above 20 m, the ORB-SLAM3 smoke files have 300 rows, W1.
+over the frames that were placed, and the same run without loop closing still in two pieces of map (until 2026-12-28, when the
+system still gave two unjoined pieces as one trajectory: over all frames, and an ATE above 20 m without loop closing), the ORB-SLAM3 smoke files have 300 rows, W1.
 Run: python chapters/16-keyframe-slam/validate.py [--smoke]
 """
 import json
@@ -436,8 +437,13 @@ for nm, r in RES.items():
     if "ch12" in nm:
         continue
     if nm.startswith("k_"):
-        a_, t_, rows_ = kscore(r["ix"], r["T"])
         st_ = r["st"]
+        if r["ix"] == JUMP:                                                  # the frames that hold a measured pose of the piece given out
+            q_ = (st_["piece"] >= 0) & np.isfinite(r["T"]).all((1, 2))
+            R[f"{nm}_placed"], R[f"{nm}_pieces"] = int(q_.sum()), len(np.unique(st_["piece"][st_["piece"] >= 0]))
+            a_, t_ = kscore(np.array(JUMP)[q_], r["T"][q_])[0], np.nan       # the path is not continuous: no segments
+        else:
+            a_, t_, rows_ = kscore(r["ix"], r["T"])
         SC[nm] = dict(ate=a_, terr=t_, kf=int(len(st_["kf_frame"])), kf_active=int((~st_["culled"]).sum()),
                       loops=len(st_["closures"]), lost=int(st_["lost"].sum()), reloc=int(st_["reloc"].sum()),
                       pts=int(st_["n_points"]), alive=int(st_["n_alive"]), ms=1000 * r["sec"] / len(r["ix"]),
@@ -473,10 +479,9 @@ hit = [any(s[0] - 20 <= ix_full[f] <= s[-1] + 20 for f in fr_k) for s in STRETCH
 R["k_loop_frames"] = ", ".join(str(ix_full[f]) for f in fr_k)
 R["k_stretch_hit"] = sum(hit)
 if SMOKE:
-    a_j, _, _ = kscore(RES["k_full"]["ix"], RES["k_full"]["T"])
-    a_n, _, _ = kscore(RES["k_noloop"]["ix"], RES["k_noloop"]["T"])
-    R.check("SM1 (smoke) the jump run closes its loop", len(fr_k) >= 1 and a_j < 3 and a_n > 20,
-            f"{len(fr_k)} loops at frames {R.values['k_loop_frames']}; ATE {a_j:.2f} m, without loop closing {a_n:.1f} m")
+    a_j, n_j, n_n = SC["k_full"]["ate"], R.values["k_full_pieces"], R.values["k_noloop_pieces"]
+    R.check("SM1 (smoke) the jump run closes its loop", len(fr_k) >= 1 and a_j < 3 and n_j == 1 and n_n == 2,
+            f"{len(fr_k)} loops at frames {R.values['k_loop_frames']}; ATE {a_j:.2f} m in {n_j} piece, without loop closing {n_n} pieces")
 else:
     R.check("L2 loops in at least 3 of the 4 revisit stretches", sum(hit) >= 3,
             f"stretches {R.values['stretches']}: hit {hit}; loops at frames {R.values['k_loop_frames']}")
@@ -646,8 +651,11 @@ R.check(f"F1r{' (smoke)' if SMOKE else ''} (registered after the decision of 202
         f"relocalisation; controls: no-reloc exceeds {ctl_fail}, jitter within {ctl_pass}; {rows_}")
 
 # ---------------------------------------------------------------- W1
-warn = sorted({w_ for r_ in RES.values() for w_ in r_["warnings"]} | {f"{x.category.__name__}: {x.message}" for x in WARN})
-R.check("W1 no warnings", not warn, f"{len(warn)} distinct: {warn[:3]}")
+apart = {nm for nm, r_ in RES.items() if r_["ix"] == JUMP and "noloop" in nm}       # this run must end in two pieces, and say so
+R["n_said_apart"] = sum(any("pieces that no loop has joined" in w_ for w_ in RES[nm]["warnings"]) for nm in apart)
+warn = sorted({w_ for nm, r_ in RES.items() for w_ in r_["warnings"] if not (nm in apart and "pieces that no loop has joined" in w_)} | {f"{x.category.__name__}: {x.message}" for x in WARN})
+R.check("W1 no warnings", not warn and R.values["n_said_apart"] == len(apart),
+        f"{len(warn)} distinct: {warn[:3]}; the run without loop closing says that its map is in pieces: {R.values['n_said_apart']} of {len(apart)}")
 R["warnings"] = len(warn)
 for k_, v_ in SC["k_full"]["timing"].items():
     R[f"ms_{k_}"] = f"{v_:.0f}"
