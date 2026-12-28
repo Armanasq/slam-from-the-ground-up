@@ -1,5 +1,7 @@
 # The record of the pipelines
 
+<!-- written by tools/benchmark_page.py from benchmarks.json, do not edit by hand -->
+
 `benchmarks.json` says what `lio.Odometry`, `LidarSLAM`, `KeyframeSLAM` and `vio.StereoInertial` did on recordings of KITTI and EuRoC.
 `tools/benchmark.py` writes it:
 
@@ -11,17 +13,172 @@ python tools/benchmark.py --jobs 4         # the record: KITTI 00, frames 0 to 9
 The data lie under `SLAM_KITTI`, `SLAM_EUROC` and `SLAM_EXTRA`, as for the course. A second call makes the runs that are missing or
 failed, or were made with another version of the library or of the tool.
 
-## One entry
+The sections "Against ..." are written by `tools/compare_others.py`, the ones on time by it and by `tools/where_time_goes.py`:
+
+```
+python tools/benchmark.py --jobs 4 --keep runs/                 # keeps the trajectories that the comparisons score
+python tools/compare_others.py kiss --traj runs/ --jobs 4       # needs pip install kiss-icp evo
+python tools/compare_others.py orbslam3 --traj runs/ --jobs 4   # needs ORB-SLAM3 runs in $SLAM_EXTRA/orbslam3_runs
+python tools/compare_others.py graphs                           # needs GTSAM and the g2o files in $SLAM_EXTRA/g2o
+taskset -c 2 python tools/compare_others.py times               # times: one core, a load of at most 4
+taskset -c 2 python tools/where_time_goes.py
+```
+
+## Draws and two trajectories
+
+One run of a sequence is one draw from a spread: on EuRoC V2_02, changes that no sensor would call a change have moved the ATE of
+`KeyframeSLAM` by a factor of five. So each entry of the camera pipelines is run five times, draw 0 on the recording as it is, draw d with
+-1, 0 or +1 grey level added to every pixel, and the tables give the median and the range. The LiDAR pipelines repeat themselves and
+are run once (`--draws` changes this; there, draw d starts at scan d). Draws are small disturbances of one recording, not new data: their
+range says how much of a number is luck, not how the pipeline does elsewhere.
+
+`KeyframeSLAM` and `LidarSLAM` correct the past. Their causal trajectory is the poses as they were given out, one at each frame,
+which is what a robot would have had; the corrected one is `trajectory()` after the last frame. `lio.Odometry` and `StereoInertial` have
+only the causal one, but `StereoInertial` also gives the keyframes that left its window (corrected, at keyframes only). Set causal
+against causal and corrected against corrected.
+
+## Results
+
+Library at commit 75bc93b, run on 2026-12-29. Median of the runs, and in brackets the least and the most.
+
+| pipeline | sequence | runs | ATE causal, cm | ATE corrected, cm | KITTI % causal / corrected | lost frames | ms per frame | peak MB |
+|---|---|---|---|---|---|---|---|---|
+| `keyframe_slam` | MH_01_easy | 5 of 5 | 4.7 (4.5 to 7.4) | 3.4 (2.8 to 3.6) | - | 0 (0 to 1) | load too high | 398 (318 to 401) |
+| `keyframe_slam` | MH_03_medium | 5 of 5 | 9.2 (7.3 to 11.3) | 5.5 (5.0 to 5.8) | 0.20 (0.19 to 0.27) / 0.19 (0.18 to 0.20) | 0 | load too high | 411 (410 to 417) |
+| `keyframe_slam` | V1_01_easy | 5 of 5 | 4.0 (3.9 to 4.3) | 3.8 (3.7 to 4.2) | - | 0 | load too high | 407 (389 to 411) |
+| `keyframe_slam` | V2_01_easy | 5 of 5 | 5.2 (4.8 to 5.6) | 4.2 (2.5 to 5.5) | - | 108 | load too high | 315 (313 to 318) |
+| `keyframe_slam` | V2_02_medium | 5 of 5 | 13.2 (6.7 to 40.6) | 11.5 (4.7 to 21.7) | - | 3 (1 to 5) | load too high | 381 (377 to 389) |
+| `keyframe_slam` | kitti_00 | 5 of 5 | 92.1 (90.1 to 108.4) | 92.1 (90.0 to 108.4) | 1.08 (1.06 to 1.14) / 1.08 (1.06 to 1.14) | 0 | load too high | 318 (311 to 320) |
+| `lidar_slam` | kitti_00 | 1 of 1 | 67.4 | 67.4 | 1.17 / 1.17 | 0 | load too high | 271 |
+| `lio` | kitti_00 | 1 of 1 | 67.4 | - | 1.17 | 0 | load too high | 139 |
+| `stereo_inertial` | MH_01_easy | 5 of 5 | 12.5 (10.7 to 13.1) | 12.4 (10.6 to 13.0) (keyframes) | - | 0 | load too high | 281 (280 to 282) |
+| `stereo_inertial` | MH_03_medium | 5 of 5 | 18.3 (16.0 to 21.2) | 18.3 (15.9 to 21.1) (keyframes) | 0.32 (0.28 to 0.39) | 0 | load too high | 270 (269 to 270) |
+| `stereo_inertial` | V1_01_easy | 5 of 5 | 4.6 (4.5 to 4.7) | 4.6 (4.5 to 4.8) (keyframes) | - | 0 | load too high | 273 (272 to 273) |
+| `stereo_inertial` | V2_01_easy | 5 of 5 | 4.5 (4.2 to 4.7) | 4.5 (4.2 to 4.7) (keyframes) | - | 0 | load too high | 264 (264 to 265) |
+| `stereo_inertial` | V2_02_medium | 5 of 5 | 4.6 (3.6 to 5.3) | 4.4 (3.3 to 5.1) (keyframes) | - | 0 | load too high | 265 (264 to 265) |
+
+## Against KISS-ICP
+
+Commit 75bc93b, 2026-12-29.
+
+`lio.Odometry` against KISS-ICP 1.3.0, KITTI 00, all 4541 scans, 5 draws each (draw d starts at scan d),
+both scored from the same scan on.
+
+- Matched: scans, one thread, no loop closing, no sweep correction (KITTI's scans come corrected for motion), no vertical-angle
+  correction of the scans on either side, range (nothing lies beyond KISS-ICP's 100 m), poses as given out
+- Not matched: each has its own defaults (KISS-ICP's map voxel is 1 m with 20 points, ours 0.5 m with 2; its threshold adapts,
+  ours is fixed). KISS-ICP's own KITTI reader corrects the scans' vertical angle, which lowers its error; not done in this table.
+  With it KISS-ICP's translation error (draw 0) is lower: 0.53 % instead of its 0.91 % here
+- KITTI 00 is development data of SLAMFoundry and a tuning sequence of most LiDAR odometry, and its reference is too long in the first frames
+
+
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict | p | these runs would show |
+|---|---|---|---|---|---|---|---|---|
+| kitti_00 | ATE, cm | 4533 of 4537 | 365.8 (363.6 to 375.4) | 395.4 (383.5 to 408.9) | 99.9 % / 100.0 % | ours better | 0.008 | 4 % or more |
+| kitti_00 | KITTI translation, % | 4533 of 4537 | 1.00 (0.98 to 1.01) | 0.91 (0.89 to 0.92) | 99.9 % / 100.0 % | **ours worse** | 0.008 | 3 % or more |
+
+## Against ORB-SLAM3
+
+Commit 75bc93b, 2026-12-29.
+
+ORB-SLAM3 v1.0 (commit 4452a3c, the authors' settings) against `KeyframeSLAM` (stereo) and `StereoInertial`, on the frames that every run of both has a
+pose of; 5 draws of ours. ORB-SLAM3 was stored for KITTI 00 and the V2 flights only.
+
+- Stereo, matched: images, stereo only, loop closing on, both corrected after the run (ORB-SLAM3 saves no poses as given out, so there
+  is no causal comparison)
+- Stereo, not matched: ORB-SLAM3 runs at the camera's rate on three threads or more and may skip work when late, ours takes every
+  frame on one thread and as long as it needs; ORB-SLAM3 rectifies with the calibration of its settings file, ours with the dataset's;
+  features (1200 on EuRoC, 2000 on KITTI against our 2000); the vocabularies
+- Inertial: `StereoInertial` gives each pose when the frame comes and closes no loop. ORB-SLAM3's file holds every frame as corrected
+  after the run, so **causal against corrected: not matched, in ORB-SLAM3's favour**. 'no loops' is ORB-SLAM3 with loop closing off.
+  The keyframe rows score both at the keyframes of ours, which the window has smoothed: closer to matched, still not equal
+- 'images with a pose': of the worst run of each side; errors are on the common frames only, so a system that drops hard frames is flattered
+- All sequences are development data of SLAMFoundry (`registry.csv`)
+
+- stereo: V2_01_easy 5 runs, load not recorded, three runs side by side; V2_02_medium 5 runs, load not recorded, three runs side by side; kitti_00 3 runs, load 139 to 140
+- KITTI 00, ORB-SLAM3 by the load of the machine, ATE on all its frames: load 139 to 140: 119 cm, 123 cm, 116 cm; load 14: 118 cm
+- inertial, no loops: V2_01_easy 12 runs, load 3 to 52; V2_02_medium 12 runs, load 4 to 73
+- inertial, loops: V2_01_easy 10 runs, load not recorded, three runs side by side; V2_02_medium 10 runs, load not recorded, three runs side by side
+- inertial, no loops, keyframes: V2_01_easy 12 runs, load 3 to 52; V2_02_medium 12 runs, load 4 to 73
+
+
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict | p | these runs would show |
+|---|---|---|---|---|---|---|---|---|
+| stereo: V2_01_easy | ATE, cm | 2172 of 2280 | 4.2 (2.5 to 5.5) | 5.7 (3.2 to 7.0) | 95.3 % / 95.3 % | cannot tell | 0.095 | 50 % or more |
+| stereo: V2_02_medium | ATE, cm | 2341 of 2348 | 11.5 (4.7 to 21.8) | 6.4 (4.2 to 12.1) | 99.8 % / 100.0 % | cannot tell | 0.421 | 69 % or more |
+| stereo: kitti_00 | ATE, cm | 4541 of 4541 | 154.1 (148.8 to 164.8) | 118.6 (116.3 to 123.0) | 100.0 % / 100.0 % | **ours worse** | 0.036 | 10 % or more |
+| stereo: kitti_00 | KITTI translation, % | 4541 of 4541 | 0.85 (0.83 to 0.87) | 0.68 (0.66 to 0.69) | 100.0 % / 100.0 % | **ours worse** | 0.036 | 7 % or more |
+
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict | p | these runs would show |
+|---|---|---|---|---|---|---|---|---|
+| inertial, no loops: V2_01_easy | ATE, cm | 2194 of 2280 | 4.4 (4.1 to 4.6) | 3.6 (3.2 to 3.9) | 99.1 % / 96.2 % | **ours worse** | 0.000 | 11 % or more |
+| inertial, no loops: V2_02_medium | ATE, cm | 2276 of 2348 | 4.6 (3.6 to 5.3) | 2.2 (1.8 to 2.5) | 99.1 % / 96.9 % | **ours worse** | 0.000 | 17 % or more |
+
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict | p | these runs would show |
+|---|---|---|---|---|---|---|---|---|
+| inertial, loops: V2_01_easy | ATE, cm | 2194 of 2280 | 4.4 (4.1 to 4.6) | 3.7 (2.8 to 4.0) | 99.1 % / 96.2 % | **ours worse** | 0.001 | 16 % or more |
+| inertial, loops: V2_02_medium | ATE, cm | 2276 of 2348 | 4.6 (3.6 to 5.3) | 1.4 (1.2 to 4.4) | 99.1 % / 96.9 % | **ours worse** | 0.001 | 42 % or more |
+
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict | p | these runs would show |
+|---|---|---|---|---|---|---|---|---|
+| inertial, no loops, keyframes: V2_01_easy | ATE, cm | 1097 of 1140 | 4.4 (4.0 to 4.5) | 3.6 (3.2 to 3.9) | 100.0 % / 96.2 % | **ours worse** | 0.000 | 11 % or more |
+| inertial, no loops, keyframes: V2_02_medium | ATE, cm | 1138 of 1174 | 4.4 (3.3 to 5.1) | 2.2 (1.8 to 2.5) | 100.0 % / 96.9 % | **ours worse** | 0.000 | 18 % or more |
+
+## Against GTSAM on pose graphs
+
+Commit 75bc93b, 2026-12-29.
+
+`solve.solve` against GTSAM 4.2 on the pose graphs of chapter 13. A cost is half the sum of squared whitened residuals,
+computed for all three answers by GTSAM's classes, with the logarithm of the error (`Logmap`) unless said; lower is better.
+
+- Matched: files, noise, pose 0 held (ours exactly, GTSAM by a prior of 1e-6), the start of the two batch solvers (the file's poses, the
+  odometry where it has none)
+- Not matched: iSAM2 takes the graph pose by pose from its own estimates, which is its use, with one update per pose and its default
+  relinearisation: a different job from a batch solve. SLAMFoundry has no incremental solver
+- In the plane the costs differ: GTSAM's between factor has the residual (x, y, theta), not the logarithm. Set ours in its column against
+  GTSAM's in the column of GTSAM's own cost, each on what it minimises; the other numbers of a plane graph score one solver on the other's cost
+- GTSAM 4.2 from pip leaves the inverse right Jacobian out in 3-D and ends a little beside the minimum (chapter 13)
+- One deterministic run each: `compare`, below, on the two graphs in space cannot reach a verdict; the table is the result
+
+
+| graph | kind | poses | measurements | cost, solve.solve | cost, GTSAM batch | cost, iSAM2 | 2-D only: GTSAM's own cost, ours / batch / iSAM2 | steps, ours / GTSAM |
+|---|---|---|---|---|---|---|---|---|
+| intel | 2-D | 1728 | 2512 | 22.5021 | 22.5025 | 22.5334 | 22.5024 / 22.5026 / 22.5337 | 9 / 3 |
+| manhattan | 2-D | 3500 | 5453 | 1774.52 | 1955.46 | 2466.37 | 1950.47 / 1774.73 / 2327.84 | 27 / 6 |
+| parking-garage | 3-D | 1661 | 6275 | 0.634192 | 0.634193 | 0.634193 | - | 11 / 6 |
+| sphere2500 | 3-D | 2500 | 4949 | 675.701 | 675.742 | 675.816 | - | 11 / 5 |
+
+```
+solve.solve against GTSAM batch, 2 sequences
+  parking-garage       solve.solve 0.6342 (1 of 1 runs)         GTSAM batch 0.6342 (1 of 1 runs)
+  sphere2500           solve.solve 675.7 (1 of 1 runs)          GTSAM batch 675.7 (1 of 1 runs)
+difference  solve.solve has 0 % less error than GTSAM batch, p = 0.5
+verdict     CANNOT TELL
+why         with so few runs even a complete separation gives p = 0.5
+next        these runs cannot show any difference; about 50 sequences with one run each would show the one found
+
+solve.solve against iSAM2, 2 sequences
+  parking-garage       solve.solve 0.6342 (1 of 1 runs)         iSAM2 0.6342 (1 of 1 runs)
+  sphere2500           solve.solve 675.7 (1 of 1 runs)          iSAM2 675.8 (1 of 1 runs)
+difference  solve.solve has 0 % less error than iSAM2, p = 0.5
+verdict     CANNOT TELL
+why         with so few runs even a complete separation gives p = 0.5
+next        these runs cannot show any difference; about 50 sequences with one run each would show the one found
+```
+
+## One run in the record
 
 | Field | Meaning |
 |---|---|
 | `status`, `error` | a run that did not end with a result is `failed` and stays in the file |
+| `draw` | 0: the recording as it is, see above |
 | `use` | `development` or `held-out`, from `registry.csv` |
 | `version`, `machine`, `settings` | what was run, and on what |
 | `frames`, `poses`, `frames_lost`, `frames_without_pose` | fed; with a pose that is trusted; with a pose that the pipeline calls lost; with none, such as before a start |
 | `coverage_percent` | share of the reference's seconds that hold a trusted pose |
 | `losses` | `score.losses`: stretches of more than 1 s without a trusted pose, and the time to recover |
-| `ate_m`, `ate_deg`, `rpe_m`, `rpe_deg`, `kitti_percent` | `score.score` after an SE(3) alignment, the relative error over one frame |
+| `ate_m`, `ate_deg`, `rpe_m`, `rpe_deg`, `kitti_percent` | `score.score` after an SE(3) alignment, the relative error over one frame; of the corrected trajectory where there is one |
+| `causal_ate_m`, `causal_rpe_m`, `causal_kitti_percent` | the same of the poses as given out, for the systems that correct the past |
 | `keyframe_ate_m` | `StereoInertial` only: of the keyframes that left the window, which `slamfoundry odometry` writes |
 | `ms_per_frame_median`, `ms_per_frame_p95`, `finish_s` | time in `step` or `images`, and of the work after the last frame |
 | `load_max`, `times_usable` | a time taken with a load above 4 is not to be used |
@@ -33,9 +190,7 @@ failed, or were made with another version of the library or of the tool.
 
 - Every sequence of this record was used while the library was written (`registry.csv` says where), so none of its errors is evidence of how the
   pipelines do on new data
-- One run each: a difference between two entries is not a verdict, `slamfoundry compare` asks for repeated runs
-- The outputs differ in kind: `lio.Odometry` and `StereoInertial` give each pose when the frame comes, `KeyframeSLAM` and `LidarSLAM` give the
-  trajectory after the last frame, with all that was learnt since. Compare `keyframe_ate_m` with `KeyframeSLAM`, not `ate_m`
+- A difference between two entries is not a verdict: `slamfoundry compare` says what the runs can tell
 - The first 1000 frames of KITTI 00 come back to no place, so `LidarSLAM` closes no loop there
 - The rotation errors after an alignment of positions mean little where the path is short or straight
 - Two of the references have known faults (`known-issues.md`): the ground truth of KITTI 00 is too long in its first frames, and the orientation
