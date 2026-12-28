@@ -602,6 +602,8 @@ def local_ba(kfT, X, ob, K, b, window=10, iters=10, k=2.0, fix_gauge=True, lookb
     import time
     t0 = time.time()
     prob, s, cams, pts, held, idx = local_problem(kfT, X, ob, K, b, window, fix_gauge, lookback)
+    if len(idx) == 0:                                                       # a covered lens: the window's keyframes see nothing
+        return 0, 0, 0, 0, time.time() - t0
     s, h = solve(prob, s, huber(k), held, max_iter=iters)
     for c, T in zip(cams, s.T):
         kfT[c] = T

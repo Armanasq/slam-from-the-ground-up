@@ -37,7 +37,6 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `KeyframeSLAM.localise` answers from every piece of the map. When tracking is lost and the place is not recognised, a new piece begins at the predicted pose. After 80 frames of V2_01 and 80 of MH_01 in one run, an image of MH_01 is found, with 410 points,
   at a pose that means nothing in the room of V2_01. `s.parent.count(-1)` is 1 for a map in one piece; a loop that joins two pieces leaves the count as it is
 - `KeyframeSLAM.localise` refuses an image of another size, not one of the same size from another camera or not rectified
-- `KeyframeSLAM.step` raises an error at the tenth stereo pair in a row in which nothing is seen, a covered lens for example: the local adjustment has no observation left. The map up to there can still be saved
 - Chapter 06, N1: an EKF told odometry 4 times too noisy and measurements 4 times too precise is worse than the linear prediction allows
 - Chapter 07: beside the road, stereo and Velodyne differ by a median of 7 to 8 cm at 3 to 7.5 m, on hedges and parked cars; why is only partly known
 - Chapter 11: no semi-direct odometry works. The direct alignment without a motion prediction loses to features at low contrast (X2r); started from the previous motion, as `direct_vo` does, it does not

@@ -2,6 +2,7 @@
 import os
 import pickle
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 import gtsam
@@ -528,3 +529,17 @@ def test_the_two_thread_model_is_loaded_with_its_own_arguments(drive, tmp_path):
     s.save(tmp_path / "m.npz")
     r = profile.TwoThreadModel.load(tmp_path / "m.npz", period=0.05)
     assert type(r) is profile.TwoThreadModel and r.period == 0.05 and np.array_equal(r.M.X, s.M.X)
+
+
+@pytest.mark.parametrize("compiled", [True, False])
+def test_a_covered_lens_does_not_end_the_run(drive, compiled):
+    """Longer in the dark than the window of the local adjustment and its lookback (10 + 40 keyframes), then a known place again."""
+    s, see, path = drive
+    with nullcontext() if compiled else _native.off():
+        for _ in range(60):
+            s.step(see(make_T(np.eye(3), [0, 0, 100.0])), None)
+        assert s.st["lost"][-60:] == [True] * 60
+        for T in (path[5], path[6]):
+            s.step(see(T), None)
+            assert np.abs(s.trajectory()[-1] - T).max() < 1e-6
+        assert s.st["reloc"][-2] and not s.st["lost"][-2]
