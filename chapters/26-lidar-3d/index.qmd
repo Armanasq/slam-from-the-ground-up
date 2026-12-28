@@ -399,7 +399,8 @@ seen.](figures/foreign-scans.png){#fig-foreign-scans}
 right and is dangerous. The limit was found on one drive with one sensor. Where it is too strict, good scans would stay out of the map, the map
 would fall behind the robot, and every later scan would match worse. So a low share is only reported, and the pose is the registration's. Only a scan
 that could not be registered at all keeps the prediction and stays out of the map. If it was the first scan that was covered, the map holds
-nothing worth matching, and the odometry begins again with the first scan that has more points than the map. Even here the flag is sometimes wrong: over
+nothing worth matching, and the odometry begins again with the first scan that has more points than the map. This is allowed only while nothing has matched
+the map. Until 28 December 2026 the number of points alone decided, and one large scan without a match threw a good map away. Even here the flag is sometimes wrong: over
 {{< var ch26.fs_starts >}} fresh starts and {{< var ch26.fs_fresh_n >}} scans it fired {{< var ch26.fs_fresh_flagged >}} times on good scans, both within the first
 {{< var ch26.fs_fresh_last >}} after a start, when the map holds almost nothing.
 
@@ -454,10 +455,15 @@ after two seconds and less often after four. In 28 of its 34 wrong answers after
 
 The share is blind to one failure. In a long corridor every point lies on a wall that is in the map, and the pose can still slide along
 it. That is a property of the geometry and shows in the eigenvalues of $H$. `registration.register` returns the direction it holds least as
-`weakest`.
+`weakest`. The odometry has to decide, so `weak_directions` asks a question with a number for an answer. Move the pose a little along some direction, a shift or
+a turn or both. Every point moves with it. How much of this motion do the planes see? A point that slides along its wall counts nothing, and one that moves straight at it counts in full. In a corridor
+without an end the answer for the way along it should be zero, and it is not: the noise of the points tilts the fitted planes, and with 2 cm of noise they seem to see
+up to 2 % of it. On KITTI 00 no direction falls below 10 %. Below 4 %, or below ten points, a direction goes into the list `weak` of that scan, and the scan counts as
+`lost`. The price is that an end wall with only a few points is not believed either.
 
 `lio.LIO`, the version with an IMU, keeps the same `share` and `lost`. A scan that matches nothing stays out of its map too, and there the pose has
-something better to rest on than the last speed: the IMU carries it, and its covariance grows until a scan matches again. The limit is the one of
+something better to rest on than the last speed: the IMU carries it, and its covariance grows until a scan matches again. In a corridor the same holds for the one
+direction in `weak`: the scan corrects the others and has no say there. The limit is the one of
 `Odometry`. On {{< var ch26.tj_right_n >}} scans of ten new stretches it flagged {{< var ch26.tj_flagged >}}, and none of {{< var ch26.tj_foreign_n >}} foreign scans
 passed; the nearest had a share of {{< var ch26.tj_foreign_high >}}.
 

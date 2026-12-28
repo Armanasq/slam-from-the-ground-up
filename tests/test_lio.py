@@ -391,3 +391,58 @@ def test_a_map_that_was_handed_over_is_never_thrown_away():
     for x in (0, 200):
         od.step(far + x)
     assert set(map(tuple, before)) <= set(map(tuple, od.lmap.P)) and od.lost[1]
+
+
+@pytest.mark.parametrize("n", [1, 5])
+def test_lio_learns_nothing_from_a_few_points(n):
+    """A map of a room, then a scan of n points 0.2 m above its floor, without IMU samples. A point finds a plane near it wherever the sensor is, so this
+    is no evidence. Known answer: state and covariance stay to the last bit, the scan is lost, and its points are not in the map."""
+    f, w, a = _filter([0, 0, 0]), np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1))
+    for i in range(3):
+        f.step(room(20000, i), w, a, 0.01)
+    f.P[5, 5] = 0.04                                     # the height is known to 0.2 m
+    x, P, m = f.x, f.P.copy(), f.lmap.P.copy()
+    f.step(np.c_[np.linspace(-3, 3, n), np.linspace(2, 4, n), np.full(n, -1.8)], np.zeros((0, 3)), np.zeros((0, 3)), 0.01)
+    assert f.share[-1] == 0 and f.lost[-1] and len(f.weak[-1]) == 6
+    assert all(np.array_equal(u, v) for u, v in zip(f.x, x)) and np.array_equal(f.P, P) and np.array_equal(f.lmap.P, m)
+
+
+def test_lio_keeps_its_doubt_along_what_the_scan_does_not_hold():
+    """Two walls y = -2 and 2, a floor and a ceiling, all without an end: nothing holds x. The noise of the points tilts the fitted planes, so the normal
+    equations hold x a little all the same. Known answer: x and its variance are those of the IMU alone, while y, z and the angles become better known."""
+    def tube(seed):
+        r = np.random.default_rng(seed)
+        P = r.uniform([-25, -2, -2], [25, 2, 2], (30000, 3))
+        k = np.arange(len(P)) % 4
+        P[k == 0, 1], P[k == 1, 1], P[k == 2, 2], P[k == 3, 2] = -2, 2, -2, 2
+        return P + r.normal(0, 0.02, P.shape)
+    f, w, a = _filter([0, 0, 0]), np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1))
+    f.step(tube(0))
+    f.P[:6, :6] = np.diag([1e-2] * 3 + [0.04] * 3)
+    x, P = f.x, f.P
+    for _ in range(10):
+        x, P = lio.imu_propagate(x, P, w[0], a[0], 0.01, f.Q, f.g)
+    f.step(tube(1), w, a, 0.01)
+    assert len(f.weak[1]) == 1 and abs(abs(f.weak[1][0, 0]) - 1) < 0.02 and f.lost[1] and f.share[1] > 0.7
+    assert abs(f.P[3, 3] / P[3, 3] - 1) < 0.01 and abs(f.x[1][0] - x[1][0]) < 0.005
+    assert (np.diag(f.P)[[0, 1, 2, 4, 5]] < 0.05 * np.diag(P)[[0, 1, 2, 4, 5]]).all()
+
+
+@pytest.mark.parametrize("scene, free", [("floor", [0, 1, 5]), ("tower", [5]), ("room", [])])
+def test_weak_directions_are_the_free_ones(scene, free):
+    """By hand: a floor leaves x, y and the turn about z free, the inside of a round tower the turn about its axis, a room nothing."""
+    def scan(seed):
+        r = np.random.default_rng(seed)
+        P = np.c_[r.uniform(-15, 15, (20000, 2)), np.full(20000, -1.7)]
+        if scene == "tower":
+            P, u = P[np.linalg.norm(P[:, :2], axis=1) < 8], r.uniform(0, 2 * np.pi, 15000)
+            P = np.concatenate([P, np.c_[8 * np.cos(u), 8 * np.sin(u), r.uniform(-1.7, 6, 15000)]])
+        return room(20000, seed) if scene == "room" else P + r.normal(0, 0.02, P.shape)
+    od = lio.Odometry()
+    od.step(scan(0))
+    od.step(scan(1))
+    W = od.weak[1]
+    assert od.weak[0].shape == (0, 6) and W.shape == (len(free), 6) and od.lost[1] == bool(free)
+    if free:
+        Q = np.linalg.qr(W.T)[0]
+        assert np.linalg.norm(Q[free], axis=0).min() > 0.95              # they span the free axes and nothing else
