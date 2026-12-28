@@ -57,17 +57,18 @@ loaded first, the cap needs the package threadpoolctl.
 - where the caller has set `OPENBLAS_NUM_THREADS` or `MKL_NUM_THREADS`, slamfoundry changes nothing either
 
 The cap stays the default because slamfoundry's matrices are small and the threads of OpenBLAS wait for each other when the cores are busy. Measured
-on 28 December 2026 with `tools/slamfoundry_pipelines.py camera window msckf`, on 4 cores of a machine with a load of 40 to 75 on 32 threads, one
-run each:
+on 28 December 2026 with `tools/slamfoundry_pipelines.py camera window msckf`, on 4 cores of a machine with 32 threads and other work on it, one run
+each, at a load of 12 to 15 with one thread and 18 to 38 with four:
 
 | Job | 1 thread | 4 threads |
 |---|---|---|
-| calibration of chapter 07, one call | 510 ms | 569 ms |
-| `vio.run_window`, per keyframe | 14.7 ms | 66.2 ms |
-| `vio.run_msckf`, per keyframe | 20.6 ms | 401 ms |
+| calibration of chapter 07, one call | 419 ms | 1912 ms |
+| `vio.run_window`, per keyframe | 9.1 ms | 20.8 ms |
+| `vio.run_msckf`, per keyframe | 12.0 ms | 131 ms |
 
-The known answers of the three jobs agreed to the printed digits; the last digits of a result change with the number of threads. A second measurement of the same day without the profiler gave for the whole MSCKF run 9.2 and
-62 s of wall time, and 9.2 and 231 s of processor time. An idle machine was not measured: there the threads may cost less.
+The known answers of the three jobs agreed to the printed digits; the last digits of a result change with the number of threads. Two other measurements
+of the same day, at loads up to 75, gave 4 threads 1.0 to 1.1 times the time of one for the calibration, 1.0 to 4.5 times for the window and 7 to 19
+times for the MSCKF. The spread is wide, and an idle machine was not measured: there the threads may cost less.
 
 ## Adding something
 
