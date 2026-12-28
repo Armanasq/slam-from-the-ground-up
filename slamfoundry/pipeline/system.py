@@ -357,7 +357,10 @@ class KeyframeSLAM:
         """Bag-of-words query of every active keyframe, the n_cand best verified by _verify."""
         if self.voc is None or len(self.kfT) == 0:
             return None
-        s = self._scores(self._bow(desc), len(self.kfT))
+        return self._find(self._bow(desc), pts, desc, oc)
+
+    def _find(self, v, pts, desc, oc):
+        s = self._scores(v, len(self.kfT))
         s[~self.active()] = -1
         return self._verify(np.argsort(-s)[:self.cfg.n_cand], pts, desc, oc)
 
@@ -587,14 +590,19 @@ class KeyframeSLAM:
                 self.parent[j] = p
 
     # -------------------------------------------- loop closing
+    @staticmethod
+    def _apart(before, fix, T_wc, depth):
+        """How far two corrections of the map, applied to a camera at T_wc, move the scene at that depth apart (m)."""
+        d = lie.SE3.log(inv_T(before @ T_wc) @ fix @ T_wc)
+        return np.linalg.norm(d[:3]) + depth * np.linalg.norm(d[3:])
+
     def _agrees(self, before, fix, k):
         """Do two verifications of a loop put keyframe k in the same place? before and fix are their corrections of the map.
         Repeated structure gives enough inliers to a wrong pose, but seldom to the same wrong pose twice. The scene, at its
         median depth, may move by loop_agree of that depth. ORB-SLAM3 also carries the last pose over to the next keyframe
         (LoopClosing::DetectAndReffineSim3FromLastKF)."""
-        depth, T_wc = self._scene_depth(), inv_T(self.kfT[k])
-        d = lie.SE3.log(inv_T(before @ T_wc) @ fix @ T_wc)
-        return np.linalg.norm(d[:3]) + depth * np.linalg.norm(d[3:]) <= self.cfg.loop_agree * depth
+        depth = self._scene_depth()
+        return self._apart(before, fix, inv_T(self.kfT[k]), depth) <= self.cfg.loop_agree * depth
 
     def _loop(self, k, w, pts, desc, oc):
         cfg = self.cfg
@@ -667,6 +675,61 @@ class KeyframeSLAM:
             self.log(f"loop closed: keyframe {k} (frame {self.kf_frame[k]}) to {l} (frame {self.kf_frame[l]}), "
                      f"{n_inl} inliers, jump {ev['jump']:.2f} m, {len(edges)} edges, {ev['sec']:.1f} s"
                      + ("" if ev["converged"] else f", NOT CONVERGED after {ev['iters']} iterations"))
+
+    # -------------------------------------------- two maps
+    def join(self, other):
+        """Put another map, of the same camera and vocabulary, into this one. Every keyframe of `other` is looked up in this map as
+        relocalise() looks up a lost frame. Where n_consistent of them agree on where the other map lies (loop_agree), it is moved there
+        and each of them becomes a loop edge. Returns how many agree. 0: they were not made in the same place, or it was not recognised,
+        and nothing has changed.
+        The frames and keyframes of `other` are appended, as if its run had followed this one, and the next step() goes on from its last
+        frame. The world is this map's. Points that both maps have are not merged. A piece of `other` that is not found stays a piece of
+        its own. `other` is not changed."""
+        mine, its = self.voc, other.voc
+        if mine is None or its is None or not (mine is its or all(np.array_equal(getattr(mine, s), getattr(its, s)) for s in ("centres", "word", "idf"))):
+            raise ValueError("two maps can be joined only when both were made with the same vocabulary")
+        if other is self or other.shape != self.shape or not np.allclose(other.K, self.K) or not np.isclose(other.b, self.b):
+            raise ValueError("two maps can be joined only when they are different maps of one camera: the same K, baseline and image size")
+        found, ob, oth = {}, self.ob, other.ob
+        piece, its_piece, end = self.kf_pieces(), other.kf_pieces(), [*oth.start, oth.n]
+        for j in np.flatnonzero(other.active()):
+            o = slice(end[j], end[j + 1])
+            r = self._find(other.bow[j], oth.z[o, :2], other.obD[o], np.rint(np.log(oth.s[o]) / np.log(1.2)).astype(int))
+            if r is not None:
+                found.setdefault((its_piece[j], piece[r[2]]), []).append((r[1], j, r[2], inv_T(r[0])))
+        depth, groups = other._scene_depth() if found else 0, []
+        for hits in found.values():
+            # ponytail: one place for the whole piece, so of long maps that drift by more than loop_agree only the hits near the best one count
+            near = [[g for g in hits if self._apart(h[3] @ other.kfT[h[1]], g[3] @ other.kfT[g[1]], inv_T(other.kfT[h[1]]), depth)
+                     <= self.cfg.loop_agree * depth] for h in hits]
+            groups.append(max(near, key=len))
+        groups = sorted((g for g in groups if len(g) >= self.cfg.n_consistent), key=len, reverse=True)
+        if not groups:
+            return 0
+        nk, n = len(self.kfT), ob.n
+        loops = [[(c, nk + j, self.kfT[c] @ T, m) for m, j, c, T in sorted(g, key=lambda h: -h[0])] for g in groups]
+        start, good = ob.start + [n + s for s in oth.start], np.r_[ob.good[:n], oth.good[:oth.n]]
+        ob.add(oth.kf[:oth.n] + nk, oth.pt[:oth.n] + len(self.M.X), oth.z[:oth.n], oth.s[:oth.n])
+        ob.good[:ob.n], ob.start = good, start
+        self.obD, self.bow = np.r_[self.obD[:n], other.obD[:oth.n]], np.r_[self.bow[:nk], other.bow[:len(other.kfT)]]
+        self.M.X, self.M.D, self.M.kf = np.r_[self.M.X, other.M.X], np.r_[self.M.D, other.M.D], np.r_[self.M.kf, other.M.kf + nk]
+        self.alive, self.vis, self.found = (np.r_[getattr(self, s), getattr(other, s)] for s in ("alive", "vis", "found"))
+        self.kfT, self.kf_frame = self.kfT + other.kfT, self.kf_frame + [f + self.i for f in other.kf_frame]
+        self.parent, self.culled = self.parent + [q if q < 0 else q + nk for q in other.parent], self.culled + other.culled
+        self.T_pc |= {c + nk: (q + nk, T) for c, (q, T) in other.T_pc.items()}
+        self.loops = self.loops + [(i + nk, j + nk, Z) for i, j, Z in other.loops]
+        self.ref, self.rel, self.ba_stats = self.ref + [k + nk for k in other.ref], self.rel + other.rel, self.ba_stats + other.ba_stats
+        self.st = {s: x + other.st[s] for s, x in self.st.items()}
+        self.v, self.v_gap, self.k_last, self.n_ref, self.since = other.v, other.v_gap, other.k_last, other.n_ref, other.since
+        self.n_kf, self.i, self.pending, self.last_loop = self.n_kf + other.n_kf, self.i + other.i, None, len(self.kfT) - 1
+        for (c, k, Z, m), *more in loops:                                 # the best moves the piece, then all are solved together
+            self.close(k, c, inv_T(self.kf_pose_wc(c) @ Z), m)
+            if more:
+                *rest, (c, k, Z, m) = more
+                self.loops += [(i, j, Z_) for i, j, Z_, _ in rest]
+                self.close(k, c, inv_T(self.kf_pose_wc(c) @ Z), m)
+        self.T_cw = self.rel[-1] @ self.kfT[-1]
+        return sum(map(len, loops))
 
     # -------------------------------------------- the file
     def save(self, path):

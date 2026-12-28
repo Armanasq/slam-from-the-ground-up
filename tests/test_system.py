@@ -681,3 +681,103 @@ def test_a_dark_first_image_does_not_spoil_the_row_offset(drive, monkeypatch):
     for T in [DARK] * 7 + path[:3]:
         s.step(see(T), None)
     assert s.row_offset == 0.25 and len(s.M.X) and s.st["lost"][-2:] == [False, False]
+
+
+def _second_map(s, see, look, start, path):
+    """Another run of the same camera, which begins at `start` in the room."""
+    o = system.KeyframeSLAM(s.K, s.b, s.voc, s.cfg, row_offset=0.0)
+    for T in path:
+        o.step(see(start @ T, look), None)
+    return o
+
+
+def test_two_maps_of_one_room_become_one(drive, tmp_path):
+    """The camera is exact, so the second map lies where its run began. Both go through their files, as two sessions would."""
+    s, see, path = drive
+    start = make_T(lie.exp_so3(np.r_[0.02, 0.05, -0.03]), [0.4, -0.2, 0.3])
+    o = _second_map(s, see, _room()[0], start, path[:8])
+    s.save(tmp_path / "a.npz"), o.save(tmp_path / "b.npz")
+    s, o = (system.KeyframeSLAM.load(tmp_path / f) for f in ("a.npz", "b.npz"))
+    before = pickle.dumps(_state(o))
+    assert s.join(o) == 8
+    assert pickle.dumps(_state(o)) == before
+    T, want = s.trajectory(), [*path[:12], *(start @ q for q in path[:8])]
+    assert not s.kf_pieces().any() and np.abs(T - want).max() < 1e-6
+    s.save(tmp_path / "ab.npz")                                                  # the file checks that all arrays fit together
+    for m in (s, system.KeyframeSLAM.load(tmp_path / "ab.npz")):
+        X, n, piece = m.localise(see(start @ path[4]))
+        assert np.abs(X - start @ path[4]).max() < 1e-6 and piece == 0
+        m.step(see(start @ path[8]), None)                                       # the run goes on where the second one ended
+        assert not m.st["lost"][-1] and np.abs(m.trajectory()[-1] - start @ path[8]).max() < 1e-6
+
+
+def test_join_keeps_a_piece_that_it_does_not_find(two_rooms):
+    # the second map has two pieces, the first room and a third one: only the first room is known here
+    s, see, path, other, _ = two_rooms
+    o = _second_map(s, see, _room()[0], path[2], path[:6])
+    for T in path[:6]:
+        o.step(see(T, _room(seed=2)[0]), None)
+    assert np.unique(o.kf_pieces()).tolist() == [0, 6] and s.join(o) >= 3
+    assert np.unique(s.kf_pieces()).tolist() == [0, 12, 28]                      # 22 keyframes were here, and 6 are in the first piece of o
+    assert np.abs(s.trajectory(0)[24:30] - path[2] @ np.array(path[:6])).max() < 1e-6
+
+
+def test_maps_that_do_not_belong_together_are_not_joined(drive):
+    s, see, path = drive
+    before = pickle.dumps(_state(s))
+    assert s.join(_second_map(s, see, _room(seed=1)[0], np.eye(4), path[:8])) == 0
+    assert s.join(_second_map(s, see, _room()[0], np.eye(4), path[:2])) == 0     # two keyframes are fewer than n_consistent
+    o = _second_map(s, see, _room()[0], np.eye(4), path[:8])
+    for name, x in (("K", s.K * 1.01), ("b", 0.4), ("shape", (376, 1241))):
+        keep = getattr(o, name)
+        setattr(o, name, x)
+        with pytest.raises(ValueError, match="one camera"):
+            s.join(o)
+        setattr(o, name, keep)
+    with pytest.raises(ValueError, match="one camera"):
+        s.join(s)
+    o.voc = place.Vocabulary(_room(seed=3)[1], 5, 3)
+    with pytest.raises(ValueError, match="same vocabulary"):
+        s.join(o)
+    assert pickle.dumps(_state(s)) == before
+
+
+def test_hits_that_disagree_do_not_join(drive, monkeypatch):
+    # every keyframe is found, but no two put the other map in the same place, as wrong matches in repeated structure would
+    s, see, path = drive
+    s.cfg = s.cfg._replace(loop_agree=0.1)
+    o, found = _second_map(s, see, _room()[0], np.eye(4), path[:8]), []
+    find = s._find
+    def wrong(*a):
+        r = find(*a)
+        found.append(r)
+        return (make_T(np.eye(3), [5.0 * len(found), 0, 0]) @ r[0], *r[1:])
+    monkeypatch.setattr(s, "_find", wrong)
+    assert s.join(o) == 0 and len(found) == 8 and all(r is not None for r in found)
+
+
+@pytest.mark.skipif(not (Path(os.environ.get("SLAM_KITTI", "/nonexistent")) / "00/image_1/001640.png").exists() or
+                    not (_EXTRA / "ch16_cache/voc_euroc.npz").exists(), reason="KITTI 00 or chapter 16's cache missing")
+def test_two_drives_down_one_street_are_joined(tmp_path, monkeypatch):
+    """KITTI 00 comes back to frames 116 to 204 at 1564 to 1639. Three maps built apart: the street, its second visit and another street.
+    Every loop edge that join makes is held against the poses, within chapter 16's bound for a relocalisation there (F1r3: 2.50 m, 2.28 deg,
+    2.25 m of it the poses' own error); they were 0.85 to 1.15 m off. Where the second map begins, seen from the first frame of
+    the drive, tests less: poses 0 to 13 are an interpolation, with steps of 0.86 m and a heading that turns evenly."""
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "chapters" / "16-keyframe-slam"))
+    rv = pytest.importorskip("revisits", reason="the course is not here")
+    (K, b), voc, G, maps = rv.calib("00"), rv.vocabulary(), rv.poses("00"), {}
+    for name, frames in dict(street=range(110, 211), again=range(1560, 1641), elsewhere=range(800, 861)).items():
+        s = system.KeyframeSLAM(K, b, voc)
+        for i in frames:
+            s.step(*rv.image("00", i))
+        s.save(tmp_path / name)
+        maps[name] = system.KeyframeSLAM.load(tmp_path / name)
+    A, B, kf = maps["street"], maps["again"], len(maps["street"].kfT)
+    T = A.trajectory()
+    assert A.join(maps["elsewhere"]) == 0 and np.array_equal(A.trajectory(), T)
+    n = A.join(B)
+    assert n >= 3 and len(A.loops) == n and not A.kf_pieces().any() and len(A.trajectory()) == 101 + 81
+    frame = np.r_[110 + np.array(A.kf_frame[:kf]), 1560 + np.array(B.kf_frame)]
+    for i, j, Z in A.loops:
+        E = system.inv_T(system.inv_T(G[frame[i]]) @ G[frame[j]]) @ Z
+        assert np.linalg.norm(E[:3, 3]) <= 2.50 and np.degrees(np.linalg.norm(lie.log_so3(E[:3, :3]))) <= 2.28
