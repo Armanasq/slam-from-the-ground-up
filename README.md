@@ -227,8 +227,8 @@ A ROS bag becomes a trajectory without writing code, from a LiDAR, or from two c
 $ slamfoundry odometry run1.mcap -o run1.txt
 ```
 
-For one estimate, `slamfoundry score ref.csv est.txt` gives ATE and RPE as evo does, the KITTI score, how much of the reference the estimate covers
-and what the reference check finds. It reads TUM, EuRoC and KITTI files, draws a figure with `--plot` and writes a table with `--table`.
+For one estimate, `slamfoundry score ref.csv est.txt` gives the ATE and RPE of evo's `-a --all_pairs --pairs_from_reference`, the KITTI score, how much
+of the reference the estimate covers and what the reference check finds. It reads TUM, EuRoC and KITTI files, draws a figure with `--plot` and writes a table with `--table`.
 
 A table of medians always names a winner. `slamfoundry compare` also says when the runs do not. It reads trajectory files laid out as `runs/<system>/<sequence>/<run>`, and here it compares ORB-SLAM3 with one camera and an IMU (`mi`) and with two cameras and an IMU (`si`), on the runs of chapter 35:
 

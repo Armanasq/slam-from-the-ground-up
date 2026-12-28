@@ -9,7 +9,9 @@ over time. A comparison of two systems over repeated runs is slamfoundry.compare
 The numbers are those of eval.py. Errors are in metres and degrees, std is that of the population. The relative error over d
 frames is taken from every pose i to pose i + d of the matched ones. Over L metres, the partner of i is the pose whose distance
 along the reference's path is nearest to L further, and pairs more than a tenth of L off are left out. Both are what evo does
-with --all_pairs --pairs_from_reference [@grupp2017evo], so the two can be checked against each other.
+with --all_pairs --pairs_from_reference [@grupp2017evo], so the two can be checked against each other. On KITTI's files the
+two differ by up to 5e-6 m in the relative error: the rotations there have 7 digits, evo uses them as they are and the nearest
+rotation is used here. With the same rotations they agree to 1e-12.
 """
 import csv
 from dataclasses import dataclass, field
