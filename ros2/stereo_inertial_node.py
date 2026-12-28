@@ -10,9 +10,11 @@ equal stamps (1 ms) are a pair, a pair waits for the IMU to reach it, and the es
 
 Published:
     odometry       nav_msgs/Odometry, one per image pair from the start on: the newest state, T_odom_imu with z up, at the time of the image on
-                   the IMU's clock. It is the IMU's motion on top of the last keyframe, and is not corrected later. No twist; a covariance of zeros
-                   that means "not estimated"
-    keyframes      nav_msgs/Odometry, a keyframe when it leaves the window, about 2 s late: its pose does not change any more
+                   the IMU's clock. It is the IMU's motion on top of the last keyframe, and is not corrected later. With the twist in the IMU's frame.
+                   The pose's covariance has gathered since the start of the piece; it is the window's, inflated by vio.StereoInertial.COV_SCALE, which
+                   is large and comes from three flights of one drone. The twist's is inflated by the same and nothing has judged it
+    keyframes      nav_msgs/Odometry, a keyframe when it leaves the window, about 2 s late: its pose does not change any more. No
+                   twist and no covariance (1e6)
     /tf            odom_frame -> the frame of the IMU, with each odometry. tf:=false if something else gives that frame a parent
     /diagnostics   state (ok, weak, lost), piece and why of types.Health, and the counts that live_node.py explains. Here also: pairs, given to the
                    estimator; lonely, images without a partner; dropped_pairs, pairs left out because `keep` of them were waiting; imu_gaps, pairs left
@@ -27,8 +29,10 @@ Parameters: cameras, imu_noise (files); keep (pairs that may wait, 40: 2 s at 20
 on one machine); imu_range ([gyro rad/s, acc m/s^2], the full scale of the sensor; [0.0, 0.0] to check
 nothing); odom_frame (odom); tf (true); reliable (true: a driver that publishes best effort needs false); trajectory (no file).
 
-Limits: on a busy machine the estimator falls behind the images and pairs are left out: see /diagnostics. Nothing restarts it: after the clock jumps
-back every message is refused. Those of vio.StereoInertial (docs/known-issues.md)."""
+After the clock jumps back (a bag played again) the estimator starts anew, in a new world, and has to find a start again: see live_node.py.
+
+Limits: on a busy machine the estimator falls behind the images and pairs are left out: see /diagnostics. A jump of the clock is the only thing that
+restarts it. Those of vio.StereoInertial (docs/known-issues.md)."""
 from collections import deque
 
 import numpy as np
@@ -49,7 +53,7 @@ class Stereo(live_node.Core):
 
     def __init__(self, calibration, noise=vio.Noise(), keep=40, imu_range=None):
         super().__init__(("imu", "left", "right"), keep, "pairs", "lonely", "dropped_pairs", "dropped_imu", "imu_gaps", "before_imu")
-        self.est = vio.StereoInertial(calibration, noise, imu_range=imu_range)
+        self.est = vio.StereoInertial(calibration, noise, imu_range=imu_range, covariance=True)
         self.offset = calibration["cam0"].t_d or 0.0
         self.imu, self.sides, self.pairs = deque(), {"left": deque(), "right": deque()}, deque()
         self.first, self.begin, self.fed = None, None, -np.inf         # stamp of time zero; times of the first and the last sample given to est
@@ -129,8 +133,9 @@ class Stereo(live_node.Core):
         self.seen += x is not None
         new, self.done = self.est.window.out[self.done:], len(self.est.window.out)
         keyframes = tuple((self.first + int(np.rint(k * NS)), _T(state)) for k, state in new)
+        cov, twist, twist_cov = (None, None, None) if x is None else self.est.odometry()
         return live_node.Result(stamp, None if x is None else _T(x), self.frames["imu"], self.est.health(), {"with_state": self.seen},
-                                keyframes, (*said, *more))
+                                keyframes, (*said, *more), cov, twist, twist_cov)
 
     def trajectory(self):
         """As odometry.stereo_inertial ends: the keyframes left in the window, and of all pieces the one with the most."""

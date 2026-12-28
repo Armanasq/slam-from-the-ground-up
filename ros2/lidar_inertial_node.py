@@ -18,8 +18,9 @@ middle of the sweep and corrected for the motion with that of the step before, a
 sweep. A scan waits for the IMU to reach its stamp; every sample is held until the next.
 
 Published, one of each per scan:
-    odometry       nav_msgs/Odometry: T_odom_imu, the pose of the IMU (not of the LiDAR), with z up and the origin at the start. No twist; a
-                   covariance of zeros that means "not estimated"
+    odometry       nav_msgs/Odometry: T_odom_imu, the pose of the IMU (not of the LiDAR), with z up and the origin at the start; the twist in the
+                   IMU's frame. The covariances are the filter's own (lio.LIO.odometry). No real recording has judged them, and those of the two other
+                   nodes' estimators were many times too small before they were inflated: take them for too small too. No twist before the second scan
     /tf            odom_frame -> the frame of the IMU. tf:=false if something else gives that frame a parent
     /diagnostics   share, weak, lost, piece and why, as of lidar_odometry_node.py, state, and the counts that live_node.py explains. Here also: poses, the scans that have one;
                    dropped_scans, left out because `keep` of them were waiting; imu_gaps, scans with a gap of the IMU before them (more than 2.5
@@ -31,8 +32,10 @@ Parameters: imu_noise, T_imu_lidar; keep (scans that may wait, 20: 2 s at 10 Hz)
 from the first scan), nearest and farthest (m, 0.5 and 100); imu_range ([gyro rad/s, acc m/s^2], [0.0, 0.0] to check nothing); odom_frame (odom);
 tf (true); deskew (true; false if the driver corrects the scans but leaves their times in); reliable (true); trajectory (no file).
 
-Limits: nothing restarts it, and after the clock jumps back every message is refused; no loop closure; the map grows with the drive. Those of
-lio.LIO (docs/known-issues.md)."""
+After the clock jumps back (a bag played again) the filter starts anew and again asks for a second of rest: see live_node.py.
+
+Limits: a jump of the clock is the only thing that restarts it; no loop closure; the map grows with the drive. Those of lio.LIO
+(docs/known-issues.md)."""
 from collections import deque
 
 import numpy as np
@@ -173,7 +176,8 @@ class Inertial(live_node.Core):
         self.count["poses"] += 1
         share, weak, health = self.est.share[-1], self.est.weak[-1], self.est.health()
         values = {"share": f"{share:.3f}", "weak": len(weak)} | {f"weak_{i}": " ".join(f"{v:.3f}" for v in w) for i, w in enumerate(weak)}
-        return live_node.Result(stamp, T, self.frames["imu"], health, values, said=(*said, *more))
+        cov, twist, twist_cov = self.est.odometry()
+        return live_node.Result(stamp, T, self.frames["imu"], health, values, said=(*said, *more), cov=cov, twist=twist, twist_cov=twist_cov)
 
     def trajectory(self):
         if not self.stamps:

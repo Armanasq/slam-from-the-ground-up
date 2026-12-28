@@ -27,7 +27,7 @@ T0 = 10**18                                                             # ns
 
 
 def load(monkeypatch, name, base=object):
-    for part in ("rclpy", "rclpy.executors", "rclpy.node", "rclpy.qos", "diagnostic_msgs", "diagnostic_msgs.msg", "geometry_msgs", "geometry_msgs.msg",
+    for part in ("rclpy", "rclpy.executors", "rclpy.node", "rclpy.qos", "rclpy.qos_event", "diagnostic_msgs", "diagnostic_msgs.msg", "geometry_msgs", "geometry_msgs.msg",
                  "nav_msgs", "nav_msgs.msg", "sensor_msgs", "sensor_msgs.msg", "tf2_ros"):
         monkeypatch.setitem(sys.modules, part, MagicMock(Node=base))
     monkeypatch.syspath_prepend(str(ROS2))
@@ -188,6 +188,17 @@ def test_stamps_that_step_over_messages_are_counted(monkeypatch):
     for t in (100, 110, 140, 150, 160, 170, 180, 230, 240):
         core.add("imu", imu_msg(t, [0, 0, 0], [0, 0, 9.81]))
     assert core.count["missing_imu"] == 6 and core.count["received_imu"] == 9
+    # more than half of the first steps have lost a message: the short steps still say how long one is
+    core = node.Stereo(CAMS)
+    for t in (100, 120, 140, 160, 170, 180):
+        core.add("imu", imu_msg(t, [0, 0, 0], [0, 0, 9.81]))
+    assert core.count["missing_imu"] == 3
+    # four of the first five have lost two messages each: counted when the short steps that follow show how long one is
+    core, said = node.Stereo(CAMS), []
+    for t in (100, 130, 160, 190, 220, 230, 240, 250, 260):
+        core.add("imu", imu_msg(t, [0, 0, 0], [0, 0, 9.81]))
+        said.append(core.count["missing_imu"])
+    assert said[5] == 0 and said[-1] == 8
 
 
 # ---------------------------------------------------------------- LiDAR and IMU
@@ -390,6 +401,34 @@ def test_a_mount_that_is_no_rigid_transform_is_refused_at_the_start(monkeypatch)
             node.Inertial(vio.Noise(), wrong)
 
 
+# ---------------------------------------------------------------- how sure, and how fast
+
+def motion_of(stamp, mount=np.eye(4), back=0.1):
+    """(velocity, rate) of a sensor at `mount` on the path's body, in its own frame, over the `back` s up to stamp (ns)."""
+    t = (stamp - T0) / 1e9
+    (Ra, pa), (Rb, pb) = path(t - back), path(t)
+    Sa, Sb = Ra @ mount[:3, :3], Rb @ mount[:3, :3]
+    d = (pb + Rb @ mount[:3, 3]) - (pa + Ra @ mount[:3, 3])
+    return Sb.T @ d / back, Rot.from_matrix(Sa.T @ Sb).as_rotvec() / back
+
+
+@pytest.mark.parametrize("name, mount, back", [("lidar_inertial_node", np.eye(4), 0.002), ("lidar_odometry_node", T_IL, 0.1)])
+def test_the_twist_is_the_motion_and_no_covariance_is_zero(monkeypatch, still_scans, name, mount, back):
+    """The twist against the derivative of the path, in the frame of the sensor that the pose is of (the IMU's, or the LiDAR's on it); the LiDAR alone
+    gives the mean over the step, the filter the value at the scan. The largest errors allowed are a third of the motion there is."""
+    node = load(monkeypatch, name)
+    core = inertial(node) if name == "lidar_inertial_node" else node.Scans()
+    out = [r for r in feed(core, merged(*still_scans) if name == "lidar_inertial_node" else [("points", m) for _, m in still_scans[1]]) if r]
+    moving = [r for r in out if r.stamp > T0 + 3 * 10**9]
+    want = np.array([np.r_[motion_of(r.stamp, mount, back)] for r in moving])
+    error = np.abs(np.array([r.twist for r in moving]) - want)
+    print(f"{name}: motion up to {np.abs(want).max(0).round(2)}, twist off by {error.mean(0).round(3)} on average, {error.max(0).round(3)} at most")
+    assert error.mean(0)[:3].max() < np.abs(want[:, :3]).max() / 10 and error.mean(0)[3:].max() < np.abs(want[:, 3:]).max() / 10
+    assert error.max(0)[:3].max() < np.abs(want[:, :3]).max() / 3 and error.max(0)[3:].max() < np.abs(want[:, 3:]).max() / 3
+    for r in out[1:]:
+        assert np.all(np.diag(r.cov) > 0) and np.all(np.diag(r.twist_cov) > 0) and np.allclose(r.cov, r.cov.T) and np.all(np.linalg.eigvalsh(r.cov) > 0)
+
+
 # ---------------------------------------------------------------- what goes out
 
 class Publisher:
@@ -435,7 +474,8 @@ class Level:
 def nodes_of_ros(monkeypatch, live):
     """Give live_node stand-ins that keep what they are given."""
     def odometry_msg(child_frame_id=""):
-        return Msg(child_frame_id=child_frame_id, header=Msg(stamp=Msg(sec=0, nanosec=0), frame_id=""), pose=Msg(pose=Msg(position=Msg(), orientation=Msg())))
+        return Msg(child_frame_id=child_frame_id, header=Msg(stamp=Msg(sec=0, nanosec=0), frame_id=""), pose=Msg(pose=Msg(position=Msg(), orientation=Msg())),
+                   twist=Msg(twist=Msg(linear=Msg(x=0.0, y=0.0, z=0.0), angular=Msg(x=0.0, y=0.0, z=0.0))))
     monkeypatch.setattr(live, "Odometry", odometry_msg)
     monkeypatch.setattr(live, "DiagnosticStatus", Level)
     monkeypatch.setattr(live, "KeyValue", Msg)
@@ -463,6 +503,10 @@ def test_health_goes_out_and_the_node_outlives_what_is_wrong(monkeypatch, still_
     node.close()
     odometry_out, reports = node.out["odometry"].sent, [m.status[0] for m in node.out["/diagnostics"].sent]
     assert len(odometry_out) == 83 and odometry_out[0].child_frame_id == "imu" and odometry_out[0].header.frame_id == "odom"
+    first, last = odometry_out[0], odometry_out[-1]
+    assert all(m.pose.covariance.shape == m.twist.covariance.shape == (36,) and m.pose.covariance[::7].min() > 0 for m in odometry_out)
+    assert np.array_equal(first.twist.covariance, sys.modules["live_node"].UNKNOWN.ravel())             # no twist before the second scan
+    assert last.twist.covariance[0] < 1 and abs(last.twist.twist.linear.x) + abs(last.twist.twist.linear.y) > 0
     assert len(tum.read_trajectory(tmp_path / "t.txt").T) == 83 and work_of_core
     assert [r.level for r in reports].count(Level.ERROR) == 1 and "left out" in next(r for r in reports if r.level == Level.ERROR).message
     of_scans = [r for r in reports if r.level != Level.ERROR]            # from the thread that works; the ERROR may come before or after any of them
@@ -487,25 +531,135 @@ def test_a_camera_that_stops_is_reported_within_a_second(monkeypatch):
     assert [r.level for r in reports] == [Level.WARN] and "no partner" in reports[0].message and reports[0].message.startswith("1 frames wait")
 
 
+# ---------------------------------------------------------------- the clock jumps back
+
+def test_a_clock_that_jumps_back_starts_anew(monkeypatch, still_scans):
+    """The same 9 s twice. The first message of the second run is held, the second shows that the clock has jumped, and a new Core that takes both over
+    gives the poses of a fresh one, bit for bit. A single message 2 s late is refused and changes nothing."""
+    node = load(monkeypatch, "lidar_odometry_node")
+    scans = still_scans[1][:30]
+    fresh = node.Scans()
+    feed(fresh, [("points", m) for _, m in scans])
+    core = node.Scans()
+    for k, (_, m) in enumerate(scans):
+        assert core.add("points", m) == []
+        if k == 25:
+            assert core.add("points", scans[2][1]) == []                 # 2.3 s late: held
+        work(core)
+    assert core.count["refused_points"] == 1 and core.count["received_points"] == 30 and core.count["clock_jumps"] == 0
+    assert np.array_equal(core.trajectory()[0].T, fresh.trajectory()[0].T)
+    assert core.add("points", scans[0][1]) == []
+    again = core.add("points", scans[1][1])
+    assert again == [("points", scans[0][1]), ("points", scans[1][1])]
+    second = node.Scans()
+    second.follow(core, again)
+    feed(second, again + [("points", m) for _, m in scans[2:]])
+    assert np.array_equal(second.trajectory()[0].T, fresh.trajectory()[0].T) and np.array_equal(second.trajectory()[0].stamps, fresh.trajectory()[0].stamps)
+    assert second.count is core.count and core.count["clock_jumps"] == 1 and core.count["refused_points"] == 1 and second.run_number == 2
+
+
+def test_the_jump_of_one_topic_takes_the_others_along(monkeypatch, still_scans):
+    """The IMU shows the jump. A scan of the new run that came before it goes to the new Core with it; a scan of the old run that comes after is refused."""
+    node = load(monkeypatch, "lidar_inertial_node")
+    imu, scans = still_scans
+    core = inertial(node)
+    feed(core, merged(imu[:600], scans[:30]))                            # 3 s
+    assert core.add("points", scans[0][1]) == []
+    assert core.add("imu", imu_msg(*imu[0])) == []
+    again = core.add("imu", imu_msg(*imu[1]))
+    assert [k for k, _ in again] == ["points", "imu", "imu"] or [k for k, _ in again] == ["imu", "points", "imu"]
+    second = inertial(node)
+    second.follow(core, again)
+    for kind, msg in again:
+        second.add(kind, msg)
+    assert second.waiting() == 1 and second.count["refused_points"] == 0 and second.count["refused_imu"] == 0
+    third = inertial(node)                                               # as if the new run's scan had not arrived yet
+    third.follow(core, again[-1:])
+    with pytest.raises(ValueError, match="before the clock jumped"):
+        third.add("points", scans[30][1])
+    assert third.add("points", scans[0][1]) == [] and third.waiting() == 1
+
+
+def test_a_node_writes_each_run_into_its_own_file(monkeypatch, still_scans, tmp_path):
+    """The node with its thread: two runs of the same scans give two files with the same bytes; a file that is there is not written over."""
+    module = load(monkeypatch, "lidar_odometry_node", Node)
+    nodes_of_ros(monkeypatch, sys.modules["live_node"])
+    monkeypatch.setattr(Node, "params", {"trajectory": str(tmp_path / "t.txt"), "keep": 200})
+    (tmp_path / "t.2.txt").write_text("from an earlier day")
+    node = module.LidarOdometry()
+    for _ in range(2):
+        for _, msg in still_scans[1][:30]:
+            node.got("points", msg)
+    node.close()
+    assert (tmp_path / "t.txt").read_bytes() == (tmp_path / "t.3.txt").read_bytes() and len(tum.read_trajectory(tmp_path / "t.txt").T) == 30
+    assert (tmp_path / "t.2.txt").read_text() == "from an earlier day" and not list(tmp_path.glob("*.part"))
+    reports = [m.status[0] for m in node.out["/diagnostics"].sent]
+    jumped = [r for r in reports if "jumped back" in r.message]
+    assert len(jumped) == 1 and jumped[0].level == Level.WARN and "30 poses written" in jumped[0].message
+    assert {v.key: v.value for v in reports[-1].values}["piece"] == "1" and node.core.count["clock_jumps"] == 1
+
+
+def test_what_still_waits_when_time_is_up_is_said(monkeypatch, still_scans, tmp_path, capsys):
+    """After hurry, ros2 launch's SIGTERM, close has HURRY seconds. With none, nothing more is worked on, what waits is counted in the last line, and
+    nothing hangs."""
+    module = load(monkeypatch, "lidar_odometry_node", Node)
+    live = sys.modules["live_node"]
+    nodes_of_ros(monkeypatch, live)
+    monkeypatch.setattr(live, "HURRY", -1.0)
+    node = module.LidarOdometry()
+    node.hurry()
+    for _, msg in still_scans[1][:30]:
+        node.got("points", msg)
+    node.close()
+    line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("counts: "))
+    assert not node.thread.is_alive() and f"waiting {node.core.waiting()}" in line
+
+
+def test_the_subscriptions_are_bounded_and_losses_are_counted(monkeypatch):
+    """With keep 40: 40 images of a side and 4000 IMU samples may wait in ROS, not everything. What the middleware says it lost is counted and warned."""
+    module = load(monkeypatch, "stereo_inertial_node", Node)
+    live = sys.modules["live_node"]
+    nodes_of_ros(monkeypatch, live)
+    monkeypatch.setattr(module, "kalibr", Msg(cameras=lambda path: CAMS, imu=lambda path: Msg(noise={})))
+    monkeypatch.setattr(Node, "params", {"cameras": "chain.yaml", "imu_noise": "imu.yaml"})
+    monkeypatch.setattr(live, "QoSProfile", Msg)
+    monkeypatch.setattr(live, "SubscriptionEventCallbacks", Msg)
+    subs = {}
+    monkeypatch.setattr(Node, "create_subscription", lambda self, kind, topic, callback, qos, event_callbacks: subs.update({topic: (qos, event_callbacks)}))
+    node = module.StereoInertialNode()
+    assert {k: q.depth for k, (q, _) in subs.items()} == {"imu": 4000, "left": 40, "right": 40}
+    assert all(q.history == live.HistoryPolicy.KEEP_LAST for q, _ in subs.values())
+    node.got("imu", imu_msg(T0, [0, 0, 0], [0, 0, 9.81]))
+    subs["left"][1].message_lost(Msg(total_count_change=3, total_count=3))
+    node.tick()
+    assert node.core.count["lost_left"] == 3 and "lost_left 3" in node.out["/diagnostics"].sent[-1].status[0].message
+    node.close()
+
+
 def test_help_starts_nothing_and_a_second_interrupt_does_not_cut_the_end_off(monkeypatch, capsys):
     """--help prints what stands at the head of the node and starts nothing. ros2 launch and Ctrl-C both send SIGINT: the one that comes while the
-    trajectory is written is ignored."""
+    trajectory is written is ignored. A SIGTERM, as ros2 launch sends to a node that takes long, says to hurry and does not end the process."""
     module = load(monkeypatch, "lidar_odometry_node")
     live = sys.modules["live_node"]
     monkeypatch.setitem(sys.modules, "lidar_odometry_node", module)
     monkeypatch.setattr(sys, "argv", ["node", "--help"])
     live.main(module.LidarOdometry)
     assert "Parameters:" in capsys.readouterr().out and not live.rclpy.init.called
-    done, before = [], signal.getsignal(signal.SIGINT)
+    done, before = [], {n: signal.getsignal(n) for n in (signal.SIGINT, signal.SIGTERM)}
 
     class Stub:
+        def hurry(self, *args):
+            done.append("hurry")
+
         def close(self):
             signal.raise_signal(signal.SIGINT)
-            done.append(True)
+            signal.raise_signal(signal.SIGTERM)
+            done.append("closed")
     monkeypatch.setattr(sys, "argv", ["node"])
     monkeypatch.setattr(live, "ExternalShutdownException", RuntimeError)
     try:
         live.main(Stub)
     finally:
-        signal.signal(signal.SIGINT, before)
-    assert done == [True]
+        for n, handler in before.items():
+            signal.signal(n, handler)
+    assert done == ["hurry", "closed"]

@@ -10,7 +10,7 @@ from ..core._lazy import njit, numba         # numba.njit(cache=True), applied a
 from scipy.linalg import eigh
 from scipy.spatial import cKDTree
 from ..core.lie_single import exp_so3, jr_so3, log_so3
-from ..core.pose import hat, rigid_fault, transform
+from ..core.pose import carry_covariance, hat, odometry_covariance, rigid_fault, transform
 from ..core.types import Health
 from ..sensors.imu import ImuCheck
 from .. import _native
@@ -299,6 +299,29 @@ def weak_directions(H, P, o, lmap, max_dist, least=10.0, part=0.04):
     return V.T, np.eye(6) - V @ V.T @ A
 
 
+def registration_covariance(src, T, lmap, max_dist):
+    """Covariance (6, 6) of the pose (rho, phi), as scan_to_map updates it, from one registration of the scan points src (sensor frame) at T:
+    sigma^2 (J^T W J)^-1 with the weights W of eq-gm and sigma^2 the variance that the weighted residuals show. None where fewer than 7 points match or
+    the planes do not fix a pose. It takes the matches for independent and the map for exact, and both are not so: see Odometry.COV_SCALE."""
+    z, H, w = p2pl_rows(transform(T, src), src, T[:3, :3], lmap, max_dist)
+    if len(z) < 7:
+        return None
+    J = np.hstack([H[:, 3:6], H[:, :3] @ T[:3, :3].T])
+    try:
+        return w @ z ** 2 / (len(z) - 6) * np.linalg.inv(J.T @ (w[:, None] * J))
+    except np.linalg.LinAlgError:
+        return None
+
+
+FLOOR = 1e-6 * np.eye(6)                                             # (1 mm)^2 and (1 mrad)^2: of a pose that is known by definition, never zero
+UNSEEN = np.diag([100.0] * 3 + [1.0] * 3)                            # m^2 and rad^2 of a step that nothing measured
+
+
+def _scaled(cov, scale):
+    D = np.sqrt(np.repeat(scale, 3))
+    return cov * np.outer(D, D)
+
+
 class _ScanToMap:
     """What Odometry and LIO have in common: the map, and the judgement of every scan."""
     window, patience = None, 0                                       # patience: scans in a row that _belongs may refuse
@@ -369,10 +392,18 @@ class Odometry(_ScanToMap):
     When these are over the map takes the next one, and all poses from there on may sit in the wrong place, however well they match each other.
     A map that nothing ever matched and that holds less than such a scan is thrown away and begins again with it: the first scan was blocked.
     The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and less) with the settings below; other
-    sensors and settings need their own."""
+    sensors and settings need their own.
+    covariance=True: gather cov and step_cov for pose_covariance and twist; the poses do not change by it. A step's covariance is that of its
+    registration (registration_covariance), a metre along a weak direction, UNSEEN where nothing was registered. It takes the matches for independent
+    and the map for exact, so COV_SCALE inflates it: on KITTI 00 (HDL-64, streets) the mean NEES per degree of freedom of the motion over 50 and 100
+    scans against ORB-SLAM3 with two cameras is up to 32 (position) and 34 (rotation), an upper bound on the factor that is needed, because that
+    trajectory has errors of its own. KITTI's poses are too coarse on these lengths to judge it. No other sensor was looked at."""
+
+    COV_SCALE = 32.0, 34.0            # what pose_covariance multiplies the variances of position and rotation by
 
     def __init__(self, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0,
-                 lmap=None, window=None, min_share=0.49):
+                 lmap=None, window=None, min_share=0.49, covariance=False):
+        self.covariance, self.cov, self.step_cov = covariance, [], []
         self.voxel_src, self.voxel_merge = voxel_src, voxel_merge
         self.max_dist, self.first_max_dist, self.deskew = max_dist, first_max_dist, deskew
         self.window, self.patience, self.delta, self.iters = window, 3, np.eye(4), []
@@ -414,9 +445,41 @@ class Odometry(_ScanToMap):
             self.blind = not belongs
             if registered:
                 weak, _ = weak_directions(info["H"], transform(T, src), T[:3, 3], self.lmap, md)
+        if self.covariance:
+            self._uncertain(T, src, md if self.poses and registered else None, weak)
         self._finish(T, merge, share, weak)
         self.blind = self.blind and self.start < len(self.poses) - 1  # a map that begins with this scan has it in its place
         return T
+
+
+    def _uncertain(self, T, src, max_dist, weak):
+        """Before the scan joins the map: the covariance of its step, and of its pose, the steps carried along the path. max_dist None: the scan was
+        not registered, or there was no pose before it."""
+        step = None if max_dist is None else registration_covariance(src, T, self.lmap, max_dist)
+        if not self.poses:
+            step, cov = np.zeros((6, 6)), FLOOR
+        else:
+            step = UNSEEN if step is None else step + weak.T @ weak          # weak are scaled to move the points by 1 m: 1 m^2 of that
+            cov = carry_covariance(self.cov[-1], T[:3, 3] - self.poses[-1][:3, 3]) + step
+        self.step_cov.append(step)
+        self.cov.append(cov)
+
+    def pose_covariance(self, k=-1):
+        """Covariance (6, 6) of pose k in the order and frames of nav_msgs/Odometry: position, then rotation about the axes of the odometry's frame. It
+        holds what has gathered since the first pose and needs covariance=True. step_cov[k] is what scan k added, without COV_SCALE:
+        pose.carry_covariance carries steps over any stretch."""
+        return _scaled(self.cov[k], self.COV_SCALE)
+
+    def twist(self, dt):
+        """(twist (6,), its covariance (6, 6)) over the last step, which took dt s: linear then angular velocity in the frame of the newest pose, from
+        the two poses and from what the step added to the covariance. (None, None) before the second pose; it needs covariance=True."""
+        if len(self.poses) < 2:
+            return None, None
+        a, b = self.poses[-2], self.poses[-1]
+        R = b[:3, :3]
+        B = np.kron(np.eye(2), R.T) / dt
+        twist = np.r_[R.T @ (b[:3, 3] - a[:3, 3]), log_so3(a[:3, :3].T @ R)] / dt
+        return twist, B @ _scaled(self.step_cov[-1], self.COV_SCALE) @ B.T
 
 
 # ---------- LOAM-style features ----------
@@ -555,10 +618,23 @@ class LIO(_ScanToMap):
         self.x = (np.eye(3), np.zeros(3), np.asarray(v0, float), np.zeros(3), np.zeros(3))
         self.P = P0.copy()
         self.voxel_src, self.voxel_merge, self.max_dist, self.first_max_dist = voxel_src, voxel_merge, max_dist, first_max_dist
-        self.iters, self.states = [], []
+        self.iters, self.states, self._rate = [], [], None
         self.imu_faults, self._watch, self._t, self._good = [], None if imu_range is None else ImuCheck(*imu_range), 0.0, None
         self._hid = set()                                            # the sensors that had a stuck axis or one out of range since the scan before
         self._begin(lmap, min_share)
+
+    def odometry(self):
+        """(covariance (6, 6) of the newest pose, twist (6,), its covariance (6, 6)) as nav_msgs/Odometry has them: the pose's in the world, the twist,
+        linear then angular, in the IMU's frame. From P, the filter's own, which no real recording has judged. The twist is None before the second
+        scan; its rate is the last IMU sample less the gyroscope's bias."""
+        R, _, v, bg, _ = self.x
+        pose, v_body, v_cov = odometry_covariance(R, v, self.P)
+        if self._rate is None:
+            return pose, None, None
+        w, noise = self._rate
+        cov = np.zeros((6, 6))
+        cov[:3, :3], cov[3:, 3:] = v_cov, noise + self.P[9:12, 9:12]
+        return pose, np.r_[v_body, w - bg], cov
 
     def _checked(self, w, a, d, Q):
         """One sample as the filter should take it, and its Q: see imu_range."""
@@ -606,6 +682,7 @@ class LIO(_ScanToMap):
                 if self._watch:
                     w, a, Q = self._checked(w, a, d, Q)
                 self.x, self.P = imu_propagate(self.x, self.P, w, a, d, Q, self.g)
+                self._rate = w, Q[:3, :3]
             md = self.first_max_dist if len(self.poses) == self.start + 1 else self.max_dist
 
             keep = None

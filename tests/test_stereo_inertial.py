@@ -109,6 +109,35 @@ def test_it_follows_a_known_motion_from_rest(stood):
     assert np.abs(x[-1].bg - BG).max() < 0.002
 
 
+def test_odometry_has_the_twist_of_the_motion_and_a_covariance_that_gathers(stood):
+    """The twist is the velocity and the turn rate of the body in its own frame, within what the path's own derivative gives; the covariance of the pose
+    grows along the path, between keyframes too, and is never zero. Asking for it changes no state."""
+    (t, gyro, acc), images = stood
+    est, plain, k, out = vio.StereoInertial(CAMS, covariance=True), vio.StereoInertial(CAMS), 0, []
+    for s, L, R in images:
+        while k < len(t) and (k == 0 or t[k - 1] < s - 1e-9):
+            est.imu(t[k], gyro[k], acc[k])
+            plain.imu(t[k], gyro[k], acc[k])
+            k += 1
+        x, y = est.images(s, L, R), plain.images(s, L, R)
+        assert plain.odometry() is None
+        if x is None:
+            assert est.odometry() is None
+            continue
+        assert all(np.array_equal(a, b) for a, b in zip(x, y))
+        out.append((s, *est.odometry()))
+    for s, pose, twist, twist_cov in out:
+        (R0, p0), (R1, p1), (R2, p2) = (motion(s + d, 1.3) for d in (-1e-3, 0, 1e-3))
+        W = R1.T @ (R2 - R0) / 2e-3
+        assert np.abs(twist[:3] - R1.T @ (p2 - p0) / 2e-3).max() < 0.05 and np.abs(twist[3:] - [W[2, 1], W[0, 2], W[1, 0]]).max() < 0.02
+        for cov in (pose, twist_cov):
+            assert np.allclose(cov, cov.T) and np.linalg.eigvalsh(cov).min() > 0
+    joint, want = est.window.joint_covariance(), np.linalg.inv(est.window._information())[-30:, -30:]          # the kernel's and NumPy's
+    assert np.abs((joint - want) / np.sqrt(np.outer(np.diag(want), np.diag(want)))).max() < 1e-3
+    trace = np.array([np.trace(pose[:3, :3]) for _, pose, *_ in out])
+    assert trace[-1] > 3 * trace[0] and (np.diff(trace) > -0.1 * trace[1:]).all()
+
+
 @pytest.mark.parametrize("late", [0, 0.002])
 def test_from_rest_it_is_the_functions_bit_for_bit(stood, late):
     """late: the IMU has no sample at the stamps of the images, and is interpolated there. The class holds only the end of the log, the functions all of it."""

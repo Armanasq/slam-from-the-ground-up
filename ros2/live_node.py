@@ -2,23 +2,47 @@
 and what goes out. Not a node by itself.
 
 The callbacks only decode a message and queue it; one thread works through the queue. So a node that is slower than its sensors keeps reading them, and
-what it cannot work on stays in a queue of its own, of `keep` frames: the oldest is left out when another comes, and counted. The subscriptions keep
-everything until the node takes it, so ROS does not overwrite what waits without saying so. A message that was lost before it reached the node
-(transport, a driver) shows as a step of its topic's stamps above 1.5 times the usual one, and is counted as missing.
+what it cannot work on stays in a queue of its own, of `keep` frames: the oldest is left out when another comes, and counted.
+The subscriptions hold a bounded history of what the node has not taken yet (KEEP_LAST): `keep` messages of a topic with frames, 10 at least, and 100
+times as many of the IMU, whose rate is that much higher at most. So memory stays bounded however fast the messages come, and what the history cannot
+hold, ROS writes over. A message that never reached the node, written over or lost on the way, shows as a step of its topic's stamps above 1.5 times
+the usual one, the lower quartile of the last 20, and is counted as missing, from the sixth message of a topic on. The middleware's own event of lost messages is counted too, as lost: in ROS 2 Humble, Fast DDS raised it
+for what the publisher had written over before it was sent (110 of 110) and for some of what a best effort subscription did not get, never for what
+the subscription itself had written over, and Cyclone DDS not at all. Those losses show in the stamps as well, so the two are not to be added.
+What cannot be seen: messages lost before the first that reached the node or after the last one, and part of the losses when they are many, because
+long steps then pass for usual ones. With messages taken out of recorded stamps (KITTI, EuRoC, TUM) at random, nothing was missed up to 40 % lost,
+1 to 2 % of them at half, about 10 % at 60 % and 30 % at 70 %. Humble gives a subscription no sequence numbers that would show the rest.
+Each odometry message has the estimator's covariances in the order and frames of nav_msgs/Odometry: the pose's in the header frame, position then
+rotation about that frame's axes; the twist and its covariance in the child frame. Where nothing is estimated the diagonal is 1e6, never zero, which a
+filter would take for exact; the twist is then zero.
+
 /diagnostics carries every count and `waiting`, the frames that wait behind the one just done. It is a WARN when more than half of `keep` wait, a
 node that falls behind says so before it leaves anything out, and whenever one of these counts has grown:
-    missing_T    messages of topic T that the stamps say never arrived. It is a lower bound: a message before the first that arrived or after the
-                 last one cannot be seen, and losses of half the messages or more look like a slower topic
+    missing_T    messages of topic T that the stamps say never arrived: a lower bound, see above
+    lost_T       messages of T that the middleware says it lost
     refused_T    messages of T that cannot be used: no stamp, not after the one before, or not decodable. Each is also an ERROR of its own
     dropped_*    frames or IMU samples left out because the queue was full
     others       said where they are counted
-While frames wait and none is worked on (a sensor has stopped, say), a WARN comes once a second."""
+While frames wait and none is worked on (a sensor has stopped, say), a WARN comes once a second.
+
+A clock that jumps back (a bag played again, a driver that starts over). A message more than 1 s behind the one before on its topic is held back. If the
+next of its topic goes on from it, still behind where the topic was, the clock has jumped: the estimator starts anew, as a new node would, and what was estimated before is worked
+through and written to the trajectory file. If not, it was a late message and is refused. Each new start writes a file of its own, out.txt, then
+out.2.txt, out.3.txt and so on, and none that is there already is written over; its pieces in /diagnostics go on counting. clock_jumps counts them,
+and left_waiting the frames that could not be worked on any more when the clock jumped. Old messages of other topics that arrive after the jump
+are refused. A jump back of 1 s or less, and one forward, are not noticed as jumps.
+
+When the node is stopped it works through what waits and then writes the trajectory. ros2 launch sends SIGTERM 5 s after its Ctrl-C and kills 5 s after
+that: from the SIGTERM on the node has 3 s more for what waits, leaves the rest (the `waiting` of the last line it prints) and writes."""
+import os
 import signal
 import statistics
 import sys
 import threading
+import time
 import warnings
 from collections import Counter, deque
+from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
@@ -30,6 +54,7 @@ from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos_event import SubscriptionEventCallbacks, UnsupportedEventTypeError
 from tf2_ros import TransformBroadcaster
 
 from slamfoundry import odometry
@@ -37,7 +62,10 @@ from slamfoundry.core.time import NS
 from slamfoundry.io import bag, tum
 from slamfoundry.pose import R_to_quat
 
-TROUBLE = "missing_", "refused_", "dropped_", "failed", "lonely", "no_imu", "not_at_rest", "imu_gaps", "before_imu"       # counts that are a WARN
+TROUBLE = "missing_", "lost_", "refused_", "dropped_", "failed", "lonely", "no_imu", "not_at_rest", "imu_gaps", "before_imu", "clock_", "left_"   # counts that are a WARN
+UNKNOWN = 1e6 * np.eye(6)              # a covariance where nothing is estimated: large, never zero, which a filter would take for exact
+JUMP = NS                              # ns: a stamp this far behind, with the next going on from it, is a clock that has jumped back
+HURRY = 3.0                            # s for what waits after ros2 launch has lost patience: its SIGTERM, and 5 s later its SIGKILL
 IMU_KEEP = 20000                                                       # IMU samples that may wait: 100 s at 200 Hz
 
 
@@ -50,6 +78,9 @@ class Result(NamedTuple):
     values: dict = {}
     keyframes: tuple = ()                                              # (stamp, T) of poses that will not change any more
     said: tuple = ()                                                   # warnings of the library
+    cov: np.ndarray = None                                             # of the pose, (6, 6) as nav_msgs/Odometry has it; None: not estimated
+    twist: np.ndarray = None                                           # (6,) linear then angular, in the child frame
+    twist_cov: np.ndarray = None
 
 
 class Core:
@@ -60,18 +91,37 @@ class Core:
         if keep < 1:
             raise ValueError("keep has to be 1 or more")
         self.keep, self.count, self.frames = keep, Counter(), {}
-        self._last, self._steps = {}, {k: deque(maxlen=20) for k in topics}
-        self.count.update(dict.fromkeys(("failed", *counts), 0))        # every key from the start: two threads read this dict
+        self._last, self._early, self._steps = {}, {}, {k: deque(maxlen=20) for k in topics}
+        self.held, self.old, self.back = {}, {}, 0                      # see add and follow
+        self.run_number, self.piece, self.next_piece = 1, 0, 0          # which start of the estimator this is, and its pieces in /diagnostics
+        self.count.update(dict.fromkeys(("failed", "clock_jumps", "left_waiting", *counts), 0))     # every key from the start: two threads read this dict
         for k in topics:
-            self.count.update({f"received_{k}": 0, f"missing_{k}": 0, f"refused_{k}": 0})
+            self.count.update({f"received_{k}": 0, f"missing_{k}": 0, f"lost_{k}": 0, f"refused_{k}": 0})
 
     def add(self, kind, msg):
-        """One message of topic kind. ValueError or KeyError if it cannot be used; nothing but the count of refused ones has changed then."""
+        """One message of topic kind. ValueError or KeyError if it cannot be used; nothing but the count of refused ones has changed then.
+        Returns [], or, when this message shows that the clock has jumped back, the (kind, msg) that a new Core has to be given (see follow), the one
+        held back before among them: this Core takes no more."""
         try:
             head = msg.header.stamp.sec * NS + msg.header.stamp.nanosec
             last = self._last.get(kind)
             if not head:
                 raise ValueError("the header has no stamp")
+            if kind in self.held:
+                first, _ = self.held[kind]
+                steps = self._steps[kind]                               # a topic slower than 1 Hz goes on after more than JUMP
+                if first < head <= min(first + max(JUMP, 2 * statistics.median(steps) if steps else 0), last[0]):
+                    again = sorted(((s, k, m) for k, (s, m) in self.held.items() if abs(s - first) <= JUMP), key=lambda x: x[0])
+                    self.refuse_held(keep=[k for _, k, _ in again])
+                    return [(k, m) for _, k, m in again] + [(kind, msg)]
+                del self.held[kind]                                    # a single late message
+                self.count[f"refused_{kind}"] += 1
+            if last and last[0] - head > JUMP:
+                self.held[kind] = head, msg
+                return []
+            if not last and kind in self.old and self.back + JUMP < head and self.old[kind] < head <= self.old[kind] + JUMP:
+                self.old[kind] = head
+                raise ValueError(f"the stamp {head} ns is of before the clock jumped back")
             if last and head <= last[0]:
                 raise ValueError(f"the stamp {head} ns does not come after the one before")
             stamp, data = self.read(kind, msg, head)                   # stamp: the time of the data, the middle of a sweep, say
@@ -80,17 +130,42 @@ class Core:
         except (ValueError, KeyError):
             self.count[f"refused_{kind}"] += 1
             raise
-        if last:                                                       # the first five steps are judged once the usual step is known
-            step, steps = stamp - last[1], self._steps[kind]
-            judged = [*steps, step] if len(steps) == 4 else [step] if len(steps) > 4 else []
-            steps.append(step)
-            if judged:
-                usual = statistics.median(steps)
-                self.count[f"missing_{kind}"] += sum(round(d / usual) - 1 for d in judged if d > 1.5 * usual)
+        if last:
+            self._judge(kind, stamp - last[1])
         self._last[kind] = head, stamp
         self.frames[kind] = msg.header.frame_id
         self.count[f"received_{kind}"] += 1
         self.put(kind, stamp, data)
+        return []
+
+    def _judge(self, kind, step):
+        """Counts the messages that a step between two stamps of topic kind leaves out. A lost message only lengthens a step, so the usual one is the
+        lower quartile of the last 20. Nothing is said before five are known, and the first 20 are judged again with each that comes."""
+        steps = self._steps[kind]
+        early = len(steps) < steps.maxlen
+        steps.append(step)
+        if len(steps) < 5:
+            return
+        usual = sorted(steps)[len(steps) // 4]
+        missed = sum(round(d / usual) - 1 for d in (steps if early else [step]) if d > 1.5 * usual)
+        self.count[f"missing_{kind}"] += missed - (self._early.get(kind, 0) if early else 0)
+        if early:
+            self._early[kind] = missed
+
+    def refuse_held(self, keep=()):
+        """Count what is held back and is not going to be used."""
+        for kind in self.held:
+            if kind not in keep:
+                self.count[f"refused_{kind}"] += 1
+        self.held = {}
+
+    def follow(self, before, again):
+        """Take over from the Core `before`, whose add has returned `again`: the counts go on in it."""
+        stamp = again[0][1].header.stamp
+        self.back = stamp.sec * NS + stamp.nanosec
+        self.old = {k: v[0] for k, v in before._last.items()}
+        self.count, self.run_number = before.count, before.run_number + 1
+        self.count["clock_jumps"] += 1
 
     def bounded(self, queue, keep, count):
         while len(queue) > keep:
@@ -117,17 +192,20 @@ class LiveNode(Node):
         p = {k: self.declare_parameter(k, v).value for k, v in
              dict(parameters, odom_frame="odom", tf=True, reliable=True, trajectory="").items()}
         self.core, topics = make(p)
+        self.fresh, self.cores = lambda: make(p)[0], deque([self.core])   # self.core takes what arrives, cores[0] is worked on
         self.frame, self.file = p["odom_frame"], p["trajectory"]
         self.odometry = self.create_publisher(Odometry, "odometry", 10)
         self.keyframes = self.create_publisher(Odometry, "keyframes", 100)
         self.health = self.create_publisher(DiagnosticArray, "/diagnostics", 10)
         self.tf = TransformBroadcaster(self) if p["tf"] else None
         self.ready, self.stopping, self.said, self.done, self.stamp = threading.Condition(), False, {}, 0, None
+        self.until = float("inf")                                      # when close gives up on what waits: see hurry
         reliability = ReliabilityPolicy.RELIABLE if p["reliable"] else ReliabilityPolicy.BEST_EFFORT
         for kind, (message, most) in topics.items():
-            # KEEP_ALL: with a history of fixed depth ROS overwrites what waits and does not say so. Played 40 times too fast, a depth of 5 lost
-            # 88 of 93 clouds before the node saw the first, and no stamp could show it. So everything is taken, and `keep` decides what is left out
-            self.listen(kind, message, QoSProfile(history=HistoryPolicy.KEEP_ALL, reliability=reliability), most)
+            # not KEEP_ALL: fed 1.2 MB clouds for 60 s as fast as they would go, the node then held 620 MB and was still growing, the DDS history
+            # alone allowing 5000 of them
+            depth = max(self.core.keep, 10) * (100 if kind == "imu" else 1)
+            self.listen(kind, message, QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=depth, reliability=reliability), most)
         self.create_timer(1.0, self.tick)
         self._ticked = 0, 0
         self.thread = threading.Thread(target=self.run, daemon=True)
@@ -146,41 +224,100 @@ class LiveNode(Node):
                     return
                 msg = more[0]
             self.got(kind, msg)
-        sub = self.create_subscription(message, kind, callback, qos)
+
+        def lost(event):
+            with self.ready:
+                self.core.count[f"lost_{kind}"] += event.total_count_change
+        try:
+            sub = self.create_subscription(message, kind, callback, qos, event_callbacks=SubscriptionEventCallbacks(message_lost=lost))
+        except UnsupportedEventTypeError:                               # a middleware without the event
+            sub = self.create_subscription(message, kind, callback, qos)
 
     def got(self, kind, msg):
         with self.ready:
             self.stamp = msg.header.stamp
+            refused = self.core.count[f"refused_{kind}"]
             try:
-                self.core.add(kind, msg)
-                wrong = None
+                again = self.core.add(kind, msg)
+                wrong = None if self.core.count[f"refused_{kind}"] == refused else f"{kind}: a message before this one came late and was left out"
             except (ValueError, KeyError) as e:                          # KeyError: a cloud without x, y or z
-                wrong, counts = f"{kind} left out: {e}", dict(self.core.count)
+                again, wrong = [], f"{kind} left out: {e}"
+            if again:
+                before, self.core = self.core, self.fresh()
+                self.core.follow(before, again)
+                self.cores.append(self.core)
+            counts = dict(self.core.count)
             self.ready.notify()
         if wrong:
             self.get_logger().error(wrong, throttle_duration_sec=5.0)
             self.report(msg.header.stamp, DiagnosticStatus.ERROR, wrong, counts)
+        for kind, msg in again:
+            self.got(kind, msg)
 
     def run(self):
         """The thread that works. It ends when close has been called and nothing is left that can be worked on."""
         while True:
             with self.ready:
-                job = self.core.take()
+                core = self.cores[0]
+                job = None if time.monotonic() > self.until else core.take()
                 if job is None:
-                    if self.stopping:
-                        return
-                    self.ready.wait()
-                    continue
+                    if len(self.cores) == 1:
+                        if self.stopping:
+                            return
+                        self.ready.wait()
+                        continue
+                    self.cores.popleft()                                 # the clock has jumped: nothing more comes to this one
+            if job is None:
+                self.finish(core)
+                continue
             try:
-                self.publish(self.core.work(job))
+                self.publish(core, core.work(job))
             except Exception as e:                                       # whatever it is: a dead thread would fall behind without a word
-                self.core.count["failed"] += 1
+                core.count["failed"] += 1
                 self.get_logger().error(f"a frame was left out: {type(e).__name__}: {e}", throttle_duration_sec=5.0)
-                self.report(self.stamp, DiagnosticStatus.ERROR, f"a frame was left out: {e}", dict(self.core.count))
+                self.report(self.stamp, DiagnosticStatus.ERROR, f"a frame was left out: {e}", dict(core.count))
             self.done += 1
 
-    def message(self, stamp, T, child):
+    def finish(self, core):
+        """The end of an estimator that the clock left behind: count what it can no longer work on, write its poses, and say so."""
+        with self.ready:
+            core.refuse_held()
+            core.count["left_waiting"] += core.waiting()
+            following = self.cores[0]
+            following.next_piece = following.piece = core.next_piece
+        said = f"the clock jumped back: the estimator starts anew as piece {core.next_piece}; " + "; ".join(self.write(core))
+        if rclpy.ok():
+            self.get_logger().warning(said)
+        self.report(self.stamp, DiagnosticStatus.WARN, said, dict(core.count) | {"piece": core.next_piece})
+
+    def write(self, core):
+        """core's trajectory into its file, if a file is asked for. Returns what there is to say, in words."""
+        if not self.file:
+            return []
+        out = Path(self.file)
+        if core.run_number > 1:
+            n = core.run_number
+            while (out := out.with_name(f"{Path(self.file).stem}.{n}{out.suffix}")).exists():
+                n += 1
+        try:
+            end = core.trajectory()
+            if end is None:
+                return [f"no pose, so {out} is not written"]
+            traj, notes = end
+            part = out.with_name(out.name + ".part")                    # whole or not at all
+            tum.write_trajectory(part, traj)
+            os.replace(part, out)
+            return [*notes, f"{len(traj.T)} poses written to {out}"]
+        except Exception as e:                                           # a full disk must not end the thread that works
+            return [f"{out} is not written: {type(e).__name__}: {e}"]
+
+    def message(self, stamp, T, child, cov=None, twist=None, twist_cov=None):
         out = Odometry(child_frame_id=child)
+        out.pose.covariance = np.asarray(UNKNOWN if cov is None else cov, float).ravel()
+        out.twist.covariance = np.asarray(UNKNOWN if twist_cov is None else twist_cov, float).ravel()
+        if twist is not None:
+            v, w = out.twist.twist.linear, out.twist.twist.angular
+            v.x, v.y, v.z, w.x, w.y, w.z = map(float, twist)
         out.header.stamp.sec, out.header.stamp.nanosec = divmod(int(stamp), NS)
         out.header.frame_id = self.frame
         w, x, y, z = map(float, R_to_quat(T[:3, :3]))
@@ -189,8 +326,8 @@ class LiveNode(Node):
         to.w, to.x, to.y, to.z = w, x, y, z
         return out
 
-    def publish(self, r):
-        """What one frame gave. Silent once ROS has been shut down."""
+    def publish(self, core, r):
+        """What one frame of core gave. Silent once ROS has been shut down."""
         if r is None:
             return
         for said in r.said:
@@ -201,7 +338,7 @@ class LiveNode(Node):
             self.keyframes.publish(self.message(stamp, T, r.child))
         head = self.message(r.stamp, np.eye(4), r.child).header
         if r.T is not None:
-            out = self.message(r.stamp, r.T, r.child)
+            out = self.message(r.stamp, r.T, r.child, r.cov, r.twist, r.twist_cov)
             self.odometry.publish(out)
             if self.tf:
                 t = TransformStamped(header=out.header, child_frame_id=r.child)
@@ -210,12 +347,14 @@ class LiveNode(Node):
                 t.transform.rotation = out.pose.pose.orientation
                 self.tf.sendTransform(t)
         with self.ready:
-            counts, trouble, waiting = dict(self.core.count), self.core.trouble(), self.core.waiting()
+            counts, trouble, waiting = dict(self.core.count), self.core.trouble(), sum(c.waiting() for c in self.cores)
         grown = [f"{k} {v}" for k, v in trouble.items() if v > self.said.get(k, 0)]
         self.said = trouble
         if waiting > self.core.keep // 2:
             grown.append(f"falling behind: {waiting} frames wait, {self.core.keep} are kept")
         state, piece, why = r.health
+        piece += core.piece
+        core.next_piece = piece + 1
         message = {"ok": "tracking"}.get(state, state) + (": " + ", ".join(grown) if grown else "")
         level = DiagnosticStatus.WARN if state != "ok" or grown or r.said else DiagnosticStatus.OK
         values = {"state": state, "lost": str(state == "lost").lower(), "piece": piece, "why": why} | r.values | counts | {"waiting": waiting}
@@ -244,21 +383,22 @@ class LiveNode(Node):
         out.header.stamp = stamp
         self.health.publish(out)
 
+    def hurry(self, *signal_and_frame):
+        """Time is running out: from now HURRY seconds for what waits. It only writes a number, so it may run at any time, as a signal does."""
+        self.until = min(self.until, time.monotonic() + HURRY)
+
     def close(self):
         """Work through what is left, then write the trajectory."""
         with self.ready:
             self.stopping = True
             self.ready.notify()
         self.thread.join()
-        print(f"counts: {dict(self.core.count)}, waiting {self.core.waiting()}", flush=True)     # ROS is down: no logger any more
-        if self.file:
-            end = self.core.trajectory()
-            if end is None:
-                print(f"no pose, so {self.file} is not written", flush=True)
-                return
-            traj, notes = end
-            tum.write_trajectory(self.file, traj)
-            print(*notes, f"{len(traj.T)} poses written to {self.file}", sep="\n", flush=True)
+        self.core.refuse_held()
+        left = sum(c.waiting() for c in self.cores)                      # ROS is down: no logger any more
+        print(f"counts: {dict(self.core.count)}, waiting {left}", flush=True)
+        for c in self.cores:                                             # more than one if time ran out before a jump was worked through
+            for line in self.write(c):
+                print(line, flush=True)
 
 
 def scan(msg, stamp, nearest, farthest, timed, empty=False):
@@ -300,6 +440,7 @@ def main(node):
         pass
     finally:
         signal.signal(signal.SIGINT, signal.SIG_IGN)                      # ros2 launch and Ctrl-C send two; the second would cut the trajectory off
+        signal.signal(signal.SIGTERM, live.hurry)                         # ros2 launch sends this 5 s after its Ctrl-C if the node is still at work
         live.close()
 
 

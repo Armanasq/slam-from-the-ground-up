@@ -959,6 +959,33 @@ hat(w)
     3-vector to the skew-symmetric matrix with hat(w) @ v == cross(w, v). slamfoundry.core.lie.hat (batched).
 ~~~~
 
+### `pose.carry_covariance`
+
+~~~~text
+carry_covariance(cov, d)
+    cov (6, 6) of the error of a pose, position then rotation vector, both in the world's axes (as nav_msgs/Odometry has it), after the pose has moved
+    on by d (3,) m in the world: A cov A^T with A = [[I, -hat(d)], [0, I]]. An error of orientation swings the rest of the path. The covariance of the
+    new pose is this plus that of the step.
+~~~~
+
+### `pose.step_covariance`
+
+~~~~text
+step_covariance(xa, xb, joint)
+    What the error of pose b adds to that of pose a before it: the covariance (6, 6), position and rotation in the world's axes, of e_b - A e_a with A
+    as in carry_covariance. xa, xb: states with R and p; joint (2n, 2n): the covariance of their errors (phi, p, ...), a's first, n entries each, with
+    R_true = R Exp(phi) and p_true = p + the rest. An error that the two share, such as where the whole path lies, cancels.
+~~~~
+
+### `pose.odometry_covariance`
+
+~~~~text
+odometry_covariance(R, v, P)
+    From the error of a filter or a window to the covariances of nav_msgs/Odometry. P (9, 9 or larger) is that of (phi, p, v, ...) with R_true =
+    R Exp(phi), the rest true minus estimate, in the world; R = R_world_body; v (3,) the velocity in the world. Returns (pose (6, 6): position and
+    rotation in the world's axes; velocity (3,) in the body's frame; its covariance (3, 3)), all to first order.
+~~~~
+
 ### `pose.rigid_fault`
 
 ~~~~text
@@ -5636,9 +5663,9 @@ applied on the left, T <- (Exp(phi), rho) T. A relative motion T_delta = T_{k-1}
 frame of scan k-1.
 ~~~~
 
-Constants: `PLANAR_GATE = 0.1`, `LINE_GATE = 0.05`
+Constants: `PLANAR_GATE = 0.1`, `LINE_GATE = 0.05`, `FLOOR = 1e-06 * np.eye(6)`, `UNSEEN = np.diag([100.0] * 3 + [1.0] * 3)`
 
-Also here, from elsewhere in slamfoundry: `Health` (core.types), `ImuCheck` (sensors.imu), `exp_so3` (core.lie_single), `hat` (core.pose), `jr_so3` (core.lie_single), `log_so3` (core.lie_single), `njit` (core._lazy), `numba` (core._lazy), `rigid_fault` (core.pose), `transform` (core.pose)
+Also here, from elsewhere in slamfoundry: `Health` (core.types), `ImuCheck` (sensors.imu), `carry_covariance` (core.pose), `exp_so3` (core.lie_single), `hat` (core.pose), `jr_so3` (core.lie_single), `log_so3` (core.lie_single), `njit` (core._lazy), `numba` (core._lazy), `odometry_covariance` (core.pose), `rigid_fault` (core.pose), `transform` (core.pose)
 
 ### `lio.deskew_cv`
 
@@ -5763,10 +5790,19 @@ weak_directions(H, P, o, lmap, max_dist, least=10.0, part=0.04)
     Returns the weak directions (k, 6), scaled to move the points by 1 m (rms), and the projection (6, 6) of (rho, phi) onto the others.
 ~~~~
 
+### `lio.registration_covariance`
+
+~~~~text
+registration_covariance(src, T, lmap, max_dist)
+    Covariance (6, 6) of the pose (rho, phi), as scan_to_map updates it, from one registration of the scan points src (sensor frame) at T:
+    sigma^2 (J^T W J)^-1 with the weights W of eq-gm and sigma^2 the variance that the weighted residuals show. None where fewer than 7 points match or
+    the planes do not fix a pose. It takes the matches for independent and the map for exact, and both are not so: see Odometry.COV_SCALE.
+~~~~
+
 ### `lio.Odometry`
 
 ~~~~text
-Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0, lmap=None, window=None, min_share=0.49)
+Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0, lmap=None, window=None, min_share=0.49, covariance=False)
     Scan-to-map LiDAR odometry: constant-velocity prediction, optional de-skew, registration, map update.
     window=1 turns it into scan-to-scan (the map holds only the previous scan).
     The voxel sizes, m, are those of a street. In rooms take 0.25 for both, or too few points are left and the poses jitter.
@@ -5780,6 +5816,11 @@ Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deske
     A map that nothing ever matched and that holds less than such a scan is thrown away and begins again with it: the first scan was blocked.
     The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and less) with the settings below; other
     sensors and settings need their own.
+    covariance=True: gather cov and step_cov for pose_covariance and twist; the poses do not change by it. A step's covariance is that of its
+    registration (registration_covariance), a metre along a weak direction, UNSEEN where nothing was registered. It takes the matches for independent
+    and the map for exact, so COV_SCALE inflates it: on KITTI 00 (HDL-64, streets) the mean NEES per degree of freedom of the motion over 50 and 100
+    scans against ORB-SLAM3 with two cameras is up to 32 (position) and 34 (rotation), an upper bound on the factor that is needed, because that
+    trajectory has errors of its own. KITTI's poses are too coarse on these lengths to judge it. No other sensor was looked at.
 
   .health()
       types.Health of the last scan. The piece rises where a map that nothing had matched is thrown away, and in Odometry where a scan that slipped is
@@ -5788,6 +5829,15 @@ Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deske
   .step(P, s=None, src=None)
       P: one scan (N, 3) in the sensor frame; s: sweep fraction of each point (needed only to de-skew); src:
       registration points chosen elsewhere (LOAM-style features) instead of the voxel subsample.
+
+  .pose_covariance(k=-1)
+      Covariance (6, 6) of pose k in the order and frames of nav_msgs/Odometry: position, then rotation about the axes of the odometry's frame. It
+      holds what has gathered since the first pose and needs covariance=True. step_cov[k] is what scan k added, without COV_SCALE:
+      pose.carry_covariance carries steps over any stretch.
+
+  .twist(dt)
+      (twist (6,), its covariance (6, 6)) over the last step, which took dt s: linear then angular velocity in the frame of the newest pose, from
+      the two poses and from what the step added to the covariance. (None, None) before the second pose; it needs covariance=True.
 ~~~~
 
 ### `lio.ring_segments`
@@ -5875,6 +5925,11 @@ LIO(g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_di
 
   .health()
       As of Odometry, and weak too when the IMU had a stuck axis or one out of range since the scan before (with imu_range only).
+
+  .odometry()
+      (covariance (6, 6) of the newest pose, twist (6,), its covariance (6, 6)) as nav_msgs/Odometry has them: the pose's in the world, the twist,
+      linear then angular, in the IMU's frame. From P, the filter's own, which no real recording has judged. The twist is None before the second
+      scan; its rate is the last IMU sample less the gyroscope's bias.
 
   .step(P, gyro=None, acc=None, dt=None)
       P: scan (N, 3) in the LiDAR's frame; gyro, acc (n, 3): IMU samples since the previous scan; dt: how long each is held, s, one number or
@@ -6158,6 +6213,10 @@ Window(cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0,
       rest true minus estimate. The Huber weights count as they stand (tools/window_nees.py says what that does). With
       imu=False only phi and p mean anything.
 
+  .joint_covariance()
+      Covariance (30, 30) of the errors of the two newest keyframes, the older first, each as in covariance. It needs two keyframes. With the compiled
+      kernel where there is one: the same to 1e-8 of the deviations on a window of EuRoC V2_01, in 2 ms instead of 30.
+
   .flush()
       The keyframes still in the window, appended to the output at the end of a run.
 ~~~~
@@ -6323,7 +6382,7 @@ LiveState
 ### `vio.StereoInertial`
 
 ~~~~text
-StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None)
+StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None, covariance=False)
     Stereo-inertial odometry beside the sensors: give it every IMU sample and every image pair in the order of their stamps, and images returns
     the newest state. It joins what this module has (chapter 20): rectification, row offset, StereoTracker, a start, and Window.
 
@@ -6364,12 +6423,23 @@ StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2
     sensor from its data sheet or settings; without it, range is not checked.
 
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken.
+    covariance: keep what odometry gives. It costs one more solve of the window's normal equations at every keyframe.
+    COV_SCALE: what odometry multiplies the variances of position and rotation by. The window takes its matches for independent and they are not, so its
+    own covariance is far too small. On EuRoC V1_01, V2_01 and MH_03 the mean NEES per degree of freedom of the motion over 50 and 100 frames goes up to
+    280 (position) and 240 (rotation), where 1 is meant: sigmas 17 and 15 times too small. These are upper bounds, measured against references whose own
+    errors on those lengths are too large to say how much lower the truth is.
 
   .imu(t, gyro, acc)
       One IMU sample at t (s): gyro (3,) in rad/s and acc (3,) in m/s^2, the specific force, +9.8 upwards at rest.
 
   .images(t, left, right)
       One image pair, uint8 as the cameras gave it, taken at t (s) on the camera's clock. Returns the State at t, or None before the start.
+
+  .odometry()
+      (covariance (6, 6) of the pose that images last returned, twist (6,), its covariance (6, 6)) as nav_msgs/Odometry has them: the pose's in the
+      world, the twist, linear then angular, in the IMU's frame. None before the start and without covariance=True. The pose's covariance has gathered
+      since the start of the piece; between keyframes it and the twist's are carried through the IMU. The variances are multiplied by COV_SCALE, which
+      was found for the pose: nothing here has judged the twist's.
 
   .health()
       types.Health of the last images. weak: too few tracks since a keyframe less than LOST s ago, or a stuck or saturated axis of the IMU since the
