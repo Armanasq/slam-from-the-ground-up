@@ -6,6 +6,9 @@
 or from files: python -m slamfoundry score ref.csv est.txt. `table` writes one row per estimate, `plot` the path and the error
 over time. A comparison of two systems over repeated runs is slamfoundry.compare.
 
+Two more questions, asked on their own: `losses(ref, est)`, how often the estimate was lost and how long it took to come back,
+and `offsets(ref, est)`, how the error depends on a time offset between the two (--losses and --offset of the command).
+
 The numbers are those of eval.py. Errors are in metres and degrees, std is that of the population. The relative error over d
 frames is taken from every pose i to pose i + d of the matched ones. Over L metres, the partner of i is the pose whose distance
 along the reference's path is nearest to L further, and pairs more than a tenth of L off are left out. Both are what evo does
@@ -14,6 +17,8 @@ two differ by up to 5e-6 m in the relative error: the rotations there have 7 dig
 rotation is used here. With the same rotations they agree to 1e-12.
 """
 import csv
+import json
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -158,6 +163,135 @@ def score(ref, est, align="se3", delta=1, metres=False, max_diff=0.01):
     if timed:
         r.reference = _judged(t, T, s, P)
     return r
+
+
+def losses(ref, est, lost=None, gap=1.0, align="se3", max_diff=0.01):
+    """How often the estimate was lost, both arguments types.Trajectory. A loss is a stretch of the reference longer than `gap`
+    seconds without a trusted pose of the estimate, from the last pose before it to the first after it. A pose is not trusted
+    where `lost`, one bool per pose of the estimate, is True (lio.Odometry.lost, KeyframeSLAM.pieces() < 0). Give a `gap` above
+    the step of a sparse trajectory, such as keyframes.
+
+    count, losses [{from_s, to_s, length_s, recovered}]: times in s after the reference's first pose; the last one is not
+    recovered if the reference ends before a pose comes. recover_median_s and recover_max_s are over those that were.
+    start_s: time before the first pose, if longer than gap; it is no loss. lost_share: the share of the reference's time in
+    losses and in that start. longest_gap_s: the longest stretch without a pose, however short gap is. pieces: the runs of poses
+    between the losses, each aligned to the reference on its own, because a system that started again may have started a world of
+    its own: {from_s, to_s, poses, matched, length_m, ate_m}, ate_m None with fewer than three matched poses. pieces_ate_m is
+    their RMSE over all matched poses. An alignment per piece hides the drift between pieces, and a short piece has a small
+    error by construction."""
+    t, s = ref.seconds(), est.seconds(ref.stamps[0])
+    bad = np.zeros(len(s), bool) if lost is None else np.asarray(lost)
+    if bad.shape != s.shape or lost is not None and bad.dtype != bool:
+        raise ValueError(f"lost is one bool for each of the {len(s)} poses of the estimate")
+    if not gap > 0 or len(t) < 2:
+        raise ValueError(f"gap is a time above 0 s and the reference needs two poses, got {gap} and {len(t)}")
+    k = np.flatnonzero(~bad & (s >= t[0] - max_diff) & (s <= t[-1] + max_diff))
+    edges = np.r_[t[0], s[k].clip(t[0], t[-1]), t[-1]]
+    d = np.diff(edges)
+    last = len(d) - 1
+    out = [{"from_s": float(edges[n]), "to_s": float(edges[n + 1]), "length_s": float(d[n]), "recovered": bool(n < last)}
+           for n in np.flatnonzero(d > gap) if n > 0]
+    back = [x["length_s"] for x in out if x["recovered"]]
+    start = float(d[0] if len(k) else t[-1] - t[0])
+    pieces, squares, matched = [], 0.0, 0
+    for piece in np.split(k, np.flatnonzero(np.diff(s[k]) > gap) + 1) if len(k) else []:
+        i, j = ev.associate(t, s[piece], max_diff)
+        P = est.T[piece]
+        e = None
+        if len(i) >= 3:
+            e = ev.ate(ref.T[i], ev.align(ref.T[i], P[j], align)[0])[1]
+            squares, matched = squares + e * e * len(i), matched + len(i)
+        pieces.append({"from_s": float(s[piece[0]]), "to_s": float(s[piece[-1]]), "poses": len(piece), "matched": len(i),
+                       "length_m": float(ev.path_length(P)[-1]), "ate_m": e})
+    return {"gap_s": gap, "align": align, "count": len(out), "losses": out,
+            "recover_median_s": float(np.median(back)) if back else None, "recover_max_s": max(back, default=None),
+            "start_s": start if start > gap else 0.0, "lost_share": float(d[d > gap].sum() / (t[-1] - t[0])),
+            "longest_gap_s": float(d.max()), "pieces": pieces, "pieces_ate_m": float(np.sqrt(squares / matched)) if matched else None}
+
+
+def losses_text(r):
+    n = r["count"]
+    out = [f"  {n} loss{'es' * (n != 1)} of more than {r['gap_s']:g} s; {100 * r['lost_share']:.1f} % of the reference's time without a pose; "
+           f"longest stretch without one {r['longest_gap_s']:.2f} s" + (f"; first pose after {r['start_s']:.2f} s" if r["start_s"] else "")]
+    out += [f"    lost at {x['from_s']:.2f} s for {x['length_s']:.2f} s" + ("" if x["recovered"] else ", not found again") for x in r["losses"]]
+    if r["recover_median_s"] is not None:
+        out.append(f"  time to recover: median {r['recover_median_s']:.2f} s, worst {r['recover_max_s']:.2f} s")
+    if len(r["pieces"]) > 1:
+        out += [f"    piece {x['from_s']:.2f} to {x['to_s']:.2f} s: {x['matched']} matched poses, {x['length_m']:.1f} m, " +
+                ("too few to score" if x["ate_m"] is None else f"ATE rmse {x['ate_m']:.4g} m, aligned on its own") for x in r["pieces"]]
+        if r["pieces_ate_m"] is not None:
+            out.append(f"  ATE rmse of the pieces together, each aligned on its own: {r['pieces_ate_m']:.4g} m")
+    return "\n".join(out)
+
+
+def offsets(ref, est, align="se3", span=0.05, step=0.001):
+    """The ATE of est against ref, both types.Trajectory, with from -span to +span seconds added to the estimate's stamps, in
+    steps of `step`. The reference's position is read off at the shifted time, linearly between its two poses, so offsets far
+    below its own step can be told: with every other pose of KITTI 00 as the reference (5 Hz) and the rest as the estimate, 0
+    and 20 ms put in are found to 1 ms, and the straight line itself costs 1.2 cm of ATE. Poses whose span reaches past the
+    reference's ends or into a hole of it (a step above 5 of its usual ones and above 0.1 s) are left out,
+    so that every offset is scored on the same poses.
+
+    offset_s: the seconds to add to the estimate's stamps that give the least error; positive: they are early. None where the
+    error does not change with the offset (standing still, or a straight line at constant speed, where the alignment takes the
+    shift up). rmse, rmse_0: the error there and at 0. at_edge: the least is at an end of the range, so it may be further out.
+    warning, also given by the warnings module: what to think of an offset that is not 0. A small one with rmse close to
+    rmse_0 is within the noise of the estimate; the two numbers are there to tell."""
+    if not 0 < step <= span < np.inf:
+        raise ValueError(f"0 < step <= span, got step {step} and span {span}")
+    t, s = ref.seconds(), est.seconds(ref.stamps[0])
+    dt = np.diff(t)
+    holes = np.r_[0, np.cumsum(dt > max(5 * np.median(dt), 0.1))] if len(dt) else np.zeros(1)
+    keep = np.flatnonzero((s - span >= t[0]) & (s + span <= t[-1]))
+    lo, hi = np.searchsorted(t, s[keep] - span, "right") - 1, np.searchsorted(t, s[keep] + span)
+    keep = keep[holes[hi] == holes[lo]]
+    if len(keep) < 3:
+        raise ValueError(f"{len(keep)} poses of the estimate lie {span:g} s inside the reference, 3 are needed: is it one clock?")
+    n = int(round(span / step))
+    d = step * np.arange(-n, n + 1)
+    R, P, at = np.tile(np.eye(4), (len(keep), 1, 1)), est.T[keep], s[keep]
+    rmse = np.empty(len(d))
+    for k, x in enumerate(d):
+        for c in range(3):
+            R[:, c, 3] = np.interp(at + x, t, ref.T[:, c, 3])
+        rmse[k] = ev.ate(R, ev.align(R, P, align)[0])[1]
+    out = {"offset_s": None, "rmse": None, "rmse_0": float(rmse[n]), "at_edge": False, "poses": len(keep), "warning": "",
+           "offsets_s": d.tolist(), "rmse_curve": rmse.tolist()}
+    if np.ptp(rmse) > 1e-9 + 1e-6 * rmse.min():
+        k = int(np.lexsort((np.abs(d), rmse))[0])
+        out.update(offset_s=float(d[k]), rmse=float(rmse[k]), at_edge=k in (0, len(d) - 1))
+        if k != n:
+            out["warning"] = (f"the best time offset is not 0: with {1e3 * d[k]:+.0f} ms on the estimate's stamps the ATE is {rmse[k]:.4g} m, "
+                              f"at 0 it is {rmse[n]:.4g} m" + (" (the end of the range: it may be further out)" if out["at_edge"] else ""))
+            warnings.warn(out["warning"], UserWarning, stacklevel=2)
+    return out
+
+
+def offsets_text(r):
+    span = f"{1e3 * r['offsets_s'][0]:+.0f} to {1e3 * r['offsets_s'][-1]:+.0f} ms"
+    if r["offset_s"] is None:
+        return f"  time offset: cannot be told, the ATE is {r['rmse_0']:.4g} m at every offset from {span} ({r['poses']} poses)"
+    return (f"  time offset: best offset {1e3 * r['offset_s']:+.0f} ms of {span}, ATE rmse {r['rmse']:.4g} m there and {r['rmse_0']:.4g} m at 0 "
+            f"({r['poses']} poses, reference interpolated)" + (f"\n  WARNING {r['warning']}" if r["warning"] else ""))
+
+
+def to_json(data, path=None):
+    """data, of dicts, lists, numbers and arrays, as JSON text, also written to path. JSON has no infinity: an infinite number
+    is the string "inf" or "-inf", and NaN is null."""
+    def plain(x):
+        if isinstance(x, dict):
+            return {str(k): plain(v) for k, v in x.items()}
+        if isinstance(x, (list, tuple, np.ndarray)):
+            return [plain(v) for v in x]
+        if isinstance(x, np.generic):
+            x = x.item()
+        if isinstance(x, float) and not np.isfinite(x):
+            return None if x != x else str(x)
+        return x
+    text = json.dumps(plain(data), indent=1, allow_nan=False)
+    if path:
+        Path(path).write_text(text + "\n")
+    return text
 
 
 def _judged(t, T_ref, s, T_est):

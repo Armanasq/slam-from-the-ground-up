@@ -1,6 +1,7 @@
 """python -m slamfoundry: what this installation can do, and what would make it slow or silent.
 python -m slamfoundry score ref est: how good is one estimate, and does the reference hold? (slamfoundry.score)
 python -m slamfoundry compare runs/ --ref ref/: is one system better than the other? (slamfoundry.compare)
+python -m slamfoundry stress module:function: what does a system make of black images, missing frames, blocked scans? (slamfoundry.stress)
 python -m slamfoundry odometry BAG -o out.txt: from a ROS bag to a trajectory, with a LiDAR or with two cameras and an IMU (slamfoundry.odometry)
 
 The first ends with exit code 1 if something that was asked for does not work: a compiled kernel that is there and does not load, or
@@ -109,7 +110,11 @@ def compare_files(argv):
     p.add_argument("--max-dt", type=float, default=0.01, help="poses this close in time are a pair, s (default %(default)s)")
     p.add_argument("--cover", type=float, default=0.9, help="a run that covers less of the reference counts as failed (default %(default)s)")
     p.add_argument("--ref-clock", type=float, default=0.0, help="how far the reference's clock may be off, s: a verdict has to survive it")
+    p.add_argument("--registry", type=Path, metavar="CSV", help="what each sequence was used for (sequence, use, by, date, note): says whether the verdict rests on development data")
+    p.add_argument("--json", type=Path, metavar="FILE", help="the verdict and, per run, its losses (score.losses with a gap of 1 s), as JSON")
     a = p.parse_args(argv)
+    if a.json and not a.json.resolve().parent.is_dir():
+        p.error(f"{a.json.resolve().parent} is no folder")
     from .evaluation import compare
     folders = lambda d: sorted(x.name for x in d.iterdir() if x.is_dir()) if d.is_dir() else p.error(f"{d} is no folder")
     names = a.systems or folders(a.runs)
@@ -136,12 +141,32 @@ def compare_files(argv):
             p.error(f"no {seq}.txt or {seq}.csv in {a.ref}")
         refs[seq] = read(f)
     try:
-        r = compare.compare(*X, refs, tuple(names), a.align, a.max_dt, a.cover, a.ref_clock)
-    except ValueError as e:
+        r = compare.compare(*X, refs, tuple(names), a.align, a.max_dt, a.cover, a.ref_clock, a.registry)
+    except (ValueError, OSError) as e:
         p.error(str(e))
     r.notes = notes + r.notes
     print(r)
+    if a.json:
+        write_json(a.json, r, X, refs, names, a.align, a.max_dt)
     return 3 if r.answer == "cannot tell" else 0
+
+
+def write_json(path, verdict, X, refs, names, align, max_dt):
+    """The verdict's fields and, for every run that was read, its losses."""
+    from dataclasses import asdict
+    from .evaluation import score
+    runs = []
+    for name, of in zip(names, X):
+        for seq, trajectories in of.items():
+            for k, t in enumerate(trajectories):
+                row = {"system": name, "sequence": seq, "run": k + 1, "losses": None}
+                try:
+                    if t is not None:
+                        row["losses"] = score.losses(refs[seq], t, align=align, max_diff=max_dt)
+                except (ValueError, np.linalg.LinAlgError) as e:
+                    row["why_not"] = str(e)
+                runs.append(row)
+    score.to_json({**asdict(verdict), "runs": runs}, path)
 
 
 def delta_of(text):
@@ -166,12 +191,17 @@ def score_files(argv):
     p.add_argument("--max-diff", type=float, default=0.01, help="poses this close in time are a pair, s (default %(default)s)")
     p.add_argument("--plot", type=Path, metavar="FILE", help="path and error over time, .pdf or .png (needs Matplotlib)")
     p.add_argument("--table", type=Path, metavar="FILE", help="one row per estimate, .csv, .md or .tex")
+    p.add_argument("--losses", type=float, nargs="?", const=1.0, metavar="S", help="count the stretches of more than S seconds without a pose (default 1) and score the pieces between")
+    p.add_argument("--offset", action="store_true", help="the ATE over time offsets of -50 to +50 ms, and a warning if the best is not 0")
+    p.add_argument("--json", type=Path, metavar="FILE", help="everything, --losses and --offset included, as JSON")
     a = p.parse_args(argv)
+    if a.losses is not None and not a.losses > 0:
+        p.error("--losses is a time in seconds, above 0")
     if not 0 <= a.max_diff < np.inf:
         p.error("--max-diff is a time in seconds, not negative")
     if a.table and a.table.suffix not in (".csv", ".md", ".tex"):
         p.error(f"{a.table}: a table is .csv, .md or .tex")
-    for out in (a.plot, a.table):
+    for out in (a.plot, a.table, a.json):
         if out and not out.resolve().parent.is_dir():
             p.error(f"{out.resolve().parent} is no folder")
     if a.plot and importlib.util.find_spec("matplotlib") is None:
@@ -188,29 +218,85 @@ def score_files(argv):
         ref = load(a.ref)
     except (OSError, ValueError, OverflowError) as e:
         p.error(f"the reference cannot be read: {e}")
-    results, rows, failed = [], [], 0
+    results, rows, failed, more = [], [], 0, []
+
+    def beyond(est, e):
+        """--losses and --offset of one estimate: print what was asked for, keep for --json what can be had."""
+        for key, asked, take, text in (("losses", a.losses is not None, lambda: score.losses(ref, est, None, a.losses or 1.0, a.align, a.max_diff), score.losses_text),
+                                       ("offset", a.offset, lambda: score.offsets(ref, est, a.align), score.offsets_text)):
+            if not (asked or a.json):
+                continue
+            try:
+                if not (hasattr(ref, "stamps") and hasattr(est, "stamps")):
+                    raise ValueError("needs stamps")
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")                           # the text says it
+                    e[key] = take()
+                if asked:
+                    print(text(e[key]))
+            except (ValueError, np.linalg.LinAlgError) as err:
+                e[key] = {"why_not": str(err)}
+                if asked:
+                    print(f"  {key}: {err}")
+
     for path in a.est:
         with warnings.catch_warnings(record=True) as said:
             warnings.simplefilter("always")
             try:
-                r = score.score(ref, load(path), a.align, *a.delta, a.max_diff)
+                est, extra = load(path), {}
+                r = score.score(ref, est, a.align, *a.delta, a.max_diff)
                 r.name = str(path)
                 results.append(r)
                 print(r)
+                beyond(est, extra)
+                more.append(extra)
             except (OSError, ValueError, OverflowError, np.linalg.LinAlgError) as e:
                 r, failed = (str(path), str(e)), 1
                 print(f"{path}: FAILED: {e}")
+                more.append({})
         rows.append(r)
         for w in said:
             print(f"  note    {w.message}")
     if a.table:
         score.table(rows, a.table)
+    if a.json:
+        score.to_json([{**row, **extra} for row, extra in zip(score.rows(rows), more)], a.json)
     if a.plot and results:
         try:
             score.plot(results, a.plot)
         except ValueError as e:                                             # an ending Matplotlib cannot write
             p.error(f"{a.plot}: {e}")
     return failed
+
+
+def stress_of(argv):
+    p = argparse.ArgumentParser(prog="python -m slamfoundry stress", description="What does a system make of a bad recording? (slamfoundry.stress)",
+                                epilog="The function takes nothing and returns (system, recording, ref). It is your code and is run as it is. "
+                                       "Exit code: 0, 1 if a case raised or could not be scored, 2 for a mistake in the call.")
+    p.add_argument("case", metavar="MODULE:FUNCTION", help="in a module that Python can import")
+    p.add_argument("--fault", action="append", metavar="NAME[=S]", help="black, dropped, blocked, imu_gap or time_offset, with its length in s; "
+                   "may be repeated (default: all that the recording's streams allow)")
+    p.add_argument("--seed", type=int, default=0, help="places the faults (default %(default)s)")
+    p.add_argument("--gap", type=float, default=1.0, help="a loss is this long without a pose, s (default %(default)s)")
+    p.add_argument("--align", default="se3", choices=("se3", "sim3", "yaw", "none"))
+    p.add_argument("--json", type=Path, metavar="FILE", help="the table as JSON")
+    a = p.parse_args(argv)
+    if a.json and not a.json.resolve().parent.is_dir():
+        p.error(f"{a.json.resolve().parent} is no folder")
+    from .evaluation import stress
+    faults = None
+    try:
+        if a.fault:
+            faults = [(n, float(v)) if eq else n for n, eq, v in (f.partition("=") for f in a.fault)]
+        module, _, name = a.case.partition(":")
+        system, recording, ref = getattr(importlib.import_module(module), name)()
+        r = stress.stress(system, recording, ref, faults, a.seed, a.align, a.gap)
+    except (ImportError, AttributeError, TypeError, ValueError, OSError) as e:
+        p.error(f"{a.case}: {e}")
+    print(r)
+    if a.json:
+        r.json(a.json)
+    return int(any(x["error"] for x in r.rows))
 
 
 def odometry_of(argv):
@@ -252,6 +338,8 @@ def main(argv=()):
         return score_files(argv[1:])
     if argv and argv[0] == "compare":
         return compare_files(argv[1:])
+    if argv and argv[0] == "stress":
+        return stress_of(argv[1:])
     if argv and argv[0] == "odometry":
         return odometry_of(argv[1:])
     if argv:

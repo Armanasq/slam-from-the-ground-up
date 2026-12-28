@@ -92,6 +92,10 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | to know whether the reference itself can be trusted: its clock, its frame, the length of its steps | `reference.against_gyro` with a gyroscope, `reference.against_poses` with LiDAR or visual odometry; print the report | 21 |
 | the errors of one estimate, how much of the reference it covers, and whether the reference holds | `slamfoundry score ref est`, from trajectories `score.score` | 02 |
 | to know whether one system is better than another, or whether my runs cannot tell | `slamfoundry compare runs/ --ref ref/`; from numbers `compare.judge`, from trajectories `compare.compare` | 35 |
+| how often a system lost its way and how long it took to come back | `slamfoundry score ref est --losses`; from trajectories `score.losses`, which also takes the `lost` flags of `lio.Odometry` | 02 |
+| to know whether the stamps of an estimate are early or late | `slamfoundry score ref est --offset`, `score.offsets` | 21 |
+| what a system makes of black images, missing frames, blocked scans, a gap or an offset of the IMU | `slamfoundry stress module:function`, `stress.stress`; `stress.kiss_icp` runs KISS-ICP on the same scans | 34 |
+| to say what a verdict's sequences were used for | `slamfoundry compare --registry uses.csv`, a CSV file with `sequence,use,by,date,note` | 35 |
 | the parts | `eval.align`, `eval.ate`, `eval.rpe`, `eval.kitti_score` | 02 |
 | to know whether the noise I gave fits | compare twice the last cost of `opt.solve` with `dof` in its history | 05 |
 | the covariance of a pose | `graph.PoseGraph.covariance(X, [k])` for pose number `k`; it warns when the residuals contradict the noise you gave | 05 |

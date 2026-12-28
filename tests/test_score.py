@@ -1,8 +1,10 @@
 """slamfoundry.score and `python -m slamfoundry score`: the errors of five poses counted by hand, evo on a made trajectory, and
 what must be said when an estimate covers part of the reference, has no stamps or cannot be read."""
 import csv
+import json
 import subprocess
 import sys
+import warnings
 
 import numpy as np
 import pytest
@@ -152,3 +154,122 @@ def test_matplotlib_only_for_a_figure(tmp_path):
     assert run() == "False"
     pytest.importorskip("matplotlib")
     assert run("--plot", str(tmp_path / "f.pdf")) == "True" and (tmp_path / "f.pdf").read_bytes().startswith(b"%PDF")
+
+
+# ---------- losses ----------
+
+def drive(t=None):
+    """A reference at 10 Hz for 100 s on a winding path."""
+    t = np.arange(1001) / 10 if t is None else t
+    return Trajectory(np.rint(t * 1e9).astype(np.int64), poses(np.c_[t, 5 * np.sin(t / 7), np.cos(t / 11)]))
+
+
+def holed():
+    """The reference's own poses, none between 20 and 30 s, none between 50 and 53 s, none after 90 s, and those between the
+    first two holes 0.3 m too high."""
+    ref = drive()
+    t = ref.seconds()
+    keep = np.flatnonzero((t <= 20) | ((t >= 30) & (t <= 50)) | ((t >= 53) & (t <= 90)))
+    T = ref.T[keep].copy()
+    T[(t[keep] >= 30) & (t[keep] <= 50), 2, 3] += 0.3
+    return ref, Trajectory(ref.stamps[keep], T)
+
+
+def test_losses_by_hand():
+    ref, est = holed()
+    r = score.losses(ref, est, align="none")
+    assert r["count"] == 3 and [x["length_s"] for x in r["losses"]] == pytest.approx([10, 3, 10])
+    assert [x["recovered"] for x in r["losses"]] == [True, True, False]
+    assert r["recover_median_s"] == pytest.approx(6.5) and r["recover_max_s"] == pytest.approx(10)
+    assert r["lost_share"] == pytest.approx(0.23) and r["longest_gap_s"] == pytest.approx(10) and r["start_s"] == 0
+    assert [p["poses"] for p in r["pieces"]] == [201, 201, 371]
+    assert [p["ate_m"] for p in r["pieces"]] == pytest.approx([0, 0.3, 0], abs=1e-12)
+    assert r["pieces_ate_m"] == pytest.approx(0.3 * np.sqrt(201 / 773))
+    text = score.losses_text(r)
+    assert "3 losses" in text and "23.0 %" in text and "not found again" in text
+
+
+def test_pieces_are_aligned_each_on_its_own():
+    """After a loss a system starts a world of its own: here the second piece is turned by 90 deg and 50 m away."""
+    ref, est = holed()
+    T = est.T.copy()
+    t = est.seconds(ref.stamps[0])
+    move = np.eye(4)
+    move[:3, :3], move[:3, 3] = exp_so3([0, 0, np.pi / 2]), [50, 0, 0]
+    T[t >= 30] = move @ T[t >= 30]
+    moved = Trajectory(est.stamps, T)
+    assert score.score(ref, moved).errors["ate_m"]["rmse"] > 5
+    assert [p["ate_m"] for p in score.losses(ref, moved)["pieces"]] == pytest.approx([0, 0, 0], abs=1e-9)
+
+
+def test_flags_lost_poses_a_late_start_and_a_run_of_nothing():
+    ref = drive()
+    t = ref.seconds()
+    flagged = score.losses(ref, ref, lost=(t > 20) & (t < 30))
+    assert flagged["count"] == 1 and flagged["losses"][0]["length_s"] == pytest.approx(10) and flagged["lost_share"] == pytest.approx(0.1)
+    late = score.losses(ref, ref[np.flatnonzero(t >= 5)])
+    assert late["count"] == 0 and late["start_s"] == pytest.approx(5) and late["lost_share"] == pytest.approx(0.05)
+    nothing = score.losses(ref, ref, lost=np.ones(len(ref), bool))
+    assert nothing["count"] == 0 and nothing["start_s"] == pytest.approx(100) and nothing["lost_share"] == 1 and nothing["pieces"] == []
+    assert score.losses(ref, ref, gap=0.05)["count"] == 1000                  # every step is longer
+    for bad in (dict(gap=0), dict(lost=[True])):
+        with pytest.raises(ValueError):
+            score.losses(ref, ref, **bad)
+
+
+# ---------- the offset ----------
+
+def curve(t):
+    return np.c_[3 * np.cos(t), 3 * np.sin(1.3 * t), np.sin(0.7 * t)]
+
+
+def sampled(t, late=0.0):
+    """The curve at the times t, its stamps `late` seconds after them."""
+    return Trajectory(10**12 + np.rint((t + late) * 1e9).astype(np.int64), poses(curve(t)))
+
+
+@pytest.mark.parametrize("late", [-0.020, 0.0, 0.0137])
+def test_an_offset_of_the_stamps_is_found(late):
+    """The truth is the closed form: the estimate is sampled from it, not from the reference's samples."""
+    ref, est = sampled(np.arange(0, 20, 0.01)), sampled(np.arange(0.503, 19.5, 0.1), late)
+    if late:
+        with pytest.warns(UserWarning, match="not 0"):
+            r = score.offsets(ref, est)
+    else:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            r = score.offsets(ref, est)
+    assert r["offset_s"] == pytest.approx(-late, abs=0.001) and not r["at_edge"] and (r["warning"] != "") == bool(late)
+    assert r["rmse"] <= r["rmse_0"] and len(r["offsets_s"]) == 101 and r["offsets_s"][0] == -0.05
+
+
+def test_an_offset_that_cannot_be_told_and_one_out_of_range():
+    t = np.arange(0, 20, 0.01)
+    line = Trajectory(np.rint(t * 1e9).astype(np.int64), poses(np.outer(t, [1.0, 2.0, 0.0])))
+    r = score.offsets(line, line[np.arange(0, len(t), 7)])
+    assert r["offset_s"] is None and "cannot be told" in score.offsets_text(r)
+    with pytest.warns(UserWarning):
+        far = score.offsets(sampled(t), sampled(np.arange(0.5, 19.5, 0.1), -0.08))
+    assert far["offset_s"] == pytest.approx(0.05) and far["at_edge"]
+
+
+def test_a_hole_of_the_reference_is_not_bridged():
+    t = np.arange(0, 20, 0.01)
+    ref = sampled(t[(t < 5) | (t > 9)])
+    est = sampled(np.arange(0.5, 19.5, 0.1))
+    r = score.offsets(ref, est)
+    s = est.seconds(10**12)
+    assert r["offset_s"] == 0 and r["poses"] == int(((s + 0.05 < 4.99) | (s - 0.05 > 9.01)).sum())
+
+
+def test_the_command_with_losses_offsets_and_json(tmp_path, capsys):
+    ref, est = holed()
+    for name, tr in (("ref", ref), ("est", est)):
+        tum.write_trajectory(tmp_path / f"{name}.txt", tr)
+    assert main(["score", str(tmp_path / "ref.txt"), str(tmp_path / "est.txt")]) == 0
+    plain = capsys.readouterr().out
+    assert main(["score", str(tmp_path / "ref.txt"), str(tmp_path / "est.txt"), "--losses", "--offset", "--json", str(tmp_path / "r.json")]) == 0
+    more = capsys.readouterr().out
+    assert more.startswith(plain.rstrip("\n")) and "3 losses" in more and "best offset" in more
+    doc = json.loads((tmp_path / "r.json").read_text())
+    assert doc[0]["losses"]["count"] == 3 and "offset" in doc[0] and doc[0]["matched"] == 773

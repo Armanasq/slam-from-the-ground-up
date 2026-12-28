@@ -15,11 +15,23 @@ their signs flipped (Wilcoxon's signed ranks); the claim is then about sequences
 
 Two consequences are arithmetic: three runs each on one sequence never give p below 0.10, and one run each needs six sequences.
 
-What it cannot do. It takes the runs as independent and made alike: the same machine, the same load, the same settings. It
+What counts as a run. A run is evidence by being independent of the others, and a system that gives the same output every time has
+been run once however often it was started. So compare counts the runs of a system on a sequence as one where they are all one
+trajectory to the last bit, and says so; where one system repeats itself and no run of the other gave a trajectory, those count as
+one too. What is not recognised as a copy counts as a run of its own: runs that differ in any digit (sums of threads or a graphics
+card are enough for that), equal runs among unequal ones, and runs without a trajectory against a system that varies, which carry
+nothing to tell a crash that repeats itself from three crashes. judge and p_value see numbers only, and equal numbers are no sign
+of one run repeated (errors are rounded, counts are whole): each counts, and judge notes where all of a system's are equal. One run
+against ten that vary is a weak test (p is at least 2/11); that the ten all lie above one number is another test, not made here.
+
+What it cannot do. It takes the runs it counts as independent and made alike: the same machine, the same load, the same settings. It
 does not know which sensor a trajectory is of: a run of the camera scored against a reference of the IMU carries the distance between
 the two as error. Files name no frame, so nothing is checked there; names that a caller's Trajectory objects give are compared.
 It judges the error it is given. Of the reference it asks one thing: do the runs of both systems say that its clock is off? A run is a
-second sensor, and an offset that two systems share is not the fault of one. Its positions are not checked, see slamfoundry.reference."""
+second sensor, and an offset that two systems share is not the fault of one. Its positions are not checked, see slamfoundry.reference.
+With a registry, a CSV file of what each sequence was used for (read_registry), it says whether the verdict rests on data used for
+development."""
+import csv
 import warnings
 from dataclasses import dataclass, field
 
@@ -33,6 +45,7 @@ SIMS = 2000                          # simulated comparisons behind each stateme
 SEEN = 0.02                          # s; a run by which only larger errors of the reference's clock would show does not count
 AGREE = 0.005                        # s; clocks found from two good systems differ by up to 2.3 ms (EuRoC V2_03), smaller offsets are not reported
 MOST = 50                            # runs or sequences beyond this are not recommended, the difference is called too small
+USES = "development", "held-out"     # of a sequence in a registry
 
 
 @dataclass
@@ -50,6 +63,7 @@ class Verdict:
     single: bool = False
     errors: tuple = ()
     notes: list = field(default_factory=list)
+    copies: bool = False             # some runs were copies and counted as one
 
     def __str__(self):
         a, b = self.names
@@ -72,6 +86,7 @@ class Verdict:
             unit = "sequences with one run each" if self.single else "runs per system and sequence"
             found = f"these runs would show a difference of {100 * (1 - 1 / self.detectable):.0f} % four times in five" if np.isfinite(self.detectable) else "these runs cannot show any difference"
             out.append(f"next        {found}" + (f"; about {self.needed} {unit} would show the one found" if self.needed else
+                                                "; more runs of a system that repeats itself add nothing, other sequences would" if self.copies and not self.single else
                                                 f"; the one found would take more than {MOST} {unit}" if np.isfinite(self.ratio) and self.ratio != 1 else ""))
         return "\n".join(out)
 
@@ -139,7 +154,7 @@ def _statistic(A, B):
 
 
 def p_value(A, B):
-    """Two-sided exact p. A and B: one array of errors per sequence; np.inf is a failed run."""
+    """Two-sided exact p. A and B: one array of errors per sequence; np.inf is a failed run. Every number counts as a run."""
     t, v, p = _statistic(*([np.asarray(x, float) for x in X] for X in (A, B)))
     return float(min(1, p[np.abs(v) >= abs(t) - 1e-5].sum()))
 
@@ -224,11 +239,44 @@ def _tables(A, B):
     return out
 
 
-def judge(A, B, names=("A", "B")):
+def read_registry(path):
+    """The rows [{column: text}] of a registry: a CSV file with a line per use of a sequence, columns sequence, use (development: it
+    was looked at to design, tune or choose; held-out: it was only measured on), and, for a reader, by (who opened it), date and note."""
+    with open(path, newline="") as f:
+        rows = [{k: (v or "").strip() for k, v in r.items() if k} for r in csv.DictReader(f)]
+    for n, r in enumerate(rows, 2):
+        if not r.get("sequence") or r.get("use") not in USES:
+            raise ValueError(f"{path}, line {n}: a sequence and a use, {' or '.join(USES)}, got {r}")
+    return rows
+
+
+def _registered(r, path):
+    """Notes on what the sequences of the verdict r were used for, by the registry at path."""
+    rows, seqs = read_registry(path), list(r.errors[0])
+    of = {s: [x for x in rows if x["sequence"] == s] for s in seqs}
+    dev = [s for s in seqs if any(x["use"] == "development" for x in of[s])]
+    held = [s + (f" (opened by {', '.join(dict.fromkeys(x['by'] for x in of[s] if x.get('by')))})" if any(x.get("by") for x in of[s]) else "")
+            for s in seqs if of[s] and s not in dev]
+    unknown = [s for s in seqs if not of[s]]
+    what = "the verdict rests on" if r.answer != "cannot tell" else "the comparison uses"
+    if dev:
+        r.notes.append(f"{what} data used for development (by the registry): {', '.join(dev)} ({len(dev)} of {len(seqs)} sequences)")
+    elif not unknown:
+        r.notes.append(f"{what} no data used for development, by the registry")
+    if held:
+        r.notes.append(f"held out from development, by the registry: {', '.join(held)}")
+    if unknown:
+        r.notes.append(f"not in the registry, so nothing is known of its use: {', '.join(unknown)}")
+
+
+def judge(A, B, names=("A", "B"), registry=None):
     """The verdict on errors {sequence: [one per run]}, smaller being better, np.inf for a failed run. Both need the same sequences.
     An error of 0 is an error: the test ranks it first. The ratio of the errors is from the sequences that have one, where the medians are
-    finite and either both above 0 or both 0: no number says how many times 0 goes into a positive error."""
+    finite and either both above 0 or both 0: no number says how many times 0 goes into a positive error.
+    registry: the file of read_registry, for a note on what the sequences were used for."""
     a, b = _tables(A, B)
+    notes = [f"{name}, {s}: all {len(x)} runs have one error to the last digit; every one counts as a run here. If they are one deterministic run repeated, give it once"
+             for name, X in zip(names, (a, b)) for s, x in zip(A, X) if len(x) > 1 and np.isfinite(x[0]) and (x == x[0]).all()]
     t, v, w = _statistic(a, b)
     p = float(min(1, w[np.abs(v) >= abs(t) - 1e-5].sum()))
     m = np.array([[np.median(x), np.median(y)] for x, y in zip(a, b)])
@@ -238,7 +286,8 @@ def judge(A, B, names=("A", "B")):
     x, y = np.where(m[fine, :1] == m[fine, 1:], 1.0, m[fine]).T                                       # equal medians, 0 among them: ratio 1
     ratio = float(np.exp(np.log(x / y).mean())) if fine.any() else np.nan
     power = _Power(a, b)
-    r = Verdict("cannot tell", p, ratio, power.detectable(), names=tuple(names), single=power.single, errors=(dict(zip(A, a)), dict(zip(A, b))))
+    r = Verdict("cannot tell", p, ratio, power.detectable(), names=tuple(names), single=power.single, errors=(dict(zip(A, a)), dict(zip(A, b))),
+                notes=notes)
     best = float(w[np.abs(v) >= np.abs(v).max() - 1e-5].sum())
     if p <= LEVEL:
         r.answer = "B" if t > 0 else "A"
@@ -252,6 +301,8 @@ def judge(A, B, names=("A", "B")):
         r.why = "the difference is no larger than the spread between " + ("sequences" if power.single else "runs")
     if r.answer == "cannot tell":
         r.needed = power.needed(ratio)
+    if registry:
+        _registered(r, registry)
     return r
 
 
@@ -334,16 +385,31 @@ def _clocks(refs, A, B, names):
     return off, notes
 
 
-def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, clock=0.0):
+def _same(runs):
+    """Are these runs, more than one, a single trajectory to the last bit?"""
+    return len(runs) > 1 and all(r is not None for r in runs) and \
+        all(np.array_equal(r.stamps, runs[0].stamps) and np.array_equal(r.T, runs[0].T) for r in runs[1:])
+
+
+def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, clock=0.0, registry=None):
     """The verdict on trajectories: A and B {sequence: [Trajectory or None, ...]}, refs {sequence: Trajectory}. align as in eval.align.
     clock: by how much the reference's clock may be wrong, s. All runs are scored again with it early and late by that much, and a verdict that does
     not survive both is withdrawn. So is one that does not survive the clock that the runs of both systems give the reference.
-    Whole poses are paired and none is interpolated: an offset below half the time between two poses changes no score, and its error stays in all."""
+    Whole poses are paired and none is interpolated: an offset below half the time between two poses changes no score, and its error stays in all.
+    registry: the file of read_registry, for a note on what the sequences were used for."""
     missing = sorted((set(A) | set(B)) - set(refs))
     if missing:
         raise ValueError(f"no reference for {missing}")
     A, B = ({s: X.get(s) or [None] for s in {**A, **B}} for X in (A, B))
     notes, low, pairs = [], 1.0, {}
+    same = {s: (_same(A[s]), _same(B[s])) for s in A}
+    copied = [(name, X, s) for i, (name, X) in enumerate(zip(names, (A, B))) for s in X
+              if same[s][i] or same[s][1 - i] and len(X[s]) > 1 and all(r is None for r in X[s])]
+    for name, X, s in copied:
+        notes.append(f"{name}, {s}: the {len(X[s])} runs " + ("gave no trajectory, and the other system repeats itself" if X[s][0] is None else
+                     "are one trajectory to the last bit, as a deterministic system gives") + ": counted as one")
+    for _, X, s in copied:
+        X[s] = X[s][:1]
 
     def errors(shift, say=False, off={}):
         nonlocal low
@@ -360,11 +426,14 @@ def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, c
                     pairs.setdefault(s, []).append([n for e, _, _, n in got if np.isfinite(e)])
         return out
     r = judge(*errors(0.0, True), names)
+    if copied:
+        r.copies = True
+        r.needed = r.needed if r.single else None
     for s, (a, b) in pairs.items():
         if a and b and max(np.median(a), np.median(b)) > 2 * min(np.median(a), np.median(b)):
             notes.append(f"{s}: {names[0]} is scored on {np.median(a):.0f} poses of a run and {names[1]} on {np.median(b):.0f}: the two errors are not taken at the same moments")
     off, said = _clocks(refs, A, B, names)
-    r.notes = notes + [f"every other run covers at least {100 * low:.0f} % of its reference", *said, "positions of the reference not checked" + (f", its clock taken as right to {1e3 * clock:g} ms" if clock else "")]
+    r.notes = notes + [f"every other run covers at least {100 * low:.0f} % of its reference", *said, "positions of the reference not checked" + (f", its clock taken as right to {1e3 * clock:g} ms" if clock else "")] + r.notes
     if off:
         q = judge(*errors(0.0, off=off), names)
         if q.answer != r.answer:
@@ -378,4 +447,6 @@ def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, c
                 r.answer = "cannot tell"
                 r.needed = None
                 break
+    if registry:
+        _registered(r, registry)                          # the last word: the answer may have been withdrawn above
     return r
