@@ -141,6 +141,11 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   300 steps, from the chordal start in 42
 - The kernels read an array of doubles that does not start at a multiple of 8 bytes (a field of a packed record, for example) without copying it. The x86-64 processors they were tested on do this correctly; C++ does not promise it, and
   another processor may stop. `np.require(a, requirements="A")` makes an aligned copy. Seen in `tree.cpp` with a build that checks for it; the other kernels take their arrays the same way
+- `opt.SolveReport` gives the same `status` for the same case from `solve.solve`, `opt.solve`, `ba.solve`, `certify.newton`, `robust.gnc` and `fusion.solve`. The check that every optimiser does so FAILS: on input that is not
+  finite `calib.calibrate_rotation`, `vio.Window`, `vio.align` and `certify.staircase` raise an error that says "not finite", because a caller that ignores a report would go on with the answer, and `staircase` raises for a graph in two parts. `vio.Window` and
+  `vio.align` run a fixed number of iterations and say `max_iter` on a good day. `registration`, `direct` and `lio` keep reports of their own. Weakly seen directions are not reported, only unseen ones
+- `vio.Window(imu=False)`: the hold on the global pose, which only the first prior gives, fades as keyframes are marginalised. On V2_01 the information along the six rigid motions falls from 1e6 to as little as 7e-7
+  within 20 keyframes, with first estimates or without, and 11 of 300 solves report `singular`. Why it fades that far has not been looked into
 - `direct.align_affine` tells only by its number of iterations that it did not settle, and a wrong minimum of `align_se3` shows only in a large RMS
 - Chapter 29: masking people who sit still costs 2.5 mm per frame pair, and no gain is shown on walking_static
 - Chapter 30: 73 % of the voxels labelled car are cars. The summed log-probabilities of `semantic.fuse_logprob` state too high a confidence, 3.3 points from the truth on average; divided by the number of views they are 1.3 points from it
