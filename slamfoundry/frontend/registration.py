@@ -5,6 +5,8 @@ Conventions: registration returns T = T_target_source, so that target ~ T @ sour
 Updates are xi = (rho, phi) applied on the left as T <- (Exp(phi), rho) T. At xi = 0 this has the same Jacobian as
 the SE(3) exponential, so Gauss-Newton converges to the same point; it avoids needing chapter 03's SE(3) maps.
 """
+import functools
+
 import numpy as np
 from scipy.spatial import cKDTree
 from .. import _native
@@ -64,7 +66,12 @@ class Cloud:
         self.tree = Tree(self.P)
         w, V = np.linalg.eigh(local_covariances(self.P, k, self.tree))
         self.N = V[:, :, 0]                                    # eigenvector of the smallest eigenvalue
-        self.C = np.einsum("nij,j,nkj->nik", V, [eps, 1.0, 1.0], V)   # eq-gicp-cov: diag(eps, 1, 1) in the PCA frame
+        self._V, self._eps = V, eps
+
+    @functools.cached_property
+    def C(self):
+        """eq-gicp-cov: diag(eps, 1, 1) in the PCA frame, made when GICP first asks."""
+        return np.einsum("nij,j,nkj->nik", self._V, [self._eps, 1.0, 1.0], self._V)
 
 
 # ---------- the two steps of ICP ----------
@@ -170,6 +177,13 @@ def _on_card(src, tgt, method, max_dist):
     return twin and gpu.Match(method, src.P, src.C if method == "gicp" else None, twin, getattr(tgt, what), tgt.cell if method == "ndt" else max_dist)
 
 
+def _plane_twin(tgt):
+    """The compiled tree of a target whose points it holds: its `pairs` does the search and the Jacobian of a point-to-plane step."""
+    tree = getattr(tgt, "tree", None)
+    twin = tree.twin() if isinstance(tree, Tree) else None
+    return twin if twin and len(tgt.N) == len(tgt.P) and np.array_equal(tree.data, tgt.P) else None
+
+
 def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=60, tol=1e-6, history=None):
     """Align src (a Cloud) to tgt (a Cloud, or an NDTMap for method 'ndt'). Returns T_tgt_src and a dict: iterations,
     inliers, H (the last Hessian), stopped ("tol": the update fell below tol, in m and rad; "max_iter"; "too_few_pairs": T
@@ -178,10 +192,12 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
     T = np.eye(4) if T0 is None else T0.copy()
     H, n, it, stopped = None, 0, 0, "max_iter"
     card = _on_card(src, tgt, method, max_dist)
+    twin = _plane_twin(tgt) if method == "point_to_plane" else None
+    at = T
     for it in range(1, max_iter + 1):
         at, sums = T, card and card.sums(T)
         if sums is None:                                               # also when a matrix has no inverse on the card
-            card, P = None, transform(T, src.P)
+            card, P = None, None if twin else transform(T, src.P)
         if history is not None:
             history.append(T.copy())
         if card:
@@ -203,6 +219,15 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
             except np.linalg.LinAlgError:                              # no point, or too few, in a cell of the map
                 H, n, stopped = None, 0, "too_few_pairs"
                 break
+            T = apply_update(xi, T)
+        elif twin:
+            N, D, J, n = twin.pairs(src.P @ T[:3, :3].T, T[:3, 3], tgt.N, max_dist)
+            if n < 6:
+                H, stopped = None, "too_few_pairs"
+                break
+            J, r = J[:n], np.einsum("ij,ij->i", N[:n], D[:n])          # the rest of point_to_plane_step
+            H = J.T @ J
+            xi = -np.linalg.solve(H, J.T @ r)
             T = apply_update(xi, T)
         else:
             i, j = associate(P, tgt.tree, max_dist)
@@ -232,8 +257,8 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
         if np.linalg.norm(xi[:3]) < tol and np.linalg.norm(xi[3:]) < tol:
             stopped = "tol"
             break
-    if card:
-        P = transform(at, src.P)
+    if card or twin:
+        P = transform(at, src.P)                                       # the scan as the last step saw it
     if stopped == "too_few_pairs":                                     # a step threw the scan off its target: forget it
         T = np.eye(4) if T0 is None else T0.copy()
     if history is not None:

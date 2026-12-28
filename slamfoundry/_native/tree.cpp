@@ -1,7 +1,7 @@
 // Exact nearest neighbours in three dimensions: the twin of SciPy's k-d tree as slamfoundry.registration asks it. A registration asks
 // for the same points again and again, moved by a little, so from the second call on some candidates are kept for each query, with
 // a distance bound that proves the answer unchanged (the idea is that of lidar.cpp). Also the covariance of the neighbours of
-// every point, the twin of registration.local_covariances.
+// every point, the twin of registration.local_covariances, and the pairs of a point-to-plane step.
 #include "tree.h"
 #include <algorithm>
 #include <cmath>
@@ -80,6 +80,18 @@ class Tree {
         }
     }
 
+    // The search of every query, with the candidates kept from the last call of the same size: take(i, how many found, them) for each
+    template <class F> void each(const double *q, Size m, int k, double ub, F &&take) {
+        std::lock_guard<std::mutex> lock(busy);
+        const bool again = asked == m && k_ == k && k <= MOST && m <= MOST / (Size(k) + EXTRA);
+        if (!again) anchors.clear();
+        else if (anchors.empty()) anchors.assign(m, Anchor{{0, 0, 0}, -1, 0}), kept.resize(m * (k + EXTRA));
+        asked = m, k_ = k;
+        std::vector<Near> near(k), wide(again ? k + EXTRA : 0);
+        for (Size i = 0; i < m; ++i)
+            take(i, again ? nearest_kept(i, q + 3 * i, k, ub, near.data(), wide.data()) : nearest(t, q + 3 * i, k, ub, near.data()), near.data());
+    }
+
 public:
     View t{};
 
@@ -108,21 +120,47 @@ public:
         const double *q = Q.data();
         {
             py::gil_scoped_release nogil;
-            std::lock_guard<std::mutex> lock(busy);
-            const bool again = asked == m && k_ == k && k <= MOST && m <= MOST / (Size(k) + EXTRA);
-            if (!again) anchors.clear();
-            else if (anchors.empty()) anchors.assign(m, Anchor{{0, 0, 0}, -1, 0}), kept.resize(m * (k + EXTRA));
-            asked = m, k_ = k;
-            std::vector<Near> near(k), wide(again ? k + EXTRA : 0);
-            for (Size i = 0; i < m; ++i) {
-                const int found = again ? nearest_kept(i, q + 3 * i, k, ub, near.data(), wide.data()) : nearest(t, q + 3 * i, k, ub, near.data());
+            each(q, m, k, ub, [&](Size i, int found, const Near *near) {
                 for (int a = 0; a < k; ++a) {
                     d[i * k + a] = a < found ? std::sqrt(near[a].d2) : std::numeric_limits<double>::infinity();
                     j[i * k + a] = a < found ? near[a].p.id : t.n;
                 }
-            }
+            });
         }
         return py::make_tuple(D, J);
+    }
+
+    // The pairs of one point-to-plane step of slamfoundry.registration: the twin of its search, gathering and Jacobian. Q: the scan
+    // turned but not yet shifted, shift: added here; N: one normal for each point of the tree. For each of the n points with a neighbour
+    // closer than ub, in the first n rows: the normal of the neighbour, d = p - neighbour, and (n, p x n), all in NumPy's order of
+    // operations, so the same bits. The sums over the rows stay with BLAS in Python.
+    py::tuple pairs(const Reals &Q, const Reals &shift, const Reals &N, double ub) {
+        const Size m = points(Q, "pairs");
+        if (shift.ndim() != 1 || shift.shape(0) != 3) throw py::value_error("pairs: a shift of 3 numbers is needed");
+        if (N.ndim() != 2 || N.shape(0) != t.n || N.shape(1) != 3) throw py::value_error("pairs: one normal for each point of the tree");
+        if (std::isnan(ub)) throw py::value_error("pairs: the bound is not a number");
+        ub = std::max(ub, 0.0);
+        Reals normal({m, Size(3)}), diff({m, Size(3)}), jac({m, Size(6)});
+        double *nv = normal.mutable_data(), *dv = diff.mutable_data(), *jv = jac.mutable_data();
+        const double *q = Q.data(), *s = shift.data(), *nt = N.data();
+        std::vector<double> moved(3 * m);
+        Size n = 0;
+        {
+            py::gil_scoped_release nogil;
+            for (Size i = 0; i < 3 * m; ++i) {
+                moved[i] = q[i] + s[i % 3];
+                if (!std::isfinite(moved[i])) throw std::invalid_argument("pairs: every coordinate must be finite");
+            }
+            each(moved.data(), m, 1, ub, [&](Size i, int found, const Near *near) {
+                if (!found) return;
+                const double *p = &moved[3 * i], *u = near->p.x, *e = nt + 3 * near->p.id;
+                double *row = jv + 6 * n;
+                for (int a = 0; a < 3; ++a) nv[3 * n + a] = row[a] = e[a], dv[3 * n + a] = p[a] - u[a];
+                row[3] = p[1] * e[2] - p[2] * e[1], row[4] = p[2] * e[0] - p[0] * e[2], row[5] = p[0] * e[1] - p[1] * e[0];
+                ++n;
+            });
+        }
+        return py::make_tuple(normal, diff, jac, n);
     }
 
     // The covariance of the k nearest points of every point, itself included. The sums run in the order of the neighbours, as in NumPy.
@@ -153,6 +191,7 @@ PYBIND11_MODULE(tree, mod) {
     py::class_<Tree>(mod, "Tree")
         .def(py::init<const Reals &>(), py::arg("P"))
         .def("query", &Tree::query, py::arg("Q"), py::arg("k"), py::arg("distance_upper_bound"))
+        .def("pairs", &Tree::pairs, py::arg("Q"), py::arg("shift"), py::arg("N"), py::arg("distance_upper_bound"))
         .def("covariances", &Tree::covariances, py::arg("k"))
         .def("view", [](const Tree &tree) { return py::capsule(&tree.t, VIEW); });       // for registration_cuda.cu, which holds the tree meanwhile
 }

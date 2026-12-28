@@ -103,3 +103,21 @@ def test_what_is_refused():
             match(method, src, tgt, **bad) if method in PLACE else _native.load("registration_cuda").Match(method, src.P, None, tgt.tree.twin(), tgt.N, 2.0)
     with pytest.raises(ValueError):
         match("point_to_plane", src, tgt).sums(np.eye(3))
+
+
+def test_a_loop_of_lidar_slam_is_the_same(monkeypatch):
+    """lidar_slam's registration of two local maps, with its clouds kept from the first time: card and processor."""
+    from slamfoundry import lidar_slam
+    from test_lidar_slam import Given, pose, scan, town
+    rng = np.random.default_rng(5)
+    world, T = town(rng), np.array([pose(x, -40.0, 0.0) for x in (0.0, 1.0)])
+    slam = lidar_slam.LidarSLAM(odometry=Given(T))
+    for t in T:
+        slam.step(scan(world, t, rng))
+    slam.key, slam.scans, slam.way = [0, 1], [slam.scans[0], scan(world, T[1], rng)], [0.0, 100.0]
+    plain = slam._register(0, 1, slam._cloud(1, 1.0), 0, 0.1)
+    monkeypatch.setattr(_native, "_cuda", True)
+    monkeypatch.setattr(rg, "_CUDA_FROM", 0)
+    card = slam._register(0, 1, slam._cloud(1, 1.0), 0, 0.1)
+    assert isinstance(plain, lidar_slam.Loop) and isinstance(card, lidar_slam.Loop), (plain, card)
+    assert np.abs(card.T - plain.T).max() < 1e-9 and np.allclose(card.cov, plain.cov, rtol=1e-6, atol=0) and card.overlap == plain.overlap

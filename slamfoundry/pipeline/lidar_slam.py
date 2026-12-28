@@ -73,6 +73,7 @@ class LidarSLAM:
         self.key, self.scans, self.contexts, self.ring = [], [], [], []      # keyframes: number of the scan, points, descriptor, ring key
         self.loops, self.refused = [], []                          # Loop; (j, i, reason)
         self.searched = -np.inf                                    # m driven at the last keyframe searched
+        self._clouds = {}                                          # the last local maps made into clouds
         self.done, self.solved = 0, None                           # keyframes searched for a loop; (number of loops, poses, weights, chi2, dof)
 
     def step(self, P):
@@ -94,10 +95,26 @@ class LidarSLAM:
             self.done += 1
         return T
 
+    def _near(self, k):
+        """The keyframes within `reach` of way of keyframe k."""
+        way = np.array([self.way[i] for i in self.key])
+        return np.flatnonzero(np.abs(way - way[k]) <= self.cfg.reach)
+
+    def _cloud(self, k, voxel):
+        """The local map of keyframe k as a registration.Cloud. The same earlier keyframes are tried again and again, so the last 32
+        clouds are kept, about 100 MB. A map changes only while keyframes still come within its reach, and then it is made anew."""
+        name = k, voxel, int(self._near(k)[-1])
+        cloud = self._clouds.pop(name, None)
+        if cloud is None:
+            cloud = registration.Cloud(self._local(k, voxel))
+        self._clouds[name] = cloud                                 # the newest at the end
+        if len(self._clouds) > 32:
+            del self._clouds[next(iter(self._clouds))]
+        return cloud
+
     def _local(self, k, voxel):
         """The scans within `reach` of keyframe k, in its frame."""
-        way = np.array([self.way[i] for i in self.key])
-        near = np.flatnonzero(np.abs(way - way[k]) <= self.cfg.reach)
+        near = self._near(k)
         near = near[np.argsort(np.abs(near - k), kind="stable")]                 # k's own points first: they are kept where voxels are shared
         back = inv_T(self.odometry.poses[self.key[k]])
         P = np.concatenate([transform(back @ self.odometry.poses[self.key[n]], self.scans[n]) for n in near])
@@ -122,7 +139,7 @@ class LidarSLAM:
                 continue
             tried.append(i)
             if src is None:
-                src = registration.Cloud(self._local(j, 2 * cfg.voxel))
+                src = self._cloud(j, 2 * cfg.voxel)
             found = self._register(i, j, src, int(shift[c]), float(d[c]))
             if isinstance(found, Loop):
                 self.loops.append(found)
@@ -134,12 +151,12 @@ class LidarSLAM:
         cfg = self.cfg
         T = np.eye(4)
         T[:3, :3] = lie.exp_so3([0.0, 0.0, -place.shift_to_yaw(shift)])       # that yaw goes from i to j, T from j to i
-        tgt = registration.Cloud(self._local(i, 2 * cfg.voxel))               # a coarse map turns most wrong places away
+        tgt = self._cloud(i, 2 * cfg.voxel)                                   # a coarse map turns most wrong places away
         for d in cfg.max_dist[:-1]:
             T, _ = registration.register(src, tgt, T, max_dist=d, max_iter=30, tol=1e-3)
         if _cover(src, tgt, T, 2 * cfg.voxel) < cfg.min_overlap:
             return "the coarse maps do not cover each other"
-        tgt = registration.Cloud(self._local(i, cfg.voxel))
+        tgt = self._cloud(i, cfg.voxel)
         T, info = registration.register(src, tgt, T, max_dist=cfg.max_dist[-1])
         overlap = _cover(src, tgt, T, cfg.voxel)
         if overlap < cfg.min_overlap:
