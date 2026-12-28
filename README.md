@@ -121,12 +121,12 @@ Chapter 13 builds this solver, and chapter 14 shows what one false loop closure 
 | Extra | Adds | Needed for |
 |---|---|---|
 | `check` | GTSAM 4.2, evo 1.38.0, pytest and a few smaller ones; NumPy below 2, which GTSAM 4.2 needs | the tests and labs; used to check `slamfoundry`, and by the few chapters that solve a graph in GTSAM |
-| `labs` | OpenCV, Open3D | chapters 07 onward |
+| `labs` | Matplotlib, OpenCV, Open3D | the figures of all chapters; the other two from chapter 07 on |
 | `fast` | Numba | compiled LiDAR kernels (chapter 26) |
 | `learned` | PyTorch | chapter 31 |
 | `bags` | rosbags | reading ROS 1 and ROS 2 bags of your own, without ROS (`slamfoundry.io.bag`) |
 
-`slamfoundry` by itself needs only NumPy, SciPy and Matplotlib. It is tested with NumPy 1.26 on Python 3.10, which the published
+`slamfoundry` by itself needs only NumPy, SciPy and Pillow. It is tested with NumPy 1.26 on Python 3.10, which the published
 numbers use, and with NumPy 2 on Python 3.12.
 
 Chapters 10, 16, 20, 29, 31 and 35 also compare with ORB-SLAM3 or DPVO, which you build yourself.
@@ -198,7 +198,7 @@ wrong, untested or limited beyond that.
 
 ## The library
 
-`slamfoundry` depends on NumPy, SciPy and Matplotlib; the heavier packages are imported only by the functions that use
+`slamfoundry` depends on NumPy, SciPy and Pillow; the heavier packages are imported only by the functions that use
 them. It is written to be read beside the chapters. It is not a production SLAM system, and names can still change
 between versions.
 

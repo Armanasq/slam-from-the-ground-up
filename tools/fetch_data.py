@@ -35,6 +35,7 @@ HALL = (ETH + "7b2419c1-62b5-4714-b7f8-485e5fe3e5fe/content", 12683729426)   # m
 KITTI = "https://s3.eu-central-1.amazonaws.com/avg-kitti/"
 GRAY = (KITTI + "data_odometry_gray.zip", 23166524501)
 POSES = (KITTI + "data_odometry_poses.zip", 1309620)
+SCANS = (KITTI + "data_odometry_velodyne.zip", 84786535790)
 CALIB = (KITTI + "data_odometry_calib.zip", 600238)
 TUM = "https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_{}.tgz"
 
@@ -68,6 +69,8 @@ ENTRIES = [
         ("05", "06a4ebdb9ee084d0698e018d7a8d13f8ca1de2c5cdc475bb9cf97fdb8abb35d2"),
         ("06", "c6b7c43f49b33846f23a06d6e11d0c0eec8af805e53b1388631283b6fb5efb64"),
         ("07", "79789c1d0e797dbd8b84ad5a81cd341f8e7e153f2b223ace32958690bbeae520"))],
+    *[dict(name=f"kitti_{s}_velodyne", url=SCANS[0], size=SCANS[1], prefix=f"dataset/sequences/{s}/velodyne/", strip="dataset/sequences/",
+           dest="kitti", sha256=None) for s in ("05", "06", "07")],
     dict(name="kitti_calib", url=CALIB[0], size=CALIB[1], dest="kitti/data_odometry_calib.zip",
          sha256="fa45d2bbff828776e6df689b161415fb7cd719345454b6d3567c2ff81fa4d075",
          place={f"dataset/sequences/{s}/calib.txt": f"kitti/{s}/calib.txt" for s in ("05", "06", "07")}),
