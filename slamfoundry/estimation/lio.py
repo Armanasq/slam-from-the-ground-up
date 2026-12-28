@@ -264,24 +264,52 @@ def scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=1e-4, kernel=
     return T, {"iterations": it, "inliers": n, "H": H, "share": n / max(len(src), 1), "stopped": stopped}
 
 
-class Odometry:
+class _ScanToMap:
+    """What Odometry and LIO have in common: the map, and what each scan was worth."""
+    window = None
+
+    def _begin(self, lmap, min_share):
+        self.lmap = lmap if lmap is not None else LocalMap()
+        self.min_share, self.poses, self.share, self.lost = min_share, [], [], []
+        self.start = 0                                               # the scan the map begins with
+        self.fresh = not len(self.lmap.P)                            # nothing but that scan is in the map, and nothing has matched it yet
+
+    def _finish(self, T, merge, share):
+        """Record a scan with pose T and put its points `merge` into the map. share is 0 if it could not be registered: then it stays out,
+        unless the map has never matched anything and holds less than this scan. The map then began with a blocked scan, and begins again."""
+        registered = share > 0 or not self.poses
+        if registered:
+            self.fresh = self.fresh and not self.poses
+        elif self.fresh and len(merge) > len(self.lmap.P):
+            self.lost[self.start] = True                             # nothing ever matched the scan that the map began with
+            self.lmap.P, self.start = np.zeros((0, 3)), len(self.poses)
+            registered = True
+        if registered:
+            if self.window == 1:
+                self.lmap.P = np.zeros((0, 3))
+            self.lmap.add(transform(T, merge), T[:3, 3])
+        self.share.append(share)
+        self.lost.append(share < self.min_share)
+        self.poses.append(T)
+        return T
+
+
+class Odometry(_ScanToMap):
     """Scan-to-map LiDAR odometry: constant-velocity prediction, optional de-skew, registration, map update.
     window=1 turns it into scan-to-scan (the map holds only the previous scan).
     The voxel sizes, m, are those of a street. In rooms take 0.25 for both, or too few points are left and the poses jitter.
     share holds the matched fraction of every scan and lost whether it fell below min_share. A lost scan's pose is not
     to be trusted. When nothing could be registered at all, the pose is the prediction and the scan stays out of the
     map. The next scan is then matched coarse to fine, and the step to it is not taken for the speed. If its share is low too, all poses
-    from there on may sit in the wrong place, however well they match each other. A map that holds less than such a scan is thrown away and begins again with it: the first scan was blocked. The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and
+    from there on may sit in the wrong place, however well they match each other. A map that nothing ever matched and that holds less than such a scan is thrown away and begins again with it: the first scan was blocked. The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and
     less) with the settings below; other sensors and settings need their own."""
 
     def __init__(self, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0,
                  lmap=None, window=None, min_share=0.49):
         self.voxel_src, self.voxel_merge = voxel_src, voxel_merge
         self.max_dist, self.first_max_dist, self.deskew = max_dist, first_max_dist, deskew
-        self.lmap = lmap if lmap is not None else LocalMap()
-        self.window, self.min_share = window, min_share
-        self.poses, self.delta, self.iters, self.share, self.lost = [], np.eye(4), [], [], []
-        self.start = 0                                               # the scan the map begins with
+        self.window, self.delta, self.iters = window, np.eye(4), []
+        self._begin(lmap, min_share)
         self.blind = False                                           # whether the last scan could not be registered
 
     def step(self, P, s=None, src=None):
@@ -292,7 +320,7 @@ class Odometry:
         merge = P[keep_first_per_voxel(P, self.voxel_merge)]
         if src is None:
             src = merge[keep_first_per_voxel(merge, self.voxel_src)]
-        share, registered = 1.0, True                                # the first scan is the map
+        share = 1.0                                                  # the first scan is the map
         if not self.poses:
             T = np.eye(4)
         else:
@@ -308,18 +336,8 @@ class Odometry:
             elif not self.blind:                                     # from a blind pose to T is a correction, not a motion
                 self.delta = np.linalg.inv(self.poses[-1]) @ T
             self.blind = not registered
-        if not registered and len(merge) > len(self.lmap.P):
-            if all(self.lost[self.start + 1:]):                      # nothing ever matched the scan that the map began with
-                self.lost[self.start] = True
-            self.lmap.P, self.start = np.zeros((0, 3)), len(self.poses)
-            registered, self.blind = True, False
-        if registered:
-            if self.window == 1:
-                self.lmap.P = np.zeros((0, 3))
-            self.lmap.add(transform(T, merge), T[:3, 3])
-        self.share.append(share)
-        self.lost.append(share < self.min_share)
-        self.poses.append(T)
+        self._finish(T, merge, share)
+        self.blind = self.blind and self.start < len(self.poses) - 1  # a map that begins with this scan has it in its place
         return T
 
 
@@ -436,7 +454,7 @@ def p2pl_rows(Pw, Ps, R, lmap, max_dist, k=5):
     return z, H, gm_weight(z, max_dist / 3)
 
 
-class LIO:
+class LIO(_ScanToMap):
     """LiDAR-inertial odometry after FAST-LIO2: IMU propagation between scans (eq-lio-prop) and the iterated update
     eq-iekf against the same local map as Odometry. The LiDAR frame is the IMU frame (extrinsic identity) and gravity
     g (world frame) is given. sigma: standard deviation of one point-to-plane residual (m).
@@ -450,10 +468,8 @@ class LIO:
         self.x = (np.eye(3), np.zeros(3), np.asarray(v0, float), np.zeros(3), np.zeros(3))
         self.P = P0.copy()
         self.voxel_src, self.voxel_merge, self.max_dist, self.first_max_dist = voxel_src, voxel_merge, max_dist, first_max_dist
-        self.lmap = lmap if lmap is not None else LocalMap()
-        self.poses, self.iters, self.states = [], [], []
-        self.min_share, self.share, self.lost = min_share, [], []
-        self.start = 0                                               # the scan the map begins with
+        self.iters, self.states = [], []
+        self._begin(lmap, min_share)
 
     def step(self, P, gyro=None, acc=None, dt=None):
         """P: scan (N, 3); gyro, acc (n, 3): IMU samples since the previous scan, each held for dt seconds."""
@@ -474,19 +490,8 @@ class LIO:
             self.iters.append(it)
         T = np.eye(4)
         T[:3, :3], T[:3, 3] = self.x[0], self.x[1]
-        share, registered = n / max(len(src), 1), n >= 6
-        if not registered and len(merge) > len(self.lmap.P):         # as in Odometry: the scan that the map began with was blocked
-            if all(self.lost[self.start + 1:]):
-                self.lost[self.start] = True
-            self.lmap.P, self.start = np.zeros((0, 3)), len(self.poses)
-            registered = True
-        if registered:
-            self.lmap.add(transform(T, merge), T[:3, 3])
-        self.share.append(share)
-        self.lost.append(share < self.min_share)
-        self.poses.append(T)
         self.states.append(self.x)
-        return T
+        return self._finish(T, merge, n / max(len(src), 1) if n >= 6 or not self.poses else 0.0)
 
 
 def synthetic_imu(t, T_WB, n_sub, g, dens, rng):

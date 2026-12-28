@@ -356,3 +356,38 @@ def test_a_correction_after_a_blind_stretch_is_no_speed():
         if i == 0:
             assert np.array_equal(od.delta, speed)
     assert np.abs(od.delta[:3, 3]).max() < 0.02
+
+
+def _three_walls(n, seed):
+    """Two walls and a floor that meet at a corner, seen from 3 m away from each."""
+    r = np.random.default_rng(seed)
+    P = r.uniform(0, 9, (n, 3))
+    P[np.arange(n), np.arange(n) % 3] = 0
+    return P + r.normal(0, 0.005, P.shape) - 3
+
+
+@pytest.mark.parametrize("make", [lambda: lio.Odometry(), lambda: _filter([0, 0, 0])], ids=["Odometry", "LIO"])
+def test_a_larger_scan_that_matches_nothing_does_not_replace_the_map(make):
+    """Something has matched the map, so it is good. Then comes a scan with more points than the map holds, all of them 60 m away. Known answer: the
+    map stays to the last bit, the scan is lost, and the next good scan is at the origin again."""
+    od, imu = make(), (np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1)), 0.01)
+    step = (lambda P: od.step(P, *imu)) if isinstance(od, lio.LIO) else od.step
+    for i in range(3):
+        step(_three_walls(20000, i))
+    before, far = od.lmap.P.copy(), np.random.default_rng(9).uniform(40, 80, (20000, 3))
+    assert not any(od.lost) and min(od.share[1:]) > 0.8 and len(far[lio.keep_first_per_voxel(far, 0.5)]) > len(before)
+    step(far)
+    assert np.array_equal(od.lmap.P, before) and od.start == 0 and od.lost == [False] * 3 + [True] and od.share[-1] == 0
+    T = step(_three_walls(20000, 5))
+    assert np.abs(T[:3, 3]).max() < 0.02 and not od.lost[-1]
+
+
+def test_a_map_that_was_handed_over_is_never_thrown_away():
+    """The caller's map holds a room; the first scans see nothing of it and have more points than it holds."""
+    m = lio.LocalMap()
+    m.add(room(20000, 0), np.zeros(3))
+    before, far = m.P.copy(), np.random.default_rng(9).uniform(40, 80, (20000, 3))
+    od = lio.Odometry(lmap=m)
+    for x in (0, 200):
+        od.step(far + x)
+    assert set(map(tuple, before)) <= set(map(tuple, od.lmap.P)) and od.lost[1]
