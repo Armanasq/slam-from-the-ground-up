@@ -17,6 +17,7 @@ Two consequences are arithmetic: three runs each on one sequence never give p be
 
 What it cannot do. It takes the runs as independent and made alike: the same machine, the same load, the same settings. It
 judges the error it is given; whether the reference deserves the trust, it does not ask, except for a clock error you state."""
+import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -248,7 +249,9 @@ def score(ref, run, align="se3", max_dt=0.01, clock=0.0, cover=0.9):
     if run is None:
         return np.inf, 0.0, "no trajectory"
     t, s = ref.seconds(), run.seconds(ref.stamps[0])
-    i, j = ev.associate(t, s, max_dt, clock)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)                                        # of clocks that do not meet: said below
+        i, j = ev.associate(t, s, max_dt, clock)
     if len(i) < 3:
         return np.inf, 0.0, f"{len(i)} poses within {1e3 * max_dt:g} ms of the reference, whose stamps begin {t[0] - s[0]:.3f} s after the run's"
     share = len(np.unique(t[i] // 1)) / len(np.unique(t // 1))

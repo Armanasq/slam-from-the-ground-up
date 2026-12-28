@@ -2,7 +2,7 @@
 [@sturm2012benchmark], read and written with stamps exact to the nanosecond, and the RGB-D sequence lists."""
 from pathlib import Path
 import numpy as np
-from ..core.time import parse_sec, NS
+from ..core.time import check_step, parse_sec, NS
 from ..core.pose import quat_to_R, R_to_quat
 from ..core.types import Measurement, Trajectory
 
@@ -31,6 +31,7 @@ def _sec_text(ns):
 def write_trajectory(path, traj):
     """Stamps written as exact decimals (9 places), poses to 17 significant digits, so read_trajectory gives back the
     same stamps exactly and the same poses to the quaternion round trip (~1e-16)."""
+    check_step(traj.stamps)
     lines = ["# timestamp tx ty tz qx qy qz qw"]
     for t, T in zip(traj.stamps, traj.T):
         w, x, y, z = R_to_quat(T[:3, :3])

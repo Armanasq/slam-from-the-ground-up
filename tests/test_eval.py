@@ -2,8 +2,10 @@
 and evo, a scorer written independently of slamfoundry."""
 import copy
 import numpy as np
+import pytest
 from scipy.spatial.transform import Rotation
 from slamfoundry import eval as ev, pose
+from slamfoundry.types import Trajectory
 
 rng = np.random.default_rng(4)
 
@@ -77,3 +79,25 @@ def test_ate_and_rpe_against_evo():
         m = metrics.RPE(rel, delta=5, delta_unit=metrics.Unit.frames, all_pairs=True)
         m.process_data((ref, est))
         assert np.allclose(np.sort(m.error), np.sort(mine), atol=1e-9)
+
+
+def test_associate_compares_the_integers_of_two_trajectories():
+    """Every estimate is exactly 20 ms late and max_dt is 20 ms, so all 200 match. In seconds rounding loses some."""
+    t = 1_403_715_523_912_143_104 + 50_000_001 * np.arange(200)
+    a, b = (Trajectory(s, np.tile(np.eye(4), (200, 1, 1))) for s in (t, t + 20_000_000))
+    assert np.array_equal(ev.associate(a, b, 0.02), [np.arange(200)] * 2)
+    assert not len(ev.associate(a, b, 0.0199999)[0])
+    assert len(ev.associate(a, b, 0.0, offset=-0.02)[0]) == 200
+    with pytest.raises(TypeError, match="two trajectories or two arrays"):
+        ev.associate(a, b.seconds(), 0.02)
+
+
+def test_associate_says_when_the_clocks_or_the_units_differ():
+    """Silent where nothing matches for another reason: between two samples, as in a scan over offsets, or whole numbers without tolerance."""
+    t = 0.1 * np.arange(50)
+    ns = 1_700_000_000_000_000_000 + 100_000_000 * np.arange(50)
+    for ref, est, dt, says in ((t, t + 1e9, 0.02, "one clock"), (ns, ns + 1000, 0.01, "nanoseconds and seconds")):
+        with pytest.warns(RuntimeWarning, match=says):
+            assert not len(ev.associate(ref, est, dt)[0])
+    assert not len(ev.associate(t, t + 0.05, 0.02)[0]) and not len(ev.associate(ns, ns + 1000, 0)[0])
+    assert len(ev.associate(np.arange(5), np.arange(5), 0.01)[0]) == 5

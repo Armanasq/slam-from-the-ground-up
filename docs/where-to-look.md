@@ -28,6 +28,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | radar returns with Doppler | the sensor's velocity | `exotic.doppler_ransac`; look at the size of the mask | 27 |
 | an IMU log at rest | its noise densities | `imu.allan_deviation` | 18 |
 | IMU samples between two images | one factor | `vio.imu_between` | 19 |
+| an IMU and position fixes, from GNSS for example | the state and its covariance | `vio.Filter`: `propagate_interval` over `vio.imu_steps` up to the stamp of the fix, then `update_position` | 20 |
 | a gyro and a camera | their rotation and time offset | `calib.calibrate_rotation` | 21 |
 
 ## Maps, with the poses given
@@ -49,6 +50,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | a problem of my own, with several kinds of variables | a subclass of `factors.Factor`, `solve.Problem`, `solve.solve` | 13 |
 | to know whether my Jacobian is right | `factors.check_factor` | 03 |
 | to know whether the graph holds every variable | the `nullity` in the report of `solve.solve` | 23 |
+| to know why a solve ended with NaN | `failures` in the same report: it names the factor and the measurement | 13 |
 | to survive wrong loop closures | `robust.gnc`; give `robust.fixed(w)` as the kernel when you ask for a covariance afterwards | 14 |
 | proof that a pose graph's solution is the best one | `certify.sync_edges`, `certify.data_matrix`, `certify.from_rotations`, then `certify.certify` | 33 |
 | bundle adjustment | `ba.BA`, `ba.solve` | 12 |
@@ -63,7 +65,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | to know whether one system is better than another, or whether my runs cannot tell | `slamfoundry compare runs/ --ref ref/`; from numbers `compare.judge`, from trajectories `compare.compare` | 35 |
 | the parts | `eval.align`, `eval.ate`, `eval.rpe`, `eval.kitti_score` | 02 |
 | to know whether the noise I gave fits | compare twice the last cost of `opt.solve` with `dof` in its history | 05 |
-| the covariance of a pose | `opt.marginal_cov(opt.hessian(graph, X), [graph.col[k]], 6)[0]` for pose `k` | 05 |
+| the covariance of a pose | `graph.PoseGraph.covariance(X, [k])` for pose number `k`; it warns when the residuals contradict the noise you gave | 05 |
 | to know whether a covariance is honest | `filters.nees` over many runs, against `consistency.band` | 32 |
 | to compare a published error with repeated runs of my own | `repro.compare`, which can answer "cannot tell" | 35 |
 
@@ -76,4 +78,28 @@ These pairs exist because the chapters build the first and the library outgrew i
 | `graph.PoseGraph` | `opt.PoseGraph` | it does both SE(2) and SE(3) and accepts a `Noise` |
 | `solve.solve` | `opt.solve` | for anything that is not a pose graph: several variable types, a rank test, a report object |
 | `slamfoundry.core.lie` | `lie` | it takes stacks of poses, and SE(2), Sim(3) and SE_2(3) as well |
-| `consistency.marginals` | `opt.marginal_cov` | for many poses of a large graph: it works from the sparse factor |
+| `slamfoundry.core.lie.SE2` | `graph.SE2` | for factors and `solve.solve`. `graph.PoseGraph` takes either; `graph.SE2` keeps the last digits of chapters 06 and 13 |
+| `graph.PoseGraph.covariance` | `opt.marginal_cov` | it takes the numbers of the poses. `marginal_cov` counts only the free ones, so with pose 0 held it answers for the neighbour |
+| `consistency.marginals` | `opt.marginal_cov` | for many poses of a large graph: it works from the sparse factor. It counts the free poses too: `graph.col[k]` is the block of pose `k` |
+| `eval.associate` with two trajectories | two arrays from `seconds()` | the integer stamps share a clock, whereas `seconds()` counts from each trajectory's own start |
+
+## In which order are the errors, and on which side?
+
+A covariance, an information, a list of standard deviations or a prior only means something with the order of its rows and the side on which the rotation error acts.
+Right means R_true = R Exp(phi), an error in the axes of the body; left means R_true = Exp(phi) R, in the axes of the world. The two agree only while R is near the
+identity: phi_left = R phi_right. Rotation is in radians. No check notices a covariance in the wrong order, so compare with this table before you pass
+one from one function to the next.
+
+| Functions | Order | Rotation error | Translation error |
+|---|---|---|---|
+| `factors`, `solve.solve`, `opt.solve`, `graph.PoseGraph`, `ba.BA`, `graph.read_g2o` | (rho, theta) | right | in the axes of the pose, T Exp(d) |
+| `registration.register`, its `H` | (rho, phi) | left | in the axes of the target, T <- [Exp(phi), rho] T; the turn is about the target's origin |
+| `preint.preintegrate`, `vio.imu_between` | (phi, v, p), then (b_g, b_a) | right | in the axes of the first body frame |
+| `vio.run_window`, `vio.Window`, `calib.run_vio` | (phi, p, v, b_g, b_a) | right | added, in the axes of the world |
+| `vio.Filter`, `vio.run_msckf`, `vio.run_loose` | (theta, p, v, b_g, b_a) | left | added, in the axes of the world |
+| `lio.LIO` | (theta, p, v, b_g, b_a) | right | added, in the axes of the world |
+| `filters.run_attitude` | (theta, b_g, b_a) | right | none |
+| `grid.match` | (x, y, theta) | the same in the plane | added, in the axes of the reference; `grid.cov_tangent` turns it into the first row's |
+| `calib.calibrate_rotation` | (t_d, phi, b_g) | left | none |
+
+GTSAM puts the rotation first: `lie.GTSAM_PERM` reorders a pose, `preint.GTSAM_PERM9` and `preint.GTSAM_PERM15` a preintegrated state.

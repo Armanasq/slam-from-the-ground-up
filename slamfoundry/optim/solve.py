@@ -66,7 +66,8 @@ class SolveReport:
     a covariance from this problem is too small with it. Both are None when a factor has a robust kernel, whose cost is no chi2.
     With rank=False the nullity is not known and dof is that of a fully determined problem."""
     stop: str = "max_iter"          # why it stopped: "gradient", "step", "cost" (it falls no more), "max_iter", "singular" (no damping made
-    #                                 H positive definite) or "damping" (none made the cost fall)
+    #                                 H positive definite), "damping" (none made the cost fall) or "not finite" (a residual
+    #                                 or a Jacobian holds NaN or inf; failures names the factor)
     converged: bool = False         # opt.at_minimum at the answer: gradient or undamped step, whatever the stop was
     cost: list = field(default_factory=list)          # at the start and after every accepted step
     mu: list = field(default_factory=list)            # damping of every accepted step
@@ -74,7 +75,7 @@ class SolveReport:
     rejected: int = 0
     unknowns: int = 0               # free scalar unknowns
     held: int = 0                   # tangent coordinates held constant
-    nullity: int = None             # None when the rank test was switched off
+    nullity: int = None             # None when the rank test was switched off, or the solve ended "not finite"
     nullity_from: str = None
     nullity_sure: bool = None
     failures: list = field(default_factory=list)      # (iteration, what happened)
@@ -334,6 +335,8 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
     scaled = lambda g, D: np.abs(g / np.sqrt(D)).max()
     for it in range(max_iter):
         g, D = st.gradient_and_scale(H)
+        if not (np.isfinite(rep.cost[-1]) and np.isfinite(g).all()):
+            break
         if scaled(g, D) <= g_tol:
             rep.stop = "gradient"
             break
@@ -389,6 +392,10 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
             rep.stop = "cost"
             break
     g, D = st.gradient_and_scale(H)
+    if not (np.isfinite(rep.cost[-1]) and np.isfinite(g).all()):     # at the start or after the last step; the rank test would raise
+        rep.stop = "not finite"
+        rep.failures.append((rep.accepted, _not_finite(prob, values)))
+        return values, rep
     rep.converged = at_minimum(g, D, rep.cost[-1], lambda m: st.step(H, m, D), g_tol, dx_tol)
     if rank:
         rep.nullity, rep.nullity_from, rep.nullity_sure = nullity(prob, values)
@@ -396,6 +403,17 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
         rep.chi2 = 2 * rep.cost[-1]
         rep.dof = sum(f.residual(values).size for f in prob.factors) - rep.unknowns + (rep.nullity or 0)
     return values, rep
+
+
+def _not_finite(prob, values):
+    """Which factor broke, in words: the first residual or Jacobian that holds NaN or inf at values."""
+    for q, f in enumerate(prob.factors):
+        r, J = f.linearize(values)
+        for what, a in [("residual", r)] + [(f"Jacobian of its key {k} ({t})", j) for k, (j, (t, _)) in enumerate(zip(J, f.keys))]:
+            bad = np.flatnonzero(~np.isfinite(a).reshape(len(a), -1).all(1))
+            if len(bad):
+                return f"factor {q}, {type(f).__name__}: the {what} is not finite in {len(bad)} of {len(a)} measurements, first {bad[0]}"
+    return "the normal matrix overflows"
 
 
 # ---------------- the gauge ----------------

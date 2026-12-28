@@ -9,7 +9,8 @@ from dataclasses import dataclass, field
 from typing import Any
 import numpy as np
 from . import frames as _frames
-from .time import to_sec
+from .pose import rigid_fault
+from .time import check_step, to_sec
 
 
 @dataclass(frozen=True)
@@ -37,13 +38,12 @@ class Trajectory:
         T = np.asarray(self.T, float)
         if T.shape != (len(stamps), 4, 4):
             raise ValueError(f"T must be ({len(stamps)}, 4, 4), got {T.shape}")
-        R = T[:, :3, :3]
-        err = np.abs(R @ np.swapaxes(R, -1, -2) - np.eye(3)).max(initial=0.0)
         bad = np.flatnonzero(~np.isfinite(T).all((1, 2)))                       # a comparison with NaN is never true
         if len(bad):
             raise ValueError(f"{len(bad)} of {len(T)} poses are not finite, first pose {bad[0]} at stamp {stamps[bad[0]]}")
-        if err > 1e-6 or np.any(np.abs(T[:, 3] - [0, 0, 0, 1]) > 0):
-            raise ValueError(f"not rigid transforms (|R R^T - I| = {err:.1e})")
+        fault = rigid_fault(T, 1e-6)
+        if fault:
+            raise ValueError(f"not rigid transforms: {fault}")
         object.__setattr__(self, "stamps", stamps)
         object.__setattr__(self, "T", T)
 
@@ -52,7 +52,9 @@ class Trajectory:
 
     def seconds(self, epoch=None):
         """Float seconds after epoch (default: this trajectory's own first stamp), at full float64 precision. Two
-        trajectories compared in seconds need the same epoch; eval.associate takes care of that."""
+        trajectories compared in seconds need the same epoch; eval.associate takes care of that. Warns when the stamps are too
+        close together to be nanoseconds (core.time.check_step)."""
+        check_step(self.stamps)
         return to_sec(self.stamps, self.stamps[0] if epoch is None else epoch)
 
     def at(self, stamps, method="se3", extrapolate="raise", max_gap_ns=None):

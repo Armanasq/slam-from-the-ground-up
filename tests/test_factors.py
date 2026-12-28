@@ -243,3 +243,18 @@ def test_check_factor_does_not_pass_a_jacobian_that_is_nan():
     f, R2 = Distance(), 2                                        # a plain vector with two entries
     assert fa.check_factor(f, {"x": np.array([[3.0, 4.0]])}, {"x": R2}) < 1e-6
     assert fa.check_factor(f, {"x": np.zeros((1, 2))}, {"x": R2}) == np.inf
+
+
+def test_noise_refuses_what_is_no_noise():
+    C = np.array([[4.0, 1.0], [1.0, 2.0]])
+    for s in ([0.05, 0.0], [0.05, -1.0], [0.05, np.nan]):
+        with pytest.raises(ValueError, match="positive"):
+            fa.Noise.sigmas(s)
+    assert np.array_equal(fa.Noise.sigmas([0.5, np.inf]).L, [2.0, 0.0])                         # a row that says nothing
+    for make in (fa.Noise.cov, fa.Noise.info):
+        with pytest.raises(ValueError, match="symmetric"):
+            make(np.linalg.cholesky(C))                                                         # the whitener's own shape
+        make(np.linalg.inv(np.linalg.inv(C.astype(np.float32))))                                # symmetric up to rounding
+        assert make(np.stack([C, 1e-6 * C])).L.shape == (2, 2, 2)
+    with pytest.raises(TypeError, match="Noise.cov"):
+        fa.Prior(cl.SE2, "x", [0], np.eye(3)[None], np.eye(3))

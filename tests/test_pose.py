@@ -1,5 +1,6 @@
 """Chapter 01 checks. The reference is scipy.spatial.transform, an implementation independent of slamfoundry."""
 import numpy as np
+import pytest
 from scipy.spatial.transform import Rotation
 from slamfoundry import pose
 
@@ -73,3 +74,14 @@ def test_single_vector_hat_is_batched_hat_bit_for_bit():
     from slamfoundry.core.lie import hat as hat_b
     ws = rng.normal(size=(2000, 3)) * rng.choice([1e-9, 1e-3, 1.0, 3.0], (2000, 1))
     assert all(np.array_equal(pose.hat(w), hat_b(w)) for w in np.r_[ws, np.zeros((1, 3))])
+
+
+def test_make_T_refuses_what_is_no_rotation():
+    """A scale of 1.1 gives |R R^T - I| = 1.1^2 - 1 = 0.21. A rotation typed with three decimals, one in float32 and the NaN of a pose
+    that was not found are right uses."""
+    R = Rotation.from_rotvec([0.3, -0.7, 1.1]).as_matrix()
+    for ok in (R, np.round(R, 3), R.astype(np.float32), np.full((3, 3), np.nan)):
+        assert np.array_equal(pose.make_T(ok, [1, 2, 3])[:3, :3], ok, equal_nan=True)
+    for bad, says in ((1.1 * R, "2.1e-01"), (np.diag([1.0, 1.0, -1.0]), "reflection"), (np.array([0.0, 0.0, 0.5]), "rotation matrix")):
+        with pytest.raises(ValueError, match=says):
+            pose.make_T(bad, np.zeros(3))

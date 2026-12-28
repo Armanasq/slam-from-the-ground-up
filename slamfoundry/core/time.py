@@ -11,6 +11,7 @@ resolved to microseconds; int64 nanoseconds hold +-292 years exactly, and the di
 - to_ns(seconds) / to_sec(ns, epoch): the conversions for numbers, where float rounding is unavoidable and stated;
 - shift(stamps, offset_ns): the time-offset model of chapter 21, t_reference = t_sensor + t_d, applied as integers.
 """
+import warnings
 from decimal import Decimal, ROUND_HALF_EVEN
 import numpy as np
 
@@ -41,6 +42,17 @@ def to_sec(ns, epoch=0):
     """int64 ns to float seconds after epoch (ns). Subtract an epoch near the data (its first stamp) before converting:
     the result then keeps full float64 precision (2e-16 relative of the elapsed time, not of 1.4e9 s)."""
     return (np.asarray(ns, np.int64) - np.int64(epoch)).astype(float) / NS
+
+
+def check_step(stamps, stacklevel=3):
+    """Warn when stamps (N,) are too close together (median) to be nanoseconds, just before they are used as such: under 10 ns, as
+    whole seconds are, or under 10 us when they count from an epoch (above 1e9), as Unix milliseconds are, and microseconds above 100 Hz.
+    No sensor or tracker gives poses at more than 100 kHz. What it lets through: a single stamp, and milliseconds from zero, which look
+    like the small numbers of a test."""
+    step = np.median(np.diff(stamps)) if len(stamps) > 1 else np.inf
+    if step < (10 if stamps[0] < NS else 10_000):
+        warnings.warn(f"the stamps are {step:g} ns apart; are they in s, ms or us? slamfoundry counts int64 nanoseconds (core.time.to_ns)",
+                      RuntimeWarning, stacklevel=stacklevel)
 
 
 def shift(stamps, offset_ns):

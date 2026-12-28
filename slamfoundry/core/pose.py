@@ -18,9 +18,30 @@ def hat(w):
     return _hat(w)
 
 
+def rigid_fault(T, tol=5e-3):
+    """What keeps T (..., 4, 4) from being rigid transforms, in words, or None. R (..., 3, 3) is judged alone. tol bounds the
+    entries of R R^T - I: a rotation typed with three decimals reaches 2e-3, a scale that is wrong by 1 % gives 2e-2. NaN is
+    passed over, because no comparison with it is true."""
+    T = np.asarray(T, float)
+    if T.shape[-1] == 4 and np.any(np.abs(T[..., 3, :] - [0, 0, 0, 1]) > tol):
+        return "the last row is not 0 0 0 1; is it transposed?"
+    R = T[..., :3, :3]
+    err = np.abs(R @ np.swapaxes(R, -1, -2) - np.eye(3)).max(initial=0.0)
+    if err > tol:
+        return f"|R R^T - I| = {err:.1e}"
+    with np.errstate(invalid="ignore"):                         # det warns of a NaN
+        if np.any(np.linalg.det(R) < 0):
+            return "det R = -1, a reflection"
+
+
 def make_T(R, t):
+    """T = [R, t; 0, 1] from a rotation (3, 3) and a translation (3,). Raises ValueError when R is no rotation, as after a scale
+    or with a rotation vector in its place. An R of NaN, which marks a pose that was not found, is let through."""
     T = np.eye(4)
     T[:3, :3], T[:3, 3] = R, t
+    fault = rigid_fault(T[:3, :3])
+    if fault:
+        raise ValueError(f"make_T needs a rotation matrix: {fault}")
     return T
 
 
@@ -51,7 +72,9 @@ def R_to_rotvec(R):
 
 
 def quat_to_R(q):
-    """Hamilton quaternion (w, x, y, z) to rotation matrix. q need not be unit; it is normalised."""
+    """Hamilton quaternion (w, x, y, z) to rotation matrix. q need not be unit; it is normalised.
+    SciPy, ROS and TUM files have w last. That order gives a valid but wrong rotation, which nothing here can
+    detect: reorder with q[[3, 0, 1, 2]]."""
     w, x, y, z = np.asarray(q, float) / np.linalg.norm(q)
     return np.array([
         [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],

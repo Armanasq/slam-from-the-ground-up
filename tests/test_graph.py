@@ -5,7 +5,9 @@ fill of a random order, a dense inverse for the Schur complement, and SE-Sync's 
 import numpy as np
 import scipy.linalg as sla
 import scipy.sparse as sp
-from slamfoundry import graph, lie, opt
+import pytest
+from slamfoundry import graph, lie, opt, robust
+from slamfoundry.factors import Noise
 
 rng = np.random.default_rng(13)
 G2, G3 = graph.SE2, lie.SE3
@@ -181,3 +183,79 @@ def test_a_full_covariance_weighs_the_residual_as_it_should():
         g = graph.PoseGraph(graph.SE2, 2, [(0, 1, Z, n)], fixed=[0])
         r = g.residual(np.stack([np.eye(3), Z @ graph.exp_se2(d)]))[0]
         assert np.isclose(r @ r, d @ np.linalg.solve(C, d), rtol=1e-9)
+
+
+def loop_graph(L, seed=0, n=30, sigma=(0.05, 0.05, 0.01), wrong=0.0, noise=1.0):
+    """A lap in the plane with two good closures, and one that is wrong by `wrong` metres. L goes to the graph as it is."""
+    r, s = np.random.default_rng(seed), np.asarray(sigma)
+    step = graph.exp_se2(np.array([1.0, 0.0, 2 * np.pi / n]))
+    T = [np.eye(3)]
+    for _ in range(n - 1):
+        T.append(T[-1] @ step)
+    pairs = [(k, k + 1) for k in range(n - 1)] + [(0, n - 1), (3, n - 5)]
+    F = [(i, j, np.linalg.inv(T[i]) @ T[j] @ graph.exp_se2(noise * s * r.normal(size=3)), L) for i, j in pairs]
+    if wrong:
+        F.append((4, n // 2, np.linalg.inv(T[4]) @ T[n // 2] @ graph.exp_se2(np.array([wrong, 0, 0])), L))
+    return graph.PoseGraph(graph.SE2, n, F, fixed=[0]), graph.odometry_chain(graph.SE2, n, F)
+
+
+S = np.array([0.05, 0.05, 0.01])
+FULL = np.diag(S) @ np.array([[1, 0.3, 0.1], [0.3, 1, 0.2], [0.1, 0.2, 1]]) @ np.diag(S)        # a covariance with these deviations
+
+
+def test_a_covariance_in_the_place_of_the_whitener_is_noticed():
+    for bad in (np.diag(S**2), FULL):
+        g, x0 = loop_graph(bad)
+        with pytest.warns(RuntimeWarning, match="if L is a covariance"):
+            assert opt.solve(g, x0)[1]["converged"]
+    g, x0 = loop_graph(np.linalg.inv(FULL))
+    with pytest.warns(RuntimeWarning, match="if L is an information"):
+        opt.solve(g, x0)
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_right_noise_passes_without_a_word(seed):
+    """filterwarnings = error, so a word would fail this. Whiteners of three kinds, noise stated 5 times too large or small, no
+    noise at all, and wrong closures of 1 to 100 m, which look like a diagonal information after a plain solve."""
+    w, V = np.linalg.eigh(FULL)
+    root = V @ np.diag(w**-0.5) @ V.T                                                          # symmetric, as an information is
+    for L in (np.diag(1 / S), np.linalg.inv(np.linalg.cholesky(FULL)), root, Noise.cov(FULL), Noise.sigmas(S)):
+        for noise in (0.0, 0.2, 1.0, 5.0):
+            g, x0 = loop_graph(L, seed, noise=noise)
+            X = opt.solve(g, x0)[0]
+            g.covariance(X, [5])
+    for wrong in np.geomspace(1, 100, 8):
+        opt.solve(*loop_graph(np.diag(1 / S), seed, wrong=wrong))
+    for scale in (1e-6, 1e6):                                                                  # equal weights for who only wants poses
+        opt.solve(*loop_graph(scale * np.eye(3), seed))
+
+
+def test_covariance_by_the_number_of_the_pose():
+    """A straight chain from a held pose with 0.1 m per step and no rotation error to speak of: the variances add. A pose that is held
+    has none, wherever it stands in the list."""
+    n = Noise.sigmas([0.1, 0.1, 1e-6])
+    g = graph.PoseGraph(graph.SE2, 5, [(k, k + 1, np.eye(3), n) for k in range(4)], fixed=[1])
+    C = g.covariance(np.tile(np.eye(3), (5, 1, 1)), [4, 1, 0, -2])
+    assert np.allclose(C[:, 0, 0], [0.03, 0, 0.01, 0.02]) and not C[1].any()
+    with pytest.raises(IndexError):
+        g.covariance(np.tile(np.eye(3), (5, 1, 1)), [5])
+
+
+def test_covariance_speaks_when_the_residuals_contradict_the_noise():
+    """An information as L, diagonal, which the solve cannot tell from a wrong loop; the covariance is too small either way. With the wrong
+    loop switched off by its weight the answer is that of the graph without it."""
+    g, x0 = loop_graph(np.diag(1 / S**2))
+    X = opt.solve(g, x0)[0]
+    with pytest.warns(RuntimeWarning, match="too small"):
+        g.covariance(X, [5])
+    g, x0 = loop_graph(np.diag(S**2))
+    with pytest.warns(RuntimeWarning, match="if L is a covariance"):
+        X = opt.solve(g, x0)[0]
+    with pytest.warns(RuntimeWarning, match="too large"):
+        g.covariance(X, [5])
+    (bad, _), (good, x0) = loop_graph(np.diag(1 / S), wrong=20.0), loop_graph(np.diag(1 / S))
+    X = opt.solve(good, x0)[0]
+    with pytest.warns(RuntimeWarning, match="too small"):
+        bad.covariance(X, [5])
+    w = np.r_[np.ones(len(good.factors)), 0.0]
+    assert np.allclose(bad.covariance(X, [5], robust.fixed(w)), good.covariance(X, [5]), rtol=1e-12)
