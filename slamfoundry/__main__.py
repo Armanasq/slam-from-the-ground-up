@@ -1,6 +1,7 @@
 """python -m slamfoundry: what this installation can do, and what would make it slow or silent.
 python -m slamfoundry score ref est: how good is one estimate, and does the reference hold? (slamfoundry.score)
 python -m slamfoundry compare runs/ --ref ref/: is one system better than the other? (slamfoundry.compare)
+python -m slamfoundry stress module:function: what does a system make of black images, missing frames, blocked scans? (slamfoundry.stress)
 python -m slamfoundry odometry BAG -o out.txt: from a ROS bag to a trajectory, with a LiDAR or with two cameras and an IMU (slamfoundry.odometry)
 
 The first ends with exit code 1 if something that was asked for does not work: a compiled kernel that is there and does not load, or
@@ -268,6 +269,36 @@ def score_files(argv):
     return failed
 
 
+def stress_of(argv):
+    p = argparse.ArgumentParser(prog="python -m slamfoundry stress", description="What does a system make of a bad recording? (slamfoundry.stress)",
+                                epilog="The function takes nothing and returns (system, recording, ref). It is your code and is run as it is. "
+                                       "Exit code: 0, 1 if a case raised or could not be scored, 2 for a mistake in the call.")
+    p.add_argument("case", metavar="MODULE:FUNCTION", help="in a module that Python can import")
+    p.add_argument("--fault", action="append", metavar="NAME[=S]", help="black, dropped, blocked, imu_gap or time_offset, with its length in s; "
+                   "may be repeated (default: all that the recording's streams allow)")
+    p.add_argument("--seed", type=int, default=0, help="places the faults (default %(default)s)")
+    p.add_argument("--gap", type=float, default=1.0, help="a loss is this long without a pose, s (default %(default)s)")
+    p.add_argument("--align", default="se3", choices=("se3", "sim3", "yaw", "none"))
+    p.add_argument("--json", type=Path, metavar="FILE", help="the table as JSON")
+    a = p.parse_args(argv)
+    if a.json and not a.json.resolve().parent.is_dir():
+        p.error(f"{a.json.resolve().parent} is no folder")
+    from .evaluation import stress
+    faults = None
+    try:
+        if a.fault:
+            faults = [(n, float(v)) if eq else n for n, eq, v in (f.partition("=") for f in a.fault)]
+        module, _, name = a.case.partition(":")
+        system, recording, ref = getattr(importlib.import_module(module), name)()
+        r = stress.stress(system, recording, ref, faults, a.seed, a.align, a.gap)
+    except (ImportError, AttributeError, TypeError, ValueError, OSError) as e:
+        p.error(f"{a.case}: {e}")
+    print(r)
+    if a.json:
+        r.json(a.json)
+    return int(any(x["error"] for x in r.rows))
+
+
 def odometry_of(argv):
     p = argparse.ArgumentParser(prog="python -m slamfoundry odometry", description="A trajectory from a ROS bag: from a LiDAR, or from two cameras and an IMU if --cameras is given.",
                                 epilog="Exit code: 0 with a trajectory, 2 for a mistake in the call or a bag that cannot be used. Needs the extra `bags`.")
@@ -307,6 +338,8 @@ def main(argv=()):
         return score_files(argv[1:])
     if argv and argv[0] == "compare":
         return compare_files(argv[1:])
+    if argv and argv[0] == "stress":
+        return stress_of(argv[1:])
     if argv and argv[0] == "odometry":
         return odometry_of(argv[1:])
     if argv:
