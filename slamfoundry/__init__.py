@@ -5,12 +5,13 @@ module slamfoundry.estimation.vio, one object under two names. A module is loade
 import os
 import sys
 
-# One BLAS thread per process unless the caller chose a number. numpy and scipy each load their own OpenBLAS with a
-# thread per core (63 threads in one process here); the chapters run many processes and pool workers at once, and
-# slamfoundry's matrices are small, so those threads only contend. Measured on chapter 07's calibration under load: 1 thread
-# 0.2-1.2 s, 4 threads 1.0-4.3 s, default 3.6-5.1 s, identical bits. Chapters that import numpy first still get the
-# cap through threadpoolctl. ponytail: OPENBLAS/MKL only; OpenMP (torch, chapters 30-31) is left to the caller.
-if "OPENBLAS_NUM_THREADS" not in os.environ and "MKL_NUM_THREADS" not in os.environ:
+# One BLAS thread per process unless the caller chose a number. NumPy and SciPy each load their own OpenBLAS with a thread per core; slamfoundry's
+# matrices are small, so those threads only contend, and the chapters run many processes at once. Measured on a loaded machine (the numbers stand
+# in docs/architecture.md): with 4 threads instead of 1 the MSCKF is 7 to 19 times slower. This changes the whole process, other libraries in it
+# and its child processes too. SLAMFOUNDRY_BLAS_THREADS=0, set before the import,
+# leaves all of it as it was. Chapters that import NumPy first get the cap through threadpoolctl.
+# ponytail: a cap for the process, not one around each call; a scoped cap belongs in the estimators if a user needs both
+if "OPENBLAS_NUM_THREADS" not in os.environ and "MKL_NUM_THREADS" not in os.environ and os.environ.get("SLAMFOUNDRY_BLAS_THREADS") != "0":
     os.environ["OPENBLAS_NUM_THREADS"] = os.environ["MKL_NUM_THREADS"] = "1"
     try:
         from threadpoolctl import threadpool_limits

@@ -46,6 +46,29 @@ An editor or a type checker does not run the code that resolves a flat name. It 
 `slamfoundry/<name>.pyi` per flat name, written from `_LAYERS` by `python tools/make_api.py` and shipped with `py.typed`. Python never imports a `.pyi`.
 jedi, mypy and pyright follow them.
 
+## BLAS threads
+
+`import slamfoundry` gives the BLAS of NumPy and SciPy one thread each, for the whole process: the arrays of this process that have nothing to do with
+slamfoundry are computed on one thread as well, so are those of other libraries that use the same BLAS, and `OPENBLAS_NUM_THREADS=1` and
+`MKL_NUM_THREADS=1` are put into the environment, which child processes and libraries loaded later read. It does not touch OpenMP. Where NumPy was
+loaded first, the cap needs the package threadpoolctl.
+
+- `SLAMFOUNDRY_BLAS_THREADS=0`, set before the import, leaves threads and environment as they were
+- where the caller has set `OPENBLAS_NUM_THREADS` or `MKL_NUM_THREADS`, slamfoundry changes nothing either
+
+The cap stays the default because slamfoundry's matrices are small and the threads of OpenBLAS wait for each other when the cores are busy. Measured
+on 28 December 2026 with `tools/slamfoundry_pipelines.py camera window msckf`, on 4 cores of a machine with a load of 40 to 75 on 32 threads, one
+run each:
+
+| Job | 1 thread | 4 threads |
+|---|---|---|
+| calibration of chapter 07, one call | 510 ms | 569 ms |
+| `vio.run_window`, per keyframe | 14.7 ms | 66.2 ms |
+| `vio.run_msckf`, per keyframe | 20.6 ms | 401 ms |
+
+The known answers of the three jobs agreed to the printed digits; the last digits of a result change with the number of threads. A second measurement of the same day without the profiler gave for the whole MSCKF run 9.2 and
+62 s of wall time, and 9.2 and 231 s of processor time. An idle machine was not measured: there the threads may cost less.
+
 ## Adding something
 
 A module:
