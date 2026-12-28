@@ -225,9 +225,9 @@ def point_times(points, stamp, field=None, unit=None):
     """The time of every point, int64 ns on the clock of the header, from the points of a PointCloud2 and its stamp.
 
     field: by default the first there is of t, time, timestamp, offset_time. unit: ns per count, by default 1 for integers and 1e9
-    (seconds) for floats. The message does not say the unit, nor whether the times count from the stamp or are absolute. Values up to 1 s count from the
-    stamp; larger ones are absolute and must lie within 1 s of it. A scan that lasts less than 1 ms or more than 1 s, or a type too coarse for 0.1 ms, raises
-    ValueError as well, because the unit is then wrong. What passes can still be wrong: microseconds in a float that starts at 0, say, only up to 1 s."""
+    (seconds) for floats. The message says neither the unit nor whether the times count from the stamp or are absolute. Values up to 1 s are taken to count from
+    the stamp, larger ones to be absolute. A wrong guess shows and raises ValueError: a scan shorter than 1 ms or longer than 1 s, one that begins
+    more than 1 s from its stamp, or a type too coarse for 0.1 ms. What does not show is a driver that stamps the end of a scan and counts from its start."""
     names = [field] if field else [n for n in ("t", "time", "timestamp", "offset_time") if n in points.dtype.names]
     if not names or names[0] not in points.dtype.names:
         raise ValueError(f"no time per point in the fields {', '.join(points.dtype.names)}")
@@ -240,11 +240,11 @@ def point_times(points, stamp, field=None, unit=None):
     first = v.min()
     if v.dtype.kind == "f" and np.spacing(np.abs(v).max()) * float(unit) > 1e5:
         raise ValueError(f"{names[0]} is a {v.dtype} near {first:g}, which steps by {np.spacing(np.abs(v).max()) * float(unit):.3g} ns: too coarse for a time in this unit")
-    inside = np.rint((v - first).astype(float) * unit).astype(np.int64)                 # first as difference: exact for integers
+    inside = np.rint((v - first).astype(float) * unit)                                    # the difference first: exact for integers
     start = round(Fraction(first.item()) * Fraction(unit))
     if abs(start) + inside.max() > NS:
         start -= int(stamp)
     if abs(start) > NS or not (inside.max() == 0 or 1e6 <= inside.max() <= NS):
         raise ValueError(f"{names[0]} spans {inside.max() / NS:.3g} s and begins {start / NS:.3g} s from the stamp of the scan: give the ns per count as "
                          "unit, or the times are on another clock than the header")
-    return int(stamp) + start + inside
+    return int(stamp) + start + inside.astype(np.int64)

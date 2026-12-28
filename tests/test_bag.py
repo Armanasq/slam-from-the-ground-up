@@ -269,6 +269,7 @@ def test_the_time_of_a_point(name, kind, values, expect):
     ("timestamp", "f4", [1.7e9, 1.7e9], None, "too coarse"),                            # an absolute time in a float32
     ("timestamp", "f8", [12.0, 12.1], None, "another clock than the header"),
     ("time", "f8", [0.0, np.nan], None, "not finite"),
+    ("time", "f8", [0.0, 1e11], None, "spans 1e.11 s"),                                 # more than int64 holds
     ("ring", "u2", [0, 1], None, "no time per point in the fields ring"),
 ])
 def test_a_time_that_cannot_be_right(name, kind, values, unit, message):
