@@ -8,6 +8,8 @@ point p was created by keyframe M.kf[p] - 1 (chapter 10's LocalMap counts keyfra
 chapter 12's ba._Obs: keyframe, point, (u_L, v, u_R) with u_R NaN for a monocular observation, sigma = 1.2^level.
 Nothing here reads ground truth.
 """
+import json
+import os
 import time
 from typing import NamedTuple
 import numpy as np
@@ -161,6 +163,58 @@ def distinctive(D, grp):
     return out
 
 
+# ---------------------------------------------------------------- the file of a map
+
+FORMAT = 1                      # of the file KeyframeSLAM.save writes; raise it when the table below changes its meaning
+
+# Every array of the file: its type, its shape and, for indices, where they point: ("k", 1, 1) are keyframes counted from 1, ("k", -1, 0)
+# keyframes from 0 with -1 for none. The letters are sizes, the same everywhere: k keyframes, p points, o observations, f frames,
+# c culled keyframes, l loops, m local adjustments, n nodes of the vocabulary's tree, e its edges, w its words. A map without a
+# vocabulary has n = e = 0 and w = 1.
+_ARRAYS = {
+    "K": ("f8", (3, 3)), "baseline": ("f8", ()), "T_cw": ("f8", (4, 4)), "velocity": ("f8", (4, 4)),
+    "point_X": ("f8", ("p", 3)), "point_desc": ("u1", ("p", 32)), "point_kf": ("i8", ("p",), ("k", 1, 1)), "point_alive": ("?", ("p",)),
+    "point_visible": ("f8", ("p",)), "point_found": ("f8", ("p",)),
+    "obs_kf": ("i8", ("o",), ("k", 0, 0)), "obs_point": ("i8", ("o",), ("p", 0, 0)), "obs_pixel": ("f8", ("o", 3)),
+    "obs_sigma": ("f8", ("o",)), "obs_good": ("?", ("o",)), "obs_desc": ("u1", ("o", 32)),
+    "kf_T_cw": ("f8", ("k", 4, 4)), "kf_frame": ("i8", ("k",)), "kf_parent": ("i8", ("k",), ("k", -1, 0)), "kf_culled": ("?", ("k",)),
+    "kf_obs": ("i8", ("k",), ("o", 0, 1)), "kf_bow": ("f4", ("k", "w")),
+    "culled": ("i8", ("c", 2), ("k", 0, 0)), "culled_T": ("f8", ("c", 4, 4)),
+    "loop": ("i8", ("l", 2), ("k", 0, 0)), "loop_Z": ("f8", ("l", 4, 4)),
+    "frame_kf": ("i8", ("f",), ("k", 0, 0)), "frame_T": ("f8", ("f", 4, 4)), "frame_inliers": ("i8", ("f",)),
+    "frame_keyframe": ("?", ("f",)), "frame_lost": ("?", ("f",)), "frame_reloc": ("?", ("f",)), "ba_stats": ("f8", ("m", 5)),
+    "voc_centre": ("u1", ("n", 32)), "voc_word": ("i8", ("n",), ("w", -1, 0)), "voc_edge": ("i8", ("e", 2), ("n", 0, 0)),
+    "voc_idf": ("f8", ("w",))}
+_SCALARS = ("max_depth", "row_offset", "shape", "last_loop", "n_ref", "since", "k_last", "v_gap")      # as JSON, with the settings
+
+
+def _check_map(a):
+    """ValueError naming the first array of a map file that contradicts the others: compiled code reads what the indices point to."""
+    size = {s: len(a[n]) for s, n in dict(k="kf_T_cw", p="point_X", o="obs_kf", f="frame_kf", c="culled", l="loop", m="ba_stats",
+                                          n="voc_centre", e="voc_edge", w="voc_idf").items()}
+    for name, (dtype, shape, *to) in _ARRAYS.items():
+        x, want = a[name], tuple(size.get(d, d) for d in shape)
+        if x.dtype != dtype or x.shape != want:
+            raise ValueError(f"{name} is {x.dtype} {x.shape}, not {np.dtype(dtype)} {want}")
+        for s, low, off in to:
+            if x.size and (x.min() < low or x.max() >= size[s] + off):
+                raise ValueError(f"{name} points outside the map")
+        if dtype == "f8" and name != "obs_pixel" and not np.isfinite(x).all():             # u_R is NaN without a stereo match
+            raise ValueError(f"{name} is not finite")
+    (kf, parent), (up, down) = a["culled"].T, a["voc_edge"].T
+    leaf = np.ones(size["n"], bool)
+    leaf[up] = False
+    for bad, what in ((size["k"] == 0, "it has no keyframe"),
+                      (np.any(np.diff(a["kf_obs"]) < 0), "kf_obs is not in order"),
+                      (np.any(parent >= kf) or not np.array_equal(np.sort(kf), np.flatnonzero(a["kf_culled"])),
+                       "culled does not fit kf_culled"),
+                      (np.any(down <= up) or np.any(np.diff(up) < 0) or np.any(a["voc_word"][leaf] < 0) or
+                       (size["n"] > 0 and not np.array_equal(np.sort(down), np.arange(1, size["n"]))),
+                       "voc_edge is not a tree with words at its leaves")):
+        if bad:
+            raise ValueError(what)
+
+
 # ---------------------------------------------------------------- the system
 
 class KeyframeSLAM:
@@ -185,6 +239,7 @@ class KeyframeSLAM:
         self.T_cw, self.v, self.n_kf, self.n_ref, self.since, self.i = np.eye(4), np.eye(4), 0, None, 0, 0
         self.k_last, self.v_gap = -1, 1         # frame index of the last step; frames the velocity self.v spans
         self.snaps, self.snap_every = [], 0
+        self.shape = None                       # (rows, columns) of the images, set by the first
 
     # -------------------------------------------- helpers
     def kf_pose_wc(self, k):
@@ -256,12 +311,35 @@ class KeyframeSLAM:
         s[~self.active()] = -1
         return self._verify(np.argsort(-s)[:self.cfg.n_cand], pts, desc, oc)
 
+    def _check_image(self, im, first=False):
+        """An image of another size comes from another camera, or was not rectified for this one: K does not hold for it."""
+        if first:
+            self.shape = im.shape
+        elif im.shape != self.shape:
+            raise ValueError(f"the image is {im.shape}, the map was made from images of {self.shape} (rows, columns; one channel)")
+
+    def localise(self, im):
+        """Where in the map was this image taken? im: one left image (rows, columns) uint8, rectified as the images of the map were: their
+        K is used. Returns T_WC, the camera in the map's world, as trajectory() gives it, and the number of map points that agree with
+        it within 2 px at the finest pyramid level; (None, 0) when the image is not found. Relocalisation as step() does it after a loss:
+        the n_cand keyframes with the most similar words, each verified by geometry, at least min_inliers points. No motion is
+        assumed, and nothing in the map changes.
+        Two mistakes go unnoticed: an image of the same size with another K, and a map whose run lost its place and never found it
+        again. After such a loss a new piece begins at a predicted pose, and an image found there has a pose that is wrong in the rest
+        (parent.count(-1) counts the pieces, joined by a loop or not)."""
+        if self.voc is None or not self.kfT:
+            raise ValueError("localise needs a map with at least one keyframe, made with a vocabulary")
+        self._check_image(im)
+        r = self.relocalise(*vo.orb_features(im, self.cfg.n))
+        return (None, 0) if r is None else (inv_T(r[0]), r[1])
+
     def step(self, imL, imR, k=None):
         """Track one stereo frame. k: its index in the camera's sequence (default: the frame after the last one).
         The constant-velocity prediction spans the k - k_last frames elapsed: the last motion, which spanned v_gap
         frames, raised to the power (k - k_last) / v_gap on SE(3). With no frame skipped the power is 1
         and the last motion is used as it is."""
         cfg, M, ob, K = self.cfg, self.M, self.ob, self.K
+        self._check_image(imL, first=self.i == 0)
         t0 = time.time()
         k = self.k_last + 1 if k is None else int(k)
         gap, self.k_last = k - self.k_last, k
@@ -524,6 +602,84 @@ class KeyframeSLAM:
             self.log(f"loop closed: keyframe {k} (frame {self.kf_frame[k]}) to {l} (frame {self.kf_frame[l]}), "
                      f"{n_inl} inliers, jump {ev['jump']:.2f} m, {len(edges)} edges, {ev['sec']:.1f} s"
                      + ("" if ev["converged"] else f", NOT CONVERGED after {ev['iters']} iterations"))
+
+    # -------------------------------------------- the file
+    def save(self, path):
+        """Write the map to one .npz file: numbers only, no pickle, under exactly this name. It holds everything step(), localise() and
+        trajectory() use, the calibration, the settings and the vocabulary: without the very same tree the words of the keyframes mean
+        nothing, and it is 0.4 MB of the 9.6 of a flight of EuRoC. Not in it: `log`, and what stats() keeps for figures (closures,
+        events, snaps, timing). The names and types of the arrays are in _ARRAYS, readable with np.load: point_X in metres in the world,
+        kf_T_cw world to camera. A map already at `path` is replaced only once the new one is complete."""
+        if not self.kfT:
+            raise ValueError("the map is empty: nothing to save")
+        ob, M, voc, n, nk = self.ob, self.M, self.voc, self.ob.n, len(self.kfT)
+        a = dict(K=self.K, baseline=self.b, T_cw=self.T_cw, velocity=self.v, point_X=M.X, point_desc=M.D, point_kf=M.kf,
+                 point_alive=self.alive, point_visible=self.vis, point_found=self.found, obs_kf=ob.kf[:n], obs_point=ob.pt[:n],
+                 obs_pixel=ob.z[:n], obs_sigma=ob.s[:n], obs_good=ob.good[:n], obs_desc=self.obD[:n], kf_T_cw=self.kfT,
+                 kf_frame=self.kf_frame, kf_parent=self.parent, kf_culled=self.culled, kf_obs=ob.start,
+                 kf_bow=np.zeros((nk, 1)) if voc is None else self.bow[:nk],
+                 culled=[(c, p) for c, (p, _) in self.T_pc.items()], culled_T=[T for _, T in self.T_pc.values()],
+                 loop=[(i, j) for i, j, _ in self.loops], loop_Z=[Z for _, _, Z in self.loops],
+                 frame_kf=self.ref, frame_T=self.rel, ba_stats=self.ba_stats, **{f"frame_{s}": x for s, x in self.st.items()},
+                 voc_centre=[] if voc is None else voc.centres, voc_word=[] if voc is None else voc.word,
+                 voc_edge=[] if voc is None else [(i, c) for i, ch in enumerate(voc.children) for c in ch],
+                 voc_idf=[0.0] if voc is None else voc.idf)
+        a = {s: np.asarray(x, _ARRAYS[s][0]) for s, x in a.items()}
+        a = {s: x if x.size else x.reshape([0 if isinstance(d, str) else d for d in _ARRAYS[s][1]]) for s, x in a.items()}
+        meta = dict(settings=self.cfg._asdict(), pending=self.pending and (*self.pending[:3], self.pending[3].tolist()),
+                    voc=voc and (voc.k, voc.L), **{s: getattr(self, s) for s in _SCALARS})
+        a["meta"] = np.array(json.dumps(meta, default=lambda x: x.item()))                # NumPy's numbers as Python's
+        part = f"{path}.part"
+        with open(part, "wb") as f:
+            np.savez_compressed(f, format=FORMAT, **a)
+        os.replace(part, path)
+
+    @classmethod
+    def load(cls, path, **kw):
+        """The map that save() wrote. step() goes on from it as if the run had never stopped, localise() asks it. kw: arguments of the
+        constructor that are not in the file, `log` and those a subclass adds. A file that is damaged, is no map or has another format
+        raises ValueError with its name. Loading runs no code from the file."""
+        with open(path, "rb") as f:
+            try:
+                z = np.load(f, allow_pickle=False)
+                a = {s: z[s] for s in z.files}
+            except Exception as e:                                       # zipfile, zlib and NumPy raise a dozen kinds for a damaged file
+                raise ValueError(f"{path} is not a map, or is damaged: {e}") from e
+        if "format" not in a:
+            raise ValueError(f"{path} is not a map: it has no 'format'")
+        if a["format"] != FORMAT:
+            raise ValueError(f"{path} has map format {a['format']}, this version of slamfoundry reads {FORMAT}")
+        try:
+            _check_map(a)
+            meta = json.loads(str(a["meta"]))
+            cfg = Settings(**{s: tuple(x) if isinstance(x, list) else x for s, x in meta["settings"].items()})
+            scalars = {s: meta[s] for s in _SCALARS}
+            pending, tree = meta["pending"], meta["voc"]
+        except (KeyError, TypeError, ValueError) as e:
+            raise ValueError(f"{path} is not a map this version can read: {e}") from e
+        voc = None
+        if tree:
+            voc = place.Vocabulary.__new__(place.Vocabulary)
+            (voc.k, voc.L), voc.centres, voc.word, voc.idf = tree, a["voc_centre"], a["voc_word"], a["voc_idf"]
+            voc.W, (up, down) = len(voc.idf), a["voc_edge"].T
+            voc.children = np.split(down, np.searchsorted(up, np.arange(1, len(voc.centres))))
+        s = cls(a["K"], float(a["baseline"]), voc, cfg, scalars.pop("max_depth"), scalars.pop("row_offset"), **kw)
+        for name, x in scalars.items():
+            setattr(s, name, tuple(x) if isinstance(x, list) else x)
+        s.pending = pending and (*pending[:3], np.array(pending[3]))
+        s.M.X, s.M.D, s.M.kf = a["point_X"], a["point_desc"], a["point_kf"]
+        s.alive, s.vis, s.found, s.obD = a["point_alive"], a["point_visible"], a["point_found"], a["obs_desc"]
+        s.ob.add(a["obs_kf"], a["obs_point"], a["obs_pixel"], a["obs_sigma"])
+        s.ob.good[:s.ob.n], s.ob.start = a["obs_good"], a["kf_obs"].tolist()
+        s.T_cw, s.v, s.kfT, s.n_kf, s.i = a["T_cw"], a["velocity"], list(a["kf_T_cw"]), len(a["kf_T_cw"]), len(a["frame_kf"])
+        s.kf_frame, s.parent, s.culled = (a[n].tolist() for n in ("kf_frame", "kf_parent", "kf_culled"))
+        s.T_pc = {c: (p, T) for (c, p), T in zip(a["culled"].tolist(), a["culled_T"])}
+        s.loops = [(i, j, Z) for (i, j), Z in zip(a["loop"].tolist(), a["loop_Z"])]
+        s.ref, s.rel, s.ba_stats = a["frame_kf"].tolist(), list(a["frame_T"]), list(a["ba_stats"])
+        s.st = {n: a[f"frame_{n}"].tolist() for n in s.st}
+        if voc is not None:
+            s.bow = a["kf_bow"]
+        return s
 
     # -------------------------------------------- output
     def trajectory(self):

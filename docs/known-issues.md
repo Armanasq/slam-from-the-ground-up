@@ -39,6 +39,13 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   It costs matches when the camera comes back to a place, which these odometries never use; `slamfoundry.system` keeps the representative one
 - `slamfoundry.system` asks since 25 December 2026 that the verifications of a loop agree (`Settings.loop_agree`, chapter 16). This refuses the wrong loop that bent EuRoC MH_03 by 24 cm, but the share of 0.1 was
   chosen on that flight, and a refusal delays a loop: the median of V2_02 rose by 5.6 mm, 0.1 mm more than the limit set before the test. A wrong pose that is confirmed twice still passes
+- `KeyframeSLAM.localise` finds an image only from near where the map was made. In the map of V2_01 it found 81 of 82 frames of V2_01 between keyframes, but 178 of 462 images (39 %) of V2_02, another flight in the same room. No pose found was
+  wrong by more than 0.21 m, and none of 200 images of the machine hall was found. Of 100 of those images 64 were missed: 3 of them are found when every keyframe is a candidate instead of the three with the most similar words; for the other 61 no keyframe
+  gives the 50 points that are asked for. Their nearest keyframe is 1.4 m and 9 deg away (medians), against 0.5 m and 4 deg for the images that were found. Asking for 12 points gave 29 more right poses and 5 wrong ones.
+  All this is one room and one pair of flights
+- `KeyframeSLAM.localise` answers from every piece of the map. When tracking is lost and the place is not recognised, a new piece begins at the predicted pose. After 80 frames of V2_01 and 80 of MH_01 in one run, an image of MH_01 is found, with 410 points,
+  at a pose that means nothing in the room of V2_01. `s.parent.count(-1)` is 1 for a map in one piece; a loop that joins two pieces leaves the count as it is
+- `KeyframeSLAM.localise` refuses an image of another size, not one of the same size from another camera or not rectified
 - Chapter 06, N1: an EKF told odometry 4 times too noisy and measurements 4 times too precise is worse than the linear prediction allows
 - Chapter 07: beside the road, stereo and Velodyne differ by a median of 7 to 8 cm at 3 to 7.5 m, on hedges and parked cars; why is only partly known
 - Chapter 11: no semi-direct odometry works. The direct alignment without a motion prediction loses to features at low contrast (X2r); started from the previous motion, as `direct_vo` does, it does not
