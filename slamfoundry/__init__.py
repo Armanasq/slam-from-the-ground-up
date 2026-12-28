@@ -28,7 +28,7 @@ _LAYERS = {
     "frontend": "direct features place registration twoview vo",
     "estimation": "assoc ba calib filters fusion lio vio",
     "mapping": "dynamic grid maps semantic tsdf",
-    "pipeline": "profile system",
+    "pipeline": "odometry profile system",
     "evaluation": "compare eval exam repro",
     "diagnostics": "consistency faults",
 }

@@ -1,0 +1,138 @@
+"""From a recording to a trajectory in one call: LiDAR odometry or stereo-inertial odometry over a ROS bag. Behind `slamfoundry odometry`.
+
+    traj, notes = odometry.lidar("run1.mcap")
+    traj, notes = odometry.stereo_inertial("run1", "camchain-imucam.yaml", "imu.yaml")
+    io.tum.write_trajectory("run1.txt", traj)
+
+A topic that is not named is taken from the bag if there is only one of its type. notes holds what a reader of the result should know, in words.
+The estimators are lio.Odometry and vio.StereoInertial; what they cannot do stands there and in docs/known-issues.md."""
+import warnings
+
+import numpy as np
+
+from ..core.time import NS
+from ..core.types import Trajectory
+from ..estimation import lio, vio
+from ..io import bag, kalibr
+
+VOXELS = 1.5, 0.75, 0.5, 0.25      # m; the first that leaves LEAST points of the first scan
+LEAST = 1000                       # KITTI 00 keeps more than that at 1.5 m. A room keeps 75, and the poses jitter
+SAME = NS // 1000                  # images of a pair are taken at one time; stamps this close count as one, ns
+
+
+def _topics(path, kind, names, n):
+    """n topics of one message type: the ones named, or the only ones there are."""
+    have = bag.kinds(path)
+    of = [k for k, v in have.items() if v == kind]
+    names = list(names) or of
+    if len(names) != n or set(names) - set(of):
+        raise ValueError(f"{path}: {n} topic{'s' * (n > 1)} of type {kind} needed, named or the only one{'s' * (n > 1)}; the bag has {', '.join(of) or 'none'}"
+                         + (f", and {', '.join(names)} was asked for" if set(names) - set(of) else ""))
+    return names
+
+
+def lidar(path, topic=None, voxel=None, nearest=0.5, farthest=100.0, limit=None):
+    """Poses of the LiDAR, T_first_now, one per scan of topic. voxel: lio.Odometry's voxel_src in m, or None to choose it by the points it leaves.
+    Points outside nearest to farthest (m) and without a return are left out. Where the points carry their time, the scan is put together as seen from the
+    middle of the sweep, by the motion of the scan before, and the pose has that time; otherwise it has the stamp of the message."""
+    topic, = _topics(path, "sensor_msgs/msg/PointCloud2", [topic] if topic else [], 1)
+    est, notes, stamps, poses, timed = None, [], [], [], None
+    for m in bag.read(path, topic):
+        if limit is not None and len(poses) == limit:
+            break
+        P = np.stack([m.data[c] for c in "xyz"], 1).astype(float)
+        r = np.linalg.norm(P, axis=1)
+        good = (r > nearest) & (r < farthest)                           # false for NaN as well
+        stamp, s, P = m.stamp, None, P[good]
+        if timed is not False:
+            try:
+                t = bag.point_times(m.data[good], m.stamp)
+                middle = (int(t.min()) + int(t.max())) // 2 if len(t) else m.stamp
+                stamp, s, timed = middle, t - middle, True
+            except ValueError as e:
+                if timed:
+                    raise
+                timed = False
+                notes.append(f"scans are used as they are, not corrected for the motion during a sweep: {e}")
+        if stamps and stamp <= stamps[-1]:
+            raise ValueError(f"{path}: the scan at {stamp} ns does not come after the one before")
+        if est is None:
+            if voxel is None:
+                left = {v: len(_thin(P, v)) for v in VOXELS}
+                voxel = next((v for v in VOXELS if left[v] >= LEAST), VOXELS[-1])
+                notes.append(f"voxel size {voxel} m, which leaves {left[voxel]} points of the first scan")
+            est = lio.Odometry(voxel_src=voxel, voxel_merge=min(0.5, voxel), deskew=1.0 if timed else 0.0)
+        if s is not None:                                               # lio counts a sweep in intervals between scans, its middle at 0.5
+            s = 0.5 + s / (stamp - stamps[-1] if stamps else NS)
+        poses.append(est.step(P, s))
+        stamps.append(stamp)
+    if not poses:
+        raise ValueError(f"{path}: {topic} holds no scan")
+    if any(est.lost):
+        notes.append(f"{sum(est.lost)} of {len(poses)} scans matched too little of the map, the first at {stamps[est.lost.index(True)] / NS:.3f} s: do not trust the poses from there on")
+    return Trajectory(np.array(stamps), np.array(poses), "odom", topic), notes
+
+
+def _grey(image):
+    if image.ndim == 2:
+        return image
+    import cv2
+    return cv2.cvtColor(image[..., :3].copy(), cv2.COLOR_RGB2GRAY)
+
+
+def _thin(P, voxel):
+    P = P[lio.keep_first_per_voxel(P, min(0.5, voxel))]
+    return P[lio.keep_first_per_voxel(P, voxel)]
+
+
+def stereo_inertial(path, cameras, noise, left=None, right=None, imu=None, limit=None):
+    """Poses of the IMU, T_world_imu with z up, at the keyframes. cameras: Kalibr's camchain with T_cam_imu, whose cam0 is the left camera; noise:
+    Kalibr's imu.yaml. left, right, imu: topics; by default the rostopic of the two files."""
+    chain, sensor = kalibr.cameras(cameras), kalibr.imu(noise)
+    left, right = (a or chain[c].topic for a, c in ((left, "cam0"), (right, "cam1")))
+    left, right = _topics(path, "sensor_msgs/msg/Image", [k for k in (left, right) if k], 2)
+    imu, = _topics(path, "sensor_msgs/msg/Imu", [k for k in (imu or sensor.topic,) if k], 1)
+    est, notes, wait, pairs = vio.StereoInertial(chain, vio.Noise(**sensor.noise)), [], {left: [], right: []}, []
+    first, begin, last = None, None, -np.inf                                       # stamp of the first message, times of the first and the last IMU sample
+    seen, used, lonely, offset = 0, 0, 0, chain["cam0"].t_d or 0.0
+    with warnings.catch_warnings(record=True) as said:
+        warnings.simplefilter("always")
+        for m in bag.read(path, left, right, imu):
+            first = m.stamp if first is None else first
+            t = (m.stamp - first) / NS
+            if m.sensor_id == imu:
+                est.imu(t, m.data[:3], m.data[3:])
+                begin, last = t if begin is None else begin, t
+            else:
+                wait[m.sensor_id].append((m.stamp, t, _grey(m.data)))
+                L, R = wait[left], wait[right]
+                while L and R:
+                    if abs(L[0][0] - R[0][0]) <= SAME:
+                        pairs.append((L[0][1], L.pop(0)[2], R.pop(0)[2]))
+                    else:
+                        (L if L[0][0] < R[0][0] else R).pop(0)
+                        lonely += 1
+            while pairs and pairs[0][0] + offset <= last and (limit is None or used < limit):     # an image waits until the IMU has reached it
+                pair = pairs.pop(0)
+                if pair[0] + offset < begin:
+                    continue
+                used += 1
+                try:
+                    seen += est.images(*pair) is not None
+                except ValueError as e:
+                    if not str(e).startswith("IMU gap"):              # the images go on after a hole; anything else is wrong for all of them
+                        raise
+                    warnings.warn(str(e), RuntimeWarning)
+            if used == limit:
+                break
+    est.window.flush()
+    notes += dict.fromkeys(str(w.message) for w in said)
+    if lonely:
+        notes.append(f"{lonely} images had no partner with the same stamp and were left out")
+    if not est.window.out:
+        raise ValueError(f"{path}: no start was found in {used} image pairs. " + " ".join(notes))
+    notes.append(f"{seen} of {used} image pairs have a state; the poses are those of the keyframes")
+    t, X = zip(*est.window.out)
+    T = np.tile(np.eye(4), (len(X), 1, 1))
+    T[:, :3, :3], T[:, :3, 3] = [x.R for x in X], [x.p for x in X]
+    return Trajectory(first + np.rint(np.array(t) * NS).astype(np.int64), T, "world", imu), notes

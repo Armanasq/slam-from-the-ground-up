@@ -152,6 +152,12 @@ def _other_clock(path, delays):
                   + " behind it. Simulated time, or a device that keeps its own? Topics can be compared in time only if they share a clock", RuntimeWarning, stacklevel=3)
 
 
+def kinds(path):
+    """{topic: message type}, without reading the messages."""
+    with _open(path) as bag:
+        return {c.topic: c.msgtype for c in bag.connections}
+
+
 def topics(path):
     """{topic: Topic} of a whole bag, which is read once from end to end. RuntimeWarning for headers that were not filled and for a clock that
     is not the recorder's, with the difference of each topic: two topics whose differences are not alike are not on one clock either."""
