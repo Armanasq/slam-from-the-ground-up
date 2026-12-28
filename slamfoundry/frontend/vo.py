@@ -143,15 +143,18 @@ def stereo(ptsL, dL, imL, imR, f, b, n=2000, max_depth=40.0, row_offset=0.0):
 
 def stereo_row_offset(imL, imR, n=2000):
     """The rows a rectified pair still disagrees by: the median of v_R - v_L over descriptor matches (Hamming <= 40,
-    ratio 0.7, within 4 rows) refined by Lucas-Kanade on the right image. Zero for a perfect rectification."""
+    ratio 0.7, within 4 rows) refined by Lucas-Kanade on the right image. Zero for a perfect rectification, NaN without a match."""
     pL, dL, _ = orb_features(imL, n)
     pR, dR, _ = orb_features(imR, n)
     a, c = match(dL, dR, None, max_dist=40, ratio=0.7)
+    if not len(a):
+        return float("nan")
     p1, st, _ = cv2.calcOpticalFlowPyrLK(imL, imR, pL[a].astype(np.float32).reshape(-1, 1, 2),
                                          pR[c].astype(np.float32).reshape(-1, 1, 2), winSize=(11, 11), maxLevel=0,
                                          flags=cv2.OPTFLOW_USE_INITIAL_FLOW)
     dv = p1[:, 0, 1] - pL[a, 1]
-    return float(np.median(dv[(st.ravel() == 1) & (np.abs(dv) < 4)]))
+    dv = dv[(st.ravel() == 1) & (np.abs(dv) < 4)]
+    return float(np.median(dv)) if len(dv) else float("nan")
 
 
 def backproject(u, z, K):
@@ -458,18 +461,21 @@ def mono_vo(frames, K, rule=("ratio", 0.7), n=2000, n_local=30, min_flow=0.0, mi
 
 # ---------------------------------------------------------------- EuRoC stereo rectification
 
-def euroc_rectify(seq="V2_01_easy"):
-    """Rectification of EuRoC's cam0/cam1 pair (radial-tangential lenses, slightly converging) with OpenCV's
-    stereoRectify, alpha = 0 (only valid pixels). OpenCV wants (R, T) with X_cam1 = R X_cam0 + T, which is
-    T_cam1_cam0 = T_BS1^-1 T_BS0 from the two sensor.yaml files. Returns remap tables for both cameras, the
-    rectified K and baseline b (m), and T_B_rect, the rectified left camera in the body frame (T_BS0 R1^T)."""
-    from ..sensors.camera import euroc_camera
-    from ..io.datasets import euroc_dir, yaml_T
-    K0, d0, size, _ = euroc_camera(seq, "cam0")
-    K1, d1, _, _ = euroc_camera(seq, "cam1")
-    T0, T1 = (yaml_T(euroc_dir(seq) / c / "sensor.yaml") for c in ("cam0", "cam1"))
-    T10 = inv_T(T1) @ T0
+def stereo_rectify(left, right):
+    """Rectification of a stereo pair, two io.kalibr.Camera with radtan lenses, with OpenCV's stereoRectify, alpha = 0 (only valid pixels). OpenCV wants (R, T)
+    with X_cam1 = R X_cam0 + T, which is right.T_CC0. Returns remap tables for both cameras, the rectified K and baseline b (m, negative if the second
+    camera sits to the left), and T_B_rect, the rectified left camera in the body frame (T_BC R1^T)."""
+    if (left.model, right.model) != ("radtan", "radtan"):
+        raise ValueError(f"lens models {left.model} and {right.model}: only radtan can be rectified here")
+    K0, d0, K1, d1, size, T10 = left.K, left.dist, right.K, right.dist, left.size, right.T_CC0
     R1, R2, P1, P2, _, _, _ = cv2.stereoRectify(K0, d0, K1, d1, size, T10[:3, :3], T10[:3, 3], alpha=0)
     maps = [cv2.initUndistortRectifyMap(K, d, R, P[:3, :3], size, cv2.CV_32FC1)
             for K, d, R, P in ((K0, d0, R1, P1), (K1, d1, R2, P2))]
-    return maps, P1[:3, :3], -P2[0, 3] / P2[0, 0], T0 @ make_T(R1.T, np.zeros(3))
+    return maps, P1[:3, :3], -P2[0, 3] / P2[0, 0], left.T_BC @ make_T(R1.T, np.zeros(3))
+
+
+def euroc_rectify(seq="V2_01_easy"):
+    """stereo_rectify for EuRoC's cam0/cam1 pair (slightly converging), with the calibration of its sensor.yaml files."""
+    from ..sensors.camera import euroc_cameras
+    cams = euroc_cameras(seq)
+    return stereo_rectify(cams["cam0"], cams["cam1"])

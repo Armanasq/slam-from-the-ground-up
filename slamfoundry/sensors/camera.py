@@ -8,7 +8,7 @@ coefficients (k1, k2, k3, k4), as in cv2.fisheye and ORB-SLAM3's KannalaBrandt8.
 import re
 import numpy as np
 from scipy.optimize import least_squares
-from ..core.pose import R_to_rotvec, project_to_SO3, rotvec_to_R
+from ..core.pose import R_to_rotvec, inv_T, project_to_SO3, rotvec_to_R
 
 
 # ---------------------------------------------------------------- projection
@@ -241,6 +241,19 @@ def euroc_camera(seq="V2_01_easy", cam="cam0"):
         raise ValueError(f"{seq}/{cam}: distortion model {model!r}, only 'radial-tangential' is read")
     K = np.array([[fu, 0, cu], [0, fv, cv], [0, 0, 1.0]])
     return K, vec("distortion_coefficients"), tuple(int(x) for x in vec("resolution")), model
+
+
+def euroc_cameras(seq="V2_01_easy"):
+    """{"cam0": the left, "cam1": the right camera} of an EuRoC flight as io.kalibr.Camera, the form that io.kalibr.cameras reads from a file. T_CC0 of
+    cam1 is T_BS1^-1 T_BS0 from the two sensor.yaml files. The cameras are triggered with the IMU, so t_d is 0."""
+    from ..io.datasets import euroc_dir, yaml_T
+    from ..io.kalibr import Camera
+    out = {}
+    for c in "cam0", "cam1":
+        (K, dist, size, _), T_BC = euroc_camera(seq, c), yaml_T(euroc_dir(seq) / c / "sensor.yaml")
+        T_BC0 = out["cam0"].T_BC if out else T_BC
+        out[c] = Camera(K, dist, "radtan", size, T_BC, inv_T(T_BC) @ T_BC0 if out else np.eye(4), 0.0, None)
+    return out
 
 
 # ---------------------------------------------------------------- calibration from a plane

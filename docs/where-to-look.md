@@ -16,6 +16,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | I have | I want | Call | Chapter |
 |---|---|---|---|
 | stereo images and an IMU | the state at every keyframe | `vio.klt_tracks`, then `calib.init_from_vision`, then `vio.run_window`; `calib.run_vio` does the last two | 20 |
+| the same, one image pair at a time, beside the sensors | the newest state | `vio.StereoInertial(io.kalibr.cameras(path))`, then its `imu` and `images`; it rectifies, tracks and starts by itself | 20 |
 | the same, and little time per image | the same from a filter, with a covariance | `vio.run_msckf` | 20 |
 | two calibrated cameras, not rectified | rectified images | `camera.rectifying_rotations`, `camera.rectify_map`, then `cv2.remap` | 07 |
 | a rectified pair | the row offset that is left in it | `vo.stereo_row_offset`; `vio.klt_tracks` needs it | 10 |
@@ -30,6 +31,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | an IMU log at rest | its noise densities | `imu.allan_deviation` | 18 |
 | IMU samples between two images | one factor | `vio.imu_between` | 19 |
 | an IMU and position fixes, from GNSS for example | the state and its covariance | `vio.Filter`: `propagate_interval` over `vio.imu_steps` up to the stamp of the fix, then `update_position` | 20 |
+| keyframes and an IMU of a body that may stand still | the start of an estimator, or None if it moves | `vio.init_at_rest` | 20 |
 | a gyro and a camera | their rotation and time offset | `calib.calibrate_rotation` | 21 |
 
 ## Maps, with the poses given

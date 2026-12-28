@@ -15,7 +15,6 @@ Conventions (chapters 01, 20; Li and Mourikis 2014, pdf p. 3):
 import numpy as np
 from ..core.lie_single import exp_so3, log_so3, hat
 from . import vio
-from ..core.pose import inv_T
 
 
 # ---------------------------------------------------------------- gyro rotation between arbitrary times
@@ -178,23 +177,7 @@ def shift_tracks(tracks, td):
     return [(t - td, ids, z) for t, ids, z in tracks]
 
 
-def init_from_vision(tracks, K, b, T_BC, imu, n_init=21):
-    """Chapter 20's initialisation (its validate.py, init_from_vision) on the first n_init keyframes: stereo-only
-    window, gyro bias (eq-gyro-bias), then alignment with s = 1 (eq-align). Uses the T_BC it is given."""
-    cam = vio.Cam(K, b, T_BC, 1.0)
-    TCB = inv_T(T_BC)
-    x0v = vio.State(TCB[:3, :3], TCB[:3, 3], np.zeros(3), np.zeros(3), np.zeros(3))
-    tv, xv = vio.run_window(tracks[:n_init], cam, x0v, imu=None)
-    R_B = np.array([x.R for x in xv])
-    pc = np.array([x.R @ T_BC[:3, 3] + x.p for x in xv])
-    bg = np.zeros(3)
-    for _ in range(2):
-        pims = [vio.imu_between(*imu, tv[i], tv[i + 1], bg, np.zeros(3), vio.Noise()) for i in range(len(tv) - 1)]
-        bg = vio.gyro_bias(R_B, pims)
-    pims = [vio.imu_between(*imu, tv[i], tv[i + 1], bg, np.zeros(3), vio.Noise()) for i in range(len(tv) - 1)]
-    al = vio.align(R_B, pc, pims, T_BC[:3, 3], s=1.0)
-    Rw = vio.gravity_rotation(al["g"])
-    return vio.State(Rw @ xv[0].R, Rw @ xv[0].p, Rw @ al["v"][0], bg, np.zeros(3))
+init_from_vision = vio.init_from_vision              # run_vio's start; it moved beside vio.init_at_rest
 
 
 def run_vio(tracks, K, b, T_BC, imu, prior_sig):
