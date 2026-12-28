@@ -107,15 +107,19 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
     (Madsen et al. 2004, eq. 3.14); with D = diag(H) that scale is already in D, so mu_0 = tau. LM
     accepts a step only if the cost falls, and updates mu from the gain ratio by Nielsen's rule or Marquardt's x10.
     Returns x and a history dict: cost after every iteration, mu, accepted steps, number of factorisations, whether the
-    normal matrix was singular, dof (equations minus unknowns: with the L2 kernel and the right noise, twice the last cost
-    is near it, and far above it when a measurement is wrong), and with keep_path the estimate after every iteration. converged is at_minimum's verdict,
-    not the size of the last damped step (it was until 2026-12-22)."""
+    normal matrix was singular, finite (False when the cost is not a number; if it is none at the start, x comes back as
+    it was), dof (equations minus unknowns: with the L2 kernel and the right noise, twice the last cost is near it, and
+    far above it when a measurement is wrong), and with keep_path the estimate after every iteration. converged is
+    at_minimum's verdict, not the size of the last damped step (it was until 2026-12-22), and it is asked for as well
+    when the iterations run out."""
     r = prob.residual(x)
     cost = _cost(r, kernel)
-    hist = dict(cost=[cost], mu=[], accepted=0, factorisations=0, converged=False, finite=True, singular=False,
-                dof=None, x=[x] if keep_path else None)
+    hist = dict(cost=[cost], mu=[], accepted=0, factorisations=0, converged=False, finite=bool(np.isfinite(cost)),
+                singular=False, dof=None, x=[x] if keep_path else None)
+    if not hist["finite"]:                               # a measurement or the start is not a number: no step can mend that
+        return x, hist
     mu, nu = None, 2.0
-    for _ in range(max_iter):
+    for k in range(max_iter + 1):                        # the last round only asks whether x has arrived
         w = kernel.weight(np.linalg.norm(r, axis=1))
         sw = np.repeat(np.sqrt(w), r.shape[1])
         J = prob.jacobian(x)
@@ -128,6 +132,10 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
             hist["converged"] = True
             break
         d = H.diagonal() if scaling == "marquardt" else np.ones(len(g))
+        if k == max_iter:
+            D = sp.diags(d) if sp.issparse(H) else np.diag(d)
+            hist["converged"] = at_minimum(g, d, cost, lambda m: _solve(H + m * D, -g), g_tol, dx_tol)
+            break
         if method == "gn":
             try:
                 dx = _solve(H, -g)

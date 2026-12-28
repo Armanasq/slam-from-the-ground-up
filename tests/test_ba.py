@@ -120,3 +120,11 @@ def test_the_held_scale_does_not_depend_on_where_the_world_begins(off):
     s, h = ba.solve(p, ba.State(T0, X + rng.normal(0, 0.1, X.shape)), fixed=ba.gauge_fix(p, ba.State(T0, X)), max_iter=200)
     C = -np.einsum("cji,cj->ci", s.T[:2, :3, :3], s.T[:2, :3, 3])
     assert h["converged"] and abs(np.linalg.norm(C[1] - C[0]) - 1) < 0.05
+
+
+@pytest.mark.parametrize("method", ["lm", "gn"])
+def test_a_pixel_that_is_no_number_is_named_as_such(method):
+    sc = ba.synthetic_scene(n_cams=4, n_pts=30, seed=1)
+    sc["prob"].z[5, 0] = np.nan
+    s, h = ba.solve(sc["prob"], sc["init"], fixed=[0], method=method)
+    assert not h["finite"] and not h["converged"] and not h["singular"] and np.array_equal(s.X, sc["init"].X)

@@ -155,7 +155,9 @@ def test_singular_and_not_finite_problems_end_as_in_numpy():
         a = ba.solve(p, start)
         with _native.off():
             b = ba.solve(p, start)
-        assert a[1]["singular"] and b[1]["singular"] and not a[1]["converged"] and len(a[1]["cost"]) == len(b[1]["cost"])
+        for h in (a[1], b[1]):                                               # a point that is no number is not a singular H
+            assert h["singular"] == (start is unseen) and h["finite"] == (start is unseen) and not h["converged"]
+        assert len(a[1]["cost"]) == len(b[1]["cost"])
         assert np.array_equal(a[0].X, start.X, equal_nan=True) and np.array_equal(a[0].T, start.T)
 
 

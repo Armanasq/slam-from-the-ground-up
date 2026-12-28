@@ -5,7 +5,9 @@ import numpy as np
 import gtsam
 import pytest
 import scipy.sparse as sp
-from slamfoundry import lie, opt
+from slamfoundry import graph, lie, opt
+from slamfoundry.factors import Noise
+from slamfoundry.pose import make_T
 
 rng = np.random.default_rng(5)
 rp = lambda T, d: lie.plus(lie.SE3, T, d)
@@ -146,3 +148,30 @@ def test_marginal_cov_accepts_a_long_chain():
 def test_marginal_cov_refuses_an_exactly_singular_matrix_in_the_same_words(wrap):
     with pytest.raises(ValueError, match="hold"):
         opt.marginal_cov(wrap(np.array([[4.0, -4.0], [-4.0, 4.0]])), [0], 1)
+
+
+@pytest.mark.parametrize("method", ["lm", "gn"])
+@pytest.mark.parametrize("bad", [np.nan, np.inf])
+def test_a_measurement_that_is_no_number_is_named_as_such(method, bad):
+    """It used to come back as a singular graph, and the search for the fault began at the wrong end."""
+    def step(x):
+        return make_T(np.eye(3), [x, 0, 0])
+    noise = Noise.sigmas([0.1] * 6)
+    edges = [(0, 1, step(1.0), noise), (1, 2, step(1.0), noise), (0, 2, step(bad), noise)]
+    X = np.array([step(0.0), step(0.9), step(2.1)])
+    with np.errstate(invalid="ignore"):
+        Y, h = opt.solve(graph.PoseGraph(lie.SE3, 3, edges, fixed=[0]), X, method=method)
+    assert not h["finite"] and not h["converged"] and not h["singular"] and np.array_equal(X, Y)
+
+
+@pytest.mark.parametrize("method", ["lm", "gn"])
+def test_out_of_iterations_at_the_minimum_counts_as_arrived(method):
+    """Known answer: the minimum of a linear problem from numpy's least squares. One Gauss-Newton step lands on it."""
+    A, b = rng.normal(size=(12, 3)), rng.normal(size=12)
+    prob = opt.VectorProblem(lambda x: A @ x - b, lambda x: A)
+    best = np.linalg.lstsq(A, b, rcond=None)[0]
+    n = 1 if method == "gn" else 3                                            # LM stops by itself after four
+    x, h = opt.solve(prob, np.zeros(3), method=method, max_iter=n)
+    assert len(h["cost"]) == n + 1 and np.abs(x - best).max() < 1e-8 and h["converged"]
+    x, h = opt.solve(prob, np.full(3, 1e3), max_iter=1, tau=1.0)              # one heavily damped step is far from it
+    assert np.abs(x - best).max() > 1.0 and not h["converged"]
