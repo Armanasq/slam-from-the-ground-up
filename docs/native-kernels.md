@@ -90,6 +90,10 @@ The rule for a change was written before the runs: no higher final cost, at most
 
 w20000 does not converge with either from the odometry of its 20000 poses, which is far from the answer. From `certify.chordal_start` it converges in 42 steps, to a cost of 221. The same start shows that w10000 has a local minimum: from the poses of its file `solve` converges at 148.1, from the chordal start at 144.9. Converged means a minimum, not the lowest one. On the other six graphs both starts lead to the same cost.
 
+## The five-point solver: no kernel
+
+A C++ version of `minimal.five_point` was 5.2 to 6.2 times faster on samples of real matches (43 to 8 us per sample) and right to rule 2. The job around it, `minimal.ransac_five_point`, gained 3.3 to 3.6 times on pairs that have nothing to do with each other, where RANSAC draws all its 2000 samples, but only 1.0 to 1.2 times on good matches: there it draws 32, and the time goes into the least squares afterwards. It FAILS rule 3 on that input and was not kept. A program that tests many wrong loop candidates would gain from it.
+
 ## Limits of the search kernel
 
 - With scans four frames apart, no motion guess and a window of 8 m, the search is only 3.5 times faster, under the bar of 5. No chapter runs that case
@@ -195,5 +199,7 @@ Reading files is not a target: the slowest reader, a g2o graph of 2500 poses, ta
 Time divided by the time of the best C++ version; below 1 is faster. No language reaches 1.2 times, so both kernels stay in C++. Against the plain C++ loop, which is what slamfoundry ships, Rust is 1.17 to 1.23 times faster, right at the bar; that is 0.1 ms of a 23 ms iteration. Sources and limits: `tools/language_trial/`.
 
 A third job, on 2026-12-28: the sums of a registration step, in C, C++ and Rust. C takes as long as C++. Rust is 1.21 to 1.27 times faster for NDT, over the bar on all four scans tried, and 1.11 to 1.23 times for GICP, mostly under it. The arithmetic is the same line by line, so this is a difference between compilers (GCC and LLVM). The loop is in Rust where `rustc` is found and in C++ elsewhere. A whole registration takes the same time with either, because the search is most of it.
+
+A fourth, on the same day: the five-point solver, in C++ and Rust, equal bit for bit. Rust takes 1.05 to 1.08 times as long. Neither was kept, see "The five-point solver: no kernel".
 
 Threads FAIL the rule: the results are equal bit for bit, but four cores make `ba.solve` only 0.99 to 1.26 times faster on the two BAL problems. They reach 1.5 to 2.0 times where 80 cameras see every point. The code was removed.
