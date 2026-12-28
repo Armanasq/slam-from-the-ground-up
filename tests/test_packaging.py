@@ -1,6 +1,7 @@
 """setup.py and MANIFEST.in. The source package is the same with and without nvcc, CUDA is built for the cards that were named, and a
 linker that does not take the Rust loop leaves the C++ one. nvcc and rustc are stand-ins here: shell scripts on the PATH."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -105,3 +106,12 @@ def test_a_rust_library_that_does_not_link_leaves_the_cpp_loop(tmp_path):
     load = ("import importlib.util as u; s = u.spec_from_file_location('toy', %r); m = u.module_from_spec(s); s.loader.exec_module(m); "
             "print(m.rust)" % str(built[0]))
     assert subprocess.run([sys.executable, "-c", load], capture_output=True, text=True).stdout.strip() == "False"
+
+
+def test_no_cloned_function_is_static():
+    """ld 2.38 with -s (LDFLAGS=-s, or setup.py for a kernel with a Rust loop) leaves the pointer of a static function with
+    target_clones unfilled, and the kernel crashes on its first call."""
+    clone = r"^(?:\w*CLONES\b|__attribute__\(\(target_clones\(.*)\s*(?:#endif\s+)?static\b"
+    sources = [p for p in (ROOT / "slamfoundry" / "_native").iterdir() if p.suffix in (".cpp", ".h")]
+    bad = sorted(p.name for p in sources if re.search(clone, p.read_text(), re.M))
+    assert bad == []

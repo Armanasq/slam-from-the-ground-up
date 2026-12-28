@@ -29,6 +29,8 @@ static inline V operator*(V a, V b) { for (int k = 0; k < 4; ++k) a.x[k] *= b.x[
 static inline V &operator-=(V &a, V b) { for (int k = 0; k < 4; ++k) a.x[k] -= b.x[k]; return a; }
 #define INLINE inline
 #endif
+// A cloned function is inline and never static: GNU ld 2.38 with -s leaves the pointer of a static one unfilled, and the
+// first call crashes.
 #if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
 #define CLONES __attribute__((target_clones("avx2", "default")))
 #else
@@ -54,7 +56,7 @@ static INLINE void tile(double *c, const double *a, const double *b, I ld, I p, 
 // Factor the first w columns of the lower triangle of F (m x m) and update the rest. False if a pivot is not positive. The leading
 // dimension is m + 8: the rows past m are zero and stay zero, so that a tile may run over the end.
 static const I PAD = 8;
-CLONES static bool front(double *F, I m, I w) {
+CLONES inline bool front(double *F, I m, I w) {
     const I nb = 16, ld = m + PAD;
     for (I k0 = 0; k0 < w; k0 += nb) {
         const I k1 = std::min(k0 + nb, w);
