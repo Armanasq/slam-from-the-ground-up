@@ -139,7 +139,7 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   300 steps, from the chordal start in 42
 - The kernels read an array of doubles that does not start at a multiple of 8 bytes (a field of a packed record, for example) without copying it. The x86-64 processors they were tested on do this correctly; C++ does not promise it, and
   another processor may stop. `np.require(a, requirements="A")` makes an aligned copy. Seen in `tree.cpp` with a build that checks for it; the other kernels take their arrays the same way
-- `direct.align_affine` does not say whether it converged, and a wrong minimum of `align_se3` shows only in a large RMS
+- `direct.align_affine` tells only by its number of iterations that it did not settle, and a wrong minimum of `align_se3` shows only in a large RMS
 - Chapter 29: masking people who sit still costs 2.5 mm per frame pair, and no gain is shown on walking_static
 - Chapter 30: 73 % of the voxels labelled car are cars. The summed log-probabilities of `semantic.fuse_logprob` state too high a confidence, 3.3 points from the truth on average; divided by the number of views they are 1.3 points from it
 - `tsdf`: beside the outline of an object a voxel is also seen against what is behind it and then holds too large a distance. A surface that has gone stays until something is measured in

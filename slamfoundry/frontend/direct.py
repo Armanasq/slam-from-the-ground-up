@@ -96,7 +96,7 @@ def align_affine(T, I, center, size, p0, method="ic", levels=0, iters=50, eps=1e
     the warped pixels, recomputed every iteration), 'ic' the inverse-compositional one (eq-lk-ic, gradient of T,
     Hessian computed once per level). levels > 0 runs coarse to fine on a pyramid. A level stops when the template's
     corners move less than eps pixels in a step. history (a list) receives (level, p at level 0) after each step.
-    Returns p (level-0 units) and the number of iterations per level."""
+    Returns p (level-0 units) and the number of iterations per level. A level that took all of `iters` has not settled."""
     PT, PI = pyramid(T, levels), pyramid(I, levels)
     p, n_it = np.array(p0, float), []
     for L in range(levels, -1, -1):
