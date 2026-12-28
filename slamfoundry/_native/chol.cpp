@@ -116,13 +116,32 @@ class Cholesky {
         {
             py::gil_scoped_release nogil;
             std::lock_guard<std::mutex> one(busy);               // the working memory is shared
+            ++factorisations;                                   // L is overwritten from here on, whether or not it succeeds
             ok = factor(a);
             if (ok) substitute(rhs, x);
         }
         return ok ? py::object(out) : py::object(py::none());
     }
 
-    I n = 0, nnz = 0, n_L = 0;
+    // x with A x = b for the A of the last solve, from its factor. count is factorisations as it was right after that solve, so
+    // that a factor replaced since is refused and never used.
+    py::array_t<double> again(const Reals &b, I count) {
+        if (b.ndim() != 1 || b.shape(0) != n) throw py::value_error("b: one number for each row is needed");
+        py::array_t<double> out(n);
+        double *x = out.mutable_data();
+        const double *rhs = b.data();
+        bool held;
+        {
+            py::gil_scoped_release nogil;
+            std::lock_guard<std::mutex> one(busy);
+            held = count == factorisations && count > 0;
+            if (held) substitute(rhs, x);
+        }
+        if (!held) throw py::value_error("again: the factor of that solve has been replaced");
+        return out;
+    }
+
+    I n = 0, nnz = 0, n_L = 0, factorisations = 0;
 
   private:
     vector<int32_t> place, rows;                 // caller's column -> ours; row numbers of all fronts
@@ -316,5 +335,7 @@ PYBIND11_MODULE(chol, mod) {
     py::class_<Cholesky>(mod, "Cholesky")
         .def(py::init<const Index &, const Index &>(), py::arg("indptr"), py::arg("indices"))
         .def("solve", &Cholesky::solve, py::arg("data"), py::arg("b"))
+        .def("again", &Cholesky::again, py::arg("b"), py::arg("count"))
+        .def_readonly("factorisations", &Cholesky::factorisations)
         .def_readonly("n_L", &Cholesky::n_L);
 }

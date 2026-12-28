@@ -1,12 +1,13 @@
 """The sliding window of slamfoundry.vio: Window, its arrays for the compiled kernel, and run_window. A part of slamfoundry.vio."""
 import copy
+from functools import partial
 
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve
 from ..core.lie_single import hat
 from ..core.pose import inv_T
 from .. import _native
-from ..optim.opt import SolveReport
+from ..optim.opt import SolveReport, _factor_of, extent
 from ..sensors import preint as pre
 from ._vio_sim import Noise, State, project
 from ._vio_imu import (_Pim, _exp, _imu_jac, _imu_jac_exact, _log, _whiten, check_input, imu_between, imu_residual)
@@ -24,8 +25,9 @@ def _inv3(H):
 
 
 def _pinv3(H):
-    """The same without the ridge: a lone mono point (rank 2) takes the pseudo-inverse."""
-    return np.linalg.pinv(H, 1e-12, hermitian=True)
+    """The same without the ridge: a lone mono point (rank 2) takes the pseudo-inverse. NaN stays NaN, as in _inv3, so optimize says
+    "not finite" and not that eigenvalues did not converge."""
+    return np.linalg.pinv(H, 1e-12, hermitian=True) if np.isfinite(H).all() else np.full_like(H, np.nan)
 
 
 def _ginv(H):
@@ -35,6 +37,35 @@ def _ginv(H):
     s = np.repeat(np.diag(H).reshape(-1, 3).max(1), 3)
     s = 1 / np.sqrt(np.where(s > 0, s, 1.0))
     return np.linalg.pinv(H * np.outer(s, s), 1e-10, hermitian=True) * np.outer(s, s)
+
+
+def _anchored(H, g, xl, anchor):
+    """The prior of a stereo-only window with its gauge put back. No image measures a rigid motion of the whole window, so what (H, g) says along the six
+    of them (at the states xl) is only what is left of the start's prior, down to nothing when no marginalised landmark ties the keyframe that left to the
+    rest. It is projected out, which changes nothing between the keyframes, and the oldest keyframe gets anchor, the (6, 6) information of the start over
+    (phi, p), in its place (a gauge prior, Zhang, Gallego and Scaramuzza 2018)."""
+    G = np.zeros((len(g), 6))                                     # columns: translation, then rotation about the world's origin
+    for i, x in enumerate(xl):
+        G[15 * i:15 * i + 3, 3:] = x.R.T
+        G[15 * i + 3:15 * i + 6] = np.hstack([np.eye(3), -hat(x.p)])
+    Q = np.linalg.qr(G)[0]
+    H = H - Q @ (Q.T @ H)
+    H = H - (H @ Q) @ Q.T
+    H[:6, :6] += anchor
+    return 0.5 * (H + H.T), g - Q @ (Q.T @ g)
+
+
+def _factor(w, kernel):
+    """SolveReport.weakest's factorisation of window w: the reduced normal matrix at w, without damping, by the kernel where there is
+    one. The factor of optimize's last step is another matrix: it damps the landmarks before they are eliminated."""
+    return _factor_of(w._information() if kernel is None else _Flat(w, kernel)._reduced()[0])
+
+
+def _layout(X, L):
+    """SolveReport.weakest's variables, (keyframe, part), and sizes: the scene and the path for p, 1 rad for phi, none for v and the biases."""
+    one = np.r_[np.ones(3), np.full(3, extent(np.array([x.p for x in X] + list(L.values())))), np.full(9, np.inf)]
+    names = [(k, part) for k in range(len(X)) for part in ("phi", "p", "v", "b_g", "b_a")]
+    return names, np.repeat(np.arange(len(names)), 3), np.tile(one, len(X))
 
 
 def _minus(X, X0):
@@ -47,7 +78,10 @@ class Window:
     walks between consecutive keyframes, stereo reprojection factors with a Huber kernel to world landmarks, and a
     Gaussian prior left by marginalisation. Landmarks are eliminated with the Schur complement in every solve; when
     the window is full, the oldest keyframe and the landmarks it sees are marginalised into the prior (eq-schur-marg).
-    imu=False gives a stereo-only window (visual odometry) on the same code.
+    imu=False gives a stereo-only window (visual odometry) on the same code. Only the images tie its keyframes to each
+    other, so it marginalises only the landmarks that the newest keyframe no longer sees, and drops what the oldest keyframe
+    saw of the others, which stay (see marginalize). Its global pose is a choice, not a measurement: the start's prior on
+    (phi, p) is held on whichever keyframe is the oldest, and covariance() is relative to that, not to the start.
 
     fej: a keyframe that the prior touches keeps the point where its Jacobians are taken, the state it had when it entered
     the prior (first estimates), and landmarks are eliminated without a ridge. Without it every
@@ -60,8 +94,7 @@ class Window:
     better (tools/window_flights.py). fej=False is the window as it was before 28 December 2026.
 
     report is the SolveReport of the last optimize: it runs iters iterations without a stopping test, so stop is "max_iter" on a
-    good day and converged is None; "damping" or "singular" when eight dampings of one iteration gave nothing. A stereo-only window
-    holds its global pose only through the prior, and its status is "singular" where marginalisation has rounded that away."""
+    good day and converged is None; "damping" or "singular" when eight dampings of one iteration gave nothing."""
 
     def __init__(self, cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0, fej=None):
         self.cam, self.noise, self.n_win, self.imu, self.k, self.iters = cam, noise, n_win, imu, huber, iters
@@ -72,6 +105,7 @@ class Window:
         self.X, self.t, self.pims, self.obs = [], [], [], []      # obs[k]: (landmark keys, z)
         self.L, self.key, self.next_key = {}, {}, 0               # landmark key -> X; track id -> current key
         self.prior = None                                         # (H, g, xlin list) over all window keyframes
+        self.anchor = None                                        # set_prior's information on (phi, p), for imu=False
         self.out = []                                             # (t, State) as each keyframe leaves the window
 
     # -- bookkeeping
@@ -126,6 +160,7 @@ class Window:
     def set_prior(self, sig):
         """Prior on the first keyframe: sig = 15 standard deviations (phi, p, v, b_g, b_a). Fixes the gauge."""
         self.prior = (np.diag(1.0 / np.asarray(sig, float) ** 2), np.zeros(15), [self.X[0]])
+        self.anchor = self.prior[0][:6, :6].copy()
 
     # -- linear system
     def _first(self):
@@ -331,6 +366,7 @@ class Window:
         now.X, now.t, now.pims, now.obs, now.L = list(self.X), list(self.t), list(self.pims), list(self.obs), dict(self.L)
         now.report = None                                          # or the report and its window hold each other
         rep.normal_at(now._information)
+        rep.factor_at(partial(_factor, now, kernel), partial(_layout, now.X, now.L))
 
     def marginalize(self):
         """Marginalise the oldest keyframe and the landmarks it sees (eq-schur-marg): build the normal equations of
@@ -339,9 +375,17 @@ class Window:
         prior over the remaining keyframes, linearised here (with fej: at their first estimates). Every observation of those landmarks is now inside the
         prior, so they leave the window with all their observations: keeping a continuing track's observations as
         factors would count them twice, once in the prior and once as factors, and make the window over-confident
-        (tests/test_vio.py). A track that continues starts a new landmark from the next keyframe that sees it."""
+        (tests/test_vio.py). A track that continues starts a new landmark from the next keyframe that sees it.
+
+        With imu=False that cuts the window in two: the next keyframes share no landmark with the older ones, and the prior's hold on
+        them goes with the last old one (on V2_01 at rest, information on the global pose from 2e3 to 8e-9 at keyframe 20, the same in
+        60-digit arithmetic). So only the landmarks the newest keyframe no longer sees are marginalised; what the oldest keyframe saw of
+        the others is dropped, and they stay in the window (Leutenegger et al. 2015, partial marginalisation). Then _anchored."""
         n = len(self.X)
         keys0 = [kk for kk in self.obs[0][0] if kk in self.L]
+        if not self.imu:
+            newest = set(self.obs[-1][0].tolist())
+            keys0 = [kk for kk in keys0 if kk not in newest]
         at = self._first() if self.fej else None
         kernel = _native.load("window")
         Hcc = np.zeros((15 * n, 15 * n)); gc = np.zeros(15 * n)
@@ -370,6 +414,8 @@ class Window:
         if at is not None:                                         # that gradient is at the estimate: moved to the first estimates
             H, g, X = self.prior
             self.prior = (H, g - H @ _minus(X, at[1:]), at[1:])
+        if not self.imu and self.anchor is not None:
+            self.prior = (*_anchored(*self.prior, self.anchor), self.prior[2])
         self.out.append((self.t[0], self.X[0]))
         self.X, self.t, self.pims, self.obs = self.X[1:], self.t[1:], self.pims[1:], self.obs[1:]
         self.pims[0] = None

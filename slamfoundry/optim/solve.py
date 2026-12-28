@@ -19,7 +19,7 @@ from . import factors as fa
 from .. import _native
 from .certify import _below
 from ..core import lie
-from .opt import L2, SolveReport, at_minimum
+from .opt import L2, SolveReport, at_minimum, extent
 
 
 class Problem:
@@ -217,37 +217,45 @@ class _Structure:
     def step(self, H, mu, D):
         """Solve (H + mu diag(D)) dx = -g; returns dx, stacked. Raises LinAlgError or RuntimeError when the damped
         matrix is not positive definite."""
-        Hkk, Hke, Hee, gk, ge = H
+        return self.factor(H, mu, D)(-np.r_[H[3], H[4].ravel()])
+
+    def factor(self, H, mu, D):
+        """Factorise H + mu diag(D), once; returns solve(b) for any stacked b. Raises like step. With the compiled
+        factorisation, solve holds until the next call of factor or step on this structure, and raises after it."""
+        Hkk, Hke, Hee, *_ = H
         Hkk = Hkk.copy()
         Hkk[self.diag] += mu * D[:self.N]
         if self.elim:
             e = Hee.shape[1]
-            return self._schur(Hkk, Hke, Hee + mu * D[self.N:].reshape(-1, e, 1) * np.eye(e), gk, ge)
+            return self._schur(Hkk, Hke, Hee + mu * D[self.N:].reshape(-1, e, 1) * np.eye(e))
         data, ind, ptr = self.csc
-        b = np.empty(self.N)
-        b[self.place] = -gk
+
+        def ordered(b):
+            out = np.empty(self.N)
+            out[self.place] = b
+            return out
         kernel = _native.load("chol")
         if kernel:
             self.chol = self.chol or kernel.Cholesky(ptr, ind)
-            x = self.chol.solve(Hkk[data], b)
-            if x is None:
+            chol = self.chol
+            if chol.solve(Hkk[data], np.zeros(self.N)) is None:
                 raise np.linalg.LinAlgError("normal matrix is not positive definite")
-            return x[self.place]
+            count = chol.factorisations
+            return lambda b: chol.again(ordered(b), count)[self.place]
         lu = splu(sp.csc_matrix((Hkk[data], ind, ptr), shape=(self.N, self.N)), permc_spec="NATURAL",
                   diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
         if not (lu.U.diagonal() > 0).all():
             raise np.linalg.LinAlgError("normal matrix is not positive definite")
-        return lu.solve(b)[self.place]
+        return lambda b: lu.solve(ordered(b))[self.place]
 
-    def _schur(self, Hkk, Hke, Hee, gk, ge):
+    def _schur(self, Hkk, Hke, Hee):
         """Eliminate: with H_ee = A A^T block by block and F = H_ke A^-T, the reduced matrix is S = H_kk - F F^T
-        and the right-hand side -g_k + F A^-1 g_e; then dx_e = -A^-T (A^-1 g_e + F^T dx_k). # eq-ba-schur
+        and the right-hand side b_k - F A^-1 b_e; then x_e = A^-T (A^-1 b_e - F^T x_k). # eq-ba-schur
         S is scaled to a unit diagonal before its Cholesky factorisation, which changes only the rounding: a focal
         length and a rotation differ by orders of magnitude.
         ponytail: S is dense, so kept unknowns beyond about 5000 need a sparse S."""
-        n, e = ge.shape
+        n, e = len(Hee), Hee.shape[1]
         Ai = np.linalg.inv(np.linalg.cholesky(Hee))                        # A^-1
-        y = np.einsum("pij,pj->pi", Ai, ge)
         F = np.einsum("ri,rji->rj", Hke, Ai[self.kp])
         S = np.zeros((self.N, self.N))
         S[self.rows, self.cols] = Hkk
@@ -260,10 +268,15 @@ class _Structure:
         if not (d > 0).all():
             raise np.linalg.LinAlgError("reduced matrix has a non-positive diagonal")
         q = 1.0 / np.sqrt(d)
-        rhs = -gk + np.bincount(self.kr, np.sum(F * y[self.kp], 1), self.N)
-        dk = q * cho_solve(cho_factor(S * q[:, None] * q, lower=True), q * rhs)
-        Ft = np.stack([np.bincount(self.kp, F[:, c] * dk[self.kr], n) for c in range(e)], 1)
-        return np.r_[dk, -np.einsum("pji,pj->pi", Ai, y + Ft).ravel()]
+        c = cho_factor(S * q[:, None] * q, lower=True)
+
+        def solve(b):
+            y = np.einsum("pij,pj->pi", Ai, b[self.N:].reshape(n, e))
+            rhs = b[:self.N] - np.bincount(self.kr, np.sum(F * y[self.kp], 1), self.N)
+            xk = q * cho_solve(c, q * rhs)
+            Ft = np.stack([np.bincount(self.kp, F[:, k] * xk[self.kr], n) for k in range(e)], 1)
+            return np.r_[xk, np.einsum("pji,pj->pi", Ai, y - Ft).ravel()]
+        return solve
 
     def split(self, dx):
         """Stacked step -> {type: (n, dim)}."""
@@ -370,6 +383,7 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
         return values, rep
     rep.singular = rep.stop == "singular"
     rep.normal_at(partial(_normal_matrix, prob, values))
+    rep.factor_at(partial(_factor, st, H, D), partial(_layout, st, prob.manifolds, values))
     rep.converged = at_minimum(g, D, rep.cost[-1], lambda m: st.step(H, m, D), g_tol, dx_tol)
     if rank:
         rep.nullity, rep.nullity_from, rep.nullity_sure = nullity(prob, values)
@@ -377,6 +391,63 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
         rep.chi2 = 2 * rep.cost[-1]
         rep.dof = sum(f.residual(values).size for f in prob.factors) - rep.unknowns + (rep.nullity or 0)
     return values, rep
+
+
+def _free_of(st):
+    """bool over the stacked unknowns: False where a coordinate is held."""
+    return np.concatenate([st.free[t].ravel() for t in st.kept + ([st.elim] if st.elim else [])])
+
+
+def _factor(st, H, D):
+    """SolveReport.weakest's factorisation: that of the last normal equations, at the answer. Over the free unknowns: a held one
+    stands in H with 1 on the diagonal and nothing else."""
+    free = _free_of(st)
+    for mu in (1e-12, 1e-8):
+        try:
+            whole = st.factor(H, mu, D)
+        except (np.linalg.LinAlgError, RuntimeError):
+            continue
+
+        def solve(b, whole=whole):
+            x = np.zeros(len(free))
+            x[free] = b
+            return whole(x)[free]
+        return solve, D[free], mu
+    return None
+
+
+def _layout(st, manifolds, values):
+    """SolveReport.weakest's variables, (type, index), and the size of the problem in each of their tangent coordinates. One length
+    for all positions: the largest extent among the translations of the poses and the eliminated points (in a map with
+    world-to-camera poses the translations alone may hardly differ). 1 rad and 1 for a log scale; other numbers have no size."""
+    types = st.kept + ([st.elim] if st.elim else [])
+    group = {t: getattr(manifolds[t], "name", "") for t in types}
+    spans = []
+    for t in types:
+        x = np.asarray(values[t])
+        if group[t] in ("SE(2)", "SE(3)", "Sim(3)"):
+            m = 2 if group[t] == "SE(2)" else 3
+            spans.append(extent(x[:, :m, m]))
+        elif t == st.elim and not group[t] and x.ndim == 2 and x.shape[1] in (2, 3):
+            spans.append(extent(x))
+    length = max((e for e in spans if np.isfinite(e)), default=np.inf)
+    names, block, size = [], [], []
+    for t in types:
+        n, d = st.n[t], st.dims[t]
+        one = np.full(d, np.inf)
+        if t == st.elim and not group[t] and d in (2, 3):
+            one[:] = length
+        elif group[t] in ("SO(3)", "SO(2)"):
+            one[:] = 1.0
+        elif group[t] == "SE(2)":                                           # (rho, theta)
+            one[:] = length, length, 1.0
+        elif group[t] in ("SE(3)", "Sim(3)"):                               # (rho, theta, and Sim(3)'s log scale)
+            one[:3], one[3:] = length, 1.0
+        block.append(len(names) + np.repeat(np.arange(n), d))
+        names += [(t, i) for i in range(n)]
+        size.append(np.tile(one, n))
+    free = _free_of(st)
+    return names, np.concatenate(block)[free], np.concatenate(size)[free]
 
 
 def _normal_matrix(prob, values):

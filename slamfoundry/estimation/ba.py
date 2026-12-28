@@ -21,7 +21,7 @@ from ..core import lie_single as lie
 from ..optim import factors, solve as core
 from ..frontend import vo
 from ..sensors.camera import project, project_jacobian
-from ..optim.opt import L2, SolveReport, at_minimum, huber
+from ..optim.opt import L2, SolveReport, at_minimum, extent, huber
 from ..core.pose import inv_T
 
 
@@ -399,7 +399,58 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
         hist.stop = "not finite"
     out = at.s
     hist.normal_at(partial(_normal_matrix, prob, out, kernel, free), "COLAMD")   # minimum degree on A + A^T takes 9 x as long here
+    hist.factor_at(partial(_factor, prob, out, kernel, free), partial(_layout, prob, out, free))
     return out, hist
+
+
+def _factor(prob, s, kernel, free):
+    """SolveReport.weakest's factorisation at s: the points' blocks inverted and the reduced camera system factorised once, as in a
+    step; solve(b) then costs two passes over the observations. b and x are over the free unknowns, cameras first."""
+    U, V, W, _, _ = normal_blocks(prob, s, kernel, len(s.T), len(s.X))
+    C, c, P, ci, pj = len(U), U.shape[1], len(V), prob.ci, prob.pj
+    D = [np.einsum("nii->ni", B).copy() for B in (U, V)]
+    for d in D:
+        d[~(d > 0)] = 1.0
+    kernels = _native.load("ba")
+    nf = int(free.sum())
+    seen = np.argsort(ci, kind="stable")                          # H_cp by blocks, row by camera: nothing to sum or convert
+    E = sp.bsr_matrix((W[seen], pj[seen], np.r_[0, np.cumsum(np.bincount(ci, minlength=C))]), shape=(C * c, 3 * P))
+    ET = E.T
+    for mu in (1e-12, 1e-8):
+        Um, Vm = U + mu * D[0][:, :, None] * np.eye(c), V + mu * D[1][:, :, None] * np.eye(3)
+        try:
+            if kernels is None:
+                S, _, _, Vi = reduced_camera_matrix(Um, Vm, W, ci, pj)
+            else:
+                Vi = kernels.inverse(Vm)
+                S = kernels.schur(Um, Vi, W, ci, pj, np.zeros((C, c)), np.zeros((P, 3)))[0]
+            S = S[np.ix_(free, free)]
+            q = 1.0 / np.sqrt(np.diag(S))
+            F = cho_factor(S * q[:, None] * q[None, :])
+        except (np.linalg.LinAlgError, ValueError):
+            continue
+
+        def solve(b):
+            bp = b[nf:].reshape(P, 3)
+            x = np.zeros(C * c)
+            x[free] = q * cho_solve(F, q * (b[:nf] - (E @ np.einsum("pij,pj->pi", Vi, bp).ravel())[free]))
+            return np.r_[x[free], np.einsum("pij,pj->pi", Vi, bp - (ET @ x).reshape(P, 3)).ravel()]
+        return solve, np.r_[D[0].ravel()[free], D[1].ravel()], mu
+    return None
+
+
+def _layout(prob, s, free):
+    """SolveReport.weakest's variables, ("camera", i) and ("point", j), and sizes: the set of camera centres and points for positions,
+    1 rad for rotations, the focal length for the focal length of a camera that carries its intrinsics."""
+    C, P, c = len(s.T), len(s.X), prob.cdim
+    centres = -np.einsum("cji,cj->ci", s.T[:, :3, :3], s.T[:, :3, 3])
+    size = extent(np.r_[centres, s.X])
+    cam = np.full((C, c), np.inf)
+    cam[:, :3], cam[:, 3:6] = size, 1.0
+    if s.c is not None and c > 6:
+        cam[:, 6] = np.abs(s.c[:, 0])
+    block = np.r_[np.repeat(np.arange(C), c)[free], C + np.repeat(np.arange(P), 3)]
+    return [("camera", i) for i in range(C)] + [("point", j) for j in range(P)], block, np.r_[cam.ravel()[free], np.full(3 * P, size)]
 
 
 def _normal_matrix(prob, s, kernel, free):

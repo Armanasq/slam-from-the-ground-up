@@ -17,6 +17,7 @@ from functools import partial
 from typing import Callable, NamedTuple
 import numpy as np
 import scipy.sparse as sp
+from scipy.linalg import cho_factor, cho_solve, eigh_tridiagonal
 from scipy.sparse.linalg import splu
 from ..core import lie_single as lie
 from ..core.pose import inv_T
@@ -51,6 +52,105 @@ def geman_mcclure(c):
                   lambda u: 1.0 / (1.0 + (u / c) ** 2) ** 2)
 
 
+# ---------------- the weakest direction of an answer ----------------
+
+class Weakest(NamedTuple):
+    """The direction that the measurements see worst, of those they see at all: SolveReport.weakest. The metric is that of the
+    columns of the Jacobian scaled to unit length, H_s = D^-1/2 H D^-1/2 with D = diag(H), so metres, radians and pixels count alike."""
+    sigma: float            # standard deviation along it in that metric, 1 / sqrt(smallest eigenvalue of H_s): 1 is a variable measured alone
+    digits: float           # log10(sigma^2), the decimal digits of the 16 that solving with H loses along it
+    weak: bool              # more than 8 digits lost (not single precision is left), or one sigma moves a variable by more than its size
+    direction: np.ndarray   # unit eigenvector of H_s, one number per free unknown, in the solver's order
+    move: np.ndarray        # the change of the unknowns at one sigma, in their own units when the residuals are whitened
+    carriers: list          # [(variable, share of the direction)], largest first, until 0.9 is covered or five are named
+    unseen: int             # directions that nothing sees, left out
+
+
+def extent(points):
+    """The size of a set of positions (n, d): the largest distance from their mean; inf where there is none, so nothing is larger than it."""
+    P = np.asarray(points, float)
+    r = float(np.linalg.norm(P - P.mean(0), axis=1).max()) if len(P) else 0.0
+    return r if r > 0 else np.inf
+
+
+def pose_layout(X, free):
+    """SolveReport.factor_at's layout for a pose graph, poses (n, k, k) with tangent (rho, theta): every free pose is a variable,
+    its translation has the size of the graph and its rotation 1 rad."""
+    X = np.asarray(X)
+    t = X.shape[1] - 1                                            # 2 or 3, with 1 or 3 angles
+    one = np.r_[np.full(t, extent(X[:, :t, -1])), np.ones(1 if t == 2 else 3)]
+    return [("pose", int(k)) for k in free], np.repeat(np.arange(len(free)), len(one)), np.tile(one, len(free))
+
+
+def _largest(op, n, basis, tol=1e-10, k_max=120):
+    """The largest eigenpair of the symmetric operator op on the complement of the orthonormal columns of basis, by Lanczos with full
+    orthogonalisation: inverse iteration that keeps what it has seen. None when op gives no finite number."""
+    k_max = min(k_max, n - basis.shape[1])
+    V = np.zeros((k_max, n))
+    a, b = np.zeros(k_max), np.zeros(k_max)
+    v = np.random.default_rng(0).standard_normal(n)              # any start that is not orthogonal to the answer
+    for j in range(k_max):
+        v -= basis @ (basis.T @ v)
+        v -= V[:j].T @ (V[:j] @ v)
+        V[j] = v / np.linalg.norm(v)
+        v = op(V[j])
+        v -= basis @ (basis.T @ v)
+        if not np.isfinite(v).all():
+            return None
+        a[j] = V[j] @ v
+        for _ in range(2):                                        # twice is enough (Parlett)
+            v -= V[:j + 1].T @ (V[:j + 1] @ v)
+        b[j] = np.linalg.norm(v)
+        theta, y = eigh_tridiagonal(a[:j + 1], b[:j], select="i", select_range=(j, j)) if j else (a[:1], np.ones((1, 1)))
+        if b[j] * abs(y[-1, 0]) <= tol * abs(theta[0]) or j == k_max - 1:
+            x = V[:j + 1].T @ y[:, 0]
+            return float(theta[0]), x / np.linalg.norm(x)
+
+
+def _weakest(solve, D, mu, names=None, block=None, size=None):
+    """Weakest, from solve(b) = (H + mu diag(D))^-1 b: the largest eigenvalue of D^1/2 (H + mu D)^-1 D^1/2 = (H_s + mu)^-1 is
+    1 / (smallest eigenvalue of H_s + mu), and mu does not turn its vectors. Eigenvalues of H_s up to 1e-13 are unseen directions
+    (opt.SolveReport.status counts from 1e-14 of the largest column sum); they are projected out one by one. None when more than
+    32 are unseen or the solve gives no number."""
+    d = np.sqrt(np.where(D > 0, D, 1.0))
+    n = len(d)
+    basis = np.zeros((n, 0))
+    while basis.shape[1] < min(n, 33):
+        got = _largest(lambda v: d * solve(d * v), n, basis)
+        if got is None:
+            return None
+        lam, v = 1.0 / got[0] - mu, got[1]
+        if lam > 1e-13:
+            break
+        basis = np.column_stack([basis, v])
+    else:
+        return None
+    sigma = float(1.0 / np.sqrt(lam))
+    move = sigma * v / d
+    block = np.arange(n) if block is None else block
+    share = np.bincount(block, v * v)
+    order = np.argsort(share)[::-1][:5]
+    order = order[:np.searchsorted(np.cumsum(share[order]), 0.9) + 1]
+    carriers = [(int(k) if names is None else names[k], float(share[k])) for k in order]
+    weak = bool(lam < 1e-8 or (size is not None and (np.abs(move) > size).any()))
+    return Weakest(sigma, float(-np.log10(lam)), weak, v, move, carriers, basis.shape[1])
+
+
+def _factor_of(H, order="MMD_AT_PLUS_A"):
+    """(solve, D, mu) of _weakest from the normal matrix itself, for a solver that keeps no factorisation."""
+    D = np.where(H.diagonal() > 0, H.diagonal(), 1.0)
+    for mu in (1e-12, 1e-8):
+        try:
+            if sp.issparse(H):
+                lu = splu((H + mu * sp.diags(D)).tocsc(), permc_spec=order, diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
+                return lu.solve, D, mu
+            c = cho_factor(H + mu * np.diag(D))
+            return partial(cho_solve, c), D, mu
+        except (RuntimeError, np.linalg.LinAlgError):
+            pass
+    return None
+
+
 # ---------------- the report every optimiser gives ----------------
 
 @dataclass
@@ -69,7 +169,15 @@ class SolveReport(Mapping):
     determine. With the right noise chi2 / dof is near 1: far above, the stated noise is too small or a factor is wrong, and
     a covariance from this problem is too small with it. Both are None when a factor has a robust kernel, whose cost is no chi2.
     With rank=False the nullity is not known and dof is that of a fully determined problem. In opt.solve dof is equations minus
-    free unknowns."""
+    free unknowns.
+    weakest, a Weakest, is the direction seen worst of those seen: status says what nothing measures, weakest how little is left of
+    the next. It is computed when read, of the undamped normal matrix at the answer (vio.Window: with the landmarks eliminated, so
+    the variables are the keyframes). ba.solve factorises the reduced camera system there, solve.solve its last normal equations
+    once more, the others the normal matrix. Reading it costs a linearisation, that factorisation and some 5 to 30 back
+    substitutions: a few per cent of a solve of many iterations, but a sixth of ba.solve on a well posed problem, half of
+    vio.Window.optimize, and as much as the whole of fusion.solve, whose own factor GTSAM does not give out; unseen directions add
+    to it.
+    None when the solve ended "not finite", when more than 32 directions are unseen, and after unpickling unless it was read before."""
     stop: str = "max_iter"          # why it stopped: "gradient", "step", "cost" (it falls no more), "max_iter", "singular" (no damping made
     #                                 H positive definite), "damping" (none made the cost fall) or "not finite" (a residual
     #                                 or a Jacobian holds NaN or inf; failures names the factor). robust.gnc also "weights" (all
@@ -102,9 +210,8 @@ class SolveReport(Mapping):
         if self.singular or self.stop == "singular" or self.nullity:
             return "singular"
         normal = self.__dict__.get("_normal")
-        if normal is not None and self.nullity is None:
+        if normal is not None and self.nullity is None and "_rank_deficient" not in self.__dict__:
             self._rank_deficient = _no_inverse(normal(), self.__dict__["_order"])
-            self._normal = None
         return "singular" if self.__dict__.get("_rank_deficient") else self.stop
 
     def normal_at(self, f, order="MMD_AT_PLUS_A"):
@@ -112,6 +219,24 @@ class SolveReport(Mapping):
         SuperLU's ordering `order`."""
         self._normal, self._order = f, order
         return self
+
+    def factor_at(self, factor=None, layout=None):
+        """What weakest needs beyond normal_at. factor() returns (solve, D, mu) with solve(b) = (H + mu diag(D))^-1 b over the free
+        unknowns, or None; without it the normal matrix is factorised. layout() returns (names, block, size): a name per variable,
+        the variable of every unknown, and the size of the problem in the unit of every unknown (inf where it has none)."""
+        self._factor, self._layout = factor, layout
+        return self
+
+    @property
+    def weakest(self):
+        if "_weakest" not in self.__dict__:
+            factor, normal = self.__dict__.get("_factor"), self.__dict__.get("_normal")
+            if self.stop == "not finite" or (factor is None and normal is None):
+                return None
+            got = factor() if factor else _factor_of(normal(), self.__dict__["_order"])
+            layout = self.__dict__.get("_layout")
+            self._weakest = None if got is None else _weakest(*got, *(layout() if layout else ()))
+        return self._weakest
 
     def __getitem__(self, key):
         if key.startswith("_") or key not in self.__dict__:
@@ -129,7 +254,7 @@ class SolveReport(Mapping):
 
     def __getstate__(self):
         self.status                                   # the problem stays behind: make the test first
-        return {k: v for k, v in self.__dict__.items() if k != "_normal"}
+        return {k: v for k, v in self.__dict__.items() if k not in ("_normal", "_factor", "_layout")}
 
 
 def _no_inverse(H, order="MMD_AT_PLUS_A"):
@@ -300,6 +425,8 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
     if not (hist["finite"] and np.isfinite(g).all()):           # after a step, or a Jacobian that holds NaN or inf
         hist.stop = "not finite"
     hist.normal_at(partial(hessian, prob, x, kernel))
+    if hasattr(prob, "layout"):
+        hist.factor_at(layout=partial(prob.layout, x))
     if kernel is L2 and hasattr(prob, "question_noise"):
         prob.question_noise(x, 2 * cost, hist["dof"])
     return x, hist
@@ -443,6 +570,10 @@ class PoseGraph:
     once, with the same bits as between_residual one factor at a time."""
 
     question_noise = question_noise
+
+    def layout(self, X):
+        """Each free pose a variable, for SolveReport.weakest (pose_layout)."""
+        return pose_layout(X, self.free)
 
     def __init__(self, n, factors, priors=(), fixed=(), exact=True):
         self.n, self.factors, self.priors, self.exact = n, list(factors), list(priors), exact

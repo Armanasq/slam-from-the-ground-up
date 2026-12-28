@@ -60,6 +60,12 @@ def seeds(name):
         data, b = np.array([4.0, 1, 4, 1, 4]), np.ones(3)
         add("Cholesky.__init__", [indptr, indices], lambda: lambda p, i: (lambda s: s.solve(np.full(len(i), 1.0), np.ones(len(p) - 1)))(k.Cholesky(p, i)))
         method("Cholesky.solve", lambda: k.Cholesky(indptr, indices), [data, b])
+
+        def solved():
+            c = k.Cholesky(indptr, indices)
+            c.solve(data, b)
+            return c
+        add("Cholesky.again", [b], lambda: (lambda c: lambda rhs: c.again(rhs, c.factorisations))(solved()))
     elif name == "direct":
         image, U, X = rng.uniform(0, 255, (12, 16)), rng.uniform(2, 9, (5, 2)), r(size=(5, 3)) * 0.2 + [0, 0, 3]
         add("reference", [image, U, X, K])

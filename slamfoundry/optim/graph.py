@@ -95,6 +95,10 @@ class PoseGraph:
 
     question_noise = opt.question_noise
 
+    def layout(self, X):
+        """Each free pose a variable, for SolveReport.weakest (opt.pose_layout)."""
+        return opt.pose_layout(X, self.free)
+
     def __init__(self, G, n, factors, priors=(), fixed=(), exact=True):
         self.G, self.n, self.exact = G, n, exact
         self.factors, self.priors = ([(*f[:-1], _whitener(f[-1])) for f in fs] for fs in (factors, priors))

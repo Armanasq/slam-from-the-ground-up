@@ -165,6 +165,20 @@ def test_cholesky_gives_no_answer_for_a_matrix_that_is_not_positive_definite(bad
     assert c.solve([1.0, 0.0, 0.0, 1.0], [1.0, 1.0]).tolist() == [1.0, 1.0]           # and works again afterwards
 
 
+def test_cholesky_solves_again_with_the_same_factor_and_no_other():
+    c = built("chol").Cholesky([0, 2, 4], [0, 1, 0, 1])
+    with pytest.raises(ValueError):
+        c.again([8.0, 6.0], 0)                                                        # nothing factorised yet
+    c.solve([4.0, 2.0, 99.0, 2.0], [8.0, 6.0])
+    first = c.factorisations
+    assert np.array_equal(c.again([4.0, 2.0], first), [1.0, 0.0]) and c.factorisations == first
+    c.solve([1.0, 0.0, 0.0, 4.0], [3.0, 8.0])
+    with pytest.raises(ValueError):
+        c.again([4.0, 2.0], first)                                                    # that factor is gone
+    with pytest.raises(ValueError):
+        c.again([4.0], c.factorisations)
+
+
 def test_cholesky_refuses_what_would_read_outside():
     C = built("chol").Cholesky
     for p, i in (([0, 1], [1]), ([0, 1], [-1]), ([0, 2], [0]), ([1, 1], [0]), ([0, 2, 1], [0]), ([], []), ([[0, 1]], [0])):
