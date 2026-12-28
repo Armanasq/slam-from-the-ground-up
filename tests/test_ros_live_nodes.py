@@ -5,6 +5,7 @@ The stereo node takes one message at a time where odometry.stereo_inertial takes
 messages: test_stereo_inertial's flight in front of a wall, as Image and Imu messages. The LiDAR-inertial node has no such twin; it is held against a
 path that is known here: a room whose walls the points are cut out of, and an IMU that is the path's derivative."""
 import importlib.util
+import signal
 import sys
 from pathlib import Path
 from types import SimpleNamespace as Msg
@@ -484,3 +485,27 @@ def test_a_camera_that_stops_is_reported_within_a_second(monkeypatch):
     reports = [m.status[0] for m in node.out["/diagnostics"].sent]
     node.close()
     assert [r.level for r in reports] == [Level.WARN] and "no partner" in reports[0].message and reports[0].message.startswith("1 frames wait")
+
+
+def test_help_starts_nothing_and_a_second_interrupt_does_not_cut_the_end_off(monkeypatch, capsys):
+    """--help prints what stands at the head of the node and starts nothing. ros2 launch and Ctrl-C both send SIGINT: the one that comes while the
+    trajectory is written is ignored."""
+    module = load(monkeypatch, "lidar_odometry_node")
+    live = sys.modules["live_node"]
+    monkeypatch.setitem(sys.modules, "lidar_odometry_node", module)
+    monkeypatch.setattr(sys, "argv", ["node", "--help"])
+    live.main(module.LidarOdometry)
+    assert "Parameters:" in capsys.readouterr().out and not live.rclpy.init.called
+    done, before = [], signal.getsignal(signal.SIGINT)
+
+    class Stub:
+        def close(self):
+            signal.raise_signal(signal.SIGINT)
+            done.append(True)
+    monkeypatch.setattr(sys, "argv", ["node"])
+    monkeypatch.setattr(live, "ExternalShutdownException", RuntimeError)
+    try:
+        live.main(Stub)
+    finally:
+        signal.signal(signal.SIGINT, before)
+    assert done == [True]

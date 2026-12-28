@@ -31,7 +31,7 @@ def tum_dir(seq):
     """$SLAM_EXTRA/tum/rgbd_dataset_freiburg3_<seq>/rgbd_dataset_freiburg3_<seq>, as the .tgz extracts."""
     root = os.environ.get("SLAM_EXTRA")
     if not root:
-        raise RuntimeError("set SLAM_EXTRA; see README.md, section Data")
+        raise RuntimeError("set SLAM_EXTRA to the folder of the extra datasets")
     name = f"rgbd_dataset_freiburg3_{seq}"
     return Path(root) / "tum" / name / name
 

@@ -13,7 +13,9 @@ node that falls behind says so before it leaves anything out, and whenever one o
     dropped_*    frames or IMU samples left out because the queue was full
     others       said where they are counted
 While frames wait and none is worked on (a sensor has stopped, say), a WARN comes once a second."""
+import signal
 import statistics
+import sys
 import threading
 import warnings
 from collections import Counter, deque
@@ -287,6 +289,9 @@ def voxel_size(P):
 
 
 def main(node):
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        print(sys.modules[node.__module__].__doc__)
+        return
     rclpy.init()
     live = node()
     try:
@@ -294,6 +299,7 @@ def main(node):
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)                      # ros2 launch and Ctrl-C send two; the second would cut the trajectory off
         live.close()
 
 

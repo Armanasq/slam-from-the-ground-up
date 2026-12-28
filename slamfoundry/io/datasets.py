@@ -15,7 +15,7 @@ from ..core.pose import project_to_SO3, quat_to_R
 def _root(var):
     p = os.environ.get(var)
     if not p:
-        raise RuntimeError(f"set {var}; see README.md, section Data")
+        raise RuntimeError(f"set {var} to the folder of the dataset")
     return Path(p)
 
 
