@@ -1,0 +1,477 @@
+"""One record of what the pipelines do on the recordings on disk: a fresh process per run, one JSON file.
+
+usage: python tools/benchmark.py [--out docs/benchmarks.json] [--frames N] [--only PIPELINE[:SEQUENCE] ...] [--jobs J] [--keep DIR]
+       python tools/benchmark.py --smoke [--jobs J] [--frames N, 200 by default] [--keep DIR]
+
+Pipelines: lio (lio.Odometry), lidar_slam, keyframe_slam, stereo_inertial (vio.StereoInertial). Data from SLAM_KITTI, SLAM_EUROC
+and SLAM_EXTRA. A run that is in the file already, of the same pipeline, sequence, length, library commit and settings, is not
+made again; a failed one is. The errors are score.score's, the losses score.losses', on the poses that the pipeline does not
+call lost. Which sequence was used for what is in docs/registry.csv, see docs/benchmarks.md.
+
+The smoke test, --smoke, passes if all of this holds, fixed before the first run:
+  1. memory: a run that keeps an array of 100 MB peaks 100 +- 5 MB above one that does not (1 MB is 1e6 bytes, the array is
+     12 500 000 doubles; page tables add 0.2 MB, two processes differ by about 1 MB)
+  2. time: a step that sleeps 50 ms has a median of 50 +- 2 ms (the sleep is the value, the rest the wake-up of a busy machine)
+  3. a run that raises is in the record as failed, with the reason, and a warning of a run is in its record
+  4. every pipeline runs 200 frames of each of its recordings, every run is scored without an error, and every ATE equals the one evo computes from the two
+     trajectories written as TUM files, to 1e-6 m (evo matches the stamps and aligns by its own code)"""
+import argparse
+import datetime
+import hashlib
+import inspect
+import json
+import os
+import platform
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import warnings
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+
+import map_memory                                                        # noqa: E402  resident(), the meter of memory
+from slamfoundry import compare, datasets, score                         # noqa: E402
+from slamfoundry.core.pose import inv_T                                  # noqa: E402
+from slamfoundry.core.types import Trajectory                            # noqa: E402
+from slamfoundry.io import euroc, kitti                                  # noqa: E402
+
+EUROC = "V1_01_easy", "V2_01_easy", "V2_02_medium", "MH_01_easy", "MH_03_medium"
+RUNS = {"lio": ("kitti_00",), "lidar_slam": ("kitti_00",), "keyframe_slam": ("kitti_00", *EUROC), "stereo_inertial": EUROC}
+KITTI_FRAMES = 1000                                                      # of KITTI 00 in the record; an EuRoC flight is run whole
+PLANTS = "null", "memory", "sleep", "crash", "warn"                              # made-up systems with known answers
+GAP, MAX_DIFF, ALIGN = 1.0, 0.01, "se3"                                  # s without a trusted pose that is a loss; s; alignment
+BUSY = 4.0                                                               # load above which a time says nothing
+ONE_THREAD = {v: "1" for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS")}
+
+
+def use_of(sequence, registry=ROOT / "docs" / "registry.csv"):
+    """'held-out' only where the registry has rows and none says development."""
+    uses = [r["use"] for r in compare.read_registry(registry) if r["sequence"] == sequence]
+    return "held-out" if uses and "development" not in uses else "development"
+
+
+# ---------- the pipelines: each returns ref (a Trajectory), stamps of the frames fed, load(k), step(k, data), done() ----------
+
+def _defaults(f):
+    return {k: p.default for k, p in inspect.signature(f).parameters.items() if p.default is not p.empty}
+
+
+def _lidar(pipeline, seq, n):
+    """done() of the two LiDAR systems. The reference is the path of the Velodyne: cam0's poses times Tr."""
+    from slamfoundry import lidar_slam, lio
+    number = seq.split("_")[1]
+    gt = kitti.poses(number)
+    ref = Trajectory(gt.stamps, gt.T @ datasets.kitti_calib(number)["T_cam0_velo"], "world", "velo")
+    settings = {"odometry": _defaults(lio.Odometry)}
+    if pipeline == "lio":
+        slam = o = lio.Odometry()
+        settings["output"] = "the pose that step returned for each scan"
+    else:
+        slam = lidar_slam.LidarSLAM()
+        o = slam.odometry
+        settings.update(slam=slam.cfg._asdict(), output="trajectory() after the last scan, loops included")
+    stamps = ref.stamps[:n]
+
+    def done():
+        T = np.array(o.poses) if pipeline == "lio" else slam.trajectory()
+        extra = {"pieces": slam.health().piece + 1}
+        if pipeline == "lidar_slam":
+            extra["loops"] = len(slam.loops)
+        return stamps, T, np.array(o.lost, bool), extra
+
+    return dict(ref=ref, stamps=stamps, load=lambda k: datasets.kitti_velodyne(k, number)[:, :3].astype(float),
+                step=lambda k, P: slam.step(P), done=done, settings=settings, child="velo")
+
+
+def _vocabulary(name):
+    """Chapter 16's vocabularies: 'euroc' (from V2_01 to V2_03) is for KITTI, 'kitti' (from KITTI 00) for EuRoC."""
+    from slamfoundry import place
+    z = np.load(os.path.join(os.environ["SLAM_EXTRA"], "ch16_cache", f"voc_{name}.npz"), allow_pickle=True)
+    v = place.Vocabulary.__new__(place.Vocabulary)
+    v.k, v.L, v.centres, v.word, v.idf = 10, 4, z["centres"], z["word"], z["idf"]
+    v.children, v.W = [np.array(c[1:], int) for c in z["children"]], len(z["idf"])
+    return v
+
+
+def _keyframe_slam(seq, n):
+    import cv2
+    from slamfoundry import camera, vo
+    from slamfoundry.system import KeyframeSLAM
+    if seq.startswith("kitti"):
+        number = seq.split("_")[1]
+        calib, folder, ref = datasets.kitti_calib(number), datasets.kitti_dir(number), kitti.poses(number)
+        K, b, voc, T_BC = calib["P0"][:, :3], camera.stereo_from_P(calib["P0"], calib["P1"])[1], "euroc", np.eye(4)
+        stamps = ref.stamps[:n]
+
+        def load(k):
+            return [cv2.imread(str(folder / f"image_{c}" / f"{k:06d}.png"), 0) for c in (0, 1)]
+    else:
+        maps, K, b, T_BC = vo.euroc_rectify(seq)
+        ref, voc = euroc.groundtruth(seq), "kitti"
+        right = {m.stamp: m.data for m in euroc.camera(seq, "cam1")}
+        pairs = [(m.stamp, m.data, right[m.stamp]) for m in euroc.camera(seq, "cam0") if m.stamp in right][:n]
+        stamps = np.array([p[0] for p in pairs])
+
+        def load(k):
+            return [cv2.remap(cv2.imread(str(f), 0), *m, cv2.INTER_LINEAR) for f, m in zip(pairs[k][1:], maps)]
+    slam = KeyframeSLAM(K, b, _vocabulary(voc))
+
+    def done():
+        piece = slam.pieces()
+        T = np.tile(np.eye(4), (len(piece), 1, 1))                   # a lost frame keeps the identity and is left out by its flag
+        for p in np.unique(piece[piece >= 0]):                       # every piece is a world of its own
+            T[piece == p] = slam.trajectory(p)[piece == p] @ inv_T(T_BC)
+        return stamps, T, piece < 0, {"pieces": len(np.unique(piece[piece >= 0])), "loops": len(slam.loops), "keyframes": len(slam.kfT)}
+
+    settings = {"slam": slam.cfg._asdict(), "vocabulary": f"voc_{voc}", "max_depth_m": float(slam.max_depth),
+                "output": "trajectory() after the last frame, of every piece; reading and rectifying the images are not timed"}
+    return dict(ref=ref, stamps=stamps, load=load, step=lambda k, x: slam.step(*x), done=done, settings=settings,
+                child="cam0" if seq.startswith("kitti") else "body")
+
+
+def _stereo_inertial(seq, n):
+    import cv2
+    from slamfoundry import camera, vio
+    from slamfoundry.pipeline.odometry import _longest
+    imu = euroc.imu(seq)
+    t0, end = imu[0].stamp, imu[-1].stamp
+    right = {m.stamp: m.data for m in euroc.camera(seq, "cam1")}
+    pairs = [(m.stamp, m.data, right[m.stamp]) for m in euroc.camera(seq, "cam0") if m.stamp in right and t0 <= m.stamp <= end][:n]
+    est = vio.StereoInertial(camera.euroc_cameras(seq))
+    states, fed = [], 0
+
+    def step(k, images):
+        nonlocal fed
+        t = (pairs[k][0] - t0) / 1e9
+        while fed < len(imu) and (not fed or (imu[fed - 1].stamp - t0) / 1e9 < t):
+            est.imu((imu[fed].stamp - t0) / 1e9, imu[fed].data[:3], imu[fed].data[3:])
+            fed += 1
+        states.append(est.images(t, *images))
+
+    def poses(X):
+        T = np.tile(np.eye(4), (len(X), 1, 1))
+        T[:, :3, :3], T[:, :3, 3] = [x.R for x in X], [x.p for x in X]
+        return T
+
+    def done():
+        have = [(pairs[k][0], x) for k, x in enumerate(states) if x is not None]
+        stamps = np.array([s for s, _ in have], np.int64)
+        lost = np.array([x.lost for _, x in have], bool)
+        T = poses([x for _, x in have]) if have else np.zeros((0, 4, 4))
+        extra = {"pieces": len(est.pieces), "imu_faults": len(est.imu_faults)}
+        est.window.flush()
+        if est.window.out:                                           # what `slamfoundry odometry` writes: keyframes of the longest piece
+            out, _ = _longest(est.window.out, est.pieces, est.ends)
+            t, X = zip(*out)
+            extra["keyframe_trajectory"] = Trajectory(t0 + np.rint(np.array(t) * 1e9).astype(np.int64), poses(X), "world", "body")
+        return stamps, T, lost, extra
+
+    settings = {"constructor": {k: v for k, v in _defaults(vio.StereoInertial).items() if k not in ("noise", "x0")},
+                "noise": vio.Noise()._asdict(), "output": "the state images() returned for each pair, rectification and IMU samples timed with it"}
+    return dict(ref=euroc.groundtruth(seq), stamps=np.array([p[0] for p in pairs]),
+                load=lambda k: [cv2.imread(str(f), 0) for f in pairs[k][1:]], step=step, done=done, settings=settings, child="body")
+
+
+def _plant(kind, n):
+    """A system with a known answer: the reference is an arc, the estimate the arc with a ripple of 1 cm."""
+    stamps = np.arange(n, dtype=np.int64) * 100_000_000
+    a = 0.05 * np.arange(n)
+    T = np.tile(np.eye(4), (n, 1, 1))
+    T[:, 0, 3], T[:, 1, 3] = 10 * np.cos(a), 10 * np.sin(a)
+    kept = []
+
+    def step(k, _):
+        if kind == "memory" and not k:
+            kept.append(np.ones(100_000_000 // 8))
+        if kind == "sleep":
+            time.sleep(0.05)
+        if kind == "crash" and k == 3:
+            raise RuntimeError("planted crash")
+        if kind == "warn" and not k:
+            warnings.warn("planted warning", RuntimeWarning)
+
+    def done():
+        E = T.copy()
+        E[:, 2, 3] = 0.01 * np.sin(7 * a)
+        return stamps, E, np.zeros(n, bool), {}
+
+    return dict(ref=Trajectory(stamps, T), stamps=stamps, load=lambda k: None, step=step, done=done, settings={}, child="body")
+
+
+def build(pipeline, sequence, n):
+    if pipeline == "plant":
+        return _plant(sequence, n)
+    if sequence not in RUNS.get(pipeline, ()):                           # closed data cannot be asked for
+        raise ValueError(f"no run {pipeline}:{sequence}; the runs are {RUNS}")
+    if pipeline in ("lio", "lidar_slam"):
+        return _lidar(pipeline, sequence, n)
+    return (_keyframe_slam if pipeline == "keyframe_slam" else _stereo_inertial)(sequence, n)
+
+
+# ---------- one run ----------
+
+def peak_mb(reset=False):
+    """The high-water mark of this process's resident memory, MB (VmHWM; ru_maxrss would carry the parent's over an exec)."""
+    if reset:
+        Path("/proc/self/clear_refs").write_text("5")
+    with open("/proc/self/status") as f:
+        return next(int(line.split()[1]) * 1024 / 1e6 for line in f if line.startswith("VmHWM"))
+
+
+def machine():
+    import scipy
+    from slamfoundry.__main__ import blas
+    info = dict(line.split(":", 1) for line in Path("/proc/cpuinfo").read_text().splitlines() if ":" in line)
+    memory = int(Path("/proc/meminfo").read_text().split()[1]) * 1024 / 1e9
+    out = {"cpu": next(v.strip() for k, v in info.items() if k.startswith("model name")), "logical_cpus": os.cpu_count(),
+           "cpus_of_the_run": len(os.sched_getaffinity(0)), "memory_gb": round(memory, 1), "system": platform.system() + " " + platform.release(),
+           "python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__, "blas": blas()[0]}
+    if "cv2" in sys.modules:
+        out["opencv"] = sys.modules["cv2"].__version__
+    return out
+
+
+def measure(pipeline, sequence, n, keep=None):
+    """The record of one run, in this process."""
+    from slamfoundry import _native
+    said = {}
+
+    def note(message, category, *a, **k):
+        text = f"{category.__name__}: {message}"
+        said.setdefault(re.sub(r"[\d.]+", "#", text), [text, 0])[1] += 1
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("always")
+        warnings.showwarning = note
+        if "cv2" in sys.modules or pipeline in ("keyframe_slam", "stereo_inertial"):
+            import cv2
+            cv2.setNumThreads(1)
+        s = build(pipeline, sequence, n)
+        ms, loads = [], [os.getloadavg()[0]]
+        base = map_memory.resident()
+        peak_mb(reset=True)
+        for k in range(len(s["stamps"])):
+            data = s["load"](k)
+            t = time.perf_counter()
+            s["step"](k, data)
+            ms.append(1e3 * (time.perf_counter() - t))
+            if k % 50 == 49:
+                loads.append(os.getloadavg()[0])
+        t = time.perf_counter()
+        stamps, T, lost, extra = s["done"]()
+        finish = time.perf_counter() - t
+        peak = peak_mb()
+        loads.append(os.getloadavg()[0])
+        r = {"frames": len(ms), "poses": int((~lost).sum()), "frames_lost": int(lost.sum()), "frames_without_pose": len(ms) - len(stamps),
+             "ms_per_frame_median": float(np.median(ms)), "ms_per_frame_p95": float(np.percentile(ms, 95)), "finish_s": finish,
+             "load_max": max(loads), "times_usable": max(loads) <= BUSY, "base_mb": base, "peak_mb": peak,
+             "settings": {**s["settings"], "align": ALIGN, "max_diff_s": MAX_DIFF, "loss_gap_s": GAP, "rpe_delta": "1 frame", "threads": 1,
+                          "native_kernels": _native._on, "cuda": bool(_native._cuda)}}
+        keyframes = extra.pop("keyframe_trajectory", None)
+        r.update(extra)
+        score_into(r, s["ref"], s["stamps"], stamps, T, lost, s["child"], keyframes, keep and Path(keep) / f"{pipeline}_{sequence}")
+    r["machine"] = machine()
+    r["warnings"] = [{"first": first, "times": times} for first, times in said.values()]
+    return r
+
+
+def score_into(r, ref, fed, stamps, T, lost, child, keyframes, keep):
+    """Coverage, losses and errors against the part of the reference that the frames fed span."""
+    ref = ref[np.flatnonzero((ref.stamps >= fed[0] - MAX_DIFF * 1e9) & (ref.stamps <= fed[-1] + MAX_DIFF * 1e9))]
+    r.update(coverage_percent=0.0, losses=None, ate_m=None, ate_deg=None, rpe_m=None, rpe_deg=None, kitti_percent=None,
+             kitti_deg_per_100m=None, reference_check=None, score_error=None)
+    if not len(stamps):
+        r["score_error"] = "no pose at all"
+        return
+    est = Trajectory(stamps, T, "world", child)
+    out = score.losses(ref, est, lost, GAP, ALIGN, MAX_DIFF)
+    r["losses"] = {k: out[k] for k in ("count", "losses", "recover_median_s", "recover_max_s", "start_s", "lost_share", "longest_gap_s", "pieces_ate_m")}
+    if lost.all():
+        r["score_error"] = "every pose is called lost"
+        return
+    good = est[np.flatnonzero(~lost)]
+    if keep:
+        from slamfoundry.io import tum
+        tum.write_trajectory(f"{keep}_ref.txt", ref)
+        tum.write_trajectory(f"{keep}_est.txt", good)
+    try:
+        q = score.score(ref, good, ALIGN, max_diff=MAX_DIFF)
+    except ValueError as e:
+        r["score_error"] = str(e)
+        return
+    r.update(coverage_percent=q.cover, ate_m=q.errors["ate_m"]["rmse"], ate_deg=q.errors["ate_deg"]["rmse"], reference_check=q.reference)
+    if "rpe_m" in q.errors:
+        r.update(rpe_m=q.errors["rpe_m"]["rmse"], rpe_deg=q.errors["rpe_deg"]["rmse"])
+    if q.kitti:
+        r.update(kitti_percent=q.kitti[0], kitti_deg_per_100m=q.kitti[1])
+    if keyframes is not None:
+        try:
+            r["keyframe_ate_m"] = score.score(ref, keyframes, ALIGN, max_diff=MAX_DIFF).errors["ate_m"]["rmse"]
+        except ValueError as e:
+            r["keyframe_ate_m"] = None
+            r["score_error"] = f"keyframes: {e}"
+
+
+# ---------- all runs ----------
+
+def version():
+    def git(*a):
+        return subprocess.run(["git", *a, "--", "slamfoundry"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    return {"commit": git("log", "-1", "--format=%h") or "unknown", "uncommitted": bool(git("status", "--porcelain"))}
+
+
+def _clean(text):
+    """No folder of this machine goes into the record."""
+    folders = {str(ROOT): ".", **{os.environ[v]: f"${v}" for v in ("SLAM_KITTI", "SLAM_EUROC", "SLAM_EXTRA") if os.environ.get(v)},
+               str(Path.home()): "~"}
+    for path in sorted(folders, key=len, reverse=True):
+        text = text.replace(path, folders[path])
+    return text
+
+
+def spawn(pipeline, sequence, n, keep=None):
+    """measure() in a fresh process. A process that does not end with a record is a failed run, and is recorded as one."""
+    with tempfile.TemporaryDirectory() as tmp:
+        result = Path(tmp) / "r.json"
+        cmd = [sys.executable, str(Path(__file__).resolve()), "--one", pipeline, sequence, str(n), str(result)] + (["--keep", str(keep)] if keep else [])
+        env = {**os.environ, **ONE_THREAD, "PYTHONPATH": str(ROOT), "SLAMFOUNDRY_CUDA": "0"}
+        p = subprocess.run(cmd, env=env, capture_output=True, text=True)
+        if p.returncode or not result.exists():
+            last = (p.stderr.strip().splitlines() or ["no message"])[-1]
+            return {"status": "failed", "error": _clean(f"exit {p.returncode}: {last}")}
+        r = {"status": "ok", **json.loads(result.read_text())}
+        if p.stderr.strip():                                             # what C code says does not come through the warnings module
+            r["stderr_tail"] = _clean("\n".join(p.stderr.strip().splitlines()[-5:]))
+        return json.loads(_clean(json.dumps(r)))
+
+
+def run(todo, out, n=None, jobs=1, keep=None):
+    """todo: (pipeline, sequence) pairs. Writes out after every run, so that a stopped call goes on where it stood."""
+    out = Path(out)
+    record = json.loads(out.read_text()) if out.exists() else {"format": 1, "runs": []}
+    now = version()
+    tool = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
+
+    def key(r):
+        return r["pipeline"], r["sequence"], r["frames_asked"]
+
+    have = {key(r): r for r in record["runs"]}
+    want = []
+    for pipeline, sequence in todo:
+        frames = n or (KITTI_FRAMES if sequence.startswith("kitti") else 10 ** 9 if pipeline != "plant" else 20)
+        old = have.get((pipeline, sequence, frames))
+        if old and old["status"] == "ok" and old["version"] == now and old["tool"] == tool and not now["uncommitted"]:
+            print(f"{pipeline}:{sequence} is there")
+            continue
+        want.append((pipeline, sequence, frames))
+    if keep:
+        Path(keep).mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(jobs) as pool:
+        running = {pool.submit(spawn, *w, keep): w for w in want}
+        for f in as_completed(running):
+            pipeline, sequence, frames = running[f]
+            r = {"pipeline": pipeline, "sequence": sequence, "use": "planted" if pipeline == "plant" else use_of(sequence),
+                 "frames_asked": frames, "version": now, "tool": tool, "date": str(datetime.date.today()), **f.result()}
+            have[key(r)] = r
+            record["runs"] = [have[k] for k in sorted(have)]
+            score.to_json(record, f"{out}.part")
+            os.replace(f"{out}.part", out)
+            print(line(r), flush=True)
+    return [have[k] for k in sorted(have)]
+
+
+def line(r):
+    head = f"{r['pipeline']:16s}{r['sequence']:14s}"
+    if r["status"] != "ok":
+        return f"{head}FAILED {r['error']}"
+    number = lambda x, f: "-" if x is None else format(x, f)
+    lost = r["losses"] or {}
+    return (f"{head}{r['frames']:5d} frames  cover {r['coverage_percent']:5.1f} %  losses {lost.get('count', '-')}  "
+            f"ATE {number(r['ate_m'], '.4g')} m  RPE {number(r['rpe_m'], '.3g')} m  {r['ms_per_frame_median']:.0f} ms"
+            f"{'' if r['times_usable'] else ' (not usable)'}  peak {r['peak_mb']:.0f} MB")
+
+
+def evo_ate(ref_file, est_file):
+    from evo.core import metrics, sync
+    from evo.tools import file_interface
+    ref, est = (file_interface.read_tum_trajectory_file(str(f)) for f in (ref_file, est_file))
+    ref, est = sync.associate_trajectories(ref, est, max_diff=MAX_DIFF)
+    est.align(ref, correct_scale=False)
+    ape = metrics.APE(metrics.PoseRelation.translation_part)
+    ape.process_data((ref, est))
+    return ape.get_statistic(metrics.StatisticsType.rmse)
+
+
+def smoke(n, jobs, keep=None):
+    """The four checks of the module's docstring. Returns True if all hold. keep: a folder that the records stay in."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(keep or tmp)
+        for old in ("plants.json", "runs.json"):                         # a smoke test runs everything, it resumes nothing
+            (tmp / old).unlink(missing_ok=True)
+        tmp.mkdir(parents=True, exist_ok=True)
+        plants = {r["sequence"]: r for r in run([("plant", k) for k in PLANTS], tmp / "plants.json")}
+        real = run([(p, s) for p, seqs in RUNS.items() for s in seqs], tmp / "runs.json", n, jobs, tmp / "traj")
+        ok = []
+
+        def check(passed, what):
+            ok.append(bool(passed))
+            print(("PASS  " if passed else "FAIL  ") + what)
+
+        grown = plants["memory"]["peak_mb"] - plants["null"]["peak_mb"]
+        check(abs(grown - 100) <= 5, f"memory: 100 MB kept shows as {grown:.2f} MB")
+        ms = plants["sleep"]["ms_per_frame_median"]
+        check(abs(ms - 50) <= 2, f"time: a sleep of 50 ms shows as {ms:.2f} ms")
+        c = plants["crash"]
+        check(c["status"] == "failed" and "planted crash" in c["error"], f"crash: recorded as {c['status']}: {c.get('error')}")
+        said = [w["first"] for w in plants["warn"].get("warnings", [])]
+        check(said == ["RuntimeWarning: planted warning"], f"warning: recorded as {said}")
+        for r in real:
+            name = f"{r['pipeline']}:{r['sequence']}"
+            if r["status"] != "ok" or r["ate_m"] is None:
+                check(False, f"{name}: no ATE to compare: {r.get('error') or r['score_error']}")
+                continue
+            stem = tmp / "traj" / f"{r['pipeline']}_{r['sequence']}"
+            other = evo_ate(f"{stem}_ref.txt", f"{stem}_est.txt")
+            check(abs(other - r["ate_m"]) <= 1e-6 and not r["score_error"], f"{name}: ATE {r['ate_m']:.9f} m, evo {other:.9f} m, apart {abs(other - r['ate_m']):.1e} m {r['score_error'] or ''}")
+        for r in real:
+            for w in r.get("warnings", []):
+                print(f"warning  {r['pipeline']}:{r['sequence']}  {w['times']} x {w['first']}")
+            if r.get("stderr_tail"):
+                print(f"stderr   {r['pipeline']}:{r['sequence']}  {r['stderr_tail']}")
+        print(f"smoke test: {'PASS' if all(ok) else 'FAIL'}, {sum(ok)} of {len(ok)} checks")
+        return all(ok)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--out", default=str(ROOT / "docs" / "benchmarks.json"))
+    p.add_argument("--frames", type=int)
+    p.add_argument("--only", nargs="+", metavar="PIPELINE[:SEQUENCE]")
+    p.add_argument("--jobs", type=int, default=1)
+    p.add_argument("--keep", help="a folder for the trajectories, as TUM files")
+    p.add_argument("--smoke", action="store_true")
+    p.add_argument("--one", nargs=4, help=argparse.SUPPRESS)
+    a = p.parse_args(argv)
+    if a.one:
+        pipeline, sequence, n, result = a.one
+        score.to_json(measure(pipeline, sequence, int(n), a.keep), result)
+        return
+    if a.smoke:
+        raise SystemExit(0 if smoke(a.frames or 200, a.jobs, a.keep) else 1)
+    every = [(pipe, s) for pipe, seqs in RUNS.items() for s in seqs]
+    todo = every if not a.only else [(pipe, s) for pipe, s in every if pipe in a.only or f"{pipe}:{s}" in a.only]
+    unknown = [x for x in a.only or () if not any(x in (pipe, f"{pipe}:{s}") for pipe, s in every)]
+    if unknown:
+        p.error(f"no run {', '.join(unknown)}; there are {', '.join(f'{x}:{y}' for x, y in every)}")
+    run(todo, a.out, a.frames, a.jobs, a.keep)
+
+
+if __name__ == "__main__":
+    main()
