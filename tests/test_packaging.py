@@ -1,0 +1,107 @@
+"""setup.py and MANIFEST.in. The source package is the same with and without nvcc, CUDA is built for the cards that were named, and a
+linker that does not take the Rust loop leaves the C++ one. nvcc and rustc are stand-ins here: shell scripts on the PATH."""
+import os
+import shutil
+import subprocess
+import sys
+import sysconfig
+import tarfile
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("setuptools")
+pytest.importorskip("pybind11")
+ROOT = Path(__file__).resolve().parents[1]
+pytestmark = pytest.mark.skipif(not (ROOT / "setup.py").exists() or os.name != "posix", reason="needs setup.py of the repository and sh")
+
+
+def script(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!/bin/sh\n" + text)
+    path.chmod(0o755)
+    return path
+
+
+def python(at, *args, path, **env):
+    return subprocess.run([sys.executable, *args], cwd=at, env={**os.environ, "PATH": str(path), **env}, capture_output=True, text=True)
+
+
+def test_the_source_package_is_the_same_with_and_without_nvcc(tmp_path):
+    src = tmp_path / "src"
+    skip = shutil.ignore_patterns("__pycache__", "*.so", "*.pyd", "*.egg-info")
+    for name in ("slamfoundry", "tests", "docs", "tools", "examples", "setup.py", "pyproject.toml", "MANIFEST.in", "README.md", "LICENSE", "references.bib"):
+        if (ROOT / name).is_dir():
+            shutil.copytree(ROOT / name, src / name, ignore=skip)
+        elif (ROOT / name).exists():
+            shutil.copy(ROOT / name, src / name)
+    script(tmp_path / "with" / "nvcc", "")
+    (tmp_path / "without").mkdir()
+    files = {}
+    for machine in ("with", "without"):
+        r = python(src, "-c", f"from setuptools import build_meta; build_meta.build_sdist('../dist-{machine}')", path=tmp_path / machine)
+        assert r.returncode == 0, r.stderr
+        with tarfile.open(next((tmp_path / f"dist-{machine}").glob("*.tar.gz"))) as t:
+            files[machine] = {m.name.split("/", 1)[1] for m in t.getmembers() if m.isfile()}
+    assert files["with"] == files["without"]
+    there = {p.relative_to(src).as_posix() for top in ("slamfoundry", "tests", "examples") for p in (src / top).rglob("*")
+             if p.is_file() and "egg-info" not in p.as_posix()}
+    there |= {f"docs/{n}.md" for n in ("architecture", "known-issues", "native-kernels", "where-to-look")}       # read by tests
+    there |= {"tools/planted_faults.json", "tools/plant_faults.py", "references.bib"}
+    assert there <= files["without"], sorted(there - files["without"])
+    assert {"slamfoundry/_native/ba_cuda.cu", "slamfoundry/_native/registration.rs", "tests/surface.json"} <= there     # the glob saw them
+
+
+def project(tmp_path, **sources):
+    """setup.py over a _native folder that holds only these files."""
+    (tmp_path / "slamfoundry" / "_native").mkdir(parents=True)
+    shutil.copy(ROOT / "setup.py", tmp_path)
+    for name, text in sources.items():
+        (tmp_path / "slamfoundry" / "_native" / name.replace("__", ".")).write_text(text)
+    return tmp_path
+
+
+@pytest.mark.parametrize("named, flags", [
+    (None, ["-arch=native"]),
+    ("all-major", ["-arch=all-major"]),
+    ("sm_75,sm_86", ["-gencode=arch=compute_75,code=sm_75", "-gencode=arch=compute_86,code=sm_86"]),
+])
+def test_cuda_is_built_for_the_named_cards(tmp_path, named, flags):
+    at = project(tmp_path, toy_cuda__cu="")
+    script(at / "bin" / "nvcc", f"printf '%s\\n' \"$@\" > {at}/command\nfor a; do last=$a; done\n: > \"$last\"\n")
+    env = {} if named is None else {"SLAMFOUNDRY_CUDA_ARCH": named}
+    r = python(at, "setup.py", "build_ext", "--inplace", path=at / "bin", **env)
+    assert r.returncode == 0, r.stderr
+    command = (at / "command").read_text().split("\n")
+    assert [a for a in command if a.startswith(("-arch", "-gencode"))] == flags
+    assert "-fmad=false" in command and "slamfoundry/_native/toy_cuda.cu" in command
+
+
+def test_a_wrong_name_of_a_card_stops_the_build(tmp_path):
+    at = project(tmp_path, toy_cuda__cu="")
+    script(at / "bin" / "nvcc", "exit 1\n")
+    r = python(at, "setup.py", "build_ext", "--inplace", path=at / "bin", SLAMFOUNDRY_CUDA_ARCH="sm_86 -shared")
+    assert r.returncode != 0 and "SLAMFOUNDRY_CUDA_ARCH" in r.stderr
+
+
+TOY = """#include <pybind11/pybind11.h>
+PYBIND11_MODULE(toy, m) {
+#ifdef RUST_LOOP
+    m.attr("rust") = true;
+#else
+    m.attr("rust") = false;
+#endif
+}
+"""
+
+
+@pytest.mark.skipif(not shutil.which((sysconfig.get_config_var("CXX") or "c++").split()[0]), reason="no C++ compiler")
+def test_a_rust_library_that_does_not_link_leaves_the_cpp_loop(tmp_path):
+    at = project(tmp_path, toy__cpp=TOY, toy__rs="")
+    script(at / "bin" / "rustc", 'for a; do last=$a; done\necho "not a library" > "$last"\n')                     # -o is the last
+    r = python(at, "setup.py", "build_ext", "--inplace", path=f"{at / 'bin'}{os.pathsep}{os.environ['PATH']}")
+    built = list((at / "slamfoundry" / "_native").glob("toy*.so"))
+    assert r.returncode == 0 and built, r.stdout + r.stderr
+    load = ("import importlib.util as u; s = u.spec_from_file_location('toy', %r); m = u.module_from_spec(s); s.loader.exec_module(m); "
+            "print(m.rust)" % str(built[0]))
+    assert subprocess.run([sys.executable, "-c", load], capture_output=True, text=True).stdout.strip() == "False"
