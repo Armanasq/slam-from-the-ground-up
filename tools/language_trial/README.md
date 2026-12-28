@@ -26,7 +26,15 @@ Why they differ:
 
 Limits:
 
-- Go is gccgo 1.16 here, which uses GCC's optimiser. The standard Go compiler was not tested
+- Go is gccgo 1.16 here, which uses GCC's optimiser. The standard Go compiler was only tested on the search below
 - Go's file is compiled with `-mpopcnt`, so it needs a processor that has it. The other three test for it at run time
 - A Go library starts its own runtime inside the Python process, which is not safe after a fork
-- C and C++ were not compiled with Clang, so the reason given for Rust's lead was read from the machine code, not isolated
+- For these two jobs C and C++ were not compiled with Clang, so the reason given for Rust's lead was read from the machine code, not isolated
+
+## The nearest neighbours of a registration
+
+`compare_tree.py` does the same for a search: the k-d tree of `slamfoundry/_native/tree.cpp` in C++ (`tree.cpp`), Rust and Go, line by line the same, and the C++ one with Clang as well. Every version first has to give SciPy's distances bit for bit. The numbers are in `docs/native-kernels.md`, "Which language".
+
+- Clang was the one inside Zig 0.17.1 (Clang 22.1), set to plain x86-64, because Zig compiles for the machine it runs on otherwise
+- Go was the standard compiler 1.19.13. The current release could not be downloaded here, so a newer Go may do better
+- Rust's own selection of the median and that of the two C++ libraries differ. Building the tree is part of the time

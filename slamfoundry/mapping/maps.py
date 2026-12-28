@@ -253,8 +253,8 @@ def chamfer(A, B):
     """Mean of the two one-sided mean nearest-neighbour distances between point sets A and B, the average of
     accuracy and completeness. Returns (chamfer, A->B mean, B->A mean)."""
     from scipy.spatial import cKDTree
-    ab = cKDTree(B).query(A)[0].mean()
-    ba = cKDTree(A).query(B)[0].mean()
+    kernel = _native.load("tree") if np.shape(A)[1:] == np.shape(B)[1:] == (3,) else None
+    ab, ba = ((kernel.Tree(Y).query(X, 1, np.inf) if kernel else cKDTree(Y).query(X))[0].mean() for X, Y in ((A, B), (B, A)))
     return 0.5 * (ab + ba), ab, ba
 
 

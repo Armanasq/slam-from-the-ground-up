@@ -22,9 +22,33 @@ def voxel_downsample(P, size):
     return out / cnt[:, None]
 
 
+class Tree(cKDTree):
+    """SciPy's k-d tree, with the same answers and everything else it can do. For points in space `query` runs compiled (tree.cpp):
+    the same distances to the last bit and the same points; of several at the same squared distance it takes the lower index first,
+    where SciPy takes whichever it meets first."""
+    _made = None
+
+    def twin(self):
+        """The compiled tree over the same points, built when it is first needed. None: switched off, not built, or not 3D."""
+        kernel = _native.load("tree")
+        if kernel is None or self.m != 3:
+            return None
+        if self._made is None:
+            self._made = kernel.Tree(self.data)
+        return self._made
+
+    def query(self, x, k=1, eps=0.0, p=2.0, distance_upper_bound=np.inf, workers=1):
+        ours = np.ndim(k) == 0 and k >= 1 and eps == 0 and p == 2 and workers == 1 and np.ndim(x) == 2
+        twin = self.twin() if ours else None
+        return twin.query(x, k, distance_upper_bound) if twin else super().query(x, k, eps, p, distance_upper_bound, workers)
+
+
 def local_covariances(P, k=20, tree=None):
-    """Covariance of each point's k nearest neighbours (itself included), (N, 3, 3)."""
-    tree = tree if tree is not None else cKDTree(P)
+    """Covariance of each point's k nearest neighbours (itself included), (N, 3, 3). tree: a k-d tree over P."""
+    tree = tree if tree is not None else Tree(P)
+    twin = tree.twin() if isinstance(tree, Tree) and 1 <= k <= len(P) and np.array_equal(tree.data, P) else None
+    if twin:
+        return twin.covariances(k)
     _, idx = tree.query(P, k)
     nb = P[idx] - P[idx].mean(1, keepdims=True)
     return np.einsum("nki,nkj->nij", nb, nb) / k
@@ -35,7 +59,7 @@ class Cloud:
 
     def __init__(self, P, k=20, eps=1e-3):
         self.P = np.asarray(P, float)
-        self.tree = cKDTree(self.P)
+        self.tree = Tree(self.P)
         w, V = np.linalg.eigh(local_covariances(self.P, k, self.tree))
         self.N = V[:, :, 0]                                    # eigenvector of the smallest eigenvalue
         self.C = np.einsum("nij,j,nkj->nik", V, [eps, 1.0, 1.0], V)   # eq-gicp-cov: diag(eps, 1, 1) in the PCA frame
@@ -100,7 +124,7 @@ class NDTMap:
         lam = np.maximum(lam, floor * lam[:, -1:])
         self.mu, self.cell = mu, cell
         self.info = np.einsum("nij,nj,nkj->nik", V, 1.0 / lam, V)
-        self.tree = cKDTree(mu)
+        self.tree = Tree(mu)
 
 
 def ndt_score(P, ndt, k=3):
@@ -133,6 +157,17 @@ def ndt_step(P, ndt, k=3):
 METHODS = ("point_to_point", "point_to_plane", "gicp", "ndt")
 
 
+_CUDA_FROM = 3500                 # scan points from which the GPU is over 1.5 times faster even for GICP over 60 steps, its worst case (KITTI 00)
+
+
+def _on_card(src, tgt, method, max_dist):
+    """The scan and the target on the GPU, where sums(T) does the search and the sums of a step; None: the processor does the work."""
+    what = {"point_to_plane": "N", "gicp": "C", "ndt": "info"}.get(method)
+    gpu = _native.cuda("registration") if what and len(src.P) >= _CUDA_FROM else None
+    twin = tgt.tree.twin() if gpu and isinstance(tgt.tree, Tree) else None
+    return twin and gpu.Match(method, src.P, src.C if method == "gicp" else None, twin, getattr(tgt, what), tgt.cell if method == "ndt" else max_dist)
+
+
 def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=60, tol=1e-6, history=None):
     """Align src (a Cloud) to tgt (a Cloud, or an NDTMap for method 'ndt'). Returns T_tgt_src and a dict: iterations,
     inliers, H (the last Hessian), stopped ("tol": the update fell below tol, in m and rad; "max_iter"; "too_few_pairs": T
@@ -140,11 +175,27 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
     Point-to-point has no H here, so weakest is None."""
     T = np.eye(4) if T0 is None else T0.copy()
     H, n, it, stopped = None, 0, 0, "max_iter"
+    card = _on_card(src, tgt, method, max_dist)
     for it in range(1, max_iter + 1):
-        P = transform(T, src.P)
+        at, sums = T, card and card.sums(T)
+        if sums is None:                                               # also when a matrix has no inverse on the card
+            card, P = None, transform(T, src.P)
         if history is not None:
             history.append(T.copy())
-        if method == "ndt":
+        if card:
+            H, g, n = sums
+            if n < (1 if method == "ndt" else 6):
+                H, stopped = None, "too_few_pairs"
+                break
+            try:
+                xi = -np.linalg.solve(H, g)
+            except np.linalg.LinAlgError:
+                if method != "ndt":
+                    raise
+                H, n, stopped = None, 0, "too_few_pairs"
+                break
+            T = apply_update(xi, T)
+        elif method == "ndt":
             try:
                 xi, H, n = ndt_step(P, tgt)
             except np.linalg.LinAlgError:                              # no point, or too few, in a cell of the map
@@ -179,6 +230,8 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
         if np.linalg.norm(xi[:3]) < tol and np.linalg.norm(xi[3:]) < tol:
             stopped = "tol"
             break
+    if card:
+        P = transform(at, src.P)
     if stopped == "too_few_pairs":                                     # a step threw the scan off its target: forget it
         T = np.eye(4) if T0 is None else T0.copy()
     if history is not None:

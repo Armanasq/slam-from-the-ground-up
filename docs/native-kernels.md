@@ -43,7 +43,8 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 | `lidar.cpp` | nearest neighbours, map upkeep and the normal equations in `lio` | on KITTI 00, map update 5.9 times, registration 6.2 times, odometry 4.3 times; on the held-out scans 1000 to 1149 77.7 to 16.0 ms per scan. Poses are equal bit for bit. The shell search alone was 2.7 to 3.1 times faster and missed the bar; keeping nine candidates per point between iterations, with a distance bound that proves the answer unchanged, passed it. `keep_first_per_voxel` stays in NumPy: compiled it was about 3 times faster |
 | `maps.cpp` | `maps.scan_update`, the rays of an occupancy map | on KITTI 00 with voxels of 0.2 m 9 times, `maps.build` 2.8 times; on the held-out scans 8.6 and 2.6 times. Equal bit for bit. The NumPy code was rewritten first and is itself about 3 times faster than before |
 | `grid.cpp` | the two-level search of `grid.correlate` | consecutive scans 8 times, `grid.match` 3.5 times; on the held-out scans 6.2 to 7.7 and 2.9 to 3.2 times, the lower values on a busy machine. The loop closures of chapter 25 6 and 4 times. Equal bit for bit. See "Limits of the search kernel" |
-| `registration.cpp`, `registration.rs` | the sums of a step of NDT and GICP in `registration.register` | on KITTI 00, NDT 23 times and GICP 20 times with the Rust loop, 20 and 17 with the C++ one; `register` 4.2 and 3.5 times. On the held-out scans 2500 and 3500 `register` 4.4 and 5.4 times (NDT), 3.2 times (GICP). Poses differ by at most 2e-16 and lie 5 to 25 mm from the ground truth. What is left is the search in SciPy's k-d tree |
+| `registration.cpp`, `registration.rs` | the sums of a step of NDT and GICP in `registration.register` | on KITTI 00, NDT 23 times and GICP 20 times with the Rust loop, 20 and 17 with the C++ one; `register` 4.2 and 3.5 times. On the held-out scans 2500 and 3500 `register` 4.4 and 5.4 times (NDT), 3.2 times (GICP). Poses differ by at most 2e-16 and lie 5 to 25 mm from the ground truth. What was left was the search in SciPy's k-d tree, now `tree.cpp`. The terms of a pair are in `registration.h`, which the CUDA kernel uses too |
+| `tree.cpp`, `tree.h` | SciPy's k-d tree under `registration.register`, `registration.Cloud` and `maps.chamfer` | the bar is 1.5 throughout, because SciPy is compiled. On KITTI 00 the searches of a registration 3.2 to 7.7 times, `register` 2.5 to 3.4, the covariances of a cloud 2.8, `Cloud` 2.0 and `chamfer` 2.2 times. Held out, KITTI raw drive 0009 and TUM fr3 walking_halfsphere: 3.9 to 11.9, 2.5 to 5.6, 2.9, 2.0 to 2.2 and 2.3 to 3.2 times. Distances equal bit for bit. See "The search of a registration" |
 | `chol.cpp` | SuperLU in a step of `solve.solve` without elimination: a multifrontal sparse Cholesky factorisation whose symbolic step is done once | on four pose graphs 3.2 to 5.1 times faster than SuperLU, on three held-out ones 2.8, 3.7 and 5.4 times. The bar is 1.5 here, because SuperLU is compiled too. See "The graph solver" |
 | `graph.cpp` | residuals and Jacobians of `factors.Between` on SE(2) and SE(3) | 8.6 to 9.8 times, held out 8.0 to 8.8. At most 8e-16 from NumPy. With both kernels `solve.solve` is 1.9 to 3.0 times faster |
 | `tsdf.cpp` | `tsdf.tangent_planes`, `_touched` and `_fuse` for a depth image, `_beams` for a scan | in NumPy they are about 90 % of an image of TUM fr3 at voxels of 1 cm (0.3 s). On sitting_static the normals 5.6 times, the blocks 8.4, the voxels 11, the three together 8.4 times, `integrate_depth` 4.3 times; the beams of KITTI 00 at 0.2 m 10 times, `integrate_scan` 6.1 times. On the held-out walking_static and scans from 1000 the three 11, the beams 8.4, `integrate_depth` 4.0 and `integrate_scan` 6.0 times. Equal bit for bit. All on a busy machine; the normals alone were once at 4.7, before they kept only the rows they need |
@@ -89,6 +90,30 @@ The rule for a change was written before the runs: no higher final cost, at most
 | w20000, cost after 300 steps | 52522 | 10973 |
 
 w20000 does not converge with either from the odometry of its 20000 poses, which is far from the answer. From `certify.chordal_start` it converges in 42 steps, to a cost of 221. The same start shows that w10000 has a local minimum: from the poses of its file `solve` converges at 148.1, from the chordal start at 144.9. Converged means a minimum, not the lowest one. On the other six graphs both starts lead to the same cost.
+
+## The search of a registration
+
+Before, with the kernel for the sums on, two scans of KITTI 00 of 9800 points each: the search took 80 % of `register` for point-to-plane, 85 % for GICP and 73 % for NDT, so no search could make them more than 5.0, 6.5 and 3.6 times faster. In `Cloud` it took 42 %, at most 1.8 times; together with the covariances behind it, which the kernel therefore sums as well, 74 %. Building the tree is 3 % of a cloud and a quarter of `chamfer`.
+
+| Structure | Thinned scans of KITTI 00 | Other shapes, the least and the most |
+|---|---|---|
+| SciPy with other settings: leaf size, unbalanced, not compact | 0.76 to 1.09 | |
+| the columns of `lidar.cpp` as they are, cells of 2 m | 3.1 to 5.6, for 20 neighbours 1.5 | 0.22 to 4.5 |
+| a k-d tree, searched anew each time | 2.1 to 2.5 | |
+| a k-d tree that keeps two candidates more than asked for | 3.2 to 6.4 | 1.5 to 6.0 |
+
+Times faster than SciPy as it is called now, tree or grid included. The other shapes are depth images of TUM, a wall, a pole, two clusters 500 m apart, one far outlier, no overlap, a bound of 30 m and scans that were not thinned.
+
+- The columns are the fastest on the scans they were made for, by 1.0 to 1.3 times when written for this job. Everywhere else they hang on the size of a cell and can take 4.5 times as long as SciPy. The k-d tree has no such size and was never slower than SciPy, so it is used
+- Between two steps a scan moves by little. From the second call on the tree keeps k + 2 candidates for each point, with the distance bound of `lidar.cpp` that proves the answer unchanged. A single call keeps nothing and pays nothing
+- `registration.Tree` is SciPy's `cKDTree` with this search inside. What the kernel does not do, other norms, several k, points that are not in space, SciPy still does
+- `lio` gains nothing: its compiled code has the columns already, and its k-d tree is for the NumPy code and for reading
+
+Ties: of points at the same squared distance, computed in doubles, the one with the lower index comes first. SciPy takes the one it meets first, which changes with its leaf size. Thinned LiDAR scans had no tie in any search; depth images have some.
+
+One check FAILS. On two depth images of TUM fr3 sitting_static, thinned to 2 cm, GICP ends 1.3e-4 to 1.5e-4 from its pose with SciPy, where rule 4 allows 1e-6. Cause, by test: six of 21000 points have two nearest neighbours at the same distance, whose covariances differ. SciPy with these six set to the lower index gives the kernel's pose bit for bit, and SciPy with a leaf size of 4, 8 or 32 gives it as well. Both poses are 0.017 m from the truth. The other three methods pass there, and all four on the held-out images. NumPy code and chapters use SciPy as before.
+
+A whole scan, thinned, made into a cloud and registered, gains less than its parts: 127 to 88 ms with GICP and 206 to 117 ms with NDT, because `voxel_downsample` takes 59 ms and is not part of this.
 
 ## Limits of the search kernel
 
@@ -137,6 +162,8 @@ Rules, on top of the ones for every kernel:
 | `maps_cuda.cu` | the whole of `maps.build` but the range filter and the change of frame | against the new C++ tiles, 10 scans of KITTI 00: voxels of 0.2 m 129 to 37 ms (3.4 times), of 0.4 m 2.6 times, of 0.8 m 1.2 to 1.5 times, which is under the bar on most runs; held out, 30 scans from 1000: 4.3, 3.8 and 1.2 times. Keys and log-odds equal bit for bit. Used from 5000 points per metre of voxel size in the first scan. A map over 2 GB goes on on the CPU |
 | `ba_cuda.cu` | the whole of `ba.solve` for BAL problems with the L2 kernel, but the Cholesky factorisation | 10 iterations, against the C++ kernels: BAL 21-11315 125 to 16 ms (7.6 times), held out 49-7776 140 to 35 ms (4.0 times). Sums within 7.4e-13 of NumPy's, a step within 3e-12 of GTSAM's, the same bits in two runs. Everything is in double. Used from 3000 observations; with 50 to 100 cameras and few points it gains 1.1 to 1.5 times. The first call takes 0.15 to 0.25 s, so one short solve in a new process does not gain |
 
+| `registration_cuda.cu` | a step of `registration.register`, search and sums, for point-to-plane, GICP and NDT; the scan and the target go over once | against `tree.cpp` and the Rust sums, two scans of KITTI 00: 13 to 2.1 ms, 9.6 to 2.6 ms and 40 to 5.6 ms (6.2, 3.7 and 7.2 times); held out 3.9 to 7.6 times. The search runs the lines of `tree.h`, so the pairs are the same; H within 8e-15, poses within 1e-15, the same bits in two runs. Used from 3500 scan points, where the slowest case, GICP that needs all 60 steps, still gains 1.6 times; with 2500 it gains 1.2 to 1.5 times there, and with 800 points or fewer nothing or less. The first call takes 0.2 s. Point-to-point stays on the processor |
+
 The CPU side was checked on 2026-12-24 for a slow library. The OpenBLAS 0.3.23 inside NumPy 1.26 takes this processor for a Prescott; the one inside SciPy recognises it. With `OPENBLAS_CORETYPE=Haswell` the gains are: scan match 22 to 24 times for the scans of chapter 25, map at 0.2 m 3.8 times, bundle adjustment 7.8 and 4.2 times. No kernel falls under its bar. The published numbers were made with the code OpenBLAS chose, and the setting changes last bits, so it is not set for the chapters.
 
 The new C++ and NumPy code for the same jobs, against the code before it: `maps.build` 3.3 times faster in C++ and 1.2 times in NumPy, `ba.solve` 1.5 and 1.4 times faster in C++. The compiled inverse of a point's 3 x 3 block refuses a pivot that is not positive, where `np.linalg.inv` refuses only an exact zero. On 21-11315 with 100 points cut down to one observation all three versions end at the same cost.
@@ -176,5 +203,15 @@ Reading files is not a target: the slowest reader, a g2o graph of 2500 poses, ta
 Time divided by the time of the best C++ version; below 1 is faster. No language reaches 1.2 times, so both kernels stay in C++. Against the plain C++ loop, which is what slamfoundry ships, Rust is 1.17 to 1.23 times faster, right at the bar; that is 0.1 ms of a 23 ms iteration. Sources and limits: `tools/language_trial/`.
 
 A third job, on 2026-12-28: the sums of a registration step, in C, C++ and Rust. C takes as long as C++. Rust is 1.21 to 1.27 times faster for NDT, over the bar on all four scans tried, and 1.11 to 1.23 times for GICP, mostly under it. The arithmetic is the same line by line, so this is a difference between compilers (GCC and LLVM). The loop is in Rust where `rustc` is found and in C++ elsewhere. A whole registration takes the same time with either, because the search is most of it.
+
+A fourth job, on the same day: the k-d tree of `tree.cpp`, a search with branches and memory traffic instead of arithmetic. Time divided by that of C++ with GCC, two pairs of scans, three runs on a busy machine:
+
+| | Nearest point (GICP) | Nearest three cells (NDT) | 20 nearest of every point |
+|---|---|---|---|
+| Rust | 0.93 to 0.96 | 0.98 to 1.08 | 0.93 to 0.96 |
+| C++ with Clang 22 | 1.05 to 1.09 | 1.37 to 1.49 | 1.03 to 1.05 |
+| Go, its own compiler, 1.19 | 1.35 to 1.42 | 1.45 to 1.67 | 1.20 to 1.23 |
+
+For a tree and a single search, tried before, Rust took 0.86 to 0.93. No language reaches 1.2, so it is C++. Rust and Clang share LLVM and still differ, so here it is not the compiler's back end that decides; why Clang is slow on NDT was not looked into. Go is slower with its own compiler too, not only with gccgo.
 
 Threads FAIL the rule: the results are equal bit for bit, but four cores make `ba.solve` only 0.99 to 1.26 times faster on the two BAL problems. They reach 1.5 to 2.0 times where 80 cameras see every point. The code was removed.

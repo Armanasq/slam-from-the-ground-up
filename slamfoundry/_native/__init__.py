@@ -11,8 +11,8 @@ import contextlib
 import importlib
 import os
 
-CPU = "ba", "chol", "features", "graph", "grid", "lidar", "maps", "msckf", "preint", "registration", "tsdf", "window"   # <name>.cpp
-CUDA = "ba", "features", "grid", "maps"                                                # <name>_cuda.cu
+CPU = "ba", "chol", "features", "graph", "grid", "lidar", "maps", "msckf", "preint", "registration", "tree", "tsdf", "window"   # <name>.cpp
+CUDA = "ba", "features", "grid", "maps", "registration"                                                # <name>_cuda.cu
 HOW = ("Build them with `python setup.py build_ext --inplace` in the repository and read what nvcc says: the nvcc on the PATH "
        "has to know this card. `python -m slamfoundry` shows what is there")
 

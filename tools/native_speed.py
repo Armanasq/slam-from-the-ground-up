@@ -757,6 +757,89 @@ def run_registration(first=100):
     return ok
 
 
+def _two_scans(first=100):
+    """Two scans of KITTI 00 in a row, thinned to one point per 0.5 m, and the motion between them by the ground truth"""
+    from slamfoundry import registration as rg
+    A, B = (rg.voxel_downsample(datasets.kitti_velodyne(i)[:, :3].astype(float), 0.5) for i in (first, first + 1))
+    return A, B, rg.kitti_velo_relative(datasets.kitti_poses(), datasets.kitti_calib()["T_cam0_velo"], first, first + 1)
+
+
+def run_registration_cuda(A=None, B=None, truth=None, reach=2.0):
+    """`register` with its clouds ready, on the GPU against the C++ and Rust code; clouds and motion as in run_tree"""
+    from slamfoundry import registration as rg
+    A, B, truth = _two_scans() if A is None else (A, B, truth)
+    src, tgt, ndt, ok = rg.Cloud(B), rg.Cloud(A), rg.NDTMap(A, cell=reach), True
+    print(f"load {os.getloadavg()[0]:.1f}, {len(A)} and {len(B)} points")
+    for method in ("point_to_plane", "gicp", "ndt"):
+        def job():
+            return rg.register(src, ndt if method == "ndt" else tgt, method=method, max_dist=reach)
+        a, b, x, y = race_cuda(job)
+        apart, sums = np.abs(x[0] - y[0]).max(), np.abs(x[1]["H"] - y[1]["H"]).max() / np.abs(y[1]["H"]).max()
+        _native._cuda = True
+        same = np.array_equal(job()[0], x[0])
+        ok &= row("reg_cuda", f"job: register, {method}, {x[1]['iterations']} steps", 1.5, a, b,
+                  apart <= 1e-6 and sums <= 1e-12 and same and all(x[1][k] == y[1][k] for k in ("iterations", "inliers", "stopped")))
+        print(f"reg_cuda  poses differ by {apart:.0e}, H by {sums:.0e}, two runs {'equal' if same else 'DIFFERENT'}, "
+              f"{np.linalg.norm(x[0][:3, 3] - truth[:3, 3]):.3f} m from the ground truth")
+    _native._cuda = False
+    return ok
+
+
+def run_tree(A=None, B=None, truth=None, reach=2.0):
+    """The nearest neighbours of a registration, against SciPy's k-d tree: every search of the four methods with the trees they need, then the jobs
+    `register` (its clouds ready), `Cloud` and `chamfer`. SciPy is compiled, so the bar is 1.5 throughout, and on its side only this kernel is off.
+    A, B: clouds of two scans, truth: the motion T_A_B, reach: max_dist and the cells of NDT; without them scans 100 and 101 of KITTI 00, thinned to
+    one point per 0.5 m. The answers that are not ours: SciPy's distances, all distances one by one, and the motion of the ground truth."""
+    from scipy.spatial import cKDTree
+    from slamfoundry import maps, registration as rg
+    A, B, truth = _two_scans() if A is None else (A, B, truth)
+    kernel = _native.load("tree")
+
+    def race_tree(f, n=7):
+        times = ([], [])
+        for _ in range(n):
+            for side in (0, 1):
+                _native._loaded["tree"] = None if side else kernel
+                try:
+                    t = time.process_time(); out = f(); times[side].append(time.process_time() - t)
+                finally:
+                    _native._loaded["tree"] = kernel
+                a, b = (a, out) if side else (out, None)
+        return min(times[0]), min(times[1]), a, b
+    some = B[::max(1, len(B) // 200)]
+    D = (some[:, None, 0] - A[:, 0]) ** 2 + (some[:, None, 1] - A[:, 1]) ** 2 + (some[:, None, 2] - A[:, 2]) ** 2
+    order = np.lexsort((np.broadcast_to(np.arange(len(A)), D.shape), D), axis=1)[:, :20]
+    d, j = kernel.Tree(A).query(some, 20, np.inf)
+    ok = np.array_equal(j, order) and np.array_equal(d, np.sqrt(np.take_along_axis(D, order, 1)))
+    print(f"tree      {len(A)} and {len(B)} points; 20 nearest of {len(some)} against all distances one by one: {'equal' if ok else 'DIFFERENT'}")
+    src, tgt, ndt = rg.Cloud(B), rg.Cloud(A), rg.NDTMap(A, cell=reach)
+    for method in rg.METHODS:
+        to, past = ndt if method == "ndt" else tgt, []
+        rg.register(src, to, method=method, max_dist=reach, history=past)
+        Q, X, k = [rg.transform(T, B) for T in past[:-1]], ndt.mu if method == "ndt" else A, 3 if method == "ndt" else 1
+
+        def search():
+            t = kernel.Tree(X) if _native.load("tree") else cKDTree(X)
+            return [t.query(q, k, distance_upper_bound=reach) for q in Q]
+        a, b, x, y = race_tree(search)
+        far = sum(int((p[0] != q[0]).sum()) for p, q in zip(x, y))
+        ties = sum(int(((p[1] != q[1]) & (p[0] == q[0])).sum()) for p, q in zip(x, y))
+        ok &= row("tree", f"{method}: tree and {len(Q)} searches ({ties} ties)", 1.5, a, b, far == 0)
+        a, b, x, y = race_tree(lambda: rg.register(src, to, method=method, max_dist=reach))
+        apart, err = np.abs(x[0] - y[0]).max(), np.linalg.norm(x[0][:3, 3] - truth[:3, 3])
+        ok &= row("tree", f"job: register, {method}", 1.5, a, b, apart <= 1e-6 and x[1]["iterations"] == y[1]["iterations"])
+        print(f"tree      poses differ by {apart:.0e}, {err:.3f} m from the ground truth")
+    a, b, x, y = race_tree(lambda: rg.local_covariances(A))
+    size = np.abs(y).max((1, 2))
+    tied = (np.sort(kernel.Tree(A).query(A, 20, np.inf)[1], 1) != np.sort(cKDTree(A).query(A, 20)[1], 1)).any(1)
+    ok &= row("tree", f"covariances ({tied.sum()} points with ties)", 1.5, a, b, (np.abs(x - y).max((1, 2)) <= 1e-12 * size)[~tied].all())
+    a, b, x, y = race_tree(lambda: rg.Cloud(A))
+    ok &= row("tree", "job: Cloud", 1.5, a, b, True)
+    print(f"tree      normals that turn by more than 1e-6 rad: {(np.linalg.norm(np.cross(x.N, y.N), axis=1) > 1e-6).sum()} of {len(A)}")
+    a, b, x, y = race_tree(lambda: maps.chamfer(A, B))
+    return row("tree", "job: chamfer", 1.5, a, b, x == y) and ok
+
+
 def _gtsam_graph(d, X):
     """The graph d of read_g2o with GTSAM's own classes, pose 0 held by a tight prior: (graph, values of X, cost of poses X). In the
     plane GTSAM's BetweenFactorPose2 takes (t, theta) of the error pose as its residual, not Log, so its cost is another one; there
@@ -830,9 +913,9 @@ def run_graph(path=None, max_iter=100):
 
 RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
         "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration, "graph": run_graph,
-        "tsdf": run_tsdf}
+        "tsdf": run_tsdf, "tree": run_tree}
 CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cuda": run_maps_cuda,
-        "ba_cuda": run_ba_cuda}
+        "ba_cuda": run_ba_cuda, "registration_cuda": run_registration_cuda}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)          # the CUDA ones only by name
