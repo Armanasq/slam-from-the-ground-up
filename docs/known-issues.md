@@ -16,9 +16,11 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - Chapter 15 has no loop-closure data from outside KITTI and EuRoC
 - Chapter 26, M4: rests on the sequence it was developed on, and a third of the frames stop at the iteration cap
 - `gnss` was compared with GeographicLib and a published example, not with a surveyed track. On two KITTI drives the receiver's own velocities, summed,
-  end up to 1.1 m from the converted fixes. GeographicLib's conversion gives the same distance, so the receiver disagrees with itself
+  end up to 1.1 m from the converted fixes. GeographicLib's conversion gives the same distance, so the receiver disagrees with itself.
+  The check allows 0.5 % and fails on drive 0052 of 2011_09_26: 0.26 m in 8.2 m, 3.1 %, with either conversion. On drive 0009 it passes, 0.33 % at most
 - `graph.write_g2o`: in the plane GTSAM 4.2 gives another cost than `graph.PoseGraph` for the same file (275.87 and 277.00 on intel), because its residual is
-  (x, y, theta) and not the logarithm (chapter 13). g2o itself has not read a written file
+  (x, y, theta) and not the logarithm (chapter 13). The check that both costs agree to 1e-6 therefore fails in the plane and passes in space. GTSAM gives the original and
+  the written file the same cost on all four graphs tried. g2o itself has not read a written file
 - `io.kalibr` finds a transform that stands under the wrong name only where the file holds `T_cn_cnm1` too. Of the 17 camera chains it was tried on, 8 do
 
 ## Estimators
@@ -32,7 +34,9 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.StereoInertial` has run on five EuRoC flights and on rendered images only. There the camera and the IMU share a trigger, so a time offset and stamps between the IMU's samples
   are tested on rendered images alone. Mono-inertial use is untested, equidistant lenses are refused, and nothing starts it again after the tracks were lost
 - `vio.StereoInertial` measures the row offset once, on the first pair that has a stereo match. If that pair shows little, a wrong offset stays, and shows as the warning that few tracks have a stereo match
-- `vio.init_at_rest` cannot separate a tilt from the accelerometer's bias across gravity: 0.4 to 0.9 deg on three EuRoC flights. It sees a turn or a motion of the points above 0.0025 rad/s: at 20 m from everything
+- `vio.init_at_rest` cannot separate a tilt from the accelerometer's bias across gravity: 0.4 to 0.9 deg at the start of three EuRoC flights,
+  up to 1.6 deg at a later rest. Its check allows 1 deg and fails on V1_01 with 2.7 deg,
+  against the reference whose orientation is wrong there (above). It sees a turn or a motion of the points above 0.0025 rad/s: at 20 m from everything
   in view a drift of 5 cm/s is taken for rest. Its limits were set on the flights it was tested on
 - `vio.StereoInertial` finds a `T_BC` that is turned round after 2 to 7 s on five EuRoC flights, once the body has turned enough; the states before that are wrong. It cannot find one whose rotation is its own
   inverse, such as none at all, or any other error of `T_BC`
