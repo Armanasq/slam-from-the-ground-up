@@ -37,6 +37,7 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   tracking runs), but is not confirmed on a fresh flight, does not cover vignetting, and is off by default
 - `vio.StereoInertial` has run on five EuRoC flights and on rendered images only. There the camera and the IMU share a trigger, so a time offset and stamps between the IMU's samples
   are tested on rendered images alone. Mono-inertial use is untested, equidistant lenses are refused, and nothing starts it again after the tracks were lost
+- `vio.StereoTracker` with `equal_exposure=False` gains nothing from `SLAMFOUNDRY_CUDA=1`: `match_exposure` works on arrays, so all of its image work stays on the processor
 - `vio.StereoInertial` measures the row offset once, on the first pair that has a stereo match. If that pair shows little, a wrong offset stays, and shows as the warning that few tracks have a stereo match
 - `vio.init_at_rest` cannot separate a tilt from the accelerometer's bias across gravity: 0.4 to 0.9 deg at the start of three EuRoC flights,
   up to 1.6 deg at a later rest. Its check allows 1 deg and fails on V1_01 with 2.7 deg,
@@ -141,5 +142,5 @@ The library checks what it is given where a wrong value can be told from a right
   than half of its poses where the drive is hard, pass without a word. `slamfoundry score` prints how many poses were matched and does not judge the number
 - Input of the wrong kind to a compiled kernel that is called directly, past the Python function above it. The kernels take strings of numbers, drop
   imaginary parts, and some cut a list of floats given as indices to integers (`ba.normal_blocks(ci=[0.7, 0.2])`, `chol`). About 12,500 malformed calls to
-  the C++ kernels ended without a memory error under AddressSanitizer; the CUDA kernels were not tried that way. An array of `float64` that does not begin at a multiple of 8 bytes is
+  the C++ kernels ended without a memory error under AddressSanitizer; of the CUDA kernels only that of the tracker got such calls, 439, and without the sanitizer. An array of `float64` that does not begin at a multiple of 8 bytes is
   read as it lies, which x86 allows and other processors may not
