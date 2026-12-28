@@ -79,6 +79,9 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   taken from the reference instead of found, the errors are 0.34 m and 4.8 deg, and 2.73 m and 2.5 deg: the drift of the two maps, not the matching. Points that both maps have are not merged, and of two long maps only the keyframes near the best agreement count
 - `KeyframeSLAM.step` takes depth images, but only for ORB features, and `profile.TwoThreadModel` passes on stereo pairs only
 - `KeyframeSLAM.localise` refuses an image of another size, not one of the same size from another camera or not rectified
+- The maps of `KeyframeSLAM` and `LidarSLAM` grow with every keyframe and have no limit. Over the first 2000 scans or stereo pairs of KITTI 00 (1.5 km) the process ended near 380 and 340 MB.
+  Over the second half it grew by 106 to 111 and by 76 to 104 MB per km in two runs, which would be 8 GB after some 70 km; no drive longer than 1.5 km was measured. `lio.Odometry` stayed between
+  85 and 120 MB. `python tools/map_memory.py` measures it
 - Chapter 06, N1: an EKF told odometry 4 times too noisy and measurements 4 times too precise is worse than the linear prediction allows
 - Chapter 07: beside the road, stereo and Velodyne differ by a median of 7 to 8 cm at 3 to 7.5 m, on hedges and parked cars; why is only partly known
 - Chapter 11: no semi-direct odometry works. The direct alignment without a motion prediction loses to features at low contrast (X2r); started from the previous motion, as `direct_vo` does, it does not
