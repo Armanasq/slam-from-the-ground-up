@@ -356,3 +356,200 @@ def test_a_correction_after_a_blind_stretch_is_no_speed():
         if i == 0:
             assert np.array_equal(od.delta, speed)
     assert np.abs(od.delta[:3, 3]).max() < 0.02
+
+
+def _three_walls(n, seed):
+    """Two walls and a floor that meet at a corner, seen from 3 m away from each."""
+    r = np.random.default_rng(seed)
+    P = r.uniform(0, 9, (n, 3))
+    P[np.arange(n), np.arange(n) % 3] = 0
+    return P + r.normal(0, 0.005, P.shape) - 3
+
+
+@pytest.mark.parametrize("make", [lambda: lio.Odometry(), lambda: _filter([0, 0, 0])], ids=["Odometry", "LIO"])
+def test_a_larger_scan_that_matches_nothing_does_not_replace_the_map(make):
+    """Something has matched the map, so it is good. Then comes a scan with more points than the map holds, all of them 60 m away. Known answer: the
+    map stays to the last bit, the scan is lost, and the next good scan is at the origin again."""
+    od, imu = make(), (np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1)), 0.01)
+    step = (lambda P: od.step(P, *imu)) if isinstance(od, lio.LIO) else od.step
+    for i in range(3):
+        step(_three_walls(20000, i))
+    before, far = od.lmap.P.copy(), np.random.default_rng(9).uniform(40, 80, (20000, 3))
+    assert not any(od.lost) and min(od.share[1:]) > 0.8 and len(far[lio.keep_first_per_voxel(far, 0.5)]) > len(before)
+    step(far)
+    assert np.array_equal(od.lmap.P, before) and od.start == 0 and od.lost == [False] * 3 + [True] and od.share[-1] == 0
+    T = step(_three_walls(20000, 5))
+    assert np.abs(T[:3, 3]).max() < 0.02 and not od.lost[-1]
+
+
+def test_a_map_that_was_handed_over_is_never_thrown_away():
+    """The caller's map holds a room; the first scans see nothing of it and have more points than it holds."""
+    m = lio.LocalMap()
+    m.add(room(20000, 0), np.zeros(3))
+    before, far = m.P.copy(), np.random.default_rng(9).uniform(40, 80, (20000, 3))
+    od = lio.Odometry(lmap=m)
+    for x in (0, 200):
+        od.step(far + x)
+    assert set(map(tuple, before)) <= set(map(tuple, od.lmap.P)) and od.lost[1]
+
+
+@pytest.mark.parametrize("n", [1, 5])
+def test_lio_learns_nothing_from_a_few_points(n):
+    """A map of a room, then a scan of n points 0.2 m above its floor, without IMU samples. A point finds a plane near it wherever the sensor is, so this
+    is no evidence. Known answer: state and covariance stay to the last bit, the scan is lost, and its points are not in the map."""
+    f, w, a = _filter([0, 0, 0]), np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1))
+    for i in range(3):
+        f.step(room(20000, i), w, a, 0.01)
+    f.P[5, 5] = 0.04                                     # the height is known to 0.2 m
+    x, P, m = f.x, f.P.copy(), f.lmap.P.copy()
+    f.step(np.c_[np.linspace(-3, 3, n), np.linspace(2, 4, n), np.full(n, -1.8)], np.zeros((0, 3)), np.zeros((0, 3)), 0.01)
+    assert f.share[-1] == 0 and f.lost[-1] and len(f.weak[-1]) == 6
+    assert all(np.array_equal(u, v) for u, v in zip(f.x, x)) and np.array_equal(f.P, P) and np.array_equal(f.lmap.P, m)
+
+
+def test_lio_keeps_its_doubt_along_what_the_scan_does_not_hold():
+    """Two walls y = -2 and 2, a floor and a ceiling, all without an end: nothing holds x. The noise of the points tilts the fitted planes, so the normal
+    equations hold x a little all the same. Known answer: x and its variance are those of the IMU alone, while y, z and the angles become better known."""
+    def tube(seed):
+        r = np.random.default_rng(seed)
+        P = r.uniform([-25, -2, -2], [25, 2, 2], (30000, 3))
+        k = np.arange(len(P)) % 4
+        P[k == 0, 1], P[k == 1, 1], P[k == 2, 2], P[k == 3, 2] = -2, 2, -2, 2
+        return P + r.normal(0, 0.02, P.shape)
+    f, w, a = _filter([0, 0, 0]), np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1))
+    f.step(tube(0))
+    f.P[:6, :6] = np.diag([1e-2] * 3 + [0.04] * 3)
+    x, P = f.x, f.P
+    for _ in range(10):
+        x, P = lio.imu_propagate(x, P, w[0], a[0], 0.01, f.Q, f.g)
+    f.step(tube(1), w, a, 0.01)
+    assert len(f.weak[1]) == 1 and abs(abs(f.weak[1][0, 0]) - 1) < 0.02 and f.lost[1] and f.share[1] > 0.7
+    assert abs(f.P[3, 3] / P[3, 3] - 1) < 0.01 and abs(f.x[1][0] - x[1][0]) < 0.005
+    assert (np.diag(f.P)[[0, 1, 2, 4, 5]] < 0.05 * np.diag(P)[[0, 1, 2, 4, 5]]).all()
+
+
+@pytest.mark.parametrize("scene, free", [("floor", [0, 1, 5]), ("tower", [5]), ("room", [])])
+def test_weak_directions_are_the_free_ones(scene, free):
+    """By hand: a floor leaves x, y and the turn about z free, the inside of a round tower the turn about its axis, a room nothing."""
+    def scan(seed):
+        r = np.random.default_rng(seed)
+        P = np.c_[r.uniform(-15, 15, (20000, 2)), np.full(20000, -1.7)]
+        if scene == "tower":
+            P, u = P[np.linalg.norm(P[:, :2], axis=1) < 8], r.uniform(0, 2 * np.pi, 15000)
+            P = np.concatenate([P, np.c_[8 * np.cos(u), 8 * np.sin(u), r.uniform(-1.7, 6, 15000)]])
+        return room(20000, seed) if scene == "room" else P + r.normal(0, 0.02, P.shape)
+    od = lio.Odometry()
+    od.step(scan(0))
+    od.step(scan(1))
+    W = od.weak[1]
+    assert od.weak[0].shape == (0, 6) and W.shape == (len(free), 6) and od.lost[1] == bool(free)
+    if free:
+        Q = np.linalg.qr(W.T)[0]
+        assert np.linalg.norm(Q[free], axis=0).min() > 0.95              # they span the free axes and nothing else
+
+
+def _street_corner():
+    """A town of box-shaped houses beside two streets that cross, and poses of a car that drives 1 m per scan and turns left with a radius of 8 m,
+    7.2 degrees per scan from one scan to the next. Returns scan(i) and the poses."""
+    r, P = np.random.default_rng(1), []
+    for x in range(-60, 61, 20):
+        for y in range(-60, 61, 20):
+            c, s, h = np.array([x + 10, y + 10]) + r.uniform(-1, 1, 2), r.uniform(4, 6, 2), r.uniform(3, 8)
+            for a in (0, 1):
+                for side in (-1, 1):
+                    q = r.uniform(-1, 1, (int(60 * h), 3))
+                    q[:, a], q[:, 2] = side, (q[:, 2] + 1) / 2 * h - 1.7
+                    P.append(q * [*s, 1] + [*c, 0])
+    P = np.concatenate([*P, np.c_[r.uniform(-60, 60, (30000, 2)), np.full(30000, -1.7)]])
+    yaw = np.r_[np.zeros(12), np.arange(1, 12) / 8, np.full(6, 11 / 8)]
+    T = [np.eye(4)]
+    for a, b in zip(yaw, yaw[1:]):                       # along the chord of the arc
+        T.append(pose.make_T(pose.rotvec_to_R([0, 0, b]), T[-1][:3, 3] + [np.cos((a + b) / 2), np.sin((a + b) / 2), 0]))
+
+    def scan(i):
+        near = P[(np.linalg.norm(P[:, :2] - T[i][:2, 3], axis=1) < 45) & (np.random.default_rng(i).random(len(P)) < 0.5)]
+        return pose.transform(pose.inv_T(T[i]), near) + np.random.default_rng(100 + i).normal(0, 0.02, near.shape)
+    return scan, T
+
+
+def test_odometry_follows_a_turn_that_begins_from_one_scan_to_the_next():
+    """At the onset the prediction is 7.2 degrees off, 5 m at 40 m of range, and the registration looks 1 m far. Known answer: the poses."""
+    scan, T = _street_corner()
+    od = lio.Odometry()
+    for i in range(len(T)):
+        E = pose.inv_T(T[i]) @ od.step(scan(i))
+        assert np.linalg.norm(E[:3, 3]) < 0.1 and np.degrees(np.linalg.norm(lie.log_so3(E[:3, :3]))) < 0.3, (i, od.share[-2:])
+    assert not any(od.lost)
+
+
+def test_lio_takes_a_time_for_every_sample():
+    """No scan matches, so the IMU decides. By hand: accelerations of 1, 2 and -1 m/s^2 along x held for 0.1, 0.3 and 0.05 s give v = 0.1, 0.7, 0.65 and
+    x = 0.005, 0.125, 0.15875. White noise of density s gives the velocity a variance of s^2 times the 0.45 s, however they are cut up."""
+    s, dt, a = 0.02, np.array([0.1, 0.3, 0.05]), np.array([[1, 0, 9.81], [2, 0, 9.81], [-1, 0, 9.81]])
+    Q = np.zeros((12, 12))
+    Q[3:6, 3:6] = np.eye(3) * s**2 / np.median(dt)
+    f = lio.LIO([0, 0, -9.81], Q, np.zeros((15, 15)) + 1e-12 * np.eye(15))
+    f.step(room(20000, 0))
+    f.step(_shell(0), np.zeros((3, 3)), a, dt)
+    assert np.allclose(f.x[2], [0.65, 0, 0], atol=1e-12) and np.allclose(f.x[1], [0.15875, 0, 0], atol=1e-12)
+    assert np.allclose(np.diag(f.P)[6:9], s**2 * 0.45, rtol=1e-6)
+    for bad in (dt[:2], [0.1, 0, 0.1], [0.1, np.nan, 0.1]):
+        with pytest.raises(ValueError, match="dt"):
+            f.step(_shell(0), np.zeros((3, 3)), a, bad)
+
+
+def test_lio_with_the_lidar_somewhere_else_on_the_imu():
+    """The IMU turns by 0.5 rad/s about z on the spot, and the LiDAR sits 0.8 m in front of it, turned by a quarter and tilted. By hand: after 1 s the IMU is at the
+    origin, turned by 0.5 rad, and the LiDAR has gone from (0.8, 0) to 0.8 (cos 0.5, sin 0.5). The same filter with the points given in the IMU's frame is the
+    case of one frame, and equals it. With the mount left out the pose is wrong by far more."""
+    M = pose.make_T(pose.rotvec_to_R([0, 0, np.pi / 2]) @ pose.rotvec_to_R([0.3, 0, 0]), [0.8, 0.0, 0.2])
+    w, a, err = np.tile([0, 0, 0.5], (10, 1)), np.tile([0, 0, 9.81], (10, 1)), {}
+    for name, T_IL in (("right", M), ("one frame", None), ("left out", None)):
+        f = _filter([0, 0, 0])
+        f = lio.LIO(f.g, f.Q, f.P, T_IMU_LIDAR=T_IL)
+        for i in range(11):
+            P = pose.transform(pose.inv_T(pose.make_T(pose.rotvec_to_R([0, 0, 0.05 * i]), np.zeros(3))), room(20000, i))
+            T = f.step(P if name == "one frame" else pose.transform(pose.inv_T(M), P), w, a, 0.01)
+        want = pose.make_T(pose.rotvec_to_R([0, 0, 0.5]), np.zeros(3))
+        err[name] = np.linalg.norm(T[:3, 3]), np.linalg.norm(lie.log_so3(want[:3, :3].T @ T[:3, :3]))
+        if name == "right":
+            assert np.abs((T @ M)[:3, 3] - [0.8 * np.cos(0.5), 0.8 * np.sin(0.5), 0.2]).max() < 0.02 and not any(f.lost)
+    assert max(err["right"]) < 0.02 and np.allclose(err["right"], err["one frame"], atol=1e-6)
+    assert max(err["left out"]) > 10 * max(err["right"])
+    with pytest.raises(ValueError, match="T_IMU_LIDAR"):
+        lio.LIO(f.g, f.Q, f.P, T_IMU_LIDAR=2 * np.eye(4))
+
+
+def test_lio_finds_the_speed_it_was_not_told():
+    """The car drives at 10 m/s when the filter starts, which takes it for standing, known to 10 m/s. Known answer: the poses, 1 m apart. The planes ahead are 1 m off at first
+    and have hardly any weight, so what the scan holds must not be judged before the pose has settled."""
+    scan, T = _street_corner()
+    q = np.diag([1e-6] * 3 + [1e-4] * 3 + [1e-12] * 6)
+    f = lio.LIO([0, 0, -9.81], q, np.diag([1e-8] * 6 + [100.0] * 3 + [1e-4] * 3 + [1e-2] * 3))
+    for i in range(6):
+        E = pose.inv_T(T[i]) @ f.step(scan(i), np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1)), 0.01)
+        assert np.linalg.norm(E[:3, 3]) < 0.03, i
+    assert not any(f.lost) and np.linalg.norm(f.x[2] - [10, 0, 0]) < 0.3
+
+
+def test_a_scan_from_elsewhere_stays_out_of_the_map_until_the_map_is_the_wrong_one():
+    """Another room with the same floor: longer and wider by 1.6, seen from off its middle. Some of its floor matches, its walls do not. Known answer: the map stays to the last bit
+    and the next scan of the first room is at the origin. After three such scans in a row the robot must be in the other room, and the fourth goes into the map."""
+    od = lio.Odometry()
+    for i in range(3):
+        od.step(room(20000, i))
+    before = od.lmap.P.copy()
+
+    def other(seed):
+        return room(20000, seed) * [1.6, 1.6, 1] + [1.5, 0.7, 0]
+    od.step(other(5))
+    assert 0.1 < od.share[-1] < 0.49 and od.lost[-1] and np.array_equal(od.lmap.P, before)
+    T = od.step(room(20000, 6))
+    assert np.abs(T[:3, 3]).max() < 0.02 and not od.lost[-1]
+    before = od.lmap.P.copy()
+    for i in range(3):
+        od.step(other(10 + i))
+        assert np.array_equal(od.lmap.P, before), i
+    for i in range(3):
+        od.step(other(20 + i))
+    assert all(od.lost[5:9]) and not od.lost[-1] and len(od.lmap.P) > len(before)

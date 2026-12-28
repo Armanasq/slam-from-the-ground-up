@@ -7,9 +7,10 @@ frame of scan k-1.
 """
 import numpy as np
 from ..core._lazy import njit, numba         # numba.njit(cache=True), applied at first call: numba is optional
+from scipy.linalg import eigh
 from scipy.spatial import cKDTree
 from ..core.lie_single import exp_so3, jr_so3, log_so3
-from ..core.pose import hat, transform
+from ..core.pose import hat, rigid_fault, transform
 from .. import _native
 from ..frontend import registration as rg
 
@@ -275,25 +276,90 @@ def scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=1e-4, kernel=
     return T, {"iterations": it, "inliers": n, "H": H, "share": n / max(len(src), 1), "stopped": stopped}
 
 
-class Odometry:
+def weak_directions(H, P, o, lmap, max_dist, least=10.0, part=0.04):
+    """What a registration does not hold. H: its Hessian for (rho, phi) as in scan_to_map; P: the scan's points in the world, o the sensor's position.
+    Moving the pose along a direction moves every point that has neighbours in the map; H counts how much of this the planes see, in points.
+    A direction is weak if they see less than `least` points' worth, or less than `part` of the matched points: noise tilts the normals, so that a corridor
+    without an end seems to hold the way along it, with up to 2 % of its points at 2 cm of noise. At 5 cm it can be 7 %, and the corridor is taken for held. On
+    KITTI 00 every direction has 10 % and 63 points or more. An end wall with less than `part` of the points is not used.
+    Returns the weak directions (k, 6), scaled to move the points by 1 m (rms), and the projection (6, 6) of (rho, phi) onto the others."""
+    q = P[np.isfinite((lmap._grid() or lmap.tree).query(P, 5, distance_upper_bound=max_dist)[0][:, -1])] - o
+    A, C = np.eye(6), q.T @ q / len(q)                               # (rho, phi) A (rho, phi)^T: the mean square motion of the points
+    A[3:, :3] = hat(q.mean(0))
+    A[:3, 3:], A[3:, 3:] = A[3:, :3].T, np.trace(C) * np.eye(3) - C
+    A[np.diag_indices(6)] *= 1 + 1e-9                                # points on one line: a turn about it moves none of them
+    seen, V = eigh(H, A)
+    V = V[:, seen < max(least, part * np.trace(H[:3, :3]))]
+    return V.T, np.eye(6) - V @ V.T @ A
+
+
+class _ScanToMap:
+    """What Odometry and LIO have in common: the map, and the judgement of every scan."""
+    window, patience = None, 0                                       # patience: scans in a row that _belongs may refuse
+
+    def _begin(self, lmap, min_share):
+        self.lmap = lmap if lmap is not None else LocalMap()
+        self.min_share, self.poses, self.share, self.weak, self.lost = min_share, [], [], [], []
+        self.start = 0                                               # the scan the map begins with
+        self.fresh = not len(self.lmap.P)                            # nothing but that scan is in the map, and nothing has matched it yet
+        self.good, self.refused = 0.0, 0                             # share of the last scan that went into the map; matching scans refused since
+
+    def _belongs(self, share):
+        """Whether a scan with this share may change the map: not if it is too low and has fallen by a fifth since the last scan that did. A scan from elsewhere
+        does this, and so does one that found the wrong place. After `patience` of them in a row the scan is let in: a fast robot sees new ground, and a
+        map that does not follow is soon lost."""
+        return share > 0 and (share >= self.min_share or share >= 0.8 * self.good or self.refused >= self.patience)
+
+    def _finish(self, T, merge, share, weak):
+        """Judge a scan with pose T and put its points `merge` into the map if they belong there. share is 0 if it could not be registered. It is let in all the
+        same if the map has never matched anything and holds less than this scan: the map then began with a blocked scan, and begins again."""
+        let_in = self._belongs(share) or not self.poses
+        if let_in:
+            self.fresh = self.fresh and not self.poses
+        elif self.fresh and len(merge) > len(self.lmap.P):
+            self.lost[self.start] = True                             # nothing ever matched the scan that the map began with
+            self.lmap.P, self.start = np.zeros((0, 3)), len(self.poses)
+            let_in = True
+        if let_in:
+            self.good, self.refused = share if self.poses else 0.0, 0
+            if self.window == 1:
+                self.lmap.P = np.zeros((0, 3))
+            self.lmap.add(transform(T, merge), T[:3, 3])
+        elif share:
+            self.refused += 1
+        self.share.append(share)
+        self.weak.append(weak if share else np.eye(6))
+        self.lost.append(share < self.min_share or len(self.weak[-1]) > 0)
+        self.poses.append(T)
+        return T
+
+
+class Odometry(_ScanToMap):
     """Scan-to-map LiDAR odometry: constant-velocity prediction, optional de-skew, registration, map update.
     window=1 turns it into scan-to-scan (the map holds only the previous scan).
     The voxel sizes, m, are those of a street. In rooms take 0.25 for both, or too few points are left and the poses jitter.
-    share holds the matched fraction of every scan and lost whether it fell below min_share. A lost scan's pose is not
-    to be trusted. When nothing could be registered at all, the pose is the prediction and the scan stays out of the
-    map. The next scan is then matched coarse to fine, and the step to it is not taken for the speed. If its share is low too, all poses
-    from there on may sit in the wrong place, however well they match each other. A map that holds less than such a scan is thrown away and begins again with it: the first scan was blocked. The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and
-    less) with the settings below; other sensors and settings need their own."""
+    Three lists judge every scan. share: the matched fraction. weak: the directions of the pose that the scan does not hold (weak_directions), all six if
+    it could not be registered; in a corridor the way along it. lost: whether share fell below min_share or anything is weak. A lost scan's pose is not
+    to be trusted, or not along what is weak.
+    When nothing could be registered, the pose is the prediction and the scan stays out of the map. A scan whose share is below min_share and has fallen by a
+    fifth stays out too, for up to `patience` (3) scans in a row. The scan after one that stayed out is matched coarse to fine, and the step to it is not taken for the speed.
+    When these are over the map takes the next one, and all poses from there on may sit in the wrong place, however well they match each other.
+    A map that nothing ever matched and that holds less than such a scan is thrown away and begins again with it: the first scan was blocked.
+    The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and less) with the settings below; other
+    sensors and settings need their own."""
 
     def __init__(self, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0,
                  lmap=None, window=None, min_share=0.49):
         self.voxel_src, self.voxel_merge = voxel_src, voxel_merge
         self.max_dist, self.first_max_dist, self.deskew = max_dist, first_max_dist, deskew
-        self.lmap = lmap if lmap is not None else LocalMap()
-        self.window, self.min_share = window, min_share
-        self.poses, self.delta, self.iters, self.share, self.lost = [], np.eye(4), [], [], []
-        self.start = 0                                               # the scan the map begins with
-        self.blind = False                                           # whether the last scan could not be registered
+        self.window, self.patience, self.delta, self.iters = window, 3, np.eye(4), []
+        self._begin(lmap, min_share)
+        self.blind = False                                           # whether the last scan stayed out of the map
+
+    def _register(self, src, T, dists):
+        for d in dists:
+            T, info = scan_to_map(src, self.lmap, T, d)
+        return T, info
 
     def step(self, P, s=None, src=None):
         """P: one scan (N, 3) in the sensor frame; s: sweep fraction of each point (needed only to de-skew); src:
@@ -303,34 +369,30 @@ class Odometry:
         merge = P[keep_first_per_voxel(P, self.voxel_merge)]
         if src is None:
             src = merge[keep_first_per_voxel(merge, self.voxel_src)]
-        share, registered = 1.0, True                                # the first scan is the map
+        share, weak = 1.0, np.zeros((0, 6))                          # the first scan is the map
         if not self.poses:
             T = np.eye(4)
         else:
             T0 = self.poses[-1] @ self.delta                         # eq-cv-predict
             md = self.first_max_dist if len(self.poses) == self.start + 1 else self.max_dist
-            T = T0
-            for d in ((5 * md, 2 * md, md) if self.blind else (md,)):  # a prediction made blind may be metres off
-                T, info = scan_to_map(src, self.lmap, T, d)
+            wide = 5 * md, 2 * md, md                                # coarse to fine
+            T, info = self._register(src, T0, wide if self.blind else (md,))     # a prediction made blind may be metres off
+            if not self.blind and info["share"] < 0.9 * self.share[-1]:
+                again = self._register(src, T0, wide)                # a first motion or the start of a turn, which the prediction did not know of
+                if again[1]["share"] > info["share"] + 0.02:
+                    T, info = again
             self.iters.append(info["iterations"])
             share, registered = info["share"], info["stopped"] != "too_few_pairs"
+            belongs = self._belongs(share)
             if not registered:
                 T = T0
-            elif not self.blind:                                     # from a blind pose to T is a correction, not a motion
+            elif belongs and not self.blind:                         # from a blind pose to T is a correction, not a motion
                 self.delta = np.linalg.inv(self.poses[-1]) @ T
-            self.blind = not registered
-        if not registered and len(merge) > len(self.lmap.P):
-            if all(self.lost[self.start + 1:]):                      # nothing ever matched the scan that the map began with
-                self.lost[self.start] = True
-            self.lmap.P, self.start = np.zeros((0, 3)), len(self.poses)
-            registered, self.blind = True, False
-        if registered:
-            if self.window == 1:
-                self.lmap.P = np.zeros((0, 3))
-            self.lmap.add(transform(T, merge), T[:3, 3])
-        self.share.append(share)
-        self.lost.append(share < self.min_share)
-        self.poses.append(T)
+            self.blind = not belongs
+            if registered:
+                weak, _ = weak_directions(info["H"], transform(T, src), T[:3, 3], self.lmap, md)
+        self._finish(T, merge, share, weak)
+        self.blind = self.blind and self.start < len(self.poses) - 1  # a map that begins with this scan has it in its place
         return T
 
 
@@ -375,7 +437,7 @@ def loam_planar(P, n, sectors=4, half=5):
 
 # ---------- LiDAR-inertial: an error-state iterated Kalman filter after FAST-LIO2 ----------
 # State x = (R, p, v, bg, ba) with R = R_WI, p, v in the world frame; error state dx (15) with the rotation error on
-# the right, R = R_hat Exp(dtheta). Gravity and the LiDAR-IMU extrinsic are known here (FAST-LIO2 estimates both).
+# the right, R = R_hat Exp(dtheta). Gravity and the LiDAR's place on the IMU are known here (FAST-LIO2 estimates both).
 
 def imu_propagate(x, P, w_m, a_m, dt, Q, g):
     """One IMU step of eq-lio-prop: the mean by eq-lio-kin (FAST-LIO2 eq. 2 without the extrinsic), the error-state
@@ -447,57 +509,73 @@ def p2pl_rows(Pw, Ps, R, lmap, max_dist, k=5):
     return z, H, gm_weight(z, max_dist / 3)
 
 
-class LIO:
+class LIO(_ScanToMap):
     """LiDAR-inertial odometry after FAST-LIO2: IMU propagation between scans (eq-lio-prop) and the iterated update
-    eq-iekf against the same local map as Odometry. The LiDAR frame is the IMU frame (extrinsic identity) and gravity
-    g (world frame) is given. sigma: standard deviation of one point-to-plane residual (m).
-    share and lost are Odometry's: the matched fraction of every scan, and whether it fell below min_share. With fewer than
-    six matched points the scan stays out of the map (chapter 26, sec-lidar-lost). The pose then rests on the IMU, and P grows as it should; the state is
-    good for as long as the IMU is."""
+    eq-iekf against the same local map as Odometry. T_IMU_LIDAR maps the LiDAR's points into the IMU's frame; none means that the two are one.
+    State, poses and map are the IMU's: the world is its frame at the first scan, gravity g is given there, and the LiDAR's pose is poses[k] @ T_IMU_LIDAR.
+    A wrong one is not noticed. sigma: standard deviation of one point-to-plane residual (m).
+    share, weak and lost are Odometry's. A low share keeps no scan out of the map here: the IMU puts it in its place, and after a gap it shows new ground.
+    A scan changes the state only along what it holds. Along what is weak, and in everything if fewer than six points match, the pose rests on the IMU and P
+    grows as it should; there the state is good for as long as the IMU is (chapter 26, sec-lidar-lost)."""
 
     def __init__(self, g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0,
-                 first_max_dist=2.0, lmap=None, min_share=0.49):
+                 first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None):
+        fault = T_IMU_LIDAR is not None and (rigid_fault(T_IMU_LIDAR) if np.isfinite(T_IMU_LIDAR).all() else "not finite")
+        if fault:
+            raise ValueError(f"T_IMU_LIDAR is not a rigid transform: {fault}")
+        self.T_IMU_LIDAR = T_IMU_LIDAR
         self.g, self.Q, self.sigma = np.asarray(g, float), Q, sigma
         self.x = (np.eye(3), np.zeros(3), np.asarray(v0, float), np.zeros(3), np.zeros(3))
         self.P = P0.copy()
         self.voxel_src, self.voxel_merge, self.max_dist, self.first_max_dist = voxel_src, voxel_merge, max_dist, first_max_dist
-        self.lmap = lmap if lmap is not None else LocalMap()
-        self.poses, self.iters, self.states = [], [], []
-        self.min_share, self.share, self.lost = min_share, [], []
-        self.start = 0                                               # the scan the map begins with
+        self.iters, self.states = [], []
+        self._begin(lmap, min_share)
 
     def step(self, P, gyro=None, acc=None, dt=None):
-        """P: scan (N, 3); gyro, acc (n, 3): IMU samples since the previous scan, each held for dt seconds."""
+        """P: scan (N, 3) in the LiDAR's frame; gyro, acc (n, 3): IMU samples since the previous scan; dt: how long each is held, s, one number or
+        n of them. They have to add up to the time between the scans. Q holds for the median dt; for a longer sample the white noise falls and the walk grows."""
+        if self.T_IMU_LIDAR is not None:
+            P = transform(self.T_IMU_LIDAR, P)
         merge = P[keep_first_per_voxel(P, self.voxel_merge)]
         src = merge[keep_first_per_voxel(merge, self.voxel_src)]
-        n = len(src)                                                 # the first scan is the map
+        n, weak, last = len(src), np.zeros((0, 6)), None                         # the first scan is the map
         if self.poses:
-            for w, a in zip(gyro, acc):
-                self.x, self.P = imu_propagate(self.x, self.P, w, a, dt, self.Q, self.g)
+            n = len(gyro)
+            if len(acc) != n or np.shape(dt) not in ((), (n,)):
+                raise ValueError(f"{n} samples of the gyro, {len(acc)} of the accelerometer and dt of shape {np.shape(dt)}")
+            held = np.broadcast_to(dt, n).astype(float)
+            if not (held > 0).all():
+                raise ValueError("every dt has to be above 0")
+            for w, a, d in zip(gyro, acc, held):
+                k = np.repeat([1, d / np.median(held)], 6) / np.sqrt(d / np.median(held))
+                self.x, self.P = imu_propagate(self.x, self.P, w, a, d, self.Q * np.outer(k, k), self.g)
             md = self.first_max_dist if len(self.poses) == self.start + 1 else self.max_dist
 
+            keep = None
+
             def residuals(x):
-                nonlocal n
-                z, H, wgt = p2pl_rows(src @ x[0].T + x[1], src, x[0], self.lmap, md)
-                n = len(z)
+                nonlocal n, last
+                Pw = src @ x[0].T + x[1]
+                z, H, wgt = p2pl_rows(Pw, src, x[0], self.lmap, md)
+                J = np.hstack([H[:, 3:6], H[:, :3] @ x[0].T])         # H for (rho, phi) as in scan_to_map: phi = R dtheta
+                n, last = len(z), (J, wgt, Pw, x[1])
+                if keep is not None:
+                    J = J @ keep
+                    H[:, 3:6], H[:, :3] = J[:, :3], J[:, 3:] @ x[0]
                 return z, H, self.sigma ** 2 / wgt
-            self.x, self.P, it = iekf_update(self.x, self.P, residuals)
+            x, cov, it = iekf_update(self.x, self.P, residuals)
+            if n >= 6:                                               # judged at the end: from afar the planes ahead have large residuals and hardly any weight
+                J, wgt, Pw, o = last
+                weak, keep = weak_directions(J.T @ (wgt[:, None] * J), Pw, o, self.lmap, md)
+                if len(weak):                                        # once more, and the scan has no say there
+                    x, cov, it = iekf_update(self.x, self.P, residuals)
+            if n >= 6:                                               # fewer match by chance
+                self.x, self.P = x, cov
             self.iters.append(it)
         T = np.eye(4)
         T[:3, :3], T[:3, 3] = self.x[0], self.x[1]
-        share, registered = n / max(len(src), 1), n >= 6
-        if not registered and len(merge) > len(self.lmap.P):         # as in Odometry: the scan that the map began with was blocked
-            if all(self.lost[self.start + 1:]):
-                self.lost[self.start] = True
-            self.lmap.P, self.start = np.zeros((0, 3)), len(self.poses)
-            registered = True
-        if registered:
-            self.lmap.add(transform(T, merge), T[:3, 3])
-        self.share.append(share)
-        self.lost.append(share < self.min_share)
-        self.poses.append(T)
         self.states.append(self.x)
-        return T
+        return self._finish(T, merge, n / max(len(src), 1) if n >= 6 or not self.poses else 0.0, weak)
 
 
 def synthetic_imu(t, T_WB, n_sub, g, dens, rng):
