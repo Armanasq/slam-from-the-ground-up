@@ -7336,7 +7336,7 @@ TwoThreadModel(*a, period=0.1, max_queue=3, slow=1.0, clock=time.perf_counter, *
     refused keyframe is not made, as in ORB-SLAM3. Differences from real threads: tracking always sees the map with
     every accepted keyframe in it (no staleness), and loop closing counts as mapping time.
 
-  .step(imL, imR, k=None)
+  .step(imL, imR=None, k=None, depth=None)
 
   .frame_times()
       (arrive, start, done) per frame in virtual seconds.

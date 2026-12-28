@@ -237,7 +237,7 @@ Rules, on top of the ones for every kernel:
 1. Compared with the fastest CPU code there is, transfer included, after one call to warm up. The whole job is at least 1.5 times faster, or the kernel is deleted
 2. The same results: integers and indices exact, sums of floats to 1e-12, pipelines on their known answers
 3. Real CUDA C++ in `slamfoundry/_native/<name>_cuda.cu`, built only where nvcc is found. No torch, no other new dependency
-4. Off unless `SLAMFOUNDRY_CUDA=1`: a process pays for a CUDA context in time and memory, and the chapters run up to 24 at once
+4. Off unless asked for: a process pays for a CUDA context in time and memory, and the chapters run up to 24 at once. `SLAMFOUNDRY_CUDA=1` asks for the card, and a kernel that is not there is an error. `SLAMFOUNDRY_CUDA=auto` takes the card where the kernel is built and a card answers, and the processor elsewhere, without an error; `python -m slamfoundry` says which
 5. An error on the GPU raises, with CUDA's own message. It never returns a wrong or a partial result
 6. The size from which the GPU wins is measured and written down; below it the C++ kernel runs
 
@@ -296,6 +296,13 @@ of both cameras and 300 images of EuRoC MH_01, and held out on KITTI 00 frames 3
 - This is OpenCV 4.10 on a processor with AVX2 and FMA. Another version, or a processor without FMA, may round differently; `tests/test_cuda_orb.py` compares with the OpenCV that is installed
 - An image with colour, with a side of 62 pixels or less, with more than 32 767 rows or columns or with more than 2^26 pixels runs in OpenCV as before
 - Both images of a keyframe in one call was not tried: the card and the copies are 2.6 of the 7.8 ms, and the right image is needed at one frame in three
+
+### Another OpenCV
+
+The ORB and tracker kernels promise OpenCV's bytes, and another version of OpenCV may round differently. The first time a process takes one of the two, `_native.cuda` runs a fixed image of 240 x 200 pixels through OpenCV and through the kernel (ORB: points, levels, responses and descriptors; tracker: rectification, corners, optical flow both ways) and raises a `RuntimeWarning` with the kernel's name and OpenCV's version if a byte differs. The kernel is used all the same, under `auto` too.
+
+- It takes 30 to 40 ms for ORB and 16 to 36 ms for the tracker the first time, at a load of 40, and now and then more: 1 of 100 runs of the ORB check took 113 ms. OpenCV runs in a thread of its own with OpenCL off there: its first ORB call otherwise looks for OpenCL devices and takes 0.25 s or more
+- The image was chosen so that OpenCV without its AVX2 and FMA code (`OPENCV_CPU_DISABLE=AVX2,FMA3`) differs in ORB and in the corners; `tests/test_cuda_choice.py` runs that. It is one image, so a version that rounds differently only elsewhere passes. No difference of this kind could be made for the optical flow and the rectification; their part is shown only to report a changed bit
 
 ### The tracker on the GPU
 

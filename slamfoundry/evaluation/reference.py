@@ -151,7 +151,9 @@ def _start(t_ref, S, t, rate, W, span):
     compared as vectors, under the best rotation for each offset. Their lengths alone match at a wrong swing when the motion repeats."""
     lo, hi, step, h = max(t_ref[0], t[0]) - span, min(t_ref[-1], t[-1]) + span, 0.01, W / 4       # what only one of them saw would dilute the match
     if min(t_ref[-1], t[-1]) - max(t_ref[0], t[0]) < 20 * W:
-        return 0, None, Report(unknown=[f"the stamps have too little in common: the reference runs from {t_ref[0]:.3f} to {t_ref[-1]:.3f} s, the sensor from {t[0]:.3f} to {t[-1]:.3f} s"])
+        short = min(t_ref[-1] - t_ref[0], t[-1] - t[0]) < 20 * W
+        why = f"a recording is too short, {20 * W:g} s of both are needed" if short else "the stamps have too little in common"
+        return 0, None, Report(unknown=[f"{why}: the reference runs from {t_ref[0]:.3f} to {t_ref[-1]:.3f} s, the sensor from {t[0]:.3f} to {t[-1]:.3f} s"])
     g = np.arange(lo, hi, step)
     q = np.clip(g, t_ref[0] + h, t_ref[-1] - h)
     a, b = (S(np.maximum(q - h, t_ref[0])).inv() * S(np.minimum(q + h, t_ref[-1]))).as_rotvec() / (2 * h) * (q == g)[:, None], rate(g)

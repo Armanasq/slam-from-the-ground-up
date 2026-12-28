@@ -93,8 +93,15 @@ def align(T_ref, T_est, mode="se3"):
 
 # ---------- errors ----------
 
+def _paired(what, T_ref, T_est):
+    """One pose of either would be broadcast against all of the other."""
+    if len(T_ref) != len(T_est):
+        raise ValueError(f"{what}: the poses are paired one to one, got {len(T_ref)} of the reference and {len(T_est)} of the estimate")
+
+
 def ate(T_ref, T_est):
     """Absolute trajectory error: per-pose position error (m) after alignment, and its RMSE."""
+    _paired("ate", T_ref, T_est)
     e = np.linalg.norm(T_ref[:, :3, 3] - T_est[:, :3, 3], axis=1)
     return e, float(np.sqrt((e ** 2).mean()))
 
@@ -104,6 +111,7 @@ def rpe(T_ref, T_est, delta=1):
     Returns translation errors (m) and rotation errors (rad). Independent of any global alignment."""
     if not delta >= 1:
         raise ValueError(f"rpe: delta is a gap of at least one frame, got {delta}")
+    _paired("rpe", T_ref, T_est)
     dQ = inv_T(T_ref[:-delta]) @ T_ref[delta:]
     dP = inv_T(T_est[:-delta]) @ T_est[delta:]
     E = inv_T(dQ) @ dP

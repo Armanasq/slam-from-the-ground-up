@@ -1,10 +1,14 @@
 """Chapter 02 checks. Known answers: the worked example in Umeyama (1991, section III), brute-force search,
 and evo, a scorer written independently of slamfoundry."""
 import copy
+import os
+import shutil
+import subprocess
+from pathlib import Path
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from slamfoundry import eval as ev, pose
+from slamfoundry import eval as ev, pose, score
 from slamfoundry.types import Trajectory
 
 rng = np.random.default_rng(4)
@@ -101,3 +105,30 @@ def test_associate_says_when_the_clocks_or_the_units_differ():
             assert not len(ev.associate(ref, est, dt)[0])
     assert not len(ev.associate(t, t + 0.05, 0.02)[0]) and not len(ev.associate(ns, ns + 1000, 0)[0])
     assert len(ev.associate(np.arange(5), np.arange(5), 0.01)[0]) == 5
+
+
+@pytest.mark.parametrize("n, m", [(5, 1), (1, 5), (5, 4)])
+def test_poses_are_paired_one_to_one(n, m):
+    """One pose against five was broadcast against all of them: five estimates that stand still would score the same."""
+    T = np.tile(np.eye(4), (5, 1, 1))
+    T[:, 0, 3] = np.arange(5.0)
+    with pytest.raises(ValueError, match="paired one to one"):
+        ev.ate(T[:n], T[:m])
+    with pytest.raises(ValueError, match="paired one to one"):
+        ev.rpe(T[:n], T[:m])
+
+
+def test_kitti_score_equals_the_devkit_on_orb_slam3(tmp_path):
+    """The devkit's own C++, built here, on ORB-SLAM3's stereo trajectory of KITTI 00: the means to the six decimals of its stats.txt."""
+    dk, kitti, extra = (os.environ.get(k) for k in ("KITTI_DEVKIT", "SLAM_KITTI", "SLAM_EXTRA"))
+    ref = Path(kitti or "") / "00/poses.txt"
+    est = Path(extra or "") / "orbslam3_runs/ch16/kitti_stereo_lc/run_01/CameraTrajectory.txt"
+    if not (dk and kitti and extra and ref.exists() and est.exists() and shutil.which("g++")):
+        pytest.skip("needs KITTI_DEVKIT, SLAM_KITTI, SLAM_EXTRA and g++")
+    driver = Path(__file__).parents[1] / "tools/kitti_devkit/driver.cpp"
+    subprocess.run(["g++", "-O2", "-w", f"-I{dk}", "-o", str(tmp_path / "eval"), str(driver), f"{dk}/matrix.cpp"], check=True)
+    out = subprocess.run([str(tmp_path / "eval"), str(ref), str(est), str(tmp_path / "err.txt")], check=True, capture_output=True, text=True).stdout
+    r = score.score(score.kitti_file(ref), score.kitti_file(est))
+    assert r.segments == int(out.split()[0])
+    assert f"{r.kitti[0] / 100:f}" == f"{float(out.split('mean t_err')[1].split(',')[0]):f}"
+    assert f"{np.radians(r.kitti[1]) / 100:f}" == f"{float(out.split('mean r_err')[1]):f}"

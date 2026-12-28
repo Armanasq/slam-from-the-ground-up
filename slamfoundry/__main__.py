@@ -5,7 +5,8 @@ python -m slamfoundry stress module:function: what does a system make of black i
 python -m slamfoundry odometry BAG -o out.txt: from a ROS bag to a trajectory, with a LiDAR or with two cameras and an IMU (slamfoundry.odometry)
 
 The first ends with exit code 1 if something that was asked for does not work: a compiled kernel that is there and does not load, or
-SLAMFOUNDRY_CUDA=1 without the CUDA kernels. What is only missing is listed and is no error."""
+SLAMFOUNDRY_CUDA=1 without the CUDA kernels. What is only missing is listed and is no error. With SLAMFOUNDRY_CUDA=auto it says
+whether the card or the processor is used."""
 import argparse
 import importlib.metadata as meta
 import importlib.util
@@ -65,9 +66,12 @@ def kernels():
                 built.append(name)
             except ImportError as e:
                 bad.append(f"kernel {name} is built and does not load: {e}")
-        on = _native._on and (kind == "C++" or _native._cuda)
-        lines.append(f"{kind:5s} {'on ' if on else 'off'} built: {' '.join(built) or 'none'}" + (f"; not built: {' '.join(missing)}" if missing else ""))
-        if kind == "CUDA" and _native._cuda and missing:
+        on, auto = _native._on and (kind == "C++" or bool(_native._cuda)), ""
+        if kind == "CUDA" and on and _native._cuda == "auto":
+            on = _native.card()
+            auto = "; SLAMFOUNDRY_CUDA=auto: " + ("the card" if on else "the processor (no card answers, or no CUDA kernel is built)")
+        lines.append(f"{kind:5s} {'on ' if on else 'off'} built: {' '.join(built) or 'none'}" + (f"; not built: {' '.join(missing)}" if missing else "") + auto)
+        if kind == "CUDA" and _native._cuda is True and missing:
             bad.append("SLAMFOUNDRY_CUDA=1, but these kernels are not built: " + " ".join(missing) + ". " + _native.HOW)
     return lines, bad
 
