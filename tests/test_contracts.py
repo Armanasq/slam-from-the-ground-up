@@ -8,6 +8,7 @@ from slamfoundry.core import time as tm
 from slamfoundry.core.frames import StaleDataError, TransformBuffer, interpolate_poses
 from slamfoundry.core.types import Measurement, Trajectory
 from slamfoundry.evaluation import eval as ev
+from slamfoundry.sensors import camera
 
 TOP = 2**63 - 1
 
@@ -191,6 +192,36 @@ def test_unknown_options_are_refused():
     tf.set_static("body", "cam", np.eye(4))
     with pytest.raises(ValueError, match="hold"):
         tf.lookup("body", "cam", extrapolate="clamp")
+
+
+X = np.array([[0.3, -0.2, 2.0], [-0.5, 0.4, 1.5]])
+K = np.array([[400.0, 0, 320], [0, 400, 240], [0, 0, 1]])
+D = [-0.28, 0.07, 2e-4, 2e-5]
+
+
+def test_the_names_of_the_lens_model_that_datasets_use():
+    """EuRoC's sensor.yaml says radial-tangential and ROS plumb_bob for the model that is radtan here."""
+    xn = X[:, :2] / X[:, 2:]
+    for name in ("radial-tangential", "plumb_bob"):
+        assert np.array_equal(camera.distort(xn, D, name), camera.distort(xn, D))
+        assert np.array_equal(camera.project(X, K, D, name), camera.project(X, K, D))
+        assert np.array_equal(camera.project_jacobian(X, K, D, name), camera.project_jacobian(X, K, D))
+
+
+@pytest.mark.parametrize("name", ["pinhole", "rational_polynomial", "Equidistant", "fov"])
+def test_an_unknown_lens_model_is_refused(name):
+    uv = camera.project(X, K, D)
+    for call in (lambda: camera.distort(X[:, :2], D, name), lambda: camera.project(X, K, D, name), lambda: camera.project_jacobian(X, K, D, name),
+                 lambda: camera.undistort(X[:, :2], D, name), lambda: camera.unproject(uv, K, D, name)):
+        with pytest.raises(ValueError, match="radtan"):
+            call()
+
+
+def test_coefficients_that_radtan_has_no_place_for_are_refused():
+    xn = X[:, :2] / X[:, 2:]
+    assert np.array_equal(camera.distort(xn, D + [0, 0, 0, 0]), camera.distort(xn, D))
+    with pytest.raises(ValueError, match="5"):
+        camera.distort(xn, D + [0, 0.1, 0, 0])
 
 
 def test_times_of_points_need_an_integer_stamp():
