@@ -81,7 +81,9 @@ were skipped, that motion is scaled on SE(3) to the number of frames elapsed; ch
 chapter gives no index, so each call counts as one frame, which is also what the dropped frames of
 @sec-sys-loss do. When it has fewer than 30 inliers, the frame is lost, and relocalisation (chapter 15) looks for the three
 keyframes with the most similar bag of words and accepts the first that gives 50 PnP inliers; ORB-SLAM3 uses the same
-count (`Tracking.cc` line 3757). The keyframe rule is chapter 10's: a new keyframe when the inliers fall below 0.7 of
+count (`Tracking.cc` line 3757). A frame that relocalisation cannot place either adds nothing to the map. After five of them, the
+next that has at least 100 stereo points starts a new piece of map, which lies in no known place relative to the old one until a loop
+joins the two. The keyframe rule is chapter 10's: a new keyframe when the inliers fall below 0.7 of
 those of the frame after the last keyframe. Local mapping (chapter 12) triangulates the new keyframe's stereo points,
 updates the covisibility graph, culls points and keyframes, and runs five Levenberg-Marquardt iterations of local bundle
 adjustment over the last ten keyframes. Loop closing looks for an earlier keyframe that sees the same place and, when it finds one
@@ -395,8 +397,8 @@ ix = list(range(0, 200)) + list(range(4400, 4541))
 frames = ((cv2.imread(str(d / "image_0" / f"{i:06d}.png"), 0),
            cv2.imread(str(d / "image_1" / f"{i:06d}.png"), 0)) for i in ix)
 T, st = system.run(frames, K, b, vocabulary("euroc"), system.Settings(), log=print)
-G = datasets.kitti_poses("00")[ix]
-ate = ev.ate(G, ev.align(G, T, "se3")[0])[1]
+G, placed = datasets.kitti_poses("00")[ix], st["piece"] >= 0
+ate = ev.ate(G[placed], ev.align(G[placed], T[placed], "se3")[0])[1]
 print(f"{len(st['kf_frame'])} keyframes, {int(st['lost'].sum())} lost, "
       f"{len(st['closures'])} loops, ATE {ate:.2f} m")
 ```
@@ -409,12 +411,16 @@ loop closed: keyframe {{< var ch16.jump_c2_k >}} (frame {{< var ch16.jump_c2_fra
 {{< var ch16.k_jump_kf >}} keyframes, {{< var ch16.k_jump_lost >}} lost, {{< var ch16.k_jump_loops >}} loops, ATE {{< var ch16.k_jump_ate >}} m
 ```
 
+`st["piece"]` is -1 for a lost frame, whose pose is only a prediction, so the ATE is taken over the other frames. After the jump
+five frames are given up before a new piece may start: a few bad images in a known street should not cost a new map.
+
 The log counts frames from the start of the run, so frame {{< var ch16.jump_c1_frame >}} is KITTI frame {{< var ch16.jump_c1_kitti >}}. The first closure moved the
 second map by {{< var ch16.jump_c1_m0 >}} m: that is not drift, it is where the second map's arbitrary origin lay relative to the first.
 The second closure, {{< var ch16.jump_c12_frames >}} frames later, found the map already in place and moved keyframe $k$ by
 {{< var ch16.jump_c2_cm >}} cm. The lab runs the same frames twice more: in the full run (job `k_jump`, the numbers above) and as
-the smoke run. Without loop closing the two maps never meet, and the ATE is {{< var ch16.k_jump_noloop_ate >}} m; the smoke's
-check SM1 asked for more than 20 m there.
+the smoke run. Without loop closing the two maps never meet. The run ends in {{< var ch16.k_jump_noloop_pieces >}} pieces, and nothing in it
+knows where one lies in the other: `system.run` warns, and gives poses for one piece only. The smoke's check SM1 asks for exactly
+that. Until 28 December 2026 the two pieces came out as one trajectory, wrong by tens of metres and without a word.
 
 ## Stereo needs SE(3), monocular needs Sim(3) {#sec-sys-sim3}
 
@@ -855,7 +861,8 @@ B0 was retired and re-baselined as B0r: the old policy stays in `system.py` as
 {{< var ch16.b0r_kitti_dmax >}} m on KITTI 00 and {{< var ch16.b0r_euroc_dmax >}} m on EuRoC V2_01. With the old policy the base
 configuration makes {{< var ch16.k_base_newest_kf >}} keyframes and reaches an ATE of {{< var ch16.k_base_newest_ate >}} m; with
 the new, {{< var ch16.k_base_kf >}} and {{< var ch16.k_base_ate >}} m. The sparser
-graph exposed a missing case. When tracking is lost and relocalisation fails, the system starts a new piece of map,
+graph exposed a missing case. When tracking is lost and relocalisation fails, the system starts a new piece of map (at the time with the
+first lost frame, since 28 December 2026 after five),
 and a later loop that joins it to the old one is a merge. Moving only the current keyframe's neighbours left the
 pose graph far from the answer when the solver reached its iteration cap. Moving the whole new piece gives
 the answer before the first iteration (`ledger.md`). ORB-SLAM3 does that when it merges monocular maps
@@ -1428,6 +1435,7 @@ Only the 30 dark frames are lost now. Our first version went on tracking in the 
 
 What remains: until the maps meet, nobody knows where the second one lies, and if the robot never returns they never meet. The join rests on one frame, so with a false match it would ruin
 both maps, and no optimisation spreads its error afterwards. `slamfoundry.system.KeyframeSLAM` also starts a new piece of map when it is lost, and joins the pieces through a verified loop and a pose graph (@sec-sys-reloc-fail).
+Until then its `pieces()` names the piece of every frame, and `trajectory()` gives the poses of one piece at a time. Two maps from two runs are joined by its `join`.
 
 ## When your numbers disagree {#sec-sys-disagree}
 

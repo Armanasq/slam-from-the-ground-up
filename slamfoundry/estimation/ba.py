@@ -327,14 +327,18 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
     The iteration is slamfoundry.opt.solve's, step for step: D = diag(H) ('marquardt') or I ('levenberg'), mu_0 = tau
     (marquardt) or tau max diag(H), gain ratio eq-gain, Nielsen's update, the same stopping tests. Only the linear
     solve differs. fixed: see free_mask. Returns the state and a history like opt.solve's; with keep_steps the
-    accepted steps (dc, dp, D, mu) are kept, for the gauge identity of eq-ba-gauge-step."""
+    accepted steps (dc, dp, D, mu) are kept, for the gauge identity of eq-ba-gauge-step. When the iterations run out,
+    converged stays False without a last look: the look costs a linearisation, which local_ba would pay at every
+    keyframe."""
     free, cuda = free_mask(len(s.T), prob.cdim, fixed), _native.cuda("ba")
     if cuda and type(prob) is BA and prob.K is None and kernel == L2 and not keep_steps and len(prob.ci) >= _CUDA_MIN:
         at = _LinearCuda(cuda, prob, s, free, scaling)
     else:
         at = _Linear(prob, s, kernel, free, scaling)
     hist = dict(cost=[at.F], mu=[], accepted=0, factorisations=0, converged=False, singular=False,
-                steps=[] if keep_steps else None)
+                finite=bool(np.isfinite(at.F)), steps=[] if keep_steps else None)
+    if not hist["finite"]:
+        return at.s, hist
     mu, nu, size = None, 2.0, np.inf                  # size, |dx|, is read after a failed first factorisation
     for _ in range(max_iter):
         g_max, h_max = at.linearise()
@@ -354,7 +358,7 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
             if keep_steps:
                 hist["steps"].append((*at.last, None, 0.0))
             if not np.isfinite(F) or size <= dx_tol:
-                hist["converged"] = bool(np.isfinite(F))
+                hist["converged"] = hist["finite"] = bool(np.isfinite(F))
                 break
             continue
         if mu is None:

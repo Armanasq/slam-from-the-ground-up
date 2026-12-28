@@ -1,1 +1,7 @@
-include tests/conftest.py
+# The source package holds the same files on every machine, with or without nvcc: tests/test_packaging.py
+recursive-include slamfoundry/_native *.cpp *.cu *.h *.rs
+recursive-include tests *.py *.json *.npz
+include docs/architecture.md docs/known-issues.md docs/native-kernels.md docs/where-to-look.md
+recursive-include tools *.py *.json
+recursive-include examples *.py
+include references.bib CHANGELOG.md CITATION.cff CONTRIBUTING.md
