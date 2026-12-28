@@ -60,6 +60,10 @@ def voxel_keys(P, size):
 
 def keep_first_per_voxel(P, size, n=1, keys=None):
     """The first n points (in array order) of every voxel, original coordinates kept (KISS-ICP, Sec. III-B)."""
+    kernel = _native.load("lidar") if n == 1 and keys is None and np.ndim(size) == 0 and P.dtype == float and P.shape[1:] == (3,) else None
+    rows = kernel and kernel.keep_first(P, size)
+    if rows is not None:
+        return rows
     k = voxel_keys(P, size) if keys is None else keys
     order = np.argsort(k, kind="stable")
     ks = k[order]
@@ -100,7 +104,7 @@ class LocalMap:
     def add(self, Pw, origin):
         kernel = _native.load("lidar")
         made = kernel and kernel.update(*((Pw, self.P) if self.newest else (self.P, Pw)), self.voxel, self.per_voxel,
-                                        origin, self.max_range)
+                                        origin, self.max_range, None if self.newest else (self._index or {}).get("grid"))
         if made:
             self.P, self._index = made[0], {"grid": made[1]}
             return
