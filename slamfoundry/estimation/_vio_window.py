@@ -1,9 +1,12 @@
 """The sliding window of slamfoundry.vio: Window, its arrays for the compiled kernel, and run_window. A part of slamfoundry.vio."""
+import copy
+
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve
 from ..core.lie_single import hat
 from ..core.pose import inv_T
 from .. import _native
+from ..optim.opt import SolveReport
 from ..sensors import preint as pre
 from ._vio_sim import Noise, State, project
 from ._vio_imu import (_Pim, _exp, _imu_jac, _imu_jac_exact, _log, _whiten, check_input, imu_between, imu_residual)
@@ -54,13 +57,18 @@ class Window:
     gradient of the present Jacobians is zero, the prior, which has that of the first ones, pushed the window away at every
     marginalisation, and stereo only went from 158 to 218 mm on V2_01 and from 206 to 395 mm on V2_02.
     None, the default, is on with an IMU and off without one, where six runs on each of five flights do not show which is
-    better (tools/window_flights.py). fej=False is the window as it was before 28 December 2026."""
+    better (tools/window_flights.py). fej=False is the window as it was before 28 December 2026.
+
+    report is the SolveReport of the last optimize: it runs iters iterations without a stopping test, so stop is "max_iter" on a
+    good day and converged is None; "damping" or "singular" when eight dampings of one iteration gave nothing. A stereo-only window
+    holds its global pose only through the prior, and its status is "singular" where marginalisation has rounded that away."""
 
     def __init__(self, cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0, fej=None):
         self.cam, self.noise, self.n_win, self.imu, self.k, self.iters = cam, noise, n_win, imu, huber, iters
         self.fej = bool(imu) if fej is None else fej
         self.min_disp = min_disp                                  # px; 3 px is 17 m at EuRoC's f b
         self.n_singular = 0
+        self.report = None
         self.X, self.t, self.pims, self.obs = [], [], [], []      # obs[k]: (landmark keys, z)
         self.L, self.key, self.next_key = {}, {}, 0               # landmark key -> X; track id -> current key
         self.prior = None                                         # (H, g, xlin list) over all window keyframes
@@ -284,27 +292,45 @@ class Window:
         kernel = _native.load("window")
         w = self if kernel is None else _Flat(self, kernel)
         lam = 1e-4
+        self.report = rep = SolveReport(converged=None)
         for _ in range(self.iters):
+            unsolved = 0
             for _try in range(8):
                 S, b, cost, el = w._reduced(lam)
                 A = S + lam * np.diag(np.diag(S)) + 1e-9 * np.eye(len(S))
+                if not rep.cost:
+                    rep.cost.append(float(cost))
                 try:
                     dx = -cho_solve(cho_factor(A), b)
                 except np.linalg.LinAlgError:                      # an unconstrained direction: damp more
                     self.n_singular += 1
+                    unsolved += 1
                     lam *= 10
                     continue
+                except ValueError as err:                          # SciPy refuses NaN and inf
+                    rep.stop, rep.finite = "not finite", False
+                    raise ValueError("Window.optimize: the normal equations are not finite; look at the observations and the IMU") from err
                 X0, L0 = w.X, w.L
                 w.X, w.L = w._moved(dx, el)
-                if w._cost() < cost:
+                new = w._cost()
+                if new < cost:
                     lam = max(lam / 10, 1e-8)
+                    rep.accepted += 1
+                    rep.cost.append(float(new))
+                    rep.mu.append(lam)
                     break
                 w.X, w.L = X0, L0
                 lam *= 10
+                rep.rejected += 1
             else:
+                rep.stop, rep.singular = ("singular", True) if unsolved == 8 else ("damping", False)
                 break
         if w is not self:
             self.X, self.L = w.states()
+        now = copy.copy(self)                                      # the window as it is here: add and marginalize change these
+        now.X, now.t, now.pims, now.obs, now.L = list(self.X), list(self.t), list(self.pims), list(self.obs), dict(self.L)
+        now.report = None                                          # or the report and its window hold each other
+        rep.normal_at(now._information)
 
     def marginalize(self):
         """Marginalise the oldest keyframe and the landmarks it sees (eq-schur-marg): build the normal equations of
@@ -354,14 +380,18 @@ class Window:
             self.L.pop(kk)
         self.key = {tr: kk for tr, kk in self.key.items() if kk in self.L}
 
+    def _information(self):
+        """The normal matrix of the window's states with the landmarks eliminated, without damping."""
+        Hcc, _, Hll, _, Hcl, _, _ = self._system(at=self._first() if self.fej else None)
+        B = Hcl.reshape(len(Hcc), -1, 3)                            # exact: _inv3's ridge would show in the 6th digit
+        return Hcc - np.einsum("cli,dli->cd", np.einsum("cli,lij->clj", B, _pinv3(Hll)), B)
+
     def covariance(self, k=-1):
         """Covariance (15, 15) of the error of keyframe k of the window, by default the newest, given everything the window
         has seen: the inverse of the reduced normal equations. Order (phi, p, v, b_g, b_a), with R_true = R Exp(phi) and the
         rest true minus estimate. The Huber weights count as they stand (tools/window_nees.py says what that does). With
         imu=False only phi and p mean anything."""
-        Hcc, _, Hll, _, Hcl, _, _ = self._system(at=self._first() if self.fej else None)
-        B = Hcl.reshape(len(Hcc), -1, 3)                            # exact: _inv3's ridge would show in the 6th digit
-        H = Hcc - np.einsum("cli,dli->cd", np.einsum("cli,lij->clj", B, _pinv3(Hll)), B)
+        H = self._information()
         k = range(len(self.X))[k]
         return cho_solve(cho_factor(H), np.eye(len(H))[:, 15 * k:15 * k + 15])[15 * k:15 * k + 15]
 

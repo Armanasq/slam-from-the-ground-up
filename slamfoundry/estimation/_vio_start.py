@@ -4,6 +4,7 @@ import numpy as np
 from ..sensors.imu import GRAVITY
 from ..core.lie_single import exp_so3, log_so3
 from ..core.pose import inv_T
+from ..optim.opt import SolveReport
 from ._vio_sim import Cam, Noise, State
 from ._vio_imu import _ON, imu_between
 from ._vio_window import run_window
@@ -28,8 +29,10 @@ def align(R_B, pc, pims, t_BC, g=None, s=None, refine=True, iters=4):
     the body position p_i = s pc_i - R_i t_BC, the definitions of eq-preint-def are linear in the unknowns
     (v_0..v_{N-1}, g, s) (eq-align) [@qin2018vinsmono, pdf p. 7, eqs. 16 to 18]. g or s may be given (known).
     refine: with g unknown, re-solve with |g| = GRAVITY and a 2-parameter correction of its direction
-    [@qin2018vinsmono, pdf p. 7]. Returns dict(s, g, v, sv): sv are the singular values of the column-scaled
-    linear system, whose smallest one says how well the problem is determined."""
+    [@qin2018vinsmono, pdf p. 7]. Returns dict(s, g, v, sv, report): sv are the singular values of the column-scaled
+    linear system, whose smallest one says how well the problem is determined; report is a SolveReport whose stop is "max_iter"
+    where the correction ran its iters passes (there is no stopping test) and "step" where one linear solve was all. Its status is
+    "singular" when the motion leaves an unknown open. Input that is not finite raises."""
     N = len(R_B)
     pc = np.asarray(pc, float)
 
@@ -58,6 +61,8 @@ def align(R_B, pc, pims, t_BC, g=None, s=None, refine=True, iters=4):
                 yp = yp - s * RiT @ (pc[j] - pc[i])
             A += [Ap, Av]; y += [yp, yv]
         A, y = np.concatenate(A), np.concatenate(y)
+        if not (np.isfinite(A).all() and np.isfinite(y).all()):
+            raise ValueError("align: the rotations, positions or preintegration are not finite")
         sc = np.linalg.norm(A, axis=0)
         sc[sc == 0] = 1
         x = np.linalg.lstsq(A / sc, y, rcond=None)[0] / sc
@@ -76,7 +81,10 @@ def align(R_B, pc, pims, t_BC, g=None, s=None, refine=True, iters=4):
             gv = GRAVITY * gh + B @ x[nv:nv + 2]
             gv = GRAVITY * gv / np.linalg.norm(gv)
     sc = s if s is not None else x[-1]
-    return {"s": float(sc), "g": np.asarray(gv, float), "v": x[:nv].reshape(N, 3), "sv": sv}
+    passes = iters if g is None and refine else 0
+    report = SolveReport(stop="max_iter" if passes else "step", converged=None if passes else True, accepted=passes,
+                         singular=bool(sv[-1] <= 1e-7 * sv[0]))       # 1e-14 on the normal matrix
+    return {"s": float(sc), "g": np.asarray(gv, float), "v": x[:nv].reshape(N, 3), "sv": sv, "report": report}
 
 
 def gravity_rotation(g):

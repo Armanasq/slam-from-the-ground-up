@@ -12,8 +12,11 @@ Conventions (chapters 01, 20; Li and Mourikis 2014, pdf p. 3):
   rule), and simulate_rotation builds its truth the same way, so a noise-free simulation is reproduced exactly at any
   offset. slamfoundry.imu.strapdown, slamfoundry.preint and slamfoundry.vio use the same centred hold (since 2026-12-20).
 """
+from functools import partial
+
 import numpy as np
 from ..core.lie_single import _A, exp_so3, log_so3, hat, vee
+from ..optim.opt import SolveReport, at_minimum
 from . import vio
 
 
@@ -110,7 +113,8 @@ def calibrate_rotation(t_cam, R_WC, imu, R_BC0, td0=0.0, bg0=None, iters=15, hub
     camera rotations from vision (any world frame), imu = (t, gyro, acc). Intervals whose shifted ends fall outside
     the IMU record are dropped. Returns a dict: td (s), R_BC, bg, cov (7 x 7, at the residual's own scale), info
     (J^T J / sigma^2), jtj (J^T J, for 1 rad of noise), sigma (robust residual level, rad), n (intervals), rms (rad),
-    t_cam (the stamps kept)."""
+    t_cam (the stamps kept) and report (a SolveReport: stop "step" or "max_iter"; status "singular" when the motion leaves an
+    unknown open, and then cov is not to be read). A residual that is not finite raises."""
     t_cam, R_WC = np.asarray(t_cam, float), np.asarray(R_WC, float)
     t_imu = imu[0]
     keep = (t_cam - 0.5 > t_imu[0]) & (t_cam + 0.5 < t_imu[-1])
@@ -119,8 +123,15 @@ def calibrate_rotation(t_cam, R_WC, imu, R_BC0, td0=0.0, bg0=None, iters=15, hub
     f = lambda x_: rot_residuals(x_, t_cam, R_WC, imu, R_BC0).ravel()
     h = np.r_[1e-4, np.full(3, 1e-6), np.full(3, 1e-6)]
     free = np.arange(1, 7) if fix_td else np.arange(7)
+    report = SolveReport()
+
+    def finite(r):
+        if not np.isfinite(r).all():
+            raise ValueError("calibrate_rotation: the residual is not finite; look at the camera rotations, stamps and gyro")
+        return r
+
     for _ in range(iters):
-        r = f(x)
+        r = finite(f(x))
         sig = 1.4826 * np.median(np.abs(r)) + 1e-12
         a = np.abs(r) / sig
         wts = np.where(a <= huber, 1.0, huber / np.maximum(a, 1e-12))
@@ -128,15 +139,30 @@ def calibrate_rotation(t_cam, R_WC, imu, R_BC0, td0=0.0, bg0=None, iters=15, hub
         H = J.T @ (wts[:, None] * J)
         dx = -np.linalg.solve(H + 1e-12 * np.trace(H) * np.eye(len(free)), J.T @ (wts * r))
         x[free] += dx
+        report.accepted += 1
         if np.abs(dx).max() < 1e-10:
+            report.stop = "step"
             break
-    r = f(x)
+    r = finite(f(x))
     sig = max(1.4826 * np.median(np.abs(r)), 1e-12)
     J = _jac(f, x, h)
     info = J.T @ J / sig**2
     cov = np.linalg.pinv(info)
+    w = np.minimum(1.0, huber * sig / np.maximum(np.abs(r), 1e-300)) / sig**2      # Huber's weights at the answer
+    H, grad = J[:, free].T @ (w[:, None] * J[:, free]), J[:, free].T @ (w * r)
+    report.converged = at_minimum(grad, np.diag(H), 0.5 * float(w @ r**2), lambda m: np.linalg.solve(H + m * np.diag(np.diag(H)), -grad))
+    report.unknowns = len(free)
+    report.normal_at(partial(_observable, J[:, free]))
     return {"td": float(x[0]), "R_BC": exp_so3(x[1:4]) @ R_BC0, "bg": x[4:7].copy(), "cov": cov, "info": info, "jtj": J.T @ J,
-            "sigma": float(sig), "n": len(t_cam) - 1, "rms": float(np.sqrt(np.mean(r**2))), "t_cam": t_cam}
+            "sigma": float(sig), "n": len(t_cam) - 1, "rms": float(np.sqrt(np.mean(r**2))), "t_cam": t_cam, "report": report}
+
+
+def _observable(J):
+    """J^T J for the singularity test. J is by central differences, so an unknown that nothing sees has a column of rounding
+    noise, not of zeros: below 1e-7 of the largest column it is taken as zero."""
+    n = np.linalg.norm(J, axis=0)
+    J = np.where(n > 1e-7 * n.max(initial=0.0), J, 0.0)
+    return J.T @ J
 
 
 def marginal_info(info, idx):

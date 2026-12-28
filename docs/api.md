@@ -2310,6 +2310,8 @@ Y = [t_0 .. t_{n-1} | R_0 .. R_{n-1}] of shape (r, n + d n), r = d for poses and
 F = tr(Y M Y^T) with M = B^T B. B has d + 1 rows per edge: d for the rotation residual, one for the translation.
 ~~~~
 
+Also here, from elsewhere in slamfoundry: `SolveReport` (optim.opt), `at_minimum` (optim.opt)
+
 ### `certify.sync_edges`
 
 ~~~~text
@@ -2502,7 +2504,8 @@ staircase(e, M, Y, eta, r_max=None, step0=0.01)
     The Riemannian staircase [@rosen2019sesync, pdf p. 16, Algorithm 1]: at rank r, certify; if the certificate's
     smallest eigenvalue is below -eta, add a row, step along its eigenvector until F falls, and solve the lifted
     problem with newton. Returns the certified Y, its rank r, and the
-    certificate of every stair.
+    certificate of every stair; the certificate of the last one holds a SolveReport under "report": stop "certificate",
+    or "max_iter" when rank r_max is reached without one, cost the F of every stair.
 ~~~~
 
 ### `certify.langevin`
@@ -2539,8 +2542,10 @@ newton(e, M, x, r=None, g_tol=1e-09, g_abs=0.0, max_iter=100)
     matrix: Gauss-Newton's Hessian is 2 P^T (I (x) M) P, the same without the multipliers. Each step solves
     (H + mu I) dx = -g with mu raised until H + mu I factors with positive pivots and the cost falls by a fraction of
     the model's prediction. Stops when max |g| <= g_tol times max |g| at the start or <= g_abs, when no damping gives
-    a decrease (the cost is at rounding), or after max_iter steps.
-    Returns the state and a history dict (cost, max |g|, steps).
+    a decrease (the cost is at rounding), after max_iter steps, when the translations are not determined, or when the cost
+    or the gradient is not finite.
+    Returns the state and a SolveReport (stop "gradient", "damping", "max_iter", "singular" or "not finite") with cost,
+    max |g| per step (key "grad") and the number of steps (key "steps").
 ~~~~
 
 ## `slamfoundry.factors`
@@ -2964,6 +2969,38 @@ geman_mcclure(c)
     rho = c^2/2 u^2 / (c^2 + u^2); w = 1 / (1 + u^2/c^2)^2. # eq-gm
 ~~~~
 
+### `opt.SolveReport`
+
+~~~~text
+SolveReport
+    is a Mapping
+    fields: stop: str = 'max_iter'; converged: bool = False; cost: list = field(default_factory=list); mu: list = field(default_factory=list); accepted: int = 0; rejected: int = 0; unknowns: int = 0; held: int = 0; nullity: int = None; nullity_from: str = None; nullity_sure: bool = None; failures: list = field(default_factory=list); chi2: float = None; dof: int = None; factorisations: int = 0; finite: bool = True; singular: bool = False
+    How a solve went, the same record from solve.solve, opt.solve, ba.solve, certify.newton and staircase, robust.gnc,
+    calib.calibrate_rotation, vio.Window.optimize, vio.align and fusion.solve. status is the one word to read; stop and converged
+    say why the iteration ended and whether the answer is at a minimum. report["cost"] is report.cost, so the histories that
+    opt.solve, ba.solve, certify.newton and robust.gnc returned as dicts read as before, with their own extra keys.
+    A field a solver does not fill keeps its default; only solve.solve fills nullity and chi2, and only it and certify.newton
+    fill failures.
+    nullity is the number of directions at the answer that no factor sees (6 for a 3-D map with
+    nothing held, 7 with one camera): when it is not 0 the answer is one of a family, and a covariance does not exist.
+    nullity_from says which test gave it, "svd" or "ldl"; nullity_sure is False when an eigenvalue sits where the LDL
+    test cannot tell weak from unseen, or when the two tests disagree.
+    chi2 is the sum of squared whitened residuals at the answer and dof the number of equations minus the unknowns that they
+    determine. With the right noise chi2 / dof is near 1: far above, the stated noise is too small or a factor is wrong, and
+    a covariance from this problem is too small with it. Both are None when a factor has a robust kernel, whose cost is no chi2.
+    With rank=False the nullity is not known and dof is that of a fully determined problem. In opt.solve dof is equations minus
+    free unknowns.
+
+  .status
+      The same word for the same case from every optimiser: "not finite"; else "singular" when the normal matrix at the answer
+      has no inverse (nothing measures some direction, so the answer is one of a family), whatever made the iteration end; else
+      stop. Where nullity is not known the test is made when status is first read: one linearisation and one factorisation.
+
+  .normal_at(f, order='MMD_AT_PLUS_A')
+      f() returns the normal matrix J^T J of the free unknowns at the answer; status asks for it and factorises it in
+      SuperLU's ordering `order`.
+~~~~
+
 ### `opt.VectorProblem`
 
 ~~~~text
@@ -2999,10 +3036,10 @@ solve(prob, x, method='lm', kernel=L2, max_iter=100, tau=0.001, update='nielsen'
     (IRLS). LM solves (H + mu D) dx = -g with D = diag(H) ('marquardt') or I ('levenberg'). mu_0 = tau max diag(H) for D = I
     (Madsen et al. 2004, eq. 3.14); with D = diag(H) that scale is already in D, so mu_0 = tau. LM
     accepts a step only if the cost falls, and updates mu from the gain ratio by Nielsen's rule or Marquardt's x10.
-    Returns x and a history dict: cost after every iteration, mu, accepted steps, number of factorisations, whether the
-    normal matrix was singular, finite (False when the cost is not a number; if it is none at the start, x comes back as
-    it was), dof (equations minus unknowns: with the L2 kernel and the right noise, twice the last cost is near it, and
-    far above it when a measurement is wrong), and with keep_path the estimate after every iteration. converged is
+    Returns x and a SolveReport: status, stop, cost after every iteration, mu, accepted steps, number of factorisations,
+    singular (a factorisation failed), finite (False when the cost is not a number; if it is none at the start, x comes back
+    as it was), dof (equations minus unknowns: with the L2 kernel and the right noise, twice the last cost is near it, and
+    far above it when a measurement is wrong), and with keep_path the estimate after every iteration (key "x"). converged is
     at_minimum's verdict, not the size of the last damped step (it was until 2026-12-22), and it is asked for as well
     when the iterations run out.
 ~~~~
@@ -3163,7 +3200,9 @@ gnc(prob, X0, loop, c2, loss='tls', warm=True, mu_step=1.4, max_outer=100, rel_c
     weights_tol, or GM's mu has reached 1, and mu <- mu / mu_step (GM) or mu * mu_step (TLS).
     warm=True follows the paper: mu from the residuals after the first solve, each solve starts from the previous answer
     [@yang2020gnc, pdf pp. 3 to 4]. warm=False follows GTSAM 4.2: mu from the residuals at X0 and every solve from X0.
-    Returns (X, weights, history with mu, cost, number of weights at 1 and, with keep, X and w per outer iteration).
+    Returns (X, weights, SolveReport) with mu, cost, number of weights at 1 (key "inliers") and, with keep, X and w per
+    outer iteration. Its stop is the rule above that ended the loop ("cost", "weights", "mu"), "max_iter", or what the last
+    inner solve could not do ("singular", "not finite", "max_iter"); converged asks both loops.
 ~~~~
 
 ### `robust.Switchable`
@@ -3270,7 +3309,7 @@ certify.chordal_start gives a good one); residuals must be smooth along the step
 crossing the camera plane, which no factor reports); and coordinates should be near the origin, because a position at 10^6 m carries 1e-10 m of rounding.
 ~~~~
 
-Also here, from elsewhere in slamfoundry: `L2` (optim.opt), `at_minimum` (optim.opt)
+Also here, from elsewhere in slamfoundry: `L2` (optim.opt), `SolveReport` (optim.opt), `at_minimum` (optim.opt)
 
 ### `solve.Problem`
 
@@ -3293,26 +3332,11 @@ Problem(manifolds, factors, fixed=None, eliminate=None)
       values (+) dx, dx a dict {type: (n, dim)}.
 ~~~~
 
-### `solve.SolveReport`
-
-~~~~text
-SolveReport
-    fields: stop: str = 'max_iter'; converged: bool = False; cost: list = field(default_factory=list); mu: list = field(default_factory=list); accepted: int = 0; rejected: int = 0; unknowns: int = 0; held: int = 0; nullity: int = None; nullity_from: str = None; nullity_sure: bool = None; failures: list = field(default_factory=list); chi2: float = None; dof: int = None
-    How a solve went. nullity is the number of directions at the answer that no factor sees (6 for a 3-D map with
-    nothing held, 7 with one camera): when it is not 0 the answer is one of a family, and a covariance does not exist.
-    nullity_from says which test gave it, "svd" or "ldl"; nullity_sure is False when an eigenvalue sits where the LDL
-    test cannot tell weak from unseen, or when the two tests disagree.
-    chi2 is the sum of squared whitened residuals at the answer and dof the number of equations minus the unknowns that they
-    determine. With the right noise chi2 / dof is near 1: far above, the stated noise is too small or a factor is wrong, and
-    a covariance from this problem is too small with it. Both are None when a factor has a robust kernel, whose cost is no chi2.
-    With rank=False the nullity is not known and dof is that of a fully determined problem.
-~~~~
-
 ### `solve.solve`
 
 ~~~~text
 solve(prob, values, max_iter=100, tau=0.001, g_tol=1e-10, dx_tol=1e-10, f_tol=0.0, rank=True)
-    Minimise prob from values; returns (values, SolveReport). # eq-gn-step
+    Minimise prob from values; returns (values, SolveReport); read its status first. # eq-gn-step
     Each step solves (H + mu D) dx = -g with D = diag(H) (Marquardt) and mu_0 = tau. The gain ratio r is the fall of the cost
     over the fall that the model promised. After an accepted step mu falls to a tenth if r > 3/4 and to a third if r > 1/4.
     Where such a fall was too bold and steps had to be rejected, the next 4 accepted steps (then 16, 64, ...) follow Nielsen's
@@ -4863,7 +4887,7 @@ Conventions (chapters 03, 05, 07, 10):
 - The cost is sum_k rho(|r_k|) with the kernels of slamfoundry.opt; all rows of one observation share one IRLS weight.
 ~~~~
 
-Also here, from elsewhere in slamfoundry: `L2` (optim.opt), `at_minimum` (optim.opt), `huber` (optim.opt), `inv_T` (core.pose), `project` (sensors.camera), `project_jacobian` (sensors.camera)
+Also here, from elsewhere in slamfoundry: `L2` (optim.opt), `SolveReport` (optim.opt), `at_minimum` (optim.opt), `huber` (optim.opt), `inv_T` (core.pose), `project` (sensors.camera), `project_jacobian` (sensors.camera)
 
 ### `ba.State`
 
@@ -4963,8 +4987,8 @@ solve(prob, s, kernel=L2, fixed=(), method='lm', max_iter=100, tau=0.001, update
     Levenberg-Marquardt (or Gauss-Newton, method='gn') with the points eliminated by the Schur complement.
     The iteration is slamfoundry.opt.solve's, step for step: D = diag(H) ('marquardt') or I ('levenberg'), mu_0 = tau
     (marquardt) or tau max diag(H), gain ratio eq-gain, Nielsen's update, the same stopping tests. Only the linear
-    solve differs. fixed: see free_mask. Returns the state and a history like opt.solve's; with keep_steps the
-    accepted steps (dc, dp, D, mu) are kept, for the gauge identity of eq-ba-gauge-step. When the iterations run out,
+    solve differs. fixed: see free_mask. Returns the state and a SolveReport filled like opt.solve's; with keep_steps the
+    accepted steps (dc, dp, D, mu) are kept (key "steps"), for the gauge identity of eq-ba-gauge-step. When the iterations run out,
     converged stays False without a last look: the look costs a linearisation, which local_ba would pay at every
     keyframe.
 ~~~~
@@ -5112,7 +5136,7 @@ Conventions (chapters 01, 20; Li and Mourikis 2014, pdf p. 3):
 
 Constants: `init_from_vision = vio.init_from_vision`
 
-Also here, from elsewhere in slamfoundry: `exp_so3` (core.lie_single), `hat` (core.lie_single), `hat_batch` (core.lie), `log_so3` (core.lie_single), `vee` (core.lie_single)
+Also here, from elsewhere in slamfoundry: `SolveReport` (optim.opt), `at_minimum` (optim.opt), `exp_so3` (core.lie_single), `hat` (core.lie_single), `hat_batch` (core.lie), `log_so3` (core.lie_single), `vee` (core.lie_single)
 
 ### `calib.log_batch`
 
@@ -5155,7 +5179,8 @@ calibrate_rotation(t_cam, R_WC, imu, R_BC0, td0=0.0, bg0=None, iters=15, huber=1
     camera rotations from vision (any world frame), imu = (t, gyro, acc). Intervals whose shifted ends fall outside
     the IMU record are dropped. Returns a dict: td (s), R_BC, bg, cov (7 x 7, at the residual's own scale), info
     (J^T J / sigma^2), jtj (J^T J, for 1 rad of noise), sigma (robust residual level, rad), n (intervals), rms (rad),
-    t_cam (the stamps kept).
+    t_cam (the stamps kept) and report (a SolveReport: stop "step" or "max_iter"; status "singular" when the motion leaves an
+    unknown open, and then cov is not to be read). A residual that is not finite raises.
 ~~~~
 
 ### `calib.marginal_info`
@@ -5384,6 +5409,8 @@ Time is counted in frames; q is a variance per frame, R a continuous measurement
 
 Constants: `gtsam = _lazy_module('gtsam')`, `ROT_KNOWN = 1e-05`
 
+Also here, from elsewhere in slamfoundry: `SolveReport` (optim.opt)
+
 ### `fusion.diff_drive`
 
 ~~~~text
@@ -5452,8 +5479,10 @@ build_graph(odo, fixes, sigmas, sigma_g, T0=None, upto=None, extra=())
 ### `fusion.solve`
 
 ~~~~text
-solve(graph, values)
-    Levenberg-Marquardt with GTSAM's defaults; returns the poses as (N, 4, 4) in key order.
+solve(graph, values, max_iter=100, report=False)
+    Levenberg-Marquardt with GTSAM's defaults; returns the poses as (N, 4, 4) in key order, and with report=True also a
+    SolveReport. Its stop is read from GTSAM after the run: "max_iter", "damping" (lambda at its bound), "cost" (GTSAM's test on
+    the fall of the error) or "not finite"; converged is None, because GTSAM's test is not opt.at_minimum.
 ~~~~
 
 ### `fusion.nullity`
@@ -5947,8 +5976,10 @@ align(R_B, pc, pims, t_BC, g=None, s=None, refine=True, iters=4)
     the body position p_i = s pc_i - R_i t_BC, the definitions of eq-preint-def are linear in the unknowns
     (v_0..v_{N-1}, g, s) (eq-align) [@qin2018vinsmono, pdf p. 7, eqs. 16 to 18]. g or s may be given (known).
     refine: with g unknown, re-solve with |g| = GRAVITY and a 2-parameter correction of its direction
-    [@qin2018vinsmono, pdf p. 7]. Returns dict(s, g, v, sv): sv are the singular values of the column-scaled
-    linear system, whose smallest one says how well the problem is determined.
+    [@qin2018vinsmono, pdf p. 7]. Returns dict(s, g, v, sv, report): sv are the singular values of the column-scaled
+    linear system, whose smallest one says how well the problem is determined; report is a SolveReport whose stop is "max_iter"
+    where the correction ran its iters passes (there is no stopping test) and "step" where one linear solve was all. Its status is
+    "singular" when the motion leaves an unknown open. Input that is not finite raises.
 ~~~~
 
 ### `vio.gravity_rotation`
@@ -6041,6 +6072,10 @@ Window(cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0,
     marginalisation, and stereo only went from 158 to 218 mm on V2_01 and from 206 to 395 mm on V2_02.
     None, the default, is on with an IMU and off without one, where six runs on each of five flights do not show which is
     better (tools/window_flights.py). fej=False is the window as it was before 28 December 2026.
+
+    report is the SolveReport of the last optimize: it runs iters iterations without a stopping test, so stop is "max_iter" on a
+    good day and converged is None; "damping" or "singular" when eight dampings of one iteration gave nothing. A stereo-only window
+    holds its global pose only through the prior, and its status is "singular" where marginalisation has rounded that away.
 
   .add(t, ids, z, pim=None, x_guess=None)
       Add a keyframe at time t with tracks ids (m,) observed at z (m, 3); pim is the preintegration from the

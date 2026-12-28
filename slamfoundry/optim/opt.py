@@ -11,6 +11,9 @@ Conventions (those of slamfoundry.lie, chapter 03):
   pdf p. 210, eq. 5.70].
 """
 import warnings
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from functools import partial
 from typing import Callable, NamedTuple
 import numpy as np
 import scipy.sparse as sp
@@ -46,6 +49,106 @@ def geman_mcclure(c):
     """rho = c^2/2 u^2 / (c^2 + u^2); w = 1 / (1 + u^2/c^2)^2. # eq-gm"""
     return Kernel(f"Geman-McClure({c:g})", lambda u: 0.5 * c**2 * u**2 / (c**2 + u**2),
                   lambda u: 1.0 / (1.0 + (u / c) ** 2) ** 2)
+
+
+# ---------------- the report every optimiser gives ----------------
+
+@dataclass
+class SolveReport(Mapping):
+    """How a solve went, the same record from solve.solve, opt.solve, ba.solve, certify.newton and staircase, robust.gnc,
+    calib.calibrate_rotation, vio.Window.optimize, vio.align and fusion.solve. status is the one word to read; stop and converged
+    say why the iteration ended and whether the answer is at a minimum. report["cost"] is report.cost, so the histories that
+    opt.solve, ba.solve, certify.newton and robust.gnc returned as dicts read as before, with their own extra keys.
+    A field a solver does not fill keeps its default; only solve.solve fills nullity and chi2, and only it and certify.newton
+    fill failures.
+    nullity is the number of directions at the answer that no factor sees (6 for a 3-D map with
+    nothing held, 7 with one camera): when it is not 0 the answer is one of a family, and a covariance does not exist.
+    nullity_from says which test gave it, "svd" or "ldl"; nullity_sure is False when an eigenvalue sits where the LDL
+    test cannot tell weak from unseen, or when the two tests disagree.
+    chi2 is the sum of squared whitened residuals at the answer and dof the number of equations minus the unknowns that they
+    determine. With the right noise chi2 / dof is near 1: far above, the stated noise is too small or a factor is wrong, and
+    a covariance from this problem is too small with it. Both are None when a factor has a robust kernel, whose cost is no chi2.
+    With rank=False the nullity is not known and dof is that of a fully determined problem. In opt.solve dof is equations minus
+    free unknowns."""
+    stop: str = "max_iter"          # why it stopped: "gradient", "step", "cost" (it falls no more), "max_iter", "singular" (no damping made
+    #                                 H positive definite), "damping" (none made the cost fall) or "not finite" (a residual
+    #                                 or a Jacobian holds NaN or inf; failures names the factor). robust.gnc also "weights" (all
+    #                                 0 or 1) and "mu" (mu reached 1), certify.staircase "certificate"
+    converged: bool = False         # opt.at_minimum at the answer: gradient or undamped step, whatever the stop was. None where
+    #                                 the solver does not ask (Window, align, fusion)
+    cost: list = field(default_factory=list)          # at the start and after every accepted step
+    mu: list = field(default_factory=list)            # damping of every accepted step; in robust.gnc its control parameter
+    accepted: int = 0
+    rejected: int = 0
+    unknowns: int = 0               # free scalar unknowns
+    held: int = 0                   # tangent coordinates held constant
+    nullity: int = None             # None when the rank test was switched off, or the solve ended "not finite"
+    nullity_from: str = None
+    nullity_sure: bool = None
+    failures: list = field(default_factory=list)      # (iteration, what happened)
+    chi2: float = None
+    dof: int = None
+    factorisations: int = 0
+    finite: bool = True             # False when the cost is not a number
+    singular: bool = False          # a factorisation failed, so a step or the whole solve was not there to take
+
+    @property
+    def status(self):
+        """The same word for the same case from every optimiser: "not finite"; else "singular" when the normal matrix at the answer
+        has no inverse (nothing measures some direction, so the answer is one of a family), whatever made the iteration end; else
+        stop. Where nullity is not known the test is made when status is first read: one linearisation and one factorisation."""
+        if self.stop == "not finite":
+            return self.stop
+        if self.singular or self.stop == "singular" or self.nullity:
+            return "singular"
+        normal = self.__dict__.get("_normal")
+        if normal is not None and self.nullity is None:
+            self._rank_deficient = _no_inverse(normal(), self.__dict__["_order"])
+            self._normal = None
+        return "singular" if self.__dict__.get("_rank_deficient") else self.stop
+
+    def normal_at(self, f, order="MMD_AT_PLUS_A"):
+        """f() returns the normal matrix J^T J of the free unknowns at the answer; status asks for it and factorises it in
+        SuperLU's ordering `order`."""
+        self._normal, self._order = f, order
+        return self
+
+    def __getitem__(self, key):
+        if key.startswith("_") or key not in self.__dict__:
+            raise KeyError(key)
+        return self.__dict__[key]
+
+    def __setitem__(self, key, value):
+        self.__dict__[key] = value
+
+    def __iter__(self):
+        return (k for k in self.__dict__ if not k.startswith("_"))
+
+    def __len__(self):
+        return sum(1 for _ in self)
+
+    def __getstate__(self):
+        self.status                                   # the problem stays behind: make the test first
+        return {k: v for k, v in self.__dict__.items() if k != "_normal"}
+
+
+def _no_inverse(H, order="MMD_AT_PLUS_A"):
+    """Whether the normal matrix H, its diagonal scaled to 1, has an eigenvalue below 1e-14 of its largest column sum, the level
+    solve.nullity counts at: the negative pivots of an L D L^T of H - sigma I count the eigenvalues below sigma."""
+    H = sp.csc_matrix(H, dtype=float)
+    d = H.diagonal()
+    if not np.isfinite(H.data).all():
+        return False                                  # "not finite" is its own word
+    if not (d > 0).all():
+        return True
+    Q = sp.diags(1.0 / np.sqrt(d))
+    A = Q @ H @ Q
+    try:
+        lu = splu((A - 1e-14 * abs(A).sum(0).max() * sp.identity(len(d))).tocsc(), permc_spec=order,
+                  diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
+    except RuntimeError:                              # singular to the last bit
+        return True
+    return bool((lu.perm_r != lu.perm_c).any() or (lu.U.diagonal() <= 0).any())   # a row exchange means a pivot was zero
 
 
 # ---------------- the solver ----------------
@@ -106,17 +209,18 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
     (IRLS). LM solves (H + mu D) dx = -g with D = diag(H) ('marquardt') or I ('levenberg'). mu_0 = tau max diag(H) for D = I
     (Madsen et al. 2004, eq. 3.14); with D = diag(H) that scale is already in D, so mu_0 = tau. LM
     accepts a step only if the cost falls, and updates mu from the gain ratio by Nielsen's rule or Marquardt's x10.
-    Returns x and a history dict: cost after every iteration, mu, accepted steps, number of factorisations, whether the
-    normal matrix was singular, finite (False when the cost is not a number; if it is none at the start, x comes back as
-    it was), dof (equations minus unknowns: with the L2 kernel and the right noise, twice the last cost is near it, and
-    far above it when a measurement is wrong), and with keep_path the estimate after every iteration. converged is
+    Returns x and a SolveReport: status, stop, cost after every iteration, mu, accepted steps, number of factorisations,
+    singular (a factorisation failed), finite (False when the cost is not a number; if it is none at the start, x comes back
+    as it was), dof (equations minus unknowns: with the L2 kernel and the right noise, twice the last cost is near it, and
+    far above it when a measurement is wrong), and with keep_path the estimate after every iteration (key "x"). converged is
     at_minimum's verdict, not the size of the last damped step (it was until 2026-12-22), and it is asked for as well
     when the iterations run out."""
     r = prob.residual(x)
     cost = _cost(r, kernel)
-    hist = dict(cost=[cost], mu=[], accepted=0, factorisations=0, converged=False, finite=bool(np.isfinite(cost)),
-                singular=False, dof=None, x=[x] if keep_path else None)
+    hist = SolveReport(cost=[cost], finite=bool(np.isfinite(cost)))
+    hist["x"] = [x] if keep_path else None
     if not hist["finite"]:                               # a measurement or the start is not a number: no step can mend that
+        hist.stop = "not finite"
         return x, hist
     mu, nu = None, 2.0
     for k in range(max_iter + 1):                        # the last round only asks whether x has arrived
@@ -127,9 +231,9 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
         rw = sw * r.ravel()
         H = (J.T @ J).tocsc() if sp.issparse(J) else J.T @ J
         g = J.T @ rw
-        hist["dof"] = r.size - len(g)
+        hist["dof"], hist.unknowns = r.size - len(g), len(g)
         if np.abs(g).max() <= g_tol:
-            hist["converged"] = True
+            hist["converged"], hist.stop = True, "gradient"
             break
         d = H.diagonal() if scaling == "marquardt" else np.ones(len(g))
         if k == max_iter:
@@ -140,7 +244,7 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
             try:
                 dx = _solve(H, -g)
             except (np.linalg.LinAlgError, RuntimeError):   # J^T J singular: GN has no step (Gao, pdf p. 124)
-                hist["singular"] = True
+                hist["singular"], hist.stop = True, "singular"
                 break
             hist["factorisations"] += 1
             x = prob.retract(x, dx)
@@ -154,7 +258,7 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
                 hist["finite"] = False
                 break
             if np.linalg.norm(dx) <= dx_tol:
-                hist["converged"] = True
+                hist["converged"], hist.stop = True, "step"
                 break
             continue
         if mu is None:
@@ -190,7 +294,12 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
         if hist["singular"] or rho <= 0 or np.linalg.norm(dx) <= dx_tol:      # no step lowers the cost any more, or the step is negligible
             D = sp.diags(d) if sp.issparse(H) else np.diag(d)
             hist["converged"] = not hist["singular"] and at_minimum(g, d, cost, lambda m: _solve(H + m * D, -g), g_tol, dx_tol)
+            hist.stop = "singular" if hist["singular"] else "step" if np.linalg.norm(dx) <= dx_tol else "damping"
             break
+    hist.rejected = hist["factorisations"] - hist["accepted"]
+    if not (hist["finite"] and np.isfinite(g).all()):           # after a step, or a Jacobian that holds NaN or inf
+        hist.stop = "not finite"
+    hist.normal_at(partial(hessian, prob, x, kernel))
     if kernel is L2 and hasattr(prob, "question_noise"):
         prob.question_noise(x, 2 * cost, hist["dof"])
     return x, hist

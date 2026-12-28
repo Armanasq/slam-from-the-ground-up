@@ -5,9 +5,13 @@ Conventions: poses are 4x4 T_WB (slamfoundry.pose). Odometry noise is composed o
 xi = (rotation, translation) in GTSAM's Pose3 order, so a BetweenFactorPose3 with the same sigmas is the exact model.
 Time is counted in frames; q is a variance per frame, R a continuous measurement density (m^2 frame).
 """
+from functools import partial
+
 import numpy as np
+import scipy.sparse as sp
 from scipy.linalg import solveh_banded
 
+from ..optim.opt import SolveReport
 from ..core._lazy import module as _lazy_module
 gtsam = _lazy_module("gtsam")         # optional dependency: imported at first use
 
@@ -106,10 +110,32 @@ def build_graph(odo, fixes, sigmas, sigma_g, T0=None, upto=None, extra=()):
     return g, v
 
 
-def solve(graph, values):
-    """Levenberg-Marquardt with GTSAM's defaults; returns the poses as (N, 4, 4) in key order."""
-    r = gtsam.LevenbergMarquardtOptimizer(graph, values, gtsam.LevenbergMarquardtParams()).optimize()
-    return np.array([r.atPose3(k).matrix() for k in range(values.size())])
+def solve(graph, values, max_iter=100, report=False):
+    """Levenberg-Marquardt with GTSAM's defaults; returns the poses as (N, 4, 4) in key order, and with report=True also a
+    SolveReport. Its stop is read from GTSAM after the run: "max_iter", "damping" (lambda at its bound), "cost" (GTSAM's test on
+    the fall of the error) or "not finite"; converged is None, because GTSAM's test is not opt.at_minimum."""
+    params = gtsam.LevenbergMarquardtParams()
+    params.setMaxIterations(max_iter)
+    optimizer = gtsam.LevenbergMarquardtOptimizer(graph, values, params)
+    r = optimizer.optimize()
+    poses = np.array([r.atPose3(k).matrix() for k in range(values.size())])
+    if not report:
+        return poses
+    cost = [float(graph.error(values)), float(graph.error(r))]
+    finite = bool(np.isfinite(cost).all() and np.isfinite(poses).all())
+    stop = ("not finite" if not finite else "max_iter" if optimizer.iterations() >= max_iter else
+            "damping" if optimizer.lambda_() >= params.getlambdaUpperBound() else "cost")
+    rep = SolveReport(stop=stop, converged=None, cost=cost, accepted=optimizer.iterations(), finite=finite)
+    return poses, rep.normal_at(partial(_normal_matrix, graph, r))
+
+
+def _normal_matrix(graph, values):
+    """J^T J of the whitened graph at values, sparse."""
+    A = graph.linearize(values)
+    i, j, v = A.sparseJacobian_()                          # one-based triplets; the last column is the right-hand side
+    n = values.dim()                                        # from the values: a right-hand side of zeros has no triplets
+    J = sp.csc_matrix((v, (i.astype(int) - 1, j.astype(int) - 1)), shape=(int(i.max(initial=1)), n + 1))[:, :n]
+    return J.T @ J
 
 
 def nullity(graph, values):

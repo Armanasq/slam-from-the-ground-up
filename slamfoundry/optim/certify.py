@@ -8,11 +8,14 @@ the cost graph.SyncProblem evaluates (no factor 1/2). Here the unknowns are stac
 Y = [t_0 .. t_{n-1} | R_0 .. R_{n-1}] of shape (r, n + d n), r = d for poses and r > d for the lifted problem, and
 F = tr(Y M Y^T) with M = B^T B. B has d + 1 rows per edge: d for the rotation residual, one for the translation.
 """
+from functools import partial
+
 import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import LinearOperator, splu, eigsh
 from . import graph
+from .opt import SolveReport, at_minimum
 
 
 # ---------------- the problem as a quadratic form ----------------
@@ -323,7 +326,10 @@ def staircase(e, M, Y, eta, r_max=None, step0=1e-2):
     """The Riemannian staircase [@rosen2019sesync, pdf p. 16, Algorithm 1]: at rank r, certify; if the certificate's
     smallest eigenvalue is below -eta, add a row, step along its eigenvector until F falls, and solve the lifted
     problem with newton. Returns the certified Y, its rank r, and the
-    certificate of every stair."""
+    certificate of every stair; the certificate of the last one holds a SolveReport under "report": stop "certificate",
+    or "max_iter" when rank r_max is reached without one, cost the F of every stair."""
+    if not (np.isfinite(M.data).all() and np.isfinite(Y).all()):
+        raise ValueError("staircase: M or Y is not finite, so there is no cost to certify")
     n, d = e["n"], e["d"]
     r_max = r_max or d * n + 1                            # Algorithm 1 has no cap; rank dn + 1 always suffices
     stairs = []
@@ -331,6 +337,8 @@ def staircase(e, M, Y, eta, r_max=None, step0=1e-2):
         c = certify(M, Y, n, d, eta)
         stairs.append(dict(r=Y.shape[0], F=c["F"], lam=float(c["lam"][0])))
         if c["ok"] or Y.shape[0] >= r_max:
+            c["report"] = SolveReport(stop="certificate" if c["ok"] else "max_iter", converged=c["ok"],
+                                      cost=[s["F"] for s in stairs], accepted=len(stairs) - 1)
             return Y, c, stairs
         r = Y.shape[0] + 1
         v = np.r_[0.0, c["V"][:, 0]]                      # pencil eigenvector, pose 0's translation held at 0
@@ -447,13 +455,16 @@ def newton(e, M, x, r=None, g_tol=1e-9, g_abs=0.0, max_iter=100):
     matrix: Gauss-Newton's Hessian is 2 P^T (I (x) M) P, the same without the multipliers. Each step solves
     (H + mu I) dx = -g with mu raised until H + mu I factors with positive pivots and the cost falls by a fraction of
     the model's prediction. Stops when max |g| <= g_tol times max |g| at the start or <= g_abs, when no damping gives
-    a decrease (the cost is at rounding), or after max_iter steps.
-    Returns the state and a history dict (cost, max |g|, steps)."""
+    a decrease (the cost is at rounding), after max_iter steps, when the translations are not determined, or when the cost
+    or the gradient is not finite.
+    Returns the state and a SolveReport (stop "gradient", "damping", "max_iter", "singular" or "not finite") with cost,
+    max |g| per step (key "grad") and the number of steps (key "steps")."""
     d, n = e["d"], e["n"]
     prob = LiftedSync(e, r or d)
     Y = prob.to_Y(x)
     F = cost(M, Y)
-    hist = dict(cost=[F], grad=[], steps=0)
+    hist = SolveReport(cost=[F], finite=bool(np.isfinite(F)), unknowns=prob.k * (n - 1))
+    hist["grad"], hist["steps"] = [], 0
     mu, g0 = None, None
     for _ in range(max_iter):
         Ps = _tangent_maps(prob, x)
@@ -461,8 +472,12 @@ def newton(e, M, x, r=None, g_tol=1e-9, g_abs=0.0, max_iter=100):
         g = sum(P.T @ G2[a] for a, P in enumerate(Ps))
         gm = np.abs(g).max()
         hist["grad"].append(float(gm))
+        if not (np.isfinite(gm) and hist["finite"]):               # the damping loop below would not end
+            hist.stop = "not finite"
+            return x, hist
         g0 = g0 or gm
         if gm <= max(g_tol * g0, g_abs):
+            hist.stop, hist.converged = "gradient", True
             break
         S, _ = certificate_matrix(M, Y, n, d)
         H = sum(P.T @ S @ P for P in Ps) * 2
@@ -478,17 +493,33 @@ def newton(e, M, x, r=None, g_tol=1e-9, g_abs=0.0, max_iter=100):
             if pd:
                 dx = lu.solve(-g)
                 xn = prob.retract(x, dx)
-                Yn = optimal_translations(M, prob.to_Y(xn), n)
+                try:
+                    Yn = optimal_translations(M, prob.to_Y(xn), n)
+                except RuntimeError as err:                        # no measurements join the parts of the graph
+                    hist.stop, hist.singular = "singular", True
+                    hist.failures.append((hist["steps"], str(err)))
+                    return x, hist
                 Fn = cost(M, Yn)
                 pred = -(g @ dx + 0.5 * dx @ (H @ dx))
                 if Fn < F and (F - Fn) >= 1e-4 * pred:
                     break
             mu = max(mu * 10, 1e-14)
+            hist.rejected += 1
             if mu > 1e20:
-                return x, hist
+                hist.stop = "damping"
+                hist.converged = at_minimum(g, H.diagonal(), F, lambda m: splu((H + m * sp.diags(H.diagonal())).tocsc()).solve(-g))
+                return x, hist.normal_at(partial(_gauss_newton, prob, M, x))
         xn = (Yn[:, :n].T.copy(), xn[1])
         x, Y, F = xn, Yn, Fn
         hist["cost"].append(F)
+        hist.mu.append(mu)
         hist["steps"] += 1
+        hist.accepted += 1
         mu = max(mu / 10, 1e-14)
-    return x, hist
+    return x, hist.normal_at(partial(_gauss_newton, prob, M, x))
+
+
+def _gauss_newton(prob, M, x):
+    """P^T (I_r (x) M) P at x: the Gauss-Newton matrix of F = tr(Y M Y^T), without the multipliers, so that it loses rank only
+    when a direction changes no residual."""
+    return sum(P.T @ M @ P for P in _tangent_maps(prob, x))
