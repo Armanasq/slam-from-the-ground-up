@@ -300,7 +300,8 @@ class KeyframeSLAM:
 
     def _scores(self, v, upto):
         """DBoW2's L1 score of v against keyframes 0..upto-1, as a sum of minima (eq-bow-min)."""
-        return np.minimum(self.bow[:upto], v).sum(1)
+        b, part = self.bow[:upto], np.empty((32, self.bow.shape[1]), np.float32)       # 32 keyframes at a time stay in the cache
+        return np.concatenate([np.zeros(0, np.float32)] + [np.minimum(x, v, out=part[:len(x)]).sum(1) for x in (b[i:i + 32] for i in range(0, upto, 32))])
 
     # -------------------------------------------- tracking
     def relocalise(self, pts, desc, oc):
@@ -662,7 +663,8 @@ class KeyframeSLAM:
             voc = place.Vocabulary.__new__(place.Vocabulary)
             (voc.k, voc.L), voc.centres, voc.word, voc.idf = tree, a["voc_centre"], a["voc_word"], a["voc_idf"]
             voc.W, (up, down) = len(voc.idf), a["voc_edge"].T
-            voc.children = np.split(down, np.searchsorted(up, np.arange(1, len(voc.centres))))
+            cut = np.searchsorted(up, np.arange(len(voc.centres) + 1))
+            voc.children = [down[i:j] for i, j in zip(cut, cut[1:])]
         s = cls(a["K"], float(a["baseline"]), voc, cfg, scalars.pop("max_depth"), scalars.pop("row_offset"), **kw)
         for name, x in scalars.items():
             setattr(s, name, tuple(x) if isinstance(x, list) else x)

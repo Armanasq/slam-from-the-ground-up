@@ -159,14 +159,18 @@ def fit_so3(t, Rm, dt, k=4, iters=10, tol=1e-7, h=1e-6):
     t0, n = knots_for(t, dt, k)
     centre = t0 + (np.arange(n) - (k - 2) / 2) * dt
     Rc = Rm[np.clip(np.searchsorted(t, centre), 0, len(t) - 1)].copy()
-    i, _ = _segment(t, t0, dt, n, k)
+    i, u = _segment(t, t0, dt, n, k)
+    lam, Rmt = lambdas(u, k)[0], np.swapaxes(Rm, 1, 2)
     m = np.arange(len(t))
     rows = (3 * m[:, None, None, None] + np.arange(3)[None, None, :, None]).repeat(k, 1).repeat(3, 3)
     cols = (3 * (i[:, None, None, None] + np.arange(k)[None, :, None, None])
             + np.arange(3)[None, None, None, :]).repeat(3, 2)
 
-    def resid(R):
-        return log_so3_batch(np.swapaxes(Rm, 1, 2) @ so3_eval(R, t0, dt, t, k)[0])
+    def resid(R):                                            # the rotation of so3_eval, without its derivatives
+        D, Rt = log_so3_batch(np.swapaxes(R[:-1], 1, 2) @ R[1:]), R[i]
+        for j in range(1, k):
+            Rt = Rt @ exp_so3(lam[:, j, None] * D[i + j - 1])
+        return log_so3_batch(Rmt @ Rt)
 
     for it in range(1, iters + 1):
         r = resid(Rc)

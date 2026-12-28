@@ -172,8 +172,9 @@ def match_frames(p0, d0, p1, d1, radius=60.0):
     ego-motion, so a moving point is not dropped before it is tested. Returns index arrays (i0, i1)."""
     if len(p0) == 0 or len(p1) == 0:
         return np.zeros(0, int), np.zeros(0, int)
-    mask = (np.linalg.norm(p1[:, None] - p0[None], axis=2) < radius).astype(np.uint8)
-    i1, i0 = vo.match(d1, d0, mask)
+    i, j = vo._window(p1, p0, -radius, radius, radius)
+    near = np.linalg.norm(p1[i] - p0[j], axis=1) < radius
+    i1, i0 = vo._match_pairs(d1, d0, i[near], j[near], 64, 0.9)
     return i0, i1
 
 

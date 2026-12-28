@@ -368,9 +368,8 @@ def marginalize(H, b, drop):
 def sync_weights(info, d):
     """SE-Sync's isotropic weights from g2o information matrices, as its reader computes them [@rosen2019sesync code,
     SESync_utils.cpp]: tau = d / tr(Omega_t^-1); kappa = I33 in 2D and 3 / (2 tr(Omega_R^-1)) in 3D."""
-    tau = np.array([d / np.trace(np.linalg.inv(I[:d, :d])) for I in info])
-    kappa = info[:, 2, 2] if d == 2 else np.array([3 / (2 * np.trace(np.linalg.inv(I[3:, 3:]))) for I in info])
-    return kappa, tau
+    trace = lambda A: np.trace(np.linalg.inv(A), axis1=1, axis2=2)
+    return info[:, 2, 2] if d == 2 else 3 / (2 * trace(info[:, 3:, 3:])), d / trace(info[:, :d, :d])
 
 
 class SyncProblem:

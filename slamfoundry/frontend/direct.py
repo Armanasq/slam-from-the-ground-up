@@ -14,6 +14,7 @@ from ..sensors.camera import project, project_jacobian, sgbm_disparity
 from .features import bilinear, scharr
 from ..core.lie_single import exp_se3
 from ..core.pose import inv_T
+from .. import _native
 
 # DSO's residual pattern: eight pixels spread over a 5 x 5 window, the bottom-right neighbour left out (DSO Fig. 4)
 PATTERN = np.array([(0, -2), (-1, -1), (1, -1), (-2, 0), (0, 0), (2, 0), (-1, 1), (0, 2)], float)
@@ -159,29 +160,39 @@ def ssd_surface(T, I, center, size, offsets, L):
 
 # ---------------------------------------------------------------- SE(3): sparse direct alignment of two frames
 
+def _cells(A, n):
+    """The whole n x n cells of an image, each as one row: (rows of cells, columns of cells, n n)."""
+    h, w = A.shape[0] // n, A.shape[1] // n
+    return A[:h * n, :w * n].reshape(h, n, w, n).swapaxes(1, 2).reshape(h, w, n * n)
+
+
+def _select(img, ok, cell, block, g_th):
+    """The choice of select_points among the pixels where ok is True: integer pixels (N, 2)."""
+    gx, gy = scharr(img)
+    g = np.hypot(gx, gy)
+    H, W = g.shape
+    thr = np.zeros_like(g)
+    h, w = H // block * block, W // block * block
+    thr[:h, :w] = np.repeat(np.repeat(np.median(_cells(g, block), axis=2) + g_th, block, 0), block, 1)
+    for y0 in range(0, H, block):                                                # what is left of the blocks at the right and lower edge
+        for x0 in range(0 if y0 == h else w, W, block):
+            thr[y0:y0 + block, x0:x0 + block] = np.median(g[y0:y0 + block, x0:x0 + block]) + g_th
+    c = _cells(np.where(ok & (g > thr), g, -1.0), cell)
+    j = np.argmax(c, 2)
+    y, x = np.nonzero(np.take_along_axis(c, j[..., None], 2)[..., 0] > 0)
+    j = j[y, x]
+    return np.c_[cell * x + j % cell, cell * y + j // cell]
+
+
 def select_points(img, depth, cell=16, block=32, g_th=7.0, z_range=(0.5, 80.0), border=8):
     """DSO's candidate selection without its adaptive cell size: in each cell x cell square, the pixel with the
     largest gradient magnitude, kept when it exceeds the median magnitude of its block x block region plus g_th
     (grey levels per pixel) and has a valid depth in z_range. Returns pixels (N, 2) and depths (N,)."""
-    gx, gy = scharr(np.asarray(img, float))
-    g = np.hypot(gx, gy)
-    H, W = g.shape
-    thr = np.zeros_like(g)
-    for y0 in range(0, H, block):
-        for x0 in range(0, W, block):
-            thr[y0:y0 + block, x0:x0 + block] = np.median(g[y0:y0 + block, x0:x0 + block]) + g_th
-    ok = (g > thr) & np.isfinite(depth) & (depth > z_range[0]) & (depth < z_range[1])
+    ok = np.isfinite(depth) & (depth > z_range[0]) & (depth < z_range[1])
     ok[:border], ok[-border:], ok[:, :border], ok[:, -border:] = False, False, False, False
-    score = np.where(ok, g, -1.0)
-    u = []
-    for y0 in range(0, H - cell + 1, cell):
-        for x0 in range(0, W - cell + 1, cell):
-            c = score[y0:y0 + cell, x0:x0 + cell]
-            j = np.argmax(c)
-            if c.flat[j] > 0:
-                u.append((x0 + j % cell, y0 + j // cell))
-    u = np.array(u, float).reshape(-1, 2)
-    return u, depth[u[:, 1].astype(int), u[:, 0].astype(int)].astype(float)
+    kernel = _native.load("direct")
+    u = (kernel.select if kernel else _select)(np.asarray(img, float), ok, cell, block, g_th)
+    return u.astype(float), depth[u[:, 1], u[:, 0]].astype(float)
 
 
 def backproject(u, z, K):
@@ -198,6 +209,43 @@ def brightness_terms(ref, a, b):
     """eq-direct-affine: the reference intensities as the current frame should see them, e^a I1 + b, and the
     derivatives of the residual r = I2(u') - e^a I1 - b with respect to a and b."""
     return np.exp(a) * ref + b, -np.exp(a) * ref, -np.ones_like(ref)
+
+
+def _reference(I1, uL, X, KL):
+    """Grey values of the points in the reference image and their Jacobian for method 'ic': ref (N,), J (N, 6)."""
+    g1x, g1y = scharr(I1)
+    gr = np.stack([bilinear(g1x, uL[:, 0], uL[:, 1]), bilinear(g1y, uL[:, 0], uL[:, 1])], 1)
+    J_ic = pose_rows(np.einsum("ni,nij->nj", gr, project_jacobian(X, KL)), X)   # eq-direct-jac-ic
+    return bilinear(I1, uL[:, 0], uL[:, 1]), J_ic
+
+
+def _step(I2, ref, J_ic, X, KL, T, a, b, k, brightness=True, last=np.inf, grad2=None):
+    """The sums of one Gauss-Newton step over the n points inside the image: n, the Huber cost, the squared residuals, H and g in
+    the order (rho, theta, a, b). H and g are None when n < 50 or the mean cost is above last. grad2, the gradient of I2, gives the
+    Jacobian of method 'fc' in place of J_ic. The compiled twin knows neither this nor brightness, and always returns H and g."""
+    q = X @ T[:3, :3].T + T[:3, 3]
+    ok = q[:, 2] > 0.1
+    u2 = np.full((len(X), 2), -1.0)
+    u2[ok] = project(q[ok], KL)
+    ok &= inside(u2, I2.shape)
+    n = int(ok.sum())
+    if n < 50:
+        return n, 0.0, 0.0, None, None
+    pred, da, db = brightness_terms(ref[ok], a, b)
+    r = bilinear(I2, u2[ok, 0], u2[ok, 1]) - pred                            # eq-direct-cost
+    w = np.minimum(1.0, k / np.maximum(np.abs(r), 1e-12))                        # Huber weights
+    cost, square = np.sum(np.where(np.abs(r) <= k, 0.5 * r * r, k * (np.abs(r) - 0.5 * k))), np.sum(r ** 2)
+    if cost / n > last:
+        return n, cost, square, None, None
+    if grad2 is None:
+        J = np.exp(a) * J_ic[ok]
+    else:
+        g2 = np.stack([bilinear(g, u2[ok, 0], u2[ok, 1]) for g in grad2], 1)
+        J = pose_rows(np.einsum("ni,nij->nj", g2, project_jacobian(q[ok], KL)) @ T[:3, :3], X[ok])
+    if brightness:
+        J = np.c_[J, da, db]
+    Jw = J * w[:, None]
+    return n, cost, square, Jw.T @ J, Jw.T @ r
 
 
 def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", brightness=True, iters=30,
@@ -219,44 +267,30 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
     X = backproject(uu, np.repeat(z, len(pattern)), K)                       # reference points, camera 1
     info = {"iters": [], "sec_per_iter": 0.0}
     n_tot, t_tot, rms, share = 0, 0.0, np.nan, 0.0
+    kernel, m = _native.load("direct") if method == "ic" else None, 8 if brightness else 6
     for L in range(levels, -1, -1):
         s = 2.0 ** -L
         KL = np.diag([s, s, 1.0]) @ K
-        uL = uu * s
-        g1x, g1y = scharr(P1[L])
-        ref = bilinear(P1[L], uL[:, 0], uL[:, 1])
         if method == "ic":
-            gr = np.stack([bilinear(g1x, uL[:, 0], uL[:, 1]), bilinear(g1y, uL[:, 0], uL[:, 1])], 1)
-            J_ic = pose_rows(np.einsum("ni,nij->nj", gr, project_jacobian(X, KL)), X)   # eq-direct-jac-ic
+            ref, J_ic = (kernel.reference if kernel else _reference)(P1[L], uu * s, X, KL)
         else:
-            g2x, g2y = scharr(P2[L])
+            ref, grad2 = bilinear(P1[L], uu[:, 0] * s, uu[:, 1] * s), scharr(P2[L])
         last, it = np.inf, 0
         for it in range(1, iters + 1):
             t0 = time.perf_counter()
-            q = X @ T[:3, :3].T + T[:3, 3]
-            ok = q[:, 2] > 0.1
-            u2 = np.full((len(X), 2), -1.0)
-            u2[ok] = project(q[ok], KL)
-            ok &= inside(u2, P2[L].shape)
-            if ok.sum() < 50:                                # too few points left in the image: stop here
+            if kernel:
+                n, cost, square, H, g = kernel.step(P2[L], ref, J_ic, X, KL, T, a, b, k)
+            elif method == "ic":
+                n, cost, square, H, g = _step(P2[L], ref, J_ic, X, KL, T, a, b, k, brightness, last)
+            else:
+                n, cost, square, H, g = _step(P2[L], ref, None, X, KL, T, a, b, k, brightness, last, grad2)
+            if n < 50:                                       # too few points left in the image: stop here
                 break
-            pred, da, db = brightness_terms(ref[ok], a, b)
-            r = bilinear(P2[L], u2[ok, 0], u2[ok, 1]) - pred                     # eq-direct-cost
-            w = np.minimum(1.0, k / np.maximum(np.abs(r), 1e-12))                    # Huber weights
-            cost = np.mean(np.where(np.abs(r) <= k, 0.5 * r * r, k * (np.abs(r) - 0.5 * k)))
-            if cost > last:                                                          # undo the last step
+            if cost / n > last:                                                      # undo the last step
                 T, a, b = T_prev, a_prev, b_prev
                 break
-            last, rms, share = cost, float(np.sqrt(np.mean(r ** 2))), float(ok.mean())
-            if method == "ic":
-                J = np.exp(a) * J_ic[ok]
-            else:
-                g2 = np.stack([bilinear(g2x, u2[ok, 0], u2[ok, 1]), bilinear(g2y, u2[ok, 0], u2[ok, 1])], 1)
-                J = pose_rows(np.einsum("ni,nij->nj", g2, project_jacobian(q[ok], KL)) @ T[:3, :3], X[ok])
-            if brightness:
-                J = np.c_[J, da, db]
-            Jw = J * w[:, None]
-            d = -np.linalg.solve(Jw.T @ J + 1e-9 * np.eye(J.shape[1]), Jw.T @ r)
+            last, rms, share = cost / n, float(np.sqrt(square / n)), n / len(X)
+            d = -np.linalg.solve(H[:m, :m] + 1e-9 * np.eye(m), g[:m])
             T_prev, a_prev, b_prev = T, a, b
             T = T @ exp_se3(d[:6])
             if brightness:
@@ -266,7 +300,7 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
             if np.linalg.norm(d[:6]) < tol:
                 break
         info["iters"].append(it)
-    info["rms"], info["valid"], info["lost"] = rms, share, bool(ok.sum() < 50)   # at the last accepted state
+    info["rms"], info["valid"], info["lost"] = rms, share, n < 50   # at the last accepted state
     info["sec_per_iter"] = t_tot / max(n_tot, 1)
     return T, (a, b), info
 

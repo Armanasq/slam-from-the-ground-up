@@ -6,11 +6,14 @@ Conventions: descriptors are uint8 arrays (N, 32), 256 bits, as cv2.ORB returns 
 float array over the W words, L1-normalised. Frames are indices into one sequence; a query i only searches frames
 j <= i - gap. Scan Context rows are rings (near to far), columns are sectors counter-clockwise from the sensor's +x axis.
 """
+from functools import cached_property
+
 import numpy as np
 from scipy import sparse
 
+from .. import _native
 from . import twoview, vo
-from .features import POPCOUNT, hamming
+from .features import POPCOUNT, _popcount64, hamming
 
 # ---------------------------------------------------------------- labels
 
@@ -26,6 +29,11 @@ def revisit_labels(p, radius=4.0, gap=100):
 
 
 # ---------------------------------------------------------------- vocabulary of binary words
+
+
+def _words64(D):
+    """Descriptors (N, bytes) as 64-bit words, filled up with zeros."""
+    return np.pad(D, ((0, 0), (0, -D.shape[1] % 8))).view(np.uint64)
 
 
 def _majority(D):
@@ -83,17 +91,26 @@ class Vocabulary:
         counts = np.bincount(self.transform(D), minlength=self.W)
         self.idf = np.log(len(D) / np.maximum(counts, 1))
 
+    @cached_property
+    def _table(self):
+        """The children of every node as one array, filled up with -1, and the centres as 64-bit words."""
+        n = np.array([len(c) for c in self.children])
+        table = np.full((len(n), max(n.max(), 1)), -1)
+        table[np.arange(table.shape[1]) < n[:, None]] = np.concatenate(self.children)
+        return table, _words64(self.centres)
+
     def transform(self, D):
         """Word id of every descriptor: from the root, the child with the smallest Hamming distance, down to a leaf."""
+        table, centres = self._table
         node = np.zeros(len(D), int)
-        for _ in range(self.L):
-            todo = np.flatnonzero([len(self.children[v]) > 0 for v in node])
-            if len(todo) == 0:
-                break
-            for v in np.unique(node[todo]):
-                m = todo[node[todo] == v]
-                ch = self.children[v]
-                node[m] = ch[np.argmin(hamming(D[m], self.centres[ch]), 1)]
+        for s in range(0, len(D), 1024):                                   # small enough for the cache
+            d, at = _words64(D[s:s + 1024])[:, None], node[s:s + 1024]
+            for _ in range(self.L):
+                ch = table[at]
+                dist = _popcount64(d ^ centres[ch]).sum(-1).astype(int)
+                dist[ch < 0] = 1 << 30
+                best = ch[np.arange(len(at)), np.argmin(dist, 1)]
+                at[:] = np.where(best < 0, at, best)
         return self.word[node]
 
 
@@ -116,6 +133,9 @@ def similarity_matrix(V):
     """All pairwise L1 scores of the L1-normalised rows of V (n, W), through the inverted index: for non-negative
     vectors of unit L1 norm, 1 - |a - b|_1 / 2 = sum_i min(a_i, b_i), so only words two images share contribute.
     # eq-bow-min"""
+    kernel = _native.load("place") if V.dtype == np.float32 else None
+    if kernel:
+        return kernel.similarity(np.ascontiguousarray(V))
     M = sparse.csc_matrix(V)
     S = np.zeros((len(V), len(V)), np.float32)
     for w in range(M.shape[1]):
@@ -202,7 +222,7 @@ def scan_context(P, nr=20, ns=60, lmax=80.0, z_offset=0.0):
     ring = np.minimum((r[keep] / (lmax / nr)).astype(int), nr - 1)
     sec = np.minimum(((np.arctan2(y[keep], x[keep]) % (2 * np.pi)) / (2 * np.pi / ns)).astype(int), ns - 1)
     sc = np.full(nr * ns, -np.inf)
-    np.maximum.at(sc, ring * ns + sec, z[keep])
+    np.maximum.at(sc, ring * ns + sec, z[keep].astype(float))              # the type of sc: a cast inside `at` makes it 40 times slower
     sc[~np.isfinite(sc)] = 0.0
     return sc.reshape(nr, ns)
 

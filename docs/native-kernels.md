@@ -16,6 +16,71 @@ Written before the kernels below were started. The inner loops move to a lower-l
 
 The shares come from cProfile, which charges small Python functions too much, so they are upper estimates.
 
+The jobs that this table leaves out follow in "Every other job".
+
+## Every other job
+
+`tools/slamfoundry_pipelines.py <job>`, 2026-12-28, with the kernels and the repairs in NumPy described below. One core of a busy machine (load 5 to 12), so a time can be a third too high. Every job landed on its known answer first. A real use is one drive of KITTI 00 (4541 images or scans), the 2280 images of EuRoC V2_01, 1000 depth images, or one call. "Left to gain" is what would be saved if all NumPy and Python work took no time. OpenCV, SciPy, LAPACK, GTSAM, zlib and the kernels are counted apart, because a new kernel would not replace them. The job's name in the tool is in brackets.
+
+| Job | Time | A real use | Left to gain | Where the rest of the time is | Largest functions of ours |
+|---|---|---|---|---|---|
+| `system.KeyframeSLAM` (slam) | 66 ms per frame, twice that at 4500 frames | 7 min | 45 %, 3 min | OpenCV 50 %, kernels 4 % | none over 5 % at 300 frames; before the repairs `_scores` had 11 % and `Vocabulary.transform` 7 % at 4500 |
+| `grid.match`, a scan map with several resolutions (match) | 39 ms per scan | 3 min | 69 %, 2 min | kernel 30 %; it all runs on the GPU with `SLAMFOUNDRY_CUDA=1` | the tables of the coarse maps, 40 % |
+| `semantic`, labels into voxels (semantic) | 20 ms per scan | 1.5 min | nearly all, 1.5 min | without the network that makes the labels | `project` 65 %, already plain array work |
+| `localise` in a saved map (localise) | 109 ms per image | 2 min for 1000 images | 27 %, 30 s | OpenCV 73 % | none over 4 % once the words are found |
+| `place`, Scan Context and its search (place) | 7.5 ms per scan | 34 s | 97 %, 33 s | | `scan_context` 90 % |
+| `dynamic.rgbd_vo` (rgbd) | 50 ms per image | 50 s | 60 %, 30 s | OpenCV 39 % | `vo._match_pairs` 12 %, `match_frames` 10 % |
+| `grid`, an occupancy map (map2d) | 11 ms per scan | 50 s | 53 %, 27 s | kernel 47 % | `grid.cells` 32 % |
+| `Vocabulary.transform`, words of an image (words) | 5 ms per image | 23 s | all, 23 s | | `transform` |
+| `Vocabulary`, training (vocabulary) | 38 ms per 1000 descriptors | 17 s for 455000 | nearly all, 17 s | | `_majority` 34 %, `kmedians` 56 % |
+| `vio.StereoInertial` (live) | 20 ms per image | 46 s | 23 %, 11 s | OpenCV 73 %, kernels 4 % | none over 3 % |
+| `calib.calibrate_rotation`, camera and IMU (camera_imu) | 3 s | 3 s | nearly all, 3 s | | `_exp_batch` 42 %, `gyro_delta` 34 % |
+| `spline.fit`, 11395 poses (spline) | 0.25 s per 1000 poses | 2.8 s | 88 %, 2.5 s | LAPACK and SciPy 11 % | `log_so3_batch` 29 % |
+| `vio.StereoTracker` (tracker) | 12 ms per image | 28 s | 6 %, 2 s | OpenCV 94 % | |
+| `direct.direct_vo` (direct) | 132 ms per frame | 10 min | 9 %, 1 min | OpenCV 81 %, the new kernel 10 % | none over 3 % |
+| `maps.build` for changes (change) | 1.8 ms per image | 2 s | unknown | the kernel hides in `build`, cProfile cannot see it | |
+| `gnss`, frames of a million fixes (gnss) | 0.7 s | 0.7 s | all | | `from_ecef` 72 % |
+| `maps.octree_nodes`, a million voxels (octree) | 0.5 s | 0.5 s | all | | |
+| `certify.certify`, sphere2500 (certify) | 0.55 s | 0.55 s | 47 % | SciPy's SuperLU 53 % | |
+| `camera.calibrate`, 15 views (camera) | 0.33 s | 0.33 s | 73 % | SciPy 22 % | `rotvec_to_R` 32 % |
+| `certify.newton`, sphere2500 (newton) | 1.1 s | 1.1 s | 14 % | SuperLU 86 % | |
+| `certify.chordal_start`, sphere2500 (chordal) | 0.16 s | 0.16 s | 30 % | SciPy 60 %, LAPACK 10 % | |
+| `similarity_matrix`, all pairs of images (similarity) | 1.8 s for 4541 images | 1.8 s | 0 | the new kernel | |
+| `save`, `load`, a map of 300 frames (save, load) | 0.5 s, 0.08 s | | 5 %, 33 % | zlib | |
+| `compare.compare` (compare) | 58 ms | 58 ms | 91 % | | `score` 29 % |
+| `direct.align_affine` (affine) | 46 ms per template | | 50 % | SciPy 44 % | |
+| `assoc`: EKF, joint compatibility, FastSLAM (ekf, jcbb, fastslam) | 0.6, 1.6 and 1.2 ms per step | under 1 s | 85 to 92 % | LAPACK 8 to 15 % | |
+| `fusion.solve`, GNSS and odometry (fusion) | 0.1 ms per pose | 0.5 s | next to nothing | GTSAM, which cProfile charges to `solve` | |
+
+What follows from it:
+
+- Two jobs were worth a kernel, by the time saved in a real use and a highest gain over 1.5: `direct` (271 ms per frame before, half of it ours) and `similarity_matrix` (27 s before). Both passed the bars and are in the table of kernels
+- `KeyframeSLAM` has the most left, but spread over many functions. Without the largest one, 5 %, it would be 1.05 times faster
+- Scan Context cannot reach 5 times. To give the same bits a kernel needs the same `arctan2` and `hypot`, which are 2.1 of its 5.7 ms on an idle core: at most 2.7 times
+- Training a vocabulary and finding words pass the bar on paper. They save 17 and 23 s in a drive and were third and fourth in line; not tried
+- `chol.cpp` could take SuperLU's place in `certify`. Not tried
+
+### Waste taken out first
+
+Repeated work, loops over rows and slow casts, repaired in NumPy. The results are equal bit for bit on the development data and on data not used before. Processor time, old and new code in turns:
+
+| Function | What was slow | Gain | On new data |
+|---|---|---|---|
+| `certify.certificate_matrix` | one small sparse matrix per pose | 75 | 114 |
+| `assoc.jcbb`, `nearest_neighbour` | the same chi-square quantile again and again | 7.4 | 7.5 |
+| `calib.calibrate_rotation` | logarithms one matrix at a time | 5.9 | 5.8 |
+| `Vocabulary.transform` | a loop over the nodes of the tree | 3.2 | 3.1 |
+| `place.scan_context` | `np.maximum.at` with a cast inside | 2.8 | 2.0 |
+| `certify.chordal_start` | weights one edge at a time | 2.4 | 2.1 |
+| `direct.select_points` | medians and maxima one block at a time | 2.1 | 1.5 to 2.2 |
+| `dynamic.rgbd_vo` | a mask of all pairs of keypoints | 1.6 | 1.5 |
+| `spline.fit_so3` | derivatives that nobody read | 1.5 | 1.2 |
+| `certify.newton` | the certificate above | 1.3 | 4.0 |
+| `Vocabulary`, training | its last step, `transform` | 1.3 | 1.0 |
+| `system.KeyframeSLAM`, all of KITTI 00 | `transform`, and `_scores` in a long map | 1.13 | 1.1 on 150 frames |
+
+New data: KITTI 07, EuRoC MH_01, TUM walking_halfsphere, the graphs manhattan and intel, scans 3000 to 3059 of KITTI 00. A shorter form of the lens model's `r ** 3` gained nothing (0.97 and 1.09 times) and was put back.
+
 ## Rules for every kernel
 
 1. The NumPy function stays, as the reference and as the fallback. Without a compiler the install succeeds and everything runs
@@ -47,8 +112,10 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 | `chol.cpp` | SuperLU in a step of `solve.solve` without elimination: a multifrontal sparse Cholesky factorisation whose symbolic step is done once | on four pose graphs 3.2 to 5.1 times faster than SuperLU, on three held-out ones 2.8, 3.7 and 5.4 times. The bar is 1.5 here, because SuperLU is compiled too. See "The graph solver" |
 | `graph.cpp` | residuals and Jacobians of `factors.Between` on SE(2) and SE(3) | 8.6 to 9.8 times, held out 8.0 to 8.8. At most 8e-16 from NumPy. With both kernels `solve.solve` is 1.9 to 3.0 times faster |
 | `tsdf.cpp` | `tsdf.tangent_planes`, `_touched` and `_fuse` for a depth image, `_beams` for a scan | in NumPy they are about 90 % of an image of TUM fr3 at voxels of 1 cm (0.3 s). On sitting_static the normals 5.6 times, the blocks 8.4, the voxels 11, the three together 8.4 times, `integrate_depth` 4.3 times; the beams of KITTI 00 at 0.2 m 10 times, `integrate_scan` 6.1 times. On the held-out walking_static and scans from 1000 the three 11, the beams 8.4, `integrate_depth` 4.0 and `integrate_scan` 6.0 times. Equal bit for bit. All on a busy machine; the normals alone were once at 4.7, before they kept only the rows they need |
+| `direct.cpp` | `_select`, `_reference` and `_step` in `direct`: the points of a frame, their grey values and Jacobians, the sums of a Gauss-Newton step (method "ic") | on KITTI 00 select 5.7 to 6.0 times, reference 36 to 39, step 9.3 to 9.8 times; `align_se3` 7.3 to 7.9 times, `direct_vo` 1.6 to 1.9 times. On the held-out KITTI 07 5.5 to 5.9, 40 to 44, 9.2 to 9.7, 7.1 to 8.5 and 1.9 times. The points are equal, the sums within 3e-14, and after 180 frames the positions differ by 2e-12 m. What is left of `direct_vo` is OpenCV's stereo matcher. The step alone FAILED the bar at first, with 4.7 to 4.8 times; taken in blocks of 64 points, two divisions at a time, it passed. The first selection compared square roots where NumPy has `hypot`: equal on every camera image, but with a changed gain or contrast 4 of 924 selections differed. Now `hypot` decides between lengths that are nearly equal, and none differs |
+| `place.cpp` | `place.similarity_matrix`, the scores of all pairs of images | 4541 images of KITTI 00 29 to 1.8 s (16 times), 1000 images 12 to 13 times; 1000 of the held-out KITTI 07 13.7 times. Equal bit for bit. Only for single precision, which is what chapter 15 uses |
 
-Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149, TUM fr3 walking_static for `tsdf`.
+Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149, TUM fr3 walking_static for `tsdf`, KITTI 07 for `direct` and `place`.
 
 ## The graph solver
 
@@ -176,5 +243,16 @@ Reading files is not a target: the slowest reader, a g2o graph of 2500 poses, ta
 Time divided by the time of the best C++ version; below 1 is faster. No language reaches 1.2 times, so both kernels stay in C++. Against the plain C++ loop, which is what slamfoundry ships, Rust is 1.17 to 1.23 times faster, right at the bar; that is 0.1 ms of a 23 ms iteration. Sources and limits: `tools/language_trial/`.
 
 A third job, on 2026-12-28: the sums of a registration step, in C, C++ and Rust. C takes as long as C++. Rust is 1.21 to 1.27 times faster for NDT, over the bar on all four scans tried, and 1.11 to 1.23 times for GICP, mostly under it. The arithmetic is the same line by line, so this is a difference between compilers (GCC and LLVM). The loop is in Rust where `rustc` is found and in C++ elsewhere. A whole registration takes the same time with either, because the search is most of it.
+
+Four more loops on the same day, each written again in Rust with the same algorithm. Time of C++ divided by the time of Rust, so above 1 Rust is faster; the range is over three runs on KITTI 00 and three on the held-out KITTI 07:
+
+| Loop | C++ over Rust |
+|---|---|
+| points of a direct alignment | 0.92 to 1.30 |
+| their reference values | 0.99 to 1.10 |
+| a Gauss-Newton step | 0.98 to 1.08 |
+| similarity of all pairs of images | 0.96 to 1.10 |
+
+None is over 1.2 in every run, so all four are in C++. The points come nearest, on a busy machine: 1.28, 1.15 and 1.30 on KITTI 00, 0.92, 1.09 and 1.19 on KITTI 07, and the difference is 1 ms of a frame of 130. Two loops were clearly faster in Rust for a while, and each time the cause was a detail of the C++ code. GCC's `std::nth_element` made Rust 1.7 to 1.8 times faster at the medians; a partition without branches closed the gap. A test for NaN inside the innermost loop gave Rust 1.14 to 1.21 at the similarity; the test now comes once, before the loop. Go (gccgo) took 3.0 to 3.2 times as long as C++ there, and with four goroutines on four cores it was as fast as one core of C++. Its garbage collector also stopped the process with "found bad pointer in Go heap" until it was switched off.
 
 Threads FAIL the rule: the results are equal bit for bit, but four cores make `ba.solve` only 0.99 to 1.26 times faster on the two BAL problems. They reach 1.5 to 2.0 times where 80 cameras see every point. The code was removed.

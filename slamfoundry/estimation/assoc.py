@@ -11,12 +11,19 @@ Conventions:
   measurement (chapter 05). Angles are wrapped in both
 - the EKF-SLAM state is (robot, landmark slot 0, slot 1, ...), slots in the order landmarks were first seen
 """
+from functools import lru_cache
+
 import numpy as np
 import scipy.sparse as sp
-from scipy.stats import chi2
+from scipy import stats
 from . import filters
 
 TAU = 2 * np.pi
+
+
+class chi2:
+    """SciPy's chi-square quantile, looked up once per argument: it takes 0.1 ms, more than the test it is for."""
+    ppf = staticmethod(lru_cache(None)(stats.chi2.ppf))
 
 
 def wrap(a):

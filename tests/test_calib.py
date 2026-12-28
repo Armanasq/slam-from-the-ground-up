@@ -3,6 +3,7 @@ shifts, central differences, an explicit matrix inverse, and simulations with ex
 import numpy as np
 from slamfoundry import calib
 from slamfoundry.lie import exp_so3, log_so3
+from slamfoundry.core import lie_single
 
 
 def test_gyro_delta_constant_rate_is_exp():
@@ -81,3 +82,12 @@ def test_gyro_delta_is_second_order_against_analytic_rotation():
         assert err < 2 * dt ** 2, (dt, err)
         errs.append(err)
     assert errs[0] / errs[1] > 3.0                                  # halving dt quarters the error
+
+
+def test_log_of_many_rotations_is_the_log_of_each():
+    """Bit for bit, on both sides of 90 degrees, at the identity, and next to half a turn."""
+    w = np.random.default_rng(4).normal(size=(4000, 3))
+    w *= (np.r_[np.geomspace(1e-12, 1e-3, 1000), np.linspace(1e-3, np.pi, 2997), 0, np.pi - 1e-9, np.pi / 2] / np.linalg.norm(w, axis=1))[:, None]
+    R = np.array([lie_single.exp_so3(x) for x in w])
+    assert np.array_equal(calib.log_batch(R), [lie_single.log_so3(r) for r in R])
+    assert np.abs(calib.log_batch(R[:3900]) - w[:3900]).max() < 1e-9

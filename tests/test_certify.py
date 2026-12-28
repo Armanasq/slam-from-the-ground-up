@@ -57,6 +57,33 @@ def test_certificate_at_noise_free_truth():
     assert abs(w[0]) < 1e-9 and w[3] > 1e-3
 
 
+@pytest.mark.parametrize("translations", [True, False])
+def test_certificate_away_from_the_optimum_by_blocks(translations):
+    """S = M - diag(0, Lambda_1, ..., Lambda_n), written into a dense matrix block by block."""
+    X, e = _graph(kappa=2.0, tau=5.0)
+    n = e["n"]
+    nt, M = (n, cf.data_matrix(e)) if translations else (0, cf.data_matrix(e)[n:, n:])
+    Y = np.random.default_rng(5).normal(size=(4, M.shape[0]))
+    S, Lam = cf.certificate_matrix(M, Y, n, 3, nt)
+    want = M.toarray()
+    for i in range(n):
+        A = Y[:, nt + 3 * i:nt + 3 * i + 3].T @ (Y @ M.toarray())[:, nt + 3 * i:nt + 3 * i + 3]
+        want[nt + 3 * i:nt + 3 * i + 3, nt + 3 * i:nt + 3 * i + 3] -= (A + A.T) / 2
+    assert np.abs(Lam).max() > 1 and np.abs(S.toarray() - want).max() < 1e-12 * np.abs(want).max()
+
+
+@pytest.mark.parametrize("d", [2, 3])
+def test_weights_of_se_sync_by_definition(d):
+    """tau = d / tr(Omega_t^-1), kappa = Omega_33 in the plane and 3 / (2 tr(Omega_R^-1)) in space, one measurement at a time."""
+    A = np.random.default_rng(6).normal(size=(7, 3 * d - 3, 3 * d - 3))
+    info = A @ np.swapaxes(A, 1, 2) + np.eye(3 * d - 3)
+    kappa, tau = graph.sync_weights(info, d)
+    for I, k, t in zip(info, kappa, tau, strict=True):
+        C = [np.linalg.solve(B, np.eye(len(B))) for B in (I[:d, :d], I[d:, d:])]
+        assert np.isclose(t, d / np.trace(C[0]), rtol=1e-12)
+        assert np.isclose(k, I[2, 2] if d == 2 else 1.5 / np.trace(C[1]), rtol=1e-12)
+
+
 def test_min_eigenvalue_matches_lapack_and_counts_inertia():
     X, e = _graph(kappa=2.0, tau=5.0)
     M = cf.data_matrix(e)

@@ -406,10 +406,11 @@ def drive(monkeypatch):
 
 
 def _state(s, left_out=("log", "events", "closures", "snaps", "snap_every", "timing")):
-    """Everything in a KeyframeSLAM but what save() names as left out, growing arrays cut to what is in use."""
+    """Everything in a KeyframeSLAM but what save() names as left out, growing arrays cut to what is in use. The
+    vocabulary's _table is made from its children and centres when it is first needed."""
     d, n = {k: v for k, v in vars(s).items() if k not in left_out}, s.ob.n
     d["ob"] = {k: v[:n] if isinstance(v, np.ndarray) else v for k, v in vars(s.ob).items()}
-    d["obD"], d["bow"], d["voc"], d["M"] = s.obD[:n], s.bow[:len(s.kfT)], s.voc and vars(s.voc), vars(s.M)
+    d["obD"], d["bow"], d["voc"], d["M"] = s.obD[:n], s.bow[:len(s.kfT)], s.voc and {k: v for k, v in vars(s.voc).items() if k != "_table"}, vars(s.M)
     return d
 
 
