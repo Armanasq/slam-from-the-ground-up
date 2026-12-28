@@ -121,4 +121,4 @@ def test_mypy_finds_the_flat_names(tmp_path, monkeypatch):
     out = api.run(["--no-incremental", "--follow-imports=silent", "--python-executable", sys.executable, "probe.py"])[0]
     errors = [l for l in out.splitlines() if ": error:" in l]
     assert len(errors) == 1 and "no_such_name" in errors[0], out                 # the planted wrong name is the only error
-    assert "estimation.vio.State" in out, out
+    assert "estimation._vio_sim.State" in out, out                    # the part that defines it

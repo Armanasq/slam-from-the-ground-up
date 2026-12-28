@@ -125,7 +125,7 @@ static void imu_factor(const double *xi, const double *xj, const double *m, doub
 }
 
 // ---------------------------------------------------------------- the window
-constexpr double BEHIND = 1e3;       // whitened error charged for a point behind the camera; the same in slamfoundry/estimation/vio.py
+constexpr double BEHIND = 1e3;       // whitened error charged for a point behind the camera; the same in slamfoundry/estimation/_vio_window.py
 
 struct Window {
     idx n, m, o, f;

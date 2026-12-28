@@ -5831,6 +5831,9 @@ Schur marginalisation, an MSCKF with the landmark null-space projection and an o
 a loosely coupled EKF, a KLT stereo front end, the observability matrix of the linearised filter, and StereoInertial, which
 joins rectification, front end, start and window into one object that takes one image pair at a time.
 
+This file is the public module. What it holds is written in the files _vio_*.py beside it, one part each:
+sim, imu, start, window, filter, tracker and live. Replacing a name here (vio.imu_between = mine) replaces it in the parts too.
+
 Conventions (chapters 01, 03, 19):
 - States are body (IMU) poses in a z-up world, R = R_WB, p = p_WB, v in the world frame; biases (b_g, b_a) as in
   slamfoundry.imu and slamfoundry.preint, g_W = (0, 0, -GRAVITY).

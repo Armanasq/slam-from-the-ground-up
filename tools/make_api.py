@@ -124,6 +124,9 @@ def names(path):
                     if isinstance(t, ast.Name) and not t.id.startswith("_"):
                         value = " ".join(ast.unparse(v).split())
                         constants[t.id] = value if len(value) <= 60 else value[:57] + "..."
+        elif isinstance(node, ast.ImportFrom) and node.level == 1 and (node.module or "").startswith("_vio_"):     # written in a part
+            for found, of_part in zip((blocks, constants, elsewhere), names(path.parent / f"{node.module}.py")):
+                found.update({a.name: of_part[a.name] for a in node.names if a.name in of_part})
         elif isinstance(node, ast.ImportFrom) and (node.level or (node.module or "").startswith("slamfoundry")):
             base = path.parents[node.level - 1] if node.level else ROOT
             source = base.joinpath(*(node.module or "").split("."))

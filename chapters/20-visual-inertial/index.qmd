@@ -64,7 +64,7 @@ Two families do the estimation. A sliding-window smoother keeps a fixed number o
 course) and their landmarks as unknowns, solves the whole nonlinear problem again at every keyframe, and summarises what leaves the window as a
 Gaussian prior [@qin2018vinsmono, pdf p. 8]. The multi-state constraint Kalman filter (MSCKF) keeps the current IMU state and
 a window of past camera poses in its state, and uses a feature track when it ends or when old poses are pruned; it
-triangulates the point only to linearise and never adds it to the state [@mourikis2007msckf, pdf pp. 2 and 4 to 5]. This chapter builds both in `slamfoundry/estimation/vio.py` on the same front end, the same IMU
+triangulates the point only to linearise and never adds it to the state [@mourikis2007msckf, pdf pp. 2 and 4 to 5]. This chapter builds both in `slamfoundry.vio` (`slamfoundry/estimation/vio.py` and the `_vio_*.py` files beside it) on the same front end, the same IMU
 model and the same keyframes, so their differences come from the estimators.
 
 The two systems this chapter would naturally compare with, OpenVINS (an MSCKF) and VINS-Mono (a window), are not
@@ -174,7 +174,7 @@ s = 2.000000, v_x = [-0.0, 1.0, 2.0] m/s
 Check H1 runs the same call in the lab: {{< var ch20.h1_out >}}. The core of `align`, one interval's two block rows
 of @eq-align with $g$ and $s$ unknown:
 
-```{.python filename="slamfoundry/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/_vio_start.py"}
             yp = m.dp + RiT @ (R_B[j] - R_B[i]) @ t_BC
             yv = m.dv.copy()
             Ap[:, 3 * i:3 * i + 3] = -RiT * T
@@ -307,7 +307,7 @@ once inside $H_0'$ and once as factors. That shortcut had been kept because dele
 keyframes with too few points (ledger entry D3); with the corrected IMU integration that loss did not recur. Dropping
 instead of marginalising removed the prior's pose block and made the system singular (D3).
 
-```{.python filename="slamfoundry/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/_vio_window.py"}
         Hmm, Hmr, Hrr = Hcc[:15, :15], Hcc[:15, 15:], Hcc[15:, 15:]
         Hmm_i = _ginv(Hmm) if self.fej else np.linalg.inv(Hmm + 1e-12 * np.eye(15))
         Hp = Hrr - Hmr.T @ Hmm_i @ Hmr
@@ -362,7 +362,7 @@ noise it practically never is, and in that test the window was honest.
 The repair is the rule of @eq-lm: the damping belongs on the diagonal of the whole matrix, so on the landmarks' blocks before
 they are eliminated. @sec-bundle-adjustment does that in `bundle_adjust`, and `Window` does now:
 
-```{.python filename="slamfoundry/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/_vio_window.py"}
             for _try in range(8):
                 S, b, cost, el = w._reduced(lam)
                 A = S + lam * np.diag(np.diag(S)) + 1e-9 * np.eye(len(S))
@@ -465,7 +465,7 @@ course gates them with a $\chi^2$ test at 95 %, where the paper only names a Mah
 wrong positions of the point, about 10 cm off in depth and 3 cm across. Orange dots: the point at its true
 position. Left: as measured. Right: after @eq-nullspace.](figures/projected-residual.png){#fig-vio-nullspace}
 
-```{.python filename="slamfoundry/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/_vio_filter.py"}
 def nullspace_project(Hx, Hf, r):
     """Project a feature's stacked residual onto the left null space of Hf (eq-nullspace): Q2^T r and Q2^T Hx, with
     Q2 the last rows - 3 columns of the full QR factor of Hf [@mourikis2007msckf, pdf p. 4, eq. 23]."""
@@ -540,7 +540,7 @@ and each clone's measurement Jacobian uses the clone's estimate from the moment 
 estimates these products telescope to the true-state ones and the null space is back, to
 {{< var ch20.o_fej_angle >}} rad.
 
-```{.python filename="slamfoundry/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/_vio_filter.py"}
         if self.fej:                                                   # eq-fej
             F[6:9, 0:3] = -hat(v1 - self.v_fe - GW * dt)
             F[3:6, 0:3] = -hat(p1 - self.p_fe - self.v_fe * dt - 0.5 * GW * dt**2)

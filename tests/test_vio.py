@@ -549,3 +549,28 @@ def test_a_position_fix_away_from_the_body_origin():
     for _ in range(5):
         f.update_position(np.array([2 * np.cos(0.05), 2 * np.sin(0.05), 0.0]), 1e-3, [2.0, 0.0, 0.0])
     assert np.allclose(log_so3(f.R), [0, 0, 0.05], atol=1e-5) and np.allclose(f.p, 0, atol=1e-6)
+
+
+def test_a_name_replaced_in_vio_is_replaced_where_it_is_used(monkeypatch):
+    """vio is written in several files. Tests, tools and chapters replace these names to compare one version with another."""
+    sim = vio.simulate(2.0, seed=1)
+    frames = [(k * sim.dt, i, z) for k, i, z in sim.frames]
+    imu, x0, seen = (sim.t, sim.gyro, sim.acc), vio.sim_state(sim, 0), set()
+    names = "imu_between", "_imu_jac", "triangulate", "nullspace_project"
+    old = {n: getattr(vio, n) for n in names}
+
+    def run():
+        vio.run_window(frames, sim.cam, x0, imu=imu, fej=False)      # fej=False: the window that calls _imu_jac
+        vio.run_msckf(frames, sim.cam, x0, 1e-4 * np.eye(15), imu)
+    with _native.off():                                           # the kernels call none of the four
+        with monkeypatch.context() as m:
+            for name in names:
+                m.setattr(vio, name, lambda *a, _n=name, **k: seen.add(_n) or old[_n](*a, **k))
+            run()
+        assert seen == set(names)
+        seen.clear()
+        run()
+    assert not seen and all(getattr(vio, n) is old[n] for n in names)
+    for part in (vio._vio_sim, vio._vio_start, vio._vio_imu, vio._vio_window, vio._vio_filter, vio._vio_tracker, vio._vio_live):
+        for name, value in vars(part).items():
+            assert name.startswith("__") or getattr(vio, name, value) is value, (part.__name__, name)
