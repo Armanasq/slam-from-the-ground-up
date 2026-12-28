@@ -87,7 +87,7 @@ New data: KITTI 07, EuRoC MH_01, TUM walking_halfsphere, the graphs manhattan an
 2. Same input, same output: exactly for integers and indices, to 1e-12 relative for sums of floats. `tests/test_native.py` checks it, with empty, strided and wrong-shaped input
 3. On real input the kernel is at least 5 times faster than its twin, and the job around it at least 1.5 times (`tools/native_speed.py`). Under either bar it is deleted
 4. The pipeline still lands on its known answer, and its result moves by at most 1e-6 m (1e-9 relative in the cost for bundle adjustment)
-5. A kernel checks shapes and index ranges before it touches memory, releases the interpreter lock, uses one thread and no fused multiply-add, so a result does not depend on the machine
+5. A kernel checks shapes and index ranges before it touches memory, releases the interpreter lock, uses no fused multiply-add, and gives the same bits with any number of threads, so a result does not depend on the machine. More than one thread only on request, see "Threads inside a kernel"
 6. The stack is chosen for each task on its own, by the rule in "Which language". No new run-time dependency for a user who does not build the kernel
 
 Rule 2 was narrowed on 2026-12-24 after the MSCKF kernel had failed it: 8 of 7857 landmarks on V2_01 differed by up to 8e-9. These are tracks of wrong matches, most of them triangulated tens to hundreds of kilometres away, and the gate rejects all of them. Where a last-bit change of the input moves NumPy's own answer by more than 1e-12, the kernel may differ by at most 10 times that movement. Everywhere else 1e-12 stays, and so does rule 4 (`landmarks_over` in `tools/native_speed.py`). On the same day this was extended to the gradient b of the sliding window.
@@ -107,7 +107,7 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 | `window.cpp` | linearisation, landmark elimination and cost in `vio.Window` | on V2_01, linearisation 11.7 times, cost 30 times, `run_window` about 5 times over 600 keyframes; the error is 0.0427 m either way and positions move by at most 2.1e-9 m. On the held-out V1_03 it FAILS rule 2, see below |
 | `msckf.cpp` | triangulation, feature rows and propagation in `vio.Filter` | on V2_01, 1169 triangulations 1941 to 11 ms (176 times), feature rows 23 times, propagation 7 times, the filter 4.4 times; on the held-out V1_03 the filter 5.5 times with the same error, 0.050 m |
 | `preint.cpp` | the loop of `preint.preintegrate` for one interval with noise | on V2_01 about 200 times (80 with a bias walk), and `run_window` 9.3 to 4.6 ms per keyframe with the window kernel on; on the held-out V1_03 207 times. At most 1.6e-15 from NumPy. At rest its covariance equals one summed by hand to 7e-16 |
-| `lidar.cpp` | nearest neighbours, map upkeep and the normal equations in `lio` | on KITTI 00, map update 5.9 times, registration 6.2 times, odometry 4.3 times; on the held-out scans 1000 to 1149 77.7 to 16.0 ms per scan. Poses are equal bit for bit. The shell search alone was 2.7 to 3.1 times faster and missed the bar; keeping nine candidates per point between iterations, with a distance bound that proves the answer unchanged, passed it. `keep_first_per_voxel` stays in NumPy: compiled it was about 3 times faster |
+| `lidar.cpp` | nearest neighbours, the voxel filter, map upkeep and the normal equations in `lio` | on KITTI 00, map update 5.9 times, registration 6.2 times, odometry 4.3 times; on the held-out scans 1000 to 1149 77.7 to 16.0 ms per scan. Poses are equal bit for bit. The shell search alone was 2.7 to 3.1 times faster and missed the bar; keeping nine candidates per point between iterations, with a distance bound that proves the answer unchanged, passed it. On 2026-12-28 `keep_first_per_voxel` followed for one point per voxel, on scans of KITTI 00 6.5 times faster than NumPy on a fast core and 5.1 on a slow one: an earlier attempt that sorted into columns gave 3 times, a hash table that branches at every point 4.3. The same table gives `registration.voxel_downsample`, 6.5 and 5.1 times at 0.5 m, 7.7 and 5.9 at 1 m, equal bit for bit. The map update now copies the columns of the map before it where it can (2.3 times faster than building them anew as before), and the candidates of a point stay sorted between two steps. `Odometry.step` over the scans 0 to 299: 22.2 to 11.3 ms, 1.91 times in the median of four rounds, every pose, share and map point equal bit for bit |
 | `maps.cpp` | `maps.scan_update`, the rays of an occupancy map | on KITTI 00 with voxels of 0.2 m 9 times, `maps.build` 2.8 times; on the held-out scans 8.6 and 2.6 times. Equal bit for bit. The NumPy code was rewritten first and is itself about 3 times faster than before |
 | `grid.cpp` | the two-level search of `grid.correlate` | consecutive scans 8 times, `grid.match` 3.5 times; on the held-out scans 6.2 to 7.7 and 2.9 to 3.2 times, the lower values on a busy machine. The loop closures of chapter 25 6 and 4 times. Equal bit for bit. See "Limits of the search kernel" |
 | `registration.cpp`, `registration.rs` | the sums of a step of NDT and GICP in `registration.register` | on KITTI 00, NDT 23 times and GICP 20 times with the Rust loop, 20 and 17 with the C++ one; `register` 4.2 and 3.5 times. On the held-out scans 2500 and 3500 `register` 4.4 and 5.4 times (NDT), 3.2 times (GICP). Poses differ by at most 2e-16 and lie 5 to 25 mm from the ground truth. What was left was the search in SciPy's k-d tree, now `tree.cpp`. The terms of a pair are in `registration.h`, which the CUDA kernel uses too |
@@ -193,6 +193,29 @@ A whole scan of KITTI 00, thinned to 0.5 m, made into a cloud and registered, in
 
 The third row is NumPy: `voxel_downsample` sorted rows of three numbers and took 77 to 85 ms for a scan at 0.25 m. Sorting one number per voxel takes 11 to 14 ms and gives the same bits. It is on for everybody, kernels or not.
 
+## Threads inside a kernel
+
+`SLAMFOUNDRY_THREADS=4` lets the kernels of the registration (`tree.cpp`, `registration.cpp`) use four threads. The default is 1, because many jobs already run one process on each core. The work is cut into chunks of a fixed size and the partial sums are added in the order of the chunks, so any number of threads gives the same bits; `tests/test_native_threads.py` holds 1 to 4 and more to that, a hundred times. The threads are those of the standard library and stay between two calls (`threads.h`): starting three takes 0.1 ms, handing work to waiting ones under 1 us. OpenMP would be one more thing to install and was not timed.
+
+Rule, fixed before the measurement: a job keeps its threads if four cores make it at least 1.3 times faster by the clock on the wall. KITTI 00, medians of 12 runs in turns on two fast and two slow cores with other jobs on them (load 35 to 50); the efficiency is the gain divided by the number of threads:
+
+| Job | 2 threads | 3 threads | 4 threads | Efficiency with 4 |
+|---|---|---|---|---|
+| covariances of the neighbours | 1.92 | 2.60 | 3.19 | 80 % |
+| eigenvectors of the covariances | 1.84 | 1.84 | 2.04 | 51 % |
+| `Cloud`, all of it | 1.56 | 1.78 | 1.95 | 49 % |
+| `register`, point-to-plane, local maps | 1.36 | 1.49 | 1.54 | 39 % |
+| `register`, GICP | 1.22 | 1.67 | 1.70 | 43 % |
+| `register`, NDT | 1.08 | 1.38 | 1.29 | 32 % |
+
+NDT was measured again because it lies at the limit: 1.48, 1.30, 1.54 and 1.62 times in four rounds of 25, so it stays. With threads in the search only and not in the sums it gained 1.03 to 1.29.
+
+- Adding partial sums changed the last bits of NDT and GICP once, with one thread too: over 50 pairs of scans of KITTI 00 the poses moved by at most 4e-15, with the same number of iterations and pairs. Point-to-plane is equal bit for bit
+- `LidarSLAM` on KITTI 06 takes 122 and 116 ms per scan besides the odometry with one thread, 77 and 106 with two, 69 and 91 with three, 63 and 89 with four (wall clock, two rounds, load 24 to 35 in the first and 27 to 48 in the second). Loops, poses and covariances are the same bits in all eight runs. The bar of 100 ms is met with three and four threads, with two only on the quieter machine, and not with one
+- The eigenvectors come from `numpy.linalg.eigh`, which keeps the interpreter lock, so Python threads gained nothing. With more than one thread the kernel calls the same LAPACK function that NumPy has loaded and gets the same bits. Where it cannot find it, NumPy does the work as before
+- A `Cloud` of 9700 points takes 40 ms with one thread, small_gicp 20 to 26 for its tree and covariances. The gap stays: 15 ms are LAPACK's eigenvectors, and a faster formula would give other bits. Thinning is the other way round, 1.6 ms against 7 to 9
+- NDT sums on separate arrays with explicit vectors, a trial: with four numbers per vector (AVX2) 1.38 to 1.41 times faster than the Rust loop on a fast core and 1.53 on a slow one, with two numbers per vector, which every x86-64 has, 0.86 to 1.11. The bar was 1.5, so it was not kept
+
 ## The points of a direct alignment: no kernel
 
 `direct.select_points` takes the pixel with the strongest gradient in every cell, if it is above the median of its block. NumPy did it one block at a time. Taken over all blocks at once it is 2.1 times faster, with the same bits, and that version is the one in use.
@@ -237,7 +260,7 @@ Rules, on top of the ones for every kernel:
 1. Compared with the fastest CPU code there is, transfer included, after one call to warm up. The whole job is at least 1.5 times faster, or the kernel is deleted
 2. The same results: integers and indices exact, sums of floats to 1e-12, pipelines on their known answers
 3. Real CUDA C++ in `slamfoundry/_native/<name>_cuda.cu`, built only where nvcc is found. No torch, no other new dependency
-4. Off unless `SLAMFOUNDRY_CUDA=1`: a process pays for a CUDA context in time and memory, and the chapters run up to 24 at once
+4. Off unless asked for: a process pays for a CUDA context in time and memory, and the chapters run up to 24 at once. `SLAMFOUNDRY_CUDA=1` asks for the card, and a kernel that is not there is an error. `SLAMFOUNDRY_CUDA=auto` takes the card where the kernel is built and a card answers, and the processor elsewhere, without an error; `python -m slamfoundry` says which
 5. An error on the GPU raises, with CUDA's own message. It never returns a wrong or a partial result
 6. The size from which the GPU wins is measured and written down; below it the C++ kernel runs
 
@@ -296,6 +319,13 @@ of both cameras and 300 images of EuRoC MH_01, and held out on KITTI 00 frames 3
 - This is OpenCV 4.10 on a processor with AVX2 and FMA. Another version, or a processor without FMA, may round differently; `tests/test_cuda_orb.py` compares with the OpenCV that is installed
 - An image with colour, with a side of 62 pixels or less, with more than 32 767 rows or columns or with more than 2^26 pixels runs in OpenCV as before
 - Both images of a keyframe in one call was not tried: the card and the copies are 2.6 of the 7.8 ms, and the right image is needed at one frame in three
+
+### Another OpenCV
+
+The ORB and tracker kernels promise OpenCV's bytes, and another version of OpenCV may round differently. The first time a process takes one of the two, `_native.cuda` runs a fixed image of 240 x 200 pixels through OpenCV and through the kernel (ORB: points, levels, responses and descriptors; tracker: rectification, corners, optical flow both ways) and raises a `RuntimeWarning` with the kernel's name and OpenCV's version if a byte differs. The kernel is used all the same, under `auto` too.
+
+- It takes 30 to 40 ms for ORB and 16 to 36 ms for the tracker the first time, at a load of 40, and now and then more: 1 of 100 runs of the ORB check took 113 ms. OpenCV runs in a thread of its own with OpenCL off there: its first ORB call otherwise looks for OpenCL devices and takes 0.25 s or more
+- The image was chosen so that OpenCV without its AVX2 and FMA code (`OPENCV_CPU_DISABLE=AVX2,FMA3`) differs in ORB and in the corners; `tests/test_cuda_choice.py` runs that. It is one image, so a version that rounds differently only elsewhere passes. No difference of this kind could be made for the optical flow and the rectification; their part is shown only to report a changed bit
 
 ### The tracker on the GPU
 

@@ -2,7 +2,9 @@
 // The inner loop exists twice, here and in registration.rs. setup.py takes the Rust one where rustc is found, because there it is
 // the faster of the two (docs/native-kernels.md), and this one elsewhere. The checks of the input are here for both.
 #include "registration.h"
+#include "threads.h"
 #include <cstdint>
+#include <vector>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
@@ -53,12 +55,25 @@ static py::object sums(bool ndt, const Reals &P, const Reals &Mu, const Reals &A
     inside(J, Mu.shape(0), "j: an index outside Mu");
     Reals H({6, 6}), g(6);
     double *h = H.mutable_data(), *b = g.mutable_data();
-    int bad;
+    std::fill_n(h, 36, 0.0), std::fill_n(b, 6, 0.0);
+    constexpr int64_t CHUNK = 1024;
+    struct Part { double H[36], g[6]; int bad; };
+    std::vector<Part> parts((I.shape(0) + CHUNK - 1) / CHUNK);
+    const threads::Team team;
     {
         py::gil_scoped_release nogil;
-        bad = registration_sums(ndt, I.shape(0), P.data(), Mu.data(), A.data(), C.data(), R.data(), I.data(), J.data(), h, b, P.shape(0), Mu.shape(0));
+        const double *p = P.data(), *mu = Mu.data(), *a = A.data(), *c = C.data(), *r = R.data();
+        const int64_t *i = I.data(), *j = J.data(), n_p = P.shape(0), n_mu = Mu.shape(0);
+        team.chunks(I.shape(0), CHUNK, [&](int64_t k, int64_t from, int64_t to) {
+            Part &s = parts[k];
+            s.bad = registration_sums(ndt, to - from, p, mu, a, c, r, i + from, j + from, s.H, s.g, n_p, n_mu);
+        });
     }
-    if (bad) return py::none();
+    for (const Part &s : parts) {                       // in the order of the pairs
+        if (s.bad) return py::none();
+        for (int k = 0; k < 36; ++k) h[k] += s.H[k];
+        for (int k = 0; k < 6; ++k) b[k] += s.g[k];
+    }
     return py::make_tuple(H, g);
 }
 

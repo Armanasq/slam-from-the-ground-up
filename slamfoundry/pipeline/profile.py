@@ -226,10 +226,10 @@ class TwoThreadModel(system.KeyframeSLAM):
         self.track_free, self.t_frame = -np.inf, []         # tracking thread free at; per frame (arrive, start, done)
         self.kf_offered, self.kf_made_frame = 0, []
 
-    def step(self, imL, imR, k=None):
+    def step(self, imL, imR=None, k=None, depth=None):
         self._start = max(self.i * self.period, self.track_free)
         self._t0, self._kf_s = self.clock(), 0.0
-        super().step(imL, imR, k)
+        super().step(imL, imR, k, depth)
         done = self._start + (self.clock() - self._t0 - self._kf_s)
         self.t_frame.append((self.i - 1) * self.period), self.t_frame.append(self._start), self.t_frame.append(done)
         self.track_free = done

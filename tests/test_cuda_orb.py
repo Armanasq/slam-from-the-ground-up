@@ -102,7 +102,9 @@ def test_what_the_card_does_not_do_runs_on_the_cpu(monkeypatch):
         def orb(self, *a):
             raise AssertionError("the card was used")
     im = texture(120, 160)
-    monkeypatch.setitem(_native._loaded, "orb_cuda", Refuse())
+    refuse = Refuse()
+    monkeypatch.setitem(_native._loaded, "orb_cuda", refuse)
+    monkeypatch.setitem(_native._equal, refuse, True)                          # as if it had been compared with OpenCV
     monkeypatch.setattr(_native, "_cuda", True)
     with pytest.raises(AssertionError, match="was used"):
         vo.orb_features(im)

@@ -83,8 +83,12 @@ def seeds(name):
         add("corners", [a, 10, 0.01, 5.0, all_])
     elif name == "lidar":
         P = rng.uniform(-2, 2, (60, 3))
+        add("keep_first", [P, 0.5])
+        add("voxel_means", [P, 0.5])
         add("update", [P[:40], P[40:], 0.5, 4.0, O, 9.0])
         grid = lambda: k.update(P, np.zeros((0, 3)), 0.5, 4.0, O, 9.0)[1]
+        first, before = k.update(P[:40], P[:0], 0.5, 4.0, O, 9.0)
+        add("update@grown", [first, P[40:], 0.5, 4.0, O, 9.0], lambda: lambda *a: k.update(*a, before))
         method("Grid.query", grid, [P[:7] + 0.01, 5, 1.0])
         method("Grid.normal_equations", grid, [P[:7] + 0.01, 5, 2.0, 0.3, O, 0.1, 0.05])
     elif name == "maps":
@@ -118,6 +122,14 @@ def seeds(name):
         add("gicp", [P, np.tile(I3, (5, 1, 1)), I3, Mu, info, i, j])
     elif name == "tree":
         P = r(size=(60, 3))
+
+        def threaded(*a):
+            os.environ["SLAMFOUNDRY_THREADS"] = "2"            # with one thread it leaves the work to NumPy
+            try:
+                return k.eigh(*a)
+            finally:
+                del os.environ["SLAMFOUNDRY_THREADS"]
+        add("eigh", [np.tile(np.eye(3), (70, 1, 1)), np.linalg._umath_linalg.__file__], lambda: threaded)
         add("Tree.__init__", [P], lambda: lambda A: (lambda t: (t.query(P[:3], 4, 9.0), t.covariances(min(3, max(len(A), 1)))))(k.Tree(A)))
         method("Tree.query", lambda: k.Tree(P), [P[:7] + 0.01, 4, 1.0])
 

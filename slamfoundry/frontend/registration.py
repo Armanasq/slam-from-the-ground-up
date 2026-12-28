@@ -17,6 +17,10 @@ from ..core.pose import hat, inv_T, make_T, rotation_angle, rotvec_to_R, transfo
 
 def voxel_downsample(P, size):
     """Centroid of the points in each occupied voxel of edge `size` (m)."""
+    kernel = _native.load("lidar") if np.ndim(size) == 0 and P.dtype == float and P.shape[1:] == (3,) else None
+    mean = kernel and kernel.voxel_means(P, size)
+    if mean is not None:
+        return mean
     key = np.floor(P / size).astype(np.int64)
     low = key.min(0, initial=0)
     x, y, z = (int(n) + 1 for n in key.max(0, initial=0) - low.astype(object))
@@ -64,7 +68,9 @@ class Cloud:
     def __init__(self, P, k=20, eps=1e-3):
         self.P = np.asarray(P, float)
         self.tree = Tree(self.P)
-        w, V = np.linalg.eigh(local_covariances(self.P, k, self.tree))
+        S, kernel = local_covariances(self.P, k, self.tree), _native.load("tree")
+        lapack = getattr(np.linalg, "_umath_linalg", None)
+        _, V = lapack and kernel and kernel.eigh(S, lapack.__file__) or np.linalg.eigh(S)
         self.N = V[:, :, 0]                                    # eigenvector of the smallest eigenvalue
         self._V, self._eps = V, eps
 

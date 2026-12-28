@@ -596,6 +596,20 @@ def two_rooms(drive):
     return s, see, path, other, path[11] @ system.inv_T(path[10]) @ path[11] @ system.inv_T(path[0])
 
 
+def test_health_follows_a_loss_and_a_new_piece(drive):
+    """Twelve good frames, five dark ones, then another room: its first frame begins piece 12, named by its keyframe."""
+    s, see, path = drive
+    assert s.health() == ("ok", 0, "")
+    for _ in range(5):
+        s.step(see(DARK), IM)
+        assert s.health()[:2] == ("lost", 0) and "prediction" in s.health().why
+    n, other = len(s.kfT), _room(seed=1)[0]
+    for T, why in ((path[0], "a new piece of the map starts here"), (path[1], "")):
+        s.step(see(T, other), IM)
+        assert s.health() == ("ok", n, why)
+    assert system.KeyframeSLAM(s.K, s.b, None).health() == ("lost", 0, "no frame yet")
+
+
 def test_every_pose_carries_its_piece(two_rooms, tmp_path):
     s, see, path, other, move = two_rooms
     s.save(tmp_path / "m.npz")
@@ -829,24 +843,27 @@ def test_a_vocabulary_has_a_file_of_its_own(tmp_path):
         place.Vocabulary.load(tmp_path / "none")
 
 
+def _with_depth(see, T):
+    """The image at pose T and the scene's own depths at the pixels of its points."""
+    im = see(T)
+    u, d, o, z = _room()[0](T)
+    D = np.full((480, 640), np.nan)
+    px = np.rint(u).astype(int).clip(0, [639, 479])
+    D[px[:, 1], px[:, 0]] = z
+    once = np.unique(px @ [1, 640], return_counts=True, return_inverse=True)
+    D[tuple(px[once[2][once[1]] > 1].T[::-1])] = 0                               # two points on one pixel: no depth
+    return im, D
+
+
 def test_depth_images_in_place_of_the_right_one(drive):
     """The scene's own depths, written at the pixels of its points, and a camera without error: the poses are the answer. A baseline
     twice as long, which only sets the weight of a depth, changes nothing here."""
     s, see, path = drive
 
-    def view(T):
-        im = see(T)
-        u, d, o, z = _room()[0](T)
-        D = np.full((480, 640), np.nan)
-        px = np.rint(u).astype(int).clip(0, [639, 479])
-        D[px[:, 1], px[:, 0]] = z
-        once = np.unique(px @ [1, 640], return_counts=True, return_inverse=True)
-        D[tuple(px[once[2][once[1]] > 1].T[::-1])] = 0                           # two points on one pixel: no depth
-        return im, D
     for b in (0.5, 1.0):
         m = system.KeyframeSLAM(s.K, b, s.voc, s.cfg)
         for T in path[:10]:
-            im, D = view(T)
+            im, D = _with_depth(see, T)
             m.step(im, depth=D)
         assert np.abs(m.trajectory() - path[:10]).max() < 1e-6 and m.row_offset is None and len(m.M.X) > 300
     for bad in (dict(), dict(imR=IM, depth=D), dict(depth=D[:-1])):
@@ -880,3 +897,13 @@ def test_two_drives_down_one_street_are_joined(tmp_path, monkeypatch):
     for i, j, Z in A.loops:
         E = system.inv_T(system.inv_T(G[frame[i]]) @ G[frame[j]]) @ Z
         assert np.linalg.norm(E[:3, 3]) <= 2.50 and np.degrees(np.linalg.norm(lie.log_so3(E[:3, :3]))) <= 2.28
+
+
+def test_the_two_thread_model_takes_a_depth_image(drive):
+    """A queue that accepts every keyframe changes nothing, so the poses are the answer, as for the system it models."""
+    s, see, path = drive
+    m = profile.TwoThreadModel(s.K, 0.5, s.voc, s.cfg, period=0.05, max_queue=10**9)
+    for T in path[:10]:
+        im, D = _with_depth(see, T)
+        m.step(im, depth=D)
+    assert np.abs(m.trajectory() - path[:10]).max() < 1e-6 and len(m.frame_times()) == 10

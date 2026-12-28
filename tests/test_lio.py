@@ -566,3 +566,21 @@ def test_slipped_is_a_share_that_has_fallen_not_one_that_is_only_low_or_weak():
         judge._finish(np.eye(4), P, share, weak)
     assert judge.lost == [False, False, True, True, False, True, True]
     assert judge.slipped == [False, False, False, True, False, False, True]
+
+
+def test_health_says_what_the_lists_say_and_counts_the_places_that_nothing_measured():
+    """The same shares, limit 0.49, and three scans in a row that may stay out of the map. The fourth is let in, and piece 1 begins. With an IMU, patience
+    0, the scan is let in at once and stays in its piece."""
+    P, none, along = np.random.default_rng(0).uniform(-5, 5, (50, 3)), np.zeros((0, 6)), np.eye(6)[:1]
+    for patience, pieces in ((3, [0, 0, 0, 0, 0, 0, 0, 1, 1]), (0, [0] * 9)):
+        judge = lio._ScanToMap()
+        judge._begin(None, 0.49)
+        judge.patience = patience
+        assert judge.health() == ("lost", 0, "no scan yet")
+        said = []
+        for share, weak in ((1.0, none), (0.60, none), (0.60, along), (0.0, none), (0.2, none), (0.2, none), (0.2, none), (0.2, none), (0.6, none)):
+            judge._finish(np.eye(4), P, share, weak)
+            said.append(judge.health())
+        assert [h.state for h in said] == ["ok", "ok", "weak", "lost", "lost", "lost", "lost", "lost", "ok"] and [h.piece for h in said] == pieces
+        assert (said[2].why, said[3].why, said[4].why, said[8].why) == ("the scan does not hold 1 of the 6 directions of the pose", "the scan could not be registered",
+                                                                        "20% of the scan match the map, 49% are asked", "")

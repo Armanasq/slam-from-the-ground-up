@@ -51,6 +51,8 @@ def interpolate_poses(stamps, T, query, method="se3", extrapolate="raise", max_g
         raise ValueError(f"method in {METHODS}, extrapolate in {EXTRAPOLATE}")
     stamps = _check_stamps(stamps)
     T = np.asarray(T, float)
+    if T.shape != (len(stamps), 4, 4):
+        raise ValueError(f"{name}: {len(stamps)} stamps need ({len(stamps)}, 4, 4) poses, got {T.shape}")
     q = int_ns(query, "query stamps")
     before, after = q < stamps[0], q > stamps[-1]
     outside = before | after
