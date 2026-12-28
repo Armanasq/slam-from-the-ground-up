@@ -49,12 +49,14 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   inverse, such as none at all, or any other error of `T_BC`
 - One run of the tracker per flight says little about small differences: on MH_01 noise of one grey level in the images moves the MSCKF's ATE by 13.5 % (standard deviation, six runs)
 - `vio.Window` and `vio.run_msckf` gain information along global position and yaw that no measurement gives, unless they are called with `fej=True`: after 20 s of simulated flight
-  211 to 529 times (window) and 1028 to 1632 times (MSCKF) what a start known to 1 rad, 1 m and 10 m/s held, against 1.0002 and 1.0000 at most with it (`tests/test_first_estimates.py`).
+  211 to 529 times (window) and 1028 to 1632 times (MSCKF) what a start known to 1 rad, 1 m and 10 m/s held, against 1.0003 and 1.0000 at most with it (`tests/test_first_estimates.py`).
   This list said before that the window's covariance is honest without first estimates. That holds only for a start that is known well, and there the NEES cannot show the fault: over 64 flights of 30 s it is
   the same with and without (`tools/window_nees.py`), because the start's own information is larger than the one gained. `fej=False` is still the default of `Window`, `run_window`, `StereoInertial`, `Filter` and
   `run_msckf`, because the chapters' numbers of the window were made with it; their MSCKF runs ask for `fej=True`.
-  On V1_01, V2_01, MH_01 and MH_03, six tracking runs each, first estimates move the window's ATE by -3.1 to +4.8 mm and lower its yaw error on all four, by 21 to 34 % (`tools/window_flights.py`). Four flights do not show that
+  On V1_01, V2_01, MH_01 and MH_03, six tracking runs each, first estimates move the window's ATE by -2.7 to +2.8 mm and lower its yaw error on all four, by 28 to 33 % (`tools/window_flights.py`). Four flights do not show that
   this holds on others. Without them the window and the MSCKF end three and four of the four flights claiming to know the yaw better than the start did
+- `vio.Window(imu=False, fej=True)` can break: one stereo-only run of 30, on MH_03, ended with an ATE of 5.5 m where the other five have 0.12 to 0.16 m (`tools/window_flights.py stereo`). The window as a whole turns away from its
+  first estimates; why is not known. Leave `fej` off without an IMU
 - Chapters 10, 12 and 29: a tracked point keeps its latest descriptor. For odometry this is no loss that one run per dataset shows: chapter 16's
   system without loops has an ATE of 8.74 m with it and 7.04 m with a representative descriptor on KITTI 00, and 0.049 and 0.064 m on EuRoC V2_01.
   It costs matches when the camera comes back to a place, which these odometries never use; `slamfoundry.system` keeps the representative one

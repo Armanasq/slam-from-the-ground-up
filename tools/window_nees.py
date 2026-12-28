@@ -19,7 +19,7 @@ prints is found with 80 % power. A smaller error stays unseen.
   F1  written 2026-12-28, before its run: first estimates (Window(fej=True)), 30 s, without Huber: mean pose and velocity NEES inside the same bands, pose 4.86 to
       7.29 and velocity 2.21 to 3.93. The same flights without them are printed beside it. NEES cannot show the fault that first estimates
       cure, information gained along global position and yaw, because this start is known to 1 mrad and 1 mm: tests/test_first_estimates.py does.
-      Result: pose 5.41 and velocity 2.93 with first estimates, 5.42 and 2.93 without
+      Result: pose 5.41 and velocity 2.94 with first estimates, 5.42 and 2.93 without
 Smoke: 4 flights of 3 s; K1 and K2 must pass, C1 and C2 are printed only."""
 import json
 import multiprocessing as mp

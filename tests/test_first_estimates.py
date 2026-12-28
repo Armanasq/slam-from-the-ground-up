@@ -1,5 +1,7 @@
 """Global position and yaw cannot be measured by cameras and an IMU, so no estimator may gain information along them. The start is known
 badly here (1 rad, 1 m, 10 m/s), because a start known well hides a gain: from 0.1 rad and 0.05 m/s the window's 516 times read as 1.05."""
+import contextlib
+
 import numpy as np
 import pytest
 
@@ -82,3 +84,41 @@ def test_a_clone_keeps_the_propagated_position():
     f.camera(0, *sim.frames[1][1:])
     assert np.linalg.norm(f.p - propagated) > 0.05
     assert np.array_equal(f.clones[0][1], f.p) and np.array_equal(f.clones[0][3], propagated)
+
+
+def push(steps_at_first, n=None):
+    """The largest change, in standard deviations, that marginalising a keyframe makes in the step the window would take next. Pixels wrong by 2 px, of
+    which the window knows nothing, keep forces in it. steps_at_first=False: optimize takes its Jacobians at the estimate, marginalize at the first ones."""
+    sim = vio.simulate(3.0, seed=2, n_landmarks=200, sigma_px=2.0)
+    w, change = vio.Window(sim.cam, NOISE, 4, iters=30, huber=1e9, fej=True), []
+    marginalize, w.marginalize = w.marginalize, lambda: None
+
+    def step():
+        w.fej = steps_at_first
+        H, g, _, _ = w._reduced()
+        w.fej = True
+        C = np.linalg.inv(H)
+        return C @ g / np.sqrt(np.diag(C))
+
+    for i, (k, ids, z) in enumerate(sim.frames[:n]):
+        pim = vio.imu_between(sim.t, sim.gyro, sim.acc, sim.t[sim.frames[i - 1][0]], sim.t[k], w.X[-1].bg, w.X[-1].ba, NOISE) if i else None
+        w.fej = steps_at_first
+        w.add(sim.t[k], ids, z, pim, None if i else vio.sim_state(sim, 0))
+        w.fej = True
+        if i == 0:
+            w.set_prior(np.repeat([1e-2, 1e-3, 0.05, 5e-3, 0.05], 3))
+        if len(w.X) > w.n_win:
+            before = step()
+            marginalize()
+            change.append(np.abs(step() - before[15:]).max())
+    return max(change)
+
+
+@pytest.mark.parametrize("native", [True, False])
+def test_marginalisation_does_not_push_the_window(native):
+    """Eliminating the oldest keyframe is exact algebra, so the step of the others stays what it was, if the prior and optimize take the Jacobians at the same
+    place. With optimize at the estimate and the prior at the first estimates, a marginalisation changes it by up to 0.13 standard deviations."""
+    with _native.off() if not native else contextlib.nullcontext():
+        assert push(True, None if native else 12) < 1e-6
+    if native:
+        assert push(False) > 0.05

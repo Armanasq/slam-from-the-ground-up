@@ -1,5 +1,5 @@
 """What do first estimates (vio.Window(fej=True), vio.run_msckf(fej=True)) change on real flights?
-Usage: python tools/window_flights.py sim | smoke | track | fly
+Usage: python tools/window_flights.py sim | smoke | track | fly | stereo
 
 Written before the first run (2026-12-28). EuRoC V1_01, V2_01, MH_01, MH_03, chapter 20's front end, start and prior. Old and new run on the
 same tracks, so the comparison is paired. One tracking run per flight says little (docs/msckf-diagnosis.md, step 13: noise of one grey
@@ -9,24 +9,31 @@ What can be seen, before the run: unpaired, with 6 and 6 runs at 13.5 %, a chang
 difference inside its 95 % t-interval counts as not seen.
   sim    what to expect: 8 simulated flights of 60 s from the same prior: position, yaw drift, claimed yaw deviation, old and new. If the
          expected change is below what can be seen, a zero on the flights is the likely answer and no argument against the fix
-         Result, before any flight: window ATE 28.85 -> 28.81 mm (difference -0.04 +- 0.26), MSCKF 31.19 -> 31.19; yaw drift 3.6 -> 3.5 mrad (+- 1.3); velocity
+         Result: window ATE 28.85 -> 28.90 mm (difference +0.05 +- 0.26), MSCKF 31.19 -> 31.19; yaw drift 3.6 -> 3.5 mrad (+- 1.5); velocity
          NEES the same to 0.01; claimed yaw deviation 12.16 -> 12.26 mrad (window) and 11.94 -> 12.16 (MSCKF). The start's own 10 mrad of yaw covers
          what the old ones gain. So a change of the ATE or the yaw that can be seen is not expected
   smoke  known answers on V2_01, seed 0: the old window and the filter with first estimates give the ATE that chapter 20 publishes
          (results.json, to 0.1 mm)
+  stereo the window without an IMU, ATE only, V2_02 too. Written before its run: seed 0 has to give the 158.0 and 206.1 mm that chapter 20 publishes for the old one. The question
+         is V2_02, where seed 0 alone gets worse, 206 -> 233 mm. That is the tracker's noise if the interval over the 6 runs holds zero, and a loss if it lies above
 Measures: ATE of the positions (SE(3), as the chapter) of the states that left the window; yaw error (yaw of R_true R^T): its drift from the
 first to the last 5 s, and its RMS about its mean; velocity NEES (3 dof) and claimed yaw deviation of the newest state, samples 5 s apart from 2 s
 after the start. The NEES of both is far above 3 with the densities of the data sheet; that is known and not the question here.
 
 Result (means of 6 tracking runs, old -> new; the intervals are over the tracker's noise, not over flights, of which there are four):
-  window  ATE mm         V1_01 51.1 -> 48.0, V2_01 43.9 -> 45.0, MH_01 115.0 -> 113.1, MH_03 169.2 -> 174.0. Every difference is seen, and the signs are mixed
-          yaw RMS mrad   10.0 -> 6.8, 11.2 -> 8.8, 41.4 -> 27.7, 20.4 -> 14.8. Lower on all four. The simulation had not predicted this. The drift from the first to the
-                         last 5 s is lower on MH_01 and MH_03, higher on V2_01 and not seen to change on V1_01
-          velocity NEES  69.8 -> 68.3, 76.1 -> 73.9, 62.1 -> 63.1, 112.1 -> 108.9: far too high with either
+  window  ATE mm         V1_01 51.1 -> 48.4, V2_01 43.9 -> 43.1, MH_01 115.0 -> 113.9, all seen; MH_03 169.2 -> 172.0, not seen
+          yaw RMS mrad   10.0 -> 6.7, 11.2 -> 7.7, 41.4 -> 27.5, 20.4 -> 14.6. Lower on all four. The simulation had not predicted this. The drift from the first to the
+                         last 5 s is lower on MH_01 (116 -> 65) and MH_03 (56 -> 45), higher on V2_01 (13 -> 26) and not seen to change on V1_01
+          velocity NEES  69.8 -> 67.9, 76.1 -> 74.5, 62.1 -> 63.1, 112.1 -> 108.7: far too high with either
           claimed yaw deviation at the end, mrad: 8.8 to 10.7 -> 11.5 to 12.4. The start is known to 10 and nothing measures yaw, so the old ones below 10 are wrong
   MSCKF   ATE mm         45.1 -> 44.8, 133.4 -> 129.8, 115.3 -> 111.4, 164.9 -> 166.0; only MH_01 is seen
           yaw RMS mrad   7.7 -> 6.8, 7.8 -> 6.7, 24.9 -> 26.9, 14.6 -> 13.8; only MH_01 is seen, and it is worse
-          claimed yaw deviation 7.2 to 8.2 -> 11.5 to 12.3"""
+          claimed yaw deviation 7.2 to 8.2 -> 11.5 to 12.3
+  stereo  ATE mm         V1_01 828 -> 612 (seen), V2_01 100 -> 133, MH_01 97.4 -> 97.8, V2_02 365 -> 259 (not seen): seed 0 of V2_02 was noise
+          MH_03          268, 332, 339, 349, 204, 279 -> 158, 139, 117, 117, 5544, 129. Seed 4 breaks. From keyframe 53 on the window as a whole turns away from its first estimates, by
+                         0.08 rad in the median, while the motion between keyframes stays right to 0.06 deg and 7 mm there; the healthy runs stay below 0.006 rad. Suspect tested: the cost
+                         test of optimize refuses steps. Refuted, without it seed 4 is worse and the others the same. The cause is open. With an IMU the largest
+                         distance was 0.028 rad (V2_01) in 8 runs, and none of the 24 broke"""
 import json
 import multiprocessing as mp
 import os
@@ -127,6 +134,17 @@ def fly(job):
     return measures((tg, Tg, raw[:, 8:11]), *estimate(kind, fej, fe["tracks"], cam, x0, imu), 0.01)
 
 
+def fly_stereo(job):
+    seq, seed, fej = job
+    fe = pickle.loads((CACHE / f"{seq}_{seed}.pkl").read_bytes())
+    tg, Tg, _ = datasets.euroc_groundtruth(seq)
+    Q = np.linalg.inv(fe["T_BC"])
+    ts, xs = vio.run_window(fe["tracks"], vio.Cam(fe["K"], fe["b"], fe["T_BC"], 1.0), vio.State(Q[:3, :3], Q[:3, 3], *np.zeros((3, 3))), fej=fej)
+    T = np.tile(np.eye(4), (len(xs), 1, 1))
+    T[:, :3, :3], T[:, :3, 3] = [x.R for x in xs], [x.p for x in xs]
+    return dict(ate=1e3 * repro.score(tg, Tg, ts, T, "se3", 0.01)["ate"])
+
+
 def fly_sim(job):
     seed, kind, fej = job
     sim = vio.simulate(60.0, seed=seed)
@@ -144,7 +162,7 @@ UNIT = dict(ate="mm", drift="mrad", yaw="mrad", nees="", yaw_sd="mrad")
 def table(name, kind, old, new):
     """Old and new means, and their paired difference with its 95 % interval and the size that 80 % power would see."""
     n = len(old)
-    for m, u in UNIT.items():
+    for m, u in ((m, UNIT[m]) for m in old[0]):
         a, b = (np.array([r[m] for r in x]) for x in (old, new))
         d = b - a
         s = d.std(ddof=1) / np.sqrt(n)
@@ -170,6 +188,13 @@ if __name__ == "__main__":
             ok = f"{a['ate']:.1f}" == str(want["v201_tight_mm"]) and f"{b['ate']:.1f}" == str(want["v201_msckf_mm"])
             print(f"smoke {'PASS' if ok else 'FAIL'}: {a['ate']:.1f} and {b['ate']:.1f} mm, published {want['v201_tight_mm']} and {want['v201_msckf_mm']}")
             sys.exit(not ok)
+        if mode == "stereo":
+            pool.map(track, [("V2_02_medium", k) for k in SEEDS], chunksize=1)
+            jobs = [(s, k, f) for s in FLIGHTS + ["V2_02_medium"] for k in SEEDS for f in (False, True)]
+            r = dict(zip(jobs, pool.map(fly_stereo, jobs, chunksize=1)))
+            print("seed 0, old:", *(f"{r[s, 0, False]['ate']:.1f}" for s in ("V2_01_easy", "V2_02_medium")), "mm, published 158.0 and 206.1")
+            for s in FLIGHTS + ["V2_02_medium"]:
+                table(s, "stereo", *([r[s, k, f] for k in SEEDS] for f in (False, True)))
         if mode == "fly":
             jobs = [(s, k, *a) for s in FLIGHTS for k in SEEDS for a in ARMS]
             r = dict(zip(jobs, pool.map(fly, jobs, chunksize=1)))

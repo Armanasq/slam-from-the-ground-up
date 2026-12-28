@@ -551,11 +551,13 @@ class Window:
     imu=False gives a stereo-only window (visual odometry) on the same code.
 
     fej: a keyframe that the prior touches keeps the point where its Jacobians are taken, the state it had when it entered
-    the prior (first estimates), in marginalize and covariance, and landmarks are marginalised exactly. Without it every
+    the prior (first estimates), and landmarks are eliminated without a ridge. Without it every
     marginalisation is linearised elsewhere, and the prior gains information along global position and yaw that no
-    measurement gives: 211 to 529 times that of a wide start in 20 s of simulated flight, against 1.0002 at most
-    with it (tests/test_first_estimates.py). optimize takes its steps with the Jacobians at the estimate either way: they only
-    lead to the minimum of a cost whose factors do not change under a global yaw or shift."""
+    measurement gives: 211 to 529 times that of a wide start in 20 s of simulated flight, against 1.0003 at most
+    with it (tests/test_first_estimates.py). optimize must use the first estimates too: when it settled where the
+    gradient of the present Jacobians is zero, the prior, which has that of the first ones, pushed the window away at every
+    marginalisation, and stereo only went from 158 to 218 mm on V2_01 and from 206 to 395 mm on V2_02.
+    With imu=False leave fej off: one stereo-only run of 30 broke with it, 5.5 m on MH_03 (tools/window_flights.py)."""
 
     def __init__(self, cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0, fej=False):
         self.cam, self.noise, self.n_win, self.imu, self.k, self.iters = cam, noise, n_win, imu, huber, iters
@@ -768,8 +770,8 @@ class Window:
     def _reduced(self, lam=0.0):
         """The normal equations of the window with the landmarks eliminated by the Schur complement (eq-ba-schur): S, b,
         the cost, and what _moved needs to find the landmarks' step. lam damps the landmarks' blocks before that."""
-        Hcc, gc, Hll, gl, Hcl, cost, keys = self._system()
-        Hll_i = _inv3(Hll * (1 + lam * np.eye(3)))
+        Hcc, gc, Hll, gl, Hcl, cost, keys = self._system(at=self._first() if self.fej else None)
+        Hll_i = (_pinv3 if self.fej else _inv3)(Hll * (1 + lam * np.eye(3)))
         HclD = np.einsum("cli,lij->clj", Hcl.reshape(len(gc), -1, 3), Hll_i).reshape(len(gc), -1)
         return Hcc - HclD @ Hcl.T, gc - HclD @ gl.ravel(), cost, (keys, Hll_i, gl, Hcl)
 
@@ -824,7 +826,7 @@ class Window:
             Hcc, gc, *_ = kernel.reduce(*_Flat(self, kernel, keys0, 1).args(), x_jac=None if at is None else _pack(at))
         elif keys0:
             Hcc, gc, Hll, gl, Hcl, _, _ = self._system(range(n), keys0, imu=False, prior=False, freeze=False, at=at)
-            Hll_i = _pinv3(Hll) if self.fej else _inv3(Hll)          # the ridge would add information too, 1.2 times in 10 s
+            Hll_i = (_pinv3 if self.fej else _inv3)(Hll)             # the ridge would add information too, 1.2 times in 10 s
             HclD = np.einsum("cli,lij->clj", Hcl.reshape(15 * n, -1, 3), Hll_i).reshape(15 * n, -1)
             Hcc, gc = Hcc - HclD @ Hcl.T, gc - HclD @ gl.ravel()
         if kernel is None and self.imu and self.pims[1] is not None:
@@ -909,7 +911,10 @@ class _Flat:
         return g + Hd, H, 0.5 * d @ Hd + g @ d
 
     def _reduced(self, lam=0.0):
-        S, b, cost, l0, Y = self.kernel.reduce(*self.args(), lam)
+        at = None
+        if self.w.fej:                                              # as Window._first
+            at = self.X if self.xl is None else np.concatenate([self.xl, self.X[len(self.xl):]])
+        S, b, cost, l0, Y = self.kernel.reduce(*self.args(), lam, at)
         if self.xl is not None:
             g, H, c = self._prior_terms()
             m = len(g)

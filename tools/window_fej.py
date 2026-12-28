@@ -6,7 +6,7 @@ Written before running (2026-12-24). The 64 flights of window_nees.py (cause), t
   oracle marginalise with states and landmarks at their true values, which no filter can. If the velocity stays outside the band, the linearisation of the prior is not the cause and no
          choice of Jacobians cures it
   fej    keep the Jacobians of every state that is in the prior at the value it entered with (first estimates). Cured if both means are inside their bands.
-         Since 2026-12-28 this arm is the library's Window(fej=True), whose steps in optimize use the Jacobians at the estimate; for the result below they used the first ones
+         Since 2026-12-28 this arm is the library's Window(fej=True), which also eliminates the landmarks without a ridge
   far    no landmarks with a disparity below 10 px, whose depth is far from Gaussian. The cause if both means are inside
 Result: oracle, fej and far all stay outside (velocity 5.34, 5.79, 9.41), so the prior's linearisation is not the cause. In the worst flights landmarks were metres off after 11 observations,
 with residuals up to 97 px. First suspect, a landmark behind a camera blocks every step: refuted, 0 of 9536 solves had one. But 950 solves took no step and 768 ended with more than 1 of

@@ -53,11 +53,12 @@ def window(sim, imu=True, n=8, seed=0):
 CASES = [(True, 8), (True, 2), (False, 8)]
 
 
-@pytest.mark.parametrize("lam", [0.0, 1e-2, 1e3])
+@pytest.mark.parametrize("lam, fej", [(0.0, False), (1e-2, False), (1e3, False), (1e-2, True), (1e3, True)])
 @pytest.mark.parametrize("imu, n", CASES)
-def test_one_linearisation_and_one_step_equal_numpy(sims, monkeypatch, imu, n, lam):
+def test_one_linearisation_and_one_step_equal_numpy(sims, monkeypatch, imu, n, lam, fej):
     monkeypatch.setattr(vio, "_imu_jac", vio._imu_jac_exact)
     w = window(sims["noisy"], imu, max(n, 3))
+    w.fej = fej
     if n < 3:                                                                       # drop keyframes, keep the landmarks
         w.X, w.t, w.pims, w.obs = w.X[:n], w.t[:n], w.pims[:n], w.obs[:n]
     f = vio._Flat(w, _native.load("window"))
