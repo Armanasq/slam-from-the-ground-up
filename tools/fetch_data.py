@@ -11,10 +11,12 @@ Members are read out of the remote zip with HTTP range requests, so only the byt
 zipfile checks each member's CRC-32 from the archive's own central directory as it reads. Idempotent: an entry whose
 destination exists and matches its sha256 is skipped. An entry with sha256=None prints the value to record here.
 
-    set -a; source .env.local; set +a
-    python tools/fetch_data.py [name ...]        # all entries, or only the named ones
-    python tools/fetch_data.py --list
+    set -a; source .env.local; set +a            # or: export SLAM_EXTRA=/folder/for/the/data
+    python tools/fetch_data.py --list            # the names and their sizes; nothing is fetched
+    python tools/fetch_data.py name ...          # the named ones
+    python tools/fetch_data.py --all             # every entry
 """
+import argparse
 import hashlib
 import http.client
 import io
@@ -246,15 +248,42 @@ def fetch(e, extra):
                     t.extractall(out, filter="data")
 
 
+def size_of(e):
+    """What the entry records, in words. A `member` or a `prefix` is a part of the archive, whose own size is not recorded."""
+    if e["size"] is None:
+        return "size not recorded"
+    size = f"{e['size'] / 1e9:.1f} GB" if e["size"] >= 1e9 else f"{e['size'] / 1e6:.1f} MB"
+    return f"part of the {size} archive" if "member" in e or "prefix" in e else size
+
+
 def main(argv):
-    if "--list" in argv:
+    p = argparse.ArgumentParser(prog="python tools/fetch_data.py", description="Fetch datasets into the folder named by SLAM_EXTRA and check their sha256.",
+                                epilog="Nothing is fetched without names or --all. The data keep the terms of those who publish them.")
+    p.add_argument("names", nargs="*", metavar="NAME", help="entries to fetch, as --list shows them")
+    p.add_argument("--all", action="store_true", help="fetch every entry")
+    p.add_argument("--list", action="store_true", help="show the entries with their sizes and sources, and fetch nothing")
+    a = p.parse_args(argv)
+    if a.list:
         for e in ENTRIES:
-            print(e["name"], e["url"], e.get("member") or e.get("prefix") or "", e["dest"])
+            print(f"{e['name']:<20}{size_of(e):<28}{e['url']} {e.get('member') or e.get('prefix') or ''} -> {e['dest']}")
         return 0
+    unknown = [n for n in a.names if n not in {e["name"] for e in ENTRIES}]
+    wrong = (f"there is no entry {', '.join(unknown)}; python tools/fetch_data.py --list shows the names" if unknown
+             else "give names or --all, not both" if a.names and a.all
+             else "name what to fetch (python tools/fetch_data.py --list shows the names), or pass --all" if not (a.names or a.all)
+             else "set SLAM_EXTRA to the folder the data should go to, for example export SLAM_EXTRA=$HOME/slam-data" if not os.environ.get("SLAM_EXTRA")
+             else None)
+    if wrong:
+        print(f"fetch_data: {wrong}.", file=sys.stderr)
+        return 2
     extra = Path(os.environ["SLAM_EXTRA"])
-    for e in ENTRIES:
-        if not argv or e["name"] in argv:
-            fetch(e, extra)
+    chosen = [e for e in ENTRIES if a.all or e["name"] in a.names]
+    print(f"to fetch into {extra.resolve()} (what is there already is checked, not fetched again):")
+    for e in chosen:
+        print(f"  {e['name']:<20}{size_of(e):<28}-> {e['dest']}")
+    sys.stdout.flush()
+    for e in chosen:
+        fetch(e, extra)
     return 0
 
 
