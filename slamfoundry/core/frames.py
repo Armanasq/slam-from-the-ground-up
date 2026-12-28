@@ -22,6 +22,7 @@ lookup_latest(..., now, max_age_ns) refuses a "latest" transform older than max_
 import numpy as np
 from . import lie
 from .pose import rigid_fault
+from .time import int_ns
 
 EXTRAPOLATE = ("raise", "hold", "twist")
 METHODS = ("se3", "so3xr3")
@@ -36,13 +37,10 @@ class StaleDataError(LookupError):
 
 
 def _check_stamps(stamps):
-    stamps = np.asarray(stamps)
-    if stamps.dtype.kind not in "iu":
-        raise TypeError(f"stamps must be integer nanoseconds (slamfoundry.core.time), got {stamps.dtype}")
-    stamps = stamps.astype(np.int64)
+    stamps = int_ns(stamps)                                    # a copy, never the caller's array
     if stamps.ndim != 1 or not len(stamps):
         raise ValueError("stamps must be a non-empty 1-D array")
-    if np.any(np.diff(stamps) <= 0):
+    if np.any(stamps[1:] <= stamps[:-1]):                      # a difference could wrap round
         raise ValueError("stamps must increase strictly")
     return stamps
 
@@ -53,10 +51,7 @@ def interpolate_poses(stamps, T, query, method="se3", extrapolate="raise", max_g
         raise ValueError(f"method in {METHODS}, extrapolate in {EXTRAPOLATE}")
     stamps = _check_stamps(stamps)
     T = np.asarray(T, float)
-    q = np.asarray(query)
-    if q.dtype.kind not in "iu":
-        raise TypeError(f"query stamps must be integer nanoseconds, got {q.dtype}")
-    q = q.astype(np.int64)
+    q = int_ns(query, "query stamps")
     before, after = q < stamps[0], q > stamps[-1]
     outside = before | after
     if extrapolate == "raise" and np.any(outside):
@@ -71,7 +66,7 @@ def interpolate_poses(stamps, T, query, method="se3", extrapolate="raise", max_g
     t0, t1 = stamps[k], stamps[k + 1]
     span = t1 - t0
     if max_gap_ns is not None:
-        inside_gap = (~outside) & (span > max_gap_ns)
+        inside_gap = (~outside) & (span > max_gap_ns) & (q != t0) & (q != t1)        # a sample's own stamp bridges nothing
         if np.any(inside_gap):
             raise StaleDataError(f"{name}: stamp {q[inside_gap].ravel()[0]} ns falls in a "
                                  f"{span[inside_gap].ravel()[0]} ns gap > max_gap {max_gap_ns} ns")
@@ -130,7 +125,7 @@ class TransformBuffer:
         self._parent[child] = parent
 
     def set_static(self, parent, child, T):
-        T = np.asarray(T, float)
+        T = np.array(T, float)                                # a copy: what was checked stays
         if T.shape != (4, 4):
             raise ValueError("a static transform is one 4x4 matrix")
         _check_rigid(T, f"{parent} -> {child}")
@@ -139,7 +134,7 @@ class TransformBuffer:
 
     def set_dynamic(self, parent, child, stamps, T, max_gap_ns=None):
         stamps = _check_stamps(stamps)
-        T = np.asarray(T, float)
+        T = np.array(T, float)
         if T.shape != (len(stamps), 4, 4):
             raise ValueError(f"need ({len(stamps)}, 4, 4) poses, got {T.shape}")
         _check_rigid(T, f"{parent} -> {child}")
@@ -148,12 +143,13 @@ class TransformBuffer:
 
     def add(self, parent, child, stamp, T, max_gap_ns=None):
         """Append one sample to a dynamic edge (streaming). Stamps must arrive in increasing order."""
+        stamp = int(int_ns(stamp, "stamp"))
         if child not in self._edge:
-            return self.set_dynamic(parent, child, [int(stamp)], np.asarray(T, float)[None], max_gap_ns)
+            return self.set_dynamic(parent, child, [stamp], np.asarray(T, float)[None], max_gap_ns)
         e = self._edge[child]
         if e[0] != "dynamic" or self._parent[child] != parent:
             raise ValueError(f"{parent} -> {child} is not an existing dynamic edge")
-        if int(stamp) <= e[1][-1]:
+        if stamp <= e[1][-1]:
             raise ValueError(f"stamp {stamp} ns not after the last one, {e[1][-1]} ns")
         _check_rigid(np.asarray(T, float), f"{parent} -> {child}")
         self._edge[child] = ("dynamic", np.r_[e[1], np.int64(stamp)], np.concatenate([e[2], np.asarray(T, float)[None]]),
@@ -172,6 +168,14 @@ class TransformBuffer:
         while out[-1] in self._parent:
             out.append(self._parent[out[-1]])
         return out
+
+    def _common(self, target, source):
+        """The chains of both frames and the lowest frame that is above both."""
+        a, b = self._chain(target), self._chain(source)
+        common = next((f for f in a if f in set(b)), None)
+        if common is None:
+            raise LookupError(f"{target!r} and {source!r} are in different trees")
+        return a, b, common
 
     def _edge_at(self, child, stamp, extrapolate):
         e = self._edge[child]
@@ -194,22 +198,18 @@ class TransformBuffer:
         above it are not evaluated, so they need not cover the stamp. stamp=None is allowed when every edge on the
         path is static."""
         extrapolate = extrapolate or self.extrapolate
+        if extrapolate not in EXTRAPOLATE:                    # a path of static edges would never look at it
+            raise ValueError(f"extrapolate in {EXTRAPOLATE}")
         if stamp is not None:
-            stamp = np.asarray(stamp)
-            if stamp.dtype.kind not in "iu":
-                raise TypeError(f"stamps are integer nanoseconds (slamfoundry.core.time), got {stamp.dtype}")
-        a, b = self._chain(target), self._chain(source)
-        common = next((f for f in a if f in set(b)), None)
-        if common is None:
-            raise LookupError(f"{target!r} and {source!r} are in different trees")
+            stamp = int_ns(stamp)
+        a, b, common = self._common(target, source)
         T_c_target = self._down(a[:a.index(common) + 1], stamp, extrapolate)
         T_c_source = self._down(b[:b.index(common) + 1], stamp, extrapolate)
         return lie.inv_se3(T_c_target) @ T_c_source
 
     def latest_stamp(self, target, source):
         """The newest stamp every dynamic edge between the two frames covers (None if all are static)."""
-        a, b = self._chain(target), self._chain(source)
-        common = next(f for f in a if f in set(b))
+        a, b, common = self._common(target, source)
         edges = a[:a.index(common)] + b[:b.index(common)]
         ends = [self._edge[c][1][-1] for c in edges if self._edge[c][0] == "dynamic"]
         return min(ends) if ends else None
@@ -217,8 +217,8 @@ class TransformBuffer:
     def lookup_latest(self, target, source, now, max_age_ns):
         """(stamp, T_target_source) at the newest common stamp, refusing it with StaleDataError when it is older than
         max_age_ns at time `now` (a stream that stopped)."""
-        t = self.latest_stamp(target, source)
-        if t is not None and int(now) - int(t) > max_age_ns:
-            raise StaleDataError(f"{target} <- {source}: newest data at {t} ns is {int(now) - int(t)} ns old "
+        t, now = self.latest_stamp(target, source), int(int_ns(now, "now"))
+        if t is not None and now - int(t) > max_age_ns:
+            raise StaleDataError(f"{target} <- {source}: newest data at {t} ns is {now - int(t)} ns old "
                                  f"> {max_age_ns} ns")
         return t, self.lookup(target, source, None if t is None else np.int64(t), extrapolate="raise")

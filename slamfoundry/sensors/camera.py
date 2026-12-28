@@ -13,14 +13,28 @@ from ..core.pose import R_to_rotvec, inv_T, project_to_SO3, rotvec_to_R
 
 # ---------------------------------------------------------------- projection
 
+def _lens(model):
+    """The lens model as it is named here, "radtan" or "equidistant". EuRoC's "radial-tangential" and ROS' "plumb_bob" are other
+    names of radtan. Any other name is refused: it would be taken for one of the two."""
+    if model in ("radial-tangential", "plumb_bob"):
+        return "radtan"
+    if model not in ("radtan", "equidistant"):
+        raise ValueError(f"lens model {model!r}: there are radtan and equidistant")
+    return model
+
+
 def _radtan(dist):
-    return (list(dist) + [0.0] * 5)[:5]
+    k = list(dist)
+    if any(k[5:]):
+        raise ValueError(f"radtan has the 5 coefficients k1 k2 p1 p2 k3; of {len(k)} given, one past the fifth is not 0")
+    return (k + [0.0] * 5)[:5]
 
 
 def distort(xn, dist, model="radtan"):
     """Undistorted normalised coordinates (N, 2) to distorted normalised coordinates (N, 2)."""
     x, y = xn[:, 0], xn[:, 1]
     r2 = x * x + y * y
+    model = _lens(model)
     if model == "radtan":                                         # eq-radtan
         k1, k2, p1, p2, k3 = _radtan(dist)
         radial = 1 + k1 * r2 + k2 * r2**2 + k3 * r2**3
@@ -44,7 +58,7 @@ def _equidistant(X, k):
 def project(X, K, dist=(), model="radtan"):
     """Points (N, 3) in the camera frame to pixels (N, 2). eq-pinhole after distortion."""
     X = np.asarray(X, float)
-    if model == "equidistant":
+    if _lens(model) == "equidistant":
         xd = _equidistant(X, dist)
     else:
         xd = distort(X[:, :2] / X[:, 2:3], dist, "radtan")
@@ -68,6 +82,7 @@ def distort_jacobian(xn, dist):
 
 def project_jacobian(X, K, dist=(), model="radtan"):
     """d(pixel)/d(point) of project(), (N, 2, 3). eq-proj-jac: the chain pixel <- distorted <- normalised <- point."""
+    model = _lens(model)
     X = np.asarray(X, float)
     A = np.array([[K[0, 0], K[0, 1]], [0.0, K[1, 1]]])
     x, y, z = X[:, 0], X[:, 1], X[:, 2]
@@ -110,7 +125,7 @@ def undistort(xd, dist, model="radtan", iters=20):
     Returns (xn, the largest remaining residual in normalised units). For the equidistant model, rays at 90 deg or
     more from the optical axis have no normalised coordinates (z = 1 is never reached) and come back as NaN; use
     unproject() for those."""
-    xd = np.asarray(xd, float)
+    model, xd = _lens(model), np.asarray(xd, float)
     if model == "equidistant":
         thd = np.hypot(xd[:, 0], xd[:, 1])
         th = _equidistant_theta(thd, dist, iters)
@@ -138,7 +153,7 @@ def unproject(uv, K, dist=(), model="radtan"):
     value; a pixel farther out is the image of no ray and comes back as NaN. So can one just inside, on a lens far
     stronger than any on the market, when Newton's method does not find its ray."""
     xd = pixel_to_normalised(np.asarray(uv, float), K)
-    if model == "equidistant":
+    if _lens(model) == "equidistant":
         thd = np.hypot(xd[:, 0], xd[:, 1])
         th = _equidistant_theta(thd, dist)
         a = xd / np.where(thd > 1e-12, thd, 1.0)[:, None]          # unit azimuth direction in the image

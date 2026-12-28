@@ -29,7 +29,7 @@ _LAYERS = {
     "estimation": "assoc ba calib filters fusion lio vio",
     "mapping": "dynamic grid maps semantic tsdf",
     "pipeline": "lidar_slam odometry profile system",
-    "evaluation": "compare eval exam reference repro",
+    "evaluation": "compare eval exam reference repro score",
     "diagnostics": "consistency faults",
 }
 _HOME = {f"slamfoundry.{n}": f"slamfoundry.{layer}.{n}" for layer, names in _LAYERS.items() for n in names.split()}

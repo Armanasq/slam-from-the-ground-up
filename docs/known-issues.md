@@ -123,3 +123,8 @@ The library checks what it is given where a wrong value can be told from a right
   A covariance given as L is reported after the solve, unless its deviations are above about 0.2 m or rad
 - `T_BC` inverted, in `calib.run_vio` (`vio.StereoInertial` reports it): an ATE of 54 m on 19 s of EuRoC V2_01 where 0.010 m is right. An IMU clock that is 50 ms late: 0.036 m
 - Integer stamps in milliseconds from zero, and one stamp alone, in any unit
+- A trajectory of another sensor than the reference's, read from files: no file format here names its body frame, so `score` and `compare` count the
+  distance between the two sensors as error. Frames that a caller names in `Trajectory` are compared
+- A run with few poses. Coverage counts the seconds that hold a pose, so one pose a second covers everything, and its error is from those moments only.
+  `compare` says so when one system is scored on more than twice as many poses as the other; two equally sparse systems, and a run that leaves out fewer
+  than half of its poses where the drive is hard, pass without a word. `slamfoundry score` prints how many poses were matched and does not judge the number
