@@ -553,3 +553,16 @@ def test_a_scan_from_elsewhere_stays_out_of_the_map_until_the_map_is_the_wrong_o
     for i in range(3):
         od.step(other(20 + i))
     assert all(od.lost[5:9]) and not od.lost[-1] and len(od.lmap.P) > len(before)
+
+
+def test_slipped_is_a_share_that_has_fallen_not_one_that_is_only_low_or_weak():
+    """Shares by hand, limit 0.49: 0.483 after 0.60 is above four fifths (0.48), as in the one flagged scan of KITTI 00, whose pose is right. 0.38 after that is
+    under four fifths of 0.483, 0.386. A weak direction is lost and has not slipped. Nothing matched has."""
+    judge = lio._ScanToMap()
+    judge._begin(None, 0.49)
+    judge.patience = 3
+    P, none, along = np.random.default_rng(0).uniform(-5, 5, (50, 3)), np.zeros((0, 6)), np.eye(6)[:1]
+    for share, weak in ((1.0, none), (0.60, none), (0.483, none), (0.38, none), (0.60, none), (0.60, along), (0.0, none)):
+        judge._finish(np.eye(4), P, share, weak)
+    assert judge.lost == [False, False, True, True, False, True, True]
+    assert judge.slipped == [False, False, False, True, False, False, True]

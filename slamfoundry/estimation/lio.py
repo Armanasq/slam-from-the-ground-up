@@ -299,7 +299,7 @@ class _ScanToMap:
 
     def _begin(self, lmap, min_share):
         self.lmap = lmap if lmap is not None else LocalMap()
-        self.min_share, self.poses, self.share, self.weak, self.lost = min_share, [], [], [], []
+        self.min_share, self.poses, self.share, self.weak, self.lost, self.slipped = min_share, [], [], [], [], []
         self.start = 0                                               # the scan the map begins with
         self.fresh = not len(self.lmap.P)                            # nothing but that scan is in the map, and nothing has matched it yet
         self.good, self.refused = 0.0, 0                             # share of the last scan that went into the map; matching scans refused since
@@ -314,6 +314,7 @@ class _ScanToMap:
         """Judge a scan with pose T and put its points `merge` into the map if they belong there. share is 0 if it could not be registered. It is let in all the
         same if the map has never matched anything and holds less than this scan: the map then began with a blocked scan, and begins again."""
         let_in = self._belongs(share) or not self.poses
+        self.slipped.append(share < self.min_share and not share >= 0.8 * self.good > 0)
         if let_in:
             self.fresh = self.fresh and not self.poses
         elif self.fresh and len(merge) > len(self.lmap.P):
@@ -340,7 +341,8 @@ class Odometry(_ScanToMap):
     The voxel sizes, m, are those of a street. In rooms take 0.25 for both, or too few points are left and the poses jitter.
     Three lists judge every scan. share: the matched fraction. weak: the directions of the pose that the scan does not hold (weak_directions), all six if
     it could not be registered; in a corridor the way along it. lost: whether share fell below min_share or anything is weak. A lost scan's pose is not
-    to be trusted, or not along what is weak.
+    to be trusted, or not along what is weak. A fourth list, slipped, is the part of lost that may have moved everything after it: the share is below min_share and has
+    fallen by a fifth, or nothing matched. lidar_slam holds the odometry loosely there.
     When nothing could be registered, the pose is the prediction and the scan stays out of the map. A scan whose share is below min_share and has fallen by a
     fifth stays out too, for up to `patience` (3) scans in a row. The scan after one that stayed out is matched coarse to fine, and the step to it is not taken for the speed.
     When these are over the map takes the next one, and all poses from there on may sit in the wrong place, however well they match each other.

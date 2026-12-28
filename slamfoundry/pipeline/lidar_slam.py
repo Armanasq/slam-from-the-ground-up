@@ -5,6 +5,8 @@
         slam.step(scan)
     T = slam.trajectory()                  # (n, 4, 4), one pose per scan, in the frame of the first
     print(slam)                            # loops kept, and why the others were not
+    slam.save("drive.npz")                 # LidarSLAM.load("drive.npz") goes on where this one stands
+    vol = tsdf.build(T, scans, v=0.2, trunc=0.6)       # a map from the corrected poses (mapping.tsdf, or maps.build)
 
 The odometry is lio.Odometry and never hears of a loop, so a wrong one cannot throw it off its track. Every `keyframe` metres a scan is kept.
 Its Scan Context (place) proposes earlier keyframes. The scans around both are joined into local maps, as KISS-SLAM does
@@ -13,8 +15,16 @@ from the registration's Hessian: between two parallel walls a loop says nothing 
 The graph holds the odometry between keyframes and the loops, and is solved when a trajectory is asked for, by graduated
 non-convexity (robust.gnc), which drops loops that the others contradict.
 
+Where the odometry has slipped (`odometry.slipped`, or `lost` if it has no such list), no local map reaches across that step, and the graph holds it so
+loosely that loops between before and after put the two parts together. A direction that a scan does not hold (`odometry.weak`) is not looked at here. A scan without points makes no keyframe.
+A sensor that does not see all round needs `Settings(min_sectors=10)`: Scan Contexts are then compared over the sectors that both have, and a
+place is found again when it is seen about the same way. Without it a sensor of 180 deg or less gets no loop.
+
 What it cannot do. A place that looks the same in two parts of a building passes the overlap test, and if no other loop contradicts it, it
-stays. The scans of a keyframe are joined by the odometry, so where that is lost (`odometry.lost`) nothing here repairs it."""
+stays; a single loop across a lost step has nothing that could contradict it. A wrong pose that the odometry does not report as lost is taken
+as a good one. A scan between two keyframes keeps its odometry to the one before it, lost or not."""
+import json
+import os
 from typing import NamedTuple
 
 import numpy as np
@@ -37,6 +47,7 @@ class Settings(NamedTuple):
     lmax: float = 80.0                # radius of the Scan Context
     candidates: int = 3               # tried per keyframe, the best by Scan Context first
     max_context: float = 0.45         # Scan Context distance above which nothing is tried
+    min_sectors: int | None = None    # None: all 60 sectors of the Scan Contexts are compared. A number: only those both see, at least so many
     voxel: float = 0.5                # of the local maps
     max_dist: tuple = (6.0, 2.0, 1.0) # pairs in the registration, coarse to fine
     min_overlap: float = 0.5          # share of the standing surfaces of each map that the other one has too
@@ -57,6 +68,26 @@ class Loop(NamedTuple):
     context: float
 
 
+FORMAT = 1                        # of the file LidarSLAM.save writes; raise it when its arrays change their meaning
+
+
+def _pack(name, x, a):
+    """One attribute of the odometry for save(): its arrays go into a, what it was is returned. A kind that is not known is an error,
+    so that nothing is dropped silently."""
+    if x is None or isinstance(x, (bool, int, float, str, np.generic)):
+        return "plain", x.item() if isinstance(x, np.generic) else x
+    if isinstance(x, np.ndarray) and x.dtype != object:
+        a[name] = x
+        return "array", None
+    if isinstance(x, list) and all(isinstance(v, (bool, int, float, np.generic, np.ndarray)) for v in x):
+        if len({np.shape(v) for v in x}) <= 1:
+            a[name] = np.array(x)
+            return "list", None
+        a[name], a[f"{name}_n"] = np.concatenate(x), np.array([len(v) for v in x])          # arrays of several lengths
+        return "ragged", None
+    raise TypeError(f"LidarSLAM.save cannot store odometry.{name[4:]}, a {type(x).__name__}")
+
+
 def _cover(src, tgt, T, near):
     """Share of the standing surfaces of each map with a point of the other within `near`, the smaller of the two. The road is
     left out: any road covers any other."""
@@ -73,7 +104,88 @@ class LidarSLAM:
         self.key, self.scans, self.contexts, self.ring = [], [], [], []      # keyframes: number of the scan, points, descriptor, ring key
         self.loops, self.refused = [], []                          # Loop; (j, i, reason)
         self.searched = -np.inf                                    # m driven at the last keyframe searched
-        self.done, self.solved = 0, None                           # keyframes searched for a loop; (number of loops, poses, weights, chi2, dof)
+        self._clouds = {}                                          # the last local maps made into clouds
+        self.done = 0                                              # keyframes searched for a loop
+        self._ahead = None                                         # what to forget when solve() had to search before the maps were complete
+        self.solved = None                                         # (the loops solved with, poses, weights, chi2, dof)
+
+    def save(self, path):
+        """Writes everything that step(), solve() and trajectory() use to one .npz file, numbers only and no pickle, under exactly this
+        name; a file already there is replaced only once the new one is complete. Of the odometry it stores the attributes without a
+        leading underscore and, of its local map `lmap`, the points and settings."""
+        if not self.key:
+            raise ValueError("there is no keyframe yet: nothing to save")
+        loops = self.loops
+        a = dict(way=self.way, key=self.key, scan=np.concatenate(self.scans), scan_n=[len(P) for P in self.scans], context=self.contexts,
+                 loop_ij=np.array([(l.i, l.j) for l in loops], int).reshape(-1, 2), loop_T=np.array([l.T for l in loops]).reshape(-1, 4, 4),
+                 loop_cov=np.array([l.cov for l in loops]).reshape(-1, 6, 6),
+                 loop_fit=np.array([(l.overlap, l.context) for l in loops]).reshape(-1, 2),
+                 refused_ij=np.array([r[:2] for r in self.refused], int).reshape(-1, 2), refused=np.array([r[2] for r in self.refused], str))
+        meta = dict(format=FORMAT, settings=self.cfg._asdict(), searched=self.searched, done=self.done, ahead=self._ahead, odometry={},
+                    solved=None, lmap=None)
+        if self.solved is not None:
+            used, X, w, cost, dof = self.solved
+            a.update(solved_ij=np.array([u[:2] for u in used], int).reshape(-1, 2), solved_X=X, solved_w=w,
+                     solved_T=np.frombuffer(b"".join(u[2] for u in used)), solved_cov=np.frombuffer(b"".join(u[3] for u in used)))
+            meta["solved"] = float(cost), int(dof)
+        for name, x in vars(self.odometry).items():
+            if name != "lmap" and not name.startswith("_"):
+                meta["odometry"][name] = _pack(f"odo_{name}", x, a)
+        m = getattr(self.odometry, "lmap", None)
+        if m is not None:
+            a["lmap"], meta["lmap"] = m.P, dict(voxel=m.voxel, per_voxel=m.per_voxel, max_range=m.max_range, newest=m.newest)
+        part = f"{path}.part"
+        with open(part, "wb") as f:
+            np.savez_compressed(f, meta=np.array(json.dumps(meta, default=lambda x: x.item())), **a)
+        os.replace(part, path)
+
+    @classmethod
+    def load(cls, path, odometry=None):
+        """The LidarSLAM that save() wrote; step() goes on as if it had never stopped. odometry: a new one of the class that was
+        saved, lio.Odometry() by default. Loading runs no code from the file; one that cannot be read raises ValueError."""
+        slam = cls(odometry=odometry)
+        odo = slam.odometry
+        with open(path, "rb") as f:
+            try:
+                z = np.load(f, allow_pickle=False)
+                a = {s: z[s] for s in z.files}
+                meta = json.loads(str(a["meta"]))
+                if meta["format"] != FORMAT:
+                    raise ValueError(f"format {meta['format']}, this version reads {FORMAT}")
+                slam.cfg = Settings(**{s: tuple(x) if isinstance(x, list) else x for s, x in meta["settings"].items()})
+                for name, (kind, x) in meta["odometry"].items():
+                    if name not in vars(odo):
+                        raise ValueError(f"its odometry had '{name}', which {type(odo).__name__} has not")
+                    v = a.get(f"odo_{name}")
+                    setattr(odo, name, x if kind == "plain" else v if kind == "array" else
+                            (v.tolist() if v.ndim == 1 else list(v)) if kind == "list" else
+                            np.split(v, np.cumsum(a[f"odo_{name}_n"])[:-1]))
+                if meta["lmap"] is not None:
+                    m, reach = odo.lmap, meta["lmap"].pop("max_range")
+                    for s, x in meta["lmap"].items():
+                        setattr(m, s, x)
+                    if len(a["lmap"]):                             # through add(), which also makes the index; with no range every point stays
+                        m.max_range = np.inf
+                        m.add(a["lmap"], np.zeros(3))
+                    m.max_range = reach
+                slam.way, slam.key, slam.contexts = a["way"].tolist(), a["key"].tolist(), list(a["context"])
+                slam.scans = np.split(a["scan"], np.cumsum(a["scan_n"])[:-1])
+                slam.ring = [place.ring_key(c) for c in slam.contexts]
+                slam.loops = [Loop(int(i), int(j), T, C, float(o), float(c)) for (i, j), T, C, (o, c) in
+                              zip(a["loop_ij"], a["loop_T"], a["loop_cov"], a["loop_fit"], strict=True)]
+                slam.refused = [(int(j), int(i), str(why)) for (j, i), why in zip(a["refused_ij"], a["refused"], strict=True)]
+                slam.searched, slam.done = meta["searched"], meta["done"]
+                slam._ahead = meta["ahead"] and tuple(meta["ahead"])
+                if meta["solved"] is not None:
+                    used = tuple((int(i), int(j), T.tobytes(), C.tobytes()) for (i, j), T, C in
+                                 zip(a["solved_ij"], a["solved_T"].reshape(-1, 4, 4), a["solved_cov"].reshape(-1, 6, 6), strict=True))
+                    slam.solved = used, a["solved_X"], a["solved_w"], *meta["solved"]
+                if not (len(slam.key) == len(slam.scans) == len(slam.contexts) and sum(a["scan_n"]) == len(a["scan"])
+                        and len(slam.way) == len(odo.poses) > max(slam.key)):
+                    raise ValueError("its arrays do not fit each other")
+            except Exception as e:                                 # zipfile, zlib and NumPy raise a dozen kinds for a damaged file
+                raise ValueError(f"{path} is not a saved LidarSLAM, or cannot be read: {e}") from e
+        return slam
 
     def step(self, P):
         """One scan. Returns its pose by odometry; the corrected ones come from trajectory()."""
@@ -81,10 +193,14 @@ class LidarSLAM:
         T = self.odometry.step(P)
         poses = self.odometry.poses
         self.way.append(self.way[-1] + np.linalg.norm(T[:3, 3] - poses[-2][:3, 3]) if self.way else 0.0)
-        if not self.key or self.way[-1] - self.way[self.key[-1]] >= self.cfg.keyframe or \
-                np.linalg.norm(lie.log_so3(poses[self.key[-1]][:3, :3].T @ T[:3, :3])) >= self.cfg.turn:
+        if len(P) and (not self.key or self.way[-1] - self.way[self.key[-1]] >= self.cfg.keyframe or
+                       np.linalg.norm(lie.log_so3(poses[self.key[-1]][:3, :3].T @ T[:3, :3])) >= self.cfg.turn):
             Q = P[lio.keep_first_per_voxel(P, self.cfg.voxel)]
             sc = place.scan_context(Q, lmax=self.cfg.lmax, z_offset=-np.quantile(Q[:, 2], 0.01))
+            if self._ahead:                                        # asked in mid-drive: search those keyframes again, with whole maps
+                self.done, self.searched, loops, refused = self._ahead
+                del self.loops[loops:], self.refused[refused:]
+                self._ahead = None
             self.key.append(len(poses) - 1)
             self.scans.append(Q)
             self.contexts.append(sc)
@@ -94,10 +210,33 @@ class LidarSLAM:
             self.done += 1
         return T
 
+    def _breaks(self):
+        """For each keyframe the number of steps up to it that the odometry did not hold: those into a scan that slipped and out of it, because the
+        next good scan jumps back to the map. Between two keyframes with the same number it held all the way."""
+        bad = np.array(getattr(self.odometry, "slipped", self.odometry.lost), bool)
+        bad[1:] |= bad[:-1].copy()
+        return np.cumsum(bad)[self.key]
+
+    def _near(self, k):
+        """The keyframes within `reach` of way of keyframe k, with no lost scan in between."""
+        way, breaks = np.array([self.way[i] for i in self.key]), self._breaks()
+        return np.flatnonzero((np.abs(way - way[k]) <= self.cfg.reach) & (breaks == breaks[k]))
+
+    def _cloud(self, k, voxel):
+        """The local map of keyframe k as a registration.Cloud. The same earlier keyframes are tried again and again, so the last 32
+        clouds are kept, about 100 MB. A map changes only while keyframes still come within its reach, and then it is made anew."""
+        name = k, voxel, int(self._near(k)[-1])
+        cloud = self._clouds.pop(name, None)
+        if cloud is None:
+            cloud = registration.Cloud(self._local(k, voxel))
+        self._clouds[name] = cloud                                 # the newest at the end
+        if len(self._clouds) > 32:
+            del self._clouds[next(iter(self._clouds))]
+        return cloud
+
     def _local(self, k, voxel):
         """The scans within `reach` of keyframe k, in its frame."""
-        way = np.array([self.way[i] for i in self.key])
-        near = np.flatnonzero(np.abs(way - way[k]) <= self.cfg.reach)
+        near = self._near(k)
         near = near[np.argsort(np.abs(near - k), kind="stable")]                 # k's own points first: they are kept where voxels are shared
         back = inv_T(self.odometry.poses[self.key[k]])
         P = np.concatenate([transform(back @ self.odometry.poses[self.key[n]], self.scans[n]) for n in near])
@@ -112,7 +251,7 @@ class LidarSLAM:
         if not len(old):
             return
         near = old[np.argsort(np.linalg.norm(np.array(self.ring)[old] - self.ring[j], axis=1), kind="stable")[:50]]
-        d, shift = place.sc_distance(self.contexts[j], np.array(self.contexts)[near])
+        d, shift = place.sc_distance(self.contexts[j], np.array(self.contexts)[near], cfg.min_sectors)
         src, tried = None, []
         for c in np.argsort(d, kind="stable"):
             i = int(near[c])
@@ -122,7 +261,7 @@ class LidarSLAM:
                 continue
             tried.append(i)
             if src is None:
-                src = registration.Cloud(self._local(j, 2 * cfg.voxel))
+                src = self._cloud(j, 2 * cfg.voxel)
             found = self._register(i, j, src, int(shift[c]), float(d[c]))
             if isinstance(found, Loop):
                 self.loops.append(found)
@@ -134,12 +273,12 @@ class LidarSLAM:
         cfg = self.cfg
         T = np.eye(4)
         T[:3, :3] = lie.exp_so3([0.0, 0.0, -place.shift_to_yaw(shift)])       # that yaw goes from i to j, T from j to i
-        tgt = registration.Cloud(self._local(i, 2 * cfg.voxel))               # a coarse map turns most wrong places away
+        tgt = self._cloud(i, 2 * cfg.voxel)                                   # a coarse map turns most wrong places away
         for d in cfg.max_dist[:-1]:
             T, _ = registration.register(src, tgt, T, max_dist=d, max_iter=30, tol=1e-3)
         if _cover(src, tgt, T, 2 * cfg.voxel) < cfg.min_overlap:
             return "the coarse maps do not cover each other"
-        tgt = registration.Cloud(self._local(i, cfg.voxel))
+        tgt = self._cloud(i, cfg.voxel)
         T, info = registration.register(src, tgt, T, max_dist=cfg.max_dist[-1])
         overlap = _cover(src, tgt, T, cfg.voxel)
         if overlap < cfg.min_overlap:
@@ -154,18 +293,25 @@ class LidarSLAM:
         return Loop(i, j, T, A @ left @ A.T + np.diag(np.repeat(np.square(cfg.loop_sigma), 3)), float(overlap), context)
 
     def solve(self):
-        """Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped. Solved anew when loops have come.
+        """Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped. Solved anew when the loops have changed;
+        keyframes that came without a loop hang on the last solve by their odometry, which is where the solver would put them.
+        The newest keyframes are searched with the part of their maps that is there, and searched again when the drive goes on, so
+        that asking changes nothing later.
 
         The loops are chosen with an odometry `doubt` times worse than odo_sigma, and the poses come from odo_sigma itself. An odometry
         that drifts more than it is said to would otherwise outvote right loops, all of them at once."""
-        while self.done < len(self.key):                           # the last keyframes have no scans after them
-            self._search(self.done)
-            self.done += 1
-        if self.solved is None or self.solved[0] != (len(self.key), len(self.loops)):
+        if self.done < len(self.key):                              # the last keyframes have no scans after them
+            self._ahead = self.done, self.searched, len(self.loops), len(self.refused)
+            while self.done < len(self.key):
+                self._search(self.done)
+                self.done += 1
+        used = tuple((l.i, l.j, l.T.tobytes(), l.cov.tobytes()) for l in self.loops)
+        if self.solved is None or self.solved[0] != used:
             X = np.array([self.odometry.poses[k] for k in self.key])
             way = np.array([self.way[k] for k in self.key])
-            sigma = np.repeat(self.cfg.odo_sigma, 3)
-            chain = [(k, k + 1, inv_T(X[k]) @ X[k + 1], sigma * np.sqrt(max(way[k + 1] - way[k], 0.1))) for k in range(len(X) - 1)]
+            sigma, breaks = np.repeat(self.cfg.odo_sigma, 3), self._breaks()
+            chain = [(k, k + 1, inv_T(X[k]) @ X[k + 1], sigma * np.sqrt(max(way[k + 1] - way[k], 0.1)) if breaks[k + 1] == breaks[k]
+                      else np.repeat((max(way[k + 1] - way[k], self.cfg.keyframe), 1.0), 3)) for k in range(len(X) - 1)]   # lost: as long as the way, 1 rad
             loops = [(l.i, l.j, l.T, Noise.cov(l.cov)) for l in self.loops]
             m = len(chain)
             w, cost, dof = np.ones(len(self.loops)), 0.0, 0
@@ -176,7 +322,12 @@ class LidarSLAM:
                 kept = [(i, j, T, Noise.sigmas(s)) for i, j, T, s in chain] + [e for e, keep in zip(loops, w) if keep]
                 X, h = opt.solve(graph.PoseGraph(lie.SE3, len(X), kept, fixed=[0]), X)
                 cost, dof = 2 * h["cost"][-1], h["dof"]
-            self.solved = (len(self.key), len(self.loops)), X, w, cost, dof
+            self.solved = used, X, w, cost, dof
+        X = self.solved[1]
+        if len(X) < len(self.key):                                 # no new loop: nothing before them can move
+            new, last = self.key[len(X):], self.odometry.poses[self.key[len(X) - 1]]
+            X = np.concatenate([X, X[-1] @ inv_T(last) @ np.array([self.odometry.poses[k] for k in new])])
+            self.solved = used, X, *self.solved[2:]
         return self.solved[1], self.solved[2]
 
     def trajectory(self):

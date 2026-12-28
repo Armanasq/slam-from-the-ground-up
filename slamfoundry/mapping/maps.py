@@ -221,7 +221,7 @@ def build(poses, scans, v, min_range=0.0, max_range=np.inf):
     kernel, cuda, odds = _native.load("maps"), _native.cuda("maps"), (L_OCC, L_FREE, L_MIN, L_MAX)
     m = OccupancyMap(v)
     rows = None
-    for T, X in zip(poses, scans):
+    for T, X in zip(poses, scans, strict=True):
         o, P = T[:3, 3], _in_map(T, X, min_range, max_range)
         compiled = P.dtype == np.float64
         if rows is None:

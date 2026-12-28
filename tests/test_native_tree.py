@@ -172,3 +172,26 @@ def test_chamfer():
             assert got == maps.chamfer(A, B)
     A = np.array([[0.0, 0, 0], [1, 0, 0]])
     assert maps.chamfer(A, A + [0, 0, 0.25]) == (0.25, 0.25, 0.25)
+
+
+def test_pairs_of_a_point_to_plane_step():
+    """Against the search, the gathering and the Jacobian written in NumPy, bit for bit, while the scan settles; then a whole registration with the kernel and without."""
+    rng = np.random.default_rng(4)
+    B, N = rng.uniform(-10, 10, (4000, 3)), rng.normal(size=(4000, 3))
+    tree, M = kernel.Tree(B), B[rng.permutation(len(B))[:1500]] + rng.normal(0, 0.3, (1500, 3))
+    for shift in ([0.3, 0, 0], [0.05, 0, 0], [0.01, 0, 0], [0.0, 0, 0], [2.0, 0, 0]):
+        P = M + shift
+        d, j = cKDTree(B).query(P, distance_upper_bound=0.5)
+        i = np.nonzero(np.isfinite(d))[0]
+        normal, diff, jac, n = tree.pairs(M, np.array(shift), N, 0.5)
+        assert n == len(i) and 0 < n < len(M)
+        assert np.array_equal(normal[:n], N[j[i]]) and np.array_equal(diff[:n], P[i] - B[j[i]])
+        assert np.array_equal(jac[:n], np.hstack([N[j[i]], np.cross(P[i], N[j[i]])]))
+    for bad in ((M, np.zeros(2), N, 1.0), (M, np.zeros(3), N[1:], 1.0), (M, np.zeros(3), N, np.nan), (M, np.full(3, np.inf), N, 1.0)):
+        with pytest.raises(ValueError):
+            tree.pairs(*bad)
+    tgt, src = rg.Cloud(shape("even", rng)), rg.Cloud(shape("even", np.random.default_rng(4))[::2] + 0.05)
+    compiled = rg.register(src, tgt)
+    with _native.off():
+        plain = rg.register(rg.Cloud(src.P), rg.Cloud(tgt.P))
+    assert np.array_equal(compiled[0], plain[0]) and np.array_equal(compiled[1]["H"], plain[1]["H"]) and compiled[1]["iterations"] == plain[1]["iterations"] > 1

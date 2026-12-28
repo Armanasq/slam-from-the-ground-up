@@ -296,14 +296,20 @@ def _unit_columns(sc):
     return np.where(n > 0, sc / np.where(n > 0, n, 1.0), 0.0)
 
 
-def sc_distance(q, c):
+def sc_distance(q, c, least=None):
     """d(q, c shifted by n) = 1 - (1/ns) sum_j cos(q_j, c_{j+n}) for every column shift n, by FFT along the sectors;
     an empty column has cosine 0 with everything. c may be (nr, ns) or a stack (m, nr, ns). Returns the distance at
-    the best shift and that shift n* (c's column j + n* matches q's column j). # eq-sc-dist # eq-sc-shift"""
+    the best shift and that shift n* (c's column j + n* matches q's column j). # eq-sc-dist # eq-sc-shift
+    An empty column then counts as a difference, so a sensor that sees 90 degrees is 0.73 away from itself. With least
+    set, the mean runs over the columns that both have at that shift, and a shift with fewer than least of them is inf."""
     ns = q.shape[-1]
     Q, C = _unit_columns(q), _unit_columns(np.asarray(c, float))
     xc = np.fft.irfft(np.conj(np.fft.rfft(Q, axis=-1)) * np.fft.rfft(C, axis=-1), n=ns, axis=-1).sum(-2)
-    d = 1.0 - xc / ns
+    if least is None:
+        d = 1.0 - xc / ns
+    else:
+        both = np.fft.irfft(np.conj(np.fft.rfft(Q.any(-2))) * np.fft.rfft(C.any(-2)), n=ns, axis=-1).round()
+        d = np.where(both >= max(least, 1), 1.0 - xc / np.maximum(both, 1.0), np.inf)
     n = np.argmin(d, axis=-1)
     return np.take_along_axis(d, np.asarray(n)[..., None], -1)[..., 0], n
 

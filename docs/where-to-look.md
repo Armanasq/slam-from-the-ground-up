@@ -31,7 +31,8 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | points of a map and where an image shows them | the camera's pose | `minimal.ransac_p3p`, in the library's own code; `vo.pnp_ransac` is OpenCV's and about 25 times faster | 10 |
 | samples of five matches, or of three points | every pose each sample allows, for a RANSAC of my own | `minimal.five_point`, `minimal.p3p`; whether a consensus beats chance: `minimal.false_alarms` | 09 |
 | LiDAR scans | odometry | `lio.Odometry`, indoors with `voxel_src=0.25, voxel_merge=0.25`; look at `lost` afterwards | 26 |
-| LiDAR scans of a drive that comes back to old places | a trajectory with loop closures | `lidar_slam.LidarSLAM`; print it afterwards, it says what was kept and why the rest was not | |
+| LiDAR scans of a drive that comes back to old places | a trajectory with loop closures | `lidar_slam.LidarSLAM`; print it afterwards, it says what was kept and why the rest was not. A LiDAR that does not see all round needs `lidar_slam.Settings(min_sectors=10)`. `save` and `lidar_slam.LidarSLAM.load` carry a drive over to another process | |
+| LiDAR scans and corrected poses | a map without the doubled walls of the drift | `tsdf.build(slam.trajectory(), scans, v, trunc)`, or `maps.build` for occupancy. Built again after loops: a map fused with old poses cannot be bent | |
 | LiDAR scans and an IMU | odometry with bias estimates | `lio.LIO` | 26 |
 | two point clouds and a rough guess | the pose between them | `registration.register`; look at `stopped` and `weakest` | 24 |
 | 2D scans | a relative pose with its covariance, an occupancy grid | `grid.match`, `grid.Grid` | 25 |
