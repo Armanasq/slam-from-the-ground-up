@@ -296,5 +296,17 @@ def test_a_search_whose_scores_cannot_be_counted_is_refused():
     assert r.returncode == 0 and "too large" in r.stdout, (r.returncode, r.stdout, r.stderr)
 
 
+def test_triangulation_with_a_huge_number_of_iterations_still_iterates():
+    """5 * 429496730 is negative in 32 bits: the loop did not run and the start came back as the answer."""
+    k = _native.load("msckf")
+    if k is None:
+        pytest.skip("the kernel msckf is not built")
+    K, X = np.array([[400.0, 0, 320], [0, 400, 240], [0, 0, 1]]), np.array([0.3, -0.2, 4.0])
+    p = np.array([[0.0, 0, 0], [0.5, 0, 0], [0, 0.5, 0], [0.5, 0.5, 0]])          # identity rotations, camera = body
+    z = np.array([[400 * x / d + 320, 400 * y / d + 240, 400 * (x - 0.1) / d + 320] for x, y, d in X - p])      # pinhole by hand
+    got = k.triangulate(K, 0.1, np.eye(4), np.tile(np.eye(3), (4, 1, 1)), p, z, [0.0, 0.0, 3.0], 429496730)
+    assert np.abs(got - X).max() < 1e-9, got
+
+
 if __name__ == "__main__":
     child(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0)

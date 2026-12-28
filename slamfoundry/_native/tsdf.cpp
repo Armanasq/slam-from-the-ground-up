@@ -31,6 +31,7 @@ static py::tuple tangent_planes(const Dense &depth, double fx, double fy, double
     Dense normal({H, W, int64_t(3)}), cosine({H, W});
     const double *z = depth.data();
     double *M = normal.mutable_data(), *C = cosine.mutable_data();
+    if (!n) return py::make_tuple(normal, cosine);          // no pixel: the windows below would index empty vectors
     py::gil_scoped_release nogil;
     std::fill(M, M + 3 * n, 0.0);
     std::fill(C, C + n, 0.0);
