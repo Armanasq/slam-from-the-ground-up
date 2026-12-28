@@ -74,11 +74,12 @@ Checks:
       M): the same code, reported as F1r (smoke) and not a pass criterion of the smoke.
   S1  monocular loop correction (synthetic circle, 1 % scale drift per keyframe): the Sim(3) graph leaves a keyframe ATE
       (Sim(3)-aligned) below a third of the SE(3) graph's
-  W1  no warnings in any run
+  W1  no warnings in any run, but for one that ends with its map in several pieces: it has to say so
 Smoke run: KITTI 00 frames 0 to 199 followed by 4400 to 4540 (the jump between them is a tracking loss; frames 4440 on
 revisit frames 0 to 81), EuRoC V2_01 frames 0 to 299, ORB-SLAM3's 300-frame smoke runs. Its pass criteria, also
 written before running: B0 (smoke form; B0r (smoke form) from 2026-12-21), H1, a loop closed on the jump run and real by L1, the jump run's ATE below 3 m
-and the same run without loop closing above 20 m, the ORB-SLAM3 smoke files have 300 rows, W1.
+over the frames that were placed, and the same run without loop closing still in two pieces of map (until 2026-12-28, when the
+system still gave two unjoined pieces as one trajectory: over all frames, and an ATE above 20 m without loop closing), the ORB-SLAM3 smoke files have 300 rows, W1.
 Run: python chapters/16-keyframe-slam/validate.py [--smoke]
 """
 import json
@@ -436,8 +437,14 @@ for nm, r in RES.items():
     if "ch12" in nm:
         continue
     if nm.startswith("k_"):
-        a_, t_, rows_ = kscore(r["ix"], r["T"])
         st_ = r["st"]
+        r["pieces"] = len(np.unique(st_["kf_piece"]))
+        if r["ix"] == JUMP or r["pieces"] > 1:                               # the frames that hold a measured pose of the piece given out
+            q_ = (st_["piece"] >= 0) & np.isfinite(r["T"]).all((1, 2))
+            R[f"{nm}_placed"], R[f"{nm}_pieces"] = int(q_.sum()), r["pieces"]
+            a_, t_ = kscore(np.array(r["ix"])[q_], r["T"][q_])[0], np.nan    # the path is not continuous: no segments
+        else:
+            a_, t_, rows_ = kscore(r["ix"], r["T"])
         SC[nm] = dict(ate=a_, terr=t_, kf=int(len(st_["kf_frame"])), kf_active=int((~st_["culled"]).sum()),
                       loops=len(st_["closures"]), lost=int(st_["lost"].sum()), reloc=int(st_["reloc"].sum()),
                       pts=int(st_["n_points"]), alive=int(st_["n_alive"]), ms=1000 * r["sec"] / len(r["ix"]),
@@ -473,10 +480,9 @@ hit = [any(s[0] - 20 <= ix_full[f] <= s[-1] + 20 for f in fr_k) for s in STRETCH
 R["k_loop_frames"] = ", ".join(str(ix_full[f]) for f in fr_k)
 R["k_stretch_hit"] = sum(hit)
 if SMOKE:
-    a_j, _, _ = kscore(RES["k_full"]["ix"], RES["k_full"]["T"])
-    a_n, _, _ = kscore(RES["k_noloop"]["ix"], RES["k_noloop"]["T"])
-    R.check("SM1 (smoke) the jump run closes its loop", len(fr_k) >= 1 and a_j < 3 and a_n > 20,
-            f"{len(fr_k)} loops at frames {R.values['k_loop_frames']}; ATE {a_j:.2f} m, without loop closing {a_n:.1f} m")
+    a_j, n_j, n_n = SC["k_full"]["ate"], R.values["k_full_pieces"], R.values["k_noloop_pieces"]
+    R.check("SM1 (smoke) the jump run closes its loop", len(fr_k) >= 1 and a_j < 3 and n_j == 1 and n_n == 2,
+            f"{len(fr_k)} loops at frames {R.values['k_loop_frames']}; ATE {a_j:.2f} m in {n_j} piece, without loop closing {n_n} pieces")
 else:
     R.check("L2 loops in at least 3 of the 4 revisit stretches", sum(hit) >= 3,
             f"stretches {R.values['stretches']}: hit {hit}; loops at frames {R.values['k_loop_frames']}")
@@ -611,7 +617,8 @@ if not SMOKE:
 
 # ---------------------------------------------------------------- F1r: several held-out gaps, bound from the no-gap floor
 def gap_err(nm, a):
-    """Error (m, deg) of the pose of frame a+15 relative to a-1 in run nm, against the ground truth's."""
+    """Error (m, deg) of the pose of frame a+15 relative to a-1 in run nm, against the ground truth's. NaN, which passes no bound, if
+    the two are in pieces of map that nothing has joined."""
     ixg = RES[nm]["ix"]
     i0, i1 = ixg.index(a - 1), ixg.index(a + 15)
     E_ = inv_T(inv_T(TG[a - 1]) @ TG[a + 15]) @ (inv_T(RES[nm]["T"][i0]) @ RES[nm]["T"][i1])
@@ -646,8 +653,11 @@ R.check(f"F1r{' (smoke)' if SMOKE else ''} (registered after the decision of 202
         f"relocalisation; controls: no-reloc exceeds {ctl_fail}, jitter within {ctl_pass}; {rows_}")
 
 # ---------------------------------------------------------------- W1
-warn = sorted({w_ for r_ in RES.values() for w_ in r_["warnings"]} | {f"{x.category.__name__}: {x.message}" for x in WARN})
-R.check("W1 no warnings", not warn, f"{len(warn)} distinct: {warn[:3]}")
+apart = {nm for nm, r_ in RES.items() if r_.get("pieces", 1) > 1}         # a run that ends in several pieces has to say so
+R["n_said_apart"] = sum(any("pieces that no loop has joined" in w_ for w_ in RES[nm]["warnings"]) for nm in apart)
+warn = sorted({w_ for nm, r_ in RES.items() for w_ in r_["warnings"] if not (nm in apart and "pieces that no loop has joined" in w_)} | {f"{x.category.__name__}: {x.message}" for x in WARN})
+R.check("W1 no warnings", not warn and R.values["n_said_apart"] == len(apart),
+        f"{len(warn)} distinct: {warn[:3]}; runs that end in several pieces and say so: {R.values['n_said_apart']} of {len(apart)}")
 R["warnings"] = len(warn)
 for k_, v_ in SC["k_full"]["timing"].items():
     R[f"ms_{k_}"] = f"{v_:.0f}"
@@ -766,9 +776,10 @@ labels = {"k_full": "full system", "k_nolba": "no local BA", "k_noloop": "no loo
           "k_gap": "1.5 s gap, relocalisation", "k_gap_noreloc": "1.5 s gap, no relocalisation"}
 for nm in labels:
     if nm in RES:
-        ixr = np.array(RES[nm]["ix"])
-        A_ = ev.align(TG[ixr], RES[nm]["T"], "se3")[0]
-        keep = np.flatnonzero(ixr % step == 0)
+        ixr, A_ = np.array(RES[nm]["ix"]), RES[nm]["T"].copy()
+        q_ = np.isfinite(A_).all((1, 2))                                     # the smoke's runs in pieces have frames without a pose
+        A_[q_] = ev.align(TG[ixr[q_]], A_[q_], "se3")[0]
+        keep = np.flatnonzero((ixr % step == 0) & q_)
         st_ = RES[nm]["st"]
         xp["runs"][labels[nm]] = {"x": np.round(A_[keep, 0, 3], 1).tolist(), "z": np.round(A_[keep, 2, 3], 1).tolist(),
                                   "ate": round(SC[nm]["ate"], 2), "terr": round(SC[nm]["terr"], 2),
@@ -780,7 +791,8 @@ if not SMOKE:
                                          "ate": round(ok_ate[k_med], 2), "terr": round(ok_terr[k_med], 2), "loops": []}
 R.data("ablation", xp)
 fig, axs = plt.subplots(3, 3, figsize=(10, 9.6), sharex=True, sharey=True, layout="constrained")
-frames_of = {labels[nm]: np.intersect1d(np.arange(0, len(TG), step), RES[nm]["ix"]) for nm in labels if nm in RES}
+frames_of = {labels[nm]: np.intersect1d(np.arange(0, len(TG), step), np.array(RES[nm]["ix"])[np.isfinite(RES[nm]["T"]).all((1, 2))])
+             for nm in labels if nm in RES}
 gx, gz = np.array(xp["gt"]["x"]), np.array(xp["gt"]["z"])
 for a_, (lab, rr) in zip(axs.ravel(), xp["runs"].items()):
     k_ = frames_of.get(lab, np.arange(0, len(TG), step)) // step

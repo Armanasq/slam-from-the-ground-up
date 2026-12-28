@@ -1,4 +1,5 @@
 """Tests of slamfoundry.system against answers worked by hand (chapter 16) and against numerical differences."""
+import json
 import os
 import pickle
 import sys
@@ -352,6 +353,7 @@ def test_a_loop_needs_verifications_that_agree(monkeypatch):
         n, closed = 60, []
         slam.kfT = [make_T(np.eye(3), [-0.1 * i, 0, 0]) for i in range(n)]
         slam.culled, slam.bow, slam.kf_frame, slam.last_loop = [False] * n, np.ones((n, 4)), list(range(n)), -99
+        slam.voc = place.Vocabulary(np.zeros((1, 32), np.uint8))
         monkeypatch.setattr(slam, "_scene_depth", lambda: 5.0)
         monkeypatch.setattr(slam, "close", lambda k, *a: closed.append(k))
         w = np.r_[np.zeros(40), np.full(n - 41, 50)]                     # shared points with the recent keyframes only
@@ -398,14 +400,14 @@ def drive(monkeypatch):
                             system.Settings(rule="every", cull_ratio=1.0, loop_agree=np.inf), row_offset=0.0)
     path = [make_T(lie.exp_so3(np.r_[0, 0.01 * k, 0]), [0.1 * k, 0, 0.05 * k]) for k in range(20)]
     for T in path[:12]:
-        s.step(see(T), None)
+        s.step(see(T), IM)
     s._cull(2)
     s.loops.append((0, 11, system.inv_T(path[0]) @ path[11]))
     s.pending = (3, 1, 0, path[1])
     return s, see, path
 
 
-def _state(s, left_out=("log", "events", "closures", "snaps", "snap_every", "timing")):
+def _state(s, left_out=("log", "image", "events", "closures", "snaps", "snap_every", "timing")):
     """Everything in a KeyframeSLAM but what save() names as left out, growing arrays cut to what is in use. The
     vocabulary's _table is made from its children and centres when it is first needed."""
     d, n = {k: v for k, v in vars(s).items() if k not in left_out}, s.ob.n
@@ -434,7 +436,7 @@ def test_a_loaded_map_goes_on_as_if_never_stopped(drive, tmp_path):
     assert [k for k, v in _state(s).items() if not _same(v, _state(r)[k])] == []
     assert np.array_equal(s.trajectory(), r.trajectory())
     for T in path[12:]:
-        s.step(see(T), None), r.step(see(T), None)
+        s.step(see(T), IM), r.step(see(T), IM)
         assert np.array_equal(s.T_cw, r.T_cw)
     a, b = _state(s), _state(r)
     a["ba_stats"], b["ba_stats"] = np.array(a["ba_stats"])[:, :4], np.array(b["ba_stats"])[:, :4]      # the fifth is a time
@@ -446,7 +448,7 @@ def test_a_map_without_vocabulary_is_saved_but_cannot_be_asked(drive, tmp_path):
     s.voc = None
     s.save(tmp_path / "m.npz")
     r = system.KeyframeSLAM.load(tmp_path / "m.npz")
-    r.step(see(path[12]), None)
+    r.step(see(path[12]), IM)
     assert np.allclose(r.trajectory()[-1], path[12], atol=1e-6)
     with pytest.raises(ValueError, match="vocabulary"):
         r.localise(see(path[0]))
@@ -459,10 +461,10 @@ def test_localise_finds_the_place_and_leaves_the_map_alone(drive, tmp_path):
     s, see, path = drive
     before = pickle.dumps(_state(s))
     T = path[5] @ make_T(lie.exp_so3(np.r_[0.03, -0.04, 0]), [0.2, 0.2, -0.1])
-    X, n = s.localise(see(T))
-    assert np.abs(X - T).max() < 1e-6 and n >= 50
-    assert s.localise(see(np.eye(4), _room(seed=1)[0])) == (None, 0)             # another room
-    assert s.localise(see(make_T(np.eye(3), [0, 0, 100.0]))) == (None, 0)        # an image without a feature
+    X, n, piece = s.localise(see(T))
+    assert np.abs(X - T).max() < 1e-6 and n >= 50 and piece == 0
+    assert s.localise(see(np.eye(4), _room(seed=1)[0])) == (None, 0, None)             # another room
+    assert s.localise(see(make_T(np.eye(3), [0, 0, 100.0]))) == (None, 0, None)        # an image without a feature
     assert pickle.dumps(_state(s)) == before
     for wrong in (np.zeros((376, 1241), np.uint8), np.zeros((480, 640, 3), np.uint8)):
         with pytest.raises(ValueError, match=r"map was made from images of \(480, 640\)"):
@@ -493,7 +495,7 @@ def test_a_file_that_is_no_whole_map_is_refused_by_name(drive, tmp_path):
         y[at] ^= 1 << rng.integers(8)
         x.write_bytes(y)
         try:
-            assert _same(_state(system.KeyframeSLAM.load(x)), _state(s)), at
+            assert _same(_state(s), _state(system.KeyframeSLAM.load(x))), at
         except ValueError as e:
             assert "x.npz" in str(e)
     # whole files whose numbers do not fit together. An index outside the map would be followed by compiled code
@@ -538,9 +540,343 @@ def test_a_covered_lens_does_not_end_the_run(drive, compiled):
     s, see, path = drive
     with nullcontext() if compiled else _native.off():
         for _ in range(60):
-            s.step(see(make_T(np.eye(3), [0, 0, 100.0])), None)
+            s.step(see(make_T(np.eye(3), [0, 0, 100.0])), IM)
         assert s.st["lost"][-60:] == [True] * 60
         for T in (path[5], path[6]):
-            s.step(see(T), None)
+            s.step(see(T), IM)
             assert np.abs(s.trajectory()[-1] - T).max() < 1e-6
-        assert s.st["reloc"][-2] and not s.st["lost"][-2]
+        assert s.st["lost"][-2:] == [False, False] and s.parent.count(-1) == 1
+
+
+# ---------------------------------------------------------------- a loss, and a map in several pieces
+
+DARK = make_T(np.eye(3), [0, 0, 100.0])                                          # from here no point is seen
+
+
+def test_lost_frames_add_nothing_to_the_map(drive):
+    """On KITTI 00 sixty black images made sixty empty keyframes. Four dark frames, then the camera is back where the tracker left it:
+    the map is found again by tracking, and nothing of the dark is in it."""
+    s, see, path = drive
+    n = len(s.kfT)
+    for _ in range(4):
+        s.step(see(DARK), IM)
+    assert len(s.kfT) == n and s.st["lost"][-4:] == [True] * 4 and s.st["keyframe"][-4:] == [False] * 4
+    s.step(see(path[11]), IM)
+    assert not s.st["lost"][-1] and not s.st["reloc"][-1] and np.abs(s.trajectory()[-1] - path[11]).max() < 1e-6
+    assert np.array_equal(s.v, np.eye(4))                                        # no motion is known across the dark
+    s.step(see(path[12]), IM)
+    assert np.abs(s.trajectory()[-1] - path[12]).max() < 1e-6
+
+
+def test_a_new_piece_waits_and_needs_a_frame_with_points(drive):
+    """Another room: its first five frames could still be a disturbance, the sixth starts a piece. In the dark none ever starts."""
+    s, see, path = drive
+    n, other = len(s.kfT), _room(seed=1)[0]
+    for T in path[:5]:
+        s.step(see(T, other), IM)
+    assert len(s.kfT) == n and s.parent.count(-1) == 1
+    s.step(see(path[5], other), IM)
+    assert len(s.kfT) == n + 1 and s.parent[-1] == -1 and s.st["lost"][-1] and s.st["keyframe"][-1]
+    s.step(see(path[6], other), IM)
+    assert not s.st["lost"][-1] and s.parent.count(-1) == 2
+    for _ in range(30):
+        s.step(see(DARK), IM)
+    assert s.parent.count(-1) == 2 and len(s.kfT) == n + 2
+
+
+@pytest.fixture
+def two_rooms(drive):
+    """Twelve frames in one room, dark, and ten in another: a map in two pieces. The second begins at the predicted pose, one
+    step of the last motion beyond path[11] and standing still from there, which is where path[0] of the other room comes to lie. n_local is so small that the map holds older keyframes."""
+    s, see, path = drive
+    s.cfg = s.cfg._replace(n_local=2, grace=2)
+    s.M.n_local, other = 2, _room(seed=1)[0]
+    for T in [DARK] * 2 + path[:10]:
+        s.step(see(T, other), IM)
+    return s, see, path, other, path[11] @ system.inv_T(path[10]) @ path[11] @ system.inv_T(path[0])
+
+
+def test_every_pose_carries_its_piece(two_rooms, tmp_path):
+    s, see, path, other, move = two_rooms
+    s.save(tmp_path / "m.npz")
+    for m in (s, system.KeyframeSLAM.load(tmp_path / "m.npz")):
+        assert m.pieces().tolist() == [0] * 12 + [-1] * 2 + [12] * 10 and m.kf_pieces().tolist() == [0] * 12 + [12] * 10
+        A, B = m.trajectory(0), m.trajectory(12)
+        assert np.abs(A[:12] - path[:12]).max() < 1e-6 and np.isfinite(A[:14]).all() and np.isnan(A[14:]).all()
+        assert np.abs(B[14:] - move @ np.array(path[:10])).max() < 1e-6 and np.isnan(B[:14]).all()
+        with pytest.warns(UserWarning, match="2 pieces"):
+            assert np.array_equal(m.trajectory(), A, equal_nan=True)             # the larger one
+        with pytest.raises(ValueError, match=r"no piece 5, only \[0, 12\]"):
+            m.trajectory(5)
+        for look, T, name in ((_room()[0], path[4], 0), (other, move @ path[4], 12)):
+            X, n, piece = m.localise(see(path[4], look))
+            assert piece == name and np.abs(X - T).max() < 1e-6
+        assert m.stats()["piece"].tolist() == m.pieces().tolist()
+    z = np.load(tmp_path / "m.npz")
+    assert np.array_equal(z["kf_piece"], s.kf_pieces()) and np.array_equal(z["frame_piece"], s.pieces())
+
+
+def test_a_place_in_an_older_piece_takes_the_camera_back_to_it(two_rooms):
+    s, see, path, other, _ = two_rooms
+    n = len(s.kfT)
+    s.step(see(path[5]), IM)                                                   # the first room again
+    assert s.st["reloc"][-1] and s.kf_pieces()[-1] == 0 and s.parent[-1] <= 5
+    assert not np.isin(s._local(), np.flatnonzero((s.M.kf > 12) & (s.M.kf <= n))).any()
+    for T in path[6:9]:
+        s.step(see(T), IM)
+    assert s.st["lost"][-4:] == [False] * 4 and np.abs(s.trajectory(0)[-4:] - path[5:9]).max() < 1e-6
+    # neighbours by number, in different pieces: the last keyframes of the second room do not serve to verify a place in the first
+    seen = []
+    s._kf_points = lambda ks: seen.append(list(ks)) or (np.zeros(0, int), np.zeros((0, 3)), np.zeros((0, 32), np.uint8))
+    s._verify([11, 12, n], np.zeros((0, 2)), np.zeros((0, 32), np.uint8), np.zeros(0, int))
+    assert seen == [[9, 10, 11], [12, 13, 14], [n, n + 1, n + 2]]
+
+
+def test_the_loop_search_leaves_out_only_the_own_piece(two_rooms, monkeypatch):
+    # the last keyframes of the other piece can hold the place that joins the two
+    s, see, path, other, _ = two_rooms
+    s.cfg, asked, k = s.cfg._replace(n_local=30, theta_score=1, theta_conn=0.5), [], len(s.kfT) - 1
+    s.bow[:] = 1.0
+    monkeypatch.setattr(s, "_verify", lambda cands, *a: asked.extend(cands))
+    s.cfg, s.last_loop = s.cfg._replace(n_cand=99), -99
+    s._loop(k, s._weights(k), None, None, None)
+    assert sorted(asked) == [c for c in range(12) if c != 2]                     # 2 is culled
+
+
+@pytest.mark.filterwarnings("error")
+def test_a_loop_makes_two_pieces_one(two_rooms, tmp_path):
+    """The loop says where the last keyframe of the second piece lies in the first. The whole piece moves there, and from then on, in the file
+    too, there is one piece and one world. A later loss makes a second one again."""
+    s, see, path, other, move = two_rooms
+    k, there = len(s.kfT) - 1, make_T(lie.exp_so3(np.r_[0, 0.7, 0]), [3.0, 1.0, -2.0])          # where path[9] of the second room is in the first
+    s.loops.clear()                                                                       # the one entered by hand contradicts nothing here
+    s.close(k, 5, system.inv_T(there), 60)
+    s.save(tmp_path / "m.npz")
+    for m in (s, system.KeyframeSLAM.load(tmp_path / "m.npz")):
+        assert not m.kf_pieces().any() and set(m.pieces()) == {-1, 0}
+        T = m.trajectory()                                                                # a warning would be an error here
+        assert np.abs(T[:12] - path[:12]).max() < 1e-6
+        assert np.abs(T[14:] - there @ system.inv_T(path[9]) @ np.array(path[:10])).max() < 1e-6
+    for T in [DARK] * 2 + path[:2]:
+        s.step(see(T, _room(seed=2)[0]), IM)
+    assert s.pieces()[-5:].tolist() == [0, -1, -1, k + 1, k + 1]
+
+
+def test_maps_saved_before_the_pieces_had_names_still_load(two_rooms, tmp_path):
+    s = two_rooms[0]
+    s.save(tmp_path / "m.npz")
+    a = dict(np.load(tmp_path / "m.npz"))
+    meta = json.loads(str(a["meta"]))
+    del a["kf_piece"], a["frame_piece"], meta["settings"]["grace"], meta["settings"]["min_seed"]
+    np.savez(tmp_path / "old.npz", **{**a, "meta": np.array(json.dumps(meta))})
+    r = system.KeyframeSLAM.load(tmp_path / "old.npz")
+    assert np.array_equal(r.pieces(), s.pieces()) and r.cfg.min_seed == system.Settings().min_seed
+
+
+def test_a_dark_first_image_does_not_spoil_the_row_offset(drive, monkeypatch):
+    # the offset is measured once, on the first pair. A pair without a match gives NaN, and every later stereo match failed with it
+    s, see, path = drive
+    monkeypatch.setattr(system.vo, "stereo_row_offset", lambda *a: 0.25 if len(s.vo_now()) else float("nan"), raising=False)
+    s = system.KeyframeSLAM(s.K, s.b, s.voc, s.cfg)
+    s.vo_now = lambda: system.vo.orb_features()[0]
+    for T in [DARK] * 7 + path[:3]:
+        s.step(see(T), IM)
+    assert s.row_offset == 0.25 and len(s.M.X) and s.st["lost"][-2:] == [False, False]
+
+
+def _second_map(s, see, look, start, path):
+    """Another run of the same camera, which begins at `start` in the room."""
+    o = system.KeyframeSLAM(s.K, s.b, s.voc, s.cfg, row_offset=0.0)
+    for T in path:
+        o.step(see(start @ T, look), IM)
+    return o
+
+
+def test_two_maps_of_one_room_become_one(drive, tmp_path):
+    """The camera is exact, so the second map lies where its run began. Both go through their files, as two sessions would."""
+    s, see, path = drive
+    start = make_T(lie.exp_so3(np.r_[0.02, 0.05, -0.03]), [0.4, -0.2, 0.3])
+    o = _second_map(s, see, _room()[0], start, path[:8])
+    s.save(tmp_path / "a.npz"), o.save(tmp_path / "b.npz")
+    s, o = (system.KeyframeSLAM.load(tmp_path / f) for f in ("a.npz", "b.npz"))
+    before = pickle.dumps(_state(o))
+    assert s.join(o) == 8
+    assert pickle.dumps(_state(o)) == before
+    T, want = s.trajectory(), [*path[:12], *(start @ q for q in path[:8])]
+    assert not s.kf_pieces().any() and np.abs(T - want).max() < 1e-6
+    s.save(tmp_path / "ab.npz")                                                  # the file checks that all arrays fit together
+    for m in (s, system.KeyframeSLAM.load(tmp_path / "ab.npz")):
+        X, n, piece = m.localise(see(start @ path[4]))
+        assert np.abs(X - start @ path[4]).max() < 1e-6 and piece == 0
+        m.step(see(start @ path[8]), IM)                                       # the run goes on where the second one ended
+        assert not m.st["lost"][-1] and np.abs(m.trajectory()[-1] - start @ path[8]).max() < 1e-6
+
+
+def test_join_keeps_a_piece_that_it_does_not_find(two_rooms):
+    # the second map has two pieces, the first room and a third one: only the first room is known here
+    s, see, path, other, _ = two_rooms
+    o = _second_map(s, see, _room()[0], path[2], path[:6])
+    for T in path[:6]:
+        o.step(see(T, _room(seed=2)[0]), IM)
+    assert np.unique(o.kf_pieces()).tolist() == [0, 6] and s.join(o) >= 3
+    assert np.unique(s.kf_pieces()).tolist() == [0, 12, 28]                      # 22 keyframes were here, and 6 are in the first piece of o
+    assert np.abs(s.trajectory(0)[24:30] - path[2] @ np.array(path[:6])).max() < 1e-6
+
+
+def test_maps_that_do_not_belong_together_are_not_joined(drive):
+    s, see, path = drive
+    before = pickle.dumps(_state(s))
+    assert s.join(_second_map(s, see, _room(seed=1)[0], np.eye(4), path[:8])) == 0
+    assert s.join(_second_map(s, see, _room()[0], np.eye(4), path[:2])) == 0     # two keyframes are fewer than n_consistent
+    o = _second_map(s, see, _room()[0], np.eye(4), path[:8])
+    for name, x in (("K", s.K * 1.01), ("b", 0.4), ("shape", (376, 1241))):
+        keep = getattr(o, name)
+        setattr(o, name, x)
+        with pytest.raises(ValueError, match="one camera"):
+            s.join(o)
+        setattr(o, name, keep)
+    with pytest.raises(ValueError, match="one camera"):
+        s.join(s)
+    o.voc = place.Vocabulary(_room(seed=3)[1], 5, 3)
+    with pytest.raises(ValueError, match="same vocabulary"):
+        s.join(o)
+    assert pickle.dumps(_state(s)) == before
+
+
+def test_hits_that_disagree_do_not_join(drive, monkeypatch):
+    # every keyframe is found, but no two put the other map in the same place, as wrong matches in repeated structure would
+    s, see, path = drive
+    s.cfg = s.cfg._replace(loop_agree=0.1)
+    o, found = _second_map(s, see, _room()[0], np.eye(4), path[:8]), []
+    find = s._find
+    def wrong(*a):
+        r = find(*a)
+        found.append(r)
+        return (make_T(np.eye(3), [5.0 * len(found), 0, 0]) @ r[0], *r[1:])
+    monkeypatch.setattr(s, "_find", wrong)
+    assert s.join(o) == 0 and len(found) == 8 and all(r is not None for r in found)
+
+
+# ---------------------------------------------------------------- another place recogniser, and depth images
+
+class Seen:
+    """A place recogniser that looks at the image alone. Its vector is the camera's position, which the test writes into the first
+    pixels, and its score is minus the distance: every score is below zero, and the best is the nearest keyframe."""
+    W = 3
+
+    def describe(self, image, desc):
+        return image.ravel()[:3].astype(float)
+
+    def scores(self, v, V):
+        return -np.linalg.norm(V - v, axis=1)
+
+
+def test_a_place_recogniser_of_ones_own(drive, tmp_path):
+    s, see, path = drive
+    s = system.KeyframeSLAM(s.K, s.b, Seen(), s.cfg, row_offset=0.0)
+
+    def at(k, T=None):
+        im = see(path[k] if T is None else T).copy()
+        im.ravel()[:3] = k, 0, 0
+        return im
+    for k in range(12):
+        s.step(at(k), IM)
+    asked = []
+    s._verify = lambda c, *a: asked.append(np.asarray(c).tolist()) or system.KeyframeSLAM._verify(s, c, *a)
+    s._cull(4)                                                                   # its score, the best, must not be taken
+    X, n, piece = s.localise(at(4))
+    assert sorted(asked[0][:2]) == [3, 5] and np.abs(X - path[4]).max() < 1e-6
+    s.save(tmp_path / "m.npz")
+    r = system.KeyframeSLAM.load(tmp_path / "m.npz", voc=Seen())
+    assert np.array_equal(r.localise(at(4))[0], X) and np.array_equal(r.bow[:12], s.bow[:12])
+    with pytest.raises(ValueError, match="give it as voc"):
+        system.KeyframeSLAM.load(tmp_path / "m.npz")
+    longer = Seen()
+    longer.W = 4
+    with pytest.raises(ValueError, match="3 numbers, this one gives 4"):
+        system.KeyframeSLAM.load(tmp_path / "m.npz", voc=longer)
+    with pytest.raises(ValueError, match="same vocabulary"):
+        s.join(r)
+    r.voc = s.voc
+    assert s.join(r) == 11
+
+
+def test_a_file_with_a_vocabulary_takes_no_other(drive, tmp_path):
+    drive[0].save(tmp_path / "m.npz")
+    with pytest.raises(ValueError, match="leave voc out"):
+        system.KeyframeSLAM.load(tmp_path / "m.npz", voc=Seen())
+
+
+def test_a_vocabulary_has_a_file_of_its_own(tmp_path):
+    D = _room()[1]
+    v, f, x = place.Vocabulary(D, 5, 3), tmp_path / "v", tmp_path / "x"
+    v.save(f)
+    r = place.Vocabulary.load(f)
+    assert [q.name for q in tmp_path.iterdir()] == ["v"]
+    assert _same({k: q for k, q in vars(v).items() if k != "_table"}, vars(r)) and np.array_equal(v.transform(D[::7]), r.transform(D[::7]))
+    a = dict(np.load(f))
+    loop, word = a["voc_edge"].copy(), a["voc_word"].copy()
+    loop[-1, 1], word[-1] = 0, v.W
+    for change in (dict(voc_edge=loop), dict(voc_word=word), dict(voc_centre=a["voc_centre"][:, :8]), dict(voc_shape=np.array([5, 2])),
+                   dict(voc_idf=np.full(v.W, np.nan)), dict(voc_idf=np.array([None]))):
+        np.savez(tmp_path / "x.npz", **{**a, **change})
+        with pytest.raises(ValueError, match="x.npz is not a vocabulary"):
+            place.Vocabulary.load(tmp_path / "x.npz")
+    x.write_bytes(f.read_bytes()[:-40])
+    with pytest.raises(ValueError, match="x is not a vocabulary"):
+        place.Vocabulary.load(x)
+    with pytest.raises(FileNotFoundError):
+        place.Vocabulary.load(tmp_path / "none")
+
+
+def test_depth_images_in_place_of_the_right_one(drive):
+    """The scene's own depths, written at the pixels of its points, and a camera without error: the poses are the answer. A baseline
+    twice as long, which only sets the weight of a depth, changes nothing here."""
+    s, see, path = drive
+
+    def view(T):
+        im = see(T)
+        u, d, o, z = _room()[0](T)
+        D = np.full((480, 640), np.nan)
+        px = np.rint(u).astype(int).clip(0, [639, 479])
+        D[px[:, 1], px[:, 0]] = z
+        once = np.unique(px @ [1, 640], return_counts=True, return_inverse=True)
+        D[tuple(px[once[2][once[1]] > 1].T[::-1])] = 0                           # two points on one pixel: no depth
+        return im, D
+    for b in (0.5, 1.0):
+        m = system.KeyframeSLAM(s.K, b, s.voc, s.cfg)
+        for T in path[:10]:
+            im, D = view(T)
+            m.step(im, depth=D)
+        assert np.abs(m.trajectory() - path[:10]).max() < 1e-6 and m.row_offset is None and len(m.M.X) > 300
+    for bad in (dict(), dict(imR=IM, depth=D), dict(depth=D[:-1])):
+        with pytest.raises(ValueError, match="either the right image or a depth|depth image is"):
+            m.step(im, **bad)
+    assert m.i == 10
+
+
+@pytest.mark.skipif(not (Path(os.environ.get("SLAM_KITTI", "/nonexistent")) / "00/image_1/001640.png").exists() or
+                    not (_EXTRA / "ch16_cache/voc_euroc.npz").exists(), reason="KITTI 00 or chapter 16's cache missing")
+def test_two_drives_down_one_street_are_joined(tmp_path, monkeypatch):
+    """KITTI 00 comes back to frames 116 to 204 at 1564 to 1639. Three maps built apart: the street, its second visit and another street.
+    Every loop edge that join makes is held against the poses, within chapter 16's bound for a relocalisation there (F1r3: 2.50 m, 2.28 deg,
+    2.25 m of it the poses' own error); they were 0.85 to 1.15 m off. Where the second map begins, seen from the first frame of
+    the drive, tests less: poses 0 to 13 are an interpolation, with steps of 0.86 m and a heading that turns evenly."""
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "chapters" / "16-keyframe-slam"))
+    rv = pytest.importorskip("revisits", reason="the course is not here")
+    (K, b), voc, G, maps = rv.calib("00"), rv.vocabulary(), rv.poses("00"), {}
+    for name, frames in dict(street=range(110, 211), again=range(1560, 1641), elsewhere=range(800, 861)).items():
+        s = system.KeyframeSLAM(K, b, voc)
+        for i in frames:
+            s.step(*rv.image("00", i))
+        s.save(tmp_path / name)
+        maps[name] = system.KeyframeSLAM.load(tmp_path / name)
+    A, B, kf = maps["street"], maps["again"], len(maps["street"].kfT)
+    T = A.trajectory()
+    assert A.join(maps["elsewhere"]) == 0 and np.array_equal(A.trajectory(), T)
+    n = A.join(B)
+    assert n >= 3 and len(A.loops) == n and not A.kf_pieces().any() and len(A.trajectory()) == 101 + 81
+    frame = np.r_[110 + np.array(A.kf_frame[:kf]), 1560 + np.array(B.kf_frame)]
+    for i, j, Z in A.loops:
+        E = system.inv_T(system.inv_T(G[frame[i]]) @ G[frame[j]]) @ Z
+        assert np.linalg.norm(E[:3, 3]) <= 2.50 and np.degrees(np.linalg.norm(lie.log_so3(E[:3, :3]))) <= 2.28
