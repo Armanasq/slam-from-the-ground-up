@@ -8,6 +8,7 @@ and the keyframe that created them. Nothing here reads ground truth.
 """
 import functools
 import numpy as np
+from .. import _native
 from ..core._lazy import module as _lazy_module
 cv2 = _lazy_module("cv2", on_load=lambda m: m.setNumThreads(1))   # optional; loaded at first use, then one thread
 from . import twoview as tv
@@ -23,6 +24,13 @@ def orb_features(img, n=2000, cell=40):
     """ORB (OpenCV, 8 levels, factor 1.2, as ORB-SLAM3's settings) on twice n FAST candidates, thinned to n spread
     over cells of cell x cell pixels (slamfoundry.features.grid_select). Returns pixels (N, 2), descriptors (N, 32) and
     the pyramid level of each keypoint, whose position is quantised to 1.2^level px."""
+    gpu = _native.cuda("orb")
+    if (gpu is not None and img.ndim == 2 and img.dtype == np.uint8 and n >= 0
+            and min(img.shape) > 62 and max(img.shape) < 1 << 15 and img.size <= 1 << 26):      # smaller holds no keypoint
+        pts, d, level, response = gpu.orb(img, 2 * n)
+        keep = grid_select(pts, response, img.shape, n, cell)
+        keep = keep[np.argsort(level[keep], kind="stable")]                    # level by level, as orb.compute gives them
+        return pts[keep], d[keep], level[keep]
     orb = cv2.ORB_create(2 * n, 1.2, 8, fastThreshold=7)
     kp = orb.detect(img, None)
     if not kp:

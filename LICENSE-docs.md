@@ -23,4 +23,5 @@ data it uses. No dataset is redistributed here, and none of the licences above c
 
 **Third-party files.** The theme in `_extensions/coursebook/` comes from [Coursebook](https://github.com/Armanasq/coursebook)
 (MIT). Its fonts are by Adobe, under the SIL Open Font License 1.1 (`fonts/OFL.txt`), and `numeric.csl` is derived from the
-Citation Style Language project, under CC BY-SA 3.0. Papers and other works cited in the course keep their own terms.
+Citation Style Language project, under CC BY-SA 3.0. The table of point pairs in
+`slamfoundry/_native/orb_cuda.cu` is OpenCV's, under the Apache License 2.0 ([LICENSE-opencv.txt](LICENSE-opencv.txt)). Papers and other works cited in the course keep their own terms.
