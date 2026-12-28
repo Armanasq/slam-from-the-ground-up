@@ -1,0 +1,25 @@
+name: Wheels
+
+# Builds the source package and the wheels for Linux and tests each wheel against NumPy. By hand, or for a version tag:
+#   gh workflow run wheels.yml
+# They are kept as files of the run and go nowhere else
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  wheels:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv build --sdist --out-dir dist
+      - run: uvx cibuildwheel@4.4.0 --platform linux --output-dir dist dist/*.tar.gz     # from the source package, which tests that too
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slamfoundry
+          path: dist/*
