@@ -1,7 +1,10 @@
 // Depth images and scans into a distance map, and the mesh of its surface: the twins of slamfoundry.tsdf.tangent_planes, _touched, _fuse,
 // _beams and _surface. The sums run in the same order as in NumPy, so the results are equal bit for bit.
+#include "threads.h"
 #include "tsdf.h"
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <pybind11/numpy.h>
@@ -24,7 +27,7 @@ static void add(double *__restrict out, const double *__restrict a, double c, in
     for (int64_t i = 0; i < n; ++i) out[i] += c * a[i];
 }
 
-static py::tuple tangent_planes(const Dense &depth, double fx, double fy, double cx, double cy, int r) {
+__attribute__((flatten)) static py::tuple tangent_planes(const Dense &depth, double fx, double fy, double cx, double cy, int r) {
     need(depth.ndim() == 2, "a depth image (H, W) is needed");
     need(r >= 1 && r < 100, "the window has to have 1 to 99 pixels to each side");
     const int64_t H = depth.shape(0), W = depth.shape(1), n = H * W;
@@ -32,9 +35,12 @@ static py::tuple tangent_planes(const Dense &depth, double fx, double fy, double
     const double *z = depth.data();
     double *M = normal.mutable_data(), *C = cosine.mutable_data();
     if (!n) return py::make_tuple(normal, cosine);          // no pixel: the windows below would index empty vectors
+    const threads::Team team;
     py::gil_scoped_release nogil;
     std::fill(M, M + 3 * n, 0.0);
     std::fill(C, C + n, 0.0);
+    // The rows from `from` to `to`; each row is that of one sweep over the whole image, whatever the cut.
+    team.chunks(H, 1 << 30, [&](int64_t, int64_t from, int64_t to) {
     // sums along the rows: of the mask times 1, du, du^2, and of the inverse depth times 1, du; of the last 2 r + 1 rows
     const int64_t kept = 2 * r + 1;
     std::vector<double> along[5], one(W + 2 * r), inverse(W + 2 * r);
@@ -60,8 +66,8 @@ static py::tuple tangent_planes(const Dense &depth, double fx, double fy, double
     constexpr int of[9] = {0, 1, 0, 2, 1, 0, 3, 4, 3}, power[9] = {0, 0, 1, 0, 1, 2, 0, 0, 1};
     std::vector<double> sums[9];                                          // n, u, w, uu, uw, ww, r, ru, rw of one row of pixels
     const double full = kept * kept;
-    for (int64_t y = 0; y < std::min<int64_t>(r, H); ++y) sum_row(y);
-    for (int64_t y = 0; y < H; ++y) {
+    for (int64_t y = std::max<int64_t>(from - r, 0); y < std::min<int64_t>(from + r, H); ++y) sum_row(y);
+    for (int64_t y = from; y < to; ++y) {
         if (y + r < H) sum_row(y + r);
         for (int s = 0; s < 9; ++s) {
             sums[s].assign(W, 0.0);
@@ -84,6 +90,7 @@ static py::tuple tangent_planes(const Dense &depth, double fx, double fy, double
             C[y * W + x] = std::max(c / (size * std::sqrt(p * p + s * s + 1)), 0.0);
         }
     }
+    });
     py::gil_scoped_acquire gil;
     return py::make_tuple(normal, cosine);
 }
@@ -100,27 +107,38 @@ static Index touched(const Dense &depth, const Mask &used, const Dense &T_WC, do
     const double *T = pose(T_WC), *Z = depth.data();
     const bool *use = used.data();
     const int64_t H = depth.shape(0), W = depth.shape(1);
-    std::vector<int64_t> keys, now, before;                               // most rays pass through the blocks of the one before
-    bool fits = true;
+    constexpr int64_t PIXELS = 16384;
+    std::vector<std::vector<int64_t>> part((H * W + PIXELS - 1) / PIXELS);
+    std::vector<int64_t> keys;
+    std::atomic<bool> fits{true};
+    const threads::Team team;
+    const auto unique = [](std::vector<int64_t> &k) {
+        std::sort(k.begin(), k.end());
+        k.erase(std::unique(k.begin(), k.end()), k.end());
+    };
     {
         py::gil_scoped_release nogil;
-        for (int64_t p = 0; p < H * W && fits; ++p) {
-            if (!use[p]) continue;
-            const double x = (double(p % W) - cx) / fx, y = (double(p / W) - cy) / fy, z = Z[p];
-            const double near = std::max(z - trunc, 0.0), far = z + trunc;
-            double o[3], e[3];
-            for (int a = 0; a < 3; ++a) {
-                const double r = x * T[4 * a] + y * T[4 * a + 1] + T[4 * a + 2];
-                o[a] = (T[4 * a + 3] + r * near) / size, e[a] = (T[4 * a + 3] + r * far) / size;
+        team.chunks(H * W, PIXELS, [&](int64_t chunk, int64_t from, int64_t to) {
+            std::vector<int64_t> &mine = part[chunk], now, before;       // most rays pass through the blocks of the one before
+            for (int64_t p = from; p < to && fits; ++p) {
+                if (!use[p]) continue;
+                const double x = (double(p % W) - cx) / fx, y = (double(p / W) - cy) / fy, z = Z[p];
+                const double near = std::max(z - trunc, 0.0), far = z + trunc;
+                double o[3], e[3];
+                for (int a = 0; a < 3; ++a) {
+                    const double r = x * T[4 * a] + y * T[4 * a + 1] + T[4 * a + 2];
+                    o[a] = (T[4 * a + 3] + r * near) / size, e[a] = (T[4 * a + 3] + r * far) / size;
+                }
+                now.clear();
+                if (!walk(o, e, [&](const int64_t *c) { now.push_back(pack(c)); })) fits = false;
+                for (int64_t k : now)
+                    if (std::find(before.begin(), before.end(), k) == before.end()) mine.push_back(k);
+                std::swap(now, before);
             }
-            now.clear();
-            fits = walk(o, e, [&](const int64_t *c) { now.push_back(pack(c)); });
-            for (int64_t k : now)
-                if (std::find(before.begin(), before.end(), k) == before.end()) keys.push_back(k);
-            std::swap(now, before);
-        }
-        std::sort(keys.begin(), keys.end());
-        keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+            unique(mine);
+        });
+        for (const auto &mine : part) keys.insert(keys.end(), mine.begin(), mine.end());
+        unique(keys);
     }
     need(fits, "a point is not finite, or a block index is not below 2^20");
     return Index(keys.size(), keys.data());
@@ -139,8 +157,13 @@ static void fuse(Store &D, Store &G, const Index &at, const Index &blocks, doubl
     const double *T = pose(T_WC), *Z = depth.data(), *Q = offset.data(), *w = weight.data();
     const auto m = normal.unchecked<3>();
     float *dist = D.mutable_data(), *total = G.mutable_data();
+    std::vector<char> taken(D.shape(0), 0);
+    bool distinct = true;                                              // two blocks in one place could not run at the same time
+    for (int64_t b = 0; b < n; ++b) distinct &= !taken[at.data()[b]], taken[at.data()[b]] = 1;
+    const threads::Team team;
     py::gil_scoped_release nogil;
-    for (int64_t b = 0; b < n; ++b) {
+    const auto part = [&](int64_t, int64_t from, int64_t to) {
+    for (int64_t b = from; b < to; ++b) {
         double A[3][3][N];                                                // axis of the block, camera axis, voxel
         for (int a = 0; a < 3; ++a)
             for (int i = 0; i < N; ++i) {
@@ -166,6 +189,106 @@ static void fuse(Store &D, Store &G, const Index &at, const Index &blocks, doubl
                 }
             }
     }
+    };
+    if (distinct) team.chunks(n, 64, part);
+    else part(0, 0, n);
+}
+
+// The sums of the voxels, in the order in which they were first seen, and a hash table of their places.
+struct Sum { int64_t key; double d, w; };
+struct Sums {
+    std::vector<Sum> all;
+    std::vector<int64_t> table = std::vector<int64_t>(4096, -1);          // places in all; a power of 2, at most half full
+
+    size_t slot(int64_t key) const {
+        const size_t mask = table.size() - 1;
+        size_t s = (uint64_t(key) * 0x9E3779B97F4A7C15u >> 32) & mask;
+        while (table[s] >= 0 && all[table[s]].key != key) s = (s + 1) & mask;
+        return s;
+    }
+    void add(int64_t key, double d, double w) {
+        size_t s = slot(key);
+        if (table[s] < 0) {
+            table[s] = int64_t(all.size());
+            all.push_back({key, 0.0, 0.0});
+            if (2 * all.size() > table.size()) {
+                table.assign(2 * table.size(), -1);
+                for (size_t k = 0; k < all.size(); ++k) table[slot(all[k].key)] = int64_t(k);
+                s = slot(key);
+            }
+        }
+        Sum &sum = all[table[s]];
+        sum.d += d;
+        sum.w += w;
+    }
+    void sort() {
+        std::sort(all.begin(), all.end(), [](const Sum &a, const Sum &b) { return a.key < b.key; });
+    }
+};
+
+struct Beams {
+    const double *start, *end, *points, *beam, *normal, *weight;          // (n, 3), weight (n,)
+    int64_t n;
+    double v, trunc;
+};
+
+// Calls add(key, w d, w) for every voxel that beam i changes. False: it cannot be walked.
+template <class F> static inline bool cast_beam(const Beams &in, int64_t i, F add) {
+    const double v = in.v, trunc = in.trunc;
+    double o[3], e[3];
+    for (int a = 0; a < 3; ++a) o[a] = in.start[3 * i + a] / v, e[a] = in.end[3 * i + a] / v;
+    const double *p = in.points + 3 * i, *b = in.beam + 3 * i, *m = in.normal + 3 * i;
+    const double w = in.weight[i];
+    return walk(o, e, [&](const int64_t *c) {
+        const double x = p[0] - (double(c[0]) + 0.5) * v, y = p[1] - (double(c[1]) + 0.5) * v, z = p[2] - (double(c[2]) + 0.5) * v;
+        const double d = x * m[0] + y * m[1] + z * m[2];
+        if (d >= -trunc && x * b[0] + y * b[1] + z * b[2] >= -trunc) add(pack(c), w * std::min(d, trunc), w);
+    });
+}
+
+// The two ways are functions of their own, and flattened: in one large function GCC ran out of its allowance for inlining, and
+// one thread took 11 % longer.
+__attribute__((noinline, flatten)) static bool sum_in_turn(const Beams in, Sums &sums) {
+    for (int64_t i = 0; i < in.n; ++i)
+        if (!cast_beam(in, i, [&](int64_t key, double d, double w) { sums.add(key, d, w); })) return false;
+    sums.sort();
+    return true;
+}
+
+// With threads, the voxels are divided into SHARDS ranges of keys: the beams are first walked in chunks, which note what each
+// visit adds, and each range then adds its notes in the order of the points.
+constexpr int SHARDS = 16;
+__attribute__((noinline, flatten)) static bool sum_in_ranges(const Beams in, const threads::Team &team, std::array<Sums, SHARDS> &shard) {
+    constexpr int64_t POINTS = 4096;
+    std::vector<int64_t> sample, bound(SHARDS - 1, 0);                    // ranges of about equal numbers of end points
+    for (int64_t i = 0; i < in.n; i += 64) {
+        int64_t c[3];
+        bool ok = true;
+        for (int a = 0; a < 3; ++a) {
+            const double x = in.end[3 * i + a] / in.v;
+            ok = ok && std::fabs(x) < OFF;
+            if (ok) c[a] = int64_t(std::floor(x));
+        }
+        if (ok) sample.push_back(pack(c));
+    }
+    std::sort(sample.begin(), sample.end());
+    if (!sample.empty())
+        for (int s = 1; s < SHARDS; ++s) bound[s - 1] = sample[sample.size() * s / SHARDS];
+    std::vector<std::array<std::vector<Sum>, SHARDS>> notes((in.n + POINTS - 1) / POINTS);
+    std::atomic<bool> fits{true};
+    team.chunks(in.n, POINTS, [&](int64_t chunk, int64_t from, int64_t to) {
+        for (int64_t i = from; i < to && fits; ++i)
+            if (!cast_beam(in, i, [&](int64_t key, double d, double w) {
+                    notes[chunk][std::upper_bound(bound.begin(), bound.end(), key) - bound.begin()].push_back({key, d, w});
+                }))
+                fits = false;
+    });
+    team.chunks(SHARDS, 1, [&](int64_t s, int64_t, int64_t) {
+        for (const auto &chunk : notes)
+            for (const Sum &x : chunk[s]) shard[s].add(x.key, x.d, x.w);
+        shard[s].sort();
+    });
+    return fits;
 }
 
 // Per voxel the weighted mean distance to the planes through the points P with direction m, over the beams that pass through it
@@ -176,50 +299,22 @@ static py::tuple beams(const Dense &start, const Dense &end, const Dense &points
     need(weight.ndim() == 1, "a weight per point is needed");
     for (const Dense *a : {&start, &end, &points, &beam, &normal})
         need(a->ndim() == 2 && a->shape(0) == n && a->shape(1) == 3, "arrays (n, 3) are needed");
-    const double *S = start.data(), *E = end.data(), *P = points.data(), *B = beam.data(), *M = normal.data(), *w = weight.data();
-    struct Sum { int64_t key; double d, w; };
-    std::vector<Sum> sums;
-    bool fits = true;
+    const Beams in{start.data(), end.data(), points.data(), beam.data(), normal.data(), weight.data(), n, v, trunc};
+    std::array<Sums, SHARDS> shard;                                       // with one thread only the first
+    bool fits;
+    const threads::Team team;
     {
         py::gil_scoped_release nogil;
-        std::vector<int64_t> table(4096, -1);                             // places in sums; a power of 2, at most half full
-        auto slot = [&](int64_t key) {
-            const size_t mask = table.size() - 1;
-            size_t s = (uint64_t(key) * 0x9E3779B97F4A7C15u >> 32) & mask;
-            while (table[s] >= 0 && sums[table[s]].key != key) s = (s + 1) & mask;
-            return s;
-        };
-        for (int64_t i = 0; i < n && fits; ++i) {
-            double o[3], e[3];
-            for (int a = 0; a < 3; ++a) o[a] = S[3 * i + a] / v, e[a] = E[3 * i + a] / v;
-            const double *p = P + 3 * i, *b = B + 3 * i, *m = M + 3 * i;
-            fits = walk(o, e, [&](const int64_t *c) {
-                const double x = p[0] - (double(c[0]) + 0.5) * v, y = p[1] - (double(c[1]) + 0.5) * v, z = p[2] - (double(c[2]) + 0.5) * v;
-                const double d = x * m[0] + y * m[1] + z * m[2];
-                if (!(d >= -trunc && x * b[0] + y * b[1] + z * b[2] >= -trunc)) return;
-                const int64_t key = pack(c);
-                size_t s = slot(key);
-                if (table[s] < 0) {
-                    table[s] = int64_t(sums.size());
-                    sums.push_back({key, 0.0, 0.0});
-                    if (2 * sums.size() > table.size()) {
-                        table.assign(2 * table.size(), -1);
-                        for (size_t k = 0; k < sums.size(); ++k) table[slot(sums[k].key)] = int64_t(k);
-                        s = slot(key);
-                    }
-                }
-                Sum &sum = sums[table[s]];
-                sum.d += w[i] * std::min(d, trunc);
-                sum.w += w[i];
-            });
-        }
-        std::sort(sums.begin(), sums.end(), [](const Sum &a, const Sum &b) { return a.key < b.key; });
+        fits = team.size() == 1 ? sum_in_turn(in, shard[0]) : sum_in_ranges(in, team, shard);
     }
     need(fits, "a point is not finite, or a voxel index is not below 2^20");
-    Index keys(sums.size());
-    Dense mean(sums.size()), total(sums.size());
-    for (size_t k = 0; k < sums.size(); ++k)
-        keys.mutable_data()[k] = sums[k].key, mean.mutable_data()[k] = sums[k].d / sums[k].w, total.mutable_data()[k] = sums[k].w;
+    size_t count = 0, k = 0;
+    for (const Sums &s : shard) count += s.all.size();
+    Index keys(count);
+    Dense mean(count), total(count);
+    for (const Sums &s : shard)
+        for (const Sum &x : s.all)
+            keys.mutable_data()[k] = x.key, mean.mutable_data()[k] = x.d / x.w, total.mutable_data()[k] = x.w, ++k;
     return py::make_tuple(keys, mean, total);
 }
 
