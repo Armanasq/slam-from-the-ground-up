@@ -385,8 +385,9 @@ def timing(which="dev", n=7):
 
 
 def smoke():
-    """A little of everything, on real data and to the final numbers."""
-    return exact(300) & real("dev", 3, 3) & planar(10) & unrelated("dev", 10)
+    """A little of everything, on real data and to the final numbers. The planes are all 200 of D: with 10, a correct driver fails the 1.2 in 24 of 100
+    draws, and one whose errors are 1.3 times larger passes in 16."""
+    return exact(300) & real("dev", 3, 3) & planar() & unrelated("dev", 10)
 
 
 if __name__ == "__main__":
