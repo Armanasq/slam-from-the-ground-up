@@ -5,6 +5,7 @@
         slam.step(scan)
     T = slam.trajectory()                  # (n, 4, 4), one pose per scan, in the frame of the first
     print(slam)                            # loops kept, and why the others were not
+    slam.save("drive.npz")                 # LidarSLAM.load("drive.npz") goes on where this one stands
     vol = tsdf.build(T, scans, v=0.2, trunc=0.6)       # a map from the corrected poses (mapping.tsdf, or maps.build)
 
 The odometry is lio.Odometry and never hears of a loop, so a wrong one cannot throw it off its track. Every `keyframe` metres a scan is kept.
@@ -22,6 +23,8 @@ both have (`Settings.min_sectors`), and seen from the other side such a place ha
 What it cannot do. A place that looks the same in two parts of a building passes the overlap test, and if no other loop contradicts it, it
 stays; a single loop across a lost step has nothing that could contradict it. A wrong pose that the odometry does not report as lost is taken
 as a good one. A scan between two keyframes keeps its odometry to the one before it, lost or not."""
+import json
+import os
 from typing import NamedTuple
 
 import numpy as np
@@ -65,6 +68,26 @@ class Loop(NamedTuple):
     context: float
 
 
+FORMAT = 1                        # of the file LidarSLAM.save writes; raise it when its arrays change their meaning
+
+
+def _pack(name, x, a):
+    """One attribute of the odometry for save(): its arrays go into a, what it was is returned. A kind that is not known is an error,
+    so that nothing is dropped silently."""
+    if x is None or isinstance(x, (bool, int, float, str, np.generic)):
+        return "plain", x.item() if isinstance(x, np.generic) else x
+    if isinstance(x, np.ndarray) and x.dtype != object:
+        a[name] = x
+        return "array", None
+    if isinstance(x, list) and all(isinstance(v, (bool, int, float, np.generic, np.ndarray)) for v in x):
+        if len({np.shape(v) for v in x}) <= 1:
+            a[name] = np.array(x)
+            return "list", None
+        a[name], a[f"{name}_n"] = np.concatenate(x), np.array([len(v) for v in x])          # arrays of several lengths
+        return "ragged", None
+    raise TypeError(f"LidarSLAM.save cannot store odometry.{name[4:]}, a {type(x).__name__}")
+
+
 def _cover(src, tgt, T, near):
     """Share of the standing surfaces of each map with a point of the other within `near`, the smaller of the two. The road is
     left out: any road covers any other."""
@@ -85,6 +108,84 @@ class LidarSLAM:
         self.done = 0                                              # keyframes searched for a loop
         self._ahead = None                                         # what to forget when solve() had to search before the maps were complete
         self.solved = None                                         # (the loops solved with, poses, weights, chi2, dof)
+
+    def save(self, path):
+        """Writes everything that step(), solve() and trajectory() use to one .npz file, numbers only and no pickle, under exactly this
+        name; a file already there is replaced only once the new one is complete. Of the odometry it stores the attributes without a
+        leading underscore and, of its local map `lmap`, the points and settings."""
+        if not self.key:
+            raise ValueError("there is no keyframe yet: nothing to save")
+        loops = self.loops
+        a = dict(way=self.way, key=self.key, scan=np.concatenate(self.scans), scan_n=[len(P) for P in self.scans], context=self.contexts,
+                 loop_ij=np.array([(l.i, l.j) for l in loops], int).reshape(-1, 2), loop_T=np.array([l.T for l in loops]).reshape(-1, 4, 4),
+                 loop_cov=np.array([l.cov for l in loops]).reshape(-1, 6, 6),
+                 loop_fit=np.array([(l.overlap, l.context) for l in loops]).reshape(-1, 2),
+                 refused_ij=np.array([r[:2] for r in self.refused], int).reshape(-1, 2), refused=np.array([r[2] for r in self.refused], str))
+        meta = dict(format=FORMAT, settings=self.cfg._asdict(), searched=self.searched, done=self.done, ahead=self._ahead, odometry={},
+                    solved=None, lmap=None)
+        if self.solved is not None:
+            used, X, w, cost, dof = self.solved
+            a.update(solved_ij=np.array([u[:2] for u in used], int).reshape(-1, 2), solved_X=X, solved_w=w,
+                     solved_T=np.frombuffer(b"".join(u[2] for u in used)), solved_cov=np.frombuffer(b"".join(u[3] for u in used)))
+            meta["solved"] = float(cost), int(dof)
+        for name, x in vars(self.odometry).items():
+            if name != "lmap" and not name.startswith("_"):
+                meta["odometry"][name] = _pack(f"odo_{name}", x, a)
+        m = getattr(self.odometry, "lmap", None)
+        if m is not None:
+            a["lmap"], meta["lmap"] = m.P, dict(voxel=m.voxel, per_voxel=m.per_voxel, max_range=m.max_range, newest=m.newest)
+        part = f"{path}.part"
+        with open(part, "wb") as f:
+            np.savez_compressed(f, meta=np.array(json.dumps(meta, default=lambda x: x.item())), **a)
+        os.replace(part, path)
+
+    @classmethod
+    def load(cls, path, odometry=None):
+        """The LidarSLAM that save() wrote; step() goes on as if it had never stopped. odometry: a new one of the class that was
+        saved, lio.Odometry() by default. Loading runs no code from the file; one that cannot be read raises ValueError."""
+        slam = cls(odometry=odometry)
+        odo = slam.odometry
+        with open(path, "rb") as f:
+            try:
+                z = np.load(f, allow_pickle=False)
+                a = {s: z[s] for s in z.files}
+                meta = json.loads(str(a["meta"]))
+                if meta["format"] != FORMAT:
+                    raise ValueError(f"format {meta['format']}, this version reads {FORMAT}")
+                slam.cfg = Settings(**{s: tuple(x) if isinstance(x, list) else x for s, x in meta["settings"].items()})
+                for name, (kind, x) in meta["odometry"].items():
+                    if name not in vars(odo):
+                        raise ValueError(f"its odometry had '{name}', which {type(odo).__name__} has not")
+                    v = a.get(f"odo_{name}")
+                    setattr(odo, name, x if kind == "plain" else v if kind == "array" else
+                            (v.tolist() if v.ndim == 1 else list(v)) if kind == "list" else
+                            np.split(v, np.cumsum(a[f"odo_{name}_n"])[:-1]))
+                if meta["lmap"] is not None:
+                    m, reach = odo.lmap, meta["lmap"].pop("max_range")
+                    for s, x in meta["lmap"].items():
+                        setattr(m, s, x)
+                    if len(a["lmap"]):                             # through add(), which also makes the index; with no range every point stays
+                        m.max_range = np.inf
+                        m.add(a["lmap"], np.zeros(3))
+                    m.max_range = reach
+                slam.way, slam.key, slam.contexts = a["way"].tolist(), a["key"].tolist(), list(a["context"])
+                slam.scans = np.split(a["scan"], np.cumsum(a["scan_n"])[:-1])
+                slam.ring = [place.ring_key(c) for c in slam.contexts]
+                slam.loops = [Loop(int(i), int(j), T, C, float(o), float(c)) for (i, j), T, C, (o, c) in
+                              zip(a["loop_ij"], a["loop_T"], a["loop_cov"], a["loop_fit"], strict=True)]
+                slam.refused = [(int(j), int(i), str(why)) for (j, i), why in zip(a["refused_ij"], a["refused"], strict=True)]
+                slam.searched, slam.done = meta["searched"], meta["done"]
+                slam._ahead = meta["ahead"] and tuple(meta["ahead"])
+                if meta["solved"] is not None:
+                    used = tuple((int(i), int(j), T.tobytes(), C.tobytes()) for (i, j), T, C in
+                                 zip(a["solved_ij"], a["solved_T"].reshape(-1, 4, 4), a["solved_cov"].reshape(-1, 6, 6), strict=True))
+                    slam.solved = used, a["solved_X"], a["solved_w"], *meta["solved"]
+                if not (len(slam.key) == len(slam.scans) == len(slam.contexts) and sum(a["scan_n"]) == len(a["scan"])
+                        and len(slam.way) == len(odo.poses) > max(slam.key)):
+                    raise ValueError("its arrays do not fit each other")
+            except Exception as e:                                 # zipfile, zlib and NumPy raise a dozen kinds for a damaged file
+                raise ValueError(f"{path} is not a saved LidarSLAM, or cannot be read: {e}") from e
+        return slam
 
     def step(self, P):
         """One scan. Returns its pose by odometry; the corrected ones come from trajectory()."""

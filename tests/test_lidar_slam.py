@@ -282,3 +282,45 @@ def test_an_empty_first_scan_makes_no_keyframe():
     slam = lidar_slam.LidarSLAM(odometry=Given(np.array([np.eye(4)])))
     slam.step(np.zeros((0, 3)))
     assert not slam.key and slam.trajectory().shape == (0, 4, 4)
+
+
+def _same(a, b):
+    assert a.way == b.way and a.key == b.key and a.refused == b.refused and a.done == b.done and a.searched == b.searched
+    assert [(l.i, l.j, l.T.tobytes(), l.cov.tobytes()) for l in a.loops] == [(l.i, l.j, l.T.tobytes(), l.cov.tobytes()) for l in b.loops]
+    assert a.trajectory().tobytes() == b.trajectory().tobytes() and str(a) == str(b)
+
+
+def test_going_on_after_load_gives_the_same_bits(tmp_path):
+    rng = np.random.default_rng(6)
+    world = town(rng)
+    scans = [scan(world, t, rng) for t in block(1.0)[:60]]               # 1 m apart: the odometry follows
+    cfg = lidar_slam.Settings(gap=20.0, max_context=1.0)               # places are tried and refused: something to store
+    whole, first = lidar_slam.LidarSLAM(cfg), lidar_slam.LidarSLAM(cfg)
+    for P in scans[:45]:
+        whole.step(P), first.step(P)
+    whole.solve(), first.solve()                                        # asked in mid-drive, so that there is something to forget
+    first.save(tmp_path / "half.npz")
+    second = lidar_slam.LidarSLAM.load(tmp_path / "half.npz")
+    assert second.cfg == cfg and second.odometry.lmap.P.tobytes() == first.odometry.lmap.P.tobytes()
+    for P in scans[45:]:
+        assert second.step(P).tobytes() == whole.step(P).tobytes()
+    _same(whole, second)
+    assert second.refused and second.odometry.share == whole.odometry.share
+
+
+def test_loops_and_the_last_solve_are_saved(rounds, tmp_path):
+    T, odo, slam = rounds
+    slam.solve()
+    slam.save(tmp_path / "rounds.npz")
+    other = lidar_slam.LidarSLAM.load(tmp_path / "rounds.npz", Given(odo))
+    assert other.loops and other.solved[1].tobytes() == slam.solved[1].tobytes()
+    _same(slam, other)
+    (tmp_path / "bad").write_bytes((tmp_path / "rounds.npz").read_bytes()[:1000])
+    np.savez(tmp_path / "other.npz", x=np.zeros(3))
+    for name in ("bad", "other.npz"):
+        with pytest.raises(ValueError):
+            lidar_slam.LidarSLAM.load(tmp_path / name)
+    with pytest.raises(ValueError, match="which Odometry has not"):     # saved with one kind of odometry, read with another
+        lidar_slam.LidarSLAM.load(tmp_path / "rounds.npz")
+    with pytest.raises(ValueError):
+        lidar_slam.LidarSLAM().save(tmp_path / "empty.npz")
