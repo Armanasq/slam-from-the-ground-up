@@ -57,19 +57,14 @@ def test_a_hundred_repeats_give_the_same_bits(alone, monkeypatch):
 
 
 @needs_registration
-def test_eigenvectors_are_those_of_numpy(monkeypatch):
-    S = rng.normal(size=(3000, 3, 3))                            # not symmetric: NumPy reads the lower triangle, and so must this
-    S[:1000] = np.einsum("nij,nkj->nik", S[:1000], S[:1000])
-    S[5], S[6], S[7:50] = 0, np.eye(3), np.round(S[7:50])
-    eigh, linalg = _native.load("tree").eigh, np.linalg._umath_linalg.__file__
+def test_eigenvectors_are_the_same_bits_with_any_number_of_threads(monkeypatch):
+    S = rng.normal(size=(3001, 3, 3))                            # one more than the lanes of the kernel divide
+    eigh = _native.load("tree").eigh
     monkeypatch.setenv("SLAMFOUNDRY_THREADS", "1")
-    assert eigh(S, linalg) is None
-    monkeypatch.setenv("SLAMFOUNDRY_THREADS", "3")
-    assert eigh(S, "/no/such/library.so") is None and eigh(S, _native.load("tree").__file__) is None
-    got = eigh(S, linalg)
-    if got is None:
-        pytest.skip("this NumPy has another LAPACK, and does the work itself")
-    assert all(np.array_equal(a, b) for a, b in zip(got, np.linalg.eigh(S)))
+    alone = [a.tobytes() for a in eigh(S)]
+    for threads in ("2", "3", "7"):
+        monkeypatch.setenv("SLAMFOUNDRY_THREADS", threads)
+        assert [a.tobytes() for a in eigh(S)] == alone
 
 
 @needs_registration

@@ -9,6 +9,7 @@ import pytest
 from scipy.spatial import cKDTree
 
 from slamfoundry import _native, lie, maps, registration as rg
+from slamfoundry.core.pose import rotvec_to_R
 
 kernel = _native.load("tree")
 pytestmark = pytest.mark.skipif(kernel is None, reason="slamfoundry._native.tree is not built or is switched off")
@@ -193,5 +194,42 @@ def test_pairs_of_a_point_to_plane_step():
     tgt, src = rg.Cloud(shape("even", rng)), rg.Cloud(shape("even", np.random.default_rng(4))[::2] + 0.05)
     compiled = rg.register(src, tgt)
     with _native.off():
-        plain = rg.register(rg.Cloud(src.P), rg.Cloud(tgt.P))
+        plain = rg.register(src, tgt)                        # the same normals: NumPy's eigenvectors agree only as far as the matrix fixes them
     assert np.array_equal(compiled[0], plain[0]) and np.array_equal(compiled[1]["H"], plain[1]["H"]) and compiled[1]["iterations"] == plain[1]["iterations"] > 1
+
+
+def _rotated(values, n=200):
+    """n symmetric matrices with these eigenvalues, turned at random; the first few not turned at all."""
+    Q = np.array([rotvec_to_R(v) for v in np.random.default_rng(1).normal(size=(n, 3))])
+    Q[:5] = np.eye(3)
+    C = np.einsum("nij,j,nkj->nik", Q, values, Q)
+    return (C + C.transpose(0, 2, 1)) / 2
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e-300, 1e300])
+@pytest.mark.parametrize("values", [(1, 2, 3), (0, 0, 1), (0, 1, 2), (1, 1, 2), (1, 2, 2), (1, 1, 1), (0, 0, 0), (-3, 0, 3), (1e-18, 1e-9, 1),
+                                    (1, 1 + 1e-15, 2)])
+def test_eigenvectors_of_matrices_built_from_their_eigenvalues(values, scale):
+    k = kernel
+    C, lam = _rotated(values) * scale, np.array(values, float) * scale           # the answer is what they were built from
+    w, V = k.eigh(C)
+    size = np.abs(C).max()
+    assert np.abs(w - lam).max() <= 1e-14 * size
+    assert np.abs(C @ V - V * w[:, None, :]).max() <= 1e-14 * size
+    assert np.abs(V.transpose(0, 2, 1) @ V - np.eye(3)).max() < 1e-14
+
+
+def test_eigenvectors_read_the_lower_triangle_and_leave_what_is_not_finite_to_numpy():
+    k = kernel
+    S = np.random.default_rng(2).normal(size=(101, 3, 3))                      # not symmetric, as NumPy takes it
+    w, V = k.eigh(S)
+    low = np.tril(S) + np.tril(S, -1).transpose(0, 2, 1)
+    wl, Vl = np.linalg.eigh(S)
+    assert np.abs(w - wl).max() < 1e-14 * np.abs(low).max() and np.abs(np.abs(V) - np.abs(Vl)).max() < 1e-9
+    assert k.eigh(S[:0])[1].shape == (0, 3, 3)
+    for bad in (np.nan, np.inf, -np.inf):
+        for where in ((1, 0), (2, 2), (0, 1)):                                   # also above the diagonal, which is not read
+            T = S.copy()
+            T[(50, *where)] = bad
+            assert k.eigh(T) is None
+    assert k.eigh(np.zeros((1, 3, 3)))[0].tolist() == [[0, 0, 0]]

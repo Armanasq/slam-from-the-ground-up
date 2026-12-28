@@ -1,6 +1,7 @@
 // The sums of one Gauss-Newton step of registration: the twin of the NumPy code in slamfoundry.registration for NDT and GICP.
 // The inner loop exists twice, here and in registration.rs. setup.py takes the Rust one where rustc is found, because there it is
 // the faster of the two (docs/native-kernels.md), and this one elsewhere. The checks of the input are here for both.
+#include "arrays.h"
 #include "registration.h"
 #include "threads.h"
 #include <cstdint>
@@ -8,8 +9,8 @@
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
-using Reals = py::array_t<double, py::array::c_style | py::array::forcecast>;
-using Index = py::array_t<int64_t, py::array::c_style>;
+using Reals = arrays::Cast<double>;
+using Index = arrays::Exact<int64_t>;
 
 // Pairs (i, j): residual p_i - mu_j with information M. ndt: M = A_j, weighted by exp(-m/2). Otherwise GICP: M = (A_j + R C_i R^T)^-1.
 // H (6 x 6) and g (6) in the order (translation, rotation), with the Jacobian [I, -hat(p)]. Returns 1 if a matrix has no inverse.

@@ -1,10 +1,11 @@
 // Hamming distances between binary descriptors: the twin of slamfoundry.features.hamming.
+#include "arrays.h"
 #include <cstdint>
 #include <cstring>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
-using Bytes = py::array_t<uint8_t, py::array::c_style>;      // no forcecast: a wider integer type is refused, not cut
+using Bytes = arrays::Exact<uint8_t>;      // no forcecast: a wider integer type is refused, not cut
 
 static inline uint64_t word(const uint8_t *p) {
     uint64_t x;                                              // memcpy: a descriptor row need not be aligned to 8 bytes
@@ -32,11 +33,12 @@ static INLINE void rows(const uint8_t *a, const uint8_t *b, int32_t *out, py::ss
 }
 
 // On x86 this is compiled twice, with and without the POPCNT instruction, and the loader picks. ORB's 32 bytes get a
-// loop of their own, unrolled because the width is known: 1.7 times faster.
+// loop of their own, unrolled because the width is known: 1.7 times faster. A cloned function is inline and never static:
+// GNU ld 2.38 with -s leaves the pointer of a static one unfilled, and the first call crashes.
 #if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
 __attribute__((target_clones("popcnt", "default")))
 #endif
-static void distances(const uint8_t *a, const uint8_t *b, int32_t *out, py::ssize_t n, py::ssize_t m, py::ssize_t w) {
+inline void distances(const uint8_t *a, const uint8_t *b, int32_t *out, py::ssize_t n, py::ssize_t m, py::ssize_t w) {
     if (w == 32) rows(a, b, out, n, m, 32);
     else rows(a, b, out, n, m, w);
 }

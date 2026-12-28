@@ -87,7 +87,7 @@ New data: KITTI 07, EuRoC MH_01, TUM walking_halfsphere, the graphs manhattan an
 2. Same input, same output: exactly for integers and indices, to 1e-12 relative for sums of floats. `tests/test_native.py` checks it, with empty, strided and wrong-shaped input
 3. On real input the kernel is at least 5 times faster than its twin, and the job around it at least 1.5 times (`tools/native_speed.py`). Under either bar it is deleted
 4. The pipeline still lands on its known answer, and its result moves by at most 1e-6 m (1e-9 relative in the cost for bundle adjustment)
-5. A kernel checks shapes and index ranges before it touches memory, releases the interpreter lock, uses no fused multiply-add, and gives the same bits with any number of threads, so a result does not depend on the machine. More than one thread only on request, see "Threads inside a kernel"
+5. A kernel checks shapes and index ranges before it touches memory, reads no array that is not aligned for its type (every argument is one of the types of `arrays.h`, which have such an array copied; an array that the kernel changes in place is refused), releases the interpreter lock, uses no fused multiply-add, and gives the same bits with any number of threads, so a result does not depend on the machine. More than one thread only on request, see "Threads inside a kernel"
 6. The stack is chosen for each task on its own, by the rule in "Which language". No new run-time dependency for a user who does not build the kernel
 
 Rule 2 was narrowed on 2026-12-24 after the MSCKF kernel had failed it: 8 of 7857 landmarks on V2_01 differed by up to 8e-9. These are tracks of wrong matches, most of them triangulated tens to hundreds of kilometres away, and the gate rejects all of them. Where a last-bit change of the input moves NumPy's own answer by more than 1e-12, the kernel may differ by at most 10 times that movement. Everywhere else 1e-12 stays, and so does rule 4 (`landmarks_over` in `tools/native_speed.py`). On the same day this was extended to the gradient b of the sliding window.
@@ -202,8 +202,7 @@ Rule, fixed before the measurement: a job keeps its threads if four cores make i
 | Job | 2 threads | 3 threads | 4 threads | Efficiency with 4 |
 |---|---|---|---|---|
 | covariances of the neighbours | 1.92 | 2.60 | 3.19 | 80 % |
-| eigenvectors of the covariances | 1.84 | 1.84 | 2.04 | 51 % |
-| `Cloud`, all of it | 1.56 | 1.78 | 1.95 | 49 % |
+| `Cloud`, all of it, when its eigenvectors were LAPACK's | 1.56 | 1.78 | 1.95 | 49 % |
 | `register`, point-to-plane, local maps | 1.36 | 1.49 | 1.54 | 39 % |
 | `register`, GICP | 1.22 | 1.67 | 1.70 | 43 % |
 | `register`, NDT | 1.08 | 1.38 | 1.29 | 32 % |
@@ -212,8 +211,7 @@ NDT was measured again because it lies at the limit: 1.48, 1.30, 1.54 and 1.62 t
 
 - Adding partial sums changed the last bits of NDT and GICP once, with one thread too: over 50 pairs of scans of KITTI 00 the poses moved by at most 4e-15, with the same number of iterations and pairs. Point-to-plane is equal bit for bit
 - `LidarSLAM` on KITTI 06 takes 122 and 116 ms per scan besides the odometry with one thread, 77 and 106 with two, 69 and 91 with three, 63 and 89 with four (wall clock, two rounds, load 24 to 35 in the first and 27 to 48 in the second). Loops, poses and covariances are the same bits in all eight runs. The bar of 100 ms is met with three and four threads, with two only on the quieter machine, and not with one
-- The eigenvectors come from `numpy.linalg.eigh`, which keeps the interpreter lock, so Python threads gained nothing. With more than one thread the kernel calls the same LAPACK function that NumPy has loaded and gets the same bits. Where it cannot find it, NumPy does the work as before
-- A `Cloud` of 9700 points takes 40 ms with one thread, small_gicp 20 to 26 for its tree and covariances. The gap stays: 15 ms are LAPACK's eigenvectors, and a faster formula would give other bits. Thinning is the other way round, 1.6 ms against 7 to 9
+- The eigenvectors of the covariances were LAPACK's until 2026-12-29: 15 of the 40 ms of a `Cloud` of 9700 points with one thread, where small_gicp needs 20 to 26 for its tree and covariances. See "Eigenvectors of 3 x 3 matrices". Thinning is the other way round, 1.6 ms against 7 to 9
 - NDT sums on separate arrays with explicit vectors, a trial: with four numbers per vector (AVX2) 1.38 to 1.41 times faster than the Rust loop on a fast core and 1.53 on a slow one, with two numbers per vector, which every x86-64 has, 0.86 to 1.11. The bar was 1.5, so it was not kept
 
 ### Maps and bundle adjustment
@@ -235,11 +233,34 @@ One thread against the code before, whole job, medians of 30 runs in turns: 1.01
 - Divided are: the normals, blocks, voxels and beams of `tsdf.cpp`; the rays and the tiles of `maps.cpp`; the residuals, normal equations and Schur complement of `ba.cpp`
 - The four cores should be free. With other jobs on them `maps.build` once gained nothing (0.91) and `ba.solve`, which has many short parallel stretches, was slower with four threads than with one (0.66 times at the worst)
 - With several threads `ba.solve` allocates scratch arrays at every step. Telling glibc to keep freed memory did not change its gain (1.41 and 1.42)
+- On one core the functions for several threads take longer than those for one, before any thread is started: on BAL 21-11315, 13.3 ms against 8.7 for the residuals and normal equations and 20.5 against 16.3 for the Schur complement (2026-12-29, load 40 to 60). Scratch arrays kept between steps end most of the page faults and leave the time as it was. The cause is not known. The wait at the end of a stretch is small beside it, 0.5 ms on average for the longest ones, of 9 ms
 - One thread and several threads have separate functions. In one large function GCC stopped inlining, and one thread was up to 11 % slower
 - Not divided: the back-substitution (6 % of `ba.solve`), the inverses of the point blocks, the Jacobians and normal equations of pinhole and stereo bundle adjustment (their Schur complement is divided), and the mesh of a distance map
 - ThreadSanitizer reports nothing on the four jobs, the tests of these kernels and their malformed input, and it does report a race planted in the rays of `maps.cpp`. Two malformed calls of `tsdf.touched` could not be checked: under the sanitizer they exceed the 60 s of processor time that the test allows
 
 `grid.match` got no threads. The search is 31 % of the job, and the parts of it that could run side by side, the bound tables and the two coarse passes, are 22 %: at most 1.2 times on four cores, under the bar of 1.3. The blocks of the search are opened one after the other, because each may rule out the next. For loop closures, with a window of 8 m, those parts are 41 % of the job and the ceiling is 1.45 times. That was not tried.
+
+## A second copy of a loop for the processor at hand
+
+The elimination of a front (`chol.cpp`), the rotations of `eig3.h` and the Hamming distances (`features.cpp`) are compiled twice, with and without AVX2 or POPCNT, and the loader picks. Such a function is `inline` and never `static`: GNU ld 2.38 with `-s`, which `LDFLAGS` may hold, leaves the pointer of a `static` one unfilled, and its first call crashes. `tests/test_packaging.py` holds that.
+
+Tried on 2026-12-29 and not in the library. Each is the whole job on one thread of a fast core, the time against the build without the change, in turns with a second copy of that build as the control:
+
+- Normal equations of the planes (`lidar.cpp`, job `lio.Odometry`): 0.996 with a clone, control 0.993
+- NDT sums: the C++ loop built wholly with `-mavx2` was no faster than without it
+- Rows of the Schur complement (`ba.cpp`, job `ba.solve`): a clone alone gave 0.975. With explicit vectors of four as well 0.847, or 1.18 times faster (control 1.012, load 57), the same bits, and the copy without AVX2 no slower. The rule asks 1.15 times on the slower cores too, and they were not measured
+
+## Eigenvectors of 3 x 3 matrices
+
+`eig3.h` diagonalises the covariances of a cloud by cyclic Jacobi rotations (Golub and Van Loan, 8.5), four matrices at a time in GCC vector types, with a clone for AVX2 that the processor chooses when the library is loaded, and no fused multiply-add. It cannot give LAPACK's bits, so the bar of "same output" was replaced before the first run by these, all measured on 2026-12-29:
+
+- On 1 079 902 neighbourhoods of KITTI 00 and 60 000 built matrices (rank 1, rank 2, two or three equal eigenvalues, each also times 1e-300 and 1e300), the largest residual |C v - l v| / |C| is 9.1e-16 on the real ones and 1.0e-15 on the built ones, LAPACK's 2.3e-15 and 2.1e-15; the largest |V^T V - I| 2.0e-15 and 1.6e-15, LAPACK's 2.4e-15 and 1.8e-15
+- Built matrices give back the eigenvalues they were built from within 2.7e-15 of their largest entry
+- The same bits with 1 to 7 threads, with and without the AVX2 clone
+- `register` over 200 pairs of scans of KITTI 00 ends within 2.5e-15 m and 6e-17 rad of where it ends with LAPACK's eigenvectors, point-to-plane and GICP
+- On one core the kernel is 8.6 to 8.7 times faster than `numpy.linalg.eigh`, and a `Cloud` 1.68 times faster at 25 000 points and 1.74 at half as many: medians of 60 paired runs on a busy machine (load 46), where a second copy of the old build read 1.00
+
+A vector may have the other sign, and in a plane of equal eigenvalues other vectors are chosen: neither a normal of a point-to-plane residual nor a covariance of GICP changes by it.
 
 ## The points of a direct alignment: no kernel
 

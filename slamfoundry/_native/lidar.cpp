@@ -1,6 +1,7 @@
 // The voxel filters of slamfoundry.lio and slamfoundry.registration, and the local map of lio: its update (LocalMap.add with the
 // search structure), the nearest neighbours of a scan in it, and one iteration's normal equations. The twins are voxel_keys,
 // keep_first_per_voxel, voxel_downsample, SciPy's k-d tree and _p2pl_normal_equations.
+#include "arrays.h"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -14,7 +15,7 @@
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
-using Array = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using Array = arrays::Cast<double>;
 
 static py::ssize_t rows_of(const Array &a, const std::string &what) {
     if (a.ndim() != 2 || a.shape(1) != 3) throw py::value_error(what + ": an (N, 3) array is needed");

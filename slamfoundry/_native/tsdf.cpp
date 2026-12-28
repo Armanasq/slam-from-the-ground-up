@@ -1,5 +1,6 @@
 // Depth images and scans into a distance map, and the mesh of its surface: the twins of slamfoundry.tsdf.tangent_planes, _touched, _fuse,
 // _beams and _surface. The sums run in the same order as in NumPy, so the results are equal bit for bit.
+#include "arrays.h"
 #include "threads.h"
 #include "tsdf.h"
 #include <algorithm>
@@ -11,12 +12,12 @@
 #include <pybind11/pybind11.h>
 #include <vector>
 namespace py = pybind11;
-using Dense = py::array_t<double, py::array::c_style | py::array::forcecast>;
-using Any = py::array_t<double, py::array::forcecast>;                    // any strides
-using Mask = py::array_t<bool, py::array::c_style | py::array::forcecast>;
-using Index = py::array_t<int64_t, py::array::c_style | py::array::forcecast>;
-using Store = py::array_t<float, py::array::c_style>;                     // changed in place, so never converted
-using Floats = py::array_t<float, py::array::c_style | py::array::forcecast>;
+using Dense = arrays::Cast<double>;
+using Any = arrays::Strided<double>;                    // any strides
+using Mask = arrays::Cast<bool>;
+using Index = arrays::Cast<int64_t>;
+using Store = arrays::InPlace<float>;                     // changed in place, so never converted
+using Floats = arrays::Cast<float>;
 
 static void need(bool ok, const char *what) {
     if (!ok) throw py::value_error(what);
@@ -147,6 +148,7 @@ static Index touched(const Dense &depth, const Mask &used, const Dense &T_WC, do
 static void fuse(Store &D, Store &G, const Index &at, const Index &blocks, double v, double trunc, const Dense &T_WC, double fx, double fy,
                  double cx, double cy, const Dense &depth, const Any &normal, const Dense &offset, const Dense &weight) {
     need(D.ndim() == 4 && G.ndim() == 4 && G.shape(0) == D.shape(0), "distances and weights (n, 8, 8, 8) are needed");
+    need(arrays::aligned(D) && arrays::aligned(G), "distances and weights are changed in place, so they have to be aligned");
     for (int a = 1; a < 4; ++a) need(D.shape(a) == N && G.shape(a) == N, "distances and weights (n, 8, 8, 8) are needed");
     need(at.ndim() == 1 && blocks.ndim() == 2 && blocks.shape(0) == at.shape(0) && blocks.shape(1) == 3, "a place and an index (3,) per block are needed");
     need(depth.ndim() == 2 && normal.ndim() == 3 && normal.shape(2) == 3 && offset.ndim() == 2 && weight.ndim() == 2, "images of one size are needed");

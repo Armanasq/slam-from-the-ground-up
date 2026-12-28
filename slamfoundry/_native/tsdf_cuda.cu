@@ -3,6 +3,7 @@
 // kept in Python: a call returns the blocks that a measurement touches, the next one takes their places. Everything is in
 // double precision in the order of the C++ code, a voxel is changed by one thread per measurement, and sums over beams are made by one
 // thread in the order of the points, so the results are equal bit for bit.
+#include "arrays.h"
 #include "cuda.h"
 #include "tsdf.h"
 #include <pybind11/pybind11.h>
@@ -16,9 +17,9 @@
 #include <thrust/transform_reduce.h>
 #include <thrust/transform_scan.h>
 namespace py = pybind11;
-using Dense = py::array_t<double, py::array::c_style | py::array::forcecast>;
-using Index = py::array_t<int64_t, py::array::c_style | py::array::forcecast>;
-using Store = py::array_t<float, py::array::c_style | py::array::forcecast>;
+using Dense = arrays::Cast<double>;
+using Index = arrays::Cast<int64_t>;
+using Store = arrays::Cast<float>;
 using Key = unsigned int;                                    // block of the box * 512 + voxel of the block
 using Mark = unsigned char;
 

@@ -4,6 +4,7 @@
 // All scores are integers. A table holds what a cell adds to the floor, in units of 2^-shift, the last bit of the float32
 // values, so a sum is exact and does not depend on the order of the threads. NumPy's double sums are exact too, so the
 // two are equal.
+#include "arrays.h"
 #include "cuda.h"
 #include <algorithm>
 #include <cfloat>
@@ -13,8 +14,8 @@
 #include <pybind11/pybind11.h>
 #include <vector>
 namespace py = pybind11;
-using Floats = py::array_t<float, py::array::c_style>;       // no forcecast: a table of doubles is refused, not cut
-using Doubles = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using Floats = arrays::Exact<float>;       // no forcecast: a table of doubles is refused, not cut
+using Doubles = arrays::Cast<double>;
 using Sum = unsigned long long;                              // the 64-bit type atomicAdd takes
 
 constexpr int THREADS = 256, PARTS = 16;                     // threads in a group; threads that share the points of one pose

@@ -1,6 +1,7 @@
 // What the C++ kernels (ba.cpp) and the CUDA kernel (ba_cuda.cu) of bundle adjustment share: the checks of their input,
 // and the arithmetic of one BAL observation and of one point block.
 #pragma once
+#include "arrays.h"
 #include <algorithm>
 #include <cstdint>
 #include <initializer_list>
@@ -9,8 +10,8 @@
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
 using Size = py::ssize_t;
-using Doubles = py::array_t<double, py::array::c_style | py::array::forcecast>;
-using Ints = py::array_t<int64_t, py::array::c_style>;       // no forcecast: a float index is refused, not cut
+using Doubles = arrays::Cast<double>;
+using Ints = arrays::Exact<int64_t>;       // no forcecast: a float index is refused, not cut
 
 inline void need(const py::array &a, std::initializer_list<Size> shape, const char *name) {
     if (a.ndim() != Size(shape.size()) || !std::equal(shape.begin(), shape.end(), a.shape()))

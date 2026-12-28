@@ -1,4 +1,5 @@
 // The two-level search of correlative scan matching: the twin of slamfoundry.grid._two_level.
+#include "arrays.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -7,8 +8,8 @@
 #include <pybind11/pybind11.h>
 #include <vector>
 namespace py = pybind11;
-using Table = py::array_t<float, py::array::c_style>;             // no forcecast: a table of doubles is refused, not cut
-using Cells = py::array_t<int64_t, py::array::c_style>;
+using Table = arrays::Exact<float>;             // no forcecast: a table of doubles is refused, not cut
+using Cells = arrays::Exact<int64_t>;
 
 // The bound table (grid.bound_table): maximum over the f x f box that starts at each cell; beyond the edge its last cell
 // repeats. Each row is stored by column modulo f, first columns 0, f, 2f, ..., so that the entries a point needs, f

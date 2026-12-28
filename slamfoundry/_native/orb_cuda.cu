@@ -3,6 +3,7 @@
 // best corners stays on the processor: the order it leaves equal responses in is that of std::nth_element, which is
 // serial. So are the angles, because the last bit of a sine is a matter of the C library. Nothing here comes closer than 9
 // pixels to the edge of a level, so there is no border to make up.
+#include "arrays.h"
 #include "cuda.h"
 #include <algorithm>
 #include <cfloat>
@@ -14,7 +15,7 @@
 #include <thrust/iterator/counting_iterator.h>
 #include <vector>
 namespace py = pybind11;
-using Bytes = py::array_t<uint8_t, py::array::c_style>;      // no forcecast: a wider integer type is refused, not cut
+using Bytes = arrays::Exact<uint8_t>;      // no forcecast: a wider integer type is refused, not cut
 
 constexpr int LEVELS = 8, FAST = 7, EDGE = 31;               // a keypoint is at least EDGE pixels inside its level
 constexpr int HALF = 15;                                     // the disc of the angle

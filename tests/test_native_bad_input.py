@@ -87,6 +87,69 @@ def seeds(name):
         method("Image.numpy", lambda: a, [])
         add("flow", [a, b, rng.uniform(-30, 70, (20, 2)).astype(np.float32)])
         add("corners", [a, 10, 0.01, 5.0, all_])
+    elif name == "features_cuda":
+        add("nearest", [rng.integers(0, 256, (4, 32), np.uint8), rng.integers(0, 256, (3, 32), np.uint8)])
+    elif name == "orb_cuda":
+        add("orb", [rng.integers(0, 256, (80, 90), np.uint8), 50])
+    elif name == "ba_cuda":
+        T, X, c = poses(2), r(size=(3, 3)) + [0, 0, 5], np.tile([100.0, 0.1, 0.01], (2, 1))
+        data = [T, X, c, r(size=(5, 2)), np.ones(5), ci, pj]
+
+        def reduced():
+            b = k.Bal(*data)
+            b.linearise()
+            b.reduce(1e-3, True)
+            return b
+        add("Bal.__init__", data, lambda: lambda *a: (lambda b: (b.cost(), b.linearise()))(k.Bal(*a)))
+        for m in ("cost", "linearise", "accept", "points"):
+            method(f"Bal.{m}", reduced, [])
+        method("Bal.reduce", reduced, [1e-3, True])
+        method("Bal.step", reduced, [r(size=18) * 1e-3, T, c, 1e-3, True])
+    elif name == "grid_cuda":
+        ref, values = rng.uniform(1, 3, (30, 2)), -rng.uniform(0, 1, (3, 3)).astype(np.float32)
+        add("match", [ref, ref[:20] - 2, np.array([0.0, 0.1]), np.array([2.0, 2.0, 0.0]), np.zeros(2), (60, 60), 0.1, 0.01, values, -2.0, 4, 2, 4])
+    elif name == "maps_cuda":
+        P = rng.uniform(-1, 1, (20, 3))
+
+        def tiles():
+            t = k.Tiles(0.1, 0.8, -0.4, -2.0, 3.5)
+            t.add(O, P)
+            return t
+        add("Tiles.__init__", [0.1, 0.8, -0.4, -2.0, 3.5], lambda: lambda *a: (lambda t: (t.add(O, P), t.arrays()))(k.Tiles(*a)))
+        method("Tiles.add", tiles, [O, P])
+        method("Tiles.arrays", tiles, [])
+    elif name == "registration_cuda":
+        P, Q, I = r(size=(5, 3)), r(size=(4, 3)), np.tile(I3, (4, 1, 1))
+        tree = _native.load("tree").Tree(Q)
+        for how, C, A in (("gicp", np.tile(I3, (5, 1, 1)), I), ("point_to_plane", None, r(size=(4, 3)))):
+            add(f"Match.__init__@{how}", [how, P, C, tree, A, 9.0], lambda: lambda *a: k.Match(*a).sums(I4))
+        method("Match.sums", lambda: k.Match("ndt", P, None, tree, I, 9.0), [I4])
+    elif name == "tsdf_cuda":
+        depth, T = rng.uniform(1.0, 2.0, (6, 8)), I4
+        D, G = rng.uniform(-1, 1, (2, 8, 8, 8)).astype(np.float32), np.ones((2, 8, 8, 8), np.float32)
+        end = r(size=(5, 3))
+        beam = end / np.linalg.norm(end, axis=1)[:, None]
+
+        def volume(*steps):
+            v = k.Volume(0.25, 0.8)
+            v.room(64)
+            for f in steps:
+                f(v)
+            return v
+        image = [depth, np.ones((6, 8)), 20.0, 21.0, 4.0, 3.0, 2, 0.1]
+        scan = [end, beam, -beam, np.ones(5), np.ones(5), np.zeros(3)]
+        seen = (lambda v: v.image(*image), lambda v: v.image_blocks(T))
+        scanned = (lambda v: v.scan(*scan), lambda v: v.scan_blocks())
+        add("Volume.__init__", [0.25, 0.8], lambda: lambda *a: (lambda v: (v.room(2), v.get(2)))(k.Volume(*a)))
+        method("Volume.room", volume, [4])
+        add("Volume.put", [D, G, 2], lambda: lambda *a: (lambda v: (v.put(*a), v.get(2)))(volume()))
+        method("Volume.get", lambda: volume(lambda v: v.put(D, G, 2)), [2])
+        method("Volume.image", volume, image)
+        method("Volume.image_blocks", lambda: volume(seen[0]), [T])
+        add("Volume.add_image", [np.arange(64)], lambda: lambda i: (lambda v: (v.add_image(i[:len(v.image_blocks(T))]), v.get(64)))(volume(*seen)))
+        method("Volume.scan", volume, scan)
+        method("Volume.scan_blocks", lambda: volume(scanned[0]), [])
+        add("Volume.add_scan", [np.arange(64)], lambda: lambda i: (lambda v: (v.add_scan(i[:len(v.scan_blocks())]), v.get(64)))(volume(*scanned)))
     elif name == "lidar":
         P = rng.uniform(-2, 2, (60, 3))
         add("keep_first", [P, 0.5])
@@ -129,13 +192,7 @@ def seeds(name):
     elif name == "tree":
         P = r(size=(60, 3))
 
-        def threaded(*a):
-            os.environ["SLAMFOUNDRY_THREADS"] = "2"            # with one thread it leaves the work to NumPy
-            try:
-                return k.eigh(*a)
-            finally:
-                del os.environ["SLAMFOUNDRY_THREADS"]
-        add("eigh", [np.tile(np.eye(3), (70, 1, 1)), np.linalg._umath_linalg.__file__], lambda: threaded)
+        add("eigh", [np.tile(np.eye(3), (70, 1, 1)) + 0.1])
         add("Tree.__init__", [P], lambda: lambda A: (lambda t: (t.query(P[:3], 4, 9.0), t.covariances(min(3, max(len(A), 1)))))(k.Tree(A)))
         method("Tree.query", lambda: k.Tree(P), [P[:7] + 0.01, 4, 1.0])
 
@@ -191,6 +248,13 @@ def functions(name):
     return out
 
 
+def packed(a):
+    """a as a field of a packed record: the same numbers in C order, one byte off the alignment of its type."""
+    record = np.zeros((), np.dtype([("flag", np.uint8), ("field", a.dtype, a.shape)]))
+    record["field"] = a
+    return record["field"]
+
+
 def arrays(a):
     """(what, array) after one change of the array a."""
     last = a.shape[-1] if a.ndim else 0
@@ -240,10 +304,7 @@ def arrays(a):
     if a.ndim and len(a):
         yield "every second row", np.repeat(a, 2, axis=0)[::2]
         yield "rows from the back", np.ascontiguousarray(a[::-1])[::-1]
-    raw = np.zeros(a.nbytes + 1, np.uint8)
-    odd = raw[1:].view(a.dtype).reshape(a.shape)                                  # one byte off the alignment of its type
-    odd[...] = a
-    yield "unaligned", odd
+    yield "unaligned", packed(a)
     frozen = a.copy()
     frozen.flags.writeable = False
     yield "read only", frozen
@@ -316,6 +377,56 @@ def test_bad_input_is_refused_or_answered(name):
         first = int(said[-1].split()[1]) + 1
         ended.append(f"{said[-1]} -> exit {r.returncode}\n{r.stderr[-600:]}")
     assert not ended, "\n".join(ended)
+
+
+def said(x):
+    """What a kernel gave back, as something that == compares bit for bit."""
+    if isinstance(x, np.ndarray):
+        return x.dtype.str, x.shape, x.tobytes()
+    if isinstance(x, (tuple, list)):
+        return tuple(map(said, x))
+    if x is None or isinstance(x, (bool, int, float)):
+        return x
+    if hasattr(x, "query"):                                   # a tree or a grid: what it finds
+        return said(x.query(np.zeros((1, 3)), 3, 1e9))
+    return type(x).__name__                                   # a capsule: its pointer differs from run to run
+
+
+@pytest.mark.parametrize("name", [*_native.CPU, *(f"{n}_cuda" for n in _native.CUDA)])
+def test_unaligned_arrays_give_the_bits_of_aligned_ones(name):
+    """Every function of every kernel, its arrays held as fields of packed records. The two arrays that a kernel changes in place cannot
+    be copied for it, so there it has to refuse them and leave them as they were."""
+    if _native.load(name) is None or name.endswith("_cuda") and not usable(name[:-5]):
+        pytest.skip(f"the kernel {name} is not built")
+    known = seeds(name)
+    assert {f.split("@")[0] for f, _, _ in known} == functions(name), "a function without a seed"
+    skewed = 0
+    for function, make, args in known:
+        for a in args:
+            if isinstance(a, np.ndarray) and a.itemsize > 1:
+                assert packed(a).flags.c_contiguous and not packed(a).flags.aligned          # the test's own premise, by NumPy
+                skewed += 1
+        in_place = 2 if function == "fuse" else 0                                            # D and G
+
+        def run(change):
+            given = [a.copy() if isinstance(a, np.ndarray) else a for a in args]
+            given = [change(a) if i >= in_place and isinstance(a, np.ndarray) else a for i, a in enumerate(given)]
+            before = said(given)
+            call = make()
+            got = said(call(*given))
+            state = getattr(getattr(call, "__self__", None), "arrays", None)              # a map that keeps what it was given
+            assert said(given[in_place:]) == before[in_place:], f"{function} changed an argument"
+            return got, said(given[:in_place]), said(state()) if state else None
+
+        assert run(packed) == run(lambda a: a), function
+        for i in range(in_place):
+            given = [a.copy() if isinstance(a, np.ndarray) else a for a in args]
+            given[i] = packed(given[i])
+            before = said(given)
+            with pytest.raises(ValueError, match="aligned"):
+                make()(*given)
+            assert said(given) == before
+    assert skewed or name.startswith(("features", "klt", "orb")), "nothing was skewed"       # bytes have no alignment
 
 
 def test_a_search_whose_scores_cannot_be_counted_is_refused():

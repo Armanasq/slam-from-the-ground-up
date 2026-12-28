@@ -2,22 +2,20 @@
 // for the same points again and again, moved by a little, so from the second call on some candidates are kept for each query, with
 // a distance bound that proves the answer unchanged (the idea is that of lidar.cpp). Also the covariance of the neighbours of
 // every point, the twin of registration.local_covariances, their eigenvectors, and the pairs of a point-to-plane step.
+#include "arrays.h"
+#include "eig3.h"
 #include "tree.h"
 #include "threads.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <mutex>
-#include <string>
 #include <vector>
-#ifndef _WIN32
-#include <dlfcn.h>
-#endif
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
 using Size = py::ssize_t;
-using Reals = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using Reals = arrays::Cast<double>;
 
 static Size points(const Reals &a, const char *what) {
     if (a.ndim() != 2 || a.shape(1) != 3) throw py::value_error(std::string(what) + ": an (N, 3) array is needed");
@@ -206,47 +204,25 @@ public:
     }
 };
 
-// numpy.linalg.eigh for the matrices S (N, 3, 3), by several threads: NumPy keeps the interpreter lock while it works, so Python
-// threads do not help. The same function of the same LAPACK is called, the one that NumPy has loaded with its module `linalg` (the path
-// of that file), so the bits are NumPy's. None with one thread, where it is not found, and where LAPACK fails: NumPy then does it.
-static py::object eigh(const Reals &S, const std::string &linalg) {
+// The eigenvalues (N, 3), from the smallest, and unit eigenvectors, in the columns of (N, 3, 3), of the symmetric matrices S (N, 3, 3),
+// by the rotations of eig3.h. The lower triangle is read. They agree with numpy.linalg.eigh as far as the matrix fixes them, and no
+// further: a vector may have the other sign, and equal eigenvalues may get other vectors of their plane. None where a number is not
+// finite or a matrix does not converge: NumPy then does it, or says why not.
+static py::object eigh(const Reals &S) {
     if (S.ndim() != 3 || S.shape(1) != 3 || S.shape(2) != 3) throw py::value_error("eigh: an (N, 3, 3) array is needed");
-    const threads::Team team;
-    using Dsyevd = void(const char *, const char *, const int64_t *, double *, const int64_t *, double *, double *, const int64_t *, int64_t *,
-                        const int64_t *, int64_t *, size_t, size_t);
-    Dsyevd *dsyevd = nullptr;
-#ifndef _WIN32
-    if (void *lib = team.size() > 1 ? dlopen(linalg.c_str(), RTLD_LAZY | RTLD_NOLOAD) : nullptr) {
-        for (const char *name : {"dsyevd_64_", "scipy_dsyevd_64_"})                // with integers of 64 bits, as in the wheels of NumPy
-            if (!dsyevd) dsyevd = reinterpret_cast<Dsyevd *>(dlsym(lib, name));
-        dlclose(lib);                                          // NumPy still holds it
-    }
-#endif
-    if (!dsyevd) return py::none();
     const Size n = S.shape(0);
-    const int64_t three = 3, ask = -1;
-    double lwork = 0;
-    int64_t liwork = 0, info = 0;
-    dsyevd("V", "L", &three, nullptr, &three, nullptr, &lwork, &ask, &liwork, &ask, &info, 1, 1);
-    if (info || !(lwork >= 1 && lwork < 1e6) || liwork < 1 || liwork > 1000000) return py::none();
-    const int64_t nw = int64_t(lwork), ni = liwork;
     Reals values({n, Size(3)}), vectors({n, Size(3), Size(3)});
     double *w = values.mutable_data(), *v = vectors.mutable_data();
     const double *s = S.data();
+    const threads::Team team;
     std::atomic<bool> failed{false};
     {
         py::gil_scoped_release nogil;
-        team.chunks(n, 64, [&](int64_t, Size from, Size to) {
-            std::vector<double> work(nw);
-            std::vector<int64_t> iwork(ni);
-            for (Size i = from; i < to; ++i) {
-                double a[9];                                   // column by column
-                int64_t bad = 0;
-                for (int k = 0; k < 9; ++k) a[k] = s[9 * i + 3 * (k % 3) + k / 3];
-                dsyevd("V", "L", &three, a, &three, w + 3 * i, work.data(), &nw, iwork.data(), &ni, &bad, 1, 1);
-                if (bad) failed = true;
-                for (int k = 0; k < 9; ++k) v[9 * i + 3 * (k % 3) + k / 3] = a[k];
-            }
+        team.chunks(n, 256, [&](int64_t, Size from, Size to) {
+            for (Size i = 9 * from; i < 9 * to; ++i)
+                if (!std::isfinite(s[i])) failed = true;
+            for (Size i = from; i < to; i += eig3::LANES)
+                if (!eig3::solve(s + 9 * i, int(std::min<Size>(eig3::LANES, to - i)), w + 3 * i, v + 9 * i)) failed = true;
         });
     }
     if (failed) return py::none();
@@ -254,7 +230,7 @@ static py::object eigh(const Reals &S, const std::string &linalg) {
 }
 
 PYBIND11_MODULE(tree, mod) {
-    mod.def("eigh", &eigh, py::arg("S"), py::arg("linalg"));
+    mod.def("eigh", &eigh, py::arg("S"));
     py::class_<Tree>(mod, "Tree")
         .def(py::init<const Reals &>(), py::arg("P"))
         .def("query", &Tree::query, py::arg("Q"), py::arg("k"), py::arg("distance_upper_bound"))

@@ -1,12 +1,13 @@
 // Pose graphs: residuals and Jacobians of slamfoundry.optim.factors.Between on SE(2) and SE(3). The formulas are those of
 // slamfoundry.core.lie, with the same series below 0.2 rad.
+#include "arrays.h"
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
-using Reals = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using Reals = arrays::Cast<double>;
 typedef int64_t I;
 
 static inline double poly(double x, const double *c) { return c[0] + x * (c[1] + x * (c[2] + x * (c[3] + x * c[4]))); }
