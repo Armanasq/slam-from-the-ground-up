@@ -25,12 +25,12 @@ def message(m):
                is_bigendian=False, point_step=d.itemsize, row_step=d.itemsize * len(d), data=d.tobytes())
 
 
-@pytest.mark.parametrize("timed", (False, True))
-def test_the_node_gives_the_poses_of_the_function(node, monkeypatch, timed):
+@pytest.mark.parametrize("timed, deskew", ((False, True), (True, True), (True, False)))
+def test_the_node_gives_the_poses_of_the_function(node, monkeypatch, timed, deskew):
     room = scans(8, timed)
     bag(monkeypatch, {"/points": CLOUD}, room)
-    traj, _ = odometry.lidar("x")
-    core = node.Scans()
+    traj, _ = odometry.lidar("x", deskew=deskew)
+    core = node.Scans(deskew=deskew)
     feed(core, [("points", message(m)) for m in room])
     got, _ = core.trajectory()
     assert np.array_equal(got.stamps, traj.stamps) and np.array_equal(got.T, traj.T)

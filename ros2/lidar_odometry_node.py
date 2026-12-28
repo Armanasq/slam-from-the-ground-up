@@ -18,7 +18,7 @@ Published, one of each per scan:
 With trajectory:=out.txt the poses are written when the node is stopped (Ctrl-C), in the TUM format.
 
 Parameters: odom_frame (odom), tf (true), voxel (m, 0 to choose it from the first scan), nearest and farthest (m, 0.5 and 100), keep (scans that
-may wait, 20: 2 s at 10 Hz), trajectory (no file) and reliable (true). A driver that publishes best effort, as sensor-data QoS does, needs reliable:=false; until then nothing
+may wait, 20: 2 s at 10 Hz), deskew (true; false if the driver corrects the scans but leaves their times in), trajectory (no file) and reliable (true). A driver that publishes best effort, as sensor-data QoS does, needs reliable:=false; until then nothing
 arrives, and ROS says in a warning that the QoS is incompatible. Reliable is the default because clouds of this size get lost on the way without it:
 of 40 scans of KITTI 00, 2 MB each, at 10 Hz on one machine, a subscriber that did nothing else received 16 with best effort and 40 with reliable.
 
@@ -40,10 +40,10 @@ from slamfoundry.core.types import Trajectory
 class Scans(live_node.Core):
     """The odometry of one stream of PointCloud2 messages. The same steps as odometry.lidar, one message at a time."""
 
-    def __init__(self, keep=20, voxel=None, nearest=0.5, farthest=100.0):
+    def __init__(self, keep=20, voxel=None, nearest=0.5, farthest=100.0, deskew=True):
         super().__init__(("points",), keep, "poses", "dropped_scans")
         self.voxel, self.nearest, self.farthest = voxel, nearest, farthest
-        self.scans, self.timed, self.est, self.stamps = deque(), None, None, []
+        self.scans, self.timed, self.est, self.stamps = deque(), None if deskew else False, None, []
 
     def read(self, kind, msg, stamp):
         stamp, P, s, self.timed = live_node.scan(msg, stamp, self.nearest, self.farthest, self.timed, empty=self.count["received_points"] > 0)
@@ -70,7 +70,7 @@ class Scans(live_node.Core):
                 raise ValueError("no point in range to start from")
             voxel = self.voxel or live_node.voxel_size(P)
             self.est = lio.Odometry(voxel_src=voxel, voxel_merge=min(0.5, voxel), deskew=0.0 if s is None else 1.0)
-            said = (f"voxel size {voxel} m; " + ("no time per point, scans are used as they are" if s is None else
+            said = (f"voxel size {voxel} m; " + ("scans are used as they are" if s is None else
                                                  "scans are corrected for the motion during a sweep"),)
         if s is not None:                                               # lio counts a sweep in intervals between scans, its middle at 0.5
             s = 0.5 + s / (stamp - self.stamps[-1] if self.stamps else NS)
@@ -89,10 +89,10 @@ class Scans(live_node.Core):
 
 class LidarOdometry(live_node.LiveNode):
     def __init__(self):
-        super().__init__("slamfoundry_lidar_odometry", dict(keep=20, voxel=0.0, nearest=0.5, farthest=100.0), self.make)
+        super().__init__("slamfoundry_lidar_odometry", dict(keep=20, voxel=0.0, nearest=0.5, farthest=100.0, deskew=True), self.make)
 
     def make(self, p):
-        return Scans(p["keep"], p["voxel"] or None, p["nearest"], p["farthest"]), {"points": (PointCloud2, 5)}
+        return Scans(p["keep"], p["voxel"] or None, p["nearest"], p["farthest"], p["deskew"]), {"points": (PointCloud2, 5)}
 
 
 if __name__ == "__main__":

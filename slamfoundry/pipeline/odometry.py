@@ -31,12 +31,13 @@ def _topics(path, kind, names, n):
     return names
 
 
-def lidar(path, topic=None, voxel=None, nearest=0.5, farthest=100.0, limit=None):
+def lidar(path, topic=None, voxel=None, nearest=0.5, farthest=100.0, limit=None, deskew=True):
     """Poses of the LiDAR, T_first_now, one per scan of topic. voxel: lio.Odometry's voxel_src in m, or None to choose it by the points it leaves.
     Points outside nearest to farthest (m) and without a return are left out. Where the points carry their time, the scan is put together as seen from the
-    middle of the sweep, by the motion of the scan before, and the pose has that time; otherwise it has the stamp of the message."""
+    middle of the sweep, by the motion of the scan before, and the pose has that time; otherwise it has the stamp of the message. deskew=False: the points are
+    corrected already, by the driver say, and their times are not used."""
     topic, = _topics(path, "sensor_msgs/msg/PointCloud2", [topic] if topic else [], 1)
-    est, notes, stamps, poses, timed = None, [], [], [], None
+    est, notes, stamps, poses, timed = None, [], [], [], None if deskew else False
     for m in bag.read(path, topic):
         if limit is not None and len(poses) == limit:
             break

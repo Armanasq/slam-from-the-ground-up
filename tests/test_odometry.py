@@ -55,6 +55,19 @@ def test_points_with_a_time_are_put_where_they_were(monkeypatch):
     assert good < 0.02 and error(traj) > 2 * good
 
 
+def test_scans_that_are_corrected_already_can_be_left_as_they_are(monkeypatch, tmp_path):
+    """Their times are then not looked at: poses and stamps are those of the same clouds without a time."""
+    timed = scans(5, True)
+    bare = [type(m)(m.sensor_id, m.stamp, m.frame, m.data[["x", "y", "z"]].copy()) for m in timed]
+    bag(monkeypatch, {"/points": CLOUD}, bare)
+    want = odometry.lidar("x")[0]
+    bag(monkeypatch, {"/points": CLOUD}, timed)
+    got = odometry.lidar("x", deskew=False)[0]
+    assert np.array_equal(got.T, want.T) and np.array_equal(got.stamps, want.stamps) and not np.array_equal(odometry.lidar("x")[0].T, want.T)
+    assert main(["odometry", "x", "-o", str(tmp_path / "t.txt"), "--no-deskew"]) == 0
+    assert np.array_equal(tum.read_trajectory(tmp_path / "t.txt").stamps, want.stamps)
+
+
 def test_the_voxel_follows_the_number_of_points(monkeypatch):
     room = scans(2, False, turning=False)
     bag(monkeypatch, {"/points": CLOUD}, room)

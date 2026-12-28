@@ -310,14 +310,15 @@ def odometry_of(argv):
     p.add_argument("-o", "--out", type=Path, required=True, help="the trajectory, TUM format")
     p.add_argument("--lidar", metavar="TOPIC", help="the point clouds, if the bag holds more than one topic of them")
     p.add_argument("--voxel", type=float, help="LiDAR: one point per so many metres is matched (default: chosen by the number of points it leaves)")
+    p.add_argument("--no-deskew", action="store_true", help="LiDAR: the scans are corrected for the motion during a sweep already, though their points carry times")
     p.add_argument("--cameras", type=Path, metavar="YAML", help="Kalibr's camchain-imucam.yaml; cam0 is the left camera")
     p.add_argument("--imu-noise", type=Path, metavar="YAML", help="Kalibr's imu.yaml")
     p.add_argument("--images", nargs=2, metavar=("LEFT", "RIGHT"), help="topics of the cameras (default: those in the camchain)")
     p.add_argument("--imu", metavar="TOPIC", help="topic of the IMU (default: that in imu.yaml, or the only one)")
     p.add_argument("--limit", type=int, metavar="N", help="stop after N scans or image pairs, for a quick look")
     a = p.parse_args(argv)
-    if (a.cameras is None) != (a.imu_noise is None) or a.cameras is None and (a.images or a.imu) or a.cameras and (a.lidar or a.voxel):
-        p.error("either a LiDAR (--lidar, --voxel) or cameras with an IMU (--cameras and --imu-noise, --images, --imu)")
+    if (a.cameras is None) != (a.imu_noise is None) or a.cameras is None and (a.images or a.imu) or a.cameras and (a.lidar or a.voxel or a.no_deskew):
+        p.error("either a LiDAR (--lidar, --voxel, --no-deskew) or cameras with an IMU (--cameras and --imu-noise, --images, --imu)")
     if a.voxel is not None and not a.voxel > 0 or a.limit is not None and a.limit < 1:
         p.error("--voxel and --limit are positive")
     if not a.out.resolve().parent.is_dir():
@@ -326,7 +327,7 @@ def odometry_of(argv):
     from .pipeline import odometry
     try:
         traj, notes = odometry.stereo_inertial(a.bag, a.cameras, a.imu_noise, *(a.images or (None, None)), a.imu, a.limit) if a.cameras else \
-            odometry.lidar(a.bag, a.lidar, a.voxel, limit=a.limit)
+            odometry.lidar(a.bag, a.lidar, a.voxel, limit=a.limit, deskew=not a.no_deskew)
     except (ValueError, ImportError, OSError) as e:
         p.error(str(e))
     tum.write_trajectory(a.out, traj)

@@ -29,7 +29,7 @@ With trajectory:=out.txt the poses are written when the node is stopped (Ctrl-C)
 
 Parameters: imu_noise, T_imu_lidar; keep (scans that may wait, 20: 2 s at 10 Hz); voxel (m, 0 to choose it
 from the first scan), nearest and farthest (m, 0.5 and 100); imu_range ([gyro rad/s, acc m/s^2], [0.0, 0.0] to check nothing); odom_frame (odom);
-tf (true); reliable (true); trajectory (no file).
+tf (true); deskew (true; false if the driver corrects the scans but leaves their times in); reliable (true); trajectory (no file).
 
 Limits: nothing restarts it, and after the clock jumps back every message is refused; no loop closure; the map grows with the drive. Those of
 lio.LIO (docs/known-issues.md)."""
@@ -88,7 +88,7 @@ def held(t, x, a, b, usual):
 class Inertial(live_node.Core):
     """LiDAR-inertial odometry of one stream of messages. noise: continuous densities (g, a, bg, ba), a vio.Noise."""
 
-    def __init__(self, noise, T_IMU_LIDAR, keep=20, voxel=None, nearest=0.5, farthest=100.0, imu_range=None, rest=1.0):
+    def __init__(self, noise, T_IMU_LIDAR, keep=20, voxel=None, nearest=0.5, farthest=100.0, imu_range=None, rest=1.0, deskew=True):
         super().__init__(("imu", "points"), keep, "poses", "dropped_scans", "dropped_imu", "no_imu", "not_at_rest", "imu_gaps")
         self.T_IL = np.asarray(T_IMU_LIDAR, float)
         fault = self.T_IL.shape != (4, 4) or not np.isfinite(self.T_IL).all() or rigid_fault(self.T_IL)
@@ -96,7 +96,7 @@ class Inertial(live_node.Core):
             raise ValueError(f"T_IMU_LIDAR is not a rigid transform: {'it is not a finite 4 x 4' if fault is True else fault}")
         self.noise, self.voxel, self.nearest, self.farthest, self.ranges = noise, voxel, nearest, farthest, imu_range
         self.rest = int(rest * NS)
-        self.imu, self.scans, self.timed = deque(), deque(), None
+        self.imu, self.scans, self.timed = deque(), deque(), None if deskew else False
         self.est, self.usual, self.stamps = None, None, []
 
     def read(self, kind, msg, stamp):
@@ -157,7 +157,7 @@ class Inertial(live_node.Core):
                                T_IMU_LIDAR=self.T_IL, imu_range=self.ranges)
             self.est.x = (R, np.zeros(3), np.zeros(3), bg, np.zeros(3))
             said = (f"started after a rest: voxel size {voxel} m, gravity {g:.3f} m/s^2; " +
-                    ("scans are corrected for the motion during a sweep" if s is not None else "no time per point, scans are used as they are"),)
+                    ("scans are corrected for the motion during a sweep" if s is not None else "scans are used as they are"),)
             step = lambda: self.est.step(P)
         else:
             gyro, acc, dt, gap = held(t, x, self.stamps[-1], stamp, self.usual)
@@ -184,7 +184,7 @@ class Inertial(live_node.Core):
 class LidarInertialNode(live_node.LiveNode):
     def __init__(self):
         super().__init__("slamfoundry_lidar_inertial", dict(imu_noise="", T_imu_lidar=[0.0] * 16, keep=20, voxel=0.0, nearest=0.5,
-                                                            farthest=100.0, imu_range=[0.0, 0.0]), self.make)
+                                                            farthest=100.0, imu_range=[0.0, 0.0], deskew=True), self.make)
 
     def make(self, p):
         T = np.array(p["T_imu_lidar"], float)
@@ -193,7 +193,7 @@ class LidarInertialNode(live_node.LiveNode):
                              "--ros-args -p imu_noise:=imu.yaml -p T_imu_lidar:=\"[1.0, 0.0, ...]\"")
         noise = vio.Noise(**kalibr.imu(p["imu_noise"]).noise)
         core = Inertial(noise, T.reshape(4, 4), p["keep"], p["voxel"] or None, p["nearest"], p["farthest"],
-                        tuple(p["imu_range"]) if any(p["imu_range"]) else None)
+                        tuple(p["imu_range"]) if any(p["imu_range"]) else None, deskew=p["deskew"])
         return core, {"imu": (Imu, 2000), "points": (PointCloud2, 5)}
 
 
