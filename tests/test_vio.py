@@ -528,3 +528,24 @@ def test_a_position_fix_is_the_scalar_kalman_update(clones):
     assert np.allclose(f.p, [1.5, 2.8, 3.2], atol=1e-14) and np.allclose(np.diag(f.P)[3:6], [0.02, 0.008, 0.032], atol=1e-15)
     assert np.array_equal(f.R, R) and np.array_equal(f.v, np.ones(3))
     assert all(np.allclose(c[1], f.p, atol=1e-14) for c in f.clones)
+
+
+def test_a_position_fix_away_from_the_body_origin():
+    """The rows of H against the filter's own correction, and by hand: the prior knows all but the yaw, the arm points along x, so an antenna 0.1 m to the
+    left of where it was expected 2 m ahead means a yaw of atan(0.1 / 2)."""
+    x = vio.State(exp_so3([0.1, 0.2, 0.3]), np.array([1.0, 2.0, 3.0]), np.ones(3), np.zeros(3), np.zeros(3))
+    arm, seen = np.array([0.5, -0.8, 1.2]), []
+    f = vio.Filter(x, 1e-2 * np.eye(15))
+    f._update = lambda H, r, Rn: seen.append((H, r))
+    f.update_position(np.zeros(3), 1.0, arm)
+    H, r = seen[0]
+    for k in range(15):
+        g = vio.Filter(x, 1e-2 * np.eye(15))
+        g._correct(1e-6 * np.eye(15)[k])
+        assert np.allclose((g.p + g.R @ arm - f.p - f.R @ arm) / 1e-6, H[:, k], atol=2e-6)
+    assert np.allclose(r, -(f.p + f.R @ arm))
+    P = np.diag(np.r_[1e-12, 1e-12, 1.0, np.full(12, 1e-12)])
+    f = vio.Filter(vio.State(np.eye(3), np.zeros(3), np.zeros(3), np.zeros(3), np.zeros(3)), P)
+    for _ in range(5):
+        f.update_position(np.array([2 * np.cos(0.05), 2 * np.sin(0.05), 0.0]), 1e-3, [2.0, 0.0, 0.0])
+    assert np.allclose(log_so3(f.R), [0, 0, 0.05], atol=1e-5) and np.allclose(f.p, 0, atol=1e-6)

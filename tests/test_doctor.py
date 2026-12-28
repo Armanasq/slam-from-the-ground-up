@@ -46,11 +46,11 @@ def test_a_folder_that_is_not_there_fails_the_report(tmp_path):
     assert bad.returncode == 1 and "NO SUCH FOLDER" in bad.stdout
 
 
-def test_every_module_imports_with_numpy_scipy_and_matplotlib_only():
+def test_every_module_imports_with_numpy_scipy_and_pillow_only():
     code = """
 import importlib, pkgutil, sys
 from importlib.machinery import PathFinder
-gone = set("gtsam evo numba torch torchvision cv2 open3d networkx sklearn yaml threadpoolctl".split())
+gone = set("matplotlib gtsam evo numba torch torchvision cv2 open3d networkx sklearn yaml threadpoolctl".split())
 find = PathFinder.find_spec
 PathFinder.find_spec = lambda name, *a: None if name.split(".")[0] in gone else find(name, *a)
 import slamfoundry

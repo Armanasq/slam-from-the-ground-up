@@ -12,6 +12,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -81,11 +82,18 @@ def read(path):
     """A trajectory file: TUM lines, the same with stamps in nanoseconds as ORB-SLAM3 writes them, or a ground truth csv of EuRoC."""
     from .core.types import Trajectory
     from .io import euroc, tum
-    first = next((l for l in path.read_text().splitlines() if l.strip() and l[0] != "#"), "")
-    if "," in first:
-        t, d = euroc._table(path, len(first.split(",")))
+    lines = [l for l in path.read_text().splitlines() if l.strip() and l[0] != "#"]
+    if not lines:
+        return None
+    if "," in lines[0]:
+        t, d = euroc._table(path, len(lines[0].split(",")))
         return Trajectory(t, euroc._poses(d[:, :3], d[:, 3:7]))
-    out = tum.read_trajectory(path, ns=len(first.split(".")[0].split()[0]) > 15) if first else None        # 10^15 s is no date
+    try:
+        t = np.array([float(l.split()[0]) for l in lines])
+    except ValueError as e:
+        raise ValueError(f"{path}: {e}") from None
+    steps = np.diff(t)[np.diff(t) > 0]                         # KITTI's nanoseconds begin at 0; a day between two poses is no trajectory
+    out = tum.read_trajectory(path, ns=np.median(steps) > 1e5 if len(steps) else t[0] > 1e15)
     return out if out is not None and len(out) else None
 
 
@@ -113,8 +121,11 @@ def compare_files(argv):
             out[seq] = []
             for f in files:
                 try:
-                    out[seq].append(read(f))
-                except (OSError, ValueError) as e:
+                    with warnings.catch_warnings(record=True) as said:
+                        warnings.simplefilter("always")
+                        out[seq].append(read(f))
+                    notes += [f"{name}, {seq}: {w.message}" for w in said]
+                except (OSError, ValueError, OverflowError) as e:
                     out[seq].append(None)
                     notes.append(f"{name}, {seq}: {f.name if f.exists() else f} cannot be read: {e}")
     refs = {}

@@ -237,13 +237,14 @@ mi against si, 3 sequences
   V2_03_difficult      mi 0.03236 (5 of 5 runs)        si 0.03713 (10 of 10 runs)
 note        mi, V2_02_medium, run 5 counts as failed: covers 89.7 % of the reference, 90 % are asked for
 note        every other run covers at least 96 % of its reference
-note        reference not checked
+note        positions of the reference not checked
 difference  si has 17 % less error than mi, p = 0.0069
 verdict     si is better on these data
 ```
 
 - p comes from an exact test: the labels of the runs are shuffled within each sequence. It equals SciPy's exact tests where those apply
 - Runs that fail, stop early or cannot be read rank last and are named. None is dropped in silence
+- If the runs of both systems say that the clock of the reference is off, the report gives the offset, and a verdict that does not survive the right clock is withdrawn
 - If the answer is CANNOT TELL, the report says which difference these runs would have shown and about how many runs would show the one found
 - On 6000 random splits of one system's runs into two halves it named a winner in 3 %, where 5 % are allowed. Those runs come from one system on three sequences, so this is no proof for others
 

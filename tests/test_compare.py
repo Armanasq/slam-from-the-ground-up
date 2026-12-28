@@ -1,5 +1,6 @@
 """slamfoundry.compare: exact p-values counted by hand and by SciPy, verdicts on made-up systems, and files that are missing, short or on another clock."""
 import numpy as np
+from scipy.spatial.transform import Rotation
 import pytest
 from scipy.stats import mannwhitneyu, wilcoxon
 from slamfoundry import __main__ as program, compare
@@ -102,7 +103,7 @@ def call(folder, *more):
 def test_the_command(folder, capsys):
     assert call(folder) == 0
     out = capsys.readouterr().out
-    assert "good is better" in out and "covers at least 100 %" in out and "reference not checked" in out
+    assert "good is better" in out and "covers at least 100 %" in out and "positions of the reference not checked" in out and "one, two" not in out and "one: the clock of the reference is not checked" in out
 
 
 def test_stamps_in_nanoseconds_and_runs_in_folders(folder, capsys):
@@ -138,6 +139,63 @@ def test_a_verdict_has_to_survive_the_clock(tmp_path, capsys):
     assert r.answer == "B"
     r = compare.compare(late, prompt, ref, max_dt=0.05, clock=0.03)
     assert r.answer == "cannot tell" and "reference's clock 30 ms" in r.why
+
+
+def turning(noise=0.0, seed=0, late=0.0, seconds=60):
+    """The path of `path`, with turns by which a clock can be found."""
+    run = path(noise, seed, seconds, late)
+    t = np.arange(len(run)) * 0.05
+    run.T[:, :3, :3] = Rotation.from_rotvec(np.c_[0.3 * np.sin(1.1 * t), 0.4 * np.sin(0.7 * t + 1), 1.0 * np.sin(0.5 * t)]
+                                            + np.random.default_rng(seed + 99).normal(0, 1e-4, (len(t), 3))).as_matrix()
+    return run
+
+
+def runs(noise, seed, late=0.0):
+    return {"s": [turning(noise * (1 + 0.05 * k), seed + k, late) for k in range(6)]}
+
+
+def test_the_clock_that_both_systems_give_the_reference():
+    """All stamps of the reference are 30 ms late: both systems say so. Then one system's stamps are early: that is not the reference's fault."""
+    ref = {"s": turning(late=0.03)}
+    off, notes = compare._clocks(ref, runs(0.004, 0), runs(0.02, 20), ("A", "B"))
+    assert abs(off["s"] - 0.03) < 0.001 and "both systems" in notes[0] and "30.0 ms too late" in notes[0]
+    off, notes = compare._clocks({"s": turning()}, runs(0.004, 0, late=-0.03), runs(0.02, 20), ("A", "B"))
+    assert not off and "30.0 ms apart" in notes[0] and "not of the reference" in notes[0]
+    off, notes = compare._clocks({"s": turning(late=0.03)}, runs(0.004, 0, late=-0.01), runs(0.02, 20), ("A", "B"))         # both: 30 ms are shared, 10 are A's
+    assert abs(off["s"] - 0.03) < 0.001 and "10.0 ms apart" in notes[0] and "30.0 ms too late" in notes[1]
+    assert compare._clocks({"s": turning()}, runs(0.004, 0), runs(0.02, 20), ("A", "B")) == ({}, [])
+
+
+def test_a_verdict_has_to_survive_the_clock_that_the_runs_give():
+    """The reference is 30 ms late. A is the more accurate system, but its stamps are 20 ms late as well, so the reference flatters it less wrongly
+    than B: B's errors are those of the clock. Set right, by the 10 ms that both share, A no longer wins."""
+    ref = {"s": turning(late=0.03)}
+    A, B = runs(0.02, 0, late=0.02), runs(0.004, 20)
+    r = compare.compare(A, B, ref, max_dt=0.05)
+    raw = compare.judge(*({"s": [compare.score(ref["s"], x, max_dt=0.05)[0] for x in X["s"]]} for X in (A, B)))
+    fair = compare.judge(*({"s": [compare.score(ref["s"], x, max_dt=0.05, clock=0.03)[0] for x in X["s"]]} for X in (A, B)))
+    assert raw.answer == "A" and fair.answer == "B" and "ms too late" in str(r)
+
+
+def test_lines_that_repeat_the_last_pose(folder, capsys):
+    """ORB-SLAM3 writes its last pose again for each frame after tracking was lost. The run is read, and the answer says so."""
+    f = folder / "runs" / "good" / "one" / "0.txt"
+    lines = f.read_text().splitlines()
+    f.write_text("\n".join(lines + lines[-1:] * 7))
+    assert call(folder) == 0
+    out = capsys.readouterr().out
+    assert "7 of 1207 lines repeat" in out and "failed" not in out and "cannot be read" not in out
+    f.write_text("\n".join(lines + [lines[-1].replace(" 1.0", " -1.0")]))                         # another pose at the same stamp is no repetition
+    assert call(folder) in (0, 3) and "cannot be read" in capsys.readouterr().out
+
+
+def test_nanoseconds_that_begin_at_zero(tmp_path):
+    """KITTI's times as ORB-SLAM3 writes them: 0, 103735900, ..."""
+    f = tmp_path / "f.txt"
+    f.write_text("\n".join(f"{t}.000000 {k} 0 0 0 0 0 1" for k, t in enumerate((0, 103735900, 207338100))))
+    assert program.read(f).stamps.tolist() == [0, 103735900, 207338100]
+    f.write_text("\n".join(f"{t} {k} 0 0 0 0 0 1" for k, t in enumerate(("0.0", "0.1037359", "0.2073381"))))
+    assert program.read(f).stamps.tolist() == [0, 103735900, 207338100]
 
 
 def test_mistakes_in_the_call(folder, capsys):

@@ -16,17 +16,20 @@ their signs flipped (Wilcoxon's signed ranks); the claim is then about sequences
 Two consequences are arithmetic: three runs each on one sequence never give p below 0.10, and one run each needs six sequences.
 
 What it cannot do. It takes the runs as independent and made alike: the same machine, the same load, the same settings. It
-judges the error it is given; whether the reference deserves the trust, it does not ask, except for a clock error you state."""
+judges the error it is given. Of the reference it asks one thing: do the runs of both systems say that its clock is off? A run is a second
+sensor, and an offset that two systems share is not the fault of one. Its positions are not checked, see slamfoundry.reference."""
 import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
 from scipy.stats import rankdata
 
-from . import eval as ev
+from . import eval as ev, reference
 
 LEVEL, POWER = 0.05, 0.8              # of a false verdict; of finding a difference of the detectable size
 SIMS = 2000                          # simulated comparisons behind each statement about power
+SEEN = 0.02                          # s; a run by which only larger errors of the reference's clock would show does not count
+AGREE = 0.005                        # s; clocks found from two good systems differ by up to 2.3 ms (EuRoC V2_03), smaller offsets are not reported
 MOST = 50                            # runs or sequences beyond this are not recommended, the difference is called too small
 
 
@@ -248,7 +251,7 @@ def score(ref, run, align="se3", max_dt=0.01, clock=0.0, cover=0.9):
     clock: seconds added to the run's stamps."""
     if run is None:
         return np.inf, 0.0, "no trajectory"
-    t, s = ref.seconds(), run.seconds(ref.stamps[0])
+    t, s = _seconds(ref, run)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)                                        # of clocks that do not meet: said below
         i, j = ev.associate(t, s, max_dt, clock)
@@ -259,35 +262,79 @@ def score(ref, run, align="se3", max_dt=0.01, clock=0.0, cover=0.9):
     return (e, share, "") if share >= cover else (np.inf, share, f"covers {100 * share:.1f} % of the reference, {100 * cover:.0f} % are asked for")
 
 
+def _seconds(ref, run):
+    return ref.seconds(), run.seconds(ref.stamps[0])
+
+
+def late(ref, runs):
+    """By how much the reference's stamps are late, s, and its sigma, from the runs [Trajectory or None, ...] of one system: the median of the first
+    three that tell. Runs of one system share its errors: their clocks differ by under 1 ms, and more of them do not make sigma smaller. (nan, inf) where no run turns enough to tell."""
+    found = []
+    for run in runs:
+        if len(found) < 3 and run is not None and len(run) > 2 and len(ref) > 2:
+            t, s = _seconds(ref, run)
+            r = reference.against_poses(t, ref.T, s, run.T)
+            if SEEN > reference.SURE * r.clock_sigma:
+                found.append((r.clock, r.clock_sigma))
+    return tuple(np.median(found, axis=0)) if found else (np.nan, np.inf)
+
+
+def _said(v, names):
+    return {"A": names[0], "B": names[1]}.get(v.answer, "that one cannot tell") + f" (p = {v.p:.2g})"
+
+
+def _clocks(refs, A, B, names):
+    """{sequence: offset} of the references that both systems find late or early, and what there is to say about them."""
+    off, notes = {}, []
+    for s in A:
+        (a, sa), (b, sb) = late(refs[s], A[s]), late(refs[s], B[s])
+        if not np.isfinite(a + b):
+            notes.append(f"{s}: the clock of the reference is not checked, the runs of {' and '.join(n for n, x in zip(names, (a, b)) if np.isnan(x))} do not tell")
+            continue
+        least = lambda sigma: max(reference.SURE * sigma, AGREE)
+        if abs(a - b) > least(np.hypot(sa, sb)):
+            notes.append(f"{s}: the stamps of {names[0]} and {names[1]} are {1e3 * abs(a - b):.1f} ms apart ({names[0]} finds the reference {1e3 * a:+.1f} ms late, {names[1]} {1e3 * b:+.1f}): that much is the fault of one of them, not of the reference")
+        if a * b > 0 and min(abs(a) - least(sa), abs(b) - least(sb)) > 0:
+            off[s] = min(a, b, key=abs)                        # what they share
+            notes.append(f"{s}: by the runs of both systems the reference's stamps are {1e3 * abs(off[s]):.1f} ms too {'late' if off[s] > 0 else 'early'}")
+    return off, notes
+
+
 def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, clock=0.0):
     """The verdict on trajectories: A and B {sequence: [Trajectory or None, ...]}, refs {sequence: Trajectory}. align as in eval.align.
     clock: by how much the reference's clock may be wrong, s. All runs are scored again with it early and late by that much, and a verdict that does
-    not survive both is withdrawn."""
+    not survive both is withdrawn. So is one that does not survive the clock that the runs of both systems give the reference."""
     missing = sorted((set(A) | set(B)) - set(refs))
     if missing:
         raise ValueError(f"no reference for {missing}")
     A, B = ({s: X.get(s) or [None] for s in {**A, **B}} for X in (A, B))
     notes, low = [], 1.0
 
-    def errors(shift, say=False):
+    def errors(shift, say=False, off={}):
         nonlocal low
         out = []
         for name, X in zip(names, (A, B)):
             out.append({})
             for s, runs in X.items():
-                got = [score(refs[s], r, align, max_dt, shift, cover) for r in runs]
+                got = [score(refs[s], r, align, max_dt, shift + off.get(s, 0.0), cover) for r in runs]
                 out[-1][s] = [max(e, 1e-12) for e, _, _ in got]
                 if say:
                     notes.extend(f"{name}, {s}, run {k + 1} counts as failed: {why}" for k, (_, _, why) in enumerate(got) if why)
                     low = min([low, *(c for e, c, _ in got if np.isfinite(e))])
         return out
     r = judge(*errors(0.0, True), names)
-    r.notes = notes + [f"every other run covers at least {100 * low:.0f} % of its reference", "reference not checked" + (f", its clock taken as right to {1e3 * clock:g} ms" if clock else "")]
+    off, said = _clocks(refs, A, B, names)
+    r.notes = notes + [f"every other run covers at least {100 * low:.0f} % of its reference", *said, "positions of the reference not checked" + (f", its clock taken as right to {1e3 * clock:g} ms" if clock else "")]
+    if off:
+        q = judge(*errors(0.0, off=off), names)
+        if q.answer != r.answer:
+            r.why = "with the reference's clock set right the answer would be " + _said(q, names)
+            r.answer, r.needed = "cannot tell", None
     if clock and r.answer != "cannot tell":
         for c in (-clock, clock):
             q = judge(*errors(c), names)
             if q.answer != r.answer:
-                r.why = f"with the reference's clock {1e3 * clock:g} ms {'early' if c < 0 else 'late'} the answer would be " + {"A": names[0], "B": names[1]}.get(q.answer, "that one cannot tell") + f" (p = {q.p:.2g})"
+                r.why = f"with the reference's clock {1e3 * clock:g} ms {'early' if c < 0 else 'late'} the answer would be " + _said(q, names)
                 r.answer = "cannot tell"
                 r.needed = None
                 break

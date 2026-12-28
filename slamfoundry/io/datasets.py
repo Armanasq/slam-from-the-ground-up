@@ -8,6 +8,7 @@ Each reader checks the counts it can check, so a truncated or wrong file fails l
 import os
 from pathlib import Path
 import numpy as np
+from PIL import Image
 from ..core.pose import project_to_SO3, quat_to_R
 
 
@@ -61,8 +62,9 @@ def kitti_velodyne(i, seq="00"):
 
 
 def kitti_image(i, cam=0, seq="00"):
-    import matplotlib.image as mpimg
-    return mpimg.imread(kitti_dir(seq) / f"image_{cam}" / f"{i:06d}.png")
+    """Image i as float32 from 0 to 1, (h, w) for the grey cameras 0 and 1, (h, w, 3) for the colour cameras 2 and 3."""
+    with Image.open(kitti_dir(seq) / f"image_{cam}" / f"{i:06d}.png") as f:
+        return np.divide(f, 255, dtype=np.float32)
 
 
 def euroc_dir(seq="V2_01_easy"):

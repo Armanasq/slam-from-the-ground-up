@@ -1,5 +1,6 @@
 """TUM formats as slamfoundry 2 types: the trajectory file 'time tx ty tz qx qy qz qw' (Hamilton quaternion, scalar LAST)
 [@sturm2012benchmark], read and written with stamps exact to the nanosecond, and the RGB-D sequence lists."""
+import warnings
 from pathlib import Path
 import numpy as np
 from ..core.time import check_step, parse_sec, NS
@@ -8,12 +9,17 @@ from ..core.types import Measurement, Trajectory
 
 
 def read_trajectory(path, frame="world", child="body", ns=False):
-    """ns: the stamps are nanoseconds, as ORB-SLAM3's SaveTrajectoryEuRoC writes them, and not seconds."""
+    """ns: the stamps are nanoseconds, as ORB-SLAM3's SaveTrajectoryEuRoC writes them, and not seconds. That function also writes the last pose
+    again, stamp and all, for each frame after tracking was lost. A line equal to the one before is left out, with a warning."""
     rows = [l.replace(",", " ").split() for l in Path(path).read_text().splitlines() if l.strip() and l[0] != "#"]
     if any(len(r) != 8 for r in rows):
         raise ValueError(f"{path}: a TUM trajectory line has 8 fields")
     if not rows:
         raise ValueError(f"{path}: no poses")
+    own = [r for k, r in enumerate(rows) if k == 0 or r != rows[k - 1]]
+    if len(own) < len(rows):
+        warnings.warn(f"{path}: {len(rows) - len(own)} of {len(rows)} lines repeat the line before them and are left out, as ORB-SLAM3 writes them for frames it has no pose of")
+        rows = own
     a = np.array([r[1:] for r in rows], float)
     T = np.tile(np.eye(4), (len(a), 1, 1))
     T[:, :3, 3] = a[:, :3]

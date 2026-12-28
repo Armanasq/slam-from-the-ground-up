@@ -1072,13 +1072,17 @@ class Filter:
         H[:, :6] = np.eye(6)
         self._update(H, r, np.diag(np.r_[np.full(3, sig_th**2), np.full(3, sig_p**2)]))
 
-    def update_position(self, p_m, sig_p):
-        """A position fix: p_m (3,), the body's position in the world frame in metres, with standard deviation sig_p, one number or (3,).
-        For GNSS convert to the map first (fusion). The antenna is taken to sit at the body origin: one l metres away is wrong
-        by up to l when the body turns. The fix enters without a gate, so an outlier goes straight into the state."""
+    def update_position(self, p_m, sig_p, arm=None):
+        """A position fix: p_m (3,) in the world frame in metres, with standard deviation sig_p, one number or (3,). arm (3,): where the
+        antenna or prism that was measured sits in the body frame, m; None is the body origin. Left out, an arm of l metres is an error of up to l
+        that turns with the body. For GNSS convert to the map first (fusion). The fix enters without a gate, so an outlier goes straight into the state."""
         H = np.zeros((3, len(self.P)))
         H[:, 3:6] = _I3
-        self._update(H, p_m - self.p, np.eye(3) * np.asarray(sig_p, float)**2)
+        r = p_m - self.p
+        if arm is not None:
+            l = self.R @ np.asarray(arm, float)
+            H[:, :3], r = -hat(l), r - l                       # exp(theta) R arm = l + theta x l
+        self._update(H, r, np.eye(3) * np.asarray(sig_p, float)**2)
 
     def clone(self, frame):
         n = len(self.P)
