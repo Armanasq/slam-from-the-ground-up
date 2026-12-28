@@ -23,6 +23,16 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools]
 packages.find = {include = ["slamfoundry*"], namespaces = false}
 
+[tool.cibuildwheel]                                     # wheels for Linux with the C++ kernels (.github/workflows/wheels.yml)
+build = "cp3{10,11,12,13,14}-manylinux_x86_64"
+test-requires = ["pytest", "opencv-contrib-python-headless==4.10.0.84"]       # vio.run_window needs OpenCV
+test-sources = ["tests", "README.md", "pyproject.toml"]     # copied to an empty folder, so that slamfoundry can only be the installed one
+# a kernel that did not build is left out without an error, and its tests are then skipped: hence the first line
+test-command = [
+    """python -c "import slamfoundry; from slamfoundry import _native; print(slamfoundry.__file__); assert 'site-packages' in slamfoundry.__file__; assert all(map(_native.load, _native.CPU))" """,
+    "python -m pytest -q tests/test_native*.py tests/test_readme.py",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = ["error"]

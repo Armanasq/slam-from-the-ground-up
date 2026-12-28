@@ -21,7 +21,8 @@ python tools/check_snippets.py       # the code on the page is the code in slamf
 ```
 
 Run these before a push. GitHub only checks that a clean install works and that the main tests pass, and publishes the web pages. The PDF
-takes much longer and is made on request: `gh workflow run publish.yml -f pdf=true`.
+takes much longer and is made on request: `gh workflow run publish.yml -f pdf=true`. So are the wheels for Linux, one per Python from 3.10 to 3.14, each
+tested against NumPy where it was built: `gh workflow run wheels.yml`. They stay with the run as files; nothing is published.
 
 ## A chapter
 
