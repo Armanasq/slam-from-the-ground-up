@@ -208,7 +208,7 @@ between versions.
 | Inertial sensors and fusion | `imu`, `preint`, `vio`, `calib`, `fusion` |
 | Range sensors | `registration`, `grid`, `lio`, `exotic` |
 | Maps and learned parts | `maps`, `semantic`, `dynamic`, `learned` |
-| Evaluation and diagnosis | `eval`, `consistency`, `faults`, `repro`, `exam` |
+| Evaluation and diagnosis | `eval`, `compare`, `consistency`, `faults`, `repro`, `exam` |
 | Readers | `datasets`, `io` (KITTI, EuRoC, TUM) |
 
 The files sit in layers, each of which uses only the ones below it: `slamfoundry.vio` is `slamfoundry/estimation/vio.py`. [The architecture](docs/architecture.md) lists
@@ -216,6 +216,28 @@ them and says how to add a module, a factor, a sensor or a kernel.
 
 $T_{AB}$ maps coordinates in frame B to frame A, quaternions are Hamilton and scalar first, and SE(3) tangent vectors
 are ordered translation first, with perturbations on the right.
+
+### Is system A better than system B?
+
+A table of medians always names a winner. `slamfoundry compare` also says when the runs do not. It reads trajectory files laid out as `runs/<system>/<sequence>/<run>`, and here it compares ORB-SLAM3 with one camera and an IMU (`mi`) and with two cameras and an IMU (`si`), on the runs of chapter 35:
+
+```text
+$ slamfoundry compare runs/ --ref ref/
+mi against si, 3 sequences
+  V2_01_easy           mi 0.05107 (5 of 5 runs)        si 0.03744 (10 of 10 runs)
+  V2_02_medium         mi 0.02013 (4 of 5 runs)        si 0.0139 (10 of 10 runs)
+  V2_03_difficult      mi 0.03236 (5 of 5 runs)        si 0.03713 (10 of 10 runs)
+note        mi, V2_02_medium, run 5 counts as failed: covers 89.7 % of the reference, 90 % are asked for
+note        every other run covers at least 96 % of its reference
+note        reference not checked
+difference  si has 17 % less error than mi, p = 0.0069
+verdict     si is better on these data
+```
+
+- p comes from an exact test: the labels of the runs are shuffled within each sequence. It equals SciPy's exact tests where those apply
+- Runs that fail, stop early or cannot be read rank last and are named. None is dropped in silence
+- If the answer is CANNOT TELL, the report says which difference these runs would have shown and about how many runs would show the one found
+- On 6000 random splits of one system's runs into two halves it named a winner in 3 %, where 5 % are allowed. Those runs come from one system on three sequences, so this is no proof for others
 
 ## Repository layout
 

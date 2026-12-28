@@ -7,7 +7,8 @@ from ..core.pose import quat_to_R, R_to_quat
 from ..core.types import Measurement, Trajectory
 
 
-def read_trajectory(path, frame="world", child="body"):
+def read_trajectory(path, frame="world", child="body", ns=False):
+    """ns: the stamps are nanoseconds, as ORB-SLAM3's SaveTrajectoryEuRoC writes them, and not seconds."""
     rows = [l.replace(",", " ").split() for l in Path(path).read_text().splitlines() if l.strip() and l[0] != "#"]
     if any(len(r) != 8 for r in rows):
         raise ValueError(f"{path}: a TUM trajectory line has 8 fields")
@@ -17,7 +18,8 @@ def read_trajectory(path, frame="world", child="body"):
     T = np.tile(np.eye(4), (len(a), 1, 1))
     T[:, :3, 3] = a[:, :3]
     T[:, :3, :3] = [quat_to_R(q[[3, 0, 1, 2]]) for q in a[:, 3:7]]
-    return Trajectory(parse_sec([r[0] for r in rows]), T, frame, child)
+    t = [r[0] for r in rows]
+    return Trajectory(np.array([int(s.split(".")[0]) for s in t], np.int64) if ns else parse_sec(t), T, frame, child)
 
 
 def _sec_text(ns):

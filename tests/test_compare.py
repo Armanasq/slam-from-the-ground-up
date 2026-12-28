@@ -1,0 +1,152 @@
+"""slamfoundry.compare: exact p-values counted by hand and by SciPy, verdicts on made-up systems, and files that are missing, short or on another clock."""
+import numpy as np
+import pytest
+from scipy.stats import mannwhitneyu, wilcoxon
+from slamfoundry import __main__ as program, compare
+from slamfoundry.core.types import Trajectory
+from slamfoundry.io import tum
+
+X = np.arange(1.0, 6)
+
+
+def test_p_by_hand():
+    assert compare.p_value([X], [X]) == 1
+    assert compare.p_value([X], [X + 10]) == pytest.approx(2 / 252)
+    assert compare.p_value([X[:3]], [X[:3] + 10]) == pytest.approx(2 / 20)
+    assert compare.p_value([X[:3]] * 2, [X[:3] + 10] * 2) == pytest.approx(2 / 400)      # two sequences: 20 x 20 shuffles
+    for n, p in ((5, 0.0625), (6, 0.03125)):
+        assert compare.p_value([[1.0 + k] for k in range(n)], [[3.0 + 4 * k + k * k] for k in range(n)]) == pytest.approx(p)
+
+
+def test_p_by_scipy():
+    rng = np.random.default_rng(0)
+    for _ in range(40):
+        a, b = rng.lognormal(size=rng.integers(2, 11)), rng.lognormal(0.5, size=rng.integers(2, 11))
+        assert compare.p_value([a], [b]) == pytest.approx(mannwhitneyu(a, b, method="exact").pvalue, abs=1e-12)
+        a, b = rng.lognormal(size=(2, rng.integers(3, 14)))
+        assert compare.p_value(a[:, None], b[:, None]) == pytest.approx(wilcoxon(np.log(a / b), method="exact").pvalue, abs=1e-12)
+
+
+def test_failed_runs_rank_last():
+    assert compare.p_value([X], [np.full(5, np.inf)]) == pytest.approx(2 / 252)
+    r = compare.judge({"s": X}, {"s": [np.inf] * 5})
+    assert r.answer == "A" and np.isnan(r.ratio) and "median run failed" in r.why
+    assert compare.judge({"s": [np.inf] * 5}, {"s": [np.inf] * 5}).p == 1
+    assert compare.p_value([[1.0], [np.inf]] * 4, [[2.0], [np.inf]] * 4) == pytest.approx(2 / 16)       # both failed: that sequence says nothing
+
+
+def test_verdicts():
+    rng = np.random.default_rng(1)
+    make = lambda scale: {s: scale * m * rng.lognormal(0, 0.1, 6) for s, m in (("one", 0.03), ("two", 0.2))}
+    r = compare.judge(make(1), make(2), ("near", "far"))
+    assert r.answer == "A" and 0.4 < r.ratio < 0.6 and "near is better" in str(r)
+    assert compare.judge(make(2), make(1)).answer == "B"
+    r = compare.judge(make(1), make(1.03))
+    assert r.answer == "cannot tell" and "CANNOT TELL" in str(r) and 1 < r.detectable < 1.4 and "spread between runs" in r.why
+    r = compare.judge({"s": X[:3]}, {"s": 100 * X[:3]})
+    assert r.answer == "cannot tell" and "complete separation gives p = 0.1" in r.why and r.detectable == np.inf and 4 <= r.needed <= 6
+
+
+def test_what_it_needs_is_enough():
+    """With as many runs as it asks for, the difference is found about four times in five."""
+    rng = np.random.default_rng(2)
+    r = compare.judge({"s": np.exp(rng.normal(0, 0.3, 4))}, {"s": np.exp(rng.normal(0.35, 0.3, 4))})
+    p = compare._Power([np.exp(rng.normal(0, 0.3, 200))], [np.exp(rng.normal(0, 0.3, 200))])
+    n = p.needed(np.exp(0.35))
+    found = np.mean([compare.p_value([np.exp(rng.normal(0, 0.3, n))], [np.exp(rng.normal(0.35, 0.3, n))]) <= 0.05 for _ in range(300)])
+    assert r.answer in ("A", "cannot tell") and 0.7 < found < 0.92
+
+
+def test_a_run_that_may_fail_shows_less():
+    a = np.array([1.0, 1.1, 0.9, 1.05, 0.95])
+    b = a.copy()
+    b[0] = np.inf
+    assert compare._Power([a], [b]).detectable() > compare._Power([a], [a]).detectable()
+
+
+def test_bad_errors():
+    for bad in ({"s": [1.0, np.nan]}, {"s": [0.0]}, {"s": [-1.0]}, {"s": []}, {"other": [1.0]}, {}):
+        with pytest.raises(ValueError):
+            compare.judge({"s": [1.0]}, bad)
+
+
+# ---------- files ----------
+
+T0 = 1_700_000_000_000_000_000
+
+
+def path(noise=0.0, seed=0, seconds=60, late=0.0):
+    t = np.arange(0, seconds, 0.05)
+    T = np.tile(np.eye(4), (len(t), 1, 1))
+    T[:, :3, 3] = np.c_[10 * np.sin(0.2 * t), 5 * np.sin(0.4 * t), 0.1 * t] + np.random.default_rng(seed).normal(0, noise + 1e-12, (len(t), 3))
+    return Trajectory(T0 + np.rint((t + late) * 1e9).astype(np.int64), T)
+
+
+@pytest.fixture
+def folder(tmp_path):
+    (tmp_path / "ref").mkdir()
+    for s in ("one", "two"):
+        tum.write_trajectory(tmp_path / "ref" / f"{s}.txt", path())
+        for name, noise in (("good", 0.01), ("poor", 0.03)):
+            d = tmp_path / "runs" / name / s
+            d.mkdir(parents=True)
+            for k in range(5):
+                tum.write_trajectory(d / f"{k}.txt", path(noise * (1 + 0.05 * k), 10 * k + len(name + s)))
+    return tmp_path
+
+
+def call(folder, *more):
+    return program.main(["compare", str(folder / "runs"), "--ref", str(folder / "ref"), *more])
+
+
+def test_the_command(folder, capsys):
+    assert call(folder) == 0
+    out = capsys.readouterr().out
+    assert "good is better" in out and "covers at least 100 %" in out and "reference not checked" in out
+
+
+def test_stamps_in_nanoseconds_and_runs_in_folders(folder, capsys):
+    f = folder / "runs" / "good" / "one" / "0.txt"
+    lines = [l.split() for l in f.read_text().splitlines()[1:]]
+    f.unlink()
+    f = folder / "runs" / "good" / "one" / "0" / "f_traj.txt"
+    f.parent.mkdir()
+    f.write_text("\n".join(" ".join([l[0].replace(".", "") + ".000000", *l[1:]]) for l in lines))
+    assert call(folder) == 0 and "failed" not in capsys.readouterr().out
+
+
+def test_nothing_is_dropped_in_silence(folder, capsys):
+    d = folder / "runs" / "good" / "one"
+    (d / "0.txt").write_text("")
+    tum.write_trajectory(d / "1.txt", path(0.01, 1, seconds=30))                         # stops half way
+    tum.write_trajectory(d / "2.txt", path(0.01, 1, late=5000))                          # another clock
+    (d / "3.txt").write_text("not a trajectory\n")
+    (d / "4.txt").unlink()
+    (d / "4").mkdir()                                                                   # a run without its file
+    assert call(folder) == 3
+    out = capsys.readouterr().out
+    assert "0 of 5 runs" in out and out.count("counts as failed") == 5 and out.count("cannot be read") == 2
+    assert "covers 50.0 %" in out and "5000" in out
+
+
+def test_a_verdict_has_to_survive_the_clock(tmp_path, capsys):
+    """One system's stamps are 30 ms late and it is the more accurate one; with the reference moved by as much the order turns round."""
+    ref, rng = {"s": path()}, np.random.default_rng(3)
+    late = {"s": [path(0.004 * (1 + 0.05 * k), k, late=0.03) for k in range(6)]}
+    prompt = {"s": [path(0.02 * (1 + 0.05 * k), 20 + k) for k in range(6)]}
+    r = compare.compare(late, prompt, ref, max_dt=0.05)
+    assert r.answer == "B"
+    r = compare.compare(late, prompt, ref, max_dt=0.05, clock=0.03)
+    assert r.answer == "cannot tell" and "reference's clock 30 ms" in r.why
+
+
+def test_mistakes_in_the_call(folder, capsys):
+    (folder / "runs" / "third" / "one").mkdir(parents=True)
+    for more, text in (((), "choose two"), (("--systems", "good", "none"), "no folder")):
+        with pytest.raises(SystemExit) as e:
+            call(folder, *more)
+        assert e.value.code == 2 and text in capsys.readouterr().err
+    (folder / "ref" / "two.txt").unlink()
+    with pytest.raises(SystemExit):
+        call(folder, "--systems", "good", "poor")
+    assert "no two.txt" in capsys.readouterr().err
