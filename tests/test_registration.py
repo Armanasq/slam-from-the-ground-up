@@ -1,6 +1,7 @@
 """Chapter 24 checks. Known answers: Barfoot's worked Example 9.1 (pdf p. 411), finite differences, transforms we
 apply ourselves, and a corridor whose unobservable direction follows by hand."""
 import numpy as np
+import pytest
 from scipy.spatial.transform import Rotation
 from slamfoundry import pose, registration as rg
 from slamfoundry.eval import umeyama
@@ -148,3 +149,15 @@ def test_a_registration_that_gives_up_returns_the_guess():
     src = rg.Cloud(np.c_[r.uniform(-3, 3, (24, 2)), 0.5 + r.normal(0, 0.05, 24)])
     T, h = rg.register(src, floor, max_dist=0.6)
     assert h["stopped"] == "too_few_pairs" and h["iterations"] > 1 and np.array_equal(T, np.eye(4))
+
+
+@pytest.mark.parametrize("scale, size", [(1.0, 0.5), ([1e9, 1e-3, 1e9], 1e-3)])       # the second has more voxels than fit in one number
+def test_voxel_downsample_against_a_loop(scale, size):
+    P = np.random.default_rng(0).normal(size=(400, 3)) * scale
+    P[200:] = P[:200] + 1e-6 * size
+    cells = {}
+    for p in P:
+        cells.setdefault(tuple(np.floor(p / size)), []).append(p)
+    out = rg.voxel_downsample(P, size)
+    assert np.allclose(out, [np.mean(cells[c], 0) for c in sorted(cells)], rtol=1e-12, atol=1e-12) and len(out) == len(cells) < 400
+    assert rg.voxel_downsample(P[:0], size).shape == (0, 3)

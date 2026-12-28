@@ -16,10 +16,12 @@ from ..core.pose import hat, inv_T, make_T, rotation_angle, rotvec_to_R, transfo
 def voxel_downsample(P, size):
     """Centroid of the points in each occupied voxel of edge `size` (m)."""
     key = np.floor(P / size).astype(np.int64)
-    _, inv, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True)
-    out = np.zeros((len(cnt), 3))
-    np.add.at(out, inv.ravel(), P)
-    return out / cnt[:, None]
+    low = key.min(0, initial=0)
+    x, y, z = (int(n) + 1 for n in key.max(0, initial=0) - low.astype(object))
+    if x * y * z < 2 ** 63:                                    # one number per voxel, in the order of the rows: sorted much faster than rows
+        key = ((key[:, 0] - low[0]) * y + key[:, 1] - low[1]) * z + key[:, 2] - low[2]
+    _, inv, cnt = np.unique(key, axis=None if key.ndim == 1 else 0, return_inverse=True, return_counts=True)
+    return np.stack([np.bincount(inv.ravel(), c, len(cnt)) for c in P.T], 1) / cnt[:, None]
 
 
 class Tree(cKDTree):

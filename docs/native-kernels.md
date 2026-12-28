@@ -27,6 +27,8 @@ The shares come from cProfile, which charges small Python functions too much, so
 
 Rule 2 was narrowed on 2026-12-24 after the MSCKF kernel had failed it: 8 of 7857 landmarks on V2_01 differed by up to 8e-9. These are tracks of wrong matches, most of them triangulated tens to hundreds of kilometres away, and the gate rejects all of them. Where a last-bit change of the input moves NumPy's own answer by more than 1e-12, the kernel may differ by at most 10 times that movement. Everywhere else 1e-12 stays, and so does rule 4 (`landmarks_over` in `tools/native_speed.py`). On the same day this was extended to the gradient b of the sliding window.
 
+Rule 4 was widened on 2026-12-28 for exact ties, after GICP on depth images had failed it. Depth is stored in steps, and of 7000 thinned points about 100 have two candidates for their 20th neighbour at the same distance. SciPy takes either, depending on its leaf size: on seven pairs of images its own pose moved by 5e-6 to 2e-4 when only the leaf size changed, and the kernel's lay 1e-5 to 2e-4 from it. Where SciPy moves its own answer by more than 1e-6 this way, the kernel may differ by at most 10 times as much. Everywhere else 1e-6 stays.
+
 Rule 4 has one exception, for the sliding window. Its IMU Jacobian is a central difference today, whose rounding error is near 1e-10, so a kernel cannot match it to 1e-12. There an analytic Jacobian comes first, in NumPy: at most 1e-6 from central differences and at most 1e-9 from GTSAM. The kernel then matches that NumPy code to 1e-12, and the window's positions may move by at most 1 % of the run's error (0.43 mm on V2_01).
 
 The published numbers of the chapters come from the NumPy code. Chapter scripts keep running on it: `chapters/_common.py` switches the kernels off.
@@ -111,9 +113,18 @@ Times faster than SciPy as it is called now, tree or grid included. The other sh
 
 Ties: of points at the same squared distance, computed in doubles, the one with the lower index comes first. SciPy takes the one it meets first, which changes with its leaf size. Thinned LiDAR scans had no tie in any search; depth images have some.
 
-One check FAILS. On two depth images of TUM fr3 sitting_static, thinned to 2 cm, GICP ends 1.3e-4 to 1.5e-4 from its pose with SciPy, where rule 4 allows 1e-6. Cause, by test: six of 21000 points have two nearest neighbours at the same distance, whose covariances differ. SciPy with these six set to the lower index gives the kernel's pose bit for bit, and SciPy with a leaf size of 4, 8 or 32 gives it as well. Both poses are 0.017 m from the truth. The other three methods pass there, and all four on the held-out images. NumPy code and chapters use SciPy as before.
+One check FAILS. On two depth images of TUM fr3 sitting_static, thinned to 2 cm, GICP ends 1.3e-4 to 1.5e-4 from its pose with SciPy, where rule 4 allows 1e-6. Cause, by test: six of 21000 points have two nearest neighbours at the same distance, whose covariances differ. SciPy with these six set to the lower index gives the kernel's pose bit for bit, and SciPy with a leaf size of 4, 8 or 32 gives it as well. Both poses are 0.017 m from the truth. The rule was widened for ties afterwards (above); before that this was a FAIL. The other three methods pass there, and all four on the held-out images. NumPy code and chapters use SciPy as before.
 
-A whole scan, thinned, made into a cloud and registered, gains less than its parts: 127 to 88 ms with GICP and 206 to 117 ms with NDT, because `voxel_downsample` takes 59 ms and is not part of this.
+A whole scan of KITTI 00, thinned to 0.5 m, made into a cloud and registered, in four versions (scans 100/101 and 2000/2001, median of five runs in turns, poses within 1e-15):
+
+| | GICP | NDT |
+|---|---|---|
+| SciPy's search | 147 and 136 ms | 338 and 254 ms |
+| `tree.cpp` | 98 and 102 ms | 172 and 135 ms |
+| `tree.cpp`, and thinning with one number per voxel | 42 and 37 ms | 111 and 73 ms |
+| the same with the steps in CUDA | 34 and 34 ms | 47 and 36 ms |
+
+The third row is NumPy: `voxel_downsample` sorted rows of three numbers and took 77 to 85 ms for a scan at 0.25 m. Sorting one number per voxel takes 11 to 14 ms and gives the same bits. It is on for everybody, kernels or not.
 
 ## Limits of the search kernel
 
