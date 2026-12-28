@@ -73,8 +73,11 @@ def seeds(name):
         add("search", [-rng.uniform(0, 1, (10, 9)).astype(np.float32), rng.integers(0, 9, (3, 20, 2)), 3, 2])
     elif name == "lidar":
         P = rng.uniform(-2, 2, (60, 3))
+        add("keep_first", [P, 0.5])
         add("update", [P[:40], P[40:], 0.5, 4.0, O, 9.0])
         grid = lambda: k.update(P, np.zeros((0, 3)), 0.5, 4.0, O, 9.0)[1]
+        first, before = k.update(P[:40], P[:0], 0.5, 4.0, O, 9.0)
+        add("update@grown", [first, P[40:], 0.5, 4.0, O, 9.0], lambda: lambda *a: k.update(*a, before))
         method("Grid.query", grid, [P[:7] + 0.01, 5, 1.0])
         method("Grid.normal_equations", grid, [P[:7] + 0.01, 5, 2.0, 0.3, O, 0.1, 0.05])
     elif name == "maps":
