@@ -181,6 +181,8 @@ def camchain():
 
 @pytest.fixture(scope="module")
 def ran(tmp_path_factory):
+    if signal.getsignal(signal.SIGINT) == signal.SIG_IGN:                  # so a shell starts what it runs with &, ros2 launch would inherit it
+        signal.signal(signal.SIGINT, signal.default_int_handler)
     tmp = tmp_path_factory.mktemp("ros")
     (tmp / "driver.py").write_text(DRIVER)
     (tmp / "imu.yaml").write_text("accelerometer_noise_density: 0.002\naccelerometer_random_walk: 0.003\ngyroscope_noise_density: 0.0002\n"
