@@ -48,7 +48,7 @@ KITTI_FRAMES = 1000                                                      # of KI
 PLANTS = "null", "memory", "sleep", "crash", "warn"                              # made-up systems with known answers
 GAP, MAX_DIFF, ALIGN = 1.0, 0.01, "se3"                                  # s without a trusted pose that is a loss; s; alignment
 BUSY = 4.0                                                               # load above which a time says nothing
-ONE_THREAD = {v: "1" for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS")}
+ONE_THREAD = {v: "1" for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS", "SLAMFOUNDRY_THREADS")}
 
 
 def use_of(sequence, registry=ROOT / "docs" / "registry.csv"):

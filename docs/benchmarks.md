@@ -38,3 +38,7 @@ failed, or were made with another version of the library or of the tool.
   trajectory after the last frame, with all that was learnt since. Compare `keyframe_ate_m` with `KeyframeSLAM`, not `ate_m`
 - The first 1000 frames of KITTI 00 come back to no place, so `LidarSLAM` closes no loop there
 - The rotation errors after an alignment of positions mean little where the path is short or straight
+- Two of the references have known faults (`known-issues.md`): the ground truth of KITTI 00 is too long in its first frames, and the orientation
+  in EuRoC's reference of V1_01 is wrong by over 2 deg, which shows in `ate_deg` there
+- `reference_check` compares two trajectories and cannot say which is wrong. A `FAULT` in one entry that the other pipeline's entry on the same
+  flight does not show is more likely the estimate's than the reference's
