@@ -249,8 +249,8 @@ def child(name, first):
         if n < first:
             continue
         print(f"case {n} {name}.{function}: {what}", flush=True)
-        if hasattr(signal, "alarm"):
-            signal.alarm(60)                                   # its default action ends the process: a hang is a finding too
+        if hasattr(signal, "setitimer"):                       # its default action ends the process: a loop without end is a finding too.
+            signal.setitimer(signal.ITIMER_PROF, 60)           # Processor time, for a busy machine: 10 s of work took over a minute there
         call = make()
         try:
             call(*bad)
