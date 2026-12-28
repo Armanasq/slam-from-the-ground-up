@@ -129,3 +129,34 @@ def test_a_reference_of_a_part_of_the_recording(flight):
     long = np.concatenate([w, *[np.roll(w, 997 * i, 0) * 1.5 for i in range(1, 6)]])
     r = reference.against_gyro(t[k], R[k], np.arange(len(long)) * 0.005, long, X.as_matrix(), CLOCK)
     assert not r.unknown and not r.faults and abs(r.clock - CLOCK) < 0.002
+
+
+def test_a_clock_that_runs_fast(flight):
+    t, R, ti, w = flight
+    r = reference.against_gyro(CLOCK + (t - CLOCK) * (1 + 4e-4), R, ti, w, X.as_matrix(), CLOCK)
+    assert abs(r.drift - 4e-4) < 4 * r.drift_sigma < 2e-4 and any("runs fast" in f for f in r.faults)
+    assert np.allclose(r.at(np.array([5.0, 35.0])), CLOCK + 4e-4 * np.array([5.0, 35.0]), atol=0.001)
+
+
+def test_motion_that_repeats():
+    """A device swung to and fro: how fast it turns is the same at every half swing, and only the direction tells them apart."""
+    t = np.arange(0, 20, 0.005)
+    swing = np.stack([1.5 * np.sin(np.pi * t), 0.3 * np.sin(0.41 * np.pi * t), 0.1 * np.cos(0.23 * np.pi * t)], -1)
+    R = [Rot.identity()]
+    for w in (swing[1:] + swing[:-1]) * 0.0025:
+        R.append(R[-1] * Rot.from_rotvec(w))
+    s = np.arange(0.5, 19.5, 0.01)
+    r = reference.against_gyro(s + 0.9, Slerp(t, Rot.concatenate(R))(s).as_matrix(), t, swing)
+    assert abs(r.clock - 0.9) < 0.002
+
+
+@pytest.mark.parametrize("noise", [0, 1e-12, 1e-3])
+def test_the_only_axis_turned_about_is_open(noise):
+    """A robot in the plane, against its gyroscope: the rotation about the vertical cannot be known, however exact the data, and the clock can."""
+    rng, t = np.random.default_rng(0), np.arange(0, 60, 0.005)
+    w = np.stack([0 * t, 0 * t, 0.6 * np.sin(0.7 * t)], -1)
+    s = np.arange(0, 60, 0.01)
+    R = Rot.from_rotvec(np.stack([0 * s, 0 * s, 0.6 / 0.7 * (1 - np.cos(0.7 * s))], -1)) * Rot.from_rotvec(noise * rng.normal(size=(len(s), 3)))
+    r = reference.against_gyro(s, R.as_matrix(), t, w + noise * rng.normal(size=w.shape))
+    assert len(r.unknown) == 1 and "rotation" in r.unknown[0] and r.off_sigma[2] > 0.1 > r.off_sigma[:2].max()
+    assert abs(r.clock) < 0.001 and not r.faults

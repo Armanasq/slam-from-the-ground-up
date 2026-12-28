@@ -26,7 +26,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation as Rot, Slerp
 from scipy.stats import chi2, norm
 
-LEVEL = 0.01 / 3                     # false alarms of one check; three are made
+LEVEL = 0.01 / 4                     # false alarms of one check; four are made
 SURE = norm.isf(LEVEL / 2)           # sigmas from which one of them is reported
 BLIND = 0.05, np.radians(5)          # where shows is larger, in s and rad, the check counts as not made
 LEAST = 0.002, np.radians(1), 0.01   # smaller faults (s, rad, ratio) are not reported: LiDAR odometry and KITTI's calibration differ by
@@ -37,12 +37,17 @@ UNSEEN = np.radians(0.1)             # sigma of a frame from one stretch of a re
 
 @dataclass
 class Report:
-    """clock: stamps of the reference minus stamps of the sensor for the same moment, s. rotation: R_sensor_ref, vectors of the
+    """clock: stamps of the reference minus stamps of the sensor for the same moment, s, in the middle of what both cover; at(t) gives it for any
+    stamp t of the sensor. drift: how much it grows per second, because two clocks never run at the same speed. rotation: R_sensor_ref, vectors of the
     reference's body frame into the sensor's. off: the rotation vector from the stated rotation to that one, in the sensor's axes, rad. ratio:
     turn angles of the reference over those of the gyroscope, or its step lengths over those of the other trajectory. The
     _sigma of each has the same unit. stretches: (from, to, length in the reference, length by the sensor), s of the sensor's clock and m."""
     clock: float = np.nan
     clock_sigma: float = np.inf
+    drift: float = np.nan
+    drift_sigma: float = np.inf
+    middle: float = np.nan
+    covers: float = 0.0
     rotation: np.ndarray = None
     off: np.ndarray = field(default_factory=lambda: np.full(3, np.nan))
     off_sigma: np.ndarray = field(default_factory=lambda: np.full(3, np.inf))
@@ -53,6 +58,10 @@ class Report:
     faults: list = field(default_factory=list)
     unknown: list = field(default_factory=list)
 
+    def at(self, t):
+        """The clock at stamps t of the sensor."""
+        return self.clock + self.drift * (np.asarray(t) - self.middle)
+
     @property
     def shows(self):
         """The smallest clock error (s), rotation error (rad, about the worst axis) and error of the ratio that these data show."""
@@ -61,6 +70,7 @@ class Report:
     def __str__(self):
         c, r, q = self.shows
         lines = [f"clock     {1e3 * self.clock:+.1f} ms +- {1e3 * self.clock_sigma:.1f}, errors above {1e3 * c:.1f} ms would show",
+                 f"drift     {1e6 * self.drift:+.0f} us per second +- {1e6 * self.drift_sigma:.0f}",
                  f"rotation  {np.degrees(np.linalg.norm(self.off)):.2f} deg from the stated one, errors above {np.degrees(r):.1f} deg would show",
                  f"ratio     {self.ratio:.4f} +- {self.ratio_sigma:.4f}"] if self.windows else []
         lines += [f"FAULT     {f}" for f in self.faults] + [f"UNKNOWN   {u}" for u in self.unknown]
@@ -72,9 +82,8 @@ def against_gyro(t_ref, R_ref, t_imu, gyro, R_imu_ref=np.eye(3), clock=0.0, span
     R_imu_ref and clock are what you believe: the rotation from the reference's body frame into the IMU's, and how late the
     reference's stamps are. The offset is searched within span seconds of 0. Both stamps count from one origin."""
     t_ref, S, t_imu, gyro = _checked(t_ref, R_ref, t_imu, gyro)
-    speed = np.linalg.norm(gyro, axis=1)
     W = _window(t_ref)
-    tau, a, rep = _start(t_ref, S, t_imu, lambda t: np.interp(t, t_imu, speed, 0, 0), W, span)
+    tau, a, rep = _start(t_ref, S, t_imu, lambda t: np.stack([np.interp(t, t_imu, g, 0, 0) for g in gyro.T], -1), W, span)
     if rep:
         return rep
     n = max(4, round(W / np.median(np.diff(t_imu))))
@@ -86,6 +95,8 @@ def against_gyro(t_ref, R_ref, t_imu, gyro, R_imu_ref=np.eye(3), clock=0.0, span
         M = np.swapaxes(E.as_matrix(), 1, 2)
         D, bias, turn = D * E, M @ bias + np.eye(3) * (W / n), M @ turn + w[..., None]
     rep, X, C = _fit(S, D, a, W, tau, at(a), at(a + W), [bias, -turn], _cuts(W, t_ref))
+    if rep.unknown:
+        return rep
     _judge(rep, X, C, R_imu_ref, clock)
     rep.ratio = 1 + rep.ratio
     if abs(rep.ratio - 1) > max(SURE * rep.ratio_sigma, LEAST[2]):
@@ -103,10 +114,12 @@ def against_poses(t_ref, T_ref, t, T, R_sensor_ref=np.eye(3), clock=0.0, span=2.
     W = max(_window(t_ref), _window(t))
     h = W / 4
     rate = lambda q: (O(np.clip(q - h, t[0], t[-1])).inv() * O(np.clip(q + h, t[0], t[-1]))).as_rotvec() / (2 * h)
-    tau, a, rep = _start(t_ref, S, t, lambda q: np.linalg.norm(rate(q), axis=1) * ((q > t[0] + h) & (q < t[-1] - h)), W, span)
+    tau, a, rep = _start(t_ref, S, t, lambda q: rate(q) * ((q > t[0] + h) & (q < t[-1] - h))[:, None], W, span)
     if rep:
         return rep
     rep, X, C = _fit(S, O(a).inv() * O(a + W), a, W, tau, rate(a), rate(a + W), [], _cuts(W, t_ref))
+    if rep.unknown:
+        return rep
     X, C, wrong = _steps(rep, X, C, t_ref, T_ref[:, :3, 3], S, t, T[:, :3, 3], O, W)
     _judge(rep, X, C, R_sensor_ref, clock)
     rep.faults += wrong
@@ -133,22 +146,24 @@ def _cuts(W, t_ref):
     return int(np.clip(round(W / np.median(np.diff(t_ref))), 1, 10))
 
 
-def _start(t_ref, S, t, speed, W, span):
-    """The offset at which the turn rates agree best, to 10 ms, and the starts of the windows; or a Report that says why there are none."""
+def _start(t_ref, S, t, rate, W, span):
+    """The offset at which the turn rates agree best, to 10 ms, and the starts of the windows; or a Report that says why there are none. The rates are
+    compared as vectors, under the best rotation for each offset. Their lengths alone match at a wrong swing when the motion repeats."""
     lo, hi, step, h = max(t_ref[0], t[0]) - span, min(t_ref[-1], t[-1]) + span, 0.01, W / 4       # what only one of them saw would dilute the match
     if min(t_ref[-1], t[-1]) - max(t_ref[0], t[0]) < 20 * W:
         return 0, None, Report(unknown=[f"the stamps have too little in common: the reference runs from {t_ref[0]:.3f} to {t_ref[-1]:.3f} s, the sensor from {t[0]:.3f} to {t[-1]:.3f} s"])
     g = np.arange(lo, hi, step)
     q = np.clip(g, t_ref[0] + h, t_ref[-1] - h)
-    a, b = (S(np.maximum(q - h, t_ref[0])).inv() * S(np.minimum(q + h, t_ref[-1]))).magnitude() / (2 * h) * (q == g), speed(g)
-    a, b = a - a.mean(), b - b.mean()
+    a, b = (S(np.maximum(q - h, t_ref[0])).inv() * S(np.minimum(q + h, t_ref[-1]))).as_rotvec() / (2 * h) * (q == g)[:, None], rate(g)
+    a, b = a - a.mean(0), b - b.mean(0)
     n, m = 2 * len(g), int(span / step)
-    c = np.fft.irfft(np.fft.rfft(a, n) * np.conj(np.fft.rfft(b, n)), n)
     lag = np.arange(-m, m + 1)
+    H = np.fft.irfft(np.fft.rfft(a, n, 0)[:, :, None] * np.conj(np.fft.rfft(b, n, 0))[:, None], n, 0)[lag]
+    c = (np.linalg.svd(H, compute_uv=False) * np.stack([np.ones(len(H)), np.ones(len(H)), np.sign(np.linalg.det(H))], -1)).sum(1)    # the sum of a . X b, best X
     size = np.linalg.norm(a) * np.linalg.norm(b)
-    best = lag[np.argmax(c[lag])]
-    if not c[best] > 0.3 * size:
-        return 0, None, Report(unknown=[f"the turns of the two do not match at any offset within {span:g} s (correlation {c[best] / max(size, 1e-300):.2f}): too little motion, a larger offset, or two different recordings"])
+    best = lag[np.argmax(c)]
+    if not c.max() > 0.3 * size:
+        return 0, None, Report(unknown=[f"the turns of the two do not match at any offset within {span:g} s (correlation {c.max() / max(size, 1e-300):.2f}): too little motion, a larger offset, or two different recordings"])
     if abs(best) == m:
         return 0, None, Report(unknown=[f"the offset lies at the end of the search, {span:g} s: give a larger span"])
     tau = best * step
@@ -164,28 +179,33 @@ def _start(t_ref, S, t, speed, W, span):
 def _fit(S, D, a, W, tau, w0, w1, more, cuts):
     """X, the offset and the parameters of `more` such that D = X dR(a + tau) X^T over all windows. D: rotations of the sensor from a to a + W,
     w0 and w1 its rates at both ends, S the reference's orientations, more: Jacobians (m, 3, k) of what else is unknown."""
-    turned = lambda tau: S(a + tau).inv() * S(a + W + tau)
+    middle, start = (a[0] + a[-1] + W) / 2, tau
+    turned = lambda tau, drift=0.0: S(a + tau + drift * (a - middle)).inv() * S(a + W + tau + drift * (a + W - middle))
     U, _, Vt = np.linalg.svd(np.einsum("ni,nj->ij", D.as_rotvec(), turned(tau).as_rotvec()))
     X = Rot.from_matrix(U @ np.diag([1, 1, np.linalg.det(U @ Vt)]) @ Vt)
     Dt = np.swapaxes(D.as_matrix(), 1, 2)
-    J = np.concatenate([(w1 - (Dt @ w0[..., None])[..., 0])[..., None], Dt - np.eye(3), *more], 2)
-    rest, noise = np.zeros(J.shape[2] - 4), None
+    late = (w1 - (Dt @ w0[..., None])[..., 0])[..., None]
+    J = np.concatenate([late, Dt - np.eye(3), late * (a + W / 2 - middle)[:, None, None], *more], 2)
+    drift, rest, noise = 0.0, np.zeros(J.shape[2] - 5), None
     for it in range(50):
-        r = (D.inv() * X * turned(tau) * X.inv()).as_rotvec() + J[:, :, 4:] @ rest
+        r = (D.inv() * X * turned(tau, drift) * X.inv()).as_rotvec() + J[:, :, 5:] @ rest
         if it < 10:                                             # then fixed, so that the iteration ends
             noise = 1.4826 * np.median(np.abs(r), 0) + 1e-12
+            noise = np.maximum(noise, 1e-3 * noise.max())       # an axis without noise, as in a simulated plane, must not drown the others
         u = np.linalg.norm(r / noise, axis=1)
         h = np.minimum(1, 3 / np.maximum(u, 1e-12))             # Huber's weights
         A = J / noise[:, None]
         e = (A.transpose(0, 2, 1) @ (r / noise)[..., None])[..., 0] * h[:, None]                       # gradient of each window
         H = np.einsum("nia,n,nib->ab", A, h, A)
         x = -np.linalg.pinv(H, 1e-10, hermitian=True) @ e.sum(0)
-        tau, X, rest = tau + x[0], Rot.from_rotvec(x[1:4]) * X, rest + x[4:]
+        tau, X, drift, rest = tau + x[0], Rot.from_rotvec(x[1:4]) * X, drift + x[4], rest + x[5:]
+        if abs(tau - start) + abs(drift) * (a[-1] + W - middle) > W / 4:     # the search is good to 10 ms, and the windows end W / 2 from the stamps' ends
+            return Report(unknown=[f"the fit leaves the offset at which the turns match, {start:.2f} s: too little motion, or motion that repeats"]), None, None
         if np.abs(x).max() < 1e-10:
             break
     C = _spread(A, r / noise, 4 * cuts)
     sigma = np.sqrt(np.diag(C))
-    return Report(tau, sigma[0], ratio=rest[-1] if len(rest) else np.nan, ratio_sigma=sigma[-1], windows=len(a) // cuts), X, C[1:4, 1:4]
+    return Report(tau, sigma[0], drift, sigma[4], middle, a[-1] + W - a[0], ratio=rest[-1] if len(rest) else np.nan, ratio_sigma=sigma[-1], windows=len(a) // cuts), X, C[1:4, 1:4]
 
 
 def _spread(A, r, reach):
@@ -195,7 +215,10 @@ def _spread(A, r, reach):
     u = np.maximum(np.linalg.norm(r, axis=1), 1e-12)
     h, along = np.minimum(1, 3 / u), r / u[:, None]
     slope = h[:, None, None] * (np.eye(3) - (u > 3)[:, None, None] * along[:, :, None] * along[:, None, :])
-    P = np.linalg.pinv(np.einsum("nia,nij,njb->ab", A, slope, A, optimize=True), 1e-10, hermitian=True)
+    H = np.einsum("nia,nij,njb->ab", A, slope, A, optimize=True)
+    P = np.linalg.pinv(H, 1e-10, hermitian=True)
+    size, axes = np.linalg.eigh(H)
+    open_ = (axes[:, np.abs(size) <= 1e-10 * np.abs(size).max()] ** 2).sum(1) > 1e-6         # what pinv leaves out is not known, and not known exactly
     own = np.einsum("nia,ab,njb,njk->nik", A, P, A, slope, optimize=True)
     e = np.einsum("nia,n,nij,nj->na", A, h, np.linalg.pinv(np.eye(3) - own), r, optimize=True)
     C = e.T @ e
@@ -203,7 +226,7 @@ def _spread(A, r, reach):
         near = e[lag:].T @ e[:-lag]
         C += (1 - lag / reach) * (near + near.T)
     free = len(e) / reach
-    return P @ C @ P * free / max(free - A.shape[2], 1) + np.diag(np.where(np.diag(P) > 0, 0, np.inf))
+    return P @ C @ P * free / max(free - A.shape[2], 1) + np.diag(np.where(open_, np.inf, 0.0))
 
 
 def _judge(rep, X, C, stated, clock):
@@ -216,6 +239,9 @@ def _judge(rep, X, C, stated, clock):
         rep.unknown.append(f"the clock: only errors above {1e3 * c:.0f} ms would show")
     if abs(late) > max(SURE * rep.clock_sigma, LEAST[0]):
         rep.faults.append(f"the reference's stamps are {1e3 * abs(late):.1f} ms too {'late' if late > 0 else 'early'} (+- {1e3 * rep.clock_sigma:.1f})")
+    moved = abs(rep.drift) * rep.covers
+    if moved > LEAST[0] and abs(rep.drift) > SURE * rep.drift_sigma:
+        rep.faults.append(f"the reference's clock runs {'fast' if rep.drift > 0 else 'slow'}: its stamps move by {1e3 * moved:.1f} ms over the {rep.covers:.0f} s")
     if r > BLIND[1]:
         rep.unknown.append(f"the rotation: about one axis only errors above {np.degrees(r):.0f} deg would show")
     angle = np.linalg.norm(rep.off)
@@ -236,7 +262,8 @@ def _steps(rep, X, C, t_ref, p_ref, S, t, p, O, W):
     rotation: a car turns about one axis only, and what it pitches is little more than the noise of LiDAR odometry. With l the sensor's
     place in the reference's body, a step of the sensor is X (k step_ref + dR_ref l - l), and the ratio is 1 / k."""
     a = np.arange(max(t_ref[0] - rep.clock, t[0]), min(t_ref[-1] - rep.clock, t[-1]) - W, W)
-    b = a + rep.clock
+    a = a[(a + rep.at(a) >= t_ref[0]) & (a + W + rep.at(a + W) <= t_ref[-1])]
+    b = a + rep.at(a)
     between = lambda s, q, x: np.stack([np.interp(q, s, c) for c in x.T], -1)
     own = O(a).inv().apply(between(t, a + W, p) - between(t, a, p))
     ref = S(b).inv().apply(between(t_ref, b + W, p_ref) - between(t_ref, b, p_ref))
