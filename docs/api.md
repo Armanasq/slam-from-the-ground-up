@@ -2151,6 +2151,9 @@ ImuCheck(gyro_range=None, acc_range=None, dt=None)
 
   .step(t, gyro, acc)
       One sample: t in s, gyro (3,) in rad/s, acc (3,) in m/s^2.
+
+  .blind()
+      (gyro, acc): whether an axis of that sensor is stuck or at the end of its range at the last sample, so that it hides the motion.
 ~~~~
 
 ### `imu.imu_faults`
@@ -5836,7 +5839,7 @@ Conventions (chapters 01, 03, 19):
 
 Constants: `GW = np.array([0.0, 0.0, -GRAVITY])`, `BEHIND = 1000.0`, `START_SIG = (0.01,) * 3 + (0.001,) * 3 + (0.05,) * 3 + (0.005,) * 3 +...`
 
-Also here, from elsewhere in slamfoundry: `GRAVITY` (sensors.imu), `ImuCheck` (sensors.imu), `exp_so3` (core.lie_single), `hat` (core.lie_single), `inv_T` (core.pose), `jr_so3` (core.lie_single), `log_so3` (core.lie_single), `strapdown` (sensors.imu), `strapdown_step` (sensors.imu)
+Also here, from elsewhere in slamfoundry: `GRAVITY` (sensors.imu), `Health` (core.types), `ImuCheck` (sensors.imu), `exp_so3` (core.lie_single), `hat` (core.lie_single), `inv_T` (core.pose), `jr_so3` (core.lie_single), `log_so3` (core.lie_single), `strapdown` (sensors.imu), `strapdown_step` (sensors.imu)
 
 ### `vio.Cam`
 
@@ -6258,8 +6261,8 @@ StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2
 
     The IMU's samples are checked as they come (sensors.imu.ImuCheck): imu_faults lists what was found, with the time and the reason, and a
     RuntimeWarning says it; for a gap the warning is the one above. The sample that shows a jump or a reading at the end of the range is left
-    out, and the IMU is interpolated there. Only that first one: a step that stays and a saturation that lasts are used from the next sample on,
-    and so is a stuck axis, which can put the estimate hundreds of metres off. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
+    out, and the IMU is interpolated there. Only that first one: a step that stays is used from the next sample on. While an axis is stuck or
+    stays at the end of its range, that sensor is given the noise BLIND, as large as a motion it may hide, and the images decide. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
     sensor from its data sheet or settings; without it, range is not checked.
 
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken.
@@ -6269,6 +6272,10 @@ StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2
 
   .images(t, left, right)
       One image pair, uint8 as the cameras gave it, taken at t (s) on the camera's clock. Returns the State at t, or None before the start.
+
+  .health()
+      types.Health of the last images. weak: too few tracks since a keyframe less than LOST s ago, or a stuck or saturated axis of the IMU since the
+      keyframe before the last. Before the start, and after a piece was given up, there is no pose, and the piece is the one to come.
 ~~~~
 
 ### `vio.exercise_feature`

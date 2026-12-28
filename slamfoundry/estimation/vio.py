@@ -26,6 +26,7 @@ from scipy.stats import chi2
 from ..sensors.imu import GRAVITY, ImuCheck, strapdown, strapdown_step
 from ..core.lie_single import exp_so3, log_so3, hat, jr_so3
 from ..core.pose import inv_T
+from ..core.types import Health
 from .. import _native
 from ..sensors import preint as pre
 
@@ -1649,6 +1650,18 @@ class StereoInertial:
         x = LiveState(*x)
         x.lost, x.piece = self._lost, len(self.pieces) - 1
         return x
+
+    def health(self):
+        """types.Health of the last images. weak: too few tracks since a keyframe less than LOST s ago, or a stuck or saturated axis of the IMU since the
+        keyframe before the last. Before the start, and after a piece was given up, there is no pose, and the piece is the one to come."""
+        w, n = self.window, len(self.pieces)
+        if not w.X:
+            return Health("lost", n, "given up, the start is looked for again" if n else "not started yet")
+        if self._lost:
+            return Health("lost", n - 1, f"fewer than {self.ENOUGH} tracks since {self._seen:.3f} s, the pose is the IMU's alone")
+        why = [f"fewer than {self.ENOUGH} tracks since {self._seen:.3f} s"] if self._seen < w.t[-1] else []
+        why += [f"the {name} has a stuck or saturated axis" for name, hid in zip(("gyro", "acc"), self._hid) if hid > w.t[max(len(w.t) - 2, 0)]]
+        return Health("weak" if why else "ok", n - 1, "; ".join(why))
 
     def _noise(self, w):
         """The noise for the IMU since the last keyframe of window w: BLIND for a sensor that had a stuck or saturated axis in that time."""

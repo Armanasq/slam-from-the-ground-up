@@ -246,6 +246,28 @@ def test_while_an_axis_is_stuck_the_images_decide(stood, monkeypatch, sensor):
     assert with_it[0] < 0.005 and with_it[1] < 0.002 and without[0] > 0.05
 
 
+def test_health_follows_the_images_and_the_imu(stood):
+    """Images every 0.05 s. Black ones from 2.0 to 2.75 s: weak at first, lost once 0.5 s have passed since the last keyframe that saw, then well again.
+    The gyro's y held from 3.0 to 3.3 s: weak in that time."""
+    (t, gyro, acc), images = stood
+    gyro = gyro.copy()
+    gyro[600:661, 1] = gyro[600, 1]
+    images = [(s, *(np.zeros_like(im) if 2.0 <= s <= 2.75 else im for im in pair)) for s, *pair in images]
+    est, k, said = vio.StereoInertial(CAMS), 0, {}
+    assert est.health() == ("lost", 0, "not started yet")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        for s, L, R in images:
+            while k < len(t) and (k == 0 or t[k - 1] < s - 1e-9):
+                est.imu(t[k], gyro[k], acc[k])
+                k += 1
+            est.images(s, L, R)
+            said[round(s, 2)] = est.health()
+    assert said[1.9] == ("ok", 0, "") and said[2.3].state == "weak" and "tracks since" in said[2.3].why
+    assert said[2.7].state == "lost" and "the IMU's alone" in said[2.7].why
+    assert said[3.2] == ("weak", 0, "the gyro has a stuck or saturated axis") and said[3.6] == said[3.95] == ("ok", 0, "")
+
+
 def test_transforms_that_are_turned_round_are_refused(stood):
     with pytest.raises(ValueError, match="baseline"):
         vio.StereoInertial(dict(CAMS, cam1=CAMS["cam1"]._replace(T_CC0=np.linalg.inv(T_CC0))))
