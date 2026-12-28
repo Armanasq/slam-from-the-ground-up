@@ -411,15 +411,16 @@ loop closed: keyframe {{< var ch16.jump_c2_k >}} (frame {{< var ch16.jump_c2_fra
 {{< var ch16.k_jump_kf >}} keyframes, {{< var ch16.k_jump_lost >}} lost, {{< var ch16.k_jump_loops >}} loops, ATE {{< var ch16.k_jump_ate >}} m
 ```
 
-`st["piece"]` is -1 for a lost frame, whose pose is only a prediction. The output is from before 28 December 2026, when a lost frame
-started a new piece at once. Now five frames go by first, and the run ends with 106 keyframes, 6 lost frames, 3 loops and an ATE of 0.43 m.
+`st["piece"]` is -1 for a lost frame, whose pose is only a prediction, so the ATE is taken over the other frames. After the jump
+five frames are given up before a new piece may start: a few bad images in a known street should not cost a new map.
 
 The log counts frames from the start of the run, so frame {{< var ch16.jump_c1_frame >}} is KITTI frame {{< var ch16.jump_c1_kitti >}}. The first closure moved the
 second map by {{< var ch16.jump_c1_m0 >}} m: that is not drift, it is where the second map's arbitrary origin lay relative to the first.
 The second closure, {{< var ch16.jump_c12_frames >}} frames later, found the map already in place and moved keyframe $k$ by
 {{< var ch16.jump_c2_cm >}} cm. The lab runs the same frames twice more: in the full run (job `k_jump`, the numbers above) and as
-the smoke run. Without loop closing the two maps never meet, and the ATE is {{< var ch16.k_jump_noloop_ate >}} m; the smoke's
-check SM1 asked for more than 20 m there.
+the smoke run. Without loop closing the two maps never meet. The run ends in {{< var ch16.k_jump_noloop_pieces >}} pieces, and nothing in it
+knows where one lies in the other: `system.run` warns, and gives poses for one piece only. The smoke's check SM1 asks for exactly
+that. Until 28 December 2026 the two pieces came out as one trajectory, wrong by tens of metres and without a word.
 
 ## Stereo needs SE(3), monocular needs Sim(3) {#sec-sys-sim3}
 

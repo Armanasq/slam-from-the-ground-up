@@ -442,3 +442,15 @@ are wall-clock.
 - Full run of this chapter: KITTI ATE 1.94 to 1.52 m, F1 passes (0.24 m, 0.61 deg), F1r, B0 and A3 fail as before. The smoke failures B0 and F1r are the same with the code of before
 - With the default on, the full run again: KITTI unchanged, EuRoC V2_01 of the full system 38 to 27 mm, the same three checks fail (B0, A3, F1r)
 - The sentence of the chapter that none of the weights matters came from one closure of the healthy system
+
+## 2026-12-28 A map in several pieces says so, and the lab scores what was placed
+
+- `KeyframeSLAM` gives one piece of a map, NaN for the frames of the others, and a warning. Before, two pieces that no loop had joined came out as one trajectory. A new piece starts after five lost frames, not one
+- The lab had counted on the old behaviour in five places. A run with several pieces, and the jump runs, are now scored on the frames that hold a measured pose of the piece given out
+- SM1 changed, rule written before the run: the jump run closes a loop, ATE below 3 m on the placed frames, one piece; without loop closing two pieces. It had asked for an ATE above 20 m
+  without loop closing, a number that no longer exists. W1 lets the message about pieces pass, and fails if a run in several pieces does not give it
+- Smoke: SM1 (0.43 m, one piece; two without loop closing) and W1 pass. B0 and F1r (smoke) fail as they did before the change. F1r: the gap's two sides end in pieces that nothing joined, so its error is NaN, which passes no bound
+- Full run: every check passes or fails as before (B0, A3, F1r fail). KITTI and EuRoC errors of the full system and the ablations are the same. EuRoC runs have 109 keyframes fewer, one for each lost frame, which no longer becomes one
+- F1r fails by more: worst excess 57 deg instead of 2.9, and frames relocalised in the gap run 0 instead of 2. Looked like a loss, so traced (125 frames around each of the four gaps, both versions, every query of the
+  recogniser): no version finds the old map at any gap. The old ones, two frames after 2981 and two after 2115, matched keyframe 26 or 27, the first ones of the new piece, just started and lost again. The angle is the predicted pose
+  of the first lost frame, which was a keyframe before and moved with the map when a later loop joined the pieces

@@ -63,7 +63,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   6 frames, not 1, and its ATE with them is 14.3 m, 0.43 m without them (0.41 m before)
 - With `Settings(reloc=False)` a lost frame still becomes a keyframe at its predicted pose, as in chapter 10's odometry, and the map counts as one piece
 - `KeyframeSLAM.join` needs both maps to be good. Of V2_01 and V2_02 in one Vicon frame it found 87 keyframes that agree, each within 0.17 m of the reference, but the second flight begins 0.31 m and 4.8 deg off in the joined map, where 0.21 m
-  and 2.28 deg were allowed before the run: its own map is wrong by 9.5 deg after 300 frames. Points that both maps have are not merged, and of two long maps only the keyframes near the best agreement count
+  and 2.28 deg were allowed before the run: its own map is wrong by 9.5 deg after 300 frames. On the start of KITTI 00 the joined half is 3.11 m and 2.13 deg off, where 1.5 m and 2.0 deg were allowed. Joined with matches
+  taken from the reference instead of found, the errors are 0.34 m and 4.8 deg, and 2.73 m and 2.5 deg: the drift of the two maps, not the matching. Points that both maps have are not merged, and of two long maps only the keyframes near the best agreement count
 - `KeyframeSLAM.step` takes depth images, but only for ORB features, and `profile.TwoThreadModel` passes on stereo pairs only
 - `KeyframeSLAM.localise` refuses an image of another size, not one of the same size from another camera or not rectified
 - Chapter 06, N1: an EKF told odometry 4 times too noisy and measurements 4 times too precise is worse than the linear prediction allows
