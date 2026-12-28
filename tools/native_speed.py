@@ -958,7 +958,7 @@ def run_graph(path=None, max_iter=100):
     the factorisation is 1.5, because its twin, SuperLU in SciPy, is compiled too. The answer that is not ours: the cost by GTSAM's
     classes and, in 3D, where its optimiser ends."""
     from slamfoundry import graph, solve
-    path = path or datasets.EXTRA / "g2o" / "sphere2500.g2o"
+    path = path or os.path.join(os.environ["SLAM_EXTRA"], "g2o", "sphere2500.g2o")
     d = graph.read_g2o(path)
     X = d["X0"] if d["X0"] is not None else graph.odometry_chain(d["G"], d["n"], d["factors"])
     P = solve.from_pose_graph(graph.PoseGraph(d["G"], d["n"], d["factors"], fixed=[0]))
