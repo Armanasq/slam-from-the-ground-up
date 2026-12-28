@@ -120,3 +120,12 @@ def test_two_stretches_with_frames_a_little_apart_are_no_contradiction(flight):
     a, b = (reference.against_gyro(t[k], R[k], ti, w, X.as_matrix(), CLOCK) for k in (~late, late))
     apart, sigma = np.linalg.norm(a.off - b.off), np.hypot(a.off_sigma, b.off_sigma).max()
     assert np.radians(0.1) < apart < 3 * sigma
+
+
+def test_a_reference_of_a_part_of_the_recording(flight):
+    """Motion capture often covers only a part: the rest of the gyroscope's recording must not stand in the way."""
+    t, R, ti, w = flight
+    k = t < 8
+    long = np.concatenate([w, *[np.roll(w, 997 * i, 0) * 1.5 for i in range(1, 6)]])
+    r = reference.against_gyro(t[k], R[k], np.arange(len(long)) * 0.005, long, X.as_matrix(), CLOCK)
+    assert not r.unknown and not r.faults and abs(r.clock - CLOCK) < 0.002

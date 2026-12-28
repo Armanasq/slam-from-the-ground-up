@@ -135,7 +135,7 @@ def _cuts(W, t_ref):
 
 def _start(t_ref, S, t, speed, W, span):
     """The offset at which the turn rates agree best, to 10 ms, and the starts of the windows; or a Report that says why there are none."""
-    lo, hi, step, h = min(t_ref[0], t[0]) - span, max(t_ref[-1], t[-1]) + span, 0.01, W / 4
+    lo, hi, step, h = max(t_ref[0], t[0]) - span, min(t_ref[-1], t[-1]) + span, 0.01, W / 4       # what only one of them saw would dilute the match
     if min(t_ref[-1], t[-1]) - max(t_ref[0], t[0]) < 20 * W:
         return 0, None, Report(unknown=[f"the stamps have too little in common: the reference runs from {t_ref[0]:.3f} to {t_ref[-1]:.3f} s, the sensor from {t[0]:.3f} to {t[-1]:.3f} s"])
     g = np.arange(lo, hi, step)
