@@ -5,8 +5,10 @@
 // Notation of slamfoundry.ba: observation k is of point pj[k] by camera ci[k]; H = J^T J has blocks U (C, c, c) per camera,
 // V (P, 3, 3) per point and W (m, c, 3) per observation; g = J^T r is gc (C, c) and gp (P, 3).
 #include "ba.h"
+#include "threads.h"
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <optional>
 #include <type_traits>
 #include <vector>
@@ -85,7 +87,8 @@ static py::object pinhole_blocks(const Doubles &T, const Doubles &X, const Doubl
 
 // Adds one observation to the normal equations: residual r (d), Jacobians A (d, c) and B (d, 3), all scaled by sw, the
 // square root of its weight. Scaling J first, as the NumPy code does, keeps U and V symmetric to the last bit.
-template <class N>
+// Cam, Pt, Cross: which of (U, gc), (V, gp) and W; the pointers of the others are not read.
+template <bool Cam = true, bool Pt = true, bool Cross = true, class N>
 static inline void accumulate(N c, Size d, double sw, const double *r, const double *A, const double *B, double *a,
                               double *u, double *v, double *w, double *gu, double *gv) {
     for (Size i = 0; i < d; ++i) {                                         // one row of the residual at a time
@@ -94,14 +97,17 @@ static inline void accumulate(N c, Size d, double sw, const double *r, const dou
         for (Size x = 0; x < c; ++x) a[x] = sw * A[i * c + x];
         for (Size x = 0; x < 3; ++x) b[x] = sw * B[i * 3 + x];
         for (Size x = 0; x < c; ++x) {
-            for (Size y = 0; y < c; ++y) u[x * c + y] += a[x] * a[y];
-            for (Size y = 0; y < 3; ++y) w[x * 3 + y] += a[x] * b[y];
-            gu[x] += a[x] * e;
+            if constexpr (Cam)
+                for (Size y = 0; y < c; ++y) u[x * c + y] += a[x] * a[y];
+            if constexpr (Cross)
+                for (Size y = 0; y < 3; ++y) w[x * 3 + y] += a[x] * b[y];
+            if constexpr (Cam) gu[x] += a[x] * e;
         }
-        for (Size x = 0; x < 3; ++x) {
-            for (Size y = 0; y < 3; ++y) v[x * 3 + y] += b[x] * b[y];
-            gv[x] += b[x] * e;
-        }
+        if constexpr (Pt)
+            for (Size x = 0; x < 3; ++x) {
+                for (Size y = 0; y < 3; ++y) v[x * 3 + y] += b[x] * b[y];
+                gv[x] += b[x] * e;
+            }
     }
 }
 
@@ -149,12 +155,29 @@ static py::array_t<double> bal_residual(const Doubles &T, const Doubles &X, cons
     const double *T_ = T.data(), *X_ = X.data(), *c_ = c.data(), *z_ = z.data(), *s_ = s.data();
     const int64_t *cam = ci.data(), *pt = pj.data();
     double *r_ = r.mutable_data();
+    const threads::Team team;
     py::gil_scoped_release nogil;
-    for (Size k = 0; k < m; ++k) {
-        bal_observation(T_ + 16 * cam[k], X_ + 3 * pt[k], c_ + 3 * cam[k], z_ + 2 * k, r_ + 2 * k, nullptr, nullptr);
-        for (int i = 0; i < 2; ++i) r_[2 * k + i] /= s_[k];
-    }
+    team.chunks(m, 4096, [&](int64_t, int64_t from, int64_t to) {
+        for (Size k = from; k < to; ++k) {
+            bal_observation(T_ + 16 * cam[k], X_ + 3 * pt[k], c_ + 3 * cam[k], z_ + 2 * k, r_ + 2 * k, nullptr, nullptr);
+            for (int i = 0; i < 2; ++i) r_[2 * k + i] /= s_[k];
+        }
+    });
     return r;
+}
+
+// The observations of each of n cameras or points, those of i being order[start[i]] .. order[start[i + 1] - 1], in the order of
+// `from`, or ascending.
+static void group(const int64_t *of, Size m, Size n, std::vector<Size> &start, std::vector<Size> &order, const Size *from = nullptr) {
+    start.assign(n + 1, 0);
+    order.resize(m);
+    for (Size k = 0; k < m; ++k) ++start[of[k] + 1];
+    for (Size i = 0; i < n; ++i) start[i + 1] += start[i];
+    std::vector<Size> at(start.begin(), start.end());
+    for (Size q = 0; q < m; ++q) {
+        const Size k = from ? from[q] : q;
+        order[at[of[k]]++] = k;
+    }
 }
 
 // bal_blocks and normal_blocks in one loop: U, V, W, gc, gp of a BAL problem at the state (T, X, c), each observation
@@ -168,14 +191,50 @@ static py::tuple bal_normal(const Doubles &T, const Doubles &X, const Doubles &c
     const int64_t *cam = ci.data(), *pt = pj.data();
     double *u0 = U.mutable_data(), *v0 = V.mutable_data(), *w0 = W.mutable_data(), *gc0 = gc.mutable_data(),
            *gp0 = gp.mutable_data();
+    const threads::Team team;
     {
         py::gil_scoped_release nogil;
-        for (Size k = 0; k < m; ++k) {
-            const Size i = cam[k], p = pt[k];
-            double r[2], A[18], B[6], a[9];
-            bal_observation(T_ + 16 * i, X_ + 3 * p, c_ + 3 * i, z_ + 2 * k, r, A, B);
-            accumulate(std::integral_constant<Size, 9>(), 2, s[k], r, A, B, a, u0 + 81 * i, v0 + 9 * p, w0 + 27 * k,
-                       gc0 + 9 * i, gp0 + 3 * p);
+        const auto nine = std::integral_constant<Size, 9>();
+        if (team.size() == 1) {
+            for (Size k = 0; k < m; ++k) {
+                const Size i = cam[k], p = pt[k];
+                double r[2], A[18], B[6], a[9];
+                bal_observation(T_ + 16 * i, X_ + 3 * p, c_ + 3 * i, z_ + 2 * k, r, A, B);
+                accumulate(nine, 2, s[k], r, A, B, a, u0 + 81 * i, v0 + 9 * p, w0 + 27 * k, gc0 + 9 * i, gp0 + 3 * p);
+            }
+        } else {
+            // First r, A, B and W of each observation; then the sums of each camera and of each point, over its observations in
+            // their order, so they add the same numbers in the same order as the loop above.
+            struct Obs { double r[2], A[18], B[6]; };
+            std::unique_ptr<Obs[]> obs(new Obs[m]);
+            team.chunks(m, 1024, [&](int64_t, int64_t from, int64_t to) {
+                double a[9];
+                for (Size k = from; k < to; ++k) {
+                    Obs &o = obs[k];
+                    bal_observation(T_ + 16 * cam[k], X_ + 3 * pt[k], c_ + 3 * cam[k], z_ + 2 * k, o.r, o.A, o.B);
+                    accumulate<false, false, true>(nine, 2, s[k], o.r, o.A, o.B, a, nullptr, nullptr, w0 + 27 * k, nullptr, nullptr);
+                }
+            });
+            std::vector<Size> cstart, corder, pstart, porder;
+            group(cam, m, C, cstart, corder);
+            group(pt, m, P, pstart, porder);
+            team.chunks(C, 1, [&](int64_t i, int64_t, int64_t) {
+                double a[9], u[81] = {}, g[9] = {};           // summed here: neighbouring cameras share cache lines
+                for (Size q = cstart[i]; q < cstart[i + 1]; ++q) {
+                    const Obs &o = obs[corder[q]];
+                    accumulate<true, false, false>(nine, 2, s[corder[q]], o.r, o.A, o.B, a, u, nullptr, nullptr, g, nullptr);
+                }
+                std::copy_n(u, 81, u0 + 81 * i);
+                std::copy_n(g, 9, gc0 + 9 * i);
+            });
+            team.chunks(P, 256, [&](int64_t, int64_t from, int64_t to) {
+                double a[9];
+                for (Size p = from; p < to; ++p)
+                    for (Size q = pstart[p]; q < pstart[p + 1]; ++q) {
+                        const Obs &o = obs[porder[q]];
+                        accumulate<false, true, false>(nine, 2, s[porder[q]], o.r, o.A, o.B, a, nullptr, v0 + 9 * p, nullptr, nullptr, gp0 + 3 * p);
+                    }
+            });
         }
     }
     return py::make_tuple(U, V, W, gc, gp);
@@ -205,16 +264,9 @@ static py::array_t<double> inverse_blocks(const Doubles &V) {
 // Two counting sorts, by camera and then by point; the second keeps the order of the first.
 static void by_point(const int64_t *ci, const int64_t *pj, Size m, Size C, Size P, std::vector<Size> &start,
                      std::vector<Size> &order) {
-    std::vector<Size> at(C + 1, 0), cams(m);
-    for (Size k = 0; k < m; ++k) ++at[ci[k] + 1];
-    for (Size i = 0; i < C; ++i) at[i + 1] += at[i];
-    for (Size k = 0; k < m; ++k) cams[at[ci[k]]++] = k;
-    start.assign(P + 1, 0);
-    order.resize(m);
-    for (Size k = 0; k < m; ++k) ++start[pj[k] + 1];
-    for (Size p = 0; p < P; ++p) start[p + 1] += start[p];
-    at.assign(start.begin(), start.end());
-    for (Size k : cams) order[at[pj[k]]++] = k;
+    std::vector<Size> at, cams;
+    group(ci, m, C, at, cams);
+    group(pj, m, P, start, order, cams.data());
 }
 
 static Size check_schur(const Doubles &Vi, const Doubles &W, const Ints &ci, const Ints &pj, const Doubles &gp, Size C) {
@@ -237,21 +289,19 @@ static py::tuple schur(const Doubles &U, const Doubles &Vi, const Doubles &W, co
     const double *u0 = U.data(), *vi0 = Vi.data(), *w0 = W.data(), *gc0 = gc.data(), *gp0 = gp.data();
     const int64_t *cam = ci.data(), *pt = pj.data();
     double *s0 = S.mutable_data(), *b0 = rhs.mutable_data();
+    const threads::Team team;
     {
         py::gil_scoped_release nogil;
         std::vector<Size> start, order;
         by_point(cam, pt, m, C, P, start, order);
-        Size widest = 0;
-        for (Size p = 0; p < P; ++p) widest = std::max(widest, start[p + 1] - start[p]);
-        std::vector<Size> seen(widest);                                    // the cameras of one point, each once
-        std::vector<double> blocks(widest * cdim * 3);                     // their W^T, (3, c) each
         with_camera_size(cdim, [&](auto c) {
             for (Size i = 0; i < C; ++i)
                 for (Size x = 0; x < c; ++x) {
                     b0[i * c + x] = -gc0[i * c + x];
                     for (Size y = 0; y < c; ++y) s0[(i * c + x) * N + i * c + y] = u0[(i * c + x) * c + y];
                 }
-            for (Size p = 0; p < P; ++p) {
+            // The cameras of point p, each once, and their W^T, (3, c) each. Returns how many.
+            const auto gather = [&](Size p, Size *seen, double *blocks) {
                 Size n = 0;
                 for (Size q = start[p]; q < start[p + 1]; ++q) {
                     const Size k = order[q];
@@ -264,23 +314,50 @@ static py::tuple schur(const Doubles &U, const Doubles &Vi, const Doubles &W, co
                     for (Size x = 0; x < c; ++x)
                         for (Size j = 0; j < 3; ++j) wt[j * c + x] += w0[(k * c + x) * 3 + j];
                 }
-                const double *vi = vi0 + p * 9, *g = gp0 + p * 3;
-                for (Size k = 0; k < n; ++k) {
-                    const double *wk = &blocks[k * c * 3];
-                    for (Size x = 0; x < c; ++x) {
-                        double y[3];                                       // row x of W_k Vi
-                        for (Size j = 0; j < 3; ++j)
-                            y[j] = wk[x] * vi[j] + wk[c + x] * vi[3 + j] + wk[2 * c + x] * vi[6 + j];
-                        b0[seen[k] * c + x] += y[0] * g[0] + y[1] * g[1] + y[2] * g[2];
-                        double *row = s0 + (seen[k] * c + x) * N;
-                        for (Size l = k; l < n; ++l) {
-                            const double *wl = &blocks[l * c * 3];
-                            double *s = row + seen[l] * c;
-                            for (Size z = 0; z < c; ++z)
-                                s[z] -= y[0] * wl[z] + y[1] * wl[c + z] + y[2] * wl[2 * c + z];
-                        }
+                return n;
+            };
+            // What point p adds to the rows of its k-th camera: to the right-hand side, and to S from that camera on.
+            const auto rows = [&](Size p, Size k, Size n, const Size *seen, const double *blocks, double *b) {
+                const double *vi = vi0 + p * 9, *g = gp0 + p * 3, *wk = &blocks[k * c * 3];
+                for (Size x = 0; x < c; ++x) {
+                    double y[3];                                           // row x of W_k Vi
+                    for (Size j = 0; j < 3; ++j)
+                        y[j] = wk[x] * vi[j] + wk[c + x] * vi[3 + j] + wk[2 * c + x] * vi[6 + j];
+                    b[x] += y[0] * g[0] + y[1] * g[1] + y[2] * g[2];
+                    double *row = s0 + (seen[k] * c + x) * N;
+                    for (Size l = k; l < n; ++l) {
+                        const double *wl = &blocks[l * c * 3];
+                        double *s = row + seen[l] * c;
+                        for (Size z = 0; z < c; ++z)
+                            s[z] -= y[0] * wl[z] + y[1] * wl[c + z] + y[2] * wl[2 * c + z];
                     }
                 }
+            };
+            if (team.size() == 1) {
+                Size widest = 0;
+                for (Size p = 0; p < P; ++p) widest = std::max(widest, start[p + 1] - start[p]);
+                std::vector<Size> seen(widest);
+                std::vector<double> blocks(widest * cdim * 3);
+                for (Size p = 0; p < P; ++p) {
+                    const Size n = gather(p, seen.data(), blocks.data());
+                    for (Size k = 0; k < n; ++k) rows(p, k, n, seen.data(), blocks.data(), b0 + seen[k] * c);
+                }
+            } else {
+                // All points are gathered first. Then each camera adds to its own rows of S, point after point, which is the
+                // order of the loop above.
+                std::vector<Size> seen(m), count(P);
+                std::unique_ptr<double[]> blocks(new double[m * cdim * 3]);
+                team.chunks(P, 256, [&](int64_t, int64_t from, int64_t to) {
+                    for (Size p = from; p < to; ++p) count[p] = gather(p, seen.data() + start[p], blocks.get() + start[p] * c * 3);
+                });
+                std::vector<std::vector<std::pair<Size, Size>>> of(C);     // (point, k) of each camera
+                for (Size p = 0; p < P; ++p)
+                    for (Size k = 0; k < count[p]; ++k) of[seen[start[p] + k]].push_back({p, k});
+                team.chunks(C, 1, [&](int64_t i, int64_t, int64_t) {
+                    std::vector<double> b(b0 + i * c, b0 + (i + 1) * c);       // apart: neighbouring cameras share cache lines
+                    for (const auto &[p, k] : of[i]) rows(p, k, count[p], seen.data() + start[p], blocks.get() + start[p] * c * 3, b.data());
+                    std::copy_n(b.data(), c, b0 + i * c);
+                });
             }
         });
         for (Size i = 0; i < N; ++i)
