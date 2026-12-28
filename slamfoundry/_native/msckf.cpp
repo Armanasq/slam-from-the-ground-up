@@ -110,7 +110,8 @@ static bool gauss_newton(const Camera &c, const double *R, const double *p, cons
                          V3 &X) {
     V3 best = X, d{};
     double e_best = std::numeric_limits<double>::infinity();
-    for (int n = 0, steps = 0; n < 5 * iters; ++n) {
+    int steps = 0;
+    for (int64_t n = 0; n < 5 * int64_t(iters); ++n) {             // 5 * iters wraps in 32 bits
         M3 H{};
         V3 g{};
         double e = 0;

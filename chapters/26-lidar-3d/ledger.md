@@ -228,3 +228,47 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
 - `lio.LIO` at the same 40 places, with a synthetic IMU made from the odometry's path (bar written before: 36 after 40 scans): 40 of 40 after every gap, blind pose
   at most 0.7 m off. No wider search is needed there, so none was added
 - Limits: one drive, one sensor, a car on roads, no real IMU
+
+## 2026-12-28 A good map was thrown away, one point moved the filter, and sharp turns broke the odometry (library faults, no check changed)
+
+- The map began again whenever a scan matched nothing and had more points than the map. Three scans of a corner had matched (3617 points, share 0.92); one scan from 60 m away with more points
+  replaced them, in `Odometry` and in `LIO`. The rule was meant for a first scan that was blocked and asked only for the number of points. It asks now whether anything has matched the map
+- `LIO` made its update even from fewer than six points. One point 0.2 m above the floor moved the height by 0.18 m, with share 1.0 and not lost. Now nothing changes there. The same place now judges
+  the geometry (`weak_directions`). The smallest share of the points' motion that the matched planes see is 10.7 % over all scans of KITTI 00, and in simulated corridors without an end at most 2.2 %
+  with 2 cm of noise and 6.9 % with 5 cm. The limit of 4 % was chosen on these numbers and has not been tried on another sensor
+- First form of that measure, with every point of the scan in it: FAIL. A test with a third of the points 300 m away called the turns weak, because points without a match made the scan look larger. Only
+  points with neighbours in the map count now
+- Sharp turns: in a simulated town the odometry fails at the first scan of a corner from 3.6 degrees per scan on, up to 131 m off after 140 m, with shares of 0.43 to 0.56, so often not flagged. Cause, by a
+  test: with the true motion as prediction the same scans are followed to 3 cm, four of four towns. Repair: a share that falls by a tenth from one scan to the next asks for a second registration, coarse
+  to fine, and it counts if it matches 0.02 more. Seven of 16 drives failed before and none after; on six towns not used for this, all twelve at 7.2 and 10.7 degrees per scan failed before
+  and none after. In one of them two scans were still 0.46 m off, with a share of 0.62 and no flag, and the third was right again
+- KITTI 00 with every second, third and fourth scan only, twelve stretches of 360 scans, steps more than 0.3 m or 1 degree from the odometry on all scans: 0, 60 and 244 before, 0, 0 and 16 after. The 16 are one
+  stretch that begins at 18 m/s without a prediction
+- All of 00 at ten scans per second gives equal bits with the second registration, and so do 100 fresh starts
+- `LIO` takes the place of the LiDAR on the IMU and a time for every sample. By hand: an IMU that turns on the spot moves a LiDAR 0.8 m in front of it on a circle. A simulated drive of 40 m at 10 m/s with a
+  corner, LiDAR 1.2, 0.3 and 0.9 m away, turned by 90 and tilted by 15 degrees, two towns: at most 0.014 and 0.013 m off, the same as with both in one frame; with the lever left out 3.0 and
+  3.1 m, with all of it left out 53 and 42 m
+- That drive found a fault in the repair above, made an hour before: the filter ran 34 m off in one of the two towns, also with one frame. It judged the geometry in every iteration, and as long as the pose is 1 m
+  off, the planes ahead have large residuals and hardly any weight, so the way ahead looked weak and the scan was refused its say. It is judged now when the update has settled. The seven stretches of KITTI 00 had not
+  shown it, because the filter gave equal bits there with either form
+
+## 2026-12-28 A scan from elsewhere stays out of the map (library fault, no check changed)
+
+- Measured first, on 40 places of KITTI 00, with the rule of before (every scan that can be registered goes in): after 1, 3 and 10 scans from more than 150 m away the odometry was back within 0.5 m and
+  1 degree ten scans later at 22, 5 and 0 places. After 5, 10, 20 and 40 covered scans at 40, 39, 30 and 11
+- Refusing every scan below 0.49 for up to ten in a row gave 40, 36 and 13 on 40 other places, and as many or more places after covered scans. It is not used, because it moves the published run: scan 1830 has a share of 0.483,
+  is right, and would stay out. Refusing without an end leaves the odometry lost for good after 20 covered scans, 37 of 40 places still flagged after 30 good scans
+- So a fall by a fifth is asked for as well. On 00 the share never falls by more than 15 % from one scan to the next. On the first 40 places: 39, 36 and 20 after scans from elsewhere, 40, 40, 33 and 17 after covered ones
+- FAIL of that form on KITTI 00 with every third and fourth scan only: 10 and 107 broken steps where it had been 0 and 16. There the share falls because the ground is new, and a map that refuses ten scans falls
+  behind. Broken steps with 0, 1, 2, 3, 5 and 10 scans refused at most: 0, 0, 0, 0, 0 and 10 at every third, 16, 15, 16, 17, 26 and 107 at every fourth. Three was taken. On twelve
+  other stretches, begun 180 scans later, it breaks 0 and 1 steps, as many as without the rule
+- For `LIO` the rule with ten was tried and dropped. Scans from elsewhere did no lasting harm there before (40 of 40 after 1, 3 and 10), and after 20 and 40 covered scans it fell from 40 and 37 places to 30 and 6:
+  the pose is right, the low share is new ground, and the map has to grow
+- `blocked_scans.py` with the fourth version, on the places published before, with the bars written before the run for ten refused scans. With ten: PASS, 40, 40, 37 and 19 after covered scans and 40, 34 and 13 after
+  scans from elsewhere. With three, the library now: 40, 40, 36 and 18, and 40, 30 and 3. FAIL at one bar, 32 places after 3 scans from elsewhere. The version before has 40, 40, 33 and 17, and 28, 7 and 0
+- Cause of the 30: the fourth scan goes in wherever it was found, and three foreign ones have moved the pose by then. Tried on the first 40 places: the prediction as the pose of a refused scan, which gives 40 of 40 after three
+  scans from elsewhere in place of 32, but 5 and 26 broken steps at every third and fourth scan in place of 0 and 17. Not taken
+- The first version in the figure gives its old numbers. The second gives 40, 40, 30 and 11 in place of 40, 38, 21 and 7, because of the second registration of this morning, and the filter's blind pose is at most 0.4 m off
+  in place of 0.7. The likely reason is that one to five matched points of a covered scan no longer move it: such a scan was found at one of three places looked at. The worst place itself was not examined
+- The published runs of this chapter do not change. On all of KITTI 00, in each of the seven other configurations of `validate.py`, no scan is refused and no second registration counts, and for the filter nothing is weak. The main run
+  and scan-to-scan were compared with the code of before, and are equal bit for bit

@@ -59,7 +59,12 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | I have | I want | Call | Chapter |
 |---|---|---|---|
 | a map in a `system.KeyframeSLAM` | it in a file, and back in another process | its `save(path)`, then `system.KeyframeSLAM.load(path)`; `step` goes on where it stopped | 16 |
-| such a map and one left image | where the camera was | its `localise(image)`, which returns `T_WC` and the number of points; `T_WC` is `None` when the image is not found, which [happens often](known-issues.md) from another viewpoint | 16 |
+| such a map and one left image | where the camera was | its `localise(image)`, which returns `T_WC`, the number of points and the piece of the map; `T_WC` is `None` when the image is not found, which [happens often](known-issues.md) from another viewpoint | 16 |
+| a run that lost its place | which poses belong together | its `pieces()`: frames of two pieces share no world until a loop joins them, and -1 is a lost frame; `trajectory(piece)` gives the poses of one | 16 |
+| two such maps of one place, same camera and vocabulary | one map | `join(other)` of the first; it returns how many keyframes agree, 0 when the maps were not joined | 16 |
+| a depth camera, or a network that gives depth | the same map with loops | `step(image, depth=metres)`, with a baseline of your choice in the constructor | |
+| a place recogniser of my own | loops and relocalisation with it | an object with `W`, `describe(image, desc)` and `scores(v, V)` in place of the vocabulary; see `system.KeyframeSLAM` | 15 |
+| a `place.Vocabulary` | it in a file | its `save(path)`, then `place.Vocabulary.load(path)` | 15 |
 
 ## Graphs and least squares
 
@@ -85,6 +90,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | to pair two trajectories in time | `eval.associate`; it takes two trajectories, or two arrays of seconds on the same clock | 02 |
 | the ATE with alignment and pairing done | `repro.score(a.seconds(t0), a.T, b.seconds(t0), b.T)` with one `t0`, say `a.stamps[0]`. Otherwise each trajectory counts from its own first stamp, and a perfect estimate that starts late scores badly | 35 |
 | to know whether the reference itself can be trusted: its clock, its frame, the length of its steps | `reference.against_gyro` with a gyroscope, `reference.against_poses` with LiDAR or visual odometry; print the report | 21 |
+| the errors of one estimate, how much of the reference it covers, and whether the reference holds | `slamfoundry score ref est`, from trajectories `score.score` | 02 |
 | to know whether one system is better than another, or whether my runs cannot tell | `slamfoundry compare runs/ --ref ref/`; from numbers `compare.judge`, from trajectories `compare.compare` | 35 |
 | the parts | `eval.align`, `eval.ate`, `eval.rpe`, `eval.kitti_score` | 02 |
 | to know whether the noise I gave fits | compare twice the last cost of `opt.solve` with `dof` in its history | 05 |

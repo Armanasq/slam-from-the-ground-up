@@ -9,7 +9,9 @@ resolved to microseconds; int64 nanoseconds hold +-292 years exactly, and the di
 
 - parse_sec(text): a decimal string of seconds ('1305031102.175304') to int64 ns, exactly, from its digits;
 - to_ns(seconds) / to_sec(ns, epoch): the conversions for numbers, where float rounding is unavoidable and stated;
-- shift(stamps, offset_ns): the time-offset model of chapter 21, t_reference = t_sensor + t_d, applied as integers.
+- shift(stamps, offset_ns): the time-offset model of chapter 21, t_reference = t_sensor + t_d, applied as integers;
+- int_ns(x): a stamp that someone passed in, as int64. NumPy's own casts cut a fraction off and let a large number wrap round, both
+  without a word; this raises instead.
 """
 import warnings
 from decimal import Decimal, ROUND_HALF_EVEN
@@ -23,7 +25,10 @@ def parse_sec(text):
     even (sub-nanosecond digits do not exist in any dataset slamfoundry reads). Accepts scalars or iterables of strings."""
     if isinstance(text, (str, bytes)):
         d = Decimal(text.decode() if isinstance(text, bytes) else text.strip())
-        return int((d * NS).quantize(Decimal(1), rounding=ROUND_HALF_EVEN))
+        ns = int((d * NS).to_integral_value(rounding=ROUND_HALF_EVEN))
+        if not -2**63 <= ns < 2**63:
+            raise OverflowError(f"{d} s does not fit into int64 nanoseconds; is it in ns, us or ms already?")
+        return ns
     return np.array([parse_sec(t) for t in text], dtype=np.int64)
 
 
@@ -41,7 +46,21 @@ def to_ns(seconds):
 def to_sec(ns, epoch=0):
     """int64 ns to float seconds after epoch (ns). Subtract an epoch near the data (its first stamp) before converting:
     the result then keeps full float64 precision (2e-16 relative of the elapsed time, not of 1.4e9 s)."""
+    a, b = int_ns(ns, "ns"), int_ns(epoch, "epoch")
+    if np.any((a ^ b) & (a ^ np.subtract(a, b)) < 0):
+        raise OverflowError("ns - epoch does not fit into int64 nanoseconds")
     return (np.asarray(ns, np.int64) - np.int64(epoch)).astype(float) / NS
+
+
+def int_ns(x, what="stamps"):
+    """x, a number or an array, as a new int64 array of nanoseconds. TypeError if it is not made of integers, OverflowError if
+    one does not fit."""
+    a = np.asarray(x)
+    if a.dtype.kind not in "iu" and not (a.dtype == object and all(isinstance(v, (int, np.integer)) for v in a.flat)):
+        raise TypeError(f"{what} must be integer nanoseconds (slamfoundry.core.time), got {a.dtype}")
+    if a.dtype.kind == "u" and a.size and a.max() > np.iinfo(np.int64).max:
+        raise OverflowError(f"{what}: {a.max()} does not fit into int64 nanoseconds")
+    return a.astype(np.int64)                                   # Python integers beyond 64 bits are objects, and raise here
 
 
 def check_step(stamps, stacklevel=3):
@@ -57,5 +76,10 @@ def check_step(stamps, stacklevel=3):
 
 def shift(stamps, offset_ns):
     """The chapter 21 offset model: a sensor whose clock lags the reference by t_d stamps an event at t_sensor and the
-    event happened at t_reference = t_sensor + t_d. Integers in, integers out (int64 ns), so it is exact."""
-    return np.asarray(stamps, np.int64) + np.int64(offset_ns)
+    event happened at t_reference = t_sensor + t_d. Integers in, integers out (int64 ns), so it is exact; OverflowError where
+    the sum leaves int64."""
+    a, b = int_ns(stamps), int_ns(offset_ns, "offset_ns")
+    out = np.add(a, b)
+    if np.any((a ^ out) & (b ^ out) < 0):
+        raise OverflowError("stamps + offset_ns does not fit into int64 nanoseconds")
+    return out

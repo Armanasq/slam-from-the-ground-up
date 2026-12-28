@@ -325,3 +325,14 @@ def test_loops_and_the_last_solve_are_saved(rounds, tmp_path):
         lidar_slam.LidarSLAM.load(tmp_path / "rounds.npz")
     with pytest.raises(ValueError):
         lidar_slam.LidarSLAM().save(tmp_path / "empty.npz")
+
+
+def test_the_route_breaks_where_the_odometry_slipped_and_not_where_it_was_only_flagged():
+    """Seven keyframes. Scan 2 is flagged and right. Scan 4 slipped: the step into it is not held, nor the one out of it, on which the odometry jumps back to its map."""
+    slam = lidar_slam.LidarSLAM(odometry=Given(np.array([np.eye(4)] * 7)))
+    slam.key = list(range(7))
+    slam.odometry.lost = [k in (2, 4) for k in range(7)]
+    slam.odometry.slipped = [k == 4 for k in range(7)]
+    assert slam._breaks().tolist() == [0, 0, 0, 0, 1, 2, 2]
+    del slam.odometry.slipped                                      # an odometry of one's own without that list
+    assert slam._breaks().tolist() == [0, 0, 1, 2, 3, 4, 4]

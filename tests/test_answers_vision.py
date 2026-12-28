@@ -296,7 +296,7 @@ def test_a_keyframe_and_its_frame_have_one_pose(monkeypatch):
     monkeypatch.setattr(vo, "stereo", stereo)
     s = system.KeyframeSLAM(K, b, None, system.Settings(rule="every", loops=False, cull=False), row_offset=0.0)
     for k in range(8):
-        s.step(np.full((480, 640), k, np.uint8), None)
+        s.step(*[np.full((480, 640), k, np.uint8)] * 2)                    # the right image is not looked at: stereo is replaced
     T, st = s.trajectory(), s.stats()
     assert st["kf_frame"].tolist() == list(range(8)) and not st["lost"].any()
     assert np.abs(T[:, 2, 3] - 0.2 * np.arange(8)).max() < 0.05

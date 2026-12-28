@@ -15,8 +15,8 @@ from the registration's Hessian: between two parallel walls a loop says nothing 
 The graph holds the odometry between keyframes and the loops, and is solved when a trajectory is asked for, by graduated
 non-convexity (robust.gnc), which drops loops that the others contradict.
 
-Where the odometry is lost (`odometry.lost`), no local map reaches across that step, and the graph holds it so loosely that loops between
-before and after put the two parts together. A scan without points makes no keyframe.
+Where the odometry has slipped (`odometry.slipped`, or `lost` if it has no such list), no local map reaches across that step, and the graph holds it so
+loosely that loops between before and after put the two parts together. A direction that a scan does not hold (`odometry.weak`) is not looked at here. A scan without points makes no keyframe.
 A sensor that does not see all round needs `Settings(min_sectors=10)`: Scan Contexts are then compared over the sectors that both have, and a
 place is found again when it is seen about the same way. Without it a sensor of 180 deg or less gets no loop.
 
@@ -211,9 +211,11 @@ class LidarSLAM:
         return T
 
     def _breaks(self):
-        """For each keyframe the number of lost scans up to it. lost[k] speaks of the step into scan k, so between two keyframes with the
-        same number the odometry held all the way."""
-        return np.cumsum(self.odometry.lost, dtype=int)[self.key]
+        """For each keyframe the number of steps up to it that the odometry did not hold: those into a scan that slipped and out of it, because the
+        next good scan jumps back to the map. Between two keyframes with the same number it held all the way."""
+        bad = np.array(getattr(self.odometry, "slipped", self.odometry.lost), bool)
+        bad[1:] |= bad[:-1].copy()
+        return np.cumsum(bad)[self.key]
 
     def _near(self, k):
         """The keyframes within `reach` of way of keyframe k, with no lost scan in between."""

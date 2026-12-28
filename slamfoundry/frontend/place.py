@@ -6,6 +6,7 @@ Conventions: descriptors are uint8 arrays (N, 32), 256 bits, as cv2.ORB returns 
 float array over the W words, L1-normalised. Frames are indices into one sequence; a query i only searches frames
 j <= i - gap. Scan Context rows are rings (near to far), columns are sectors counter-clockwise from the sensor's +x axis.
 """
+import os
 from functools import cached_property
 
 import numpy as np
@@ -66,7 +67,8 @@ def kmedians(D, k, rng, iters=10):
 
 class Vocabulary:
     """A tree of k branches and L levels built by k-medians, node by node (DBoW2); its leaves are the words. idf of a
-    word is log(n / n_i) with n training descriptors in all and n_i in the word (Gao's eq. 10.5). # eq-bow-idf"""
+    word is log(n / n_i) with n training descriptors in all and n_i in the word (Gao's eq. 10.5). # eq-bow-idf
+    For system.KeyframeSLAM it is a place recogniser. Any object with W, describe and scores can take its place there."""
 
     def __init__(self, D, k=10, L=4, rng=None, iters=10):
         rng = np.random.default_rng(0) if rng is None else rng
@@ -112,6 +114,63 @@ class Vocabulary:
                 best = ch[np.arange(len(at)), np.argmin(dist, 1)]
                 at[:] = np.where(best < 0, at, best)
         return self.word[node]
+
+    def describe(self, image, desc):
+        """The vector (W,) that stands for an image: here the bag of words of its descriptors. The image itself is not used."""
+        return bow(self.transform(desc), self.idf)
+
+    def scores(self, v, V):
+        """How alike v (W,) is to every row of V (n, W), larger is more: DBoW2's L1 score, as a sum of minima (eq-bow-min)."""
+        part = np.empty((32, V.shape[1]), np.float32)                          # 32 rows at a time stay in the cache
+        return np.concatenate([np.zeros(0, np.float32)] + [np.minimum(x, v, out=part[:len(x)]).sum(1) for x in (V[i:i + 32] for i in range(0, len(V), 32))])
+
+    def _arrays(self):
+        """The tree as arrays, in a file of its own or in that of a map."""
+        edge = np.array([(i, c) for i, ch in enumerate(self.children) for c in ch], np.int64).reshape(-1, 2)
+        return dict(voc_centre=self.centres, voc_word=self.word, voc_edge=edge, voc_idf=self.idf)
+
+    @classmethod
+    def _of(cls, k, L, voc_centre, voc_word, voc_edge, voc_idf):
+        """The vocabulary of _arrays(), or ValueError: a wrong index would be followed without a word."""
+        n, W = len(voc_centre), len(voc_idf)
+        for x, name, kind, shape in ((voc_centre, "voc_centre", "u", (n, 32)), (voc_word, "voc_word", "i", (n,)),
+                                     (voc_edge, "voc_edge", "i", (n - 1, 2)), (voc_idf, "voc_idf", "f", (W,))):
+            if x.dtype.kind != kind or x.shape != shape:
+                raise ValueError(f"{name} is {x.dtype} {x.shape}, not {shape}")
+        (up, down), leaf, level = voc_edge.T, np.ones(n, bool), np.zeros(n, int)
+        if np.any(up < 0) or np.any(down <= up) or np.any(np.diff(up) < 0) or not np.array_equal(np.sort(down), np.arange(1, n)):
+            raise ValueError("voc_edge is not a tree")
+        leaf[up] = False
+        for i, j in voc_edge:
+            level[j] = level[i] + 1
+        if level.max() > L or np.any(voc_word[leaf] < 0) or np.any(voc_word >= W) or not np.isfinite(voc_idf).all():
+            raise ValueError("voc_word does not name a word at every leaf")
+        v = cls.__new__(cls)
+        v.k, v.L, v.centres, v.word, v.idf, v.W = k, L, voc_centre, voc_word, voc_idf, W
+        cut = np.searchsorted(up, np.arange(n + 1))
+        v.children = [down[i:j] for i, j in zip(cut, cut[1:])]
+        return v
+
+    def save(self, path):
+        """Write the vocabulary to one .npz file: numbers only, no pickle, under exactly this name. A file already there is replaced only
+        once the new one is complete."""
+        part = f"{path}.part"
+        with open(part, "wb") as f:
+            np.savez_compressed(f, voc_shape=[self.k, self.L], **self._arrays())
+        os.replace(part, path)
+
+    @classmethod
+    def load(cls, path):
+        """The vocabulary that save() wrote. A file that is damaged or is no vocabulary raises ValueError with its name. Loading runs no code
+        from the file."""
+        with open(path, "rb") as f:
+            try:
+                z = np.load(f, allow_pickle=False)
+                a = {s: z[s] for s in z.files}
+                k, L = a.pop("voc_shape").tolist()
+                return cls._of(k, L, **a)
+            except Exception as e:                                       # zipfile, zlib and NumPy raise a dozen kinds for a damaged file
+                raise ValueError(f"{path} is not a vocabulary, or is damaged: {e}") from e
 
 
 def bow(words, idf):
