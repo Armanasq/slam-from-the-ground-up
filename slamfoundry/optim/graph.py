@@ -14,7 +14,7 @@ import scipy.sparse as sp
 from scipy.sparse.linalg import splu
 from scipy.stats import chi2
 from ..core import lie_single as lie
-from ..core.pose import inv_T, quat_to_R
+from ..core.pose import R_to_quat, inv_T, quat_to_R
 from . import opt
 from .factors import Noise
 
@@ -213,6 +213,45 @@ def read_g2o(path, rot_info="log"):
     at = {i: k for k, i in enumerate(ids)}
     return dict(G=SE2 if fac[0][2].shape == (3, 3) else lie.SE3, n=len(ids), info=np.array(info), ids=ids,
                 X0=np.array([X0[i] for i in ids]) if X0 else None, factors=[(at[i], at[j], Z, L) for i, j, Z, L in fac])
+
+
+def write_g2o(path, factors, X0=None, ids=None, rot_info="log"):
+    """The graph as a g2o file, the inverse of read_g2o: factors (i, j, Z, L) with L^T L = information, L as a matrix or a factors.Noise
+    with one row, the poses X0, and ids to write pose k as ids[k] (default k). Numbers are written with all their digits.
+    rot_info: "log" writes the information as it is, which is what GTSAM, SE-Sync and read_g2o expect. g2o itself takes a 3D rotation
+    for half as large, so for g2o ask for "quaternion" and read it back the same way. Only relative poses have a line in this format;
+    kernels, priors and which poses were held are not in the file."""
+    if rot_info not in ("log", "quaternion"):
+        raise ValueError(f"rot_info is 'log' or 'quaternion', not {rot_info!r}")
+    factors = list(factors)
+    if not factors:
+        raise ValueError("a graph without factors: read_g2o would refuse the file")
+    planar = np.shape(factors[0][2]) == (3, 3)
+    name = (lambda k: k) if ids is None else (lambda k: ids[k])
+    up = np.triu_indices(3 if planar else 6)
+
+    def numbers(T):
+        T = np.asarray(T, float)
+        if T.shape != ((3, 3) if planar else (4, 4)):
+            raise ValueError(f"a pose of shape {T.shape} in a graph {'in the plane' if planar else 'in space'}")
+        if planar:
+            return [T[0, 2], T[1, 2], np.arctan2(T[1, 0], T[0, 0])]
+        q = R_to_quat(T[:3, :3])
+        return [*T[:3, 3], *q[1:], q[0]]                                    # w last in the file
+
+    text = lambda tag, who, values: " ".join([tag, *map(str, who), *(repr(float(v)) for v in values)]) + "\n"
+    lines = []
+    for k, T in enumerate([] if X0 is None else X0):
+        lines.append(text("VERTEX_SE2" if planar else "VERTEX_SE3:QUAT", [name(k)], numbers(T)))
+    for i, j, Z, L in factors:
+        L = _whitener(L)
+        info = L.T @ L
+        if not planar and rot_info == "quaternion":
+            two = np.array([1, 1, 1, 2, 2, 2])
+            info = two[:, None] * info * two
+        lines.append(text("EDGE_SE2" if planar else "EDGE_SE3:QUAT", [name(i), name(j)], [*numbers(Z), *info[up]]))
+    with open(path, "w") as f:
+        f.writelines(lines)
 
 
 def exp_se2_params(x, y, th):

@@ -23,7 +23,7 @@ if "OPENBLAS_NUM_THREADS" not in os.environ and "MKL_NUM_THREADS" not in os.envi
 _LAYERS = {
     "core": "_lazy lie pose spline types",           # and core.lie, core.time, core.frames, which have no flat name
     "io": "datasets",
-    "sensors": "camera exotic imu preint",
+    "sensors": "camera exotic gnss imu preint",
     "optim": "certify factors graph learned opt robust solve",
     "frontend": "direct features place registration twoview vo",
     "estimation": "assoc ba calib filters fusion lio vio",

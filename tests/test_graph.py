@@ -259,3 +259,32 @@ def test_covariance_speaks_when_the_residuals_contradict_the_noise():
         bad.covariance(X, [5])
     w = np.r_[np.ones(len(good.factors)), 0.0]
     assert np.allclose(bad.covariance(X, [5], robust.fixed(w)), good.covariance(X, [5]), rtol=1e-12)
+
+
+@pytest.mark.parametrize("rot_info", ["log", "quaternion"])
+@pytest.mark.parametrize("G, d", [(graph.SE2, 3), (lie.SE3, 6)], ids=["plane", "space"])
+def test_a_written_g2o_file_reads_back(tmp_path, G, d, rot_info):
+    rng = np.random.default_rng(7)
+    X = np.array([G.exp(rng.normal(size=d)) for _ in range(6)])
+    A = rng.normal(size=(8, d, d))
+    info = A @ np.swapaxes(A, 1, 2) + np.eye(d)
+    F = [(i, j, G.inv(X[i]) @ X[j], np.linalg.cholesky(M).T) for (i, j), M in zip([(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0), (0, 3), (1, 4)], info)]
+    graph.write_g2o(tmp_path / "a.g2o", F, X, ids=[10, 11, 12, 13, 14, 25], rot_info=rot_info)
+    g = graph.read_g2o(tmp_path / "a.g2o", rot_info=rot_info)
+    assert g["ids"] == [10, 11, 12, 13, 14, 25] and [f[:2] for f in g["factors"]] == [f[:2] for f in F]
+    assert abs(g["X0"] - X).max() < 1e-14 and max(abs(a[2] - b[2]).max() for a, b in zip(F, g["factors"])) < 1e-13
+    assert abs(g["info"] - info).max() < 1e-12 * info.max()
+
+
+def test_what_g2o_itself_reads_from_a_quaternion_file(tmp_path):
+    """g2o's residual for a small turn is (t, theta / 2), so its information on the turn must be four times that of Log."""
+    noise = Noise.sigmas([0.1, 0.1, 0.1, 0.01, 0.01, 0.01])
+    graph.write_g2o(tmp_path / "a.g2o", [(0, 1, np.eye(4), noise)], rot_info="quaternion")
+    words = (tmp_path / "a.g2o").read_text().split()
+    assert words[:3] == ["EDGE_SE3:QUAT", "0", "1"] and np.allclose(np.array(words[3:10], float), [0, 0, 0, 0, 0, 0, 1])
+    I = np.zeros((6, 6)); I[np.triu_indices(6)] = np.array(words[10:], float)
+    assert np.allclose(np.diag(I), [100, 100, 100, 4e4, 4e4, 4e4])
+    with pytest.raises(ValueError, match="without factors"):
+        graph.write_g2o(tmp_path / "b.g2o", [])
+    with pytest.raises(ValueError, match="in the plane"):
+        graph.write_g2o(tmp_path / "b.g2o", [(0, 1, np.eye(3), np.eye(3)), (1, 2, np.eye(4), np.eye(6))])
