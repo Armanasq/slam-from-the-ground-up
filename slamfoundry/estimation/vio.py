@@ -950,16 +950,16 @@ class _Flat:
                 dict(zip(self.keys, self.L)))
 
 
-def _keyframe(w, kf, imu, x0, sig, dt=None):
+def _keyframe(w, kf, imu, x0, sig, dt=None, noise=None):
     """Put keyframe kf = (t, track ids, z) into window w: the first at the state x0 with the prior sig, a later one with imu = (t, gyro, acc), or
-    None, preintegrated since the one before. run_window and StereoInertial both do it here."""
+    None, preintegrated since the one before with noise, by default the window's. run_window and StereoInertial both do it here."""
     t, ids, z = kf
     if not w.X:
         w.add(t, ids, z, None, x0)
         w.set_prior(sig)
         return
     xb = w.X[-1]
-    w.add(t, ids, z, None if imu is None else imu_between(*imu, w.t[-1], t, xb.bg, xb.ba, w.noise, dt))
+    w.add(t, ids, z, None if imu is None else imu_between(*imu, w.t[-1], t, xb.bg, xb.ba, noise or w.noise, dt))
 
 
 def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=None, iters=4, log=None, fej=None):
@@ -1538,14 +1538,17 @@ class StereoInertial:
 
     The IMU's samples are checked as they come (sensors.imu.ImuCheck): imu_faults lists what was found, with the time and the reason, and a
     RuntimeWarning says it; for a gap the warning is the one above. The sample that shows a jump or a reading at the end of the range is left
-    out, and the IMU is interpolated there. Only that first one: a step that stays and a saturation that lasts are used from the next sample on,
-    and so is a stuck axis, which can put the estimate hundreds of metres off. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
+    out, and the IMU is interpolated there. Only that first one: a step that stays is used from the next sample on. While an axis is stuck or
+    stays at the end of its range, that sensor is given the noise BLIND, as large as a motion it may hide, and the images decide. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
     sensor from its data sheet or settings; without it, range is not checked.
 
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken."""
 
     ENOUGH, LOST, GIVE_UP = 15, 0.5, 5.0                              # tracks; s without a keyframe that sees
     DROP = ("range", "jump")                                          # the faults whose sample is left out
+    # noise density of a sensor with a stuck axis: an unseen 1 rad/s or 10 m/s^2, constant over a keyframe interval of 0.1 s, turns or pushes as
+    # far as white noise of 1 sqrt(0.1) rad/s/sqrt(Hz) or 10 sqrt(0.1) m/s^2/sqrt(Hz)
+    BLIND = (0.3, 3.0)
 
     def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None):
         from ..frontend.vo import stereo_rectify
@@ -1568,6 +1571,7 @@ class StereoInertial:
         self._turns = collections.deque(maxlen=20)                    # for _check_extrinsic; None once it has decided
         self._watch, self.imu_faults = ImuCheck(*(imu_range or ())), []
         self._given = -np.inf                                         # the last IMU stamp, of a sample left out too
+        self._hid = [-np.inf, -np.inf]                                # when the gyro and the acc last had a stuck or saturated axis
 
     def imu(self, t, gyro, acc):
         """One IMU sample at t (s): gyro (3,) in rad/s and acc (3,) in m/s^2, the specific force, +9.8 upwards at rest."""
@@ -1583,6 +1587,7 @@ class StereoInertial:
                 a.append(v)
             if len(times) == 50 and self._dt is None:
                 self._dt = float(np.median(np.diff(times)))
+            self._hid = [self._given if off else last for off, last in zip(self._watch.blind(), self._hid)]
         for fault in faults:
             self.imu_faults.append(fault)
             if fault.kind != "gap":                                   # _check says a gap, with what it does about it
@@ -1629,7 +1634,7 @@ class StereoInertial:
                     self.pieces.append(self._kfs[0][0])
                     self._seen, self._lost = t, False
                 for k in self._kfs:
-                    _keyframe(w, k, imu, x0, self.prior_sig, self._dt)
+                    _keyframe(w, k, imu, x0, self.prior_sig, self._dt, self._noise(w))
                 self._kfs = [kf]
             keep = self._kfs[0][0] if self._kfs else t                    # none is left when this one saw too little to start from
             i = max(np.searchsorted(imu[0], keep - _ON) - 1, 0)           # one before, to interpolate at the keyframe
@@ -1644,6 +1649,13 @@ class StereoInertial:
         x = LiveState(*x)
         x.lost, x.piece = self._lost, len(self.pieces) - 1
         return x
+
+    def _noise(self, w):
+        """The noise for the IMU since the last keyframe of window w: BLIND for a sensor that had a stuck or saturated axis in that time."""
+        if not w.X or max(self._hid) <= w.t[-1]:
+            return w.noise
+        g, a = (max(n, b) if hid > w.t[-1] else n for n, b, hid in zip((w.noise.g, w.noise.a), self.BLIND, self._hid))
+        return w.noise._replace(g=g, a=a)
 
     def _look(self, kf):
         """Does keyframe kf still see what the one before saw? Returns the window to go on with, an empty one when nothing did for too long."""

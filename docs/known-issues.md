@@ -46,9 +46,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   accelerometer itself steps by up to 35.9 m/s² and reads up to 60.1. A smaller step passes, and so does a smooth excursion: the 55 m/s² that sends `lio.LIO` off
   (below) changes by at most 7.3 m/s² between two samples and is inside the ADIS16448's 18 g, so it is found only with an `acc_range` under its 46.5 m/s² on one
   axis, a limit of the car and not of the sensor. Data without noise is reported as stuck, and a stuck axis whose driver adds dither is not. No fault of a real
-  sensor was among the recordings: the faults it was tried on were put in by hand. `StereoInertial` leaves out the one sample of a jump or a full-scale reading and only
-  says the rest: a gyroscope axis stuck for 1 s at one of five places of EuRoC V2_01 sent it 278 m off, where the clean run has 45 mm, and a stuck accelerometer axis
-  at another place 0.22 m. A real jolt over 40 m/s² loses its first sample too
+  sensor was among the recordings: the faults it was tried on were put in by hand. `StereoInertial` leaves out the one sample of a jump or a full-scale reading.
+  While an axis is stuck or stays at the end of its range it takes that sensor for so noisy that the images decide. An axis held for 1 s then cost nothing that shows: twelve cases on V1_01 and
+  MH_03, not used before, ended at 0.045 to 0.047 m and 0.19 to 0.20 m, clean 0.045 and 0.19; without it two of them ended 4 and 9.5 km off. With no images in that time nothing holds the pose, and
+  a sensor of a smaller range than `imu_range` says is trusted at its limit until the reading has stood still for 10 samples. A real jolt over 40 m/s² loses its first sample too
 - `vio.StereoInertial` measures the row offset once, on the first pair that has a stereo match. If that pair shows little, a wrong offset stays, and shows as the warning that few tracks have a stereo match
 - `vio.init_at_rest` cannot separate a tilt from the accelerometer's bias across gravity: 0.4 to 0.9 deg at the start of three EuRoC flights,
   up to 1.6 deg at a later rest. Its check allows 1 deg and fails on V1_01 with 2.7 deg,

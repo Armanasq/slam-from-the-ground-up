@@ -121,6 +121,11 @@ class ImuCheck:
         self._t, self._x = t, x
         return found
 
+    def blind(self):
+        """(gyro, acc): whether an axis of that sensor is stuck or at the end of its range at the last sample, so that it hides the motion."""
+        off = [n >= self.STUCK or out for n, out in zip(self._same, self._out)]
+        return any(off[:3]), any(off[3:])
+
     def _spacing(self, before, d):
         if self.dt is not None:
             return [ImuFault(before, "gap", None, None, d)] if d > self.GAP * self.dt else []

@@ -224,6 +224,28 @@ def test_a_fault_of_the_imu_is_said_with_its_time_and_reason_and_a_jump_is_left_
     assert all(np.array_equal(u, v) for a, b in zip(x[20:], y[20:]) for u, v in zip(a, b)) and x[-1] is not None
 
 
+@pytest.mark.parametrize("sensor", [0, 1])
+def test_while_an_axis_is_stuck_the_images_decide(stood, monkeypatch, sensor):
+    """The true motion is known here. An axis held for 0.6 s: the pose must come out nearer to it than when the held number is trusted."""
+    (t, *log), images = stood
+    log = [x.copy() for x in log]
+    axis = int(np.ptp(log[sensor][400:520], axis=0).argmax())
+    log[sensor][400:520, axis] = log[sensor][400, axis]
+
+    def error():
+        est = vio.StereoInertial(CAMS)
+        with pytest.warns(RuntimeWarning, match="is stuck"):
+            x = feed(est, (t, *log), images[:55])
+        R, p = motion(images[54][0], 1.3)
+        R0, p0 = motion(images[44][0], 1.3)                             # over 0.5 s, so that the origin and yaw of the start do not matter
+        a, b = x[44], x[54]
+        return np.linalg.norm(a.R.T @ (b.p - a.p) - R0.T @ (p - p0)), np.arccos((np.trace((a.R.T @ b.R).T @ R0.T @ R) - 1) / 2)
+    with_it = error()
+    monkeypatch.setattr(vio.StereoInertial, "_noise", lambda self, w: w.noise)
+    without = error()
+    assert with_it[0] < 0.005 and with_it[1] < 0.002 and without[0] > 0.05
+
+
 def test_transforms_that_are_turned_round_are_refused(stood):
     with pytest.raises(ValueError, match="baseline"):
         vio.StereoInertial(dict(CAMS, cam1=CAMS["cam1"]._replace(T_CC0=np.linalg.inv(T_CC0))))
