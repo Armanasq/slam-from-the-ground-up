@@ -1,4 +1,6 @@
 """slamfoundry.compare: exact p-values counted by hand and by SciPy, verdicts on made-up systems, and files that are missing, short or on another clock."""
+import json
+
 import numpy as np
 from scipy.spatial.transform import Rotation
 import pytest
@@ -210,3 +212,75 @@ def test_mistakes_in_the_call(folder, capsys):
     with pytest.raises(SystemExit):
         call(folder, "--systems", "good", "poor")
     assert "no two.txt" in capsys.readouterr().err
+
+
+# ---------- copies of one run ----------
+
+def test_ten_copies_count_as_one_run():
+    """A deterministic system run ten times has been run once: compare says with ten copies what it says with one."""
+    ref = {s: path() for s in ("s", "t")}
+    for seqs in (("s",), ("s", "t")):
+        one, ten = (compare.compare({s: [path(0.01, 1)] * n for s in seqs}, {s: [path(0.03, 2)] * n for s in seqs},
+                                    {s: ref[s] for s in seqs}) for n in (1, 10))
+        assert ten.p == one.p and ten.answer == one.answer == "cannot tell" and ten.needed == one.needed
+        assert ten.copies and not one.copies and sum("one trajectory to the last bit" in x for x in ten.notes) == 2 * len(seqs)
+
+
+def test_copies_against_a_system_that_varies():
+    """By hand: one run against ten distinct ones that are all worse is the smallest of eleven ranks, p = 2 / 11."""
+    many = [path(0.03 * (1 + 0.02 * k), 100 + k) for k in range(10)]
+    for n in (1, 10):
+        r = compare.compare({"s": [path(0.01, 1)] * n}, {"s": many}, {"s": path()})
+        assert r.p == pytest.approx(2 / 11) and r.answer == "cannot tell" and r.copies == (n > 1)
+    assert r.needed is None and "add nothing" in str(r)
+
+
+def test_failures_that_repeat():
+    """A run that stops half way, ten times over, has failed once; so have ten runs without a trajectory beside a system that
+    repeats itself. Beside a system that varies they are ten failures."""
+    ref, good, short = {"s": path()}, path(0.01, 1), path(0.03, 2, seconds=30)
+    for failed in (short, None):
+        one, ten = (compare.compare({"s": [good] * n}, {"s": [failed] * n}, ref) for n in (1, 10))
+        assert ten.p == one.p == 1 and ten.copies
+    many = [path(0.01, k) for k in range(4)]
+    r = compare.compare({"s": many}, {"s": [None] * 4}, ref)
+    assert r.p == pytest.approx(2 / 70) and r.answer == "A" and not r.copies
+
+
+def test_equal_numbers_are_runs_and_are_noted():
+    r = compare.judge({"s": [2.0] * 5}, {"s": X + 2}, ("twice", "more"))
+    assert r.p == pytest.approx(2 / 252) and not r.copies
+    assert [n for n in r.notes if "one error to the last digit" in n] == [r.notes[0]] and r.notes[0].startswith("twice, s")
+    assert not compare.judge({"s": X}, {"s": [np.inf] * 5}).notes
+
+
+# ---------- what the sequences were used for ----------
+
+def test_a_verdict_says_what_it_rests_on(folder, capsys):
+    reg = folder / "registry.csv"
+    reg.write_text("sequence,use,by,date,note\none,development,AB,2026-01-02,thresholds\ntwo,held-out,CD,2026-03-04,\n")
+    assert call(folder) == 0
+    plain = capsys.readouterr().out
+    assert call(folder, "--registry", str(reg)) == 0
+    out = capsys.readouterr().out
+    assert "registry" not in plain and [l for l in out.splitlines() if "registry" not in l] == plain.splitlines()
+    assert "the verdict rests on data used for development (by the registry): one (1 of 2 sequences)" in out
+    r = compare.judge({"two": X, "three": X}, {"two": X, "three": X}, registry=reg)          # one unknown: nothing can be said of all
+    assert r.notes[-2:] == ["held out from development, by the registry: two (opened by CD)",
+                            "not in the registry, so nothing is known of its use: three"]
+    d = {"two": X}
+    assert compare.judge(d, d, registry=reg).notes[-2] == "the comparison uses no data used for development, by the registry"
+    for bad in ("sequence,use\none,develpment\n", "name,use\none,development\n", "sequence,use\n,development\n"):
+        reg.write_text(bad)
+        with pytest.raises(ValueError):
+            compare.judge(d, d, registry=reg)
+        with pytest.raises(SystemExit) as e:
+            call(folder, "--registry", str(reg))
+        assert e.value.code == 2
+
+
+def test_the_command_writes_json(folder, capsys):
+    assert call(folder, "--json", str(folder / "v.json")) == 0
+    doc = json.loads((folder / "v.json").read_text())
+    assert doc["answer"] == "A" and doc["names"] == ["good", "poor"] and 0 < doc["p"] <= 0.05 and len(doc["errors"][0]["one"]) == 5
+    assert len(doc["runs"]) == 20 and doc["runs"][0]["system"] == "good" and doc["runs"][0]["losses"]["count"] == 0
