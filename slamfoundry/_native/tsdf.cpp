@@ -1,5 +1,6 @@
-// Depth images and scans into a distance map: the twins of slamfoundry.tsdf.tangent_planes, _touched, _fuse and _beams. The sums
-// run in the same order as in NumPy, so the results are equal bit for bit.
+// Depth images and scans into a distance map, and the mesh of its surface: the twins of slamfoundry.tsdf.tangent_planes, _touched, _fuse,
+// _beams and _surface. The sums run in the same order as in NumPy, so the results are equal bit for bit.
+#include "tsdf.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -12,43 +13,15 @@ using Any = py::array_t<double, py::array::forcecast>;                    // any
 using Mask = py::array_t<bool, py::array::c_style | py::array::forcecast>;
 using Index = py::array_t<int64_t, py::array::c_style | py::array::forcecast>;
 using Store = py::array_t<float, py::array::c_style>;                     // changed in place, so never converted
-
-constexpr int64_t OFF = 1 << 20;                                          // maps.pack
-constexpr int N = 8;                                                      // voxels along the edge of a block
+using Floats = py::array_t<float, py::array::c_style | py::array::forcecast>;
 
 static void need(bool ok, const char *what) {
     if (!ok) throw py::value_error(what);
 }
-static int64_t pack(const int64_t *c) { return (c[0] + OFF) << 42 | (c[1] + OFF) << 21 | (c[2] + OFF); }
 
 // out += c a, for n numbers
 static void add(double *__restrict out, const double *__restrict a, double c, int64_t n) {
     for (int64_t i = 0; i < n; ++i) out[i] += c * a[i];
-}
-
-// Calls visit(cell) for every cell from the one of o to the one of e, both included, in the steps of maps.traverse. o and e are in
-// units of a cell. False, before any call: a number is not finite or out of range.
-template <class F> static bool walk(const double *o, const double *e, F visit) {
-    double t[3], dt[3];                                                   // ray parameter of the next boundary, and between boundaries
-    int64_t c[3], left[3], step[3], crossings = 0;
-    for (int a = 0; a < 3; ++a) {
-        if (!(std::fabs(o[a]) < OFF && std::fabs(e[a]) < OFF)) return false;
-        const double d = e[a] - o[a];
-        c[a] = int64_t(std::floor(o[a]));
-        left[a] = std::abs(int64_t(std::floor(e[a])) - c[a]);
-        step[a] = d > 0 ? 1 : -1;
-        t[a] = left[a] ? (double(c[a] + (d > 0)) - o[a]) / d : INFINITY;
-        dt[a] = 1.0 / std::fabs(d);
-        crossings += left[a];
-    }
-    visit(c);
-    for (; crossings > 0; --crossings) {
-        const int a = t[0] <= t[1] ? (t[0] <= t[2] ? 0 : 2) : (t[1] <= t[2] ? 1 : 2);
-        c[a] += step[a];
-        t[a] = --left[a] ? t[a] + dt[a] : INFINITY;                       // never past the end
-        visit(c);
-    }
-    return true;
 }
 
 static py::tuple tangent_planes(const Dense &depth, double fx, double fy, double cx, double cy, int r) {
@@ -249,7 +222,123 @@ static py::tuple beams(const Dense &start, const Dense &end, const Dense &points
     return py::make_tuple(keys, mean, total);
 }
 
+// The sorted set of cut edges, a bit for each of the 3 N^3 edges that start in a block. An edge is numbered block * 3 N^3 + voxel * 3 + axis.
+struct Edges {
+    static constexpr int WORDS = 3 * N * N * N / 64;
+    std::vector<uint64_t> bits;
+    std::vector<int64_t> before;                                          // edges in the words before each
+
+    bool add(int64_t e) {                                                 // whether it is new
+        uint64_t &w = bits[e / 64], bit = uint64_t(1) << e % 64;
+        const bool fresh = !(w & bit);
+        w |= bit;
+        return fresh;
+    }
+    void count() {
+        before.resize(bits.size());
+        int64_t n = 0;
+        for (size_t i = 0; i < bits.size(); ++i) before[i] = n, n += __builtin_popcountll(bits[i]);
+    }
+    int64_t place(int64_t e) const { return before[e / 64] + __builtin_popcountll(bits[e / 64] & ((uint64_t(1) << e % 64) - 1)); }
+};
+
+// Marching cubes. count (256,) and table (256, 5, 3, 2) are those of tsdf._triangles.
+static py::tuple surface(const Floats &D, const Floats &G, const Index &at, const Index &blocks, double v, float min_weight, const Index &count,
+                         const Index &table) {
+    need(D.ndim() == 4 && G.ndim() == 4 && G.shape(0) == D.shape(0), "distances and weights (n, 8, 8, 8) are needed");
+    for (int a = 1; a < 4; ++a) need(D.shape(a) == N && G.shape(a) == N, "distances and weights (n, 8, 8, 8) are needed");
+    need(at.ndim() == 1 && blocks.ndim() == 1 && blocks.shape(0) == at.shape(0), "a place and a key per block are needed");
+    need(count.ndim() == 1 && count.shape(0) == 256 && table.ndim() == 4 && table.shape(0) == 256 && table.shape(1) == 5 && table.shape(2) == 3
+         && table.shape(3) == 2, "the tables of marching cubes are needed");
+    const int64_t n = at.shape(0), *place = at.data(), *key = blocks.data(), *many = count.data();
+    for (int64_t b = 0; b < n; ++b) need(place[b] >= 0 && place[b] < D.shape(0) && (b == 0 || key[b - 1] < key[b]), "a place is outside the map, or the keys are not sorted");
+    struct Cut { int64_t low, axis; };                                    // corner where the edge starts, 0 to 7; its direction, 0 to 2
+    Cut cut[256][15];
+    for (int c = 0; c < 256; ++c) {
+        need(many[c] >= 0 && many[c] <= 5, "the tables of marching cubes are needed");
+        for (int e = 0; e < 3 * many[c]; ++e) {
+            const int64_t p = table.data()[2 * (15 * c + e)], q = table.data()[2 * (15 * c + e) + 1], way = q - p;
+            need(p >= 0 && q < 8 && (p & q) == p && (way == 4 || way == 2 || way == 1), "the tables of marching cubes are needed");
+            cut[c][e] = {p, way == 4 ? 0 : way == 2 ? 1 : 2};
+        }
+    }
+    constexpr int M = N + 1, stride[3] = {M * M, M, 1};
+    std::vector<int64_t> corners;                                         // of the triangles, as edges
+    struct Vertex { int64_t edge; double part; };
+    std::vector<Vertex> found;
+    Edges edges;
+    {
+        py::gil_scoped_release nogil;
+        edges.bits.assign(n * Edges::WORDS, 0);
+        std::vector<float> P(M * M * M);                                  // a block and the first layer of its neighbours
+        int64_t next[8] = {};                                             // each search starts where the one for the block before ended
+        for (int64_t b = 0; b < n; ++b) {
+            int64_t rank[8];
+            float least = INFINITY;
+            for (int c = 0; c < 8; ++c) {
+                const int64_t want = key[b] + (int64_t(c >> 2) << 42 | int64_t(c >> 1 & 1) << 21 | (c & 1));
+                while (next[c] < n && key[next[c]] < want) ++next[c];
+                rank[c] = next[c] < n && key[next[c]] == want ? next[c] : -1;
+                const int lo[3] = {c & 4 ? N : 0, c & 2 ? N : 0, c & 1 ? N : 0}, k[3] = {c & 4 ? 1 : N, c & 2 ? 1 : N, c & 1 ? 1 : N};
+                const float *d = rank[c] < 0 ? nullptr : D.data() + place[rank[c]] * N * N * N, *g = rank[c] < 0 ? nullptr : G.data() + place[rank[c]] * N * N * N;
+                for (int x = 0; x < k[0]; ++x)
+                    for (int y = 0; y < k[1]; ++y) {
+                        float *to = &P[((lo[0] + x) * M + lo[1] + y) * M + lo[2]];
+                        for (int z = 0; z < k[2]; ++z) {
+                            const int i = (x * N + y) * N + z;
+                            to[z] = d && g[i] > min_weight ? d[i] : NAN;
+                            least = to[z] < least ? to[z] : least;
+                        }
+                    }
+            }
+            if (!(least < 0)) continue;                                   // nothing is behind the surface here
+            for (int x = 0; x < N; ++x)
+                for (int y = 0; y < N; ++y) {
+                    const float *row = &P[(x * M + y) * M];
+                    float sum[N] = {};
+                    int code[N] = {};
+                    for (int c = 0; c < 8; ++c) {
+                        const float *p = row + (c >> 2) * M * M + (c >> 1 & 1) * M + (c & 1);
+                        for (int z = 0; z < N; ++z) sum[z] += p[z], code[z] |= (p[z] < 0) << c;
+                    }
+                    for (int z = 0; z < N; ++z) {
+                        if (sum[z] != sum[z]) continue;                   // a corner was not seen
+                        const Cut *e = cut[code[z]];
+                        for (int k = 0; k < 3 * many[code[z]]; ++k) {
+                            const int at[3] = {x + int(e[k].low >> 2), y + int(e[k].low >> 1 & 1), z + int(e[k].low & 1)};
+                            const int64_t owner = rank[(at[0] / N) << 2 | (at[1] / N) << 1 | at[2] / N];       // the block of the lower voxel
+                            const int64_t id = ((owner * N + at[0] % N) * N + at[1] % N) * N + at[2] % N, edge = 3 * id + e[k].axis;
+                            corners.push_back(edge);
+                            if (!edges.add(edge)) continue;
+                            const float *p = &P[(at[0] * M + at[1]) * M + at[2]];
+                            const double a = p[0], b = p[stride[e[k].axis]];
+                            found.push_back({edge, a / (a - b)});
+                        }
+                    }
+                }
+        }
+        edges.count();
+    }
+    Dense vertices({int64_t(found.size()), int64_t(3)});
+    Index triangles({int64_t(corners.size() / 3), int64_t(3)});
+    double *V = vertices.mutable_data();
+    int64_t *F = triangles.mutable_data();
+    py::gil_scoped_release nogil;
+    for (const Vertex &f : found) {
+        const int64_t id = f.edge / 3, k = key[id / (N * N * N)], low[3] = {id / (N * N) % N, id / N % N, id % N};
+        double *to = V + 3 * edges.place(f.edge);
+        for (int a = 0; a < 3; ++a) {
+            const int64_t block = (k >> (42 - 21 * a) & (2 * OFF - 1)) - OFF;
+            to[a] = (double(block * N + low[a]) + 0.5 + (a == f.edge % 3 ? f.part : 0.0)) * v;
+        }
+    }
+    for (size_t i = 0; i < corners.size(); ++i) F[i] = edges.place(corners[i]);
+    py::gil_scoped_acquire gil;
+    return py::make_tuple(vertices, triangles);
+}
+
 PYBIND11_MODULE(tsdf, mod) {
+    mod.def("surface", &surface);
     mod.def("tangent_planes", &tangent_planes);
     mod.def("touched", &touched);
     mod.def("beams", &beams);
