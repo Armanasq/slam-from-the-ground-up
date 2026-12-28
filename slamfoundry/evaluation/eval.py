@@ -2,7 +2,9 @@
 
 Trajectories are arrays of 4x4 poses T_WB(i) (body in world) with timestamps in seconds.
 """
+import warnings
 import numpy as np
+from ..core.time import NS, check_step, to_ns
 from ..core.pose import inv_T, rotation_angle, umeyama        # umeyama also serves frontend.registration
 
 
@@ -13,19 +15,45 @@ def associate(t_ref, t_est, max_dt, offset=0.0):
     Each reference time is used at most once, by the estimate nearest to it. Returns index arrays (i_ref, i_est), in
     increasing time.
     Both inputs must be sorted. The nearest-neighbour rule follows the TUM benchmark tools [@sturm2012benchmark].
-    Two types.Trajectory objects can be given instead of times; they are compared in seconds on one clock."""
+    max_dt and offset have the unit of the times. Two types.Trajectory objects can be given instead: their integer stamps are
+    compared, and max_dt and offset are in seconds. Warns when nothing matches because of the clocks or the units."""
     if hasattr(t_ref, "stamps") or hasattr(t_est, "stamps"):
-        t_ref, t_est = t_ref.seconds(t_ref.stamps[0]), t_est.seconds(t_ref.stamps[0])
+        t_ref, t_est, max_dt, offset = _in_ns(t_ref, t_est, max_dt, offset)
     t_est = np.asarray(t_est) + offset
     j = np.clip(np.searchsorted(t_ref, t_est), 1, len(t_ref) - 1)
     left, right = t_ref[j - 1], t_ref[j]
     j = np.where(np.abs(t_est - left) <= np.abs(right - t_est), j - 1, j)
     ok = np.abs(t_ref[j] - t_est) <= max_dt
+    if not ok.any():
+        _question_times(t_ref, t_est, max_dt)
     i_ref, i_est = j[ok], np.nonzero(ok)[0]
     order = np.lexsort((np.abs(t_ref[i_ref] - t_est[i_est]), i_ref))    # one estimate per reference sample: its nearest
     _, first = np.unique(i_ref[order], return_index=True)
     keep = order[first]
     return i_ref[keep], i_est[keep]
+
+
+def _in_ns(ref, est, max_dt, offset):
+    """The stamps of two trajectories, with max_dt and offset turned from seconds into the nanoseconds of the stamps."""
+    if not (hasattr(ref, "stamps") and hasattr(est, "stamps")):
+        raise TypeError("associate needs two trajectories or two arrays of times, not one of each")
+    for t in (ref.stamps, est.stamps):
+        check_step(t, stacklevel=4)
+    return ref.stamps, est.stamps, np.rint(max_dt * NS), to_ns(offset)
+
+
+def _question_times(t_ref, t_est, max_dt):
+    """Warn when no time matched and the reason is a wrong clock or unit: the two spans lie apart, or whole numbers, such as ns, are
+    compared within a fraction, such as 0.01 s. Between two samples, as in a scan over offsets, no match is an answer."""
+    if not len(t_est):
+        return
+    if max(t_ref[0] - t_est[-1], t_est[0] - t_ref[-1]) > max_dt:
+        why = f"the reference spans {t_ref[0]:.10g} to {t_ref[-1]:.10g} and the estimate {t_est[0]:.10g} to {t_est[-1]:.10g}; is it one clock?"
+    elif 0 < max_dt < 1 and np.asarray(t_ref).dtype.kind in "iu":
+        why = f"the times are whole numbers and max_dt is {max_dt:g}; are they in nanoseconds and seconds?"
+    else:
+        return
+    warnings.warn(f"no pair of times matches: {why}", RuntimeWarning, stacklevel=3)
 
 
 # ---------- alignment ----------

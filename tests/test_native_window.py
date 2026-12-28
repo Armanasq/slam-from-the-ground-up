@@ -109,6 +109,8 @@ def test_noise_free_window_stays_at_the_truth(sims):
 @pytest.mark.parametrize("imu", [True, False])
 def test_the_run_lands_where_numpy_lands(sims, imu):
     """The bar of the plan: at most 1 % of the run's error, here against the central-difference window."""
+    if not imu:
+        pytest.importorskip("cv2", reason="without an IMU the window starts a pose with OpenCV (the extra `labs`)")
     sim = sims["noisy"]
     p = np.array([x.p for x in run(sim, imu)])
     with _native.off():

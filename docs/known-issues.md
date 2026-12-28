@@ -10,8 +10,18 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   21 and 32 use these flights
 - The ground truth of KITTI 00 is too long at its start: 5.16 m over the first six frames, where scan registration gives 4.19 m and stereo cameras 4.28 m.
   At frames 100 and 1000 the three agree within about 2 %. How far the fault lasts has not been measured
+- The orientation in EuRoC's reference of V1_01 is wrong by over 2 deg, as OpenVINS' documentation says: at rest the accelerometer's mean is 2.85 deg from its vertical, and 0.59 deg
+  from that of the reference OpenVINS recomputed. On V2_01, V2_02 and MH_03 it is 0.5 to 1.0 deg. EuRoC's reference explains it by a bias of the accelerometer, 0.55 m/s^2 along y, where the same
+  sensor has 0.04 to 0.14 on four other flights. A bias cannot turn the body's axes away from the gyro's, and they are 1.1 deg apart in both halves of V1_01, at most 0.2 deg on the others. The positions are not concerned
 - Chapter 15 has no loop-closure data from outside KITTI and EuRoC
 - Chapter 26, M4: rests on the sequence it was developed on, and a third of the frames stop at the iteration cap
+- `gnss` was compared with GeographicLib and a published example, not with a surveyed track. On two KITTI drives the receiver's own velocities, summed,
+  end up to 1.1 m from the converted fixes. GeographicLib's conversion gives the same distance, so the receiver disagrees with itself.
+  The check allows 0.5 % and fails on drive 0052 of 2011_09_26: 0.26 m in 8.2 m, 3.1 %, with either conversion. On drive 0009 it passes, 0.33 % at most
+- `graph.write_g2o`: in the plane GTSAM 4.2 gives another cost than `graph.PoseGraph` for the same file (275.87 and 277.00 on intel), because its residual is
+  (x, y, theta) and not the logarithm (chapter 13). The check that both costs agree to 1e-6 therefore fails in the plane and passes in space. GTSAM gives the original and
+  the written file the same cost on all four graphs tried. g2o itself has not read a written file
+- `io.kalibr` finds a transform that stands under the wrong name only where the file holds `T_cn_cnm1` too. Of the 17 camera chains it was tried on, 8 do
 
 ## Estimators
 
@@ -21,6 +31,15 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   Its check on a sixth flight, V2_03, fails: that flight needs a still larger value (steps 10 to 13 there)
 - `vio.klt_tracks` assumes images of equal brightness. On V2_03 the right one is half as bright for long stretches, and the MSCKF is off by up to metres. `equal_exposure=False` corrects it (69 to 107 mm over six
   tracking runs), but is not confirmed on a fresh flight, does not cover vignetting, and is off by default
+- `vio.StereoInertial` has run on five EuRoC flights and on rendered images only. There the camera and the IMU share a trigger, so a time offset and stamps between the IMU's samples
+  are tested on rendered images alone. Mono-inertial use is untested, equidistant lenses are refused, and nothing starts it again after the tracks were lost
+- `vio.StereoInertial` measures the row offset once, on the first pair that has a stereo match. If that pair shows little, a wrong offset stays, and shows as the warning that few tracks have a stereo match
+- `vio.init_at_rest` cannot separate a tilt from the accelerometer's bias across gravity: 0.4 to 0.9 deg at the start of three EuRoC flights,
+  up to 1.6 deg at a later rest. Its check allows 1 deg and fails on V1_01 with 2.7 deg,
+  against the reference whose orientation is wrong there (above). It sees a turn or a motion of the points above 0.0025 rad/s: at 20 m from everything
+  in view a drift of 5 cm/s is taken for rest. Its limits were set on the flights it was tested on
+- `vio.StereoInertial` finds a `T_BC` that is turned round after 2 to 7 s on five EuRoC flights, once the body has turned enough; the states before that are wrong. It cannot find one whose rotation is its own
+  inverse, such as none at all, or any other error of `T_BC`
 - One run of the tracker per flight says little about small differences: on MH_01 noise of one grey level in the images moves the MSCKF's ATE by 13.5 % (standard deviation, six runs)
 - Chapter 20: the sliding window does not fix its first estimates (FEJ). On simulated flights of 15 s its covariance is honest without
   it (`tools/window_nees.py`); longer flights and real ones have not been tested for this
@@ -29,15 +48,24 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   It costs matches when the camera comes back to a place, which these odometries never use; `slamfoundry.system` keeps the representative one
 - `slamfoundry.system` asks since 25 December 2026 that the verifications of a loop agree (`Settings.loop_agree`, chapter 16). This refuses the wrong loop that bent EuRoC MH_03 by 24 cm, but the share of 0.1 was
   chosen on that flight, and a refusal delays a loop: the median of V2_02 rose by 5.6 mm, 0.1 mm more than the limit set before the test. A wrong pose that is confirmed twice still passes
+- `KeyframeSLAM.localise` finds an image only from near where the map was made. In the map of V2_01 it found 81 of 82 frames of V2_01 between keyframes, but 178 of 462 images (39 %) of V2_02, another flight in the same room. No pose found was
+  wrong by more than 0.21 m, and none of 200 images of the machine hall was found. Of 100 of those images 64 were missed: 3 of them are found when every keyframe is a candidate instead of the three with the most similar words; for the other 61 no keyframe
+  gives the 50 points that are asked for. Their nearest keyframe is 1.4 m and 9 deg away (medians), against 0.5 m and 4 deg for the images that were found. Asking for 12 points gave 29 more right poses and 5 wrong ones.
+  All this is one room and one pair of flights
+- `KeyframeSLAM.localise` answers from every piece of the map. When tracking is lost and the place is not recognised, a new piece begins at the predicted pose. After 80 frames of V2_01 and 80 of MH_01 in one run, an image of MH_01 is found, with 410 points,
+  at a pose that means nothing in the room of V2_01. `s.parent.count(-1)` is 1 for a map in one piece; a loop that joins two pieces leaves the count as it is
+- `KeyframeSLAM.localise` refuses an image of another size, not one of the same size from another camera or not rectified
 - Chapter 06, N1: an EKF told odometry 4 times too noisy and measurements 4 times too precise is worse than the linear prediction allows
 - Chapter 07: beside the road, stereo and Velodyne differ by a median of 7 to 8 cm at 3 to 7.5 m, on hedges and parked cars; why is only partly known
 - Chapter 11: no semi-direct odometry works. The direct alignment without a motion prediction loses to features at low contrast (X2r); started from the previous motion, as `direct_vo` does, it does not
 - Chapter 26: `lio.Odometry` flags a scan that matches too little of the map, but still puts it into the map unless nothing matched. The limit, 0.49, comes from one drive
 - `lio.Odometry` runs on at its last speed while nothing matches. On KITTI 00 it found its map again at 40 of 40 places after 1 s without a scan, at 33 after 2 s and at 17 after 4 s. Where it did not, only the first good scan is flagged: the later ones match what the misplaced ones put into the map. With an IMU, `lio.LIO` found it at all 40 even after 4 s; that IMU was synthetic
 - `lio.LIO` does not check its IMU. One impossible acceleration (55 m/s², from a jump of the ground truth) sent it 32 m off within 60 scans of KITTI 00; `share` fell from 0.6 to below 0.45, so `lost` says that something is wrong, not what
-- `reference`: a FAILED check. On 43 pieces of 20 s of four EuRoC flights the rotation about the IMU's z axis scatters by 1.4 times its sigma (at most 1.3 was allowed); the clock and the other two axes by 0.9 to 1.2. It is not the Vicon frame turning, not
-  skewed axes of the gyroscope and not a dependence between neighbouring windows; the cause is open. The error is 0.3 deg and faults below 1 deg are not reported, so no fault was named wrongly on any piece, and every injected one was named
+- `reference`: each rotation carries 0.1 deg of sigma that no single recording shows. Four EuRoC flights gave it: pieces of 20 s moved the rotation about the IMU's z axis by 1.4 times the scatter within them, V2_02 by 0.23 deg for 40 s. On made-up
+  recordings with known truth the scatter within a piece is enough (0.6 to 1.0). What moves the frame is not known; it is not the Vicon frame against EuRoC's state estimate, not skewed axes of the gyroscope and not its reaction to acceleration. Another sensor may need another number
 - `reference.against_poses` finds the stamps of KITTI 00's poses 3 to 6 ms later than those of LiDAR odometry on six stretches out of six. Which of the two is off is not known
+- `compare`: its rate of false verdicts (5.2, 2.4 and 1.9 % for three modes) and the size of difference it promises to show (found in 76 to 80 % of trials, 80 promised) were measured on ORB-SLAM3 runs on three EuRoC sequences only. With two or three runs per
+  system and a failed one among them, the detectable difference is a rough number. The reference is not examined, apart from a clock error given with `--ref-clock`, and a trajectory of the camera scored against a reference of the IMU carries the distance between them as error
 - `exotic.doppler_ransac`: with few static returns a chance agreement is as large as the true one. At one static return in ten the velocity was wrong in 86 % of simulated scans with 50 returns, 53 % with 100, 9 % with 200 and none with 500. A mask of a dozen returns proves nothing: right and wrong answers have masks of the same size there
 - `vio.run_msckf` warns when its gate refuses more than half of the tracks. A smaller fault passes unseen: on V2_02 a start velocity wrong by 1 m/s kept about 90 % of the tracks in three of four directions, with an ATE of 0.4 to 0.7 m instead of below 0.1
 - `solve.solve` finds a minimum near its start, not the lowest one: on GTSAM's w10000 it converges at 148.1 from the poses of the file and at 144.9 from `certify.chordal_start`. From the odometry of w20000 it does not converge in
@@ -57,3 +85,15 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - The OpenBLAS in NumPy 1.26 takes an i9-13980HX for a much older processor and runs matrix products at less than half speed. Published
   times with large dense products include this. `python -m slamfoundry` says whether it happens on your machine
 - Chapter 19 gives GTSAM the gyro noise without the half cell before each stamp, 2.1e-3 of the covariance at rest. `slamfoundry` equals a sum by hand there
+
+## Mistakes in the input that nothing reports
+
+The library checks what it is given where a wrong value can be told from a right one. These cannot, or are not yet:
+
+- A quaternion with w last given to `pose.quat_to_R`, and an angle in degrees given to an exponential map. Both give a valid rotation
+- `Noise.sigmas(1 / sigma)`, and an information given as `Noise.cov` or the reverse. After the solve chi2 is far from `dof`, and `graph.PoseGraph.covariance` warns
+- A diagonal information given to a `PoseGraph` as the whitener L. The solve is silent, because a wrong loop closure leaves the same trace; `covariance` warns
+  when the deviations are below 0.1 m and rad.
+  A covariance given as L is reported after the solve, unless its deviations are above about 0.2 m or rad
+- `T_BC` inverted, in `calib.run_vio` (`vio.StereoInertial` reports it): an ATE of 54 m on 19 s of EuRoC V2_01 where 0.010 m is right. An IMU clock that is 50 ms late: 0.036 m
+- Integer stamps in milliseconds from zero, and one stamp alone, in any unit

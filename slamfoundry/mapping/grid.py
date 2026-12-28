@@ -5,6 +5,8 @@ A 2D pose is (x, y, theta). se2(x, y, theta) maps scan coordinates into the map:
 Grid cell (i, j) covers [x0 + i r, x0 + (i + 1) r) x [y0 + j r, y0 + (j + 1) r); its index is floor((p - origin) / r).
 The occupancy update reuses chapter 28's beam traversal (maps.scan_update) in the plane z = 0, and its constants.
 """
+from pathlib import Path
+
 import numpy as np
 from scipy import ndimage
 from .. import _native
@@ -167,6 +169,18 @@ class Grid:
 
     def occupied_xy(self):
         return (np.argwhere(self.l > 0) + 0.5) * self.res + self.origin
+
+    def save(self, path):
+        """The map as ROS's map server reads it: path (.yaml) and an image of the same name (.pgm), black occupied (l > 0), nearly white
+        free (l < 0), grey unknown. The rows of the image run from the largest y down. How sure a cell is does not survive."""
+        path = Path(path)
+        if path.suffix != ".yaml":
+            raise ValueError(f"{path}: the name of the .yaml file is needed, the image takes its name")
+        v = np.select([self.l > 0, self.l < 0], [0, 254], 205).astype(np.uint8).T[::-1]
+        path.with_suffix(".pgm").write_bytes(b"P5\n%d %d\n255\n" % (v.shape[1], v.shape[0]) + v.tobytes())
+        path.write_text(f"image: {path.stem}.pgm\nmode: trinary\nresolution: {float(self.res)!r}\n"
+                        f"origin: [{float(self.origin[0])!r}, {float(self.origin[1])!r}, 0.0]\n"
+                        "negate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.196\n")     # 205 reads as (255 - 205) / 255 = 0.1961: unknown
 
 
 def build(poses, scans, box, res, **kw):

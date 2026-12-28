@@ -42,17 +42,26 @@ class Noise(NamedTuple):
 
     @staticmethod
     def sigmas(s):
-        """Independent rows with standard deviations s, (d,) or (m, d)."""
-        return Noise(1.0 / np.asarray(s, float), True)
+        """Independent rows with standard deviations s, (d,) or (m, d), in the unit of the residual; inf gives a row no weight.
+        Raises ValueError for one that is zero, negative or NaN: to know something exactly, hold the variable. 1 / sigma, a variance,
+        and degrees in place of radians are valid numbers here and pass. They show after the solve, as a chi2 far from
+        dof (solve.SolveReport)."""
+        s = np.asarray(s, float)
+        if not (s > 0).all():
+            raise ValueError(f"standard deviations must be positive, got {s[~(s > 0)].flat[0]:g}; to know a value exactly, hold its variable")
+        return Noise(1.0 / s, True)
 
     @staticmethod
     def cov(C):
-        """Covariance C = A A^T gives L = A^-1. Raises LinAlgError when C is not positive definite."""
+        """Covariance C = A A^T gives L = A^-1. Raises LinAlgError when C is not positive definite, ValueError when it is not
+        symmetric. An information given as C passes."""
+        C = _symmetric(C)
         return Noise(np.linalg.inv(np.linalg.cholesky(C)))
 
     @staticmethod
     def info(I):
-        """Information I = A A^T gives L = A^T. Raises LinAlgError when I is not positive definite."""
+        """Information I = A A^T gives L = A^T. Raises as cov does. A covariance given as I passes."""
+        I = _symmetric(I)
         return Noise(np.swapaxes(np.linalg.cholesky(I), -1, -2))
 
     def whiten(self, M):
@@ -62,12 +71,23 @@ class Noise(NamedTuple):
         return (self.L @ M[..., None])[..., 0] if M.ndim == 2 else self.L @ M
 
 
+def _symmetric(S):
+    """S (..., d, d), or ValueError: np.linalg.cholesky reads only the lower triangle, and would take a whitener for a covariance.
+    The limit, 1e-4 of the largest entry, leaves room for the rounding of float32."""
+    S = np.asarray(S, float)
+    if (np.abs(S - np.swapaxes(S, -1, -2)) > 1e-4 * np.abs(S).max(initial=0.0)).any():
+        raise ValueError("a covariance or an information is symmetric, this matrix is not; a whitener L goes into Noise(L)")
+    return S
+
+
 # ---------------- the protocol ----------------
 
 class Factor:
     """Base of every factor; a subclass sets keys, noise and kernel through __init__ and writes error()."""
 
     def __init__(self, keys, noise, kernel=L2):
+        if not hasattr(noise, "whiten"):
+            raise TypeError(f"noise must be a factors.Noise, got {type(noise).__name__}: write Noise.sigmas(s), Noise.cov(C) or Noise.info(I)")
         self.keys = tuple((t, np.asarray(i, int)) for t, i in keys)
         self.noise, self.kernel = noise, kernel
 
@@ -127,19 +147,30 @@ class Between(Factor):
 class Position(Factor):
     """r = t_i - z: the position of a pose is measured (GNSS after conversion to the map frame, metres), for SE(2) or
     SE(3) poses T_WB = [R, t; 0, 1]. T Exp(d) moves t by R rho, so dr/d(rho, theta) = [R, 0]. # eq-position
-    Assumes the antenna sits at the body origin; a lever arm l adds -R l^ in the rotation columns."""
+    arm: where the antenna sits in the body (m), one place or one per row. Then r = t_i + R_i l - z, and the rotation columns are
+    -R l^. Without it the antenna is taken to sit at the body's origin, and a turn of the body looks like a motion of the arm's length."""
 
-    def __init__(self, G, name, i, z, noise, kernel=L2):
+    def __init__(self, G, name, i, z, noise, kernel=L2, arm=None):
         super().__init__([(name, i)], noise, kernel)
         self.G, self.z = G, np.asarray(z, float)
+        self.arm = None if arm is None else np.asarray(arm, float)
+        if arm is not None and self.arm.shape[-1:] != self.z.shape[-1:]:
+            raise ValueError(f"an arm of shape {self.arm.shape} for positions of {self.z.shape[-1]} coordinates")
 
     def error(self, X, jac=True):
         k = self.z.shape[-1]
+        R = X[:, :k, :k]
         r = X[:, :k, k] - self.z
+        if self.arm is not None:
+            l = np.broadcast_to(self.arm, r.shape)
+            r = r + np.einsum("mij,mj->mi", R, l)
         if not jac:
             return r, None
         J = np.zeros((len(X), k, self.G.dim))
-        J[:, :, :k] = X[:, :k, :k]
+        J[:, :, :k] = R
+        if self.arm is not None:
+            turn = np.stack([-l[:, 1], l[:, 0]], -1)[..., None] if k == 2 else -lie.hat(l)        # d(Exp(theta) l) / d theta
+            J[:, :, k:k + turn.shape[-1]] = R @ turn
         return r, [J]
 
 

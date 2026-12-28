@@ -243,3 +243,35 @@ def test_check_factor_does_not_pass_a_jacobian_that_is_nan():
     f, R2 = Distance(), 2                                        # a plain vector with two entries
     assert fa.check_factor(f, {"x": np.array([[3.0, 4.0]])}, {"x": R2}) < 1e-6
     assert fa.check_factor(f, {"x": np.zeros((1, 2))}, {"x": R2}) == np.inf
+
+
+def test_noise_refuses_what_is_no_noise():
+    C = np.array([[4.0, 1.0], [1.0, 2.0]])
+    for s in ([0.05, 0.0], [0.05, -1.0], [0.05, np.nan]):
+        with pytest.raises(ValueError, match="positive"):
+            fa.Noise.sigmas(s)
+    assert np.array_equal(fa.Noise.sigmas([0.5, np.inf]).L, [2.0, 0.0])                         # a row that says nothing
+    for make in (fa.Noise.cov, fa.Noise.info):
+        with pytest.raises(ValueError, match="symmetric"):
+            make(np.linalg.cholesky(C))                                                         # the whitener's own shape
+        make(np.linalg.inv(np.linalg.inv(C.astype(np.float32))))                                # symmetric up to rounding
+        assert make(np.stack([C, 1e-6 * C])).L.shape == (2, 2, 2)
+    with pytest.raises(TypeError, match="Noise.cov"):
+        fa.Prior(cl.SE2, "x", [0], np.eye(3)[None], np.eye(3))
+
+
+@pytest.mark.parametrize("G, k", [(cl.SE2, 2), (cl.SE3, 3)], ids=["SE(2)", "SE(3)"])
+def test_position_with_a_lever_arm(G, k):
+    """The antenna's place by GTSAM's transformFrom, a body that turns on the spot, and Jacobians by differences."""
+    rng = np.random.default_rng(2102)
+    X, z, arm = G.exp(rotations(G, rng.uniform(0.1, 3.0, M), rng)), rng.normal(size=(M, k)), rng.normal(size=(M, k))
+    unit_noise = fa.Noise.sigmas(np.ones(k))
+    f = fa.Position(G, "x", np.arange(M), z, unit_noise, arm=arm)
+    pose = (lambda T: gtsam.Pose3(T)) if k == 3 else (lambda T: gtsam.Pose2(T[0, 2], T[1, 2], np.arctan2(T[1, 0], T[0, 0])))
+    antenna = np.array([pose(T).transformFrom(a) for T, a in zip(X, arm)])
+    assert abs(f.error(X)[0] - (antenna - z)).max() < 1e-12
+    assert fa.check_factor(f, {"x": X}, {"x": G}) <= 1e-6
+    one = fa.Position(G, "x", np.arange(M), z, unit_noise, arm=arm[0])                       # one arm for all rows
+    assert abs(one.error(X)[0] - [(pose(T).transformFrom(arm[0])) - y for T, y in zip(X, z)]).max() < 1e-12
+    with pytest.raises(ValueError, match="arm"):
+        fa.Position(G, "x", np.arange(M), z, unit_noise, arm=np.zeros(k + 1))

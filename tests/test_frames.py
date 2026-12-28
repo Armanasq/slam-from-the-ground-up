@@ -176,3 +176,21 @@ def test_1_2b_vicon_held_out_against_evo():
     assert diff <= 1e-12
     with pytest.raises(ExtrapolationError):
         v.at(np.int64(v.stamps[-1] + 1))
+
+
+def test_a_transform_that_is_not_rigid_is_refused():
+    """In each place where a transform enters the tree; nothing is stored then. Three decimals are enough."""
+    T = np.eye(4)
+    T[:3, :3], T[:3, 3] = lie.exp_so3([0.3, -0.7, 1.1]), [1, 2, 3]
+    for bad, says in ((np.diag([1.0, 2.0, 1.0, 1.0]), "3.0e"), (T.T, "transposed"), (np.diag([1.0, 1.0, -1.0, 1.0]), "reflection"),
+                      (np.full((4, 4), np.nan), "not finite")):
+        tf = TransformBuffer()
+        with pytest.raises(ValueError, match=says):
+            tf.set_static("body", "cam", bad)
+        with pytest.raises(ValueError, match=says):
+            tf.set_dynamic("world", "body", [0, 10], np.stack([T, bad]))
+        tf.add("world", "body", 0, T)
+        with pytest.raises(ValueError, match=says):
+            tf.add("world", "body", 10, bad)
+        assert tf.frames() == {"world", "body"} and tf.latest_stamp("world", "body") == 0
+    tf.set_static("body", "cam", np.round(T, 3))

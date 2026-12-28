@@ -38,6 +38,7 @@ def drive():
 def test_gyro_finds_clock_and_rotation(flight):
     r = reference.against_gyro(*flight)
     assert abs(r.clock - CLOCK) < 4 * r.clock_sigma < 0.004
+    assert r.off_sigma.min() >= reference.UNSEEN
     assert (Rot.from_matrix(r.rotation) * X.inv()).magnitude() < np.radians(0.2)
     assert len(r.faults) == 2 and "late" in r.faults[0] and not r.unknown
 
@@ -109,3 +110,13 @@ def test_bad_input(flight):
     for bad in ((t[::-1], R, ti, w), (t[:-1], R, ti, w), (t, R, ti, np.where(w > 0.5, np.nan, w)), (t, R, np.zeros(len(ti)), w)):
         with pytest.raises(ValueError):
             reference.against_gyro(*bad)
+
+
+def test_two_stretches_with_frames_a_little_apart_are_no_contradiction(flight):
+    """What EuRoC shows: the frame moves by 0.1 deg from one stretch to the next, and each stretch alone looks far more certain than that."""
+    t, R, ti, w = flight
+    late = t > 20
+    R = np.where(late[:, None, None], R @ Rot.from_rotvec([0, 0, np.radians(0.2)]).as_matrix(), R)
+    a, b = (reference.against_gyro(t[k], R[k], ti, w, X.as_matrix(), CLOCK) for k in (~late, late))
+    apart, sigma = np.linalg.norm(a.off - b.off), np.hypot(a.off_sigma, b.off_sigma).max()
+    assert np.radians(0.1) < apart < 3 * sigma

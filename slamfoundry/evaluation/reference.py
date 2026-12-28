@@ -12,7 +12,7 @@ one regression. Over windows of 0.2 s and more, the rotation of the reference an
 rotation between the two frames, the clock offset, and for a gyroscope its bias and scale. A window's difference is linear in
 small errors of these, so all come from one robust least-squares fit, each with a sigma. sigma is taken from the scatter of the
 windows and not from a stated noise (the sandwich estimate), and `shows` is the smallest error that would have been
-noticed four times in five. On 20 s pieces of four EuRoC flights the results scatter by 0.9 to 1.2 sigma, the rotation about the IMU's z axis by 1.4: that sigma is too small, the cause is not known.
+noticed four times in five. The rotation's sigma holds 0.1 deg more, UNSEEN: between pieces of one EuRoC flight the frame moves by that much, which the scatter within a piece cannot show.
 
 What it cannot do. It finds a difference between two sensors and cannot say which of them is wrong; a third one can. A gyroscope says nothing
 about positions, and neither check sees a drift that builds up slowly, for that is what the second sensor does as well.
@@ -31,6 +31,8 @@ SURE = norm.isf(LEVEL / 2)           # sigmas from which one of them is reported
 BLIND = 0.05, np.radians(5)          # where shows is larger, in s and rad, the check counts as not made
 LEAST = 0.002, np.radians(1), 0.01   # smaller faults (s, rad, ratio) are not reported: LiDAR odometry and KITTI's calibration differ by
                                      # up to 0.5 deg, and the scale of a small gyroscope is not known to better than a percent
+
+UNSEEN = np.radians(0.1)             # sigma of a frame from one stretch of a recording to another, from pieces of 20 s of four EuRoC flights
 
 
 @dataclass
@@ -206,6 +208,7 @@ def _spread(A, r, reach):
 
 def _judge(rep, X, C, stated, clock):
     """Rotation X with covariance C and the clock against what was stated."""
+    C = C + UNSEEN**2 * np.eye(3)
     rep.rotation, rep.off, rep.off_sigma = X.as_matrix(), (X * Rot.from_matrix(stated).inv()).as_rotvec(), np.sqrt(np.diag(C))
     c, r, _ = rep.shows
     late = rep.clock - clock
