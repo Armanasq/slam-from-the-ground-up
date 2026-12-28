@@ -75,29 +75,49 @@ def gnc(prob, X0, loop, c2, loss="tls", warm=True, mu_step=1.4, max_outer=100, r
     weights_tol, or GM's mu has reached 1, and mu <- mu / mu_step (GM) or mu * mu_step (TLS).
     warm=True follows the paper: mu from the residuals after the first solve, each solve starts from the previous answer
     [@yang2020gnc, pdf pp. 3 to 4]. warm=False follows GTSAM 4.2: mu from the residuals at X0 and every solve from X0.
-    Returns (X, weights, history with mu, cost, number of weights at 1 and, with keep, X and w per outer iteration)."""
+    Returns (X, weights, SolveReport) with mu, cost, number of weights at 1 (key "inliers") and, with keep, X and w per
+    outer iteration. Its stop is the rule above that ended the loop ("cost", "weights", "mu"), "max_iter", or what the last
+    inner solve could not do ("singular", "not finite", "max_iter"); converged asks both loops."""
     solve_kw = {"method": "lm", "max_iter": 100, **solve_kw}
     w = np.ones(len(loop))
-    X = opt.solve(prob, X0, kernel=fixed(w), **solve_kw)[0]
+    X, last = opt.solve(prob, X0, kernel=fixed(w), **solve_kw)
     mu = gnc_mu0(chi2(prob, X if warm else X0), c2, loss)
     prev = 0.5 * float(np.sum(w * chi2(prob, X)))
-    hist = dict(mu=[], cost=[], inliers=[], X=[X] if keep else None, w=[w] if keep else None)
+    hist = opt.SolveReport()
+    hist["mu"], hist["cost"], hist["inliers"] = [], [], []
+    hist["X"], hist["w"] = [X] if keep else None, [w] if keep else None
     if mu <= 0:
-        return X, w, hist
+        return X, w, _gnc_end(hist, last, last.stop)
+    stop = "max_iter"
     for _ in range(max_outer):
         w = np.where(loop, gnc_weights(chi2(prob, X), mu, c2, loss), 1.0)
-        X = opt.solve(prob, X if warm else X0, kernel=fixed(w), **solve_kw)[0]
+        X, last = opt.solve(prob, X if warm else X0, kernel=fixed(w), **solve_kw)
         cost = 0.5 * float(np.sum(w * chi2(prob, X)))
         hist["mu"].append(mu); hist["cost"].append(cost); hist["inliers"].append(int(np.sum(w[loop] > 0.5)))
         if keep:
             hist["X"].append(X); hist["w"].append(w)
-        if (abs(cost - prev) / max(prev, 1e-7) < rel_cost_tol
-                or (loss == "tls" and np.all(np.abs(w - np.round(w)) <= weights_tol))
-                or (loss == "gm" and abs(mu - 1.0) < 1e-9)):
+        if abs(cost - prev) / max(prev, 1e-7) < rel_cost_tol:
+            stop = "cost"
+        elif loss == "tls" and np.all(np.abs(w - np.round(w)) <= weights_tol):
+            stop = "weights"
+        elif loss == "gm" and abs(mu - 1.0) < 1e-9:
+            stop = "mu"
+        if stop != "max_iter":
             break
         mu = max(1.0, mu / mu_step) if loss == "gm" else mu * mu_step
         prev = cost
-    return X, w, hist
+    return X, w, _gnc_end(hist, last, stop)
+
+
+def _gnc_end(rep, last, stop):
+    """rep with the outer loop's stop, or the failure of the last inner solve, which says more."""
+    failed = last.stop in ("singular", "not finite") or (last.stop == "max_iter" and not last.converged)
+    rep.stop = last.stop if failed else stop
+    rep.converged = bool(stop != "max_iter" and last.converged)
+    rep.accepted, rep.finite, rep.singular = len(rep["cost"]), last.finite, last.singular
+    if "_normal" in last.__dict__:
+        rep.normal_at(last._normal, last._order)
+    return rep
 
 
 # ---------------- switchable constraints ----------------

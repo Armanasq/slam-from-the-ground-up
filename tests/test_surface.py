@@ -42,6 +42,7 @@ ADDED = {
     "vio.run_window": ", fej=None",
     "vio.klt_tracks": ", equal_exposure=True",                               # 2026-12-24, cameras with separate exposure (V2_03)
     "place.sc_distance": ", least=None",                                     # 2026-12-28, sensors that do not see all round
+    "fusion.solve": ", max_iter=100, report=False",                          # 2026-12-28, how the solve went, on request
 }
 
 # Defaults changed on purpose since the freeze: the text now and the text frozen, with the date and the reason. An old call without the setting means

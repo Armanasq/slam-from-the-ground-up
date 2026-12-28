@@ -12,6 +12,7 @@ Conventions (chapters 03, 05, 07, 10):
 """
 from typing import NamedTuple, Optional
 import bz2
+from functools import partial
 import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve
@@ -20,7 +21,7 @@ from ..core import lie_single as lie
 from ..optim import factors, solve as core
 from ..frontend import vo
 from ..sensors.camera import project, project_jacobian
-from ..optim.opt import L2, at_minimum, huber
+from ..optim.opt import L2, SolveReport, at_minimum, huber
 from ..core.pose import inv_T
 
 
@@ -326,8 +327,8 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
     """Levenberg-Marquardt (or Gauss-Newton, method='gn') with the points eliminated by the Schur complement.
     The iteration is slamfoundry.opt.solve's, step for step: D = diag(H) ('marquardt') or I ('levenberg'), mu_0 = tau
     (marquardt) or tau max diag(H), gain ratio eq-gain, Nielsen's update, the same stopping tests. Only the linear
-    solve differs. fixed: see free_mask. Returns the state and a history like opt.solve's; with keep_steps the
-    accepted steps (dc, dp, D, mu) are kept, for the gauge identity of eq-ba-gauge-step. When the iterations run out,
+    solve differs. fixed: see free_mask. Returns the state and a SolveReport filled like opt.solve's; with keep_steps the
+    accepted steps (dc, dp, D, mu) are kept (key "steps"), for the gauge identity of eq-ba-gauge-step. When the iterations run out,
     converged stays False without a last look: the look costs a linearisation, which local_ba would pay at every
     keyframe."""
     free, cuda = free_mask(len(s.T), prob.cdim, fixed), _native.cuda("ba")
@@ -335,21 +336,23 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
         at = _LinearCuda(cuda, prob, s, free, scaling)
     else:
         at = _Linear(prob, s, kernel, free, scaling)
-    hist = dict(cost=[at.F], mu=[], accepted=0, factorisations=0, converged=False, singular=False,
-                finite=bool(np.isfinite(at.F)), steps=[] if keep_steps else None)
+    hist = SolveReport(cost=[at.F], finite=bool(np.isfinite(at.F)), held=int((~free).sum()),
+                       unknowns=int(free.sum()) + 3 * len(s.X))
+    hist["steps"] = [] if keep_steps else None
     if not hist["finite"]:
+        hist.stop = "not finite"
         return at.s, hist
-    mu, nu, size = None, 2.0, np.inf                  # size, |dx|, is read after a failed first factorisation
+    mu, nu, size, g_max = None, 2.0, np.inf, 0.0      # size, |dx|, is read after a failed first factorisation
     for _ in range(max_iter):
         g_max, h_max = at.linearise()
         if g_max <= g_tol:
-            hist["converged"] = True
+            hist["converged"], hist.stop = True, "gradient"
             break
         if method == "gn":
             try:
                 F, _, size = at.step(0.0)
             except np.linalg.LinAlgError:
-                hist["singular"] = True
+                hist["singular"], hist.stop = True, "singular"
                 break
             at.accept()
             hist["factorisations"] += 1
@@ -359,6 +362,7 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
                 hist["steps"].append((*at.last, None, 0.0))
             if not np.isfinite(F) or size <= dx_tol:
                 hist["converged"] = hist["finite"] = bool(np.isfinite(F))
+                hist.stop = "step" if hist["finite"] else "not finite"
                 break
             continue
         if mu is None:
@@ -388,8 +392,23 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
         hist["mu"].append(mu)
         if hist["singular"] or rho <= 0 or size <= dx_tol:
             hist["converged"] = not hist["singular"] and at.arrived(g_tol, dx_tol)
+            hist.stop = "singular" if hist["singular"] else "step" if size <= dx_tol else "damping"
             break
-    return at.s, hist
+    hist.rejected = hist["factorisations"] - hist["accepted"]
+    if not (hist["finite"] and np.isfinite(g_max)):   # after a step, or a Jacobian that holds NaN or inf
+        hist.stop = "not finite"
+    out = at.s
+    hist.normal_at(partial(_normal_matrix, prob, out, kernel, free), "COLAMD")   # minimum degree on A + A^T takes 9 x as long here
+    return out, hist
+
+
+def _normal_matrix(prob, s, kernel, free):
+    """H of the free unknowns at s, cameras first, built on the processor whichever path solved."""
+    U, V, W, _, _ = normal_blocks(prob, s, kernel, len(s.T), len(s.X))
+    E = _E(W, prob.ci, prob.pj, len(U), len(V))
+    U, V = (sp.bsr_matrix((B, np.arange(len(B)), np.arange(len(B) + 1))) for B in (U, V))  # full_hessian's block_diag is 100 x slower
+    keep = np.r_[free, np.ones(V.shape[0], bool)]
+    return sp.bmat([[U, E], [E.T, V]], format="csr")[keep][:, keep]
 
 
 class FullProblem:

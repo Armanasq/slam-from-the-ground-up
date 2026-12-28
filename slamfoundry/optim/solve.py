@@ -10,7 +10,7 @@ What it assumes, and what breaks first: the start must lie in the basin of the a
 certify.chordal_start gives a good one); residuals must be smooth along the step (not at Log's jump at pi, nor for a point
 crossing the camera plane, which no factor reports); and coordinates should be near the origin, because a position at 10^6 m carries 1e-10 m of rounding.
 """
-from dataclasses import dataclass, field
+from functools import partial
 import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve, svdvals
@@ -19,7 +19,7 @@ from . import factors as fa
 from .. import _native
 from .certify import _below
 from ..core import lie
-from .opt import L2, at_minimum
+from .opt import L2, SolveReport, at_minimum
 
 
 class Problem:
@@ -53,34 +53,6 @@ class Problem:
     def retract(self, values, dx):
         """values (+) dx, dx a dict {type: (n, dim)}."""
         return {**values, **{t: fa.retract(M, values[t], dx[t]) for t, M in self.manifolds.items()}}
-
-
-@dataclass
-class SolveReport:
-    """How a solve went. nullity is the number of directions at the answer that no factor sees (6 for a 3-D map with
-    nothing held, 7 with one camera): when it is not 0 the answer is one of a family, and a covariance does not exist.
-    nullity_from says which test gave it, "svd" or "ldl"; nullity_sure is False when an eigenvalue sits where the LDL
-    test cannot tell weak from unseen, or when the two tests disagree.
-    chi2 is the sum of squared whitened residuals at the answer and dof the number of equations minus the unknowns that they
-    determine. With the right noise chi2 / dof is near 1: far above, the stated noise is too small or a factor is wrong, and
-    a covariance from this problem is too small with it. Both are None when a factor has a robust kernel, whose cost is no chi2.
-    With rank=False the nullity is not known and dof is that of a fully determined problem."""
-    stop: str = "max_iter"          # why it stopped: "gradient", "step", "cost" (it falls no more), "max_iter", "singular" (no damping made
-    #                                 H positive definite), "damping" (none made the cost fall) or "not finite" (a residual
-    #                                 or a Jacobian holds NaN or inf; failures names the factor)
-    converged: bool = False         # opt.at_minimum at the answer: gradient or undamped step, whatever the stop was
-    cost: list = field(default_factory=list)          # at the start and after every accepted step
-    mu: list = field(default_factory=list)            # damping of every accepted step
-    accepted: int = 0
-    rejected: int = 0
-    unknowns: int = 0               # free scalar unknowns
-    held: int = 0                   # tangent coordinates held constant
-    nullity: int = None             # None when the rank test was switched off, or the solve ended "not finite"
-    nullity_from: str = None
-    nullity_sure: bool = None
-    failures: list = field(default_factory=list)      # (iteration, what happened)
-    chi2: float = None
-    dof: int = None
 
 
 # ---------------- linearisation ----------------
@@ -311,7 +283,7 @@ def _free(fixed, n, d):
 # ---------------- Levenberg-Marquardt ----------------
 
 def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol=0.0, rank=True):
-    """Minimise prob from values; returns (values, SolveReport). # eq-gn-step
+    """Minimise prob from values; returns (values, SolveReport); read its status first. # eq-gn-step
     Each step solves (H + mu D) dx = -g with D = diag(H) (Marquardt) and mu_0 = tau. The gain ratio r is the fall of the cost
     over the fall that the model promised. After an accepted step mu falls to a tenth if r > 3/4 and to a third if r > 1/4.
     Where such a fall was too bold and steps had to be rejected, the next 4 accepted steps (then 16, 64, ...) follow Nielsen's
@@ -393,9 +365,11 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
             break
     g, D = st.gradient_and_scale(H)
     if not (np.isfinite(rep.cost[-1]) and np.isfinite(g).all()):     # at the start or after the last step; the rank test would raise
-        rep.stop = "not finite"
+        rep.stop, rep.finite = "not finite", bool(np.isfinite(rep.cost[-1]))
         rep.failures.append((rep.accepted, _not_finite(prob, values)))
         return values, rep
+    rep.singular = rep.stop == "singular"
+    rep.normal_at(partial(_normal_matrix, prob, values))
     rep.converged = at_minimum(g, D, rep.cost[-1], lambda m: st.step(H, m, D), g_tol, dx_tol)
     if rank:
         rep.nullity, rep.nullity_from, rep.nullity_sure = nullity(prob, values)
@@ -403,6 +377,11 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
         rep.chi2 = 2 * rep.cost[-1]
         rep.dof = sum(f.residual(values).size for f in prob.factors) - rep.unknowns + (rep.nullity or 0)
     return values, rep
+
+
+def _normal_matrix(prob, values):
+    J = jacobian(prob, values)
+    return J.T @ J
 
 
 def _not_finite(prob, values):
