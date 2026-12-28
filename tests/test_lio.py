@@ -480,3 +480,53 @@ def test_odometry_follows_a_turn_that_begins_from_one_scan_to_the_next():
         E = pose.inv_T(T[i]) @ od.step(scan(i))
         assert np.linalg.norm(E[:3, 3]) < 0.1 and np.degrees(np.linalg.norm(lie.log_so3(E[:3, :3]))) < 0.3, (i, od.share[-2:])
     assert not any(od.lost)
+
+
+def test_lio_takes_a_time_for_every_sample():
+    """No scan matches, so the IMU decides. By hand: accelerations of 1, 2 and -1 m/s^2 along x held for 0.1, 0.3 and 0.05 s give v = 0.1, 0.7, 0.65 and
+    x = 0.005, 0.125, 0.15875. White noise of density s gives the velocity a variance of s^2 times the 0.45 s, however they are cut up."""
+    s, dt, a = 0.02, np.array([0.1, 0.3, 0.05]), np.array([[1, 0, 9.81], [2, 0, 9.81], [-1, 0, 9.81]])
+    Q = np.zeros((12, 12))
+    Q[3:6, 3:6] = np.eye(3) * s**2 / np.median(dt)
+    f = lio.LIO([0, 0, -9.81], Q, np.zeros((15, 15)) + 1e-12 * np.eye(15))
+    f.step(room(20000, 0))
+    f.step(_shell(0), np.zeros((3, 3)), a, dt)
+    assert np.allclose(f.x[2], [0.65, 0, 0], atol=1e-12) and np.allclose(f.x[1], [0.15875, 0, 0], atol=1e-12)
+    assert np.allclose(np.diag(f.P)[6:9], s**2 * 0.45, rtol=1e-6)
+    for bad in (dt[:2], [0.1, 0, 0.1], [0.1, np.nan, 0.1]):
+        with pytest.raises(ValueError, match="dt"):
+            f.step(_shell(0), np.zeros((3, 3)), a, bad)
+
+
+def test_lio_with_the_lidar_somewhere_else_on_the_imu():
+    """The IMU turns by 0.5 rad/s about z on the spot, and the LiDAR sits 0.8 m in front of it, turned by a quarter and tilted. By hand: after 1 s the IMU is at the
+    origin, turned by 0.5 rad, and the LiDAR has gone from (0.8, 0) to 0.8 (cos 0.5, sin 0.5). The same filter with the points given in the IMU's frame is the
+    case of one frame, and equals it. With the mount left out the pose is wrong by far more."""
+    M = pose.make_T(pose.rotvec_to_R([0, 0, np.pi / 2]) @ pose.rotvec_to_R([0.3, 0, 0]), [0.8, 0.0, 0.2])
+    w, a, err = np.tile([0, 0, 0.5], (10, 1)), np.tile([0, 0, 9.81], (10, 1)), {}
+    for name, T_IL in (("right", M), ("one frame", None), ("left out", None)):
+        f = _filter([0, 0, 0])
+        f = lio.LIO(f.g, f.Q, f.P, T_IMU_LIDAR=T_IL)
+        for i in range(11):
+            P = pose.transform(pose.inv_T(pose.make_T(pose.rotvec_to_R([0, 0, 0.05 * i]), np.zeros(3))), room(20000, i))
+            T = f.step(P if name == "one frame" else pose.transform(pose.inv_T(M), P), w, a, 0.01)
+        want = pose.make_T(pose.rotvec_to_R([0, 0, 0.5]), np.zeros(3))
+        err[name] = np.linalg.norm(T[:3, 3]), np.linalg.norm(lie.log_so3(want[:3, :3].T @ T[:3, :3]))
+        if name == "right":
+            assert np.abs((T @ M)[:3, 3] - [0.8 * np.cos(0.5), 0.8 * np.sin(0.5), 0.2]).max() < 0.02 and not any(f.lost)
+    assert max(err["right"]) < 0.02 and np.allclose(err["right"], err["one frame"], atol=1e-6)
+    assert max(err["left out"]) > 10 * max(err["right"])
+    with pytest.raises(ValueError, match="T_IMU_LIDAR"):
+        lio.LIO(f.g, f.Q, f.P, T_IMU_LIDAR=2 * np.eye(4))
+
+
+def test_lio_finds_the_speed_it_was_not_told():
+    """The car drives at 10 m/s when the filter starts, which takes it for standing, known to 10 m/s. Known answer: the poses, 1 m apart. The planes ahead are 1 m off at first
+    and have hardly any weight, so what the scan holds must not be judged before the pose has settled."""
+    scan, T = _street_corner()
+    q = np.diag([1e-6] * 3 + [1e-4] * 3 + [1e-12] * 6)
+    f = lio.LIO([0, 0, -9.81], q, np.diag([1e-8] * 6 + [100.0] * 3 + [1e-4] * 3 + [1e-2] * 3))
+    for i in range(6):
+        E = pose.inv_T(T[i]) @ f.step(scan(i), np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1)), 0.01)
+        assert np.linalg.norm(E[:3, 3]) < 0.03, i
+    assert not any(f.lost) and np.linalg.norm(f.x[2] - [10, 0, 0]) < 0.3

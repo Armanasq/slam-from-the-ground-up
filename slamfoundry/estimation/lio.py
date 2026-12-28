@@ -10,7 +10,7 @@ from ..core._lazy import njit                # numba.njit(cache=True), applied a
 from scipy.linalg import eigh
 from scipy.spatial import cKDTree
 from ..core.lie_single import exp_so3, jr_so3, log_so3
-from ..core.pose import hat, transform
+from ..core.pose import hat, rigid_fault, transform
 from .. import _native
 from ..frontend import registration as rg
 
@@ -412,7 +412,7 @@ def loam_planar(P, n, sectors=4, half=5):
 
 # ---------- LiDAR-inertial: an error-state iterated Kalman filter after FAST-LIO2 ----------
 # State x = (R, p, v, bg, ba) with R = R_WI, p, v in the world frame; error state dx (15) with the rotation error on
-# the right, R = R_hat Exp(dtheta). Gravity and the LiDAR-IMU extrinsic are known here (FAST-LIO2 estimates both).
+# the right, R = R_hat Exp(dtheta). Gravity and the LiDAR's place on the IMU are known here (FAST-LIO2 estimates both).
 
 def imu_propagate(x, P, w_m, a_m, dt, Q, g):
     """One IMU step of eq-lio-prop: the mean by eq-lio-kin (FAST-LIO2 eq. 2 without the extrinsic), the error-state
@@ -486,13 +486,18 @@ def p2pl_rows(Pw, Ps, R, lmap, max_dist, k=5):
 
 class LIO(_ScanToMap):
     """LiDAR-inertial odometry after FAST-LIO2: IMU propagation between scans (eq-lio-prop) and the iterated update
-    eq-iekf against the same local map as Odometry. The LiDAR frame is the IMU frame (extrinsic identity) and gravity
-    g (world frame) is given. sigma: standard deviation of one point-to-plane residual (m).
+    eq-iekf against the same local map as Odometry. T_IMU_LIDAR maps the LiDAR's points into the IMU's frame; none means that the two are one.
+    State, poses and map are the IMU's: the world is its frame at the first scan, gravity g is given there, and the LiDAR's pose is poses[k] @ T_IMU_LIDAR.
+    A wrong one is not noticed. sigma: standard deviation of one point-to-plane residual (m).
     share, weak and lost are Odometry's. A scan changes the state only along what it holds. Along what is weak, and in everything if fewer than six points
     match, the pose rests on the IMU and P grows as it should; there the state is good for as long as the IMU is (chapter 26, sec-lidar-lost)."""
 
     def __init__(self, g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0,
-                 first_max_dist=2.0, lmap=None, min_share=0.49):
+                 first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None):
+        fault = T_IMU_LIDAR is not None and (rigid_fault(T_IMU_LIDAR) if np.isfinite(T_IMU_LIDAR).all() else "not finite")
+        if fault:
+            raise ValueError(f"T_IMU_LIDAR is not a rigid transform: {fault}")
+        self.T_IMU_LIDAR = T_IMU_LIDAR
         self.g, self.Q, self.sigma = np.asarray(g, float), Q, sigma
         self.x = (np.eye(3), np.zeros(3), np.asarray(v0, float), np.zeros(3), np.zeros(3))
         self.P = P0.copy()
@@ -501,28 +506,43 @@ class LIO(_ScanToMap):
         self._begin(lmap, min_share)
 
     def step(self, P, gyro=None, acc=None, dt=None):
-        """P: scan (N, 3); gyro, acc (n, 3): IMU samples since the previous scan, each held for dt seconds."""
+        """P: scan (N, 3) in the LiDAR's frame; gyro, acc (n, 3): IMU samples since the previous scan; dt: how long each is held, s, one number or
+        n of them. They have to add up to the time between the scans. Q holds for the median dt; for a longer sample the white noise falls and the walk grows."""
+        if self.T_IMU_LIDAR is not None:
+            P = transform(self.T_IMU_LIDAR, P)
         merge = P[keep_first_per_voxel(P, self.voxel_merge)]
         src = merge[keep_first_per_voxel(merge, self.voxel_src)]
-        n, weak = len(src), np.zeros((0, 6))                         # the first scan is the map
+        n, weak, last = len(src), np.zeros((0, 6)), None                         # the first scan is the map
         if self.poses:
-            for w, a in zip(gyro, acc):
-                self.x, self.P = imu_propagate(self.x, self.P, w, a, dt, self.Q, self.g)
+            n = len(gyro)
+            if len(acc) != n or np.shape(dt) not in ((), (n,)):
+                raise ValueError(f"{n} samples of the gyro, {len(acc)} of the accelerometer and dt of shape {np.shape(dt)}")
+            held = np.broadcast_to(dt, n).astype(float)
+            if not (held > 0).all():
+                raise ValueError("every dt has to be above 0")
+            for w, a, d in zip(gyro, acc, held):
+                k = np.repeat([1, d / np.median(held)], 6) / np.sqrt(d / np.median(held))
+                self.x, self.P = imu_propagate(self.x, self.P, w, a, d, self.Q * np.outer(k, k), self.g)
             md = self.first_max_dist if len(self.poses) == self.start + 1 else self.max_dist
 
+            keep = None
+
             def residuals(x):
-                nonlocal n, weak
+                nonlocal n, last
                 Pw = src @ x[0].T + x[1]
                 z, H, wgt = p2pl_rows(Pw, src, x[0], self.lmap, md)
-                n = len(z)
-                if n >= 6:
-                    J = np.hstack([H[:, 3:6], H[:, :3] @ x[0].T])     # H for (rho, phi) as in scan_to_map: phi = R dtheta
-                    weak, held = weak_directions(J.T @ (wgt[:, None] * J), Pw, x[1], self.lmap, md)
-                    if len(weak):                                    # the scan has no say there
-                        J = J @ held
-                        H[:, 3:6], H[:, :3] = J[:, :3], J[:, 3:] @ x[0]
+                J = np.hstack([H[:, 3:6], H[:, :3] @ x[0].T])         # H for (rho, phi) as in scan_to_map: phi = R dtheta
+                n, last = len(z), (J, wgt, Pw, x[1])
+                if keep is not None:
+                    J = J @ keep
+                    H[:, 3:6], H[:, :3] = J[:, :3], J[:, 3:] @ x[0]
                 return z, H, self.sigma ** 2 / wgt
             x, cov, it = iekf_update(self.x, self.P, residuals)
+            if n >= 6:                                               # judged at the end: from afar the planes ahead have large residuals and hardly any weight
+                J, wgt, Pw, o = last
+                weak, keep = weak_directions(J.T @ (wgt[:, None] * J), Pw, o, self.lmap, md)
+                if len(weak):                                        # once more, and the scan has no say there
+                    x, cov, it = iekf_update(self.x, self.P, residuals)
             if n >= 6:                                               # fewer match by chance
                 self.x, self.P = x, cov
             self.iters.append(it)

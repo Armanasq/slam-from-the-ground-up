@@ -245,3 +245,9 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
 - KITTI 00 with every second, third and fourth scan only, twelve stretches of 360 scans, steps more than 0.3 m or 1 degree from the odometry on all scans: 0, 60 and 244 before, 0, 0 and 16 after. The 16 are one
   stretch that begins at 18 m/s without a prediction
 - All of 00 at ten scans per second gives equal bits with the second registration, and so do 100 fresh starts
+- `LIO` takes the place of the LiDAR on the IMU and a time for every sample. By hand: an IMU that turns on the spot moves a LiDAR 0.8 m in front of it on a circle. A simulated drive of 40 m at 10 m/s with a
+  corner, LiDAR 1.2, 0.3 and 0.9 m away, turned by 90 and tilted by 15 degrees, two towns: at most 0.014 and 0.013 m off, the same as with both in one frame; with the lever left out 3.0 and
+  3.1 m, with all of it left out 53 and 42 m
+- That drive found a fault in the repair above, made an hour before: the filter ran 34 m off in one of the two towns, also with one frame. It judged the geometry in every iteration, and as long as the pose is 1 m
+  off, the planes ahead have large residuals and hardly any weight, so the way ahead looked weak and the scan was refused its say. It is judged now when the update has settled. The seven stretches of KITTI 00 had not
+  shown it, because the filter gave equal bits there with either form
