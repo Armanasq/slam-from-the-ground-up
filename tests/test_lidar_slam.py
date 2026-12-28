@@ -164,3 +164,40 @@ def test_a_loop_the_others_contradict_is_dropped(rounds):
         assert "worse than odo_sigma says" in str(slam)            # it drifts by 0.03 deg every 2 m, always to the same side
     finally:
         slam.loops, slam.solved = good, None
+
+
+def test_asking_for_poses_during_a_drive_changes_nothing_later():
+    rng = np.random.default_rng(3)
+    world = town(rng)
+    T = np.array(block() + block()[:30])
+    scans = [scan(world, t, rng) for t in T]
+    tried = []
+    for ask in (False, True):
+        slam = lidar_slam.LidarSLAM(lidar_slam.Settings(gap=250.0), Given(T))
+        slam._register = lambda i, j, src, shift, context: f"not tried, {len(src.P)} points"      # so that refused says what was searched
+        for n, P in enumerate(scans):
+            slam.step(P)
+            if ask and n % 3 == 0:
+                slam.solve()
+        slam.solve()
+        tried.append(slam.refused)
+    assert tried[0] and tried[1] == tried[0]
+
+
+def test_keyframes_without_a_loop_are_carried_on_as_the_solver_would(rounds):
+    T, odo, slam = rounds
+    slam.solve()
+    keep = [list(x) for x in (slam.key, slam.way, slam.odometry.poses)]
+    try:
+        for _ in range(20):                                        # 40 m more, straight on, and nothing seen twice
+            slam.odometry.poses.append(slam.odometry.poses[-1] @ lie.exp_se3([2.0, 0, 0, 0, 0, 0.02]))
+            slam.way.append(slam.way[-1] + 2.0)
+            slam.key.append(len(slam.odometry.poses) - 1)
+        slam.done = len(slam.key)
+        Y, v = slam.solve()                                        # carried on
+        slam.solved = None
+        X, w = slam.solve()                                        # the solver, over every keyframe
+        assert len(Y) == len(X) and np.array_equal(v, w) and np.abs(Y - X)[:, :3].max() < 1e-9, np.abs(Y - X).max()
+    finally:
+        slam.key[:], slam.way[:], slam.odometry.poses[:] = keep
+        slam.done, slam.solved = len(slam.key), None

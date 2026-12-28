@@ -74,7 +74,9 @@ class LidarSLAM:
         self.loops, self.refused = [], []                          # Loop; (j, i, reason)
         self.searched = -np.inf                                    # m driven at the last keyframe searched
         self._clouds = {}                                          # the last local maps made into clouds
-        self.done, self.solved = 0, None                           # keyframes searched for a loop; (number of loops, poses, weights, chi2, dof)
+        self.done = 0                                              # keyframes searched for a loop
+        self._ahead = None                                         # what to forget when solve() had to search before the maps were complete
+        self.solved = None                                         # (the loops solved with, poses, weights, chi2, dof)
 
     def step(self, P):
         """One scan. Returns its pose by odometry; the corrected ones come from trajectory()."""
@@ -86,6 +88,10 @@ class LidarSLAM:
                 np.linalg.norm(lie.log_so3(poses[self.key[-1]][:3, :3].T @ T[:3, :3])) >= self.cfg.turn:
             Q = P[lio.keep_first_per_voxel(P, self.cfg.voxel)]
             sc = place.scan_context(Q, lmax=self.cfg.lmax, z_offset=-np.quantile(Q[:, 2], 0.01))
+            if self._ahead:                                        # asked in mid-drive: search those keyframes again, with whole maps
+                self.done, self.searched, loops, refused = self._ahead
+                del self.loops[loops:], self.refused[refused:]
+                self._ahead = None
             self.key.append(len(poses) - 1)
             self.scans.append(Q)
             self.contexts.append(sc)
@@ -171,14 +177,20 @@ class LidarSLAM:
         return Loop(i, j, T, A @ left @ A.T + np.diag(np.repeat(np.square(cfg.loop_sigma), 3)), float(overlap), context)
 
     def solve(self):
-        """Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped. Solved anew when loops have come.
+        """Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped. Solved anew when the loops have changed;
+        keyframes that came without a loop hang on the last solve by their odometry, which is where the solver would put them.
+        The newest keyframes are searched with the part of their maps that is there, and searched again when the drive goes on, so
+        that asking changes nothing later.
 
         The loops are chosen with an odometry `doubt` times worse than odo_sigma, and the poses come from odo_sigma itself. An odometry
         that drifts more than it is said to would otherwise outvote right loops, all of them at once."""
-        while self.done < len(self.key):                           # the last keyframes have no scans after them
-            self._search(self.done)
-            self.done += 1
-        if self.solved is None or self.solved[0] != (len(self.key), len(self.loops)):
+        if self.done < len(self.key):                              # the last keyframes have no scans after them
+            self._ahead = self.done, self.searched, len(self.loops), len(self.refused)
+            while self.done < len(self.key):
+                self._search(self.done)
+                self.done += 1
+        used = tuple((l.i, l.j, l.T.tobytes(), l.cov.tobytes()) for l in self.loops)
+        if self.solved is None or self.solved[0] != used:
             X = np.array([self.odometry.poses[k] for k in self.key])
             way = np.array([self.way[k] for k in self.key])
             sigma = np.repeat(self.cfg.odo_sigma, 3)
@@ -193,7 +205,12 @@ class LidarSLAM:
                 kept = [(i, j, T, Noise.sigmas(s)) for i, j, T, s in chain] + [e for e, keep in zip(loops, w) if keep]
                 X, h = opt.solve(graph.PoseGraph(lie.SE3, len(X), kept, fixed=[0]), X)
                 cost, dof = 2 * h["cost"][-1], h["dof"]
-            self.solved = (len(self.key), len(self.loops)), X, w, cost, dof
+            self.solved = used, X, w, cost, dof
+        X = self.solved[1]
+        if len(X) < len(self.key):                                 # no new loop: nothing before them can move
+            new, last = self.key[len(X):], self.odometry.poses[self.key[len(X) - 1]]
+            X = np.concatenate([X, X[-1] @ inv_T(last) @ np.array([self.odometry.poses[k] for k in new])])
+            self.solved = used, X, *self.solved[2:]
         return self.solved[1], self.solved[2]
 
     def trajectory(self):
