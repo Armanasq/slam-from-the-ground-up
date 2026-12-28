@@ -10,6 +10,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   21 and 32 use these flights
 - The ground truth of KITTI 00 is too long at its start: 5.16 m over the first six frames, where scan registration gives 4.19 m and stereo cameras 4.28 m.
   At frames 100 and 1000 the three agree within about 2 %. How far the fault lasts has not been measured
+- The orientation in EuRoC's reference of V1_01 is wrong by over 2 deg, as OpenVINS' documentation says: at rest the accelerometer's mean is 2.85 deg from its vertical, and 0.59 deg
+  from that of the reference OpenVINS recomputed. On V2_01, V2_02 and MH_03 it is 0.5 to 1.0 deg. The positions are not concerned
 - Chapter 15 has no loop-closure data from outside KITTI and EuRoC
 - Chapter 26, M4: rests on the sequence it was developed on, and a third of the frames stop at the iteration cap
 - `io.kalibr` finds a transform that stands under the wrong name only where the file holds `T_cn_cnm1` too. Of the 17 camera chains it was tried on, 8 do
@@ -22,6 +24,13 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   Its check on a sixth flight, V2_03, fails: that flight needs a still larger value (steps 10 to 13 there)
 - `vio.klt_tracks` assumes images of equal brightness. On V2_03 the right one is half as bright for long stretches, and the MSCKF is off by up to metres. `equal_exposure=False` corrects it (69 to 107 mm over six
   tracking runs), but is not confirmed on a fresh flight, does not cover vignetting, and is off by default
+- `vio.StereoInertial` has run on five EuRoC flights and on rendered images only. There the camera and the IMU share a trigger, so a time offset and stamps between the IMU's samples
+  are tested on rendered images alone. Mono-inertial use is untested, equidistant lenses are refused, and nothing starts it again after the tracks were lost
+- `vio.StereoInertial` measures the row offset once, on the first pair that has a stereo match. If that pair shows little, a wrong offset stays, and shows as the warning that few tracks have a stereo match
+- `vio.init_at_rest` cannot separate a tilt from the accelerometer's bias across gravity: 0.4 to 0.9 deg on three EuRoC flights. It sees a turn or a motion of the points above 0.0025 rad/s: at 20 m from everything
+  in view a drift of 5 cm/s is taken for rest. Its limits were set on the flights it was tested on
+- `vio.StereoInertial` finds a `T_BC` that is turned round after 2 to 7 s on five EuRoC flights, once the body has turned enough; the states before that are wrong. It cannot find one whose rotation is its own
+  inverse, such as none at all, or any other error of `T_BC`
 - One run of the tracker per flight says little about small differences: on MH_01 noise of one grey level in the images moves the MSCKF's ATE by 13.5 % (standard deviation, six runs)
 - Chapter 20: the sliding window does not fix its first estimates (FEJ). On simulated flights of 15 s its covariance is honest without
   it (`tools/window_nees.py`); longer flights and real ones have not been tested for this
@@ -67,5 +76,5 @@ The library checks what it is given where a wrong value can be told from a right
 - A diagonal information given to a `PoseGraph` as the whitener L. The solve is silent, because a wrong loop closure leaves the same trace; `covariance` warns
   when the deviations are below 0.1 m and rad.
   A covariance given as L is reported after the solve, unless its deviations are above about 0.2 m or rad
-- `T_BC` inverted, in `calib.run_vio`: an ATE of 54 m on 19 s of EuRoC V2_01 where 0.010 m is right. An IMU clock that is 50 ms late: 0.036 m
+- `T_BC` inverted, in `calib.run_vio` (`vio.StereoInertial` reports it): an ATE of 54 m on 19 s of EuRoC V2_01 where 0.010 m is right. An IMU clock that is 50 ms late: 0.036 m
 - Integer stamps in milliseconds from zero, and one stamp alone, in any unit

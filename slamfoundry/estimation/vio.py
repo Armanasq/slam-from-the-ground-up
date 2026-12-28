@@ -1,7 +1,8 @@
 """Visual-inertial estimation (chapter 20): a simulator with exact truth, visual-inertial initialisation (gyro bias,
 gravity, velocity, scale), a sliding-window optimiser with preintegrated IMU factors, stereo reprojection factors and
 Schur marginalisation, an MSCKF with the landmark null-space projection and an optional first-estimates Jacobian (FEJ),
-a loosely coupled EKF, a KLT stereo front end, and the observability matrix of the linearised filter.
+a loosely coupled EKF, a KLT stereo front end, the observability matrix of the linearised filter, and StereoInertial, which
+joins rectification, front end, start and window into one object that takes one image pair at a time.
 
 Conventions (chapters 01, 03, 19):
 - States are body (IMU) poses in a z-up world, R = R_WB, p = p_WB, v in the world frame; biases (b_g, b_a) as in
@@ -14,6 +15,7 @@ Conventions (chapters 01, 03, 19):
   (left) attitude error, as Huang et al. 2014 choose it so that the propagation Jacobian is a transition matrix
   [@huang2014towards, pdf p. 4]. A clone holds (theta, p) of the body at an image time.
 """
+import collections
 import functools
 import warnings
 import math
@@ -23,6 +25,7 @@ from scipy.linalg import cho_factor, cho_solve, qr
 from scipy.stats import chi2
 from ..sensors.imu import GRAVITY, strapdown, strapdown_step
 from ..core.lie_single import exp_so3, log_so3, hat, jr_so3
+from ..core.pose import inv_T
 from .. import _native
 from ..sensors import preint as pre
 
@@ -270,6 +273,62 @@ def gravity_rotation(g):
     if s < 1e-12:
         return np.eye(3) if co > 0 else np.diag([1.0, -1.0, -1.0])
     return exp_so3(c / s * np.arctan2(s, co))
+
+
+def init_from_vision(tracks, K, b, T_BC, imu, n_init=21):
+    """Chapter 20's initialisation (its validate.py, init_from_vision) on the first n_init keyframes: stereo-only
+    window, gyro bias (eq-gyro-bias), then alignment with s = 1 (eq-align). Uses the T_BC it is given."""
+    cam = Cam(K, b, T_BC, 1.0)
+    TCB = inv_T(T_BC)
+    x0v = State(TCB[:3, :3], TCB[:3, 3], np.zeros(3), np.zeros(3), np.zeros(3))
+    tv, xv = run_window(tracks[:n_init], cam, x0v, imu=None)
+    R_B = np.array([x.R for x in xv])
+    pc = np.array([x.R @ T_BC[:3, 3] + x.p for x in xv])
+    bg = np.zeros(3)
+    for _ in range(2):
+        pims = [imu_between(*imu, tv[i], tv[i + 1], bg, np.zeros(3), Noise()) for i in range(len(tv) - 1)]
+        bg = gyro_bias(R_B, pims)
+    pims = [imu_between(*imu, tv[i], tv[i + 1], bg, np.zeros(3), Noise()) for i in range(len(tv) - 1)]
+    al = align(R_B, pc, pims, T_BC[:3, 3], s=1.0)
+    Rw = gravity_rotation(al["g"])
+    return State(Rw @ xv[0].R, Rw @ xv[0].p, Rw @ al["v"][0], bg, np.zeros(3))
+
+
+def init_at_rest(tracks, K, imu):
+    """The state of a body that did not move during tracks, keyframes [(t, ids, z)] of klt_tracks over a second or so, or None if it did, or if that
+    cannot be told. imu = (t, gyro, acc) must cover them. The mean of the gyro is then its bias, and the mean of the accelerometer points up.
+    Of the accelerometer's bias only the part along gravity shows, as a length other than GRAVITY; the rest of it tilts the state, by 0.6 deg for
+    0.1 m/s^2. Position and yaw are free and set to zero (the smallest turn that brings gravity down).
+
+    The images decide whether the body moved: at least 15 tracks, half of them turned by less than 0.0025 rad per second of stretch since its
+    first keyframe, half of the 0.005 rad/s to which the gyro's bias is wanted, and no more turn than that of the image about its
+    centre, which moves the points near it too little to show. The IMU cannot decide alone: on EuRoC the accelerometer spreads
+    by 1.5 m/s^2 before take-off, motors on, and by 0.4 in smooth flight at 0.4 m/s. It has to agree, though, because a view can stand still while
+    the body moves: between the two halves of the stretch the gyro's mean may change by 0.01 rad/s and the accelerometer's by 0.34 m/s^2, twice 1 deg of
+    gravity. A steady speed with a view that moves along is taken for rest.
+    That images and IMU are both asked is also how OpenVINS starts (ov_init, StaticInitializer and InertialInitializer; GPL, read, not copied); its
+    limits are 10 px and a spread of 1.5 m/s^2."""
+    (t0, ids0, z0), t1 = tracks[0], tracks[-1][0]
+    f = np.array([K[0, 0], K[1, 1]])
+    for _, ids, z in tracks[1:]:
+        _, a, b = np.intersect1d(ids0, ids, return_indices=True)
+        if len(a) < 15:
+            return None
+        q = z0[a, :2] / f
+        d, q = z[b, :2] / f - q, q - q.mean(0)
+        roll = (q[:, 0] @ d[:, 1] - q[:, 1] @ d[:, 0]) / (q**2).sum()                # least squares, with a free shift
+        if max(np.median(np.linalg.norm(d, axis=1)), abs(roll)) > 0.0025 * (t1 - t0):
+            return None
+    t, gyro, acc = imu
+    half = [(t >= a - _ON) & (t <= b + _ON) for a, b in ((t0, 0.5 * (t0 + t1)), (0.5 * (t0 + t1), t1))]
+    if min(h.sum() for h in half) < 2:
+        return None
+    for x, most in (gyro, 0.01), (acc, 0.34):
+        if np.linalg.norm(x[half[0]].mean(0) - x[half[1]].mean(0)) > most:
+            return None
+    bg, up = (x[half[0] | half[1]].mean(0) for x in (gyro, acc))
+    g = np.linalg.norm(up)
+    return State(gravity_rotation(-up), np.zeros(3), np.zeros(3), bg, (g - GRAVITY) * up / g)
 
 
 # ---------------------------------------------------------------- IMU between keyframes
@@ -521,7 +580,6 @@ class Window:
     def _pnp(self, ids, z):
         """Body pose from the landmarks already in the window seen by this keyframe: P3P in RANSAC (slamfoundry.vo)."""
         from ..frontend.vo import pnp_ransac
-        from ..core.pose import inv_T
         m = [(self.L[self.key[tr]], zz[:2]) for tr, zz in zip(ids, z) if tr in self.key and self.key[tr] in self.L]
         if len(m) < 10:
             return None
@@ -844,6 +902,18 @@ class _Flat:
                 dict(zip(self.keys, self.L)))
 
 
+def _keyframe(w, kf, imu, x0, sig, dt=None):
+    """Put keyframe kf = (t, track ids, z) into window w: the first at the state x0 with the prior sig, a later one with imu = (t, gyro, acc), or
+    None, preintegrated since the one before. run_window and StereoInertial both do it here."""
+    t, ids, z = kf
+    if not w.X:
+        w.add(t, ids, z, None, x0)
+        w.set_prior(sig)
+        return
+    xb = w.X[-1]
+    w.add(t, ids, z, None if imu is None else imu_between(*imu, w.t[-1], t, xb.bg, xb.ba, w.noise, dt))
+
+
 def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=None, iters=4, log=None):
     """Run the window over frames [(t, track ids, z)]; imu = (t, gyro, acc) or None for stereo-only. x0 is the state
     at the first keyframe. Returns times (K,) and States per keyframe (the estimate when the keyframe left the
@@ -851,14 +921,8 @@ def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=Non
     check_input(frames, cam, imu)
     w = Window(cam, noise, n_win, imu is not None, iters=iters)
     sig = prior_sig if prior_sig is not None else [1e-3] * 3 + [1e-3] * 3 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3
-    for n_, (t, ids, z) in enumerate(frames):
-        pim = None
-        if n_ and imu is not None:
-            xb = w.X[-1]
-            pim = imu_between(*imu, frames[n_ - 1][0], t, xb.bg, xb.ba, noise)
-        w.add(t, ids, z, pim, x0 if n_ == 0 else None)
-        if n_ == 0:
-            w.set_prior(sig)
+    for n_, kf in enumerate(frames):
+        _keyframe(w, kf, imu, x0, sig)
         if log and n_ % 200 == 0:
             log(f"window: keyframe {n_}, {len(w.L)} landmarks")
     out = w.flush()
@@ -1263,58 +1327,271 @@ def match_exposure(I, J, pts, fb_thr=1.0, lk=None):
     return to_uint8(g * gain + np.median(mf - gain * mg))
 
 
+class StereoTracker:
+    """The tracker of klt_tracks, one image pair at a time; klt_tracks says what it does and what the settings mean."""
+
+    def __init__(self, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, equal_exposure=True):
+        import cv2
+        self.row_offset, self.n_max, self.min_dist, self.every, self.fb_thr = row_offset, n_max, min_dist, every, fb_thr
+        self.equal_exposure = equal_exposure
+        self.lk = dict(winSize=(21, 21), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
+        self.n = 0                                                    # images seen
+        self.prev, self.pts, self.ids, self.next_id = None, np.zeros((0, 1, 2), np.float32), np.zeros(0, int), 0
+        self.kf_pts, self.kf_ids = None, None
+
+    @property
+    def at_keyframe(self):
+        """Whether the next image will be a keyframe, the only ones whose right image is used."""
+        return self.n % self.every == 0
+
+    def _match(self, I, J, pts):
+        return _lk_both_ways(I, J if self.equal_exposure else match_exposure(I, J, pts, self.fb_thr, self.lk), pts, self.fb_thr, self.lk)
+
+    def step(self, t, L, Rr):
+        """The next rectified pair (uint8), taken at t. Returns the keyframe (t, ids, z (m, 3)), or None between keyframes, where Rr may be None. L is
+        kept until the next call and must not be written to."""
+        import cv2
+        key, pts, ids = self.at_keyframe, self.pts, self.ids
+        if self.prev is not None and len(pts):
+            p1, ok = self._match(self.prev, L, pts)
+            ok &= (p1[:, 0, 0] >= 0) & (p1[:, 0, 0] < L.shape[1]) & (p1[:, 0, 1] >= 0) & (p1[:, 0, 1] < L.shape[0])
+            pts, ids = p1[ok], ids[ok]
+        self.prev, self.pts, self.ids, self.n = L, pts, ids, self.n + 1
+        if not key:
+            return None
+        if self.kf_pts is not None and len(pts) >= 8:                # outliers against the last keyframe
+            common, a, b_ = np.intersect1d(self.kf_ids, ids, return_indices=True)
+            if len(common) >= 8:
+                _, m = cv2.findFundamentalMat(self.kf_pts[a, 0], pts[b_, 0], cv2.FM_RANSAC, 1.0, 0.99)
+                if m is not None:
+                    bad = common[m[:, 0] == 0]
+                    keep = ~np.isin(ids, bad)
+                    pts, ids = pts[keep], ids[keep]
+        if len(pts) < self.n_max:
+            mask = np.full(L.shape, 255, np.uint8)
+            for x, y in pts[:, 0]:
+                cv2.circle(mask, (int(x), int(y)), self.min_dist, 0, -1)
+            new = cv2.goodFeaturesToTrack(L, self.n_max - len(pts), 0.01, self.min_dist, mask=mask)
+            if new is not None:
+                pts = np.concatenate([pts, new.astype(np.float32)])
+                ids = np.r_[ids, np.arange(self.next_id, self.next_id + len(new))]
+                self.next_id += len(new)
+        z = np.full((len(pts), 3), np.nan)
+        z[:, :2] = pts[:, 0]
+        if len(pts):
+            pr, ok = self._match(L, Rr, pts)
+            d = pts[:, 0, 0] - pr[:, 0, 0]
+            ok &= (np.abs(pr[:, 0, 1] - pts[:, 0, 1] - self.row_offset) < 1.5) & (d > 0.3) & (d < 150)
+            z[ok, 2] = pr[ok, 0, 0]
+        self.pts, self.ids, self.kf_pts, self.kf_ids = pts, ids, pts.copy(), ids.copy()
+        return t, ids.copy(), z
+
+
+def _check_stereo(tracks, stacklevel):
+    share = np.isfinite(np.concatenate([z[:, 2] for _, _, z in tracks])).mean() if any(len(z) for _, _, z in tracks) else 1.0
+    if share < 0.3:
+        warnings.warn(f"only {share:.0%} of the tracks have a stereo match: is row_offset right (vo.stereo_row_offset measures it), and "
+                      "is the left image given first, are both exposed alike (equal_exposure)?", RuntimeWarning, stacklevel=stacklevel + 1)
+
+
 def klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, log=None, equal_exposure=True):
     """Feature tracks over rectified stereo frames [(t, left, right)] (uint8): Shi-Tomasi corners kept min_dist
     apart, tracked frame to frame with pyramidal Lucas-Kanade and a forward-backward check, a fundamental-matrix
     RANSAC between keyframes, and a stereo match by Lucas-Kanade from left to right whose row differs from
     row_offset (vo.stereo_row_offset measures it) by less than 1.5 px. Every `every`-th frame is a keyframe. Returns [(t, ids, z (m, 3))], u_R NaN
     where the stereo match failed. equal_exposure=False corrects the brightness before every match, in time and from left to right
-    (match_exposure): use it when the cameras set their exposure separately or change it quickly."""
-    import cv2
-    lk = dict(winSize=(21, 21), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
-    out, prev, pts, ids, next_id = [], None, np.zeros((0, 1, 2), np.float32), np.zeros(0, int), 0
-    kf_pts, kf_ids = None, None
-    for n_, (t, L, Rr) in enumerate(frames):
-        if prev is not None and len(pts):
-            p1, ok = _lk_both_ways(prev, L if equal_exposure else match_exposure(prev, L, pts, fb_thr, lk), pts, fb_thr, lk)
-            ok &= (p1[:, 0, 0] >= 0) & (p1[:, 0, 0] < L.shape[1]) & (p1[:, 0, 1] >= 0) & (p1[:, 0, 1] < L.shape[0])
-            pts, ids = p1[ok], ids[ok]
-        prev = L
-        if n_ % every:
+    (match_exposure): use it when the cameras set their exposure separately or change it quickly. StereoTracker does the same one pair at a time."""
+    tracker, out = StereoTracker(row_offset, n_max, min_dist, every, fb_thr, equal_exposure), []
+    for frame in frames:
+        kf = tracker.step(*frame)
+        if kf is None:
             continue
-        if kf_pts is not None and len(pts) >= 8:                     # outliers against the last keyframe
-            common, a, b_ = np.intersect1d(kf_ids, ids, return_indices=True)
-            if len(common) >= 8:
-                _, m = cv2.findFundamentalMat(kf_pts[a, 0], pts[b_, 0], cv2.FM_RANSAC, 1.0, 0.99)
-                if m is not None:
-                    bad = common[m[:, 0] == 0]
-                    keep = ~np.isin(ids, bad)
-                    pts, ids = pts[keep], ids[keep]
-        if len(pts) < n_max:
-            mask = np.full(L.shape, 255, np.uint8)
-            for x, y in pts[:, 0]:
-                cv2.circle(mask, (int(x), int(y)), min_dist, 0, -1)
-            new = cv2.goodFeaturesToTrack(L, n_max - len(pts), 0.01, min_dist, mask=mask)
-            if new is not None:
-                pts = np.concatenate([pts, new.astype(np.float32)])
-                ids = np.r_[ids, np.arange(next_id, next_id + len(new))]
-                next_id += len(new)
-        z = np.full((len(pts), 3), np.nan)
-        z[:, :2] = pts[:, 0]
-        if len(pts):
-            pr, ok = _lk_both_ways(L, Rr if equal_exposure else match_exposure(L, Rr, pts, fb_thr, lk), pts, fb_thr, lk)
-            d = pts[:, 0, 0] - pr[:, 0, 0]
-            ok &= (np.abs(pr[:, 0, 1] - pts[:, 0, 1] - row_offset) < 1.5) & (d > 0.3) & (d < 150)
-            z[ok, 2] = pr[ok, 0, 0]
-        out.append((t, ids.copy(), z))
-        kf_pts, kf_ids = pts.copy(), ids.copy()
+        out.append(kf)
         if log and len(out) % 200 == 0:
-            log(f"front end: keyframe {len(out)}, {len(pts)} tracks, {np.isfinite(z[:, 2]).sum()} stereo")
-    share = np.isfinite(np.concatenate([z[:, 2] for _, _, z in out])).mean() if any(len(z) for _, _, z in out) else 1.0
-    if share < 0.3:
-        warnings.warn(f"only {share:.0%} of the tracks have a stereo match: is row_offset right (vo.stereo_row_offset measures it), and "
-                      "is the left image given first, are both exposed alike (equal_exposure)?", RuntimeWarning, stacklevel=2)
+            log(f"front end: keyframe {len(out)}, {len(kf[1])} tracks, {np.isfinite(kf[2][:, 2]).sum()} stereo")
+    _check_stereo(out, 2)
     return out
+
+
+# ---------------------------------------------------------------- one object, one image pair at a time
+
+START_SIG = (0.01,) * 3 + (1e-3,) * 3 + (0.05,) * 3 + (5e-3,) * 3 + (0.05,) * 3       # chapter 20's prior on EuRoC
+
+
+class StereoInertial:
+    """Stereo-inertial odometry beside the sensors: give it every IMU sample and every image pair in the order of their stamps, and images returns
+    the newest state. It joins what this module has (chapter 20): rectification, row offset, StereoTracker, a start, and Window.
+
+        est = vio.StereoInertial(io.kalibr.cameras("camchain-imucam.yaml"), vio.Noise(**io.kalibr.imu("imu.yaml").noise))
+        est.imu(t, gyro, acc)                 # s, rad/s, m/s^2, in the axes of the IMU
+        x = est.images(t, left, right)        # a State, or None before the start
+
+    calibration: {"cam0": the left, "cam1": the right io.kalibr.Camera}, as io.kalibr.cameras reads or camera.euroc_cameras; radtan lenses only.
+    cam0 needs T_BC, cam1 T_CC0. Stamps are seconds; t_d of cam0 is added to the images' (t_imu = t_cam + t_d), and all times in here are the IMU's.
+
+    images returns the state (body in a z-up world) at the time of the image. At a keyframe, every `every`-th image, it is the newest in the window;
+    in between the IMU carries that one on. The same keyframe gets better while it is in the window: `window.out` holds (t, State) of those that have
+    left it, which is what run_window returns, `window.flush()` adds the rest at the end, and `window.covariance()` is that of the newest.
+
+    The start is looked for at every keyframe. If the body was at rest for the last second, init_at_rest gives it. If not, and there are 21 keyframes
+    with at least 15 tracks each, init_from_vision gives it from the motion. The keyframes since then go into the window at once, so
+    that one image takes as long as 5 others after a rest and 20 after a motion. The origin of the world is the first place of the body after a rest,
+    of the left camera after a motion; the yaw is arbitrary. x0, the State at the first image pair with a stereo match, skips the search. The first
+    estimate waits for 50 IMU samples in any case, which give their spacing.
+
+    ValueError, and the image or sample is not used: stamps that do not increase, an image before the first IMU sample or one that the IMU has not
+    reached yet, more than half of the IMU missing between two keyframes, an image of another size or type than calibrated, a NaN. The next good one
+    goes on. A shorter gap in the IMU is bridged by interpolation with a RuntimeWarning; check_input's warnings come at the start. ValueError also for a
+    T_CC0 that puts the second camera on the left, at construction, and for a T_BC that is turned round, once the body has turned enough to tell;
+    states returned before that are wrong.
+
+    Mono-inertial use is untested, and an image without a right one is not taken. Nothing recovers after the tracks were lost for long: look at the
+    covariance and start anew."""
+
+    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True):
+        from ..frontend.vo import stereo_rectify
+        left, right = calibration["cam0"], calibration["cam1"]
+        if left.T_BC is None or right.T_CC0 is None:
+            raise ValueError("cam0 needs T_BC and cam1 T_CC0: this calibration does not say where the cameras are")
+        self.maps, K, b, T_BC = stereo_rectify(left, right)
+        if not b > 0:
+            raise ValueError(f"the baseline is {b:.3g} m: cam1 must sit to the right of cam0. Is T_CC0 turned round, or are the cameras swapped?")
+        self.cam, self.size, self.t_d = Cam(K, b, T_BC), left.size, left.t_d or 0.0
+        self.x0, self.prior_sig, self.every, self.equal_exposure = x0, prior_sig, every, equal_exposure
+        self.window, self.tracker = Window(self.cam, noise), None
+        self._imu, self._dt = ([], [], []), None                      # samples since the last keyframe; their median spacing
+        self._kfs = []                                                # keyframes that wait for the start; afterwards the last one
+        self._t = -np.inf                                             # the last image
+        self._blind = False                                           # whether that was said
+        self._turns = collections.deque(maxlen=20)                    # for _check_extrinsic; None once it has decided
+
+    def imu(self, t, gyro, acc):
+        """One IMU sample at t (s): gyro (3,) in rad/s and acc (3,) in m/s^2, the specific force, +9.8 upwards at rest."""
+        times = self._imu[0]
+        x = np.array([gyro, acc], float)                              # a copy: the caller may use its buffer again
+        if x.shape != (2, 3) or not (np.isfinite(x).all() and math.isfinite(t)):
+            raise ValueError(f"IMU sample at {t}: gyro and acc must be three finite numbers each, not {gyro} and {acc}")
+        if times and t <= times[-1]:
+            raise ValueError(f"IMU sample at {t:.6f} s out of order: the last one was at {times[-1]:.6f} s")
+        for a, v in zip(self._imu, (float(t), *x)):
+            a.append(v)
+        if len(times) == 50 and self._dt is None:
+            self._dt = float(np.median(np.diff(times)))
+
+    def images(self, t, left, right):
+        """One image pair, uint8 as the cameras gave it, taken at t (s) on the camera's clock. Returns the State at t, or None before the start."""
+        import cv2
+        t = float(t) + self.t_d
+        self._check(t, left, right)
+        L = cv2.remap(left, *self.maps[0], cv2.INTER_LINEAR)
+        key = self.tracker is None or self.tracker.at_keyframe
+        R = cv2.remap(right, *self.maps[1], cv2.INTER_LINEAR) if key else None
+        if self.tracker is None:
+            from ..frontend.vo import stereo_row_offset
+            off = stereo_row_offset(L, R)
+            if not math.isfinite(off):                                # nothing to see: try the next pair
+                if not self._blind:
+                    warnings.warn("no stereo match in the first images, so no row offset and no start: are they dark, or left and right swapped?",
+                                  RuntimeWarning, stacklevel=2)
+                self._blind = True
+                return None
+            self.tracker = StereoTracker(off, every=self.every, equal_exposure=self.equal_exposure)
+        self._t = t
+        kf = self.tracker.step(t, L, R)
+        imu, w = tuple(np.array(a) for a in self._imu), self.window
+        if kf is not None:
+            if self._kfs and self._turns is not None:
+                self._check_extrinsic(self._kfs[-1], kf, imu)
+            started = bool(w.X)
+            self._kfs = [kf] if started else self._kfs + [kf]
+            x0 = None if started else self._start(imu)
+            if started or x0 is not None:
+                for k in self._kfs:
+                    _keyframe(w, k, imu, x0, self.prior_sig, self._dt)
+                self._kfs = [kf]
+            keep = self._kfs[0][0] if self._kfs else t                    # none is left when this one saw too little to start from
+            i = max(np.searchsorted(imu[0], keep - _ON) - 1, 0)           # one before, to interpolate at the keyframe
+            for a in self._imu:
+                del a[:i]
+        if not w.X:
+            return None
+        x = w.X[-1]
+        if kf is not None:
+            return x
+        R, v, p = pre.predict(x.R, x.v, x.p, imu_between(*imu, w.t[-1], t, x.bg, x.ba, w.noise, self._dt), x.bg, x.ba)
+        return State(R, p, v, x.bg, x.ba)
+
+    def _check(self, t, left, right):
+        """Refuse an image pair before anything has changed."""
+        times = self._imu[0]
+        for im in np.asarray(left), np.asarray(right):
+            if im.dtype != np.uint8 or im.shape != self.size[::-1]:
+                raise ValueError(f"image of {im.dtype} and size {im.shape[::-1]}: the calibration is for uint8 grey images of size {tuple(self.size)}")
+        if not t > self._t:
+            raise ValueError(f"image at {t:.6f} s out of order: the last one was at {self._t:.6f} s")
+        if not times or t < times[0] - _ON:
+            raise ValueError(f"image at {t:.6f} s before the first IMU sample" + (f", at {times[0]:.6f} s" if times else ""))
+        if times[-1] < t - _ON:
+            raise ValueError(f"image at {t:.6f} s, and the IMU has only reached {times[-1]:.6f} s: give imu every sample up to an image before it")
+        if self._kfs and self.tracker.at_keyframe:
+            t0 = self._kfs[-1][0]
+            s = np.array(times)
+            s = s[max(np.searchsorted(s, t0 - _ON) - 1, 0):]
+            gaps, dt = np.diff(s), self._dt or float(np.median(np.diff(s)))
+            k = int(np.argmax(gaps))
+            if gaps[k] > 2.5 * dt:                                    # two samples in a row are missing
+                said = f"IMU gap of {gaps[k]:.3f} s after {s[k]:.6f} s"
+                if gaps[k] > 0.5 * (t - t0):
+                    raise ValueError(f"{said}: more than half of the time between two keyframes, too long to bridge")
+                warnings.warn(f"{said}, bridged by interpolation", RuntimeWarning, stacklevel=3)
+
+    def _start(self, imu):
+        """The state at self._kfs[0], or None as long as there is no start. Drops the keyframes before the one it starts from."""
+        kfs = self._kfs
+        if self._dt is None:
+            return None
+        x0 = self.x0
+        if x0 is None:
+            i = sum(kf[0] <= kfs[-1][0] - 1 + 1e-3 for kf in kfs) - 1              # the last one a second ago
+            x0 = init_at_rest(kfs[i:], self.cam.K, imu) if i >= 0 else None
+            if x0 is not None:
+                del kfs[:i]
+            else:
+                k = max((n + 1 for n, kf in enumerate(kfs) if len(kf[1]) < 15), default=0)
+                del kfs[:k]
+                if len(kfs) < 21:
+                    return None
+                x0 = init_from_vision(kfs, self.cam.K, self.cam.b, self.cam.T_BC, imu)
+        check_input(kfs, self.cam, imu)
+        _check_stereo(kfs, 3)
+        return x0
+
+    def _check_extrinsic(self, a, b, imu):
+        """Does T_BC turn the camera's rotations into the gyro's, or does its inverse? From keyframe a to b, P3P on the stereo points of a gives the camera's
+        rotation without the window. The difference to the gyro's, per second, is the gyro's bias for the right one of the two and changes with the motion
+        for the wrong one, so the spread decides, over 20 pairs of keyframes in which the two predictions spread by more than 0.1 rad/s; medians, for a
+        pair with a wrong pose. A rotation that is its own inverse (none, or half a turn) never gets that far: then only the translation would be wrong."""
+        from ..frontend.vo import pnp_ransac
+        K, (_, i, j) = self.cam.K, np.intersect1d(a[1], b[1], return_indices=True)
+        d = a[2][i, 0] - a[2][i, 2]
+        i, j, d = i[d > 3], j[d > 3], d[d > 3]                        # NaN is not
+        X = np.c_[(a[2][i, :2] - K[:2, 2]) / d[:, None], np.full(len(d), K[0, 0]) / d] * self.cam.b
+        X[:, 1] *= K[0, 0] / K[1, 1]
+        T, _ = pnp_ransac(X, b[2][j, :2], K)
+        if T is None:
+            return
+        dC, dt = T[:3, :3].T, b[0] - a[0]
+        dB = imu_between(*imu, a[0], b[0], np.zeros(3), np.zeros(3), self.window.noise, self._dt).dR
+        R = self.cam.T_BC[:3, :3]
+        self._turns.append([_log(dB.T @ Q @ dC @ Q.T) / dt for Q in (R, R.T)])
+        x = np.array(self._turns)
+        given, turned, between = (np.median(np.linalg.norm(v - np.median(v, 0), axis=1)) for v in (x[:, 0], x[:, 1], x[:, 0] - x[:, 1]))
+        if len(x) < 20 or between < 0.1:
+            return
+        if given > turned:
+            raise ValueError(f"T_BC is turned round: with it the camera's turns differ from the gyro's by {given:.2g} rad/s, with its inverse by {turned:.2g}. "
+                             "It must take coordinates in the camera to coordinates in the IMU")
+        self._turns = None
 
 
 # ---------------------------------------------------------------- inputs of the chapter's exercise
