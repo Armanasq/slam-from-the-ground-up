@@ -121,3 +121,7 @@ The library checks what it is given where a wrong value can be told from a right
 - A run with few poses. Coverage counts the seconds that hold a pose, so one pose a second covers everything, and its error is from those moments only.
   `compare` says so when one system is scored on more than twice as many poses as the other; two equally sparse systems, and a run that leaves out fewer
   than half of its poses where the drive is hard, pass without a word. `slamfoundry score` prints how many poses were matched and does not judge the number
+- Input of the wrong kind to a compiled kernel that is called directly, past the Python function above it. The kernels take strings of numbers, drop
+  imaginary parts, and some cut a list of floats given as indices to integers (`ba.normal_blocks(ci=[0.7, 0.2])`, `chol`). About 12,500 malformed calls to
+  the C++ kernels ended without a memory error under AddressSanitizer; the CUDA kernels were not tried that way. An array of `float64` that does not begin at a multiple of 8 bytes is
+  read as it lies, which x86 allows and other processors may not
