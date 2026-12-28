@@ -18,7 +18,7 @@ exceptions: `tests/test_layers.py` reads this table and every import, those insi
 | `frontend` | `features`, `twoview`, `minimal`, `direct`, `registration`, `place`, `vo` | images or scans; it gives matches, relative poses and tracks | up to `optim` |
 | `estimation` | `filters`, `assoc`, `ba`, `vio`, `lio`, `fusion`, `calib` | tracks and inertial data; it gives a state and its covariance | up to `frontend` |
 | `mapping` | `maps`, `tsdf`, `grid`, `semantic`, `dynamic` | poses are given | `core`, `frontend` |
-| `pipeline` | `system`, `odometry`, `profile` | all of the above | up to `estimation` |
+| `pipeline` | `system`, `lidar_slam`, `odometry`, `profile` | all of the above | up to `estimation` |
 | `evaluation` | `eval`, `compare`, `reference`, `repro`, `exam` | a finished trajectory and a reference; it never feeds a result back | `core` |
 | `diagnostics` | `consistency`, `faults` | whole runs, with or without a reference | up to `evaluation` |
 

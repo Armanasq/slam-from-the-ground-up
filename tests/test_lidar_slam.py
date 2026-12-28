@@ -1,0 +1,166 @@
+"""Tests of slamfoundry.lidar_slam in a made-up town whose path is known: two rounds of a block, the second one with drift."""
+import numpy as np
+import pytest
+from slamfoundry import lidar_slam, lie, registration
+from slamfoundry.pose import inv_T, make_T, transform
+
+CFG = lidar_slam.Settings()
+
+
+class Given:
+    """An odometry that says what it is told."""
+
+    def __init__(self, T):
+        self.T, self.poses, self.lost = T, [], []
+
+    def step(self, P):
+        self.poses.append(self.T[len(self.poses)])
+        self.lost.append(False)
+        return self.poses[-1]
+
+
+def pose(x, y, yaw):
+    return make_T(lie.exp_so3([0.0, 0.0, yaw]), [x, y, 0.0])
+
+
+def town(rng, n=40, half=70.0):
+    """Points of houses (upright boxes) on both sides of a square street, and of the road 1.7 m under the sensor."""
+    P = []
+    for _ in range(n):
+        c, s, h = rng.uniform(-half, half, 2), rng.uniform(3, 8, 2), rng.uniform(3, 9)
+        if abs(max(abs(c)) - 40) < 9:                              # the street
+            continue
+        for a in (0, 1):
+            for side in (-1, 1):
+                m = int(12 * s[1 - a] * h)
+                q = np.empty((m, 3))
+                q[:, a], q[:, 1 - a], q[:, 2] = c[a] + side * s[a], c[1 - a] + rng.uniform(-1, 1, m) * s[1 - a], rng.uniform(-1.7, h, m)
+                P.append(q)
+    road = np.c_[rng.uniform(-half - 10, half + 10, (60000, 2)), np.full(60000, -1.7)]
+    return np.concatenate(P + [road])
+
+
+def scan(world, T, rng, reach=45.0):
+    """A third of the points within reach, others every time, with 1 cm of noise."""
+    P = world[np.linalg.norm(world[:, :2] - T[:2, 3], axis=1) < reach]
+    P = P[rng.random(len(P)) < 1 / 3]
+    return transform(inv_T(T), P) + rng.normal(0, 0.01, P.shape)
+
+
+def block(step=2.0, a=40.0):
+    """Once around the square of side 2a."""
+    s = np.arange(-a, a, step)
+    return ([pose(x, -a, 0.0) for x in s] + [pose(a, y, np.pi / 2) for y in s] + [pose(-x, a, np.pi) for x in s] + [pose(-a, -y, -np.pi / 2) for y in s])
+
+
+@pytest.fixture(scope="module")
+def rounds():
+    rng = np.random.default_rng(3)
+    world = town(rng)
+    T = np.array(block() + block()[:30])
+    D = lie.exp_se3([0.004, 0.002, 0.0, 0.0, 0.0, 0.0006])         # drift per scan: 2 mm to the side and 0.03 deg
+    odo = [T[0]]
+    for a, b in zip(T, T[1:]):
+        odo.append(odo[-1] @ inv_T(a) @ b @ D)
+    slam = lidar_slam.LidarSLAM(lidar_slam.Settings(gap=250.0), Given(np.array(odo)))      # no search in the first round, which would take 25 s
+    for t in T:
+        slam.step(scan(world, t, rng))
+    return T, np.array(odo), slam
+
+
+def off(T, X):
+    E = inv_T(T) @ X
+    return np.linalg.norm(E[:3, 3]), np.degrees(np.linalg.norm(lie.log_so3(E[:3, :3])))
+
+
+def test_the_second_round_is_tied_to_the_first(rounds):
+    T, odo, slam = rounds
+    X, w = slam.solve()
+    assert w.sum() >= 5
+    for l in slam.loops:
+        d, a = off(inv_T(T[slam.key[l.i]]) @ T[slam.key[l.j]], l.T)
+        assert d < 0.1 and a < 0.3, (l.i, l.j, d, a)
+    before, after = (np.linalg.norm(Y[-30:, :3, 3] - T[-30:, :3, 3], axis=1).max() for Y in (odo, slam.trajectory()))
+    assert before > 2.0 and after < 0.3, (before, after)
+    assert "loops kept" in str(slam)
+
+
+def test_trajectory_has_every_scan_and_without_loops_is_the_odometry(rounds):
+    T, odo, slam = rounds
+    assert slam.trajectory().shape == T.shape
+    fresh = lidar_slam.LidarSLAM(odometry=Given(odo))
+    assert fresh.trajectory().shape == (0, 4, 4) and "0 loops" in str(fresh)
+    rng = np.random.default_rng(0)
+    for _ in range(20):
+        fresh.step(scan(town(rng, 10), T[0], rng))
+    assert not fresh.loops and np.allclose(fresh.trajectory(), odo[:20], atol=1e-9)
+
+
+@pytest.mark.parametrize("turn", [90, -90, 180])
+def test_a_place_seen_again_from_another_side(turn):
+    # the sign of the angle from the Scan Context shows only here: at 0 and 180 deg both signs are right
+    rng = np.random.default_rng(5)
+    world = town(rng)
+    out = [pose(x, -40.0, 0.0) for x in np.arange(-20, 21, 2.0)]
+    away = [pose(500.0 + x, 0.0, 0.0) for x in np.arange(0, 80, 2.0)]                      # nothing to see
+    back = [pose(x, -40.0, np.radians(turn)) for x in np.arange(-19, 20, 2.0)]
+    T = np.array(out + away + back)
+    slam = lidar_slam.LidarSLAM(odometry=Given(T))
+    for t in T:
+        P = scan(world, t, rng)
+        slam.step(P if len(P) else np.array([[30.0, 0, 0], [0, 30.0, 0], [0, 0, 5.0]]))
+    slam.solve()
+    assert slam.loops, slam.refused
+    for l in slam.loops:
+        d, a = off(inv_T(T[slam.key[l.i]]) @ T[slam.key[l.j]], l.T)
+        assert d < 0.1 and a < 0.3, (d, a)
+
+
+def test_a_road_does_not_make_two_places_one():
+    rng = np.random.default_rng(1)
+    A, B = (registration.Cloud(scan(town(np.random.default_rng(s)), pose(0, -40, 0), rng)[::3]) for s in (10, 11))
+    I = np.eye(4)
+    everything = np.isfinite(A.tree.query(B.P, 1, distance_upper_bound=1.0)[0]).mean()
+    standing = lidar_slam._cover(B, A, I, 1.0)
+    assert standing < 0.3 and everything > standing + 0.2, (standing, everything)
+    assert lidar_slam._cover(A, A, I, 0.5) == 1.0
+
+
+def test_a_map_inside_a_larger_one_is_not_covering_it():
+    rng = np.random.default_rng(1)
+    P = scan(town(rng), pose(0, -40, 0), rng)[::2]
+    whole, part = registration.Cloud(P), registration.Cloud(P[P[:, 0] > 10])
+    assert lidar_slam._cover(part, whole, np.eye(4), 0.5) < 0.7
+
+
+@pytest.mark.parametrize("sectors, along", [(0, 0), (15, 1)])
+def test_a_loop_between_two_walls_says_nothing_along_them(sectors, along):
+    # the second time the sensor is turned by 90 deg: the walls run along its y axis, and the covariance is in its axes
+    rng = np.random.default_rng(2)
+    n = 6000
+    x, side = rng.uniform(-40, 40, (2, n)), rng.choice([-5.0, 5.0], (2, n))
+    walls = [np.c_[x[k], side[k], rng.uniform(-1.7, 4, n)] for k in (0, 1)]
+    road = [np.c_[rng.uniform(-40, 40, n), rng.uniform(-5, 5, n), np.full(n, -1.7)] for _ in (0, 1)]
+    slam = lidar_slam.LidarSLAM(odometry=Given(np.array([np.eye(4)] * 2)))
+    for w, r in zip(walls, road):
+        slam.step(np.r_[w, r])
+    slam.key, slam.scans = [0, 1], [np.r_[w, r] for w, r in zip(walls, road)]
+    slam.scans[1] = slam.scans[1] @ lie.exp_so3([0.0, 0.0, np.radians(6 * sectors)])
+    slam.way = [0.0, 100.0]
+    l = slam._register(0, 1, registration.Cloud(slam._local(1, 1.0)), sectors, 0.0)
+    assert isinstance(l, lidar_slam.Loop), l
+    s = np.sqrt(np.diag(l.cov))
+    assert s[along] > 5 * s[1 - along] and s[1 - along] < 0.2, s
+
+
+def test_a_loop_the_others_contradict_is_dropped(rounds):
+    T, odo, slam = rounds
+    good = list(slam.loops)
+    try:
+        l = good[len(good) // 2]
+        slam.loops = good + [l._replace(i=l.i + 20)]               # the same pose, 40 m further on
+        X, w = slam.solve()
+        assert w[-1] == 0 and w[:-1].sum() == len(good)
+        assert "worse than odo_sigma says" in str(slam)            # it drifts by 0.03 deg every 2 m, always to the same side
+    finally:
+        slam.loops, slam.solved = good, None

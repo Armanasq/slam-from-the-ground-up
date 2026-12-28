@@ -70,7 +70,10 @@ ENTRIES = [
         ("06", "c6b7c43f49b33846f23a06d6e11d0c0eec8af805e53b1388631283b6fb5efb64"),
         ("07", "79789c1d0e797dbd8b84ad5a81cd341f8e7e153f2b223ace32958690bbeae520"))],
     *[dict(name=f"kitti_{s}_velodyne", url=SCANS[0], size=SCANS[1], prefix=f"dataset/sequences/{s}/velodyne/", strip="dataset/sequences/",
-           dest="kitti", sha256=None) for s in ("05", "06", "07")],
+           dest="kitti", sha256=h) for s, h in (
+        ("05", "3bf37150a133831b0d36e96bd6ddb1b14a6c848d2a70196b36a33303d7da3516"),
+        ("06", "d897dd1cf4029e464784152eff7c99b9c046173c3943d932879e8b01ee237837"),
+        ("07", "8905a6311746fd59f5a0744efb30df59b8f3cc5023436737a3ef20112c772574"))],
     dict(name="kitti_calib", url=CALIB[0], size=CALIB[1], dest="kitti/data_odometry_calib.zip",
          sha256="fa45d2bbff828776e6df689b161415fb7cd719345454b6d3567c2ff81fa4d075",
          place={f"dataset/sequences/{s}/calib.txt": f"kitti/{s}/calib.txt" for s in ("05", "06", "07")}),
@@ -205,6 +208,8 @@ def fetch(e, extra):
                 for n, i in enumerate(infos):
                     out = extra / e["dest"] / i.filename[len(e["strip"]):]
                     out.parent.mkdir(parents=True, exist_ok=True)
+                    if out.exists() and out.stat().st_size == i.file_size and zlib.crc32(out.read_bytes()) == i.CRC:
+                        continue                               # here since an earlier, interrupted run
                     with z.open(i) as src, open(out, "wb") as dst:
                         shutil.copyfileobj(src, dst, 1 << 22)
                     if n % 500 == 0:

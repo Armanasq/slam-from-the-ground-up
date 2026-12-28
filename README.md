@@ -206,7 +206,7 @@ between versions.
 |---|---|
 | Geometry and estimation | `pose`, `lie`, `opt`, `filters`, `factors`, `solve`, `spline` |
 | Cameras and visual odometry | `camera`, `features`, `twoview`, `minimal`, `vo`, `direct`, `ba` |
-| Graphs, loops and full systems | `graph`, `robust`, `place`, `certify`, `system`, `odometry`, `profile`, `assoc` |
+| Graphs, loops and full systems | `graph`, `robust`, `place`, `certify`, `system`, `lidar_slam`, `odometry`, `profile`, `assoc` |
 | Inertial sensors, GNSS and fusion | `imu`, `preint`, `gnss`, `vio`, `calib`, `fusion` |
 | Range sensors | `registration`, `grid`, `lio`, `exotic` |
 | Maps and learned parts | `maps`, `semantic`, `dynamic`, `learned` |
