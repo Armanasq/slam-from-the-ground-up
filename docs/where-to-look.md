@@ -8,6 +8,10 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 
 | I have | I want | Call |
 |---|---|---|
+| a ROS bag, 1 or 2 | what is in it, and whether its stamps can be used | `io.bag.topics`; it warns of a clock that is not the recorder's and of headers without a stamp |
+| the same | the messages as arrays | `io.bag.read`; its table `io.bag.DECODE` says what each type becomes |
+| a scan from a bag | the time of every point | `io.bag.point_times` |
+| `/tf_static` | where the sensors sit | `io.bag.static_transforms`, then `lookup` |
 | a camchain of Kalibr | cameras, their place on the robot and the time offset | `io.kalibr.cameras`; compare `T_BC[:3, 3]` with the robot, and `size` with an image |
 | an imu.yaml of Kalibr | the noise for an estimator | `vio.Noise(**io.kalibr.imu(path).noise)` |
 
@@ -22,7 +26,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | a rectified pair | the row offset that is left in it | `vo.stereo_row_offset`; `vio.klt_tracks` needs it | 10 |
 | stereo images | odometry, or a map with loop closing | `vo.stereo_vo`, `system.run` | 10, 16 |
 | matches between two images of one camera | the relative pose, without scale | `twoview.ransac_essential` on normalised points, then `twoview.relative_pose` | 09 |
-| LiDAR scans | odometry | `lio.Odometry`; look at `lost` afterwards | 26 |
+| LiDAR scans | odometry | `lio.Odometry`, indoors with `voxel_src=0.25, voxel_merge=0.25`; look at `lost` afterwards | 26 |
 | LiDAR scans and an IMU | odometry with bias estimates | `lio.LIO` | 26 |
 | two point clouds and a rough guess | the pose between them | `registration.register`; look at `stopped` and `weakest` | 24 |
 | 2D scans | a relative pose with its covariance, an occupancy grid | `grid.match`, `grid.Grid` | 25 |

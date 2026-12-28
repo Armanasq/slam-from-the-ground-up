@@ -267,6 +267,7 @@ def scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=1e-4, kernel=
 class Odometry:
     """Scan-to-map LiDAR odometry: constant-velocity prediction, optional de-skew, registration, map update.
     window=1 turns it into scan-to-scan (the map holds only the previous scan).
+    The voxel sizes, m, are those of a street. In rooms take 0.25 for both, or too few points are left and the poses jitter.
     share holds the matched fraction of every scan and lost whether it fell below min_share. A lost scan's pose is not
     to be trusted. When nothing could be registered at all, the pose is the prediction and the scan stays out of the
     map. The next scan is then matched coarse to fine, and the step to it is not taken for the speed. If its share is low too, all poses

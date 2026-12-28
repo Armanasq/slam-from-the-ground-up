@@ -22,6 +22,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   (x, y, theta) and not the logarithm (chapter 13). The check that both costs agree to 1e-6 therefore fails in the plane and passes in space. GTSAM gives the original and
   the written file the same cost on all four graphs tried. g2o itself has not read a written file
 - `io.kalibr` finds a transform that stands under the wrong name only where the file holds `T_cn_cnm1` too. Of the 17 camera chains it was tried on, 8 do
+- `io.bag`: the time per point was tested on clouds made by ROS 2 and by hand, on no recording of a real LiDAR. Not read: compressed images, Bayer and YUV images,
+  the messages of Livox' own driver, and transforms that move (`/tf`). A clock off by less than a second is not reported, because that looks like a slow message
+- `io.bag` was checked in a simulator's recording: with the simulator's poses the points of 198 scans lie 1.6 mm (median) from the surfaces they form, and stamps shifted by 20 ms make that 2.4 to 2.9 mm. An error of the stamps well below 20 ms would not have shown
+- The first check of the reader FAILED: `lio.Odometry` on its scans gave a path of 3.00 m where the robot had walked 1.16 m, and 5 % was allowed. The cause is the odometry's setting, below, and a robot that hardly moved: Open3D's registration gave 1.64 m on the same scans
 
 ## Estimators
 
@@ -59,10 +63,14 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - Chapter 07: beside the road, stereo and Velodyne differ by a median of 7 to 8 cm at 3 to 7.5 m, on hedges and parked cars; why is only partly known
 - Chapter 11: no semi-direct odometry works. The direct alignment without a motion prediction loses to features at low contrast (X2r); started from the previous motion, as `direct_vo` does, it does not
 - Chapter 26: `lio.Odometry` flags a scan that matches too little of the map, but still puts it into the map unless nothing matched. The limit, 0.49, comes from one drive
+- `lio.Odometry` keeps one point per 1.5 m by default (`voxel_src`), which suits a street. Indoors that is too few: on two stretches of 20 s of a walking robot, neither used to find this, `voxel_src=0.25, voxel_merge=0.25` lowered the ATE from 16.8 to 4.9 mm and from 10.3 to 2.6 mm, at 1.3 to 2 times the time. It does not choose the size by itself
 - `lio.Odometry` runs on at its last speed while nothing matches. On KITTI 00 it found its map again at 40 of 40 places after 1 s without a scan, at 33 after 2 s and at 17 after 4 s. Where it did not, only the first good scan is flagged: the later ones match what the misplaced ones put into the map. With an IMU, `lio.LIO` found it at all 40 even after 4 s; that IMU was synthetic
 - `lio.LIO` does not check its IMU. One impossible acceleration (55 m/s², from a jump of the ground truth) sent it 32 m off within 60 scans of KITTI 00; `share` fell from 0.6 to below 0.45, so `lost` says that something is wrong, not what
-- `reference`: each rotation carries 0.1 deg of sigma that no single recording shows. Four EuRoC flights gave it: pieces of 20 s moved the rotation about the IMU's z axis by 1.4 times the scatter within them, V2_02 by 0.23 deg for 40 s. On made-up
-  recordings with known truth the scatter within a piece is enough (0.6 to 1.0). What moves the frame is not known; it is not the Vicon frame against EuRoC's state estimate, not skewed axes of the gyroscope and not its reaction to acceleration. Another sensor may need another number
+- `reference`: each rotation carries 0.1 deg of sigma that no single recording shows. Four EuRoC flights gave it: from one piece of 20 s to the next the frame moves by about that much, on V2_02 by 0.23 deg for 40 s, and the scatter within a piece does not
+  show it. On made-up recordings with known truth that scatter is enough. What moves the frame is not known; it is not the Vicon frame against EuRoC's state estimate, not skewed axes of the gyroscope and not its reaction to acceleration. Another sensor may need another number
+- `reference.against_gyro` FAILED its first two checks on held-out data, EuRoC V1_03 and TUM-VI room1, and a third in part, on room2, where the check itself was wrong. It had no answer for a reference that covers a part of the recording, held the clock's speed for equal, and took a wrong swing of a
+  rhythmic motion for the right one. All three are repaired. The last check, on TUM-VI room3, passed: 0.12 deg and 0.2 ms from what its publishers state, two halves within 1 sigma of each other, 37 ms and 5 deg put in and found again. V1_03 was not run again
+- The motion capture of TUM-VI and its IMU run at speeds that differ by 22 to 27 us per second in rooms 1 to 3: the stamps move by about 3.7 ms over a recording, and are right in its middle
 - `reference.against_poses` finds the stamps of KITTI 00's poses 3 to 6 ms later than those of LiDAR odometry on six stretches out of six. Which of the two is off is not known
 - `compare`: its rate of false verdicts (5.2, 2.4 and 1.9 % for three modes) and the size of difference it promises to show (found in 76 to 80 % of trials, 80 promised) were measured on ORB-SLAM3 runs on three EuRoC sequences only. With two or three runs per
   system and a failed one among them, the detectable difference is a rough number. The reference is not examined, apart from a clock error given with `--ref-clock`, and a trajectory of the camera scored against a reference of the IMU carries the distance between them as error
