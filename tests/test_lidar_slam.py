@@ -1,7 +1,7 @@
 """Tests of slamfoundry.lidar_slam in a made-up town whose path is known: two rounds of a block, the second one with drift."""
 import numpy as np
 import pytest
-from slamfoundry import lidar_slam, lie, registration
+from slamfoundry import lidar_slam, lie, maps, registration, tsdf
 from slamfoundry.pose import inv_T, make_T, transform
 
 CFG = lidar_slam.Settings()
@@ -201,6 +201,53 @@ def test_keyframes_without_a_loop_are_carried_on_as_the_solver_would(rounds):
     finally:
         slam.key[:], slam.way[:], slam.odometry.poses[:] = keep
         slam.done, slam.solved = len(slam.key), None
+
+
+def _against(true, other, v):
+    """Overlap of the seen voxels of two TSDF, and the largest difference of the distances where both have seen."""
+    (a, d, _), (b, e, _) = true.voxels(), other.voxels()
+    _, i, j = np.intersect1d(a, b, assume_unique=True, return_indices=True)
+    return maps.iou(a, b), np.abs(d[i] - e[j]).max()
+
+
+def test_a_map_built_again_from_corrected_poses(rounds):
+    T, odo, slam = rounds
+    rng = np.random.default_rng(3)
+    world = town(rng)
+    n = range(0, len(T), 3)
+    scans = [scan(world, T[k], rng) for k in n]
+    v, trunc = 0.5, 1.5
+    true = tsdf.build(T[list(n)], scans, v, trunc, max_range=30.0)
+    corrected = tsdf.build(slam.trajectory()[list(n)], scans, v, trunc, max_range=30.0)
+    drifted = tsdf.build(odo[list(n)], scans, v, trunc, max_range=30.0)
+    good, bad = _against(true, corrected, v)[0], _against(true, drifted, v)[0]
+    assert good > bad + 0.2, (good, bad)
+    with pytest.raises(ValueError):
+        tsdf.build(T[:2], scans[:3], v, trunc)
+    with pytest.raises(ValueError):
+        maps.build(T[:3], scans[:2], v)
+
+
+def test_a_drift_that_the_keyframes_undo_gives_the_map_of_the_true_poses():
+    # every block of five scans is moved as one body, so a scan keeps its true pose against the first of its block
+    rng = np.random.default_rng(4)
+    world = town(rng)
+    T = np.array(block()[:40])
+    D = [lie.exp_se3(np.r_[rng.normal(0, 1.0, 2), 0, 0, 0, rng.normal(0, 0.05)]) for _ in range(8)]
+    odo = np.array([D[k // 5] @ t for k, t in enumerate(T)])
+    slam = lidar_slam.LidarSLAM(odometry=Given(odo))
+    scans = [scan(world, t, rng) for t in T]
+    for P in scans:
+        slam.step(P)
+    slam.key = list(range(0, 40, 5))
+    slam.solved = (), T[slam.key], np.zeros(0), 0.0, 0           # as if the solver had found the keyframes where they are
+    slam.done = len(slam.key)
+    X = slam.trajectory()
+    assert np.abs(X - T).max() < 1e-9
+    true, again = (tsdf.build(Y, scans, 0.5, 1.5, max_range=30.0) for Y in (T, X))
+    iou, far = _against(true, again, 0.5)
+    assert iou >= 0.999 and far <= 1e-6, (iou, far)
+    assert _against(true, tsdf.build(odo, scans, 0.5, 1.5, max_range=30.0), 0.5)[0] < 0.7
 
 
 def test_a_blocked_stretch_is_held_loosely_and_the_loops_close_it():

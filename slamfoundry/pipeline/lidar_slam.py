@@ -5,6 +5,7 @@
         slam.step(scan)
     T = slam.trajectory()                  # (n, 4, 4), one pose per scan, in the frame of the first
     print(slam)                            # loops kept, and why the others were not
+    vol = tsdf.build(T, scans, v=0.2, trunc=0.6)       # a map from the corrected poses (mapping.tsdf, or maps.build)
 
 The odometry is lio.Odometry and never hears of a loop, so a wrong one cannot throw it off its track. Every `keyframe` metres a scan is kept.
 Its Scan Context (place) proposes earlier keyframes. The scans around both are joined into local maps, as KISS-SLAM does

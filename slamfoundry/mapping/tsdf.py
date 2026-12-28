@@ -403,6 +403,18 @@ class TSDF:
         return _surface(*self._read(), self.at, self.blocks, self.v, min_weight)
 
 
+def build(poses, scans, v, trunc, min_range=0.0, max_range=np.inf):
+    """TSDF from sensor poses T_WS (N, 4, 4) and scans in the sensor frame (an array (n, 3) for each pose, or anything that yields them
+    in turn): integrate_scan of the points within the range. After loops have moved the poses, build the map again from the corrected
+    ones, tsdf.build(slam.trajectory(), scans, v, trunc): a map that was fused with the old poses cannot be bent afterwards."""
+    vol = TSDF(v, trunc)
+    for T, P in zip(poses, scans, strict=True):
+        P = np.asarray(P, float)
+        r = np.linalg.norm(P, axis=1)
+        vol.integrate_scan(T, P[(r > min_range) & (r < max_range)])
+    return vol
+
+
 @functools.cache
 def _triangles():
     """The table of marching cubes: triangles per case (256,), and their corners (256, 5, 3, 2), each the edge from voxel to voxel
