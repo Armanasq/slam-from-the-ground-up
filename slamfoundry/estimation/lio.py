@@ -332,6 +332,11 @@ class Odometry(_ScanToMap):
         self._begin(lmap, min_share)
         self.blind = False                                           # whether the last scan could not be registered
 
+    def _register(self, src, T, dists):
+        for d in dists:
+            T, info = scan_to_map(src, self.lmap, T, d)
+        return T, info
+
     def step(self, P, s=None, src=None):
         """P: one scan (N, 3) in the sensor frame; s: sweep fraction of each point (needed only to de-skew); src:
         registration points chosen elsewhere (LOAM-style features) instead of the voxel subsample."""
@@ -346,9 +351,12 @@ class Odometry(_ScanToMap):
         else:
             T0 = self.poses[-1] @ self.delta                         # eq-cv-predict
             md = self.first_max_dist if len(self.poses) == self.start + 1 else self.max_dist
-            T = T0
-            for d in ((5 * md, 2 * md, md) if self.blind else (md,)):  # a prediction made blind may be metres off
-                T, info = scan_to_map(src, self.lmap, T, d)
+            wide = 5 * md, 2 * md, md                                # coarse to fine
+            T, info = self._register(src, T0, wide if self.blind else (md,))     # a prediction made blind may be metres off
+            if not self.blind and info["share"] < 0.9 * self.share[-1]:
+                again = self._register(src, T0, wide)                # a first motion or the start of a turn, which the prediction did not know of
+                if again[1]["share"] > info["share"] + 0.02:
+                    T, info = again
             self.iters.append(info["iterations"])
             share, registered = info["share"], info["stopped"] != "too_few_pairs"
             if not registered:
@@ -357,7 +365,7 @@ class Odometry(_ScanToMap):
                 self.delta = np.linalg.inv(self.poses[-1]) @ T
             self.blind = not registered
             if registered:
-                weak, _ = weak_directions(info["H"], transform(T, src), T[:3, 3], self.lmap, d)
+                weak, _ = weak_directions(info["H"], transform(T, src), T[:3, 3], self.lmap, md)
         self._finish(T, merge, share, weak)
         self.blind = self.blind and self.start < len(self.poses) - 1  # a map that begins with this scan has it in its place
         return T

@@ -228,3 +228,20 @@ outcomes and details as before (K1 and L1 FAIL as before). Only timings changed,
 - `lio.LIO` at the same 40 places, with a synthetic IMU made from the odometry's path (bar written before: 36 after 40 scans): 40 of 40 after every gap, blind pose
   at most 0.7 m off. No wider search is needed there, so none was added
 - Limits: one drive, one sensor, a car on roads, no real IMU
+
+## 2026-12-28 A good map was thrown away, one point moved the filter, and sharp turns broke the odometry (library faults, no check changed)
+
+- The map began again whenever a scan matched nothing and had more points than the map. Three scans of a corner had matched (3617 points, share 0.92); one scan from 60 m away with more points
+  replaced them, in `Odometry` and in `LIO`. The rule was meant for a first scan that was blocked and asked only for the number of points. It asks now whether anything has matched the map
+- `LIO` made its update even from fewer than six points. One point 0.2 m above the floor moved the height by 0.18 m, with share 1.0 and not lost. Now nothing changes there. The same place now judges
+  the geometry (`weak_directions`). The smallest share of the points' motion that the matched planes see is 10.7 % over all scans of KITTI 00, and in simulated corridors without an end at most 2.2 %
+  with 2 cm of noise and 6.9 % with 5 cm. The limit of 4 % was chosen on these numbers and has not been tried on another sensor
+- First form of that measure, with every point of the scan in it: FAIL. A test with a third of the points 300 m away called the turns weak, because points without a match made the scan look larger. Only
+  points with neighbours in the map count now
+- Sharp turns: in a simulated town the odometry fails at the first scan of a corner from 3.6 degrees per scan on, up to 131 m off after 140 m, with shares of 0.43 to 0.56, so often not flagged. Cause, by a
+  test: with the true motion as prediction the same scans are followed to 3 cm, four of four towns. Repair: a share that falls by a tenth from one scan to the next asks for a second registration, coarse
+  to fine, and it counts if it matches 0.02 more. Seven of 16 drives failed before and none after; on six towns not used for this, all twelve at 7.2 and 10.7 degrees per scan failed before
+  and none after. In one of them two scans were still 0.46 m off, with a share of 0.62 and no flag, and the third was right again
+- KITTI 00 with every second, third and fourth scan only, twelve stretches of 360 scans, steps more than 0.3 m or 1 degree from the odometry on all scans: 0, 60 and 244 before, 0, 0 and 16 after. The 16 are one
+  stretch that begins at 18 m/s without a prediction
+- All of 00 at ten scans per second gives equal bits with the second registration, and so do 100 fresh starts

@@ -415,7 +415,10 @@ iteration. `scan_to_map` said that it had given up, and returned the pose after 
 scan. A function that gives up has to hand back what it was given.
 
 The second is how far to look. The cure is the one for every registration with a poor start: match at 5 m, then at 2 m, then
-at 1 m, each time from the last result. Doing this for every scan would cost time and invite wrong matches, so only the scan after a blind one gets it.
+at 1 m, each time from the last result. Doing this for every scan would cost time and invite wrong matches, so only two kinds of scans get it. One is the scan after a
+blind one. The other is a scan whose share falls by a tenth from that of the scan before. A robot that begins to turn does this: the prediction knows nothing of the
+turn, and at 40 m 3.6° are 2.5 m. The second answer is taken only if it matches clearly more points. On KITTI 00 it never does, because a car turns
+gently and is scanned ten times a second. Leave out three scans of four and it is needed (`ledger.md`, 28 December).
 
 The third is easy to miss. The odometry takes the step between two poses for its speed. If the last pose was a guess and the new scan
 moves it by 3 m, this step is a correction and not a motion. Taken for the speed, it throws the next prediction 3 m off, and the map that was

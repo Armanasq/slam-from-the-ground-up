@@ -446,3 +446,37 @@ def test_weak_directions_are_the_free_ones(scene, free):
     if free:
         Q = np.linalg.qr(W.T)[0]
         assert np.linalg.norm(Q[free], axis=0).min() > 0.95              # they span the free axes and nothing else
+
+
+def _street_corner():
+    """A town of box-shaped houses beside two streets that cross, and poses of a car that drives 1 m per scan and turns left with a radius of 8 m,
+    7.2 degrees per scan from one scan to the next. Returns scan(i) and the poses."""
+    r, P = np.random.default_rng(1), []
+    for x in range(-60, 61, 20):
+        for y in range(-60, 61, 20):
+            c, s, h = np.array([x + 10, y + 10]) + r.uniform(-1, 1, 2), r.uniform(4, 6, 2), r.uniform(3, 8)
+            for a in (0, 1):
+                for side in (-1, 1):
+                    q = r.uniform(-1, 1, (int(60 * h), 3))
+                    q[:, a], q[:, 2] = side, (q[:, 2] + 1) / 2 * h - 1.7
+                    P.append(q * [*s, 1] + [*c, 0])
+    P = np.concatenate([*P, np.c_[r.uniform(-60, 60, (30000, 2)), np.full(30000, -1.7)]])
+    yaw = np.r_[np.zeros(12), np.arange(1, 12) / 8, np.full(6, 11 / 8)]
+    T = [np.eye(4)]
+    for a, b in zip(yaw, yaw[1:]):                       # along the chord of the arc
+        T.append(pose.make_T(pose.rotvec_to_R([0, 0, b]), T[-1][:3, 3] + [np.cos((a + b) / 2), np.sin((a + b) / 2), 0]))
+
+    def scan(i):
+        near = P[(np.linalg.norm(P[:, :2] - T[i][:2, 3], axis=1) < 45) & (np.random.default_rng(i).random(len(P)) < 0.5)]
+        return pose.transform(pose.inv_T(T[i]), near) + np.random.default_rng(100 + i).normal(0, 0.02, near.shape)
+    return scan, T
+
+
+def test_odometry_follows_a_turn_that_begins_from_one_scan_to_the_next():
+    """At the onset the prediction is 7.2 degrees off, 5 m at 40 m of range, and the registration looks 1 m far. Known answer: the poses."""
+    scan, T = _street_corner()
+    od = lio.Odometry()
+    for i in range(len(T)):
+        E = pose.inv_T(T[i]) @ od.step(scan(i))
+        assert np.linalg.norm(E[:3, 3]) < 0.1 and np.degrees(np.linalg.norm(lie.log_so3(E[:3, :3]))) < 0.3, (i, od.share[-2:])
+    assert not any(od.lost)
