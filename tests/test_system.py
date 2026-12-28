@@ -1,12 +1,13 @@
 """Tests of slamfoundry.system against answers worked by hand (chapter 16) and against numerical differences."""
 import os
+import pickle
 import sys
 from pathlib import Path
 
 import gtsam
 import numpy as np
 import pytest
-from slamfoundry import _native, lie, system
+from slamfoundry import _native, lie, place, profile, system
 from slamfoundry.pose import make_T
 
 
@@ -361,3 +362,169 @@ def test_a_loop_needs_verifications_that_agree(monkeypatch):
     assert attempt([0, 0.05, 0]) == [59]
     assert attempt([0, 0, 1.35]) == []
     assert attempt([0, 0, 1.35], loop_agree=np.inf) == [59]              # not compared: the wrong pose closes the loop
+
+
+# ---------------------------------------------------------------- the file of a map, and finding an image in it
+
+def _room(seed=0, n=1500):
+    """A scene of its own: points with random descriptors, and a camera that sees them without error."""
+    rng = np.random.default_rng(seed)
+    X, D = rng.uniform([-6, -4, 6], [6, 4, 20], (n, 3)), rng.integers(0, 256, (n, 32), np.uint8)
+
+    def look(T_wc):
+        Y = (np.c_[X, np.ones(n)] @ system.inv_T(T_wc).T)[:, :3]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            u = Y[:, :2] / Y[:, 2:] * 400 + [320, 240]
+        ok = np.flatnonzero((Y[:, 2] > 1) & (u >= 0).all(1) & (u < [640, 480]).all(1))
+        return u[ok], D[ok], np.zeros(len(ok), int), Y[ok, 2]
+    return look, D
+
+
+@pytest.fixture
+def drive(monkeypatch):
+    """Runs KeyframeSLAM over views of a scene, given as poses T_WC; the images are blank. Keyframe 2 is culled by hand and a loop is
+    entered by hand, so that every array of the file has rows."""
+    look, D = _room()
+    now = []
+
+    def see(T_wc, look=look):
+        now[:] = look(T_wc)
+        return np.zeros((480, 640), np.uint8)
+
+    monkeypatch.setattr(system.vo, "orb_features", lambda *a: tuple(now[:3]))
+    monkeypatch.setattr(system.vo, "stereo", lambda *a: (np.arange(len(now[3])), now[3], 400 * 0.5 / now[3]))
+    s = system.KeyframeSLAM(np.array([[400.0, 0, 320], [0, 400, 240], [0, 0, 1]]), 0.5, place.Vocabulary(D, 5, 3),
+                            system.Settings(rule="every", cull_ratio=1.0, loop_agree=np.inf), row_offset=0.0)
+    path = [make_T(lie.exp_so3(np.r_[0, 0.01 * k, 0]), [0.1 * k, 0, 0.05 * k]) for k in range(20)]
+    for T in path[:12]:
+        s.step(see(T), None)
+    s._cull(2)
+    s.loops.append((0, 11, system.inv_T(path[0]) @ path[11]))
+    s.pending = (3, 1, 0, path[1])
+    return s, see, path
+
+
+def _state(s, left_out=("log", "events", "closures", "snaps", "snap_every", "timing")):
+    """Everything in a KeyframeSLAM but what save() names as left out, growing arrays cut to what is in use."""
+    d, n = {k: v for k, v in vars(s).items() if k not in left_out}, s.ob.n
+    d["ob"] = {k: v[:n] if isinstance(v, np.ndarray) else v for k, v in vars(s.ob).items()}
+    d["obD"], d["bow"], d["voc"], d["M"] = s.obD[:n], s.bow[:len(s.kfT)], s.voc and vars(s.voc), vars(s.M)
+    return d
+
+
+def _same(a, b):
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)):
+        return len(a) == len(b) and all(map(_same, a, b))
+    if isinstance(a, np.ndarray) and a.ndim:
+        return a.dtype == b.dtype and np.array_equal(a, b, equal_nan=a.dtype.kind == "f")
+    return a == b
+
+
+def test_a_loaded_map_goes_on_as_if_never_stopped(drive, tmp_path):
+    # the run that was never saved is the reference. A new attribute that save() forgets fails here
+    s, see, path = drive
+    f = tmp_path / "room"                                                        # np.savez alone would write room.npz
+    s.save(f)
+    r = system.KeyframeSLAM.load(f)
+    assert [p.name for p in tmp_path.iterdir()] == ["room"]
+    assert [k for k, v in _state(s).items() if not _same(v, _state(r)[k])] == []
+    assert np.array_equal(s.trajectory(), r.trajectory())
+    for T in path[12:]:
+        s.step(see(T), None), r.step(see(T), None)
+        assert np.array_equal(s.T_cw, r.T_cw)
+    a, b = _state(s), _state(r)
+    a["ba_stats"], b["ba_stats"] = np.array(a["ba_stats"])[:, :4], np.array(b["ba_stats"])[:, :4]      # the fifth is a time
+    assert [k for k in a if not _same(a[k], b[k])] == []
+
+
+def test_a_map_without_vocabulary_is_saved_but_cannot_be_asked(drive, tmp_path):
+    s, see, path = drive
+    s.voc = None
+    s.save(tmp_path / "m.npz")
+    r = system.KeyframeSLAM.load(tmp_path / "m.npz")
+    r.step(see(path[12]), None)
+    assert np.allclose(r.trajectory()[-1], path[12], atol=1e-6)
+    with pytest.raises(ValueError, match="vocabulary"):
+        r.localise(see(path[0]))
+    with pytest.raises(ValueError, match="empty"):
+        system.KeyframeSLAM(np.eye(3), 0.5, None).save(tmp_path / "m.npz")
+
+
+def test_localise_finds_the_place_and_leaves_the_map_alone(drive, tmp_path):
+    # the camera is exact, so its true pose is the answer: between the keyframes, 0.3 m aside and turned by 3 deg
+    s, see, path = drive
+    before = pickle.dumps(_state(s))
+    T = path[5] @ make_T(lie.exp_so3(np.r_[0.03, -0.04, 0]), [0.2, 0.2, -0.1])
+    X, n = s.localise(see(T))
+    assert np.abs(X - T).max() < 1e-6 and n >= 50
+    assert s.localise(see(np.eye(4), _room(seed=1)[0])) == (None, 0)             # another room
+    assert s.localise(see(make_T(np.eye(3), [0, 0, 100.0]))) == (None, 0)        # an image without a feature
+    assert pickle.dumps(_state(s)) == before
+    for wrong in (np.zeros((376, 1241), np.uint8), np.zeros((480, 640, 3), np.uint8)):
+        with pytest.raises(ValueError, match=r"map was made from images of \(480, 640\)"):
+            s.localise(wrong)
+        with pytest.raises(ValueError, match=r"map was made from images of \(480, 640\)"):
+            s.step(wrong, wrong)
+
+
+def test_a_file_that_is_no_whole_map_is_refused_by_name(drive, tmp_path):
+    s, _, _ = drive
+    f, x = tmp_path / "m.npz", tmp_path / "x.npz"
+    s.save(f)
+    raw, a = f.read_bytes(), dict(np.load(f))
+
+    def refused(why):
+        with pytest.raises(ValueError, match=f"x.npz.*{why}"):
+            system.KeyframeSLAM.load(x)
+    with pytest.raises(FileNotFoundError):
+        system.KeyframeSLAM.load(tmp_path / "none")
+    for part in (b"", b"text", raw[:len(raw) // 2], raw[:-30], pickle.dumps(a)):
+        x.write_bytes(part)
+        refused("damaged")
+    np.savez(x, a=np.zeros(3))
+    refused("not a map")
+    rng = np.random.default_rng(0)
+    for at in rng.integers(0, len(raw), 100):                                    # one wrong bit: refused, or a bit that no array uses
+        y = bytearray(raw)
+        y[at] ^= 1 << rng.integers(8)
+        x.write_bytes(y)
+        try:
+            assert _same(_state(system.KeyframeSLAM.load(x)), _state(s)), at
+        except ValueError as e:
+            assert "x.npz" in str(e)
+    # whole files whose numbers do not fit together. An index outside the map would be followed by compiled code
+    far, nan, culled = a["obs_point"].copy(), a["point_X"].copy(), a["culled"][:, ::-1]
+    far[7], nan[3, 1] = len(a["point_X"]), np.nan
+    for change, why in ((dict(format=np.array(2)), "format 2"), (dict(obs_point=far), "obs_point points outside"),
+                        (dict(point_X=nan), "point_X is not finite"), (dict(point_X=a["point_X"][:-1]), "point_desc"),
+                        (dict(kf_T_cw=a["kf_T_cw"].astype("f4")), "kf_T_cw is float32"), (dict(culled=culled), "culled"),
+                        (dict(voc_edge=a["voc_edge"][1:]), "voc_edge"), (dict(kf_obs=a["kf_obs"][::-1]), "kf_obs"),
+                        (dict(meta=np.array("{}")), "settings"), (dict(point_kf=np.array([None])), "damaged")):
+        np.savez(x, **{**a, **change})
+        refused(why)
+    np.savez(x, **{k: v for k, v in a.items() if k != "loop_Z"})
+    refused("loop_Z")
+
+
+def test_saving_that_fails_keeps_the_old_file(drive, tmp_path, monkeypatch):
+    s, _, _ = drive
+    f = tmp_path / "m.npz"
+    s.save(f)
+    old = f.read_bytes()
+
+    def full(out, **a):
+        out.write(b"half")
+        raise OSError("no space left on device")
+    monkeypatch.setattr(system.np, "savez_compressed", full)
+    with pytest.raises(OSError):
+        s.save(f)
+    assert f.read_bytes() == old
+
+
+def test_the_two_thread_model_is_loaded_with_its_own_arguments(drive, tmp_path):
+    s, _, _ = drive
+    s.save(tmp_path / "m.npz")
+    r = profile.TwoThreadModel.load(tmp_path / "m.npz", period=0.05)
+    assert type(r) is profile.TwoThreadModel and r.period == 0.05 and np.array_equal(r.M.X, s.M.X)

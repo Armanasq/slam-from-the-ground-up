@@ -40,6 +40,13 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | LiDAR scans | the same | `integrate_scan` per scan, with `registration.Cloud(P).N` as the normals. Without them distances on level ground come out about twice too large | |
 | a mesh | a file that other programs read | `tsdf.save_ply` | |
 
+## Maps made from stereo images
+
+| I have | I want | Call | Chapter |
+|---|---|---|---|
+| a map in a `system.KeyframeSLAM` | it in a file, and back in another process | its `save(path)`, then `system.KeyframeSLAM.load(path)`; `step` goes on where it stopped | 16 |
+| such a map and one left image | where the camera was | its `localise(image)`, which returns `T_WC` and the number of points; `T_WC` is `None` when the image is not found, which [happens often](known-issues.md) from another viewpoint | 16 |
+
 ## Graphs and least squares
 
 | I want | Call | Chapter |
