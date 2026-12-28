@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 import pytest
 
-from slamfoundry import _native
+from slamfoundry import _native, vio
 from test_cuda import usable
 from test_cuda_orb import dots, same, texture
 
@@ -150,3 +150,82 @@ def test_wrong_input_is_refused():
                    (klt.flow, (a, im, p)), (klt.flow, (a, None, p)), (klt.corners, (a, 5, 0.01, 5, all_.astype(int)))):
         with pytest.raises(TypeError):
             f(*bad)
+
+
+# ---------------------------------------------------------------- vio with and without the card
+
+def frames(n=9):
+    """Rectified pairs of a texture that drifts, turns and has a stereo match 8.3 pixels to the left."""
+    scene, out = texture(500, 700, 6), []
+    for k in range(n):
+        A = cv2.getRotationMatrix2D((350, 250), 0.7 * k, 1 + 0.004 * k) + [[0, 0, 2.3 * k - 60], [0, 0, 1.6 * k - 50]]
+        out.append((0.05 * k, *(cv2.warpAffine(scene, A - [[0, 0, d], [0, 0, 0]], (560, 380)) for d in (0, 8.3))))
+    return out
+
+
+class Counted:
+    """The kernel, with a list of the calls that it got."""
+    def __init__(self):
+        self.calls, self.Image, self.Maps = [], klt.Image, klt.Maps
+
+    def flow(self, *a):
+        self.calls.append("flow")
+        return klt.flow(*a)
+
+    def corners(self, *a):
+        self.calls.append("corners")
+        return klt.corners(*a)
+
+
+@pytest.fixture
+def card(monkeypatch):
+    """card(True) and card(False) switch the CUDA kernels on and off and return the calls so far."""
+    kernel = Counted()
+    monkeypatch.setitem(_native._loaded, "klt_cuda", kernel)
+
+    def switch(on):
+        monkeypatch.setattr(_native, "_cuda", on)
+        return kernel.calls
+    return switch
+
+
+def tracks_equal(a, b):
+    return len(a) == len(b) > 0 and all(t == u and same((i, z), (j, y)) for (t, i, z), (u, j, y) in zip(a, b))
+
+
+@pytest.mark.parametrize("kw", [{}, dict(n_max=400, min_dist=9, every=1, fb_thr=0.3), dict(n_max=40, min_dist=0, every=3)])
+def test_the_tracks_do_not_change(card, kw):
+    calls = card(False)
+    ref = vio.klt_tracks(frames(), 0.0, **kw)
+    assert not calls and np.isfinite(ref[-1][2]).mean() > 0.8
+    card(True)
+    assert tracks_equal(vio.klt_tracks(frames(), 0.0, **kw), ref) and {"flow", "corners"} == set(calls)
+
+
+def test_what_the_card_does_not_do_runs_on_the_processor(card):
+    calls, out = card(False), []
+    for on in (False, True):
+        card(on)
+        small = vio.StereoTracker(0.0)
+        small.lk = {**small.lk, "winSize": (15, 15)}
+        out.append(([small.step(*f) for f in frames()][::2], vio.klt_tracks(frames(), 0.0, equal_exposure=False)))
+    assert not calls and all(tracks_equal(a, b) for a, b in zip(*out))
+
+
+def test_the_card_can_be_switched_in_the_middle(card):
+    card(False)
+    ref, tracker, got = vio.klt_tracks(frames(), 0.0), vio.StereoTracker(0.0), []
+    for k, f in enumerate(frames()):
+        card(k % 4 in (1, 2))
+        got.append(tracker.step(*f))
+    assert tracks_equal([k for k in got if k], ref)
+
+
+def test_stereo_inertial_does_not_change(card):
+    import test_stereo_inertial as si
+    flight, out = si.fly(1.3, 2.5), []
+    for on in (False, True):
+        calls = card(on)
+        out.append(si.feed(vio.StereoInertial(si.CAMS), *flight))
+    states = [np.array([np.r_[x.p, x.R.ravel(), x.v, x.bg, x.ba] for x in o if x]) for o in out]
+    assert len(states[0]) > 10 and same(*([s] for s in states)) and len(calls) > 50

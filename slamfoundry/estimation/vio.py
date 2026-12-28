@@ -1298,11 +1298,27 @@ def truth_records(sim, meas):
 
 # ---------------------------------------------------------------- KLT stereo front end (real images)
 
-def _lk_both_ways(I, J, pts, fb_thr, lk):
-    """Lucas-Kanade from I to J and back at pts (n, 1, 2): the points in J, and which of them return within fb_thr pixels."""
+def _lk():
     import cv2
-    p1, s1, _ = cv2.calcOpticalFlowPyrLK(I, J, pts, None, **lk)
-    p0, s0, _ = cv2.calcOpticalFlowPyrLK(J, I, p1, None, **lk)
+    return dict(winSize=(21, 21), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
+
+
+def _on_card(kernel, image):
+    """image where StereoTracker works: on the card if there is a kernel, else as an array."""
+    if kernel is None:
+        return image if image is None or isinstance(image, np.ndarray) else image.numpy()
+    return image if image is None or isinstance(image, kernel.Image) else kernel.Image(image)
+
+
+def _lk_both_ways(I, J, pts, fb_thr, lk):
+    """Lucas-Kanade from I to J and back at pts (n, 1, 2): the points in J, and which of them return within fb_thr pixels. Images on the card
+    (_on_card) are matched there, with the settings of _lk()."""
+    if isinstance(I, np.ndarray):
+        import cv2
+        p1, s1, _ = cv2.calcOpticalFlowPyrLK(I, J, pts, None, **lk)
+        p0, s0, _ = cv2.calcOpticalFlowPyrLK(J, I, p1, None, **lk)
+    else:
+        p1, s1, p0, s0 = (x[:, None] for x in _native.cuda("klt").flow(I, J, pts[:, 0]))
     return p1, (s1[:, 0] == 1) & (s0[:, 0] == 1) & (np.linalg.norm((p0 - pts)[:, 0], axis=1) < fb_thr)
 
 
@@ -1312,7 +1328,7 @@ def match_exposure(I, J, pts, fb_thr=1.0, lk=None):
     The mean and spread of the whole images give a first correction and first matches at pts (n, 1, 2); the patches around these, which
     show the same scene points, give the gain and offset that are used. One gain for the image: vignetting is not covered."""
     import cv2
-    lk = lk or dict(winSize=(21, 21), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
+    lk = lk or _lk()
     f, g = I.astype(np.float32), J.astype(np.float32)
     to_uint8 = lambda x: np.clip(x + 0.5, 0, 255).astype(np.uint8)
     first = to_uint8((g - g.mean()) * (f.std() / max(g.std(), 1e-3)) + f.mean())
@@ -1335,10 +1351,9 @@ class StereoTracker:
     """The tracker of klt_tracks, one image pair at a time; klt_tracks says what it does and what the settings mean."""
 
     def __init__(self, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, equal_exposure=True):
-        import cv2
         self.row_offset, self.n_max, self.min_dist, self.every, self.fb_thr = row_offset, n_max, min_dist, every, fb_thr
         self.equal_exposure = equal_exposure
-        self.lk = dict(winSize=(21, 21), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
+        self.lk = _lk()
         self.n = 0                                                    # images seen
         self.prev, self.pts, self.ids, self.next_id = None, np.zeros((0, 1, 2), np.float32), np.zeros(0, int), 0
         self.kf_pts, self.kf_ids = None, None
@@ -1348,6 +1363,10 @@ class StereoTracker:
         """Whether the next image will be a keyframe, the only ones whose right image is used."""
         return self.n % self.every == 0
 
+    def card(self):
+        """The CUDA kernel if it was asked for and does this tracker's work: not another Lucas-Kanade, nor match_exposure, which needs arrays."""
+        return _native.cuda("klt") if self.equal_exposure and self.lk == _lk() else None
+
     def _match(self, I, J, pts):
         return _lk_both_ways(I, J if self.equal_exposure else match_exposure(I, J, pts, self.fb_thr, self.lk), pts, self.fb_thr, self.lk)
 
@@ -1355,7 +1374,8 @@ class StereoTracker:
         """The next rectified pair (uint8), taken at t. Returns the keyframe (t, ids, z (m, 3)), or None between keyframes, where Rr may be None. L is
         kept until the next call and must not be written to."""
         import cv2
-        key, pts, ids = self.at_keyframe, self.pts, self.ids
+        card, key, pts, ids = self.card(), self.at_keyframe, self.pts, self.ids
+        self.prev, L, Rr = _on_card(card, self.prev), _on_card(card, L), _on_card(card, Rr if key else None)
         if self.prev is not None and len(pts):
             p1, ok = self._match(self.prev, L, pts)
             ok &= (p1[:, 0, 0] >= 0) & (p1[:, 0, 0] < L.shape[1]) & (p1[:, 0, 1] >= 0) & (p1[:, 0, 1] < L.shape[0])
@@ -1375,7 +1395,10 @@ class StereoTracker:
             mask = np.full(L.shape, 255, np.uint8)
             for x, y in pts[:, 0]:
                 cv2.circle(mask, (int(x), int(y)), self.min_dist, 0, -1)
-            new = cv2.goodFeaturesToTrack(L, self.n_max - len(pts), 0.01, self.min_dist, mask=mask)
+            if card:
+                new = card.corners(L, self.n_max - len(pts), 0.01, self.min_dist, mask)[:, None]
+            else:
+                new = cv2.goodFeaturesToTrack(L, self.n_max - len(pts), 0.01, self.min_dist, mask=mask)
             if new is not None:
                 pts = np.concatenate([pts, new.astype(np.float32)])
                 ids = np.r_[ids, np.arange(self.next_id, self.next_id + len(new))]
@@ -1465,6 +1488,7 @@ class StereoInertial:
         self.window, self.tracker = Window(self.cam, noise), None
         self._imu, self._dt = ([], [], []), None                      # samples since the last keyframe; their median spacing
         self._kfs = []                                                # keyframes that wait for the start; afterwards the last one
+        self._tables = None                                           # the maps on the card
         self._t = -np.inf                                             # the last image
         self._blind = False                                           # whether that was said
         self._turns = collections.deque(maxlen=20)                    # for _check_extrinsic; None once it has decided
@@ -1487,9 +1511,15 @@ class StereoInertial:
         import cv2
         t = float(t) + self.t_d
         self._check(t, left, right)
-        L = cv2.remap(left, *self.maps[0], cv2.INTER_LINEAR)
+        card = self.tracker and self.tracker.card()                   # the first pair is needed as arrays, for the row offset
+        if card:
+            self._tables = self._tables or [card.Maps(*m) for m in self.maps]
+            rectify = lambda im, c: card.Image(im, self._tables[c])
+        else:
+            rectify = lambda im, c: cv2.remap(im, *self.maps[c], cv2.INTER_LINEAR)
+        L = rectify(left, 0)
         key = self.tracker is None or self.tracker.at_keyframe
-        R = cv2.remap(right, *self.maps[1], cv2.INTER_LINEAR) if key else None
+        R = rectify(right, 1) if key else None
         if self.tracker is None:
             from ..frontend.vo import stereo_row_offset
             off = stereo_row_offset(L, R)
