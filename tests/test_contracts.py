@@ -230,3 +230,10 @@ def test_times_of_points_need_an_integer_stamp():
     assert bag.point_times(p, 1000).tolist() == [1000, 50_001_000]
     with pytest.raises(TypeError):
         bag.point_times(p, 1000.5)
+
+
+@pytest.mark.parametrize("n", [1, 2, 5])
+def test_interpolation_takes_one_pose_per_stamp(n):
+    """With more poses than stamps the first ones were used and the rest dropped without a word."""
+    with pytest.raises(ValueError, match="poses"):
+        interpolate_poses(np.array([0, 10, 20])[:max(1, min(n, 3) - 1)], np.tile(np.eye(4), (n + 1, 1, 1)), np.array([0]))

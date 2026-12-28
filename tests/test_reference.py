@@ -160,3 +160,16 @@ def test_the_only_axis_turned_about_is_open(noise):
     r = reference.against_gyro(s, R.as_matrix(), t, w + noise * rng.normal(size=w.shape))
     assert len(r.unknown) == 1 and "rotation" in r.unknown[0] and r.off_sigma[2] > 0.1 > r.off_sigma[:2].max()
     assert abs(r.clock) < 0.001 and not r.faults
+
+
+def test_a_short_recording_is_called_short(flight):
+    """Windows are 0.2 s and 20 are needed, 4 s by hand. Three seconds of both, at the same stamps, have everything in common."""
+    t, R, ti, w = flight
+    r = reference.against_gyro(t[t < 3.1], R[t < 3.1], ti[ti < 3.1], w[ti < 3.1])
+    assert len(r.unknown) == 1 and "too short" in r.unknown[0] and "in common" not in r.unknown[0]
+
+
+def test_two_clocks_have_too_little_in_common(flight):
+    t, R, ti, w = flight
+    r = reference.against_gyro(t + 1000, R, ti, w)
+    assert len(r.unknown) == 1 and "too little in common" in r.unknown[0]
