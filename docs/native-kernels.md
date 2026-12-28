@@ -215,7 +215,7 @@ For the rays Rust took 1.06 to 1.5 and Go 1.2 to 1.4 times as long as C++, for t
 
 `vo.track` and `vo.stereo` built a mask of all keypoint pairs for OpenCV's matcher. They now list the few pairs that can match, in NumPy, with the same matches. `KeyframeSLAM`, old and new code in turns frame by frame over 300 frames: 1.34 times faster on KITTI 00 and 1.27 on the held-out KITTI 05 with the kernels on, 1.21 and 1.22 with them off. Keyframes, descriptors and trajectories are equal bit for bit, with errors of 0.467 m and 0.616 m.
 
-A kernel for the same matching was 7 to 8 times faster than this NumPy code but made the whole system only 1.07 times faster. It FAILS rule 3 (1.5 times) and was not kept. The rest of a frame is mostly OpenCV's ORB and bundle adjustment.
+A kernel for the same matching was 7 to 8 times faster than this NumPy code but made the whole system only 1.07 times faster. It FAILS rule 3 (1.5 times) and was not kept. The rest of a frame is mostly OpenCV's ORB and bundle adjustment. ORB has a CUDA kernel since 2026-12-28.
 
 ## CUDA
 
@@ -250,6 +250,7 @@ Rules, on top of the ones for every kernel:
 | `maps_cuda.cu` | the whole of `maps.build` but the range filter and the change of frame | against the new C++ tiles, 10 scans of KITTI 00: voxels of 0.2 m 129 to 37 ms (3.4 times), of 0.4 m 2.6 times, of 0.8 m 1.2 to 1.5 times, which is under the bar on most runs; held out, 30 scans from 1000: 4.3, 3.8 and 1.2 times. Keys and log-odds equal bit for bit. Used from 5000 points per metre of voxel size in the first scan. A map over 2 GB goes on on the CPU |
 | `ba_cuda.cu` | the whole of `ba.solve` for BAL problems with the L2 kernel, but the Cholesky factorisation | 10 iterations, against the C++ kernels: BAL 21-11315 125 to 16 ms (7.6 times), held out 49-7776 140 to 35 ms (4.0 times). Sums within 7.4e-13 of NumPy's, a step within 3e-12 of GTSAM's, the same bits in two runs. Everything is in double. Used from 3000 observations; with 50 to 100 cameras and few points it gains 1.1 to 1.5 times. The first call takes 0.15 to 0.25 s, so one short solve in a new process does not gain |
 | `tsdf_cuda.cu` | the whole of `integrate_depth` and `integrate_scan`, but the norms and rotations of a scan's points | against the C++ kernels, voxels of 1 cm and one reading of all voxels at the end: 68 images of TUM fr3 3.6 to 0.23 s (15 times), along "z" 2.2 to 0.23 s (9.5 times); 50 scans of KITTI 00 at 0.2 m 2.6 to 0.61 s (4.2 times); held out 8.0, 4.3 and 3.8 times. Equal bit for bit. See "The distance map on the GPU" |
+| `orb_cuda.cu` | the whole of `vo.orb_features` but the choice of the best corners, their angles and `grid_select` | against OpenCV on one core of a busy machine, one image at a time: KITTI 00 43 to 4.6 ms (8.8 to 9.4 times), EuRoC MH_01 9.2 to 9.8 times; held out 8.3 and 9.3 times. `KeyframeSLAM.step` 1.9 to 2.2 times, held out 1.7 to 1.8 times. Keypoints, order and descriptors equal bit for bit, and so is the saved map. It wins at every size that can hold a keypoint, 1.2 to 1.3 times at 64 x 64 pixels; an image without a corner is up to 0.1 ms slower below 100 x 100. The first call takes 0.3 s. See "ORB on the GPU" |
 | `registration_cuda.cu` | a step of `registration.register`, search and sums, for point-to-plane, GICP and NDT; the scan and the target go over once | against `tree.cpp` and the Rust sums, two scans of KITTI 00: 13 to 2.1 ms, 9.6 to 2.6 ms and 40 to 5.6 ms (6.2, 3.7 and 7.2 times); held out 3.9 to 7.6 times. The search runs the lines of `tree.h`, so the pairs are the same; H within 8e-15, poses within 1e-15, the same bits in two runs. Used from 3500 scan points, where the slowest case, GICP that needs all 60 steps, still gains 1.6 times; with 2500 it gains 1.2 to 1.5 times there, and with 800 points or fewer nothing or less. The first call takes 0.2 s. Point-to-point stays on the processor |
 
 The CPU side was checked on 2026-12-24 for a slow library. The OpenBLAS 0.3.23 inside NumPy 1.26 takes this processor for a Prescott; the one inside SciPy recognises it. With `OPENBLAS_CORETYPE=Haswell` the gains are: scan match 22 to 24 times for the scans of chapter 25, map at 0.2 m 3.8 times, bundle adjustment 7.8 and 4.2 times. No kernel falls under its bar. The published numbers were made with the code OpenBLAS chose, and the setting changes last bits, so it is not set for the chapters.
@@ -273,6 +274,27 @@ faster `voxels` (2.5 times) help the CPU as well, and the times above are agains
 
 The mesh was the larger part once the images ran on the GPU: 0.29 s in NumPy after 0.12 s for all 67 images. In C++ it takes 0.03 s, and the voxels come back in some milliseconds. A CUDA mesh that took no time at all would make
 the images and their mesh together 1.27 times faster, under the bar of 1.5, so there is none. For somebody who wants a mesh after every image the sum is another one, 35 ms per image of which 33 are the mesh; that case was not pursued.
+
+### ORB on the GPU
+
+ORB was 62 % of keyframe SLAM on KITTI 00 (78 of 127 ms per frame). The bars were written first: the same bits as OpenCV, `orb_features` at least 5 times faster, `KeyframeSLAM.step` at least 1.5 times. All hold, on KITTI 00 frames 0 to 199
+of both cameras and 300 images of EuRoC MH_01, and held out on KITTI 00 frames 3000 to 3199 and 300 images of EuRoC MH_03. The timed runs of the whole system are 120 frames long.
+
+| Part of an image of KITTI 00 (28 000 corners), on a machine with load 126 | Where | Time |
+|---|---|---|
+| the image and the weights of the pyramid to the card | | 1.0 ms |
+| pyramid, FAST, local maxima, Harris, moments | card | 0.6 ms |
+| the corners back | | 0.2 ms |
+| the best corners of every level, their angles | processor | 2.3 ms |
+| blur and descriptors | card | 0.3 ms |
+| the descriptors back | | 0.5 ms |
+| `grid_select` | processor | 2.9 ms |
+
+- OpenCV keeps equal responses in the order in which `std::nth_element` leaves them, and `grid_select` depends on that order. The kernel therefore makes this choice with the same library function on the processor. It also takes sine and cosine there, in double, from the C library OpenCV uses
+- OpenCV blurs the levels with a filter in single precision and fused products, not with the fixed-point filter that `cv2.GaussianBlur` runs on an image. With the latter a fifth of the descriptors differ. Without the fused products about 4 pixels in a million do, so three images in the test were picked because they show it
+- This is OpenCV 4.10 on a processor with AVX2 and FMA. Another version, or a processor without FMA, may round differently; `tests/test_cuda_orb.py` compares with the OpenCV that is installed
+- An image with colour, or with a side of 62 pixels or less, runs in OpenCV as before. More than 32 767 rows or columns or 2^26 pixels is an error
+- Both images of a keyframe in one call was not tried: the card and the copies are 2.6 of the 7.8 ms, and the right image is needed at one frame in three
 
 ## The window kernel on held-out data
 
