@@ -729,7 +729,8 @@ for name, ls, mk_, col in (("icp", "--", "s", C[0]), ("dr0.001", ":", "o", C[1])
     ax[0].plot(vs, [ROW[name, v]["iou"] for v in vs], ls=ls, marker=mk_, color=col, label=MAIN[name])
 for key, ls, mk_, col, lab in (("mem_dense", "-", "^", REF, "dense array"), ("mem_octree", "--", "s", C[2], "pruned octree"),
                                ("mem_sparse", ":", "o", C[3], "sparse, observed voxels")):
-    ax[1].plot(VOX, [ROW["gt", v][key] / 1e6 for v in VOX], ls=ls, marker=mk_, color=col, label=lab)
+    vs = [v for v in VOX if ("gt", v) in ROW]          # --smoke has one size
+    ax[1].plot(vs, [ROW["gt", v][key] / 1e6 for v in vs], ls=ls, marker=mk_, color=col, label=lab)
 ax[0].set_ylabel("IoU with the ground-truth map"); ax[0].set_ylim(0, 0.6)
 ax[1].set_ylabel("memory (MB)"); ax[1].set_yscale("log")
 for a in ax:
