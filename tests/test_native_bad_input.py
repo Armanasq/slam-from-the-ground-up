@@ -186,13 +186,7 @@ def seeds(name):
     elif name == "tree":
         P = r(size=(60, 3))
 
-        def threaded(*a):
-            os.environ["SLAMFOUNDRY_THREADS"] = "2"            # with one thread it leaves the work to NumPy
-            try:
-                return k.eigh(*a)
-            finally:
-                del os.environ["SLAMFOUNDRY_THREADS"]
-        add("eigh", [np.tile(np.eye(3), (70, 1, 1)), np.linalg._umath_linalg.__file__], lambda: threaded)
+        add("eigh", [np.tile(np.eye(3), (70, 1, 1)) + 0.1])
         add("Tree.__init__", [P], lambda: lambda A: (lambda t: (t.query(P[:3], 4, 9.0), t.covariances(min(3, max(len(A), 1)))))(k.Tree(A)))
         method("Tree.query", lambda: k.Tree(P), [P[:7] + 0.01, 4, 1.0])
 

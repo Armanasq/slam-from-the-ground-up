@@ -202,8 +202,7 @@ Rule, fixed before the measurement: a job keeps its threads if four cores make i
 | Job | 2 threads | 3 threads | 4 threads | Efficiency with 4 |
 |---|---|---|---|---|
 | covariances of the neighbours | 1.92 | 2.60 | 3.19 | 80 % |
-| eigenvectors of the covariances | 1.84 | 1.84 | 2.04 | 51 % |
-| `Cloud`, all of it | 1.56 | 1.78 | 1.95 | 49 % |
+| `Cloud`, all of it, when its eigenvectors were LAPACK's | 1.56 | 1.78 | 1.95 | 49 % |
 | `register`, point-to-plane, local maps | 1.36 | 1.49 | 1.54 | 39 % |
 | `register`, GICP | 1.22 | 1.67 | 1.70 | 43 % |
 | `register`, NDT | 1.08 | 1.38 | 1.29 | 32 % |
@@ -212,8 +211,7 @@ NDT was measured again because it lies at the limit: 1.48, 1.30, 1.54 and 1.62 t
 
 - Adding partial sums changed the last bits of NDT and GICP once, with one thread too: over 50 pairs of scans of KITTI 00 the poses moved by at most 4e-15, with the same number of iterations and pairs. Point-to-plane is equal bit for bit
 - `LidarSLAM` on KITTI 06 takes 122 and 116 ms per scan besides the odometry with one thread, 77 and 106 with two, 69 and 91 with three, 63 and 89 with four (wall clock, two rounds, load 24 to 35 in the first and 27 to 48 in the second). Loops, poses and covariances are the same bits in all eight runs. The bar of 100 ms is met with three and four threads, with two only on the quieter machine, and not with one
-- The eigenvectors come from `numpy.linalg.eigh`, which keeps the interpreter lock, so Python threads gained nothing. With more than one thread the kernel calls the same LAPACK function that NumPy has loaded and gets the same bits. Where it cannot find it, NumPy does the work as before
-- A `Cloud` of 9700 points takes 40 ms with one thread, small_gicp 20 to 26 for its tree and covariances. The gap stays: 15 ms are LAPACK's eigenvectors, and a faster formula would give other bits. Thinning is the other way round, 1.6 ms against 7 to 9
+- The eigenvectors of the covariances were LAPACK's until 2026-12-29: 15 of the 40 ms of a `Cloud` of 9700 points with one thread, where small_gicp needs 20 to 26 for its tree and covariances. See "Eigenvectors of 3 x 3 matrices". Thinning is the other way round, 1.6 ms against 7 to 9
 - NDT sums on separate arrays with explicit vectors, a trial: with four numbers per vector (AVX2) 1.38 to 1.41 times faster than the Rust loop on a fast core and 1.53 on a slow one, with two numbers per vector, which every x86-64 has, 0.86 to 1.11. The bar was 1.5, so it was not kept
 
 ### Maps and bundle adjustment
@@ -240,6 +238,18 @@ One thread against the code before, whole job, medians of 30 runs in turns: 1.01
 - ThreadSanitizer reports nothing on the four jobs, the tests of these kernels and their malformed input, and it does report a race planted in the rays of `maps.cpp`. Two malformed calls of `tsdf.touched` could not be checked: under the sanitizer they exceed the 60 s of processor time that the test allows
 
 `grid.match` got no threads. The search is 31 % of the job, and the parts of it that could run side by side, the bound tables and the two coarse passes, are 22 %: at most 1.2 times on four cores, under the bar of 1.3. The blocks of the search are opened one after the other, because each may rule out the next. For loop closures, with a window of 8 m, those parts are 41 % of the job and the ceiling is 1.45 times. That was not tried.
+
+## Eigenvectors of 3 x 3 matrices
+
+`eig3.h` diagonalises the covariances of a cloud by cyclic Jacobi rotations (Golub and Van Loan, 8.5), four matrices at a time in GCC vector types, with a clone for AVX2 that the processor chooses when the library is loaded, and no fused multiply-add. It cannot give LAPACK's bits, so the bar of "same output" was replaced before the first run by these, all measured on 2026-12-29:
+
+- On 1 079 902 neighbourhoods of KITTI 00 and 60 000 built matrices (rank 1, rank 2, two or three equal eigenvalues, each also times 1e-300 and 1e300), the largest residual |C v - l v| / |C| is 9.1e-16 on the real ones and 1.0e-15 on the built ones, LAPACK's 2.3e-15 and 2.1e-15; the largest |V^T V - I| 2.0e-15 and 1.6e-15, LAPACK's 2.4e-15 and 1.8e-15
+- Built matrices give back the eigenvalues they were built from within 2.7e-15 of their largest entry
+- The same bits with 1 to 7 threads, with and without the AVX2 clone
+- `register` over 200 pairs of scans of KITTI 00 ends within 2.5e-15 m and 6e-17 rad of where it ends with LAPACK's eigenvectors, point-to-plane and GICP
+- On one core the kernel is 8.6 to 8.7 times faster than `numpy.linalg.eigh`, and a `Cloud` 1.68 times faster at 25 000 points and 1.74 at half as many: medians of 60 paired runs on a busy machine (load 46), where a second copy of the old build read 1.00
+
+A vector may have the other sign, and in a plane of equal eigenvalues other vectors are chosen: neither a normal of a point-to-plane residual nor a covariance of GICP changes by it.
 
 ## The points of a direct alignment: no kernel
 
