@@ -22,9 +22,10 @@ may wait, 20: 2 s at 10 Hz), deskew (true; false if the driver corrects the scan
 arrives, and ROS says in a warning that the QoS is incompatible. Reliable is the default because clouds of this size get lost on the way without it:
 of 40 scans of KITTI 00, 2 MB each, at 10 Hz on one machine, a subscriber that did nothing else received 16 with best effort and 40 with reliable.
 
-Limits: the prediction takes the scans to be evenly spaced, so scans left out because the node was too slow make it worse; nothing restarts it, and
-after the clock jumps back (a bag played again) every scan is refused until the node is started anew; the map grows with the drive; no loop closure
-and no IMU, for which there is lidar_inertial_node.py."""
+After the clock jumps back (a bag played again) the odometry starts anew, with a new map and origin: see live_node.py.
+
+Limits: the prediction takes the scans to be evenly spaced, so scans left out because the node was too slow make it worse; a jump of the clock is the
+only thing that restarts it; the map grows with the drive; no loop closure and no IMU, for which there is lidar_inertial_node.py."""
 from collections import deque
 
 import numpy as np
@@ -46,7 +47,7 @@ class Scans(live_node.Core):
         self.scans, self.timed, self.est, self.stamps = deque(), None if deskew else False, None, []
 
     def read(self, kind, msg, stamp):
-        stamp, P, s, self.timed = live_node.scan(msg, stamp, self.nearest, self.farthest, self.timed, empty=self.count["received_points"] > 0)
+        stamp, P, s, self.timed = live_node.scan(msg, stamp, self.nearest, self.farthest, self.timed, empty="points" in self._last)
         return stamp, (P, s)
 
     def put(self, kind, stamp, data):

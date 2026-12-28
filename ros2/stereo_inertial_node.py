@@ -27,8 +27,10 @@ Parameters: cameras, imu_noise (files); keep (pairs that may wait, 40: 2 s at 20
 on one machine); imu_range ([gyro rad/s, acc m/s^2], the full scale of the sensor; [0.0, 0.0] to check
 nothing); odom_frame (odom); tf (true); reliable (true: a driver that publishes best effort needs false); trajectory (no file).
 
-Limits: on a busy machine the estimator falls behind the images and pairs are left out: see /diagnostics. Nothing restarts it: after the clock jumps
-back every message is refused. Those of vio.StereoInertial (docs/known-issues.md)."""
+After the clock jumps back (a bag played again) the estimator starts anew, in a new world, and has to find a start again: see live_node.py.
+
+Limits: on a busy machine the estimator falls behind the images and pairs are left out: see /diagnostics. A jump of the clock is the only thing that
+restarts it. Those of vio.StereoInertial (docs/known-issues.md)."""
 from collections import deque
 
 import numpy as np

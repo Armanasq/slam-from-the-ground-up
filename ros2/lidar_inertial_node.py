@@ -31,8 +31,10 @@ Parameters: imu_noise, T_imu_lidar; keep (scans that may wait, 20: 2 s at 10 Hz)
 from the first scan), nearest and farthest (m, 0.5 and 100); imu_range ([gyro rad/s, acc m/s^2], [0.0, 0.0] to check nothing); odom_frame (odom);
 tf (true); deskew (true; false if the driver corrects the scans but leaves their times in); reliable (true); trajectory (no file).
 
-Limits: nothing restarts it, and after the clock jumps back every message is refused; no loop closure; the map grows with the drive. Those of
-lio.LIO (docs/known-issues.md)."""
+After the clock jumps back (a bag played again) the filter starts anew and again asks for a second of rest: see live_node.py.
+
+Limits: a jump of the clock is the only thing that restarts it; no loop closure; the map grows with the drive. Those of lio.LIO
+(docs/known-issues.md)."""
 from collections import deque
 
 import numpy as np

@@ -487,25 +487,114 @@ def test_a_camera_that_stops_is_reported_within_a_second(monkeypatch):
     assert [r.level for r in reports] == [Level.WARN] and "no partner" in reports[0].message and reports[0].message.startswith("1 frames wait")
 
 
+# ---------------------------------------------------------------- the clock jumps back
+
+def test_a_clock_that_jumps_back_starts_anew(monkeypatch, still_scans):
+    """The same 9 s twice. The first message of the second run is held, the second shows that the clock has jumped, and a new Core that takes both over
+    gives the poses of a fresh one, bit for bit. A single message 2 s late is refused and changes nothing."""
+    node = load(monkeypatch, "lidar_odometry_node")
+    scans = still_scans[1][:30]
+    fresh = node.Scans()
+    feed(fresh, [("points", m) for _, m in scans])
+    core = node.Scans()
+    for k, (_, m) in enumerate(scans):
+        assert core.add("points", m) == []
+        if k == 25:
+            assert core.add("points", scans[2][1]) == []                 # 2.3 s late: held
+        work(core)
+    assert core.count["refused_points"] == 1 and core.count["received_points"] == 30 and core.count["clock_jumps"] == 0
+    assert np.array_equal(core.trajectory()[0].T, fresh.trajectory()[0].T)
+    assert core.add("points", scans[0][1]) == []
+    again = core.add("points", scans[1][1])
+    assert again == [("points", scans[0][1]), ("points", scans[1][1])]
+    second = node.Scans()
+    second.follow(core, again)
+    feed(second, again + [("points", m) for _, m in scans[2:]])
+    assert np.array_equal(second.trajectory()[0].T, fresh.trajectory()[0].T) and np.array_equal(second.trajectory()[0].stamps, fresh.trajectory()[0].stamps)
+    assert second.count is core.count and core.count["clock_jumps"] == 1 and core.count["refused_points"] == 1 and second.run_number == 2
+
+
+def test_the_jump_of_one_topic_takes_the_others_along(monkeypatch, still_scans):
+    """The IMU shows the jump. A scan of the new run that came before it goes to the new Core with it; a scan of the old run that comes after is refused."""
+    node = load(monkeypatch, "lidar_inertial_node")
+    imu, scans = still_scans
+    core = inertial(node)
+    feed(core, merged(imu[:600], scans[:30]))                            # 3 s
+    assert core.add("points", scans[0][1]) == []
+    assert core.add("imu", imu_msg(*imu[0])) == []
+    again = core.add("imu", imu_msg(*imu[1]))
+    assert [k for k, _ in again] == ["points", "imu", "imu"] or [k for k, _ in again] == ["imu", "points", "imu"]
+    second = inertial(node)
+    second.follow(core, again)
+    for kind, msg in again:
+        second.add(kind, msg)
+    assert second.waiting() == 1 and second.count["refused_points"] == 0 and second.count["refused_imu"] == 0
+    third = inertial(node)                                               # as if the new run's scan had not arrived yet
+    third.follow(core, again[-1:])
+    with pytest.raises(ValueError, match="before the clock jumped"):
+        third.add("points", scans[30][1])
+    assert third.add("points", scans[0][1]) == [] and third.waiting() == 1
+
+
+def test_a_node_writes_each_run_into_its_own_file(monkeypatch, still_scans, tmp_path):
+    """The node with its thread: two runs of the same scans give two files with the same bytes; a file that is there is not written over."""
+    module = load(monkeypatch, "lidar_odometry_node", Node)
+    nodes_of_ros(monkeypatch, sys.modules["live_node"])
+    monkeypatch.setattr(Node, "params", {"trajectory": str(tmp_path / "t.txt"), "keep": 200})
+    (tmp_path / "t.2.txt").write_text("from an earlier day")
+    node = module.LidarOdometry()
+    for _ in range(2):
+        for _, msg in still_scans[1][:30]:
+            node.got("points", msg)
+    node.close()
+    assert (tmp_path / "t.txt").read_bytes() == (tmp_path / "t.3.txt").read_bytes() and len(tum.read_trajectory(tmp_path / "t.txt").T) == 30
+    assert (tmp_path / "t.2.txt").read_text() == "from an earlier day" and not list(tmp_path.glob("*.part"))
+    reports = [m.status[0] for m in node.out["/diagnostics"].sent]
+    jumped = [r for r in reports if "jumped back" in r.message]
+    assert len(jumped) == 1 and jumped[0].level == Level.WARN and "30 poses written" in jumped[0].message
+    assert {v.key: v.value for v in reports[-1].values}["piece"] == "1" and node.core.count["clock_jumps"] == 1
+
+
+def test_what_still_waits_when_time_is_up_is_said(monkeypatch, still_scans, tmp_path, capsys):
+    """After hurry, ros2 launch's SIGTERM, close has HURRY seconds. With none, nothing more is worked on, what waits is counted in the last line, and
+    nothing hangs."""
+    module = load(monkeypatch, "lidar_odometry_node", Node)
+    live = sys.modules["live_node"]
+    nodes_of_ros(monkeypatch, live)
+    monkeypatch.setattr(live, "HURRY", -1.0)
+    node = module.LidarOdometry()
+    node.hurry()
+    for _, msg in still_scans[1][:30]:
+        node.got("points", msg)
+    node.close()
+    line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("counts: "))
+    assert not node.thread.is_alive() and f"waiting {node.core.waiting()}" in line
+
+
 def test_help_starts_nothing_and_a_second_interrupt_does_not_cut_the_end_off(monkeypatch, capsys):
     """--help prints what stands at the head of the node and starts nothing. ros2 launch and Ctrl-C both send SIGINT: the one that comes while the
-    trajectory is written is ignored."""
+    trajectory is written is ignored. A SIGTERM, as ros2 launch sends to a node that takes long, says to hurry and does not end the process."""
     module = load(monkeypatch, "lidar_odometry_node")
     live = sys.modules["live_node"]
     monkeypatch.setitem(sys.modules, "lidar_odometry_node", module)
     monkeypatch.setattr(sys, "argv", ["node", "--help"])
     live.main(module.LidarOdometry)
     assert "Parameters:" in capsys.readouterr().out and not live.rclpy.init.called
-    done, before = [], signal.getsignal(signal.SIGINT)
+    done, before = [], {n: signal.getsignal(n) for n in (signal.SIGINT, signal.SIGTERM)}
 
     class Stub:
+        def hurry(self, *args):
+            done.append("hurry")
+
         def close(self):
             signal.raise_signal(signal.SIGINT)
-            done.append(True)
+            signal.raise_signal(signal.SIGTERM)
+            done.append("closed")
     monkeypatch.setattr(sys, "argv", ["node"])
     monkeypatch.setattr(live, "ExternalShutdownException", RuntimeError)
     try:
         live.main(Stub)
     finally:
-        signal.signal(signal.SIGINT, before)
-    assert done == [True]
+        for n, handler in before.items():
+            signal.signal(n, handler)
+    assert done == ["hurry", "closed"]
