@@ -1334,9 +1334,9 @@ Figure&nbsp;8.9: Left: corners matched within 0.1 px of a known shift, against t
 <p>The obvious repair gives the second image the mean and the spread of the first. It gets the matches back, but only 89% of them within 0.1 px, even where nothing was darkened. The mean of an image depends on what is in view, and the two cameras do not see quite the same things. The comparison has to be made on the same scene points, and to know these you need matches. So match twice:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>slamfoundry/estimation/vio.py</strong></pre>
+<pre><strong>slamfoundry/estimation/_vio_tracker.py</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="slamfoundry/estimation/vio.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>    q, ok <span class="op">=</span> _lk_both_ways(I, first, pts, fb_thr, lk)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="slamfoundry/estimation/_vio_tracker.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>    q, ok <span class="op">=</span> _lk_both_ways(I, first, pts, fb_thr, lk)</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> ok.<span class="bu">sum</span>() <span class="op">&lt;</span> <span class="dv">8</span>:</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> first</span>
 <span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
