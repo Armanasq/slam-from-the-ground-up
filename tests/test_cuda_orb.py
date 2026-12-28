@@ -109,6 +109,7 @@ def test_what_the_card_does_not_do_runs_on_the_cpu(monkeypatch):
     assert len(vo.orb_features(np.dstack([im] * 3), 100)[0]) == 100            # a colour image: cv2 makes it grey
     with pytest.raises(cv2.error):
         vo.orb_features(im.astype(float))
+    assert len(vo.orb_features(np.zeros((70, 40000), np.uint8))[0]) == 0         # too wide for the card
     monkeypatch.setattr(_native, "_cuda", False)
     assert len(vo.orb_features(im, 100)[0]) == 100
 

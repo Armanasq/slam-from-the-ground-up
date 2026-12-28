@@ -25,7 +25,8 @@ def orb_features(img, n=2000, cell=40):
     over cells of cell x cell pixels (slamfoundry.features.grid_select). Returns pixels (N, 2), descriptors (N, 32) and
     the pyramid level of each keypoint, whose position is quantised to 1.2^level px."""
     gpu = _native.cuda("orb")
-    if gpu is not None and img.ndim == 2 and img.dtype == np.uint8 and min(img.shape) > 62:      # smaller holds none
+    if (gpu is not None and img.ndim == 2 and img.dtype == np.uint8 and n >= 0
+            and min(img.shape) > 62 and max(img.shape) < 1 << 15 and img.size <= 1 << 26):      # smaller holds no keypoint
         pts, d, level, response = gpu.orb(img, 2 * n)
         keep = grid_select(pts, response, img.shape, n, cell)
         keep = keep[np.argsort(level[keep], kind="stable")]                    # level by level, as orb.compute gives them

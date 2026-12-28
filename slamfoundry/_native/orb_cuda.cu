@@ -20,7 +20,7 @@ constexpr int LEVELS = 8, FAST = 7, EDGE = 31;               // a keypoint is at
 constexpr int HALF = 15;                                     // the disc of the angle
 __constant__ int WIDTH[HALF + 1] = {15, 15, 15, 15, 14, 14, 14, 13, 13, 12, 11, 10, 9, 8, 6, 3};     // its half rows
 
-// The pairs of points a descriptor compares, x and y: OpenCV's table bit_pattern_31_ (Apache License 2.0).
+// The pairs of points a descriptor compares, x and y: OpenCV's table bit_pattern_31_ (Apache License 2.0, LICENSE-opencv.txt).
 __constant__ signed char PAIRS[256][4] = {
     8, -3, 9, 5, 4, 2, 7, -12, -11, 9, -8, 2, 7, -12, 12, -13, 2, -13, 2, 12, 1, -7, 1, 6, -2, -10, -2, -4, -13, -13, -11, -8,
     -13, -3, -12, -9, 10, 4, 11, 9, -13, -8, -8, -9, -11, 7, -9, 12, 7, 7, 12, 6, -4, -5, -3, 0, -13, 2, -12, -3, -9, 0, -7, 5,

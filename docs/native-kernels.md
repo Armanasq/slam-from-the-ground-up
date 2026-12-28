@@ -293,7 +293,7 @@ of both cameras and 300 images of EuRoC MH_01, and held out on KITTI 00 frames 3
 - OpenCV keeps equal responses in the order in which `std::nth_element` leaves them, and `grid_select` depends on that order. The kernel therefore makes this choice with the same library function on the processor. It also takes sine and cosine there, in double, from the C library OpenCV uses
 - OpenCV blurs the levels with a filter in single precision and fused products, not with the fixed-point filter that `cv2.GaussianBlur` runs on an image. With the latter a fifth of the descriptors differ. Without the fused products about 4 pixels in a million do, so three images in the test were picked because they show it
 - This is OpenCV 4.10 on a processor with AVX2 and FMA. Another version, or a processor without FMA, may round differently; `tests/test_cuda_orb.py` compares with the OpenCV that is installed
-- An image with colour, or with a side of 62 pixels or less, runs in OpenCV as before. More than 32 767 rows or columns or 2^26 pixels is an error
+- An image with colour, with a side of 62 pixels or less, with more than 32 767 rows or columns or with more than 2^26 pixels runs in OpenCV as before
 - Both images of a keyframe in one call was not tried: the card and the copies are 2.6 of the 7.8 ms, and the right image is needed at one frame in three
 
 ## The window kernel on held-out data
