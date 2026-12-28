@@ -5592,7 +5592,7 @@ frame of scan k-1.
 
 Constants: `PLANAR_GATE = 0.1`, `LINE_GATE = 0.05`
 
-Also here, from elsewhere in slamfoundry: `Health` (core.types), `ImuCheck` (sensors.imu), `exp_so3` (core.lie_single), `hat` (core.pose), `jr_so3` (core.lie_single), `log_so3` (core.lie_single), `njit` (core._lazy), `numba` (core._lazy), `rigid_fault` (core.pose), `transform` (core.pose)
+Also here, from elsewhere in slamfoundry: `Health` (core.types), `ImuCheck` (sensors.imu), `exp_se3` (core.lie_single), `exp_so3` (core.lie_single), `hat` (core.pose), `jr_so3` (core.lie_single), `log_se3` (core.lie_single), `log_so3` (core.lie_single), `njit` (core._lazy), `numba` (core._lazy), `rigid_fault` (core.pose), `transform` (core.pose)
 
 ### `lio.deskew_cv`
 
@@ -5723,6 +5723,8 @@ weak_directions(H, P, o, lmap, max_dist, least=10.0, part=0.04)
 Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0, lmap=None, window=None, min_share=0.49)
     Scan-to-map LiDAR odometry: constant-velocity prediction, optional de-skew, registration, map update.
     window=1 turns it into scan-to-scan (the map holds only the previous scan).
+    The prediction is the last motion that was measured. With the times of the scans it is scaled on SE(3) by the time since the scan before over the time that the motion
+    took, so that scans that are missing do not slow it down; without them the scans are taken to be evenly spaced.
     The voxel sizes, m, are those of a street. In rooms take 0.25 for both, or too few points are left and the poses jitter.
     Three lists judge every scan. share: the matched fraction. weak: the directions of the pose that the scan does not hold (weak_directions), all six if
     it could not be registered; in a corridor the way along it. lost: whether share fell below min_share or anything is weak. A lost scan's pose is not
@@ -5739,9 +5741,11 @@ Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deske
       types.Health of the last scan. The piece rises where a map that nothing had matched is thrown away, and in Odometry where a scan that slipped is
       let into the map after `patience` others: what follows may sit in the wrong place. With an IMU a scan that matches badly stays in its piece.
 
-  .step(P, s=None, src=None)
+  .step(P, s=None, src=None, t=None)
       P: one scan (N, 3) in the sensor frame; s: sweep fraction of each point (needed only to de-skew); src:
-      registration points chosen elsewhere (LOAM-style features) instead of the voxel subsample.
+      registration points chosen elsewhere (LOAM-style features) instead of the voxel subsample. t: when the scan was
+      taken, in any unit, since only ratios of differences are used; it has to be later than the one before. With t,
+      s counts in intervals from the scan before to this one. A motion is scaled only between scans that both had a time.
 ~~~~
 
 ### `lio.ring_segments`
@@ -7222,8 +7226,9 @@ LidarSLAM(cfg=Settings(), odometry=None)
       The LidarSLAM that save() wrote; step() goes on as if it had never stopped. odometry: a new one of the class that was
       saved, lio.Odometry() by default. Loading runs no code from the file; one that cannot be read raises ValueError.
 
-  .step(P)
-      One scan. Returns its pose by odometry; the corrected ones come from trajectory().
+  .step(P, t=None)
+      One scan. Returns its pose by odometry; the corrected ones come from trajectory(). t: when it was taken, passed on to the odometry
+      (lio.Odometry.step), which then allows for scans that are missing.
 
   .health()
       types.Health of the last scan, that of the odometry. Its pieces are those of the odometry: trajectory() joins them where a loop reaches across. An odometry

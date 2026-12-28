@@ -9,7 +9,7 @@ import numpy as np
 from ..core._lazy import njit, numba         # numba.njit(cache=True), applied at first call: numba is optional
 from scipy.linalg import eigh
 from scipy.spatial import cKDTree
-from ..core.lie_single import exp_so3, jr_so3, log_so3
+from ..core.lie_single import exp_se3, exp_so3, jr_so3, log_se3, log_so3
 from ..core.pose import hat, rigid_fault, transform
 from ..core.types import Health
 from ..sensors.imu import ImuCheck
@@ -359,6 +359,8 @@ class _ScanToMap:
 class Odometry(_ScanToMap):
     """Scan-to-map LiDAR odometry: constant-velocity prediction, optional de-skew, registration, map update.
     window=1 turns it into scan-to-scan (the map holds only the previous scan).
+    The prediction is the last motion that was measured. With the times of the scans it is scaled on SE(3) by the time since the scan before over the time that the motion
+    took, so that scans that are missing do not slow it down; without them the scans are taken to be evenly spaced.
     The voxel sizes, m, are those of a street. In rooms take 0.25 for both, or too few points are left and the poses jitter.
     Three lists judge every scan. share: the matched fraction. weak: the directions of the pose that the scan does not hold (weak_directions), all six if
     it could not be registered; in a corridor the way along it. lost: whether share fell below min_share or anything is weak. A lost scan's pose is not
@@ -376,6 +378,7 @@ class Odometry(_ScanToMap):
         self.voxel_src, self.voxel_merge = voxel_src, voxel_merge
         self.max_dist, self.first_max_dist, self.deskew = max_dist, first_max_dist, deskew
         self.window, self.patience, self.delta, self.iters = window, 3, np.eye(4), []
+        self.last_t, self.span = None, None                          # time of the last scan, and how long the motion delta took
         self._begin(lmap, min_share)
         self.blind = False                                           # whether the last scan stayed out of the map
 
@@ -384,11 +387,17 @@ class Odometry(_ScanToMap):
             T, info = scan_to_map(src, self.lmap, T, d)
         return T, info
 
-    def step(self, P, s=None, src=None):
+    def step(self, P, s=None, src=None, t=None):
         """P: one scan (N, 3) in the sensor frame; s: sweep fraction of each point (needed only to de-skew); src:
-        registration points chosen elsewhere (LOAM-style features) instead of the voxel subsample."""
+        registration points chosen elsewhere (LOAM-style features) instead of the voxel subsample. t: when the scan was
+        taken, in any unit, since only ratios of differences are used; it has to be later than the one before. With t,
+        s counts in intervals from the scan before to this one. A motion is scaled only between scans that both had a time."""
+        if t is not None and not (np.isfinite(t) and (self.last_t is None or t > self.last_t)):
+            raise ValueError(f"the time of the scan is {t}, the one before {self.last_t}: times have to be finite and to increase")
+        gap = None if t is None or self.last_t is None else t - self.last_t
+        motion = self.delta if gap is None or self.span is None or gap == self.span else exp_se3(gap / self.span * log_se3(self.delta))
         if self.deskew and self.poses:
-            P = deskew_cv(P, s, self.delta, alpha=self.deskew)       # eq-deskew-cv, alpha = +1 or -1
+            P = deskew_cv(P, s, motion, alpha=self.deskew)           # eq-deskew-cv, alpha = +1 or -1
         merge = P[keep_first_per_voxel(P, self.voxel_merge)]
         if src is None:
             src = merge[keep_first_per_voxel(merge, self.voxel_src)]
@@ -396,7 +405,7 @@ class Odometry(_ScanToMap):
         if not self.poses:
             T = np.eye(4)
         else:
-            T0 = self.poses[-1] @ self.delta                         # eq-cv-predict
+            T0 = self.poses[-1] @ motion                             # eq-cv-predict
             md = self.first_max_dist if len(self.poses) == self.start + 1 else self.max_dist
             wide = 5 * md, 2 * md, md                                # coarse to fine
             T, info = self._register(src, T0, wide if self.blind else (md,))     # a prediction made blind may be metres off
@@ -406,15 +415,19 @@ class Odometry(_ScanToMap):
                     T, info = again
             self.iters.append(info["iterations"])
             share, registered = info["share"], info["stopped"] != "too_few_pairs"
+            last = self.delta
             belongs = self._belongs(share)
             if not registered:
                 T = T0
             elif belongs and not self.blind:                         # from a blind pose to T is a correction, not a motion
                 self.delta = np.linalg.inv(self.poses[-1]) @ T
             self.blind = not belongs
+            if self.delta is not last:                               # a motion was measured: from the scan before to this one
+                self.span = gap
             if registered:
                 weak, _ = weak_directions(info["H"], transform(T, src), T[:3, 3], self.lmap, md)
         self._finish(T, merge, share, weak)
+        self.last_t = t
         self.blind = self.blind and self.start < len(self.poses) - 1  # a map that begins with this scan has it in its place
         return T
 

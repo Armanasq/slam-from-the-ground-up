@@ -74,7 +74,7 @@ class Scans(live_node.Core):
                                                  "scans are corrected for the motion during a sweep"),)
         if s is not None:                                               # lio counts a sweep in intervals between scans, its middle at 0.5
             s = 0.5 + s / (stamp - self.stamps[-1] if self.stamps else NS)
-        T, more = live_node.warned(lambda: self.est.step(P, s))
+        T, more = live_node.warned(lambda: self.est.step(P, s, t=stamp))
         self.stamps.append(stamp)
         self.count["poses"] += 1
         weak = self.est.weak[-1]

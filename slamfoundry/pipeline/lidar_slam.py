@@ -187,10 +187,11 @@ class LidarSLAM:
                 raise ValueError(f"{path} is not a saved LidarSLAM, or cannot be read: {e}") from e
         return slam
 
-    def step(self, P):
-        """One scan. Returns its pose by odometry; the corrected ones come from trajectory()."""
+    def step(self, P, t=None):
+        """One scan. Returns its pose by odometry; the corrected ones come from trajectory(). t: when it was taken, passed on to the odometry
+        (lio.Odometry.step), which then allows for scans that are missing."""
         P = np.asarray(P, float)
-        T = self.odometry.step(P)
+        T = self.odometry.step(P) if t is None else self.odometry.step(P, t=t)
         poses = self.odometry.poses
         self.way.append(self.way[-1] + np.linalg.norm(T[:3, 3] - poses[-2][:3, 3]) if self.way else 0.0)
         if len(P) and (not self.key or self.way[-1] - self.way[self.key[-1]] >= self.cfg.keyframe or

@@ -611,3 +611,43 @@ def test_health_says_what_the_lists_say_and_counts_the_places_that_nothing_measu
         assert [h.state for h in said] == ["ok", "ok", "weak", "lost", "lost", "lost", "lost", "lost", "ok"] and [h.piece for h in said] == pieces
         assert (said[2].why, said[3].why, said[4].why, said[8].why) == ("the scan does not hold 1 of the 6 directions of the pose", "the scan could not be registered",
                                                                         "20% of the scan match the map, 49% are asked", "")
+
+
+def test_the_prediction_covers_the_time_since_the_scan_before():
+    """The sensor drives and turns by the same step D every 0.1 s. Then four intervals pass before the next scan, which is blocked, so its pose is the prediction.
+    Known answer: with the times it is the pose before times D four times; without them, once. The sweep is corrected with the same motion."""
+    D = pose.make_T(pose.rotvec_to_R([0, 0, 0.03]), [0.2, 0.05, 0.0])
+    od, seen = lio.Odometry(voxel_src=0.5, voxel_merge=0.2, lmap=lio.LocalMap(0.2, 5)), np.eye(4)
+    other = lio.Odometry(voxel_src=0.5, voxel_merge=0.2, lmap=lio.LocalMap(0.2, 5))
+    for i in range(4):
+        P = pose.transform(pose.inv_T(seen), room(20000, i))
+        od.step(P, t=0.1 * i)
+        other.step(P)
+        seen = seen @ D
+    before, plain = od.poses[-1].copy(), other.poses[-1].copy()
+    assert np.abs(od.delta - D).max() < 0.01
+    used = []
+    keep, od.deskew = lio.deskew_cv, 1.0
+    try:
+        lio.deskew_cv = lambda P, s, motion, **kw: used.append(motion) or P
+        T = od.step(_shell(0), np.zeros(4000), t=0.3 + 0.4)
+    finally:
+        lio.deskew_cv = keep
+    assert np.allclose(T, before @ np.linalg.matrix_power(od.delta, 4), atol=1e-9) and np.allclose(used[0], np.linalg.matrix_power(od.delta, 4), atol=1e-9)
+    assert np.array_equal(other.step(_shell(0)), plain @ other.delta)
+    again = od.step(_shell(1), np.zeros(4000), t=0.8)                  # one interval after a scan that nothing matched: the motion still spans 0.1 s
+    assert np.allclose(again, T @ od.delta, atol=1e-9)
+
+
+def test_evenly_spaced_times_change_nothing_and_a_time_that_does_not_increase_is_refused():
+    """Times in whole nanoseconds, so every ratio is exactly one: the same poses, to the last bit. A time that does not come after the one before, or that is not
+    a number, raises and leaves the odometry as it was."""
+    a, b = lio.Odometry(), lio.Odometry()
+    for i in range(4):
+        P = room(20000, i) - [0.2 * i, 0, 0]
+        assert np.array_equal(a.step(P), b.step(P, t=10**18 + i * 10**8))
+    for t in (10**18 + 3 * 10**8, 10**18, np.nan, np.inf):
+        with pytest.raises(ValueError, match="time"):
+            b.step(room(20000, 4), t=t)
+    assert len(b.poses) == 4 and b.last_t == 10**18 + 3 * 10**8
+    assert np.array_equal(a.step(room(20000, 4)), b.step(room(20000, 4), t=10**18 + 4 * 10**8))
