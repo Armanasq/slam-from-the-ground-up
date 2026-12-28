@@ -24,8 +24,9 @@ def _inv3(H):
 
 
 def _pinv3(H):
-    """The same without the ridge: a lone mono point (rank 2) takes the pseudo-inverse."""
-    return np.linalg.pinv(H, 1e-12, hermitian=True)
+    """The same without the ridge: a lone mono point (rank 2) takes the pseudo-inverse. NaN stays NaN, as in _inv3, so optimize says
+    "not finite" and not that eigenvalues did not converge."""
+    return np.linalg.pinv(H, 1e-12, hermitian=True) if np.isfinite(H).all() else np.full_like(H, np.nan)
 
 
 def _ginv(H):

@@ -4,7 +4,7 @@ iteration from 0.3 rad away has not arrived; a measurement that is NaN leaves no
 control: its word is none of the three."""
 import numpy as np
 import pytest
-from slamfoundry import ba, calib, certify as cf, fusion, graph, opt, robust, solve, vio
+from slamfoundry import _native, ba, calib, certify as cf, fusion, graph, opt, robust, solve, vio
 from slamfoundry.core import lie
 
 BAD = ("singular", "max_iter", "not finite")
@@ -179,6 +179,11 @@ def test_window():
     assert window("healthy", iters=1).status == "max_iter"
     assert window("gauge").status == "singular"
     with pytest.raises(ValueError, match="not finite"):
+        window("nan")
+
+
+def test_window_without_the_kernel_says_not_finite():
+    with _native.off(), pytest.raises(ValueError, match="not finite"):
         window("nan")
 
 
