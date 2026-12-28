@@ -12,6 +12,7 @@ from scipy.spatial import cKDTree
 from ..core.lie_single import exp_so3, jr_so3, log_so3
 from ..core.pose import hat, rigid_fault, transform
 from ..core.types import Health
+from ..sensors.imu import ImuCheck
 from .. import _native
 from ..frontend import registration as rg
 
@@ -538,10 +539,14 @@ class LIO(_ScanToMap):
     A wrong one is not noticed. sigma: standard deviation of one point-to-plane residual (m).
     share, weak and lost are Odometry's. A low share keeps no scan out of the map here: the IMU puts it in its place, and after a gap it shows new ground.
     A scan changes the state only along what it holds. Along what is weak, and in everything if fewer than six points match, the pose rests on the IMU and P
-    grows as it should; there the state is good for as long as the IMU is (chapter 26, sec-lidar-lost)."""
+    grows as it should; there the state is good for as long as the IMU is (chapter 26, sec-lidar-lost).
+    imu_range: (gyro in rad/s, acc in m/s^2), what the sensor can measure or, if that is less, what the vehicle can do. With it every sample is
+    checked (sensors.imu.ImuCheck). At the end of the range and at a jump the last good sample is held on, and while an axis is stuck or out of range
+    that sensor gets the noise ImuCheck.BLIND, so that the scans decide. imu_faults lists what was found, with the time since the first scan.
+    Without it nothing is checked. An IMU made up without noise counts as stuck."""
 
     def __init__(self, g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0,
-                 first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None):
+                 first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None, imu_range=None):
         fault = T_IMU_LIDAR is not None and (rigid_fault(T_IMU_LIDAR) if np.isfinite(T_IMU_LIDAR).all() else "not finite")
         if fault:
             raise ValueError(f"T_IMU_LIDAR is not a rigid transform: {fault}")
@@ -551,7 +556,31 @@ class LIO(_ScanToMap):
         self.P = P0.copy()
         self.voxel_src, self.voxel_merge, self.max_dist, self.first_max_dist = voxel_src, voxel_merge, max_dist, first_max_dist
         self.iters, self.states = [], []
+        self.imu_faults, self._watch, self._t, self._good = [], None if imu_range is None else ImuCheck(*imu_range), 0.0, None
+        self._hid = set()                                            # the sensors that had a stuck axis or one out of range since the scan before
         self._begin(lmap, min_share)
+
+    def _checked(self, w, a, d, Q):
+        """One sample as the filter should take it, and its Q: see imu_range."""
+        faults, blind = self._watch.step(self._t, w, a), self._watch.blind()
+        self._t += d
+        self.imu_faults += faults
+        if self._good and (self._watch.out() or any(f.kind == "jump" for f in faults)):
+            w, a = self._good
+        else:
+            self._good = w, a
+        for s in (0, 1):
+            if blind[s]:
+                Q[3 * s:3 * s + 3, 3 * s:3 * s + 3] += ImuCheck.BLIND[s]**2 / d * np.eye(3)
+                self._hid.add(("gyro", "acc")[s])
+        return w, a, Q
+
+    def health(self):
+        """As of Odometry, and weak too when the IMU had a stuck axis or one out of range since the scan before (with imu_range only)."""
+        h = super().health()
+        if not self._hid:
+            return h
+        return Health("lost" if h.state == "lost" else "weak", h.piece, "; ".join([h.why] * bool(h.why) + [f"the {s} has a stuck or saturated axis" for s in sorted(self._hid)]))
 
     def step(self, P, gyro=None, acc=None, dt=None):
         """P: scan (N, 3) in the LiDAR's frame; gyro, acc (n, 3): IMU samples since the previous scan; dt: how long each is held, s, one number or
@@ -565,12 +594,18 @@ class LIO(_ScanToMap):
             n = len(gyro)
             if len(acc) != n or np.shape(dt) not in ((), (n,)):
                 raise ValueError(f"{n} samples of the gyro, {len(acc)} of the accelerometer and dt of shape {np.shape(dt)}")
+            if not (np.isfinite(gyro).all() and np.isfinite(acc).all()):
+                raise ValueError("the IMU samples hold a NaN or an infinite value")
+            self._hid.clear()
             held = np.broadcast_to(dt, n).astype(float)
             if not (held > 0).all():
                 raise ValueError("every dt has to be above 0")
             for w, a, d in zip(gyro, acc, held):
                 k = np.repeat([1, d / np.median(held)], 6) / np.sqrt(d / np.median(held))
-                self.x, self.P = imu_propagate(self.x, self.P, w, a, d, self.Q * np.outer(k, k), self.g)
+                Q = self.Q * np.outer(k, k)
+                if self._watch:
+                    w, a, Q = self._checked(w, a, d, Q)
+                self.x, self.P = imu_propagate(self.x, self.P, w, a, d, Q, self.g)
             md = self.first_max_dist if len(self.poses) == self.start + 1 else self.max_dist
 
             keep = None

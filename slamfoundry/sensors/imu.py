@@ -88,6 +88,9 @@ class ImuCheck:
     scale, a bias, turned axes or a wrong clock are not found."""
 
     STUCK, GAP, JUMP = 10, 2.5, (5.0, 40.0)
+    # Noise density that an estimator may give a sensor with a stuck or saturated axis: an unseen 1 rad/s or 10 m/s^2, constant for 0.1 s, the time
+    # between two keyframes or scans, turns or pushes as far as white noise of 1 sqrt(0.1) rad/s/sqrt(Hz) or 10 sqrt(0.1) m/s^2/sqrt(Hz)
+    BLIND = (0.3, 3.0)
 
     def __init__(self, gyro_range=None, acc_range=None, dt=None):
         self.limit = [math.inf if r is None else 0.999 * r for r in (gyro_range, acc_range)]
@@ -120,6 +123,10 @@ class ImuCheck:
             self._out[i], self._jumped[i] = out, jumped
         self._t, self._x = t, x
         return found
+
+    def out(self):
+        """Whether the last sample has an axis at the end of its range."""
+        return any(self._out)
 
     def blind(self):
         """(gyro, acc): whether an axis of that sensor is stuck or at the end of its range at the last sample, so that it hides the motion."""
