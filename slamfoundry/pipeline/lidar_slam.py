@@ -210,6 +210,11 @@ class LidarSLAM:
             self.done += 1
         return T
 
+    def health(self):
+        """types.Health of the last scan, that of the odometry. Its pieces are those of the odometry: trajectory() joins them where a loop reaches across. An odometry
+        of your own needs a health() for it."""
+        return self.odometry.health()
+
     def _breaks(self):
         """For each keyframe the number of steps up to it that the odometry did not hold: those into a scan that slipped and out of it, because the
         next good scan jumps back to the map. Between two keyframes with the same number it held all the way."""
