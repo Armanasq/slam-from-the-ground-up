@@ -168,7 +168,7 @@ def test_a_loop_the_others_contradict_is_dropped(rounds):
 
 def test_asking_for_poses_during_a_drive_changes_nothing_later():
     rng = np.random.default_rng(3)
-    world = town(rng)
+    world = town(rng)[::5]                                             # registration is stubbed out: a sparse town will do
     T = np.array(block() + block()[:30])
     scans = [scan(world, t, rng) for t in T]
     tried = []
@@ -187,10 +187,11 @@ def test_asking_for_poses_during_a_drive_changes_nothing_later():
 def test_keyframes_without_a_loop_are_carried_on_as_the_solver_would(rounds):
     T, odo, slam = rounds
     slam.solve()
-    keep = [list(x) for x in (slam.key, slam.way, slam.odometry.poses)]
+    keep = [list(x) for x in (slam.key, slam.way, slam.odometry.poses, slam.odometry.lost)]
     try:
         for _ in range(20):                                        # 40 m more, straight on, and nothing seen twice
             slam.odometry.poses.append(slam.odometry.poses[-1] @ lie.exp_se3([2.0, 0, 0, 0, 0, 0.02]))
+            slam.odometry.lost.append(False)
             slam.way.append(slam.way[-1] + 2.0)
             slam.key.append(len(slam.odometry.poses) - 1)
         slam.done = len(slam.key)
@@ -199,7 +200,7 @@ def test_keyframes_without_a_loop_are_carried_on_as_the_solver_would(rounds):
         X, w = slam.solve()                                        # the solver, over every keyframe
         assert len(Y) == len(X) and np.array_equal(v, w) and np.abs(Y - X)[:, :3].max() < 1e-9, np.abs(Y - X).max()
     finally:
-        slam.key[:], slam.way[:], slam.odometry.poses[:] = keep
+        slam.key[:], slam.way[:], slam.odometry.poses[:], slam.odometry.lost[:] = keep
         slam.done, slam.solved = len(slam.key), None
 
 
@@ -236,7 +237,7 @@ def test_a_drift_that_the_keyframes_undo_gives_the_map_of_the_true_poses():
     D = [lie.exp_se3(np.r_[rng.normal(0, 1.0, 2), 0, 0, 0, rng.normal(0, 0.05)]) for _ in range(8)]
     odo = np.array([D[k // 5] @ t for k, t in enumerate(T)])
     slam = lidar_slam.LidarSLAM(odometry=Given(odo))
-    scans = [scan(world, t, rng) for t in T]
+    scans = [scan(world, t, rng)[::2] for t in T]
     for P in scans:
         slam.step(P)
     slam.key = list(range(0, 40, 5))
@@ -267,9 +268,9 @@ def test_a_blocked_stretch_is_held_loosely_and_the_loops_close_it():
             self.lost[-1] = len(self.poses) - 1 in blocked
             return self.poses[-1]
 
-    slam = lidar_slam.LidarSLAM(lidar_slam.Settings(gap=250.0), Blocked(np.array(odo)))
+    slam = lidar_slam.LidarSLAM(lidar_slam.Settings(gap=300.0), Blocked(np.array(odo)))     # searches in the second round only
     for k, t in enumerate(T):
-        slam.step(np.zeros((0, 3)) if k in blocked else scan(world, t, rng))
+        slam.step(np.zeros((0, 3)) if k in blocked else scan(world, t, rng)[::2])
     assert not set(slam.key) & set(blocked)                    # nothing to see there
     after = next(n for n, k in enumerate(slam.key) if k >= 46)
     assert slam.key[after] == 46 and slam.key[slam._near(after)[0]] == 46 and slam.key[slam._near(after - 1)[-1]] < 36
@@ -293,16 +294,16 @@ def _same(a, b):
 def test_going_on_after_load_gives_the_same_bits(tmp_path):
     rng = np.random.default_rng(6)
     world = town(rng)
-    scans = [scan(world, t, rng) for t in block(1.0)[:60]]               # 1 m apart: the odometry follows
-    cfg = lidar_slam.Settings(gap=20.0, max_context=1.0)               # places are tried and refused: something to store
+    scans = [scan(world, t, rng)[::2] for t in block(1.0)[:44]]          # 1 m apart: the odometry follows
+    cfg = lidar_slam.Settings(gap=20.0, max_context=1.0, spacing=8.0)  # places are tried and refused: something to store
     whole, first = lidar_slam.LidarSLAM(cfg), lidar_slam.LidarSLAM(cfg)
-    for P in scans[:45]:
+    for P in scans[:32]:
         whole.step(P), first.step(P)
     whole.solve(), first.solve()                                        # asked in mid-drive, so that there is something to forget
     first.save(tmp_path / "half.npz")
     second = lidar_slam.LidarSLAM.load(tmp_path / "half.npz")
     assert second.cfg == cfg and second.odometry.lmap.P.tobytes() == first.odometry.lmap.P.tobytes()
-    for P in scans[45:]:
+    for P in scans[32:]:
         assert second.step(P).tobytes() == whole.step(P).tobytes()
     _same(whole, second)
     assert second.refused and second.odometry.share == whole.odometry.share
