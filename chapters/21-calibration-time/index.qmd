@@ -293,7 +293,7 @@ One microsecond is enough. The error does not grow with the offset: it is there 
 a wrong clock. The remedy is the one Li and Mourikis describe, to interpolate the IMU sample at the image's instant
 [@li2014online, pdf p. 5]. A filter does it with one shorter step at each end:
 
-```{.python filename="slamfoundry/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/_vio_imu.py"}
     if i1 == i0 or t[0] > t0 + _ON:
         wa = at(t0); t, w, a = np.r_[t0, t], np.vstack([wa[0], w]), np.vstack([wa[1], a])
     if t[-1] < t1 - _ON:

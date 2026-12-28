@@ -13,6 +13,8 @@ Three kinds of evidence are counted, and nothing else:
 `none` means that no such evidence was found, not that the module is wrong. A cell says what was compared, not that it agreed: failed checks are
 named in the chapters and in [known issues](known-issues.md). The evidence is of the module as a whole and need not cover each of its functions.
 `tests/test_api.py` asks for one row per module and follows the pointers; [the reference](api.md) repeats each row beside its module.
+The row of `slamfoundry.vio` stands for `estimation/vio.py` and the parts it is written in, `_vio_sim.py`, `_vio_imu.py`, `_vio_start.py`,
+`_vio_window.py`, `_vio_filter.py`, `_vio_tracker.py` and `_vio_live.py`.
 
 | Module | Independent answer | Real data | Held back |
 |---|---|---|---|

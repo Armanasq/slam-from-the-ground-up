@@ -120,7 +120,7 @@ def test_threads_that_import_a_flat_name_at_once_all_get_it():
            "def f(_):\n    from slamfoundry.vio import State\n    return State.__module__\n" \
            "with P(8) as p: print(*set(p.map(f, range(8))))"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
-    assert out.stdout.strip() == "slamfoundry.estimation.vio", out.stderr[-500:]
+    assert out.stdout.strip() == "slamfoundry.estimation._vio_sim", out.stderr[-500:]             # the part that defines State
 
 
 def test_the_module_keeps_its_own_spec():

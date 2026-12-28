@@ -585,7 +585,7 @@ The obvious repair gives the second image the mean and the spread of the first. 
 darkened. The mean of an image depends on what is in view, and the two cameras do not see quite the same things. The comparison has to be made on the same scene points, and to
 know these you need matches. So match twice:
 
-```{.python filename="slamfoundry/estimation/vio.py"}
+```{.python filename="slamfoundry/estimation/_vio_tracker.py"}
     q, ok = _lk_both_ways(I, first, pts, fb_thr, lk)
     if ok.sum() < 8:
         return first

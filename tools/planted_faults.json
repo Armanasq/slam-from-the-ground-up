@@ -370,7 +370,7 @@
   "first": "missed",
   "edits": [
    [
-    "estimation/vio.py",
+    "estimation/_vio_filter.py",
     "-hat(v1 - self.v_fe - GW * dt)",
     "-hat(v1 - self.v - GW * dt)"
    ]
@@ -382,7 +382,7 @@
   "first": "caught",
   "edits": [
    [
-    "estimation/vio.py",
+    "estimation/_vio_filter.py",
     "        if to_stamp:                                                   # the gyro bias turned Rk before it rotated a\n            F[3:6, 9:12] = 0.5 * hat(Ra) @ Rk @ Jw * dt**2\n            F[6:9, 9:12] = hat(Ra) @ Rk @ Jw * dt\n",
     ""
    ]
@@ -394,12 +394,12 @@
   "first": "missed",
   "edits": [
    [
-    "estimation/vio.py",
+    "estimation/_vio_window.py",
     "* np.sqrt(pim.dt)\n        rb = (np.r_[",
     "* pim.dt\n        rb = (np.r_["
    ],
    [
-    "estimation/vio.py",
+    "estimation/_vio_window.py",
     "* np.sqrt(pim.dt)\n                rb = np.r_[",
     "* pim.dt\n                rb = np.r_["
    ]
@@ -411,7 +411,7 @@
   "first": "missed",
   "edits": [
    [
-    "estimation/vio.py",
+    "estimation/_vio_imu.py",
     "s, dt = np.linspace(t0, t1, n + 1), (t1 - t0) / n",
     "s = np.linspace(t0, t1, n + 1)"
    ]
@@ -423,7 +423,7 @@
   "first": "missed",
   "edits": [
    [
-    "estimation/vio.py",
+    "estimation/_vio_window.py",
     "g, H, _ = self._prior_terms()",
     "H, g, _ = self.prior"
    ]
@@ -435,7 +435,7 @@
   "first": "missed",
   "edits": [
    [
-    "estimation/vio.py",
+    "estimation/_vio_filter.py",
     "if tr not in seen or (oldest is not None and ob[0][0] == oldest)]",
     "if tr not in seen]"
    ]
@@ -447,7 +447,7 @@
   "first": "missed",
   "edits": [
    [
-    "estimation/vio.py",
+    "estimation/_vio_start.py",
     "return pims[0].bg + db",
     "return db"
    ]
@@ -459,7 +459,7 @@
   "first": "missed",
   "edits": [
    [
-    "estimation/vio.py",
+    "estimation/_vio_tracker.py",
     "pts[:, 0, 1] - self.row_offset) < 1.5",
     "pts[:, 0, 1] + self.row_offset) < 1.5"
    ]
@@ -471,7 +471,7 @@
   "first": "missed",
   "edits": [
    [
-    "estimation/vio.py",
+    "estimation/_vio_window.py",
     "        if self.prior is not None:\n            c += self._prior_terms()[2]\n        return c",
     "        return c"
    ]

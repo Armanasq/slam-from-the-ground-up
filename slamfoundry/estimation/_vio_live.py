@@ -1,0 +1,281 @@
+"""StereoInertial of slamfoundry.vio: stereo-inertial odometry that takes one IMU sample or image pair at a time.
+A part of slamfoundry.vio."""
+import collections
+import warnings
+import math
+import numpy as np
+from ..sensors.imu import ImuCheck
+from ..core.types import Health
+from ..sensors import preint as pre
+from ._vio_sim import Cam, Noise, State
+from ._vio_imu import _ON, _log, check_input, imu_between
+from ._vio_window import Window, _keyframe
+from ._vio_start import init_at_rest, init_from_vision
+from ._vio_tracker import StereoTracker, _check_stereo
+
+# ---------------------------------------------------------------- one object, one image pair at a time
+
+START_SIG = (0.01,) * 3 + (1e-3,) * 3 + (0.05,) * 3 + (5e-3,) * 3 + (0.05,) * 3       # chapter 20's prior on EuRoC
+
+
+class LiveState(State):
+    """A State with two marks from StereoInertial. lost: nothing was tracked for 0.5 s, so it is the IMU's alone, and off by metres after 10 s.
+    piece: 0 from the first start, one more after every new one. Positions and yaws of two pieces have no known relation. _replace drops the marks."""
+    lost, piece = False, 0
+
+
+class StereoInertial:
+    """Stereo-inertial odometry beside the sensors: give it every IMU sample and every image pair in the order of their stamps, and images returns
+    the newest state. It joins what this module has (chapter 20): rectification, row offset, StereoTracker, a start, and Window.
+
+        est = vio.StereoInertial(io.kalibr.cameras("camchain-imucam.yaml"), vio.Noise(**io.kalibr.imu("imu.yaml").noise))
+        est.imu(t, gyro, acc)                 # s, rad/s, m/s^2, in the axes of the IMU
+        x = est.images(t, left, right)        # a State, or None before the start
+
+    calibration: {"cam0": the left, "cam1": the right io.kalibr.Camera}, as io.kalibr.cameras reads or camera.euroc_cameras; radtan lenses only.
+    cam0 needs T_BC, cam1 T_CC0. Stamps are seconds; t_d of cam0 is added to the images' (t_imu = t_cam + t_d), and all times in here are the IMU's.
+
+    images returns the state (body in a z-up world) at the time of the image. At a keyframe, every `every`-th image, it is the newest in the window;
+    in between the IMU carries that one on. The same keyframe gets better while it is in the window: `window.out` holds (t, State) of those that have
+    left it, which is what run_window returns, `window.flush()` adds the rest at the end, and `window.covariance()` is that of the newest.
+
+    The start is looked for at every keyframe. If the body was at rest for the last second, init_at_rest gives it. If not, and there are 21 keyframes
+    with at least 15 tracks each, init_from_vision gives it from the motion. The keyframes since then go into the window at once, so
+    that one image takes as long as 5 others after a rest and 20 after a motion. The origin of the world is the first place of the body after a rest,
+    of the left camera after a motion; the yaw is arbitrary. x0, the State at the first image pair with a stereo match, skips the search. The first
+    estimate waits for 50 IMU samples in any case, which give their spacing.
+
+    ValueError, and the image or sample is not used: stamps that do not increase, an image before the first IMU sample or one that the IMU has not
+    reached yet, more than half of the IMU missing between two keyframes, an image of another size or type than calibrated, a NaN. The next good one
+    goes on. A shorter gap in the IMU is bridged by interpolation with a RuntimeWarning; check_input's warnings come at the start. ValueError also for a
+    T_CC0 that puts the second camera on the left, at construction, and for a T_BC that is turned round, once the body has turned enough to tell;
+    states returned before that are wrong.
+
+    Lost tracks: a keyframe sees when it shares 15 tracks, as many as a start needs, with the one before. When none did for 0.5 s, the states that
+    images returns are marked `lost`. After 5 s the window is given up and the start is looked for again: images returns None until there is one, and
+    then the states of a new piece, with their number in `piece`, in a world of its own: where it lies relative to the earlier ones is not known.
+    `window` is then a new one that goes on with the same `out`, in which the last 5 s of the old piece are the IMU's alone; `pieces` holds the
+    time of the first keyframe of each, `ends` the last time that a piece given up saw something. A RuntimeWarning says both.
+    Only the number of tracks is looked at: a view that moves with the body, or tracks on noise, is not noticed.
+
+    The IMU's samples are checked as they come (sensors.imu.ImuCheck): imu_faults lists what was found, with the time and the reason, and a
+    RuntimeWarning says it; for a gap the warning is the one above. The sample that shows a jump or a reading at the end of the range is left
+    out, and the IMU is interpolated there. Only that first one: a step that stays is used from the next sample on. While an axis is stuck or
+    stays at the end of its range, that sensor is given the noise ImuCheck.BLIND, as large as a motion it may hide, and the images decide. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
+    sensor from its data sheet or settings; without it, range is not checked.
+
+    fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken."""
+
+    ENOUGH, LOST, GIVE_UP = 15, 0.5, 5.0                              # tracks; s without a keyframe that sees
+    DROP = ("range", "jump")                                          # the faults whose sample is left out
+
+    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None):
+        from ..frontend.vo import stereo_rectify
+        left, right = calibration["cam0"], calibration["cam1"]
+        if left.T_BC is None or right.T_CC0 is None:
+            raise ValueError("cam0 needs T_BC and cam1 T_CC0: this calibration does not say where the cameras are")
+        self.maps, K, b, T_BC = stereo_rectify(left, right)
+        if not b > 0:
+            raise ValueError(f"the baseline is {b:.3g} m: cam1 must sit to the right of cam0. Is T_CC0 turned round, or are the cameras swapped?")
+        self.cam, self.size, self.t_d = Cam(K, b, T_BC), left.size, left.t_d or 0.0
+        self.x0, self.prior_sig, self.every, self.equal_exposure = x0, prior_sig, every, equal_exposure
+        self.window, self.tracker = Window(self.cam, noise, fej=fej), None
+        self._imu, self._dt = ([], [], []), None                      # samples since the last keyframe; their median spacing
+        self._kfs = []                                                # keyframes that wait for the start; afterwards the last one
+        self._tables = None                                           # the maps on the card
+        self._t = -np.inf                                             # the last image
+        self._blind = False                                           # whether that was said
+        self.pieces, self.ends = [], []
+        self._seen, self._lost = -np.inf, False                       # the last keyframe that saw; whether that is too long ago
+        self._turns = collections.deque(maxlen=20)                    # for _check_extrinsic; None once it has decided
+        self._watch, self.imu_faults = ImuCheck(*(imu_range or ())), []
+        self._given = -np.inf                                         # the last IMU stamp, of a sample left out too
+        self._hid = [-np.inf, -np.inf]                                # when the gyro and the acc last had a stuck or saturated axis
+
+    def imu(self, t, gyro, acc):
+        """One IMU sample at t (s): gyro (3,) in rad/s and acc (3,) in m/s^2, the specific force, +9.8 upwards at rest."""
+        times = self._imu[0]
+        x = np.array([gyro, acc], float)                              # a copy: the caller may use its buffer again
+        if x.shape != (2, 3) or not (np.isfinite(x).all() and math.isfinite(t)):
+            raise ValueError(f"IMU sample at {t}: gyro and acc must be three finite numbers each, not {gyro} and {acc}")
+        if t <= self._given:
+            raise ValueError(f"IMU sample at {t:.6f} s out of order: the last one was at {self._given:.6f} s")
+        self._given, faults = float(t), self._watch.step(t, *x)
+        if not any(f.kind in self.DROP for f in faults):
+            for a, v in zip(self._imu, (self._given, *x)):
+                a.append(v)
+            if len(times) == 50 and self._dt is None:
+                self._dt = float(np.median(np.diff(times)))
+            self._hid = [self._given if off else last for off, last in zip(self._watch.blind(), self._hid)]
+        for fault in faults:
+            self.imu_faults.append(fault)
+            if fault.kind != "gap":                                   # _check says a gap, with what it does about it
+                out = "; this sample is left out" if fault.kind in self.DROP else ""
+                warnings.warn(f"IMU: {fault}{out}", RuntimeWarning, stacklevel=2)
+
+    def images(self, t, left, right):
+        """One image pair, uint8 as the cameras gave it, taken at t (s) on the camera's clock. Returns the State at t, or None before the start."""
+        import cv2
+        t = float(t) + self.t_d
+        self._check(t, left, right)
+        card = self.tracker and self.tracker.card()                   # the first pair is needed as arrays, for the row offset
+        if card:
+            self._tables = self._tables or [card.Maps(*m) for m in self.maps]
+            rectify = lambda im, c: card.Image(im, self._tables[c])
+        else:
+            rectify = lambda im, c: cv2.remap(im, *self.maps[c], cv2.INTER_LINEAR)
+        L = rectify(left, 0)
+        key = self.tracker is None or self.tracker.at_keyframe
+        R = rectify(right, 1) if key else None
+        if self.tracker is None:
+            from ..frontend.vo import stereo_row_offset
+            off = stereo_row_offset(L, R)
+            if not math.isfinite(off):                                # nothing to see: try the next pair
+                if not self._blind:
+                    warnings.warn("no stereo match in the first images, so no row offset and no start: are they dark, or left and right swapped?",
+                                  RuntimeWarning, stacklevel=2)
+                self._blind = True
+                return None
+            self.tracker = StereoTracker(off, every=self.every, equal_exposure=self.equal_exposure)
+        self._t = t
+        kf = self.tracker.step(t, L, R)
+        imu, w = tuple(np.array(a) for a in self._imu), self.window
+        if kf is not None:
+            if self._kfs and self._turns is not None:
+                self._check_extrinsic(self._kfs[-1], kf, imu)
+            if w.X:
+                w = self._look(kf)
+            started = bool(w.X)
+            self._kfs = [kf] if started else self._kfs + [kf]
+            x0 = None if started else self._start(imu)
+            if started or x0 is not None:
+                if not started:
+                    self.pieces.append(self._kfs[0][0])
+                    self._seen, self._lost = t, False
+                for k in self._kfs:
+                    _keyframe(w, k, imu, x0, self.prior_sig, self._dt, self._noise(w))
+                self._kfs = [kf]
+            keep = self._kfs[0][0] if self._kfs else t                    # none is left when this one saw too little to start from
+            i = max(np.searchsorted(imu[0], keep - _ON) - 1, 0)           # one before, to interpolate at the keyframe
+            for a in self._imu:
+                del a[:i]
+        if not w.X:
+            return None
+        x = w.X[-1]
+        if kf is None:
+            R, v, p = pre.predict(x.R, x.v, x.p, imu_between(*imu, w.t[-1], t, x.bg, x.ba, w.noise, self._dt), x.bg, x.ba)
+            x = State(R, p, v, x.bg, x.ba)
+        x = LiveState(*x)
+        x.lost, x.piece = self._lost, len(self.pieces) - 1
+        return x
+
+    def health(self):
+        """types.Health of the last images. weak: too few tracks since a keyframe less than LOST s ago, or a stuck or saturated axis of the IMU since the
+        keyframe before the last. Before the start, and after a piece was given up, there is no pose, and the piece is the one to come."""
+        w, n = self.window, len(self.pieces)
+        if not w.X:
+            return Health("lost", n, "given up, the start is looked for again" if n else "not started yet")
+        if self._lost:
+            return Health("lost", n - 1, f"fewer than {self.ENOUGH} tracks since {self._seen:.3f} s, the pose is the IMU's alone")
+        why = [f"fewer than {self.ENOUGH} tracks since {self._seen:.3f} s"] if self._seen < w.t[-1] else []
+        why += [f"the {name} has a stuck or saturated axis" for name, hid in zip(("gyro", "acc"), self._hid) if hid > w.t[max(len(w.t) - 2, 0)]]
+        return Health("weak" if why else "ok", n - 1, "; ".join(why))
+
+    def _noise(self, w):
+        """The noise for the IMU since the last keyframe of window w: BLIND for a sensor that had a stuck or saturated axis in that time."""
+        if not w.X or max(self._hid) <= w.t[-1]:
+            return w.noise
+        g, a = (max(n, b) if hid > w.t[-1] else n for n, b, hid in zip((w.noise.g, w.noise.a), ImuCheck.BLIND, self._hid))
+        return w.noise._replace(g=g, a=a)
+
+    def _look(self, kf):
+        """Does keyframe kf still see what the one before saw? Returns the window to go on with, an empty one when nothing did for too long."""
+        t, w = kf[0], self.window
+        if len(np.intersect1d(self._kfs[-1][1], kf[1])) >= self.ENOUGH:
+            self._seen = t
+        dark, was = t - self._seen, self._lost
+        self._lost = dark > self.LOST
+        if self._lost and not was:
+            warnings.warn(f"fewer than {self.ENOUGH} tracks from one keyframe to the next since {self._seen:.3f} s: the states are the IMU's alone, marked "
+                          "lost", RuntimeWarning, stacklevel=3)
+        if dark > self.GIVE_UP:
+            warnings.warn(f"nothing tracked since {self._seen:.3f} s: given up at {t:.3f} s. The start is looked for again, and what follows is piece "
+                          f"{len(self.pieces)}, whose position and yaw relative to what came before are not known", RuntimeWarning, stacklevel=3)
+            w.flush()
+            self.ends.append(self._seen)
+            self.window = Window(self.cam, w.noise, fej=w.fej)
+            self.window.out = w.out
+            self.x0, self._kfs = None, []                             # x0 was for the first start
+        return self.window
+
+    def _check(self, t, left, right):
+        """Refuse an image pair before anything has changed."""
+        times = self._imu[0]
+        for im in np.asarray(left), np.asarray(right):
+            if im.dtype != np.uint8 or im.shape != self.size[::-1]:
+                raise ValueError(f"image of {im.dtype} and size {im.shape[::-1]}: the calibration is for uint8 grey images of size {tuple(self.size)}")
+        if not t > self._t:
+            raise ValueError(f"image at {t:.6f} s out of order: the last one was at {self._t:.6f} s")
+        if not times or t < times[0] - _ON:
+            raise ValueError(f"image at {t:.6f} s before the first IMU sample" + (f", at {times[0]:.6f} s" if times else ""))
+        if self._given < t - _ON:
+            raise ValueError(f"image at {t:.6f} s, and the IMU has only reached {self._given:.6f} s: give imu every sample up to an image before it")
+        if self._kfs and self.tracker.at_keyframe:
+            t0 = self._kfs[-1][0]
+            s = np.array(times)
+            s = s[max(np.searchsorted(s, t0 - _ON) - 1, 0):]
+            gaps, dt = np.diff(s), self._dt or float(np.median(np.diff(s)))
+            k = int(np.argmax(gaps))
+            if gaps[k] > 2.5 * dt:                                    # two samples in a row are missing
+                said = f"IMU gap of {gaps[k]:.3f} s after {s[k]:.6f} s"
+                if gaps[k] > 0.5 * (t - t0):
+                    raise ValueError(f"{said}: more than half of the time between two keyframes, too long to bridge")
+                warnings.warn(f"{said}, bridged by interpolation", RuntimeWarning, stacklevel=3)
+
+    def _start(self, imu):
+        """The state at self._kfs[0], or None as long as there is no start. Drops the keyframes before the one it starts from."""
+        kfs = self._kfs
+        if self._dt is None:
+            return None
+        x0 = self.x0
+        if x0 is None:
+            i = sum(kf[0] <= kfs[-1][0] - 1 + 1e-3 for kf in kfs) - 1              # the last one a second ago
+            x0 = init_at_rest(kfs[i:], self.cam.K, imu) if i >= 0 else None
+            if x0 is not None:
+                del kfs[:i]
+            else:
+                k = max((n + 1 for n, kf in enumerate(kfs) if len(kf[1]) < self.ENOUGH), default=0)
+                del kfs[:k]
+                if len(kfs) < 21:
+                    return None
+                x0 = init_from_vision(kfs, self.cam.K, self.cam.b, self.cam.T_BC, imu)
+        check_input(kfs, self.cam, imu)
+        _check_stereo(kfs, 3)
+        return x0
+
+    def _check_extrinsic(self, a, b, imu):
+        """Does T_BC turn the camera's rotations into the gyro's, or does its inverse? From keyframe a to b, P3P on the stereo points of a gives the camera's
+        rotation without the window. The difference to the gyro's, per second, is the gyro's bias for the right one of the two and changes with the motion
+        for the wrong one, so the spread decides, over 20 pairs of keyframes in which the two predictions spread by more than 0.1 rad/s; medians, for a
+        pair with a wrong pose. A rotation that is its own inverse (none, or half a turn) never gets that far: then only the translation would be wrong."""
+        from ..frontend.vo import pnp_ransac
+        K, (_, i, j) = self.cam.K, np.intersect1d(a[1], b[1], return_indices=True)
+        d = a[2][i, 0] - a[2][i, 2]
+        i, j, d = i[d > 3], j[d > 3], d[d > 3]                        # NaN is not
+        X = np.c_[(a[2][i, :2] - K[:2, 2]) / d[:, None], np.full(len(d), K[0, 0]) / d] * self.cam.b
+        X[:, 1] *= K[0, 0] / K[1, 1]
+        T, _ = pnp_ransac(X, b[2][j, :2], K)
+        if T is None:
+            return
+        dC, dt = T[:3, :3].T, b[0] - a[0]
+        dB = imu_between(*imu, a[0], b[0], np.zeros(3), np.zeros(3), self.window.noise, self._dt).dR
+        R = self.cam.T_BC[:3, :3]
+        self._turns.append([_log(dB.T @ Q @ dC @ Q.T) / dt for Q in (R, R.T)])
+        x = np.array(self._turns)
+        given, turned, between = (np.median(np.linalg.norm(v - np.median(v, 0), axis=1)) for v in (x[:, 0], x[:, 1], x[:, 0] - x[:, 1]))
+        if len(x) < 20 or between < 0.1:
+            return
+        if given > turned:
+            raise ValueError(f"T_BC is turned round: with it the camera's turns differ from the gyro's by {given:.2g} rad/s, with its inverse by {turned:.2g}. "
+                             "It must take coordinates in the camera to coordinates in the IMU")
+        self._turns = None

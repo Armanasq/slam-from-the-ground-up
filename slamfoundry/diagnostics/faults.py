@@ -284,7 +284,9 @@ def _key(cfg, extra):
     # the source of this module and of the estimator modules it calls: a change to any of them must miss the cache
     # (before 2026-12-20 only this module counted, and runs cached before the IMU hold fix were reused)
     mods = [Path(__file__)] + [Path(__file__).parents[1] / (m + ".py") for m in
-                               ("estimation/vio", "sensors/preint", "sensors/imu", "estimation/calib", "core/lie_single", "io/datasets",
+                               ("estimation/vio", "estimation/_vio_sim", "estimation/_vio_start", "estimation/_vio_imu",
+                                "estimation/_vio_window", "estimation/_vio_filter", "estimation/_vio_tracker", "estimation/_vio_live",
+                                "sensors/preint", "sensors/imu", "estimation/calib", "core/lie_single", "io/datasets",
                                 "optim/graph", "optim/opt", "evaluation/repro", "frontend/vo", "core/pose")]
     src = b"".join(m.read_bytes() for m in mods) + repr(sorted(cfg.items())).encode() + repr(extra).encode()
     return hashlib.sha1(src).hexdigest()[:16]
