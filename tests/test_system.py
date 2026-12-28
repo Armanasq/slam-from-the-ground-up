@@ -1,4 +1,5 @@
 """Tests of slamfoundry.system against answers worked by hand (chapter 16) and against numerical differences."""
+import json
 import os
 import pickle
 import sys
@@ -459,10 +460,10 @@ def test_localise_finds_the_place_and_leaves_the_map_alone(drive, tmp_path):
     s, see, path = drive
     before = pickle.dumps(_state(s))
     T = path[5] @ make_T(lie.exp_so3(np.r_[0.03, -0.04, 0]), [0.2, 0.2, -0.1])
-    X, n = s.localise(see(T))
-    assert np.abs(X - T).max() < 1e-6 and n >= 50
-    assert s.localise(see(np.eye(4), _room(seed=1)[0])) == (None, 0)             # another room
-    assert s.localise(see(make_T(np.eye(3), [0, 0, 100.0]))) == (None, 0)        # an image without a feature
+    X, n, piece = s.localise(see(T))
+    assert np.abs(X - T).max() < 1e-6 and n >= 50 and piece == 0
+    assert s.localise(see(np.eye(4), _room(seed=1)[0])) == (None, 0, None)             # another room
+    assert s.localise(see(make_T(np.eye(3), [0, 0, 100.0]))) == (None, 0, None)        # an image without a feature
     assert pickle.dumps(_state(s)) == before
     for wrong in (np.zeros((376, 1241), np.uint8), np.zeros((480, 640, 3), np.uint8)):
         with pytest.raises(ValueError, match=r"map was made from images of \(480, 640\)"):
@@ -580,6 +581,76 @@ def test_a_new_piece_waits_and_needs_a_frame_with_points(drive):
     for _ in range(30):
         s.step(see(DARK), None)
     assert s.parent.count(-1) == 2 and len(s.kfT) == n + 2
+
+
+@pytest.fixture
+def two_rooms(drive):
+    """Twelve frames in one room, dark, and ten in another: a map in two pieces. The second begins at the predicted pose, one
+    step of the last motion beyond path[11] and standing still from there, which is where path[0] of the other room comes to lie. n_local is so small that the map holds older keyframes."""
+    s, see, path = drive
+    s.cfg = s.cfg._replace(n_local=2, grace=2)
+    s.M.n_local, other = 2, _room(seed=1)[0]
+    for T in [DARK] * 2 + path[:10]:
+        s.step(see(T, other), None)
+    return s, see, path, other, path[11] @ system.inv_T(path[10]) @ path[11] @ system.inv_T(path[0])
+
+
+def test_every_pose_carries_its_piece(two_rooms, tmp_path):
+    s, see, path, other, move = two_rooms
+    s.save(tmp_path / "m.npz")
+    for m in (s, system.KeyframeSLAM.load(tmp_path / "m.npz")):
+        assert m.pieces().tolist() == [0] * 12 + [-1] * 2 + [12] * 10 and m.kf_pieces().tolist() == [0] * 12 + [12] * 10
+        A, B = m.trajectory(0), m.trajectory(12)
+        assert np.abs(A[:12] - path[:12]).max() < 1e-6 and np.isfinite(A[:14]).all() and np.isnan(A[14:]).all()
+        assert np.abs(B[14:] - move @ np.array(path[:10])).max() < 1e-6 and np.isnan(B[:14]).all()
+        with pytest.warns(UserWarning, match="2 pieces"):
+            assert np.array_equal(m.trajectory(), A, equal_nan=True)             # the larger one
+        with pytest.raises(ValueError, match=r"no piece 5, only \[0, 12\]"):
+            m.trajectory(5)
+        for look, T, name in ((_room()[0], path[4], 0), (other, move @ path[4], 12)):
+            X, n, piece = m.localise(see(path[4], look))
+            assert piece == name and np.abs(X - T).max() < 1e-6
+        assert m.stats()["piece"].tolist() == m.pieces().tolist()
+    z = np.load(tmp_path / "m.npz")
+    assert np.array_equal(z["kf_piece"], s.kf_pieces()) and np.array_equal(z["frame_piece"], s.pieces())
+
+
+def test_a_place_in_an_older_piece_takes_the_camera_back_to_it(two_rooms):
+    s, see, path, other, _ = two_rooms
+    n = len(s.kfT)
+    s.step(see(path[5]), None)                                                   # the first room again
+    assert s.st["reloc"][-1] and s.kf_pieces()[-1] == 0 and s.parent[-1] <= 5
+    assert not np.isin(s._local(), np.flatnonzero((s.M.kf > 12) & (s.M.kf <= n))).any()
+    for T in path[6:9]:
+        s.step(see(T), None)
+    assert s.st["lost"][-4:] == [False] * 4 and np.abs(s.trajectory(0)[-4:] - path[5:9]).max() < 1e-6
+    # neighbours by number, in different pieces: the last keyframes of the second room do not serve to verify a place in the first
+    seen = []
+    s._kf_points = lambda ks: seen.append(list(ks)) or (np.zeros(0, int), np.zeros((0, 3)), np.zeros((0, 32), np.uint8))
+    s._verify([11, 12, n], np.zeros((0, 2)), np.zeros((0, 32), np.uint8), np.zeros(0, int))
+    assert seen == [[9, 10, 11], [12, 13, 14], [n, n + 1, n + 2]]
+
+
+def test_the_loop_search_leaves_out_only_the_own_piece(two_rooms, monkeypatch):
+    # the last keyframes of the other piece can hold the place that joins the two
+    s, see, path, other, _ = two_rooms
+    s.cfg, asked, k = s.cfg._replace(n_local=30, theta_score=1, theta_conn=0.5), [], len(s.kfT) - 1
+    s.bow[:] = 1.0
+    monkeypatch.setattr(s, "_verify", lambda cands, *a: asked.extend(cands))
+    s.cfg, s.last_loop = s.cfg._replace(n_cand=99), -99
+    s._loop(k, s._weights(k), None, None, None)
+    assert sorted(asked) == [c for c in range(12) if c != 2]                     # 2 is culled
+
+
+def test_maps_saved_before_the_pieces_had_names_still_load(two_rooms, tmp_path):
+    s = two_rooms[0]
+    s.save(tmp_path / "m.npz")
+    a = dict(np.load(tmp_path / "m.npz"))
+    meta = json.loads(str(a["meta"]))
+    del a["kf_piece"], a["frame_piece"], meta["settings"]["grace"], meta["settings"]["min_seed"]
+    np.savez(tmp_path / "old.npz", **{**a, "meta": np.array(json.dumps(meta))})
+    r = system.KeyframeSLAM.load(tmp_path / "old.npz")
+    assert np.array_equal(r.pieces(), s.pieces()) and r.cfg.min_seed == system.Settings().min_seed
 
 
 def test_a_dark_first_image_does_not_spoil_the_row_offset(drive, monkeypatch):

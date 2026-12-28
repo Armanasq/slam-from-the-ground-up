@@ -11,6 +11,7 @@ Nothing here reads ground truth.
 import json
 import os
 import time
+import warnings
 from typing import NamedTuple
 import numpy as np
 import scipy.sparse as sp
@@ -220,7 +221,10 @@ def _check_map(a):
 # ---------------------------------------------------------------- the system
 
 class KeyframeSLAM:
-    """The state of the map and the three loops. One call to step() per stereo frame; trajectory() at the end."""
+    """The state of the map and the three loops. One call to step() per stereo frame; trajectory() at the end.
+    A map can be in several pieces: when tracking is lost and the place is not recognised, a new piece starts, and nothing measures where
+    it lies relative to the older ones until a loop joins them. Poses of two pieces are in two different worlds. pieces() says to which
+    piece each frame belongs, and a piece is named by its first keyframe, so a map in one piece is piece 0."""
 
     def __init__(self, K, b, voc, cfg=Settings(), max_depth=None, row_offset=None, log=None):
         self.K, self.b, self.voc, self.cfg, self.log = K, b, voc, cfg, log
@@ -259,6 +263,30 @@ class KeyframeSLAM:
             k = self.T_pc[k][0]
         return k
 
+    def kf_pieces(self):
+        """The piece of every keyframe. The links are the spanning tree and the loops: a loop that joined two pieces has moved one into the
+        world of the other."""
+        n = len(self.kfT)
+        if self.parent.count(-1) < 2:
+            return np.zeros(n, int)
+        e = np.array([(i, p) for i, p in enumerate(self.parent) if p >= 0] + [(i, j) for i, j, _ in self.loops]).reshape(-1, 2)
+        lab = connected_components(sp.csr_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)), directed=False)[1]
+        return np.unique(lab, return_index=True)[1][lab]
+
+    def pieces(self):
+        """The piece of every frame, -1 for a lost frame, whose pose is only a prediction."""
+        lost, kf = (np.array(self.st[s], bool) for s in ("lost", "keyframe"))
+        return np.where(lost & ~kf, -1, self.kf_pieces()[self.ref])
+
+    def _local(self):
+        """The map points that the tracker searches: those made by the last n_local keyframes of the piece the camera is in."""
+        p = self.kf_pieces()
+        if not p.any():
+            return self.M.local(self.n_kf)
+        near = np.zeros(len(p) + 1, bool)
+        near[np.flatnonzero(p == p[-1])[-self.cfg.n_local:] + 1] = True
+        return np.flatnonzero(near[self.M.kf])
+
     def _scene_depth(self):
         """Median depth of the map's points in the keyframes that see them: how far a turn of 1 rad moves the scene."""
         ob = self.ob
@@ -279,12 +307,12 @@ class KeyframeSLAM:
 
     def _verify(self, cands, pts, desc, oc):
         """Chapter 15's relocalisation as a verification: match the frame's descriptors to the points of each candidate
-        keyframe and its two neighbours on either side, PnP in RANSAC and the robust refinement. Returns the best
+        keyframe and its two neighbours on either side in the same piece, PnP in RANSAC and the robust refinement. Returns the best
         (T_CW, number of inliers, candidate, point ids, keypoint ids) or None."""
         best = None
-        n = len(self.kfT)
+        n, piece = len(self.kfT), self.kf_pieces()
         for c in cands:
-            ks = [j for j in range(max(0, c - 2), min(n, c + 3)) if not self.culled[j]]
+            ks = [j for j in range(max(0, c - 2), min(n, c + 3)) if not self.culled[j] and piece[j] == piece[c]]
             p, X, D = self._kf_points(ks)
             a, kk = vo.match(D, desc, None, max_dist=50, ratio=0.8)
             if len(a) < self.cfg.min_inliers:
@@ -342,18 +370,16 @@ class KeyframeSLAM:
 
     def localise(self, im):
         """Where in the map was this image taken? im: one left image (rows, columns) uint8, rectified as the images of the map were: their
-        K is used. Returns T_WC, the camera in the map's world, as trajectory() gives it, and the number of map points that agree with
-        it within 2 px at the finest pyramid level; (None, 0) when the image is not found. Relocalisation as step() does it after a loss:
-        the n_cand keyframes with the most similar words, each verified by geometry, at least min_inliers points. No motion is
-        assumed, and nothing in the map changes.
-        Two mistakes go unnoticed: an image of the same size with another K, and a map whose run lost its place and never found it
-        again. After such a loss a new piece begins at a predicted pose, and an image found there has a pose that is wrong in the rest
-        (parent.count(-1) counts the pieces, joined by a loop or not)."""
+        K is used. Returns T_WC, the camera in the map's world, as trajectory() gives it, the number of map points that agree with
+        it within 2 px at the finest pyramid level, and the piece of the map in whose world the pose is; (None, 0, None) when the image is
+        not found. Relocalisation as step() does it after a loss: the n_cand keyframes with the most similar words, each verified by
+        geometry, at least min_inliers points. No motion is assumed, and nothing in the map changes.
+        One mistake goes unnoticed: an image of the same size with another K."""
         if self.voc is None or not self.kfT:
             raise ValueError("localise needs a map with at least one keyframe, made with a vocabulary")
         self._check_image(im)
         r = self.relocalise(*vo.orb_features(im, self.cfg.n))
-        return (None, 0) if r is None else (inv_T(r[0]), r[1])
+        return (None, 0, None) if r is None else (inv_T(r[0]), r[1], int(self.kf_pieces()[r[2]]))
 
     def step(self, imL, imR, k=None):
         """Track one stereo frame. k: its index in the camera's sequence (default: the frame after the last one).
@@ -370,10 +396,10 @@ class KeyframeSLAM:
         k = self.k_last + 1 if k is None else int(k)
         gap, self.k_last = k - self.k_last, k
         pts, desc, oc = vo.orb_features(imL, cfg.n)
-        lost, reloc, used, n_inl = False, False, np.zeros(len(pts), bool), 0
+        lost, reloc, moved, used, n_inl = False, False, False, np.zeros(len(pts), bool), 0
         im_g, ik = np.zeros(0, int), np.zeros(0, int)
         if self.i > 0:
-            loc = M.local(self.n_kf)
+            loc = self._local()
             if cfg.cull:
                 loc = loc[self.alive[loc]]
             v = self.v if gap == self.v_gap else lie.exp_se3(gap / self.v_gap * lie.log_se3(self.v))
@@ -384,8 +410,10 @@ class KeyframeSLAM:
                 if r is None:
                     T, lost, ik = T_pred, True, np.zeros(0, int)
                 else:
-                    T, n_inl, _, im_g, ik = r
+                    T, n_inl, c, im_g, ik = r
                     reloc, used[ik] = True, True
+                    piece = self.kf_pieces()
+                    moved = piece[c] != piece[-1]                      # the camera is in another piece than the last keyframe
             else:
                 used[ik], n_inl, im_g = True, len(im), loc[im]     # descriptors change only at keyframes
                 if cfg.descriptor_policy == "newest":
@@ -411,7 +439,7 @@ class KeyframeSLAM:
             self.log(f"frame {self.i}: lost, a new piece of map starts at keyframe {len(self.kfT)}")
         self.timing["track"] += time.time() - t0
         if kf:
-            self._new_keyframe(pts, desc, oc, imL, imR, used, ik, im_g, lost)
+            self._new_keyframe(pts, desc, oc, imL, imR, used, ik, im_g, lost or moved)
         self.ref.append(len(self.kfT) - 1)
         self.rel.append(self.T_cw @ inv_T(self.kfT[-1]))
         for k_, x in zip(self.st, (n_inl, kf, lost, reloc)):
@@ -425,7 +453,9 @@ class KeyframeSLAM:
         self.i += 1
 
     # -------------------------------------------- local mapping
-    def _new_keyframe(self, pts, desc, oc, imL, imR, used, ik, im_g, lost):
+    def _new_keyframe(self, pts, desc, oc, imL, imR, used, ik, im_g, must):
+        """Keypoints ik see the map points im_g; the rest get new points where stereo has a depth. must: the run cannot go on
+        without this keyframe, because the frame was lost (then im_g is empty) or found in another piece."""
         cfg, M, ob, K = self.cfg, self.M, self.ob, self.K
         t0 = time.time()
         iL, z, d = self._stereo(pts, desc, imL, imR)
@@ -454,8 +484,13 @@ class KeyframeSLAM:
         w = self._weights(k)
         if w.max(initial=0) > 0:
             self.parent.append(int(np.argmax(w)))
-        else:                                   # lost: the prediction links it (chapter 10), unless relocalisation failed
-            self.parent.append(-1 if (lost and cfg.reloc) else k - 1)
+        elif must and cfg.reloc and not len(im_g):                  # lost: a new piece
+            self.parent.append(-1)
+        else:                                   # the prediction links it (chapter 10), or it is found far back in the map, where w does not reach
+            p, piece = k - 1, self.kf_pieces()
+            if len(im_g) and piece[p] != piece[M.kf[im_g[0]] - 1]:   # in another piece: to the keyframe that made most of its points
+                p = self._anchor(int(np.bincount(M.kf[im_g] - 1).argmax()))
+            self.parent.append(p)
         if self.voc is not None:
             v = self._bow(desc)
             if len(self.bow) <= k:
@@ -572,7 +607,8 @@ class KeyframeSLAM:
         s = self._scores(v, k)
         s_min = s[conn].min()                                            # ORB-SLAM's adaptive threshold
         ok = (s >= s_min) & (w < cfg.theta_conn) & self.active()[:k]
-        ok[max(0, k - cfg.n_local):] = False                             # the tracker's own keyframes
+        piece = self.kf_pieces()
+        ok[np.flatnonzero(piece[:k] == piece[k])[-cfg.n_local:]] = False    # the tracker's own keyframes
         cands = np.flatnonzero(ok)
         r = self._verify(cands[np.argsort(-s[cands])[:cfg.n_cand]], pts, desc, oc) if len(cands) else None
         if r is None:                                   # ORB-SLAM3: two keyframes in a row that fail reset the candidate
@@ -638,7 +674,8 @@ class KeyframeSLAM:
         trajectory() use, the calibration, the settings and the vocabulary: without the very same tree the words of the keyframes mean
         nothing, and it is 0.4 MB of the 9.6 of a flight of EuRoC. Not in it: `log`, and what stats() keeps for figures (closures,
         events, snaps, timing). The names and types of the arrays are in _ARRAYS, readable with np.load: point_X in metres in the world,
-        kf_T_cw world to camera. A map already at `path` is replaced only once the new one is complete."""
+        kf_T_cw world to camera. Each piece of the map has a world of its own: kf_piece and frame_piece name it for every keyframe and
+        frame, as kf_pieces() and pieces() do. They are for readers of the file, load() works them out again. A map already at `path` is replaced only once the new one is complete."""
         if not self.kfT:
             raise ValueError("the map is empty: nothing to save")
         ob, M, voc, n, nk = self.ob, self.M, self.voc, self.ob.n, len(self.kfT)
@@ -660,14 +697,14 @@ class KeyframeSLAM:
         a["meta"] = np.array(json.dumps(meta, default=lambda x: x.item()))                # NumPy's numbers as Python's
         part = f"{path}.part"
         with open(part, "wb") as f:
-            np.savez_compressed(f, format=FORMAT, **a)
+            np.savez_compressed(f, format=FORMAT, kf_piece=self.kf_pieces(), frame_piece=self.pieces(), **a)
         os.replace(part, path)
 
     @classmethod
     def load(cls, path, **kw):
         """The map that save() wrote. step() goes on from it as if the run had never stopped, localise() asks it. kw: arguments of the
         constructor that are not in the file, `log` and those a subclass adds. A file that is damaged, is no map or has another format
-        raises ValueError with its name. Loading runs no code from the file."""
+        raises ValueError with its name. A map in several pieces is loaded as such: ask pieces(). Loading runs no code from the file."""
         with open(path, "rb") as f:
             try:
                 z = np.load(f, allow_pickle=False)
@@ -712,14 +749,28 @@ class KeyframeSLAM:
         return s
 
     # -------------------------------------------- output
-    def trajectory(self):
-        """T_WC of every frame, put together from its reference keyframe as ORB-SLAM writes its frame trajectory."""
-        n = len(self.kfT)
+    def trajectory(self, piece=None):
+        """T_WC of every frame, put together from its reference keyframe as ORB-SLAM writes its frame trajectory. A lost frame has the
+        pose that was predicted for it. In a map of several pieces the poses are those of one piece, and every frame that hangs on
+        another is NaN: `piece` names it as pieces() does, and without it the piece with the most frames is taken, with a warning.
+        T[s.pieces() == p] of T = s.trajectory(p) is what the piece p has measured."""
+        n, kfp = len(self.kfT), self.kf_pieces()
         Tk = [inv_T(self.kf_pose_wc(j)) for j in range(n)]
-        return np.array([inv_T(R_ @ Tk[k_]) for R_, k_ in zip(self.rel, self.ref)])
+        T = np.array([inv_T(R_ @ Tk[k_]) for R_, k_ in zip(self.rel, self.ref)])
+        if piece is None and kfp.any():
+            name, size = np.unique(self.pieces()[self.pieces() >= 0], return_counts=True)
+            piece = name[np.argmax(size)]
+            warnings.warn(f"the map is in {len(name)} pieces that no loop has joined: these are the poses of piece {piece}, "
+                          "the other frames are NaN. See KeyframeSLAM.pieces", stacklevel=2)
+        if piece is not None:
+            if piece not in kfp:
+                raise ValueError(f"the map has no piece {piece}, only {np.unique(kfp).tolist()}")
+            T[kfp[self.ref] != piece] = np.nan
+        return T
 
     def stats(self):
         out = {k: np.array(x) for k, x in self.st.items()}
+        out["piece"], out["kf_piece"] = self.pieces(), self.kf_pieces()
         out["ba"] = np.array(self.ba_stats).reshape(-1, 5)
         out["kf_frame"], out["parent"], out["culled"] = np.array(self.kf_frame), np.array(self.parent), np.array(self.culled)
         out["closures"], out["events"] = getattr(self, "closures", []), self.events
@@ -735,7 +786,8 @@ class KeyframeSLAM:
 
 
 def run(frames, K, b, voc, cfg=Settings(), log=None, max_depth=None, row_offset=None, snap_every=0):
-    """The system over an iterable of rectified stereo pairs. Returns T_WC (N, 4, 4) and statistics; with snap_every
+    """The system over an iterable of rectified stereo pairs. Returns T_WC (N, 4, 4), as KeyframeSLAM.trajectory gives it, and
+    statistics, with the piece of map of every frame as "piece"; with snap_every
     the keyframe positions every snap_every frames are kept in stats["snaps"] (for a video of the map)."""
     s = KeyframeSLAM(K, b, voc, cfg, max_depth, row_offset, log)
     s.snap_every = snap_every
