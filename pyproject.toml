@@ -36,4 +36,4 @@ test-command = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-filterwarnings = ["error"]
+filterwarnings = ["error", "ignore:Numba cannot be imported:RuntimeWarning"]      # tests/test_fallback.py asserts it

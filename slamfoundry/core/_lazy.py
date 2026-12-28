@@ -7,10 +7,13 @@ without them and a missing one fails only when a function that needs it runs.
   not installed gives a stand-in that raises ImportError on first use.
 - njit(**options): numba.njit(**options), applied at the first call. Every function in a module decorated with it is
   compiled at that moment, because a compiled function can only call another compiled function: numba resolves the
-  name at compile time and must find a dispatcher there, not this wrapper."""
+  name at compile time and must find a dispatcher there, not this wrapper. Where numba cannot be imported the functions
+  run as they are written, with one warning.
+- numba(): the numba module, or None, for a caller that has a faster way than the plain loop."""
 import functools
 import importlib.util
 import sys
+import warnings
 
 _ON_LOAD = {}                       # module name -> callbacks still to run when its code executes
 
@@ -61,6 +64,16 @@ class _Missing:
 _PENDING = {}                       # id(module globals) -> [(name, options)] to compile at the first call
 
 
+@functools.lru_cache(maxsize=None)
+def numba():
+    """The numba module, or None where it cannot be imported: not installed, or installed and broken."""
+    try:
+        import numba
+    except ImportError:
+        return None
+    return numba
+
+
 def njit(**options):
     def deco(f):
         g = f.__globals__
@@ -68,9 +81,14 @@ def njit(**options):
 
         @functools.wraps(f)
         def first_call(*args):
-            import numba
+            nb = numba()
+            if nb is None and id(g) in _PENDING:
+                warnings.warn(f"Numba cannot be imported: the loops of {f.__module__} written for it run as plain Python. A LiDAR "
+                              "registration without its compiled kernel then takes about 1 s per scan in place of 0.06 s (KITTI 00). "
+                              "Install the extra `fast` or build the kernels", RuntimeWarning, stacklevel=2)
             for name, opts in _PENDING.pop(id(g), []):
-                g[name] = numba.njit(**opts)(g[name].__wrapped__)
+                plain = g[name].__wrapped__
+                g[name] = nb.njit(**opts)(plain) if nb else plain
             return g[f.__name__](*args)
         return first_call
     return deco
