@@ -1,0 +1,300 @@
+"""Every function of every C++ kernel, given wrong shapes and types, NaN, empty, strided, unaligned and read-only arrays and wild numbers. It may
+refuse with a Python exception and it may answer, but it may not end the process or hang. One process per kernel, so that a crash is a failed test
+that names its input. The criterion is the one of docs/native-kernels.md, rule 5: shapes and index ranges are checked before memory is touched.
+A build with -fsanitize=address,undefined sees reads that do not crash: as a script, `python tests/test_native_bad_input.py <kernel> [first case]`."""
+import inspect
+import itertools
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import slamfoundry
+from slamfoundry import _native
+from slamfoundry.mapping import tsdf
+
+OFF = 1 << 20
+
+
+def seeds(name):
+    """(function, make, arguments) for every function of kernel `name`: make() gives a fresh callable, arguments are ones it takes."""
+    k = _native.load(name)
+    rng = np.random.default_rng(0)
+    r = rng.normal
+    O, I3, I4 = np.zeros(3), np.eye(3), np.eye(4)
+    K = np.array([[20.0, 0, 8], [0, 21.0, 6], [0, 0, 1]])
+    out = []
+
+    def add(function, args, make=None):
+        out.append((function, make or (lambda f=getattr(k, function.split("@")[0], None): f), list(args)))
+
+    def method(function, new, args):
+        add(function, args, lambda: getattr(new(), function.split(".")[1].split("@")[0]))
+
+    def poses(n):
+        T = np.tile(I4, (n, 1, 1))
+        T[:, :3, 3] = r(size=(n, 3)) * 0.1
+        return T
+
+    ci, pj = np.array([0, 1, 0, 1, 1]), np.array([0, 0, 1, 2, 2])
+    spd = np.tile(np.eye(3) * 2, (3, 1, 1))
+    if name == "ba":
+        T, X, c = poses(2), r(size=(3, 3)) + [0, 0, 5], np.tile([100.0, 0.1, 0.01], (2, 1))
+        add("bal_blocks", [np.tile(I4, (3, 1, 1)), X, np.tile(c[0], (3, 1)), r(size=(3, 2)), True])
+        add("pinhole_blocks", [np.tile(I4, (3, 1, 1)), X, K, r(size=(3, 3)), 0.5, True])
+        add("pinhole_blocks@mono", [np.tile(I4, (3, 1, 1)), X, K, r(size=(3, 2)), None, True])
+        for cdim in (6, 4):
+            add(f"normal_blocks@{cdim}", [r(size=(5, 2)), r(size=(5, 2, cdim)), r(size=(5, 2, 3)), np.ones(5), ci, pj, 2, 3])
+        add("bal_residual", [T, X, c, r(size=(5, 2)), np.ones(5), ci, pj])
+        add("bal_normal", [T, X, c, r(size=(5, 2)), np.ones(5), ci, pj])
+        add("inverse", [spd])
+        add("schur", [np.tile(np.eye(6), (2, 1, 1)), spd, r(size=(5, 6, 3)), ci, pj, r(size=(2, 6)), r(size=(3, 3))])
+        add("back_substitute", [spd, r(size=(5, 6, 3)), ci, pj, r(size=(3, 3)), r(size=12)])
+    elif name == "chol":
+        indptr, indices = np.array([0, 2, 4, 5], np.int32), np.array([0, 1, 1, 2, 2], np.int32)
+        data, b = np.array([4.0, 1, 4, 1, 4]), np.ones(3)
+        add("Cholesky.__init__", [indptr, indices], lambda: lambda p, i: (lambda s: s.solve(np.full(len(i), 1.0), np.ones(len(p) - 1)))(k.Cholesky(p, i)))
+        method("Cholesky.solve", lambda: k.Cholesky(indptr, indices), [data, b])
+    elif name == "direct":
+        image, U, X = rng.uniform(0, 255, (12, 16)), rng.uniform(2, 9, (5, 2)), r(size=(5, 3)) * 0.2 + [0, 0, 3]
+        add("reference", [image, U, X, K])
+        add("step", [image, rng.uniform(0, 255, 5), r(size=(5, 6)), X, K, I4, 0.0, 0.0, 9.0])
+    elif name == "features":
+        add("hamming", [rng.integers(0, 256, (4, 32), np.uint8), rng.integers(0, 256, (3, 32), np.uint8)])
+        add("hamming@9", [rng.integers(0, 256, (4, 9), np.uint8), rng.integers(0, 256, (3, 9), np.uint8)])
+    elif name == "graph":
+        add("between", [poses(3), poses(3), poses(3), True, True])
+        add("between@2d", [np.tile(I3, (3, 1, 1)), np.tile(I3, (3, 1, 1)), np.tile(I3, (3, 1, 1)), True, True])
+    elif name == "grid":
+        add("search", [-rng.uniform(0, 1, (10, 9)).astype(np.float32), rng.integers(0, 9, (3, 20, 2)), 3, 2])
+    elif name == "lidar":
+        P = rng.uniform(-2, 2, (60, 3))
+        add("update", [P[:40], P[40:], 0.5, 4.0, O, 9.0])
+        grid = lambda: k.update(P, np.zeros((0, 3)), 0.5, 4.0, O, 9.0)[1]
+        method("Grid.query", grid, [P[:7] + 0.01, 5, 1.0])
+        method("Grid.normal_equations", grid, [P[:7] + 0.01, 5, 2.0, 0.3, O, 0.1, 0.05])
+    elif name == "maps":
+        P, keys = rng.uniform(-1, 1, (20, 3)), np.array([(OFF + i) << 42 | OFF << 21 | OFF for i in range(4)])
+        add("scan_update", [O, P, 0.1])
+
+        def tiles():
+            t = k.Tiles(0.1, 0.8, -0.4, -2.0, 3.5)
+            t.add(O, P)
+            return t
+        add("Tiles.__init__", [0.1, 0.8, -0.4, -2.0, 3.5], lambda: lambda *a: (lambda t: (t.add(O, P), t.arrays()))(k.Tiles(*a)))
+        method("Tiles.add", tiles, [O, P])
+        method("Tiles.integrate", tiles, [keys[:2], keys[2:]])
+        method("Tiles.put", tiles, [keys, np.ones(4, np.float32)])
+        method("Tiles.arrays", tiles, [])
+    elif name == "msckf":
+        T, R, p = I4.copy(), np.tile(I3, (4, 1, 1)), r(size=(4, 3)) * 0.1
+        z = np.column_stack([rng.uniform(0, 16, (4, 2)), rng.uniform(0, 16, 4)])
+        z[1, 2] = np.nan
+        add("triangulate", [K, 0.5, T, R, p, z, np.array([0.1, 0.2, 3.0]), 5])
+        add("rows", [K, 0.5, T, R, p, R, p, z, np.array([0.1, 0.2, 3.0]), 1.0, np.array([0, 6, 12, 0]), 18])
+        add("propagate", [I3, *(r(size=3) for _ in range(7)), np.ones(15) * 1e-4, np.eye(21), 0.005, True, True])
+    elif name == "place":
+        add("similarity", [rng.uniform(0, 1, (5, 8)).astype(np.float32)])
+    elif name == "preint":
+        add("preintegrate", [r(size=(6, 3)), r(size=(6, 3)), 0.005, O, O, np.array([1e-3, 1e-2, 1e-5, 1e-4])])
+    elif name == "registration":
+        P, Mu, info = r(size=(5, 3)), r(size=(4, 3)), np.tile(I3, (4, 1, 1))
+        i, j = np.array([0, 1, 2, 3, 4]), np.array([0, 1, 2, 3, 0])
+        add("ndt", [P, Mu, info, i, j])
+        add("gicp", [P, np.tile(I3, (5, 1, 1)), I3, Mu, info, i, j])
+    elif name == "tree":
+        P = r(size=(60, 3))
+        add("Tree.__init__", [P], lambda: lambda A: (lambda t: (t.query(P[:3], 4, 9.0), t.covariances(min(3, max(len(A), 1)))))(k.Tree(A)))
+        method("Tree.query", lambda: k.Tree(P), [P[:7] + 0.01, 4, 1.0])
+
+        def asked_twice():                                    # the second call takes the path with kept candidates
+            t = k.Tree(P)
+            t.query(P[:7], 4, 1.0)
+            return t
+        method("Tree.query@again", asked_twice, [P[:7] + 0.01, 4, 1.0])
+        method("Tree.covariances", lambda: k.Tree(P), [5])
+        method("Tree.view", lambda: k.Tree(P), [])
+    elif name == "tsdf":
+        depth, T = rng.uniform(1.0, 2.0, (6, 8)), I4
+        add("tangent_planes", [depth, 20.0, 21.0, 4.0, 3.0, 2])
+        add("touched", [depth, depth > 1.2, T, 20.0, 21.0, 4.0, 3.0, 0.2, 0.8])
+        start, end = np.zeros((5, 3)), r(size=(5, 3))
+        add("beams", [start, end, end, end / np.linalg.norm(end, axis=1)[:, None], -end / np.linalg.norm(end, axis=1)[:, None], np.ones(5), 0.25, 0.5])
+        D, G = np.zeros((2, 8, 8, 8), np.float32), np.ones((2, 8, 8, 8), np.float32)
+        add("fuse", [D, G, np.array([0, 1]), np.array([[0, 0, 1], [0, 0, 2]]), 0.1, 0.4, T, 20.0, 21.0, 4.0, 3.0, depth,
+                     np.tile([0.0, 0, -1], (6, 8, 1)), np.full((6, 8), -1.5), np.ones((6, 8))])
+        D = (np.arange(8, dtype=np.float32) - 3.5)[None, :, None, None] * np.ones((2, 8, 8, 8), np.float32)
+        first = OFF << 42 | OFF << 21 | OFF
+        add("surface", [D, G, np.array([0, 1]), np.array([first, first + (1 << 42)]), 0.1, 0.0, *tsdf._triangles()])
+    elif name == "window":
+        x, l = r(size=(3, 21)) * 0.1, r(size=(4, 3)) + [0, 0, 5]
+        z = rng.uniform(0, 16, (6, 3))
+        z[2, 2] = np.nan
+        a = [x, l, np.array([0, 0, 1, 1, 2, 2]), np.array([0, 1, 1, 2, 2, 3]), z, np.array([0, 1]), rng.uniform(0.1, 1, (2, 148)), np.ones(6) * 0.01,
+             K, I4, 0.5, 1.0, 1.0]
+        add("cost", a)
+        add("reduce", [*a, 1e-4])
+    return out
+
+
+def functions(name):
+    """The public functions, constructors and methods that the kernel has."""
+    out = set()
+    for a, x in vars(_native.load(name)).items():
+        if a.startswith("_"):
+            continue
+        if inspect.isclass(x):
+            out |= {f"{a}.{b}" for b, y in vars(x).items() if callable(y) and not b.startswith("_")}
+            if (x.__init__.__doc__ or "").startswith("__init__("):           # a class that Python can build
+                out.add(f"{a}.__init__")
+        elif callable(x):
+            out.add(a)
+    return out
+
+
+def arrays(a):
+    """(what, array) after one change of the array a."""
+    last = a.shape[-1] if a.ndim else 0
+    if len(a):
+        yield "one row short", a[:-1].copy()
+        yield "one row more", np.concatenate([a, a[:1]])
+        yield "one row", a[:1].copy()
+        yield "no rows", a[:0].copy()
+        yield "first axis gone", np.asarray(a[0]).copy()
+    if a.ndim >= 2 and last:
+        yield "one column short", a[..., :-1].copy()
+        yield "one column more", np.concatenate([a, a[..., :1]], -1)
+        yield "no columns", a[..., :0].copy()
+        yield "flat", a.ravel()
+    yield "one axis more", a[None].copy()
+    yield "no axes", np.zeros((), a.dtype)
+    yield "all axes empty", np.zeros((0,) * a.ndim, a.dtype)
+
+    def with_value(where, v):
+        b = a.copy()
+        if where == "all":
+            b[...] = v
+        elif b.size:
+            b.flat[0 if where == "first" else -1] = v
+        return b
+    if a.dtype.kind == "f":
+        for where, v in itertools.product(("first", "last", "all"), (np.nan, np.inf, -np.inf, 1e30, -1e30, 0.0, -1.0)):
+            yield f"{where} {v}", with_value(where, v)
+        if a.dtype == np.float64:
+            for v in (1e300, -1e300, 1e-320):
+                yield f"all {v}", with_value("all", v)
+    elif a.dtype.kind in "iu":
+        top = np.iinfo(a.dtype)
+        for where, v in itertools.product(("first", "last", "all"), (-1, 0, 2, 3, 100, 1 << 20, (1 << 31) - 1, 1 << 42, top.min, top.max)):
+            if top.min <= v <= top.max:
+                yield f"{where} {v}", with_value(where, v)
+    else:
+        for v in (False, True):
+            yield f"all {v}", with_value("all", v)
+    for t in (np.float32, np.float64, np.int32, np.int64, np.uint8, np.uint64, bool, complex, object, str):
+        if t != a.dtype:
+            with np.errstate(all="ignore"):
+                yield f"dtype {np.dtype(t).name}", np.where(np.isfinite(a), a, 0).astype(t) if a.dtype.kind == "f" else a.astype(t)
+    yield "big endian", a.astype(a.dtype.newbyteorder(">"))
+    yield "a list", a.tolist()
+    yield "Fortran order", np.asfortranarray(a)
+    if a.ndim and len(a):
+        yield "every second row", np.repeat(a, 2, axis=0)[::2]
+        yield "rows from the back", np.ascontiguousarray(a[::-1])[::-1]
+    raw = np.zeros(a.nbytes + 1, np.uint8)
+    odd = raw[1:].view(a.dtype).reshape(a.shape)                                  # one byte off the alignment of its type
+    odd[...] = a
+    yield "unaligned", odd
+    frozen = a.copy()
+    frozen.flags.writeable = False
+    yield "read only", frozen
+    for v in (None, "a", 1.5, {}):
+        yield f"replaced by {v!r}", v
+
+
+def scalars(x):
+    for v in (0, 1, -1, 2, 3, 99, 100, 1 << 20, (1 << 31) - 1, -(1 << 31), 1 << 40, (1 << 63) - 1, 1 << 64, 0.5, 1e-320, 1e300, -1e300,
+              np.nan, np.inf, -np.inf, None, "a"):
+        yield f"= {v!r}", v
+    if isinstance(x, bool):
+        yield "= not", not x
+
+
+def cases(args):
+    """(what was done, the arguments): each argument changed alone, then all arrays at once."""
+    yield "as it is", args
+    for i, a in enumerate(args):
+        changes = arrays(a) if isinstance(a, np.ndarray) else scalars(a)
+        for what, b in changes:
+            yield f"argument {i} {what}", [*args[:i], b, *args[i + 1:]]
+    at = [i for i, a in enumerate(args) if isinstance(a, np.ndarray) and a.ndim and len(a)]
+    for what, f in (("no rows", lambda a: a[:0].copy()), ("one row", lambda a: a[:1].copy()),
+                    ("NaN", lambda a: np.full_like(a, np.nan) if a.dtype.kind == "f" else a), ("zeros", np.zeros_like)):
+        yield f"every array {what}", [f(a) if i in at else a for i, a in enumerate(args)]
+    for i, j in itertools.combinations(at, 2):
+        yield f"arguments {i} and {j} no rows", [a[:0].copy() if n in (i, j) else a for n, a in enumerate(args)]
+
+
+def child(name, first):
+    """Run the cases from number `first` on, each announced before it runs, so that the last line names what ended the process."""
+    if "libasan" not in os.environ.get("LD_PRELOAD", "") and os.name == "posix":
+        import resource                                        # a wild size becomes MemoryError in place of a machine out of memory
+        resource.setrlimit(resource.RLIMIT_AS, (8 << 30, resource.getrlimit(resource.RLIMIT_AS)[1]))
+    every = ((function, make, args, what, bad) for function, make, args in seeds(name) for what, bad in cases(args))
+    for n, (function, make, args, what, bad) in enumerate(every):
+        if n < first:
+            continue
+        print(f"case {n} {name}.{function}: {what}", flush=True)
+        if hasattr(signal, "alarm"):
+            signal.alarm(60)                                   # its default action ends the process: a hang is a finding too
+        call = make()
+        try:
+            call(*bad)
+            answered = True
+        except Exception as e:
+            answered = False
+            if what == "as it is":
+                raise AssertionError(f"the seed of {name}.{function} is refused: {e}")
+        print("answered" if answered else "refused", flush=True)
+        if not answered:
+            call(*args)                                        # the object has to work after a refusal
+
+
+@pytest.mark.parametrize("name", _native.CPU)
+def test_bad_input_is_refused_or_answered(name):
+    if _native.load(name) is None:
+        pytest.skip(f"the kernel {name} is not built")
+    assert {f.split("@")[0] for f, _, _ in seeds(name)} == functions(name), "a function without a seed"
+    env = {**os.environ, "PYTHONPATH": str(Path(slamfoundry.__file__).parents[1]), "OPENBLAS_NUM_THREADS": "1"}
+    ended, first = [], 0
+    while len(ended) < 20:
+        r = subprocess.run([sys.executable, __file__, name, str(first)], env=env, capture_output=True, text=True, timeout=900)
+        if r.returncode == 0:
+            break
+        assert r.returncode != 1, r.stderr                 # an error of this file or of a seed, not an end of the process
+        said = [line for line in r.stdout.splitlines() if line.startswith("case ")]
+        assert said, r.stderr
+        first = int(said[-1].split()[1]) + 1
+        ended.append(f"{said[-1]} -> exit {r.returncode}\n{r.stderr[-600:]}")
+    assert not ended, "\n".join(ended)
+
+
+def test_a_search_whose_scores_cannot_be_counted_is_refused():
+    """8078254 angles x (2 x 755563 + 1) x (2 x 755563 + 2) scores are 2^64 + 2015408: in 64 bits, a buffer for 2015408 (found by fuzzing sizes)."""
+    if _native.load("grid") is None:
+        pytest.skip("the kernel grid is not built")
+    angles, w = 8078254, 755563
+    assert angles * (2 * w + 1) * (2 * w + 2) - 2**64 == 2015408
+    code = ("import numpy as np\nfrom slamfoundry import _native\ntry:\n    _native.load('grid').search(np.zeros((2, 2), np.float32), "
+            f"np.zeros(({angles}, 1, 2), np.int64), {w}, 1)\nexcept ValueError as e:\n    print(e)\n")
+    env = {**os.environ, "PYTHONPATH": str(Path(slamfoundry.__file__).parents[1])}
+    r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0 and "too large" in r.stdout, (r.returncode, r.stdout, r.stderr)
+
+
+if __name__ == "__main__":
+    child(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0)

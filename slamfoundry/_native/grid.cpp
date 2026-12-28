@@ -166,7 +166,10 @@ PYBIND11_MODULE(grid, mod) {
         if (w < 0 || f < 1 || w > (1 << 20) || f > (1 << 20))
             throw py::value_error("search: 0 <= w and 1 <= f, both at most 2^20, are needed");
         if (!L.size() || !cells.size()) return py::none();
-        Search z{L.data(), cells.data(), L.shape(0), L.shape(1), cells.shape(0), cells.shape(1), w, f, (2 * w + f) / f};
+        const int64_t blocks = (2 * w + f) / f;
+        if (double(cells.shape(0)) * double(blocks) * double(blocks + 3) > double(int64_t(1) << 40))     // past 2^64 the count of scores wraps
+            throw py::value_error("search: too large, more than 2^40 scores");
+        Search z{L.data(), cells.data(), L.shape(0), L.shape(1), cells.shape(0), cells.shape(1), w, f, blocks};
         bool fits = true;
         {
             py::gil_scoped_release nogil;
