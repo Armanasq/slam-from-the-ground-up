@@ -435,6 +435,28 @@ middle of the turn. Keeping the last tracked motion instead (`Settings.keep_velo
 and 12 of 16 patterns improved on the first stretch; the result was {{< var ch17.kv_kept_0 >}} m and {{< var ch17.kv_better_0 >}}, so the option stays off by default. In the turn, tracking is still
 lost at the same frames. The reset makes a loss cost more; why the frame after a gap is lost there is open.
 
+All numbers above come from the version of the system that went on from the prediction after a loss and drew the map on from there. The first
+lost frame of a new place then hangs on a guess, and the map behind it is off by metres. Since 28 December 2026 a lost frame gives no pose, and
+after five of them a new piece of map starts that knows nothing of the old one (chapter 16). On the {{< var ch17.pc_runs >}} runs with drops
+(`diag_pieces.py`) that looks like a great success:
+
+| Frames of KITTI 00 | ATE before | ATE now | Share of frames now given | Before, on the same frames |
+|---|---:|---:|---:|---:|
+| 0 to 599 | {{< var ch17.pc_all_0 >}} m | {{< var ch17.pc_new_0 >}} m | {{< var ch17.pc_given_0 >}} % | {{< var ch17.pc_old_0 >}} m |
+| 600 to 1199 | {{< var ch17.pc_all_600 >}} m | {{< var ch17.pc_new_600 >}} m | {{< var ch17.pc_given_600 >}} % | {{< var ch17.pc_old_600 >}} m |
+| 1200 to 1799 | {{< var ch17.pc_all_1200 >}} m | {{< var ch17.pc_new_1200 >}} m | {{< var ch17.pc_given_1200 >}} % | {{< var ch17.pc_old_1200 >}} m |
+
+: Medians over 16 drop patterns. The new version gives out the largest piece only {#tbl-rt-pieces}
+
+The last column takes the success away. On the frames that the new version gives out, the old one was as good, and the new one is better in
+{{< var ch17.pc_better >}} of {{< var ch17.pc_runs >}} runs, no more than a coin would give. A system that leaves out what went wrong has a small ATE. Whenever a method returns
+fewer poses than another, score both on the poses they share.
+
+What did change is what the output claims. Over 10 tracked frames the motion was off by more than 1 m in {{< var ch17.pc_oldjump_0 >}}, {{< var ch17.pc_oldjump_600 >}} and
+{{< var ch17.pc_oldjump_1200 >}} % of all pairs before, and in {{< var ch17.pc_newjump_0 >}}, {{< var ch17.pc_newjump_600 >}} and {{< var ch17.pc_newjump_1200 >}} % of the pairs within one piece now. The jumps
+have not been repaired. They are now the seams between the pieces, up to {{< var ch17.pc_max >}} per run, and `st["piece"]` shows them. A planner that is told "I do not know how
+these two belong together" can stop; one that is handed a wrong 10 m cannot.
+
 The load decides how large the gaps are. With other jobs raising the load average to 49, each tracked frame took 233 ms at speed 3 and 85 % of
 the frames were dropped, with gaps of up to 30 (`ledger.md`). A keep-last queue hides the gaps from everything downstream, and the gaps grow
 with the load, which is when the tracker is least able to bridge them.

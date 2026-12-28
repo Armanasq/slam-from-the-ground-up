@@ -192,3 +192,13 @@ Result (2026-12-23, `data/velocity.json`; the smoke run repeated the recorded 0.
   called this setting the choice after the one run that passed. It now says that the setting lies on the limit
 - D3 failed in the first of them (155 frames dropped, 6.28 m placed correctly) and passed in the second (143 dropped, 1.16 m). Between the two only `loop_agree` changed, and no other result on KITTI 00 moved. One replay is one
   draw, as found on 23 December. The criterion is unchanged
+
+## 2026-12-28 Pieces of map after a loss: the small ATE is the choice of frames
+
+- `KeyframeSLAM` now gives up lost frames and starts a new piece after five. On the recorded drop patterns the median ATE fell from 9.53 to 0.39 m on frames 0 to 599, with 54 % of the frames given out
+- Rule written before the paired run (`diag_pieces.py`): if the old version is within 1.25 times on the same frames, the gain is only the choice of frames. It is: 0.39 against 0.39 m, 0.51 against 0.53, 0.88 against 0.99
+- The first run of the comparison loaded the new version twice, because `diag_spread.py` puts its own tree first in the path. The script now stops when the wrong one is loaded
+- Known answer: 47 of 51 old runs gave the stored ATE of 23 December, four in 600 to 1199 did not, by up to 0.63 m. Not the loop correction (no loop closes in them) and not the card (the same without it): the compiled kernels. With
+  `SLAMFOUNDRY_NATIVE=0` all four agree to the last digit shown. After a loss, rounding decides
+- Motion over 10 tracked frames off by more than 1 m: 3.8, 0.5 and 2.4 % of the pairs before, 0.3, 0.0 and 0.7 % within a piece now
+- The replays and timings of the chapter's lab (D3 among them) are from before the change and were not run again: they need an idle machine
