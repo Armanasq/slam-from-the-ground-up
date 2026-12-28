@@ -206,11 +206,11 @@ between versions.
 |---|---|
 | Geometry and estimation | `pose`, `lie`, `opt`, `filters`, `factors`, `solve`, `spline` |
 | Cameras and visual odometry | `camera`, `features`, `twoview`, `vo`, `direct`, `ba` |
-| Graphs, loops and full systems | `graph`, `robust`, `place`, `certify`, `system`, `profile`, `assoc` |
+| Graphs, loops and full systems | `graph`, `robust`, `place`, `certify`, `system`, `odometry`, `profile`, `assoc` |
 | Inertial sensors, GNSS and fusion | `imu`, `preint`, `gnss`, `vio`, `calib`, `fusion` |
 | Range sensors | `registration`, `grid`, `lio`, `exotic` |
 | Maps and learned parts | `maps`, `semantic`, `dynamic`, `learned` |
-| Evaluation and diagnosis | `eval`, `compare`, `consistency`, `faults`, `repro`, `exam` |
+| Evaluation and diagnosis | `eval`, `compare`, `reference`, `consistency`, `faults`, `repro`, `exam` |
 | Readers | `datasets`, `io` (KITTI, EuRoC, TUM, ROS bags, Kalibr's calibration files) |
 
 The files sit in layers, each of which uses only the ones below it: `slamfoundry.vio` is `slamfoundry/estimation/vio.py`. [The architecture](docs/architecture.md) lists
@@ -220,6 +220,12 @@ $T_{AB}$ maps coordinates in frame B to frame A, quaternions are Hamilton and sc
 are ordered translation first, with perturbations on the right.
 
 ### Is system A better than system B?
+
+A ROS bag becomes a trajectory without writing code, from a LiDAR, or from two cameras and an IMU with Kalibr's two files (`slamfoundry odometry --help`). It needs the extra `bags`:
+
+```
+$ slamfoundry odometry run1.mcap -o run1.txt
+```
 
 A table of medians always names a winner. `slamfoundry compare` also says when the runs do not. It reads trajectory files laid out as `runs/<system>/<sequence>/<run>`, and here it compares ORB-SLAM3 with one camera and an IMU (`mi`) and with two cameras and an IMU (`si`), on the runs of chapter 35:
 
