@@ -5,7 +5,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
+
 import slamfoundry
+from slamfoundry import lio
 
 NO_NUMBA = "import sys; sys.modules['numba'] = None\n"        # import numba now raises ModuleNotFoundError
 
@@ -19,6 +22,8 @@ def run(code):
 
 def test_lidar_odometry_runs_without_kernels_and_numba():
     run("""
+import warnings
+warnings.simplefilter("error")                     # NumPy does the work: no slow loop, so nothing to warn of
 import numpy as np
 from slamfoundry import lio
 rng = np.random.default_rng(0)
@@ -50,3 +55,16 @@ print(len(seen), seen[0].category.__name__, seen[0].message)
 """)
     values, warning = out.splitlines()
     assert values == "6.0 8 6" and warning.startswith("1 RuntimeWarning Numba cannot be imported") and "s per scan" in warning
+
+
+def test_numpy_normal_equations_equal_the_loop_written_for_numba():
+    """Planes, and lines and blobs that both must refuse. The loop is compiled where Numba is there, plain Python where it is not."""
+    rng = np.random.default_rng(1)
+    Q = rng.normal(size=(400, 5, 3)) * [1, 1, 0.05] + rng.normal(size=(400, 1, 3)) * 3
+    Q[:100] *= [1, 0.01, 1]
+    Q[100:150] *= [1, 1, 20]
+    P, o = Q.mean(1) + rng.normal(size=(400, 3)) * 0.1, np.array([3.0, -2.0, 1.0])
+    H, g, used = lio._p2pl_normal_equations(P, Q, 0.3, o)
+    Hn, gn, usedn = lio._p2pl_normal_equations_numpy(P, Q, 0.3, o)
+    assert usedn == used and 150 < used < 400
+    assert np.abs(Hn - H).max() < 1e-12 * np.abs(H).max() and np.abs(gn - g).max() < 1e-12 * np.abs(g).max()

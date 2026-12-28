@@ -6,7 +6,7 @@ applied on the left, T <- (Exp(phi), rho) T. A relative motion T_delta = T_{k-1}
 frame of scan k-1.
 """
 import numpy as np
-from ..core._lazy import njit                # numba.njit(cache=True), applied at first call: numba is optional
+from ..core._lazy import njit, numba         # numba.njit(cache=True), applied at first call: numba is optional
 from scipy.spatial import cKDTree
 from ..core.lie_single import exp_so3, jr_so3, log_so3
 from ..core.pose import hat, transform
@@ -224,6 +224,16 @@ def _p2pl_normal_equations(P, Q, c, o):
     return H, g, used
 
 
+def _p2pl_normal_equations_numpy(P, Q, c, o):
+    """_p2pl_normal_equations with NumPy's batched calls, for a machine without Numba: the same sums to rounding."""
+    N, C, planar = plane_fit(Q)
+    N, C, P = N[planar], C[planar], P[planar]
+    r = np.einsum("ij,ij->i", N, P - C)
+    J = np.hstack([N, np.cross(P - o, N)])
+    w = gm_weight(r, c)
+    return J.T @ (w[:, None] * J), J.T @ (w * r), len(r)
+
+
 def scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=1e-4, kernel=None):
     """Register scan points src (sensor frame) to the local map from the guess T0 = T_WS: each point is matched to
     the plane through its k nearest map points, kept if all k lie within max_dist, and weighted by eq-gm with scale
@@ -246,7 +256,8 @@ def scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=1e-4, kernel=
             if ok.sum() < 6:
                 stopped = "too_few_pairs"
                 break
-            H, g, n = _p2pl_normal_equations(P[ok], lmap.P[j[ok]], c, T[:3, 3])
+            equations = _p2pl_normal_equations if numba() else _p2pl_normal_equations_numpy
+            H, g, n = equations(P[ok], lmap.P[j[ok]], c, T[:3, 3])
         if n < 6:
             stopped = "too_few_pairs"
             break
