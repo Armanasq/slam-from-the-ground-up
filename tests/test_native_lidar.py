@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from scipy.spatial import cKDTree
 
-from slamfoundry import _native, lio, pose
+from slamfoundry import _native, lio, pose, registration
 
 pytestmark = pytest.mark.skipif(_native.load("lidar") is None, reason="slamfoundry._native.lidar is not built or is switched off")
 O = np.zeros(3)
@@ -94,7 +94,7 @@ def test_map_update_equals_numpy(per_voxel, newest):
     assert not per_voxel or 0 < len(a[-1]) < 2300
 
 
-def test_the_first_point_per_voxel_equals_numpy():
+def test_the_voxel_filters_equal_numpy():
     rng = np.random.default_rng(4)
     below = np.nextafter(np.arange(-6.0, 7), -9)              # just under a face of the voxels, on it, and just above
     faces = np.stack(np.meshgrid(*[np.r_[below, np.arange(-6.0, 7), np.nextafter(below, 9), -1e-300, -0.0]] * 3), -1).reshape(-1, 3)
@@ -103,14 +103,17 @@ def test_the_first_point_per_voxel_equals_numpy():
                np.asfortranarray(clouds[4]), clouds[5][::-3], clouds[5].astype(np.float32)]
     for P in clouds:
         for size in (0.7, 1, np.float32(1.5)):
-            a, b = both(lambda: lio.keep_first_per_voxel(P, size))
-            assert np.array_equal(a, b) and a.dtype == b.dtype
+            for f in (lio.keep_first_per_voxel, registration.voxel_downsample):
+                a, b = both(lambda: f(P, size))
+                assert np.array_equal(a, b) and a.dtype == b.dtype and a.shape == b.shape
     made = _native.load("lidar").keep_first
     assert made(np.array([[0.5, 0, 0], [0.9, 0, 0], [-0.1, 0, 0], [1.0, 0, 0], [-1.0, 0, 0], [0, 0, 0]]), 1.0).tolist() == [0, 2, 3]       # by hand
+    means = _native.load("lidar").voxel_means
+    assert means(np.array([[2.5, 0, 0], [0.5, 1, 0], [0.25, 1, 0.5], [-0.5, 7, 0]]), 1.0).tolist() == [[-0.5, 7, 0], [0.375, 1, 0.25], [2.5, 0, 0]]
     edge = float(1 << 20)
     assert made(np.array([[np.nextafter(edge, 0), 0, 0], [-np.nextafter(edge, 0), 0, 0]]), 1.0).tolist() == [0, 1]
     for bad in (edge, -edge, np.nan, np.inf, -np.inf, 1e300):
-        assert made(np.array([[0, 0, 0], [0, bad, 0]]), 1.0) is None
+        assert made(np.array([[0, 0, 0], [0, bad, 0]]), 1.0) is None and means(np.array([[0, 0, 0], [0, bad, 0]]), 1.0) is None
     assert made(np.ones((2, 3)), np.nan) is None and made(np.ones((2, 3)), 0.0) is None
 
 
@@ -159,7 +162,7 @@ def test_what_the_grid_does_not_take_goes_to_numpy(bad):
     assert all(np.array_equal(x, y) for x, y in zip(a, b)) and 0 < len(a[0]) < 200
 
 
-def registration():
+def two_views():
     rng = np.random.default_rng(5)
     m = lio.LocalMap(0.4, 3, 1e9)
     m.add(scene(rng), O)
@@ -169,7 +172,7 @@ def registration():
 
 def test_normal_equations_equal_numpy_and_numba():
     pytest.importorskip("numba", reason="the extra `fast` is not installed")
-    m, src, _ = registration()
+    m, src, _ = two_views()
     o = np.array([0.3, 0.2, 0.1])
     g = m._grid()
     for P in (src, src + 1e-3, src + 1e-3, src[::2]):        # the third call finds every plane already fitted
@@ -188,7 +191,7 @@ def test_normal_equations_equal_numpy_and_numba():
 
 def test_registration_lands_on_the_true_pose_and_on_the_numpy_one():
     pytest.importorskip("numba", reason="the extra `fast` is not installed")
-    m, src, T_true = registration()
+    m, src, T_true = two_views()
     (T, a), (Tn, b) = both(lambda: lio.scan_to_map(src, m, np.eye(4)))
     assert a["iterations"] == b["iterations"] > 3 and a["inliers"] == b["inliers"]
     assert np.abs(T - Tn).max() < 1e-12 and np.abs(T - T_true).max() < 0.01       # the scene's noise is 0.01 m
@@ -197,13 +200,13 @@ def test_registration_lands_on_the_true_pose_and_on_the_numpy_one():
 
 
 def test_a_registration_without_matches_stops_as_in_numpy():
-    m, src, _ = registration()
+    m, src, _ = two_views()
     T, info = lio.scan_to_map(src + 500, m, np.eye(4))
     assert np.array_equal(T, np.eye(4)) and info == dict(iterations=1, inliers=0, H=None, share=0.0, stopped="too_few_pairs")
 
 
 def test_the_tree_stays_an_attribute_and_the_map_can_be_copied():
-    m, src, _ = registration()
+    m, src, _ = two_views()
     assert lio.LocalMap().tree is None
     assert m.tree is m.tree and np.array_equal(m.tree.data, m.P)
     before = m.tree
@@ -223,7 +226,7 @@ def test_views_and_other_types_are_copied_and_wrong_shapes_refused():
     assert np.array_equal(a, b)
     g, E = grid(P[:, :3]), np.zeros((0, 3))
     for call in (lambda: k.update(P, E, 0.5, 2, O, 9.0), lambda: k.update(E, P[0], 0.5, 2, O, 9.0),
-                 lambda: k.update(E, E, 0.5, 2, np.zeros(2), 9.0), lambda: k.keep_first(P, 0.5), lambda: k.update(E, E, 0.0, 2, O, 9.0),
+                 lambda: k.update(E, E, 0.5, 2, np.zeros(2), 9.0), lambda: k.keep_first(P, 0.5), lambda: k.voxel_means(P, 0.5), lambda: k.update(E, E, 0.0, 2, O, 9.0),
                  lambda: k.update(E, E, np.nan, 2, O, 9.0), lambda: g.query(P, 5, 1.0), lambda: g.query(P[:, :3], 0, 1.0),
                  lambda: g.query(np.full((1, 3), np.nan), 5, 1.0), lambda: g.normal_equations(P, 5, 1.0, 0.3, O, 0.1, 0.05),
                  lambda: g.normal_equations(P[:, :3], 5, 1.0, 0.3, np.zeros(4), 0.1, 0.05)):

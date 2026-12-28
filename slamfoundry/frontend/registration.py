@@ -17,6 +17,10 @@ from ..core.pose import hat, inv_T, make_T, rotation_angle, rotvec_to_R, transfo
 
 def voxel_downsample(P, size):
     """Centroid of the points in each occupied voxel of edge `size` (m)."""
+    kernel = _native.load("lidar") if np.ndim(size) == 0 and P.dtype == float and P.shape[1:] == (3,) else None
+    mean = kernel and kernel.voxel_means(P, size)
+    if mean is not None:
+        return mean
     key = np.floor(P / size).astype(np.int64)
     low = key.min(0, initial=0)
     x, y, z = (int(n) + 1 for n in key.max(0, initial=0) - low.astype(object))

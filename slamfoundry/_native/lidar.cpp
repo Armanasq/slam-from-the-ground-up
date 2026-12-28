@@ -1,6 +1,6 @@
-// The local map of slamfoundry.lio: its update (LocalMap.add with the search structure), the nearest neighbours of a scan in
-// it, and one iteration's normal equations. The twins are voxel_keys, keep_first_per_voxel, SciPy's k-d tree and
-// _p2pl_normal_equations.
+// The voxel filters of slamfoundry.lio and slamfoundry.registration, and the local map of lio: its update (LocalMap.add with the
+// search structure), the nearest neighbours of a scan in it, and one iteration's normal equations. The twins are voxel_keys,
+// keep_first_per_voxel, voxel_downsample, SciPy's k-d tree and _p2pl_normal_equations.
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -18,6 +18,7 @@ using Array = py::array_t<double, py::array::c_style | py::array::forcecast>;
 
 static py::ssize_t rows_of(const Array &a, const std::string &what) {
     if (a.ndim() != 2 || a.shape(1) != 3) throw py::value_error(what + ": an (N, 3) array is needed");
+    if (a.shape(0) >= std::numeric_limits<int32_t>::max()) throw py::value_error(what + ": too many points");
     return a.shape(0);
 }
 
@@ -59,37 +60,108 @@ static bool voxel_keys(const double *P, py::ssize_t n, double cell, uint64_t *ke
     return true;
 }
 
-// lio.keep_first_per_voxel for n = 1: the rows of the first point of every voxel, in order. Returns their number, or -1. The
-// voxels seen are in a hash table. Whether a point is the first of its voxel is as good as random, so nothing branches on it.
-static py::ssize_t keep_first(const double *P, py::ssize_t N, double cell, int64_t *rows) {
-    constexpr uint64_t NONE = ~uint64_t(0);                // keys have 63 bits
+// The voxels met so far, in a hash table, with their numbers in the order of coming if asked for. Whether a point is the first of
+// its voxel is as good as random, so nothing branches on it.
+template <bool NUMBERED> class Voxels {
+    static constexpr uint64_t NONE = ~uint64_t(0);         // keys have 63 bits
+    std::vector<uint64_t> keys;
+    std::vector<int32_t> numbers;
     int bits = 10;
-    while (bits < 16 && (int64_t(1) << bits) < N) ++bits;
-    std::vector<uint64_t> seen(size_t(1) << bits, NONE), before;
-    const auto place = [&](uint64_t key) {                 // where the key is, or where it belongs
+
+    size_t place(uint64_t key) const {                     // where the key is, or where it belongs
         size_t h = key * 0x9E3779B97F4A7C15u >> (64 - bits);
-        while ((seen[h] != key) & (seen[h] != NONE)) h = (h + 1) & (seen.size() - 1);
+        while ((keys[h] != key) & (keys[h] != NONE)) h = (h + 1) & (keys.size() - 1);
         return h;
-    };
-    uint64_t key[BLOCK];
-    size_t kept = 0;
+    }
+
+    void clear() {
+        keys.assign(size_t(1) << bits, NONE);
+        if (NUMBERED) numbers.assign(keys.size(), 0);
+    }
+
+public:
+    int32_t count = 0;
+
+    explicit Voxels(py::ssize_t points) {
+        while (bits < 16 && (int64_t(1) << bits) < points) ++bits;
+        clear();
+    }
+
+    void room_for(int64_t more) {                          // at most a third full, so that the first look mostly decides
+        while (3 * (count + more) > static_cast<int64_t>(keys.size())) {
+            const std::vector<uint64_t> k = std::move(keys);
+            const std::vector<int32_t> n = std::move(numbers);
+            ++bits;
+            clear();
+            for (size_t i = 0; i < k.size(); ++i) {
+                if (k[i] == NONE) continue;
+                const size_t h = place(k[i]);
+                keys[h] = k[i];
+                if (NUMBERED) numbers[h] = n[i];
+            }
+        }
+    }
+
+    int32_t add(uint64_t key) {                            // after room_for. The key's number, a new one if it was not there
+        const size_t h = place(key);
+        const bool first = keys[h] == NONE;
+        keys[h] = key;
+        int32_t number = 0;
+        if (NUMBERED) number = numbers[h] = first ? count : numbers[h];
+        count += first;
+        return number;
+    }
+};
+
+// lio.keep_first_per_voxel for n = 1: the rows of the first point of every voxel, in order. Returns their number, or -1.
+static int64_t keep_first(const double *P, py::ssize_t N, double cell, int64_t *rows) {
+    Voxels<false> seen(N);
+    uint64_t key[BLOCK], last = ~uint64_t(0);
+    int32_t at[BLOCK];                                     // the points in another voxel than the one before: a fifth of a scan
     for (py::ssize_t from = 0; from < N; from += BLOCK) {
         const py::ssize_t n = std::min(N - from, BLOCK);
         if (!voxel_keys(P + 3 * from, n, cell, key)) return -1;
-        while (3 * (kept + n) > seen.size()) {             // at most a third full, so that the first look mostly decides
-            before.assign(2 * seen.size(), NONE);
-            before.swap(seen);
-            ++bits;
-            for (uint64_t k : before) if (k != NONE) seen[place(k)] = k;
-        }
-        for (py::ssize_t i = 0; i < n; ++i) {
-            const size_t h = place(key[i]);
-            rows[kept] = from + i;
-            kept += seen[h] == NONE;
-            seen[h] = key[i];
+        seen.room_for(n);
+        int32_t m = 0;
+        for (int32_t i = 0; i < n; ++i) at[m] = i, m += key[i] != last, last = key[i];
+        for (int32_t j = 0; j < m; ++j) {
+            rows[seen.count] = from + at[j];               // stays there if the voxel is new
+            seen.add(key[at[j]]);
         }
     }
-    return static_cast<py::ssize_t>(kept);
+    return seen.count;
+}
+
+// registration.voxel_downsample: the mean of the points in every voxel, in the order of the voxels' indices. The sums run in the
+// order of the points, as bincount's do. Returns false for what is left to NumPy.
+struct Sum { double x, y, z, n; };
+
+static bool voxel_means(const double *P, py::ssize_t N, double cell, std::vector<Sum> &mean) {
+    Voxels<true> seen(N);
+    std::vector<Sum> sum;
+    std::vector<std::pair<uint64_t, int32_t>> order;
+    uint64_t key[BLOCK];
+    for (py::ssize_t from = 0; from < N; from += BLOCK) {
+        const py::ssize_t n = std::min(N - from, BLOCK);
+        if (!voxel_keys(P + 3 * from, n, cell, key)) return false;
+        seen.room_for(n);
+        sum.resize(seen.count + n, {0, 0, 0, 0});
+        order.resize(seen.count + n);
+        for (py::ssize_t i = 0; i < n; ++i) {
+            order[seen.count] = {key[i], seen.count};      // as in keep_first
+            const double *p = P + 3 * (from + i);
+            Sum &s = sum[seen.add(key[i])];
+            s.x += p[0], s.y += p[1], s.z += p[2], s.n += 1;
+        }
+    }
+    order.resize(seen.count);
+    std::sort(order.begin(), order.end());
+    mean.clear();
+    for (const auto &o : order) {
+        const Sum &s = sum[o.second];
+        mean.push_back({s.x / s.n, s.y / s.n, s.z / s.n, s.n});
+    }
+    return true;
 }
 
 // ---------- the map ----------
@@ -447,7 +519,7 @@ PYBIND11_MODULE(lidar, mod) {
         const double *p = P.data();
         py::array_t<int64_t> rows(n);
         int64_t *r = rows.mutable_data();
-        py::ssize_t kept;
+        int64_t kept;
         {
             py::gil_scoped_release nogil;
             kept = keep_first(p, n, cell, r);
@@ -455,6 +527,23 @@ PYBIND11_MODULE(lidar, mod) {
         if (kept < 0) return py::none();
         rows.resize({kept});
         return rows;
+    }, py::arg("P"), py::arg("cell"));
+
+    // voxel_downsample(P, cell), or None where it gives up
+    mod.def("voxel_means", [](const Array &P, double cell) -> py::object {
+        const py::ssize_t n = rows_of(P, "voxel_means");
+        const double *p = P.data();
+        std::vector<Sum> mean;
+        bool done;
+        {
+            py::gil_scoped_release nogil;
+            done = voxel_means(p, n, cell, mean);
+        }
+        if (!done) return py::none();
+        py::array_t<double> out({static_cast<py::ssize_t>(mean.size()), static_cast<py::ssize_t>(3)});
+        double *w = out.mutable_data();
+        for (const Sum &s : mean) *w++ = s.x, *w++ = s.y, *w++ = s.z;
+        return out;
     }, py::arg("P"), py::arg("cell"));
 
     // LocalMap.add for the rows of A followed by those of B: the new map and its grid, or None where `fill` gives up. before: the
