@@ -12,7 +12,7 @@ import importlib
 import os
 
 CPU = "ba", "chol", "direct", "features", "graph", "grid", "lidar", "maps", "msckf", "place", "preint", "registration", "tree", "tsdf", "window"   # <name>.cpp
-CUDA = "ba", "features", "grid", "maps", "orb", "registration", "tsdf"                                         # <name>_cuda.cu
+CUDA = "ba", "features", "grid", "klt", "maps", "orb", "registration", "tsdf"                                         # <name>_cuda.cu
 HOW = ("Build them with `python setup.py build_ext --inplace` in the repository and read what nvcc says: the nvcc on the PATH "
        "has to know this card. `python -m slamfoundry` shows what is there")
 

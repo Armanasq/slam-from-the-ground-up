@@ -1,6 +1,6 @@
-"""Every function of every C++ kernel, given wrong shapes and types, NaN, empty, strided, unaligned and read-only arrays and wild numbers. It may
-refuse with a Python exception and it may answer, but it may not end the process or hang. One process per kernel, so that a crash is a failed test
-that names its input. The criterion is the one of docs/native-kernels.md, rule 5: shapes and index ranges are checked before memory is touched.
+"""Every function of every C++ kernel, and of the CUDA kernel of the tracker, given wrong shapes and types, NaN, empty, strided, unaligned and
+read-only arrays and wild numbers. It may refuse with a Python exception and it may answer, but it may not end the process or hang. One process
+per kernel, so that a crash is a failed test that names its input. The criterion is the one of docs/native-kernels.md, rule 5: shapes and index ranges are checked before memory is touched.
 A build with -fsanitize=address,undefined sees reads that do not crash: as a script, `python tests/test_native_bad_input.py <kernel> [first case]`."""
 import inspect
 import itertools
@@ -16,6 +16,7 @@ import pytest
 import slamfoundry
 from slamfoundry import _native
 from slamfoundry.mapping import tsdf
+from test_cuda import usable
 
 OFF = 1 << 20
 
@@ -71,6 +72,15 @@ def seeds(name):
         add("between@2d", [np.tile(I3, (3, 1, 1)), np.tile(I3, (3, 1, 1)), np.tile(I3, (3, 1, 1)), True, True])
     elif name == "grid":
         add("search", [-rng.uniform(0, 1, (10, 9)).astype(np.float32), rng.integers(0, 9, (3, 20, 2)), 3, 2])
+    elif name == "klt_cuda":
+        im, all_ = (np.kron(rng.integers(0, 256, (9, 12), np.uint8), np.ones((5, 5), np.uint8)) for _ in range(2))
+        y, x = np.indices((40, 50), np.float32)
+        a, b = k.Image(im), k.Image(im[:, ::-1].copy())
+        add("Maps.__init__", [x, y], lambda: lambda *m: k.flow(k.Image(im, k.Maps(*m)), k.Image(im, k.Maps(*m)), x[:3, :2].copy()))
+        add("Image.__init__", [im, k.Maps(x, y)], lambda: lambda *i: k.Image(*i).numpy())
+        method("Image.numpy", lambda: a, [])
+        add("flow", [a, b, rng.uniform(-30, 70, (20, 2)).astype(np.float32)])
+        add("corners", [a, 10, 0.01, 5.0, all_])
     elif name == "lidar":
         P = rng.uniform(-2, 2, (60, 3))
         add("update", [P[:40], P[40:], 0.5, 4.0, O, 9.0])
@@ -248,7 +258,7 @@ def cases(args):
 
 def child(name, first):
     """Run the cases from number `first` on, each announced before it runs, so that the last line names what ended the process."""
-    if "libasan" not in os.environ.get("LD_PRELOAD", "") and os.name == "posix":
+    if "libasan" not in os.environ.get("LD_PRELOAD", "") and os.name == "posix" and not name.endswith("_cuda"):       # CUDA reserves far more than that
         import resource                                        # a wild size becomes MemoryError in place of a machine out of memory
         resource.setrlimit(resource.RLIMIT_AS, (8 << 30, resource.getrlimit(resource.RLIMIT_AS)[1]))
     every = ((function, make, args, what, bad) for function, make, args in seeds(name) for what, bad in cases(args))
@@ -271,9 +281,9 @@ def child(name, first):
             call(*args)                                        # the object has to work after a refusal
 
 
-@pytest.mark.parametrize("name", _native.CPU)
+@pytest.mark.parametrize("name", [*_native.CPU, "klt_cuda"])
 def test_bad_input_is_refused_or_answered(name):
-    if _native.load(name) is None:
+    if _native.load(name) is None or name.endswith("_cuda") and not usable(name[:-5]):
         pytest.skip(f"the kernel {name} is not built")
     assert {f.split("@")[0] for f, _, _ in seeds(name)} == functions(name), "a function without a seed"
     env = {**os.environ, "PYTHONPATH": str(Path(slamfoundry.__file__).parents[1]), "OPENBLAS_NUM_THREADS": "1"}
