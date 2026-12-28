@@ -1,6 +1,7 @@
 // Occupancy maps: the twins of slamfoundry.maps.scan_update, one scan's evidence, and of maps._Rows, the map while maps.build
 // adds to it. Every beam walks through the voxels as in maps._walk, with the same additions in the same order, so both
 // choose the same voxels where rounding decides.
+#include "threads.h"
 #include "tiles.h"
 #include <cmath>
 #include <pybind11/pybind11.h>
@@ -42,7 +43,7 @@ static inline int64_t whole(double x) {
 }
 
 // Marks the voxels from the origin (in voxel units, in voxel c0) up to the end p in voxel e, e excluded.
-static void walk(Box &box, const double *o, const int64_t *c0, const double *p, const int64_t *e) {
+__attribute__((always_inline)) static inline void walk(Box &box, const double *o, const int64_t *c0, const double *p, const int64_t *e) {
     double t[3], dt[3];                 // ray parameter of the next boundary per axis, and between boundaries
     int64_t left[3], n = 0;             // boundaries still to cross
     for (int a = 0; a < 3; ++a) {
@@ -79,9 +80,74 @@ static void walk(Box &box, const double *o, const int64_t *c0, const double *p, 
     }
 }
 
+// Walks the beams to the points `first` in parts, one for each eighth of the horizon, each in a box of its own; their union is
+// added to the box. A voxel is marked or not, so the order of the beams does not matter.
+__attribute__((noinline)) static void walk_parts(Box &box, const threads::Team &team, const double *o, const int64_t *c0, const double *P, double v,
+                       const std::vector<py::ssize_t> &first) {
+    struct Part {
+        std::vector<py::ssize_t> beams;
+        int64_t lo[2], hi[2];
+        Box box;
+    } part[8];
+    for (Part &q : part)
+        for (int a = 0; a < 2; ++a) q.lo[a] = q.hi[a] = c0[a];
+    for (py::ssize_t i : first) {
+        const double dx = P[3 * i] / v - o[0], dy = P[3 * i + 1] / v - o[1];
+        Part &q = part[(dx < 0) * 4 + (dy < 0) * 2 + (std::fabs(dx) < std::fabs(dy))];
+        q.beams.push_back(i);
+        for (int a = 0; a < 2; ++a) {                                     // no walk leaves the span from c0 to its end
+            const int64_t e = whole(P[3 * i + a] / v);
+            q.lo[a] = std::min(q.lo[a], e), q.hi[a] = std::max(q.hi[a], e);
+        }
+    }
+    team.chunks(8, 1, [&](int64_t c, int64_t, int64_t) {
+        Part &q = part[c];
+        if (q.beams.empty()) return;
+        q.box.lo[0] = q.lo[0], q.box.lo[1] = q.lo[1], q.box.lo[2] = box.lo[2];
+        q.box.rows = q.hi[1] - q.lo[1] + 1, q.box.words = box.words;
+        q.box.crossed.assign((q.hi[0] - q.lo[0] + 1) * q.box.rows * q.box.words, 0);
+        for (py::ssize_t i : q.beams) {
+            double p[3];
+            int64_t e[3];
+            for (int a = 0; a < 3; ++a) {
+                p[a] = P[3 * i + a] / v;
+                e[a] = whole(p[a]);
+            }
+            walk(q.box, o, c0, p, e);
+        }
+    });
+    for (const Part &q : part) {
+        if (q.beams.empty()) continue;
+        const uint64_t *from = q.box.crossed.data();
+        for (int64_t x = q.lo[0]; x <= q.hi[0]; ++x)
+            for (int64_t y = q.lo[1]; y <= q.hi[1]; ++y) {
+                uint64_t *to = &box.crossed[((x - box.lo[0]) * box.rows + y - box.lo[1]) * box.words];
+                for (int64_t w = 0; w < box.words; ++w) to[w] |= *from++;
+            }
+    }
+}
+
+// Marks the voxels hit, and calls beam(i, point, voxel) for the first point of each: one beam per voxel.
+template <class F> static inline void first_points(Box &box, const double *P, py::ssize_t n, double v, F beam) {
+    for (py::ssize_t i = 0; i < n; ++i) {
+        double p[3];
+        int64_t e[3];
+        for (int a = 0; a < 3; ++a) {
+            p[a] = P[3 * i + a] / v;
+            e[a] = whole(p[a]);
+        }
+        int64_t k = e[2] - box.lo[2];
+        uint64_t &word = box.hit[((e[0] - box.lo[0]) * box.rows + e[1] - box.lo[1]) * box.words + (k >> 6)];
+        const uint64_t bit = uint64_t(1) << (k & 63);
+        if (word & bit) continue;
+        word |= bit;
+        beam(i, p, e);
+    }
+}
+
 // Fills the box with one scan: the voxels hit, and those crossed and not hit. False: the scan does not fit (a number that is
 // not finite, a key out of range, too large a box).
-static bool cast(Box &box, const double *origin, const double *P, py::ssize_t n, double v) {
+__attribute__((flatten)) static bool cast(Box &box, const threads::Team &team, const double *origin, const double *P, py::ssize_t n, double v) {
     double o[3], lo[3], hi[3];
     int64_t c0[3], top[3];
     bool fits = true;
@@ -105,19 +171,12 @@ static bool cast(Box &box, const double *origin, const double *P, py::ssize_t n,
     if (double(slabs) * double(box.rows) * double(box.words) > MAX_WORDS) return false;
     box.hit.assign(slabs * box.rows * box.words, 0);
     box.crossed.assign(box.hit.size(), 0);
-    for (py::ssize_t i = 0; i < n; ++i) {
-        double p[3];
-        int64_t e[3];
-        for (int a = 0; a < 3; ++a) {
-            p[a] = P[3 * i + a] / v;
-            e[a] = whole(p[a]);
-        }
-        int64_t k = e[2] - box.lo[2];
-        uint64_t &word = box.hit[((e[0] - box.lo[0]) * box.rows + e[1] - box.lo[1]) * box.words + (k >> 6)];
-        const uint64_t bit = uint64_t(1) << (k & 63);
-        if (word & bit) continue;                                         // one beam per voxel, to its first point
-        word |= bit;
-        walk(box, o, c0, p, e);
+    if (team.size() == 1) {
+        first_points(box, P, n, v, [&](py::ssize_t, const double *p, const int64_t *e) { walk(box, o, c0, p, e); });
+    } else {
+        std::vector<py::ssize_t> first;
+        first_points(box, P, n, v, [&](py::ssize_t i, const double *, const int64_t *) { first.push_back(i); });
+        walk_parts(box, team, o, c0, P, v, first);
     }
     for (size_t w = 0; w < box.hit.size(); ++w) box.crossed[w] &= ~box.hit[w];
     return true;
@@ -145,9 +204,9 @@ class Tiles {
         while (table[s].id != id && table[s].id != -1) s = (s + 1) & mask;
         return s;
     }
-    float *tile(int64_t id) {
+    int64_t place(int64_t id) {                                           // of the tile: l holds its voxels from 64 times that on
         const size_t s = slot(id);
-        if (table[s].id == id) return &l[64 * table[s].at];
+        if (table[s].id == id) return table[s].at;
         l.resize(l.size() + 64, NAN);
         ids.push_back(id);
         table[s] = {id, int64_t(ids.size()) - 1};
@@ -155,27 +214,78 @@ class Tiles {
             table.assign(2 * table.size(), Slot{-1, 0});
             for (size_t t = 0; t < ids.size(); ++t) table[slot(ids[t])] = {ids[t], int64_t(t)};
         }
-        return &l[l.size() - 64];
+        return int64_t(ids.size()) - 1;
+    }
+    float *tile(int64_t id) {
+        const int64_t at = place(id);                                     // first: it may move l
+        return &l[64 * at];
     }
     float &voxel(int64_t key) {
         return tile(key & ~LOW)[(key >> 42 & 3) << 4 | (key >> 21 & 3) << 2 | (key & 3)];
     }
-    // Adds the voxels of 16 neighbouring words, 4 x 4 rows of the box: a column of 16 tiles.
-    void column(int64_t w) {
-        uint64_t hit[16], crossed[16], any = 0;
+    // 16 neighbouring words, 4 x 4 rows of the box, are a column of 16 tiles. Returns the bits of any of them.
+    uint64_t gather(int64_t w, uint64_t *hit, uint64_t *crossed) const {
+        uint64_t any = 0;
         for (int j = 0; j < 16; ++j) {
             const int64_t u = w + ((j >> 2) * box.rows + (j & 3)) * box.words;
             hit[j] = box.hit[u], crossed[j] = box.crossed[u];
             any |= hit[j] | crossed[j];
         }
-        for (; any; any &= ~(uint64_t(15) << (__builtin_ctzll(any) & ~3))) {
-            const int z = __builtin_ctzll(any) & ~3;
-            float *x = tile(box.key(w) + z);
-            for (int j = 0; j < 16; ++j, x += 4) {
-                for (uint64_t b = hit[j] >> z & 15; b; b &= b - 1) odds.step(x[__builtin_ctzll(b)], odds.occ);
-                for (uint64_t b = crossed[j] >> z & 15; b; b &= b - 1) odds.step(x[__builtin_ctzll(b)], odds.free);
-            }
+        return any;
+    }
+    static uint64_t after(uint64_t any) { return any & ~(uint64_t(15) << (__builtin_ctzll(any) & ~3)); }     // without its first tile
+    // Adds the voxels of the tile at x, the one at z .. z + 3 of its column.
+    void apply(float *x, const uint64_t *hit, const uint64_t *crossed, int z) const {
+        for (int j = 0; j < 16; ++j, x += 4) {
+            for (uint64_t b = hit[j] >> z & 15; b; b &= b - 1) odds.step(x[__builtin_ctzll(b)], odds.occ);
+            for (uint64_t b = crossed[j] >> z & 15; b; b &= b - 1) odds.step(x[__builtin_ctzll(b)], odds.free);
         }
+    }
+    // Calls f(w) for the first word of every column in the 4 slabs from x.
+    template <class F> void columns(int64_t x, F f) const {
+        const int64_t slab = box.rows * box.words;
+        for (int64_t y = x; y < x + slab; y += 4 * box.words)
+            for (int64_t w = y; w < y + box.words; ++w) f(w);
+    }
+    // Adds the box to the tiles. The two ways are functions of their own, flattened: in one large function GCC ran out of its
+    // allowance for inlining, and one thread was slower.
+    __attribute__((noinline, flatten)) void merge_in_turn() {
+        const int64_t four = 4 * box.rows * box.words, end = box.hit.size();
+        for (int64_t x = 0; x < end; x += four)
+            columns(x, [&](int64_t w) {
+                uint64_t hit[16], crossed[16];
+                for (uint64_t any = gather(w, hit, crossed); any; any = after(any)) {
+                    const int z = __builtin_ctzll(any) & ~3;
+                    apply(tile(box.key(w) + z), hit, crossed, z);
+                }
+            });
+    }
+    // With threads, the columns that hold something are found in chunks, their tiles are then looked up and made one after the
+    // other, in the order that one thread takes, and the voxels are added in chunks again.
+    __attribute__((noinline)) void merge_in_chunks(const threads::Team &team) {
+        const int64_t four = 4 * box.rows * box.words, slabs = box.hit.size() / four;
+        std::vector<std::vector<std::pair<int64_t, uint64_t>>> found((slabs + 3) / 4);    // (word, its bits) per chunk
+        team.chunks(slabs, 4, [&](int64_t c, int64_t from, int64_t to) {
+            for (int64_t t = from; t < to; ++t)
+                columns(t * four, [&](int64_t w) {
+                    uint64_t hit[16], crossed[16];
+                    if (const uint64_t any = gather(w, hit, crossed)) found[c].push_back({w, any});
+                });
+        });
+        std::vector<int64_t> at, first;                                   // the tiles of all columns, and where each chunk starts
+        for (const auto &chunk : found) {
+            first.push_back(at.size());
+            for (const auto &[w, bits] : chunk)
+                for (uint64_t any = bits; any; any = after(any)) at.push_back(place(box.key(w) + (__builtin_ctzll(any) & ~3)));
+        }
+        team.chunks(found.size(), 1, [&](int64_t c, int64_t, int64_t) {
+            int64_t i = first[c];
+            uint64_t hit[16], crossed[16];
+            for (const auto &[w, bits] : found[c]) {
+                gather(w, hit, crossed);
+                for (uint64_t any = bits; any; any = after(any)) apply(&l[64 * at[i++]], hit, crossed, __builtin_ctzll(any) & ~3);
+            }
+        });
     }
     static void need_keys(const Keys &keys) {
         if (keys.ndim() != 1) throw py::value_error("an array of keys is needed");
@@ -191,13 +301,12 @@ class Tiles {
         need_scan(origin, points);
         const double *o = origin.data(), *P = points.data();
         const py::ssize_t n = points.shape(0);
+        const threads::Team team;
         py::gil_scoped_release nogil;
         Use use(busy);
-        if (!cast(box, o, P, n, v)) return false;
-        const int64_t slab = box.rows * box.words, end = box.hit.size();
-        for (int64_t x = 0; x < end; x += 4 * slab)
-            for (int64_t y = x; y < x + slab; y += 4 * box.words)
-                for (int64_t w = y; w < y + box.words; ++w) column(w);
+        if (!cast(box, team, o, P, n, v)) return false;
+        if (team.size() == 1) merge_in_turn();
+        else merge_in_chunks(team);
         return true;
     }
     void integrate(const Keys &hit, const Keys &crossed) {
@@ -229,9 +338,10 @@ PYBIND11_MODULE(maps, mod) {
         Box box;
         size_t n_hit = 0, n_free = 0;
         bool fits;
+        const threads::Team team;
         {
             py::gil_scoped_release nogil;
-            fits = cast(box, o, P, n, v);
+            fits = cast(box, team, o, P, n, v);
             if (fits) n_hit = count(box.hit), n_free = count(box.crossed);
         }
         if (!fits) return py::none();

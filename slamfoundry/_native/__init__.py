@@ -11,8 +11,8 @@ where the kernel is built and a card answers, and the processor elsewhere. Do no
 The ORB and tracker kernels promise OpenCV's bytes: the first time a process takes one, a fixed image is run through both, and a
 difference is a RuntimeWarning; under auto the processor then does the work.
 
-SLAMFOUNDRY_THREADS=n lets the tree and registration kernels use n threads (threads.h), 1 by default. The results are the same bits with
-any number."""
+SLAMFOUNDRY_THREADS=n lets the kernels of the k-d tree, of registration, of the distance and occupancy maps and of bundle adjustment use
+n threads (threads.h), 1 by default. The results are the same bits with any number."""
 import contextlib
 import importlib
 import os

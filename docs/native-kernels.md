@@ -195,7 +195,7 @@ The third row is NumPy: `voxel_downsample` sorted rows of three numbers and took
 
 ## Threads inside a kernel
 
-`SLAMFOUNDRY_THREADS=4` lets the kernels of the registration (`tree.cpp`, `registration.cpp`) use four threads. The default is 1, because many jobs already run one process on each core. The work is cut into chunks of a fixed size and the partial sums are added in the order of the chunks, so any number of threads gives the same bits; `tests/test_native_threads.py` holds 1 to 4 and more to that, a hundred times. The threads are those of the standard library and stay between two calls (`threads.h`): starting three takes 0.1 ms, handing work to waiting ones under 1 us. OpenMP would be one more thing to install and was not timed.
+`SLAMFOUNDRY_THREADS=4` lets the kernels of the registration (`tree.cpp`, `registration.cpp`), of the maps (`tsdf.cpp`, `maps.cpp`) and of bundle adjustment (`ba.cpp`) use four threads. The default is 1, because many jobs already run one process on each core. The work is cut into chunks of a fixed size, and each chunk either writes to places of its own or has its partial sums added in the order of the chunks, so any number of threads gives the same bits; `tests/test_native_threads.py` holds 1 to 4 and more to that, a hundred times. The threads are those of the standard library and stay between two calls (`threads.h`): starting three takes 0.1 ms, handing work to waiting ones under 1 us. OpenMP would be one more thing to install and was not timed.
 
 Rule, fixed before the measurement: a job keeps its threads if four cores make it at least 1.3 times faster by the clock on the wall. KITTI 00, medians of 12 runs in turns on two fast and two slow cores with other jobs on them (load 35 to 50); the efficiency is the gain divided by the number of threads:
 
@@ -215,6 +215,31 @@ NDT was measured again because it lies at the limit: 1.48, 1.30, 1.54 and 1.62 t
 - The eigenvectors come from `numpy.linalg.eigh`, which keeps the interpreter lock, so Python threads gained nothing. With more than one thread the kernel calls the same LAPACK function that NumPy has loaded and gets the same bits. Where it cannot find it, NumPy does the work as before
 - A `Cloud` of 9700 points takes 40 ms with one thread, small_gicp 20 to 26 for its tree and covariances. The gap stays: 15 ms are LAPACK's eigenvectors, and a faster formula would give other bits. Thinning is the other way round, 1.6 ms against 7 to 9
 - NDT sums on separate arrays with explicit vectors, a trial: with four numbers per vector (AVX2) 1.38 to 1.41 times faster than the Rust loop on a fast core and 1.53 on a slow one, with two numbers per vector, which every x86-64 has, 0.86 to 1.11. The bar was 1.5, so it was not kept
+
+### Maps and bundle adjustment
+
+The same rule, 2026-12-28, on four of the slower cores of the machine, medians of 12 runs in turns. A run counts only if each of the four cores was less than 30 % busy just before and just after it; this condition was added after runs on busy cores gave anything from 0.66 to 1.47. The load of the 32 threads of the machine in the counted runs was 6 to 25. Each cell gives two counted runs. The jobs: `tsdf.build` from 10 scans of KITTI 00 with 0.2 m voxels, 4 depth images of TUM `sitting_static` into 1 cm voxels, `maps.build` from 10 scans with 0.2 m voxels, `ba.solve` on the problem 21-11315 of BAL, 10 iterations:
+
+| Job | 2 threads | 3 threads | 4 threads | Efficiency with 4 |
+|---|---|---|---|---|
+| `tsdf.build`, distance map of scans | 1.20, 1.16 | 1.37, 1.34 | 1.47, 1.39 | 35 to 37 % |
+| distance map of depth images | 1.36, 1.45 | 1.54, 1.71 | 1.64, 1.81 | 41 to 45 % |
+| `maps.build`, occupancy map | 1.19, 1.16 | 1.27, 1.26 | 1.30, 1.33 | 33 % |
+| `ba.solve` | 1.04, 1.10 | 1.32, 1.28 | 1.50, 1.40 | 35 to 38 % |
+
+`maps.build` is just at the bar, and on busier cores it was often under it.
+
+One thread against the code before, whole job, medians of 30 runs in turns: 1.01 times the time for the depth images, 1.00 for `tsdf.build`, 1.01 for `maps.build` and 1.02 for `ba.solve`, where 1.03 was allowed. Shorter runs of `ba.solve` gave 1.01 to 1.04.
+
+- The bits are those of the code before (commit d6dc9f8), with one thread and with any number. No sum is added in another order: each camera, point, voxel or range of voxel keys is added up by one thread, in the order that one thread takes
+- Divided are: the normals, blocks, voxels and beams of `tsdf.cpp`; the rays and the tiles of `maps.cpp`; the residuals, normal equations and Schur complement of `ba.cpp`
+- The four cores should be free. With other jobs on them `maps.build` once gained nothing (0.91) and `ba.solve`, which has many short parallel stretches, was slower with four threads than with one (0.66 times at the worst)
+- With several threads `ba.solve` allocates scratch arrays at every step. Telling glibc to keep freed memory did not change its gain (1.41 and 1.42)
+- One thread and several threads have separate functions. In one large function GCC stopped inlining, and one thread was up to 11 % slower
+- Not divided: the back-substitution (6 % of `ba.solve`), the inverses of the point blocks, the Jacobians and normal equations of pinhole and stereo bundle adjustment (their Schur complement is divided), and the mesh of a distance map
+- ThreadSanitizer reports nothing on the four jobs, the tests of these kernels and their malformed input, and it does report a race planted in the rays of `maps.cpp`. Two malformed calls of `tsdf.touched` could not be checked: under the sanitizer they exceed the 60 s of processor time that the test allows
+
+`grid.match` got no threads. The search is 31 % of the job, and the parts of it that could run side by side, the bound tables and the two coarse passes, are 22 %: at most 1.2 times on four cores, under the bar of 1.3. The blocks of the search are opened one after the other, because each may rule out the next. For loop closures, with a window of 8 m, those parts are 41 % of the job and the ceiling is 1.45 times. That was not tried.
 
 ## The points of a direct alignment: no kernel
 
