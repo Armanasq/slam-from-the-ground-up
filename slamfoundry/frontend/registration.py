@@ -68,7 +68,9 @@ class Cloud:
     def __init__(self, P, k=20, eps=1e-3):
         self.P = np.asarray(P, float)
         self.tree = Tree(self.P)
-        w, V = np.linalg.eigh(local_covariances(self.P, k, self.tree))
+        S, kernel = local_covariances(self.P, k, self.tree), _native.load("tree")
+        lapack = getattr(np.linalg, "_umath_linalg", None)
+        _, V = lapack and kernel and kernel.eigh(S, lapack.__file__) or np.linalg.eigh(S)
         self.N = V[:, :, 0]                                    # eigenvector of the smallest eigenvalue
         self._V, self._eps = V, eps
 

@@ -354,6 +354,7 @@ public:
     // Calls each(i, neighbours, their number) for every query in turn, with the k nearest points closer than ub.
     template <class F> void search(const double *Q, py::ssize_t n, int k, double ub, F each) {
         std::lock_guard<std::mutex> lock(busy_);           // the kept candidates change
+        k = std::max(1, std::min(k, n_));                  // there are no more than all points
         std::vector<Near> near(k);
         const bool keep = n <= (1 << 20) / (k + EXTRA);    // more would take too much memory
         if (keep && (static_cast<py::ssize_t>(anchors_.size()) != n || keep_ != k + EXTRA || ub_ != ub)) {
@@ -370,6 +371,7 @@ public:
     // The same with planes: each(i, the plane through the k neighbours) for every query that has k. A plane is fitted
     // again only if its neighbours, or their order, are not those of the previous call.
     template <class F> void planes(const double *Q, py::ssize_t n, int k, double ub, double planar_gate, double line_gate, F each) {
+        if (k > n_) return;
         search(Q, n, k, ub, [&](py::ssize_t i, const Near *near, int found) {
             if (i == 0 && (static_cast<py::ssize_t>(planes_.size()) != n || static_cast<py::ssize_t>(fitted_.size()) != n * k ||
                            planar_ != planar_gate || line_ != line_gate)) {

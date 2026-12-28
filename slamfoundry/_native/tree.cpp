@@ -1,14 +1,18 @@
 // Exact nearest neighbours in three dimensions: the twin of SciPy's k-d tree as slamfoundry.registration asks it. A registration asks
 // for the same points again and again, moved by a little, so from the second call on some candidates are kept for each query, with
 // a distance bound that proves the answer unchanged (the idea is that of lidar.cpp). Also the covariance of the neighbours of
-// every point, the twin of registration.local_covariances, and the pairs of a point-to-plane step.
+// every point, the twin of registration.local_covariances, their eigenvectors, and the pairs of a point-to-plane step.
 #include "tree.h"
+#include "threads.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <mutex>
 #include <string>
 #include <vector>
+#ifndef _WIN32
+#include <dlfcn.h>
+#endif
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
@@ -81,15 +85,19 @@ class Tree {
     }
 
     // The search of every query, with the candidates kept from the last call of the same size: take(i, how many found, them) for each
-    template <class F> void each(const double *q, Size m, int k, double ub, F &&take) {
+    // query, by several threads at once
+    template <class F> void each(const threads::Team &team, const double *q, Size m, int k, double ub, F &&take) {
         std::lock_guard<std::mutex> lock(busy);
+        k = std::max(1, std::min(k, t.n));                     // there are no more than all points
         const bool again = asked == m && k_ == k && k <= MOST && m <= MOST / (Size(k) + EXTRA);
         if (!again) anchors.clear();
         else if (anchors.empty()) anchors.assign(m, Anchor{{0, 0, 0}, -1, 0}), kept.resize(m * (k + EXTRA));
         asked = m, k_ = k;
-        std::vector<Near> near(k), wide(again ? k + EXTRA : 0);
-        for (Size i = 0; i < m; ++i)
-            take(i, again ? nearest_kept(i, q + 3 * i, k, ub, near.data(), wide.data()) : nearest(t, q + 3 * i, k, ub, near.data()), near.data());
+        team.chunks(m, 128, [&](int64_t, Size from, Size to) {
+            std::vector<Near> near(k), wide(again ? k + EXTRA : 0);
+            for (Size i = from; i < to; ++i)
+                take(i, again ? nearest_kept(i, q + 3 * i, k, ub, near.data(), wide.data()) : nearest(t, q + 3 * i, k, ub, near.data()), near.data());
+        });
     }
 
 public:
@@ -118,9 +126,10 @@ public:
         double *d = D.mutable_data();
         int64_t *j = J.mutable_data();
         const double *q = Q.data();
+        const threads::Team team;
         {
             py::gil_scoped_release nogil;
-            each(q, m, k, ub, [&](Size i, int found, const Near *near) {
+            each(team, q, m, k, ub, [&](Size i, int found, const Near *near) {
                 for (int a = 0; a < k; ++a) {
                     d[i * k + a] = a < found ? std::sqrt(near[a].d2) : std::numeric_limits<double>::infinity();
                     j[i * k + a] = a < found ? near[a].p.id : t.n;
@@ -144,6 +153,8 @@ public:
         double *nv = normal.mutable_data(), *dv = diff.mutable_data(), *jv = jac.mutable_data();
         const double *q = Q.data(), *s = shift.data(), *nt = N.data();
         std::vector<double> moved(3 * m);
+        std::vector<char> hit(m);
+        const threads::Team team;
         Size n = 0;
         {
             py::gil_scoped_release nogil;
@@ -151,14 +162,18 @@ public:
                 moved[i] = q[i] + s[i % 3];
                 if (!std::isfinite(moved[i])) throw std::invalid_argument("pairs: every coordinate must be finite");
             }
-            each(moved.data(), m, 1, ub, [&](Size i, int found, const Near *near) {
-                if (!found) return;
+            each(team, moved.data(), m, 1, ub, [&](Size i, int found, const Near *near) {
+                if (!(hit[i] = found)) return;
                 const double *p = &moved[3 * i], *u = near->p.x, *e = nt + 3 * near->p.id;
-                double *row = jv + 6 * n;
-                for (int a = 0; a < 3; ++a) nv[3 * n + a] = row[a] = e[a], dv[3 * n + a] = p[a] - u[a];
+                double *row = jv + 6 * i;
+                for (int a = 0; a < 3; ++a) nv[3 * i + a] = row[a] = e[a], dv[3 * i + a] = p[a] - u[a];
                 row[3] = p[1] * e[2] - p[2] * e[1], row[4] = p[2] * e[0] - p[0] * e[2], row[5] = p[0] * e[1] - p[1] * e[0];
-                ++n;
             });
+            for (Size i = 0; i < m; ++i) {                     // close the gaps
+                if (!hit[i]) continue;
+                if (i > n) std::copy_n(nv + 3 * i, 3, nv + 3 * n), std::copy_n(dv + 3 * i, 3, dv + 3 * n), std::copy_n(jv + 6 * i, 6, jv + 6 * n);
+                ++n;
+            }
         }
         return py::make_tuple(normal, diff, jac, n);
     }
@@ -169,25 +184,77 @@ public:
         if (k < 1 || k > n) throw py::value_error("covariances: k must be from 1 to the number of points");
         Reals out({n, Size(3), Size(3)});
         double *S = out.mutable_data();
+        const threads::Team team;
         py::gil_scoped_release nogil;
-        std::vector<Near> near(k);
-        for (const Point &p : pts) {                           // in the order of the leaves: the next one needs the same part of the tree
-            nearest(t, p.x, k, std::numeric_limits<double>::infinity(), near.data());
-            double m[3] = {}, s[6] = {}, *c = S + 9 * p.id;
-            for (const Near &o : near) for (int a = 0; a < 3; ++a) m[a] += o.p.x[a];
-            for (double &a : m) a /= k;
-            for (const Near &o : near) {
-                const double x = o.p.x[0] - m[0], y = o.p.x[1] - m[1], z = o.p.x[2] - m[2];
-                s[0] += x * x, s[1] += x * y, s[2] += x * z, s[3] += y * y, s[4] += y * z, s[5] += z * z;
+        team.chunks(n, 64, [&](int64_t, Size from, Size to) {
+            std::vector<Near> near(k);
+            for (Size i = from; i < to; ++i) {                 // in the order of the leaves: the next one needs the same part of the tree
+                const Point &p = pts[i];
+                nearest(t, p.x, k, std::numeric_limits<double>::infinity(), near.data());
+                double m[3] = {}, s[6] = {}, *c = S + 9 * p.id;
+                for (const Near &o : near) for (int a = 0; a < 3; ++a) m[a] += o.p.x[a];
+                for (double &a : m) a /= k;
+                for (const Near &o : near) {
+                    const double x = o.p.x[0] - m[0], y = o.p.x[1] - m[1], z = o.p.x[2] - m[2];
+                    s[0] += x * x, s[1] += x * y, s[2] += x * z, s[3] += y * y, s[4] += y * z, s[5] += z * z;
+                }
+                for (double &a : s) a /= k;
+                c[0] = s[0], c[1] = c[3] = s[1], c[2] = c[6] = s[2], c[4] = s[3], c[5] = c[7] = s[4], c[8] = s[5];
             }
-            for (double &a : s) a /= k;
-            c[0] = s[0], c[1] = c[3] = s[1], c[2] = c[6] = s[2], c[4] = s[3], c[5] = c[7] = s[4], c[8] = s[5];
-        }
+        });
         return out;
     }
 };
 
+// numpy.linalg.eigh for the matrices S (N, 3, 3), by several threads: NumPy keeps the interpreter lock while it works, so Python
+// threads do not help. The same function of the same LAPACK is called, the one that NumPy has loaded with its module `linalg` (the path
+// of that file), so the bits are NumPy's. None with one thread, where it is not found, and where LAPACK fails: NumPy then does it.
+static py::object eigh(const Reals &S, const std::string &linalg) {
+    if (S.ndim() != 3 || S.shape(1) != 3 || S.shape(2) != 3) throw py::value_error("eigh: an (N, 3, 3) array is needed");
+    const threads::Team team;
+    using Dsyevd = void(const char *, const char *, const int64_t *, double *, const int64_t *, double *, double *, const int64_t *, int64_t *,
+                        const int64_t *, int64_t *, size_t, size_t);
+    Dsyevd *dsyevd = nullptr;
+#ifndef _WIN32
+    if (void *lib = team.size() > 1 ? dlopen(linalg.c_str(), RTLD_LAZY | RTLD_NOLOAD) : nullptr) {
+        for (const char *name : {"dsyevd_64_", "scipy_dsyevd_64_"})                // with integers of 64 bits, as in the wheels of NumPy
+            if (!dsyevd) dsyevd = reinterpret_cast<Dsyevd *>(dlsym(lib, name));
+        dlclose(lib);                                          // NumPy still holds it
+    }
+#endif
+    if (!dsyevd) return py::none();
+    const Size n = S.shape(0);
+    const int64_t three = 3, ask = -1;
+    double lwork = 0;
+    int64_t liwork = 0, info = 0;
+    dsyevd("V", "L", &three, nullptr, &three, nullptr, &lwork, &ask, &liwork, &ask, &info, 1, 1);
+    if (info || !(lwork >= 1 && lwork < 1e6) || liwork < 1 || liwork > 1000000) return py::none();
+    const int64_t nw = int64_t(lwork), ni = liwork;
+    Reals values({n, Size(3)}), vectors({n, Size(3), Size(3)});
+    double *w = values.mutable_data(), *v = vectors.mutable_data();
+    const double *s = S.data();
+    std::atomic<bool> failed{false};
+    {
+        py::gil_scoped_release nogil;
+        team.chunks(n, 64, [&](int64_t, Size from, Size to) {
+            std::vector<double> work(nw);
+            std::vector<int64_t> iwork(ni);
+            for (Size i = from; i < to; ++i) {
+                double a[9];                                   // column by column
+                int64_t bad = 0;
+                for (int k = 0; k < 9; ++k) a[k] = s[9 * i + 3 * (k % 3) + k / 3];
+                dsyevd("V", "L", &three, a, &three, w + 3 * i, work.data(), &nw, iwork.data(), &ni, &bad, 1, 1);
+                if (bad) failed = true;
+                for (int k = 0; k < 9; ++k) v[9 * i + 3 * (k % 3) + k / 3] = a[k];
+            }
+        });
+    }
+    if (failed) return py::none();
+    return py::make_tuple(values, vectors);
+}
+
 PYBIND11_MODULE(tree, mod) {
+    mod.def("eigh", &eigh, py::arg("S"), py::arg("linalg"));
     py::class_<Tree>(mod, "Tree")
         .def(py::init<const Reals &>(), py::arg("P"))
         .def("query", &Tree::query, py::arg("Q"), py::arg("k"), py::arg("distance_upper_bound"))
