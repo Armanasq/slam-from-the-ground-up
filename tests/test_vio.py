@@ -323,7 +323,7 @@ def test_window_covariance_is_the_full_inverse_and_takes_a_lone_mono_point():
             w.obs[-1] = np.r_[keys, 10**6], np.r_[z, [[400.0, 260.0, np.nan]]]
         return w
     w = window(False)
-    Hcc, _, Hll, _, Hcl, _, _ = w._system()
+    Hcc, _, Hll, _, Hcl, _, _ = w._system(at=w._first())            # with first estimates, the default, the window is linearised there
     n, H = len(Hcc), np.zeros((len(Hcc) + 3 * len(Hll),) * 2)
     H[:n, :n], H[:n, n:], H[n:, :n] = Hcc, Hcl, Hcl.T
     for i, h in enumerate(Hll):

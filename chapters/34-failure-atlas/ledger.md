@@ -250,3 +250,22 @@ The other 18 checks give the same results as on 2026-12-19 (the runs are cached 
 - All runs computed again with the current library (9 min): every check has the verdict and the detail recorded before, and the other values agree within one or two units of their last digit.
   Apart from the times: 53 ms per keyframe against 51, on the mystery run 203 against 212 (95th percentile 280 against 249)
 - The load was 2.9 at the start, but other programs were at work by the end, so the published times stay those of the idle machine of 23 December
+
+## 2026-12-28 the window keeps first estimates now (chapter 20's ledger, same date); P5 passes, B1 falls
+
+- Expected, written before the run from the compiled code: R1 44.8 mm, R2 58.5 mm; median ATE of the clean segments lower. The verdicts of the diagnosis were written down as not known
+- Smoke: P2, P9, A1, P9r and D1 fail, as with the old window; P5, which failed in the smoke too, passes
+- Full run, before -> after. R1 and R2 pass (44.78 and 58.49 mm). P5 FAIL -> PASS: 4 -> 1 of 20 true loops over the bound, 20 -> 5 %, with 5 % allowed. B1 FAIL as before, 21 -> 18 of 48. No other verdict changes:
+  P2, P9, A1, P9r and D1 fail as before
+- Cause (`gate_cause.py`, with the four known counts of before and now reproduced): the loop test takes the trajectory and its noise model from the window, and both changed. P5 follows the
+  trajectories: with the old ones 4 or 5 loops are over the bound, with the new ones 1, whichever noise model is used. The drift over 75 keyframes of V2_01 fell from 28 to 21 mm per axis
+- B1 follows the noise model. It is the one-step error on V2_01, which fell from 1.41 to 0.69 mrad, while V2_02's stayed at 1.4. With the new trajectories and the old model one clean run is called a false loop and 21 of 48
+  are right; with the new model four and 18. No clean held-out run is named clean any more. Nothing was tuned to undo this; a noise model that fits one sequence only is the defect that the chapter describes
+- P5's pass is one loop wide, and the noise model is still wrong: the window drifts up to 2.1 times what it predicts (6.4 before)
+- Other values: noise model 1.42 mrad, 1.33 mm -> 0.69, 1.02; median ATE, held out: clean 35.1 -> 28.6 mm, intrinsics 84.6 -> 70.2, bias step 164.4 -> 76.4, moving object 521 -> 474, time offset 101.8 -> 101.9, texture 38.3 -> 37.1, dropped stream
+  36.0 -> 28.6. The bias step costs less than the time offset now. The threshold on the bias change falls from 1.29 to 0.55 m/s^2, and no step crosses it still. P9r misses by 0.65 in log (0.57 before), bound 0.170 (0.140)
+- The times were measured on a loaded machine (149 ms per keyframe, median) and are cached with the runs; the 51 ms of 23 December belong to the window before this change
+- `p9r_cause.py` names the window of its day (`fej=False`) and still gives its values of 20 December
+- Text: the callout, the printed example, the bias step (never reaches its threshold; costs less than the time offset), the false loop, the mystery run, whose reading is weaker since four of six clean runs have a loop over the bound, the
+  blind diagnosis, the table, exercise 2
+- Chapter 36's task 4 stores runs of the window as it was; they were not made again

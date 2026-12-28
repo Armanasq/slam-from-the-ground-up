@@ -16,6 +16,10 @@ prints is found with 80 % power. A smaller error stays unseen.
       leaves out. Theory (M-estimator of an isotropic 3-vector): the errors' variance is q = B E[w] / A^2 of the claimed one,
       with A = E[psi'], B = E[psi^2] / 3. The IMU and the prior are not reweighted, so the mean NEES per dof divided by
       C1's has to lie between q and 1, up to the paired 99 % interval of the 64 flights
+  F1  written 2026-12-28, before its run: first estimates (Window(fej=True)), 30 s, without Huber: mean pose and velocity NEES inside the same bands, pose 4.86 to
+      7.29 and velocity 2.21 to 3.93. The same flights without them are printed beside it. NEES cannot show the fault that first estimates
+      cure, information gained along global position and yaw, because this start is known to 1 mrad and 1 mm: tests/test_first_estimates.py does.
+      Result: pose 5.41 and velocity 2.94 with first estimates, 5.42 and 2.93 without
 Smoke: 4 flights of 3 s; K1 and K2 must pass, C1 and C2 are printed only."""
 import json
 import multiprocessing as mp
@@ -33,12 +37,13 @@ SMOKE = "--smoke" in sys.argv
 N, T = (4, 3.0) if SMOKE else (64, 15.0)
 SEEDS = range(900, 900 + N)
 SD = np.r_[np.full(3, 1e-3), np.full(3, 1e-3), np.full(3, 1e-2), np.full(3, 1e-3), np.full(3, 1e-2)]
-ARMS = {"plain": (1e9, 1.0), "half": (1e9, 0.5), "huber": (1.5, 1.0)}        # Huber's k, scale of the assumed noise
+ARMS = {"plain": (1e9, 1.0, T, False), "half": (1e9, 0.5, T, False), "huber": (1.5, 1.0, T, False),
+        "long": (1e9, 1.0, 2 * T, False), "first": (1e9, 1.0, 2 * T, True)}  # Huber's k, scale of the assumed noise, seconds, first estimates
 
 
 def dense(w):
     """The newest keyframe's block of the inverse of the whole system, landmarks not eliminated."""
-    Hcc, _, Hll, _, Hcl, _, _ = w._system()
+    Hcc, _, Hll, _, Hcl, _, _ = w._system(at=w._first() if w.fej else None)
     n = len(Hcc)
     H = np.zeros((n + 3 * len(Hll),) * 2)
     H[:n, :n], H[:n, n:], H[n:, :n] = Hcc, Hcl, Hcl.T
@@ -49,13 +54,13 @@ def dense(w):
 
 def flight(job):
     seed, arm = job
-    k, s = ARMS[arm]
-    sim = vio.simulate(T, seed=seed)
+    k, s, seconds, fej = ARMS[arm]
+    sim = vio.simulate(seconds, seed=seed)
     xt = vio.sim_state(sim, 0)
     e = np.random.default_rng(seed).normal(0, SD)
     x0 = vio.State(xt.R @ exp_so3(-e[:3]), xt.p - e[3:6], xt.v - e[6:9], xt.bg - e[9:12], xt.ba - e[12:15])
     noise = vio.Noise(*(s * np.array(vio.Noise())))
-    w = vio.Window(sim.cam._replace(sigma=s * sim.cam.sigma), noise, huber=k)
+    w = vio.Window(sim.cam._replace(sigma=s * sim.cam.sigma), noise, huber=k, fej=fej)
     for i, (f, ids, z) in enumerate(sim.frames):
         pim = None if i == 0 else vio.imu_between(sim.t, sim.gyro, sim.acc, sim.t[sim.frames[i - 1][0]], sim.t[f], w.X[-1].bg, w.X[-1].ba, noise)
         w.add(sim.t[f], ids, z, pim, x0 if i == 0 else None)
@@ -104,6 +109,11 @@ if __name__ == "__main__":
         lo, hi = cs.band(N, d, 0.995)
         m = v["plain"][c].mean()
         check(f"C1 {c}", lo <= m <= hi, f"mean NEES {m:.2f}, band {lo:.2f} to {hi:.2f}", not SMOKE)
+    for a in ("long", "first"):
+        for c, d in (("pose", 6), ("vel", 3)):
+            lo, hi = cs.band(N, d, 0.995)
+            m = v[a][c].mean()
+            check(f"F1 {c}, {ARMS[a][2]:.0f} s, {'first estimates' if a == 'first' else 'without'}", lo <= m <= hi, f"mean NEES {m:.2f}, band {lo:.2f} to {hi:.2f}", a == "first" and not SMOKE)
     rng = np.random.default_rng(0)
     for c in ("pose", "vel"):
         a, b = v["huber"][c], v["plain"][c]

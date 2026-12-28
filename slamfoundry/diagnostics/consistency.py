@@ -6,6 +6,7 @@ Conventions: the error is e = x_est - x_true (Barfoot's e_hat, eq. 5.9); the cov
 A graph's information matrix is H = R^T R with R upper triangular (Kaess and Dellaert, eq. 3).
 """
 import numpy as np
+from scipy.linalg import eigh
 from scipy.stats import chi2
 from ..estimation.filters import nees            # e^T P^-1 e on stacks, chapter 04 (Barfoot eq. 5.11)
 
@@ -31,6 +32,15 @@ def mde(n, d, p=0.95, power=0.8):
     a = (1 - p) / 2
     k = n * d
     return chi2.ppf(1 - a, k) / chi2.ppf(1 - power, k), chi2.ppf(a, k) / chi2.ppf(power, k)
+
+
+def gauge_info(P, N, P0, N0):
+    """How much information an estimator has gained along directions that its sensors cannot measure: the largest eigenvalue of
+    G0^-1/2 G G0^-1/2 with G = N^T P^-1 N. P is the covariance of the newest state and N (d, k) the unmeasurable directions at the
+    point where that state is linearised; P0 and N0 are those of the start. For an inertial camera they are the position and the
+    yaw (vio.null_basis). At most 1 for a consistent estimator; above 1 it claims to know what it never saw, whatever its NEES
+    says: a start with a small covariance hides the fault from both. # eq-gauge-info"""
+    return float(eigh(N.T @ np.linalg.solve(P, N), N0.T @ np.linalg.solve(P0, N0), eigvals_only=True)[-1])
 
 
 # ---------------- the exact expected NEES of a linear Kalman filter with a wrong model ----------------

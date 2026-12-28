@@ -533,15 +533,45 @@ def _inv3(H):
     return np.linalg.inv(H + (1e-9 + 1e-9 * np.trace(H, axis1=1, axis2=2))[:, None, None] * np.eye(3))
 
 
+def _pinv3(H):
+    """The same without the ridge: a lone mono point (rank 2) takes the pseudo-inverse."""
+    return np.linalg.pinv(H, 1e-12, hermitian=True)
+
+
+def _ginv(H):
+    """A generalised inverse of a keyframe's block (rows of three per unit). A keyframe that shares a single landmark with the others is tied in three of
+    its six directions only; the rest is rounding, and dividing by it put -0.9 of information into the prior: a stereo-only run left MH_03 by 5.5 m.
+    With every unit scaled to 1 that rounding is 1e-11 at most, and what was measured 9e-9 at least (tools/window_flights.py)."""
+    s = np.repeat(np.diag(H).reshape(-1, 3).max(1), 3)
+    s = 1 / np.sqrt(np.where(s > 0, s, 1.0))
+    return np.linalg.pinv(H * np.outer(s, s), 1e-10, hermitian=True) * np.outer(s, s)
+
+
+def _minus(X, X0):
+    """States X minus the states X0 at the start of the same list, 15 numbers each."""
+    return np.concatenate([np.r_[_log(b.R.T @ a.R), a.p - b.p, a.v - b.v, a.bg - b.bg, a.ba - b.ba] for a, b in zip(X, X0)])
+
+
 class Window:
     """Fixed-lag smoother over the last n_win keyframes (eq-window-cost): preintegrated IMU factors and bias random
     walks between consecutive keyframes, stereo reprojection factors with a Huber kernel to world landmarks, and a
     Gaussian prior left by marginalisation. Landmarks are eliminated with the Schur complement in every solve; when
     the window is full, the oldest keyframe and the landmarks it sees are marginalised into the prior (eq-schur-marg).
-    imu=False gives a stereo-only window (visual odometry) on the same code."""
+    imu=False gives a stereo-only window (visual odometry) on the same code.
 
-    def __init__(self, cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0):
+    fej: a keyframe that the prior touches keeps the point where its Jacobians are taken, the state it had when it entered
+    the prior (first estimates), and landmarks are eliminated without a ridge. Without it every
+    marginalisation is linearised elsewhere, and the prior gains information along global position and yaw that no
+    measurement gives: 211 to 529 times that of a wide start in 20 s of simulated flight, against 1.0003 at most
+    with it (tests/test_first_estimates.py). optimize must use the first estimates too: when it settled where the
+    gradient of the present Jacobians is zero, the prior, which has that of the first ones, pushed the window away at every
+    marginalisation, and stereo only went from 158 to 218 mm on V2_01 and from 206 to 395 mm on V2_02.
+    None, the default, is on with an IMU and off without one, where six runs on each of five flights do not show which is
+    better (tools/window_flights.py). fej=False is the window as it was before 28 December 2026."""
+
+    def __init__(self, cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0, fej=None):
         self.cam, self.noise, self.n_win, self.imu, self.k, self.iters = cam, noise, n_win, imu, huber, iters
+        self.fej = bool(imu) if fej is None else fej
         self.min_disp = min_disp                                  # px; 3 px is 17 m at EuRoC's f b
         self.n_singular = 0
         self.X, self.t, self.pims, self.obs = [], [], [], []      # obs[k]: (landmark keys, z)
@@ -603,10 +633,16 @@ class Window:
         self.prior = (np.diag(1.0 / np.asarray(sig, float) ** 2), np.zeros(15), [self.X[0]])
 
     # -- linear system
-    def _visual(self, kfs, keys_all):
+    def _first(self):
+        """Where the Jacobians of each keyframe are taken with fej: a state of the prior stays at its first estimate."""
+        xl = self.prior[2] if self.prior is not None else []
+        return [*xl, *self.X[len(xl):]]
+
+    def _visual(self, kfs, keys_all, at=None):
         """Rows of every reprojection factor of keyframes kfs on landmarks keys_all: whitened residuals (m, 3) with
         the mono rows only where u_R is missing, Jacobians wrt (phi, p) of the keyframe (m, 3, 6) and wrt the
-        landmark (m, 3, 3), keyframe index and landmark column."""
+        landmark (m, 3, 3), keyframe index and landmark column. at: the states where the Jacobians are taken, if not
+        at the estimate."""
         kidx, lidx, rs, Jc, Jl = [], [], [], [], []
         col = {kk: c for c, kk in enumerate(keys_all)}
         RCB = self.cam.T_BC[:3, :3].T
@@ -618,29 +654,34 @@ class Window:
             x = self.X[ki]
             Xw = np.array([self.L[kk] for kk in keys[m]])
             zh, Xc, Jz = project(self.cam, x.R, x.p, Xw)
+            behind = Xc[:, 2] < 0.1                                   # a point behind the camera pulls on nothing,
+            pulls = ~behind
+            if at is not None:
+                x = at[ki]
+                _, Xf, Jz = project(self.cam, x.R, x.p, Xw)
+                pulls &= ~(Xf[:, 2] < 0.1)
             y = (Xw - x.p) @ x.R                                     # R^T (X - p)
             dphi = RCB @ hat(y)                                       # d Xc / d phi
             dp = -RCB @ x.R.T
             r = (zh - z[m]) / self.cam.sigma
             mono = ~np.isfinite(z[m, 2])
             r[mono, 2] = 0
-            behind = Xc[:, 2] < 0.1                                   # a point behind the camera pulls on nothing,
             r[behind] = BEHIND, 0, 0                                  # but costs what _cost charges for it
             J1 = np.concatenate([Jz @ dphi, np.broadcast_to(Jz @ dp, (len(y), 3, 3))], 2) / self.cam.sigma
             J2 = Jz @ (RCB @ x.R.T) / self.cam.sigma
             J1[mono, 2] = 0; J2[mono, 2] = 0
-            J1[behind] = 0; J2[behind] = 0
+            J1[~pulls] = 0; J2[~pulls] = 0
             rs.append(r); Jc.append(J1); Jl.append(J2)
             kidx.append(np.full(m.sum(), ki)); lidx.append([col[kk] for kk in keys[m]])
         if not rs:
             return None
         return np.concatenate(rs), np.concatenate(Jc), np.concatenate(Jl), np.concatenate(kidx), np.concatenate(lidx)
 
-    def _imu_terms(self, i):
+    def _imu_terms(self, i, at=None):
         """Whitened IMU residual and bias-walk residual between keyframes i and i+1 with Jacobians (15 + 6 rows, 30
-        columns: state i then state i+1)."""
+        columns: state i then state i+1), taken at the states at, if not at the estimate."""
         pim, xi, xj = self.pims[i + 1], self.X[i], self.X[i + 1]
-        r9, J24 = _imu_jac(xi, xj, pim)
+        r9, J24 = _imu_jac(xi, xj, pim) if at is None else (_imu_jac_exact(xi, xj, pim)[0], _imu_jac_exact(at[i], at[i + 1], pim)[1])
         W = self._W(i + 1)
         J = np.zeros((15, 30))
         J[:9, :15], J[:9, 15:24] = W @ J24[:, :15], W @ J24[:, 15:24]
@@ -658,13 +699,13 @@ class Window:
 
     def _prior_terms(self):
         H, g, xl = self.prior
-        d = np.concatenate([np.r_[_log(xl_.R.T @ x.R), x.p - xl_.p, x.v - xl_.v, x.bg - xl_.bg, x.ba - xl_.ba]
-                            for x, xl_ in zip(self.X[:len(xl)], xl)])
+        d = _minus(self.X, xl)
         return g + H @ d, H, 0.5 * d @ H @ d + g @ d             # gradient, Hessian, cost (to a constant)
 
-    def _system(self, kfs=None, keys=None, imu=None, prior=True, freeze=True):
+    def _system(self, kfs=None, keys=None, imu=None, prior=True, freeze=True, at=None):
         """Normal equations of the current window: (Hcc, gc) over 15 per keyframe, the landmark blocks and the cost.
-        kfs, keys restrict the visual factors; imu and prior switch those factors off (for marginalisation)."""
+        kfs, keys restrict the visual factors; imu and prior switch those factors off (for marginalisation).
+        at: as in _visual."""
         n = len(self.X)
         imu = self.imu if imu is None else imu
         kfs = range(n) if kfs is None else kfs
@@ -672,7 +713,7 @@ class Window:
         Hcc, gc = np.zeros((15 * n, 15 * n)), np.zeros(15 * n)
         Hll, gl, Hcl = np.zeros((len(keys), 3, 3)), np.zeros((len(keys), 3)), np.zeros((15 * n, 3 * len(keys)))
         cost = 0.0
-        vis = self._visual(kfs, keys)
+        vis = self._visual(kfs, keys, at)
         if vis is not None:
             r, Jc, Jl, ki, li = vis
             e = np.linalg.norm(r, axis=1)
@@ -692,7 +733,7 @@ class Window:
             for i in range(n - 1):
                 if self.pims[i + 1] is None:
                     continue
-                r, J = self._imu_terms(i)
+                r, J = self._imu_terms(i, at)
                 s = slice(15 * i, 15 * i + 30)
                 Hcc[s, s] += J.T @ J; gc[s] += J.T @ r; cost += 0.5 * r @ r
         if prior and self.prior is not None:
@@ -739,8 +780,8 @@ class Window:
     def _reduced(self, lam=0.0):
         """The normal equations of the window with the landmarks eliminated by the Schur complement (eq-ba-schur): S, b,
         the cost, and what _moved needs to find the landmarks' step. lam damps the landmarks' blocks before that."""
-        Hcc, gc, Hll, gl, Hcl, cost, keys = self._system()
-        Hll_i = _inv3(Hll * (1 + lam * np.eye(3)))
+        Hcc, gc, Hll, gl, Hcl, cost, keys = self._system(at=self._first() if self.fej else None)
+        Hll_i = (_pinv3 if self.fej else _inv3)(Hll * (1 + lam * np.eye(3)))
         HclD = np.einsum("cli,lij->clj", Hcl.reshape(len(gc), -1, 3), Hll_i).reshape(len(gc), -1)
         return Hcc - HclD @ Hcl.T, gc - HclD @ gl.ravel(), cost, (keys, Hll_i, gl, Hcl)
 
@@ -782,23 +823,24 @@ class Window:
         """Marginalise the oldest keyframe and the landmarks it sees (eq-schur-marg): build the normal equations of
         every factor touching them at the current estimate (the old prior, the first IMU and bias factors, all
         observations of those landmarks), eliminate them with the Schur complement, and keep the result as the new
-        prior over the remaining keyframes, linearised here. Every observation of those landmarks is now inside the
+        prior over the remaining keyframes, linearised here (with fej: at their first estimates). Every observation of those landmarks is now inside the
         prior, so they leave the window with all their observations: keeping a continuing track's observations as
         factors would count them twice, once in the prior and once as factors, and make the window over-confident
         (tests/test_vio.py). A track that continues starts a new landmark from the next keyframe that sees it."""
         n = len(self.X)
         keys0 = [kk for kk in self.obs[0][0] if kk in self.L]
+        at = self._first() if self.fej else None
         kernel = _native.load("window")
         Hcc = np.zeros((15 * n, 15 * n)); gc = np.zeros(15 * n)
         if kernel is not None:
-            Hcc, gc, *_ = kernel.reduce(*_Flat(self, kernel, keys0, 1).args())
+            Hcc, gc, *_ = kernel.reduce(*_Flat(self, kernel, keys0, 1).args(), x_jac=None if at is None else _pack(at))
         elif keys0:
-            Hcc, gc, Hll, gl, Hcl, _, _ = self._system(range(n), keys0, imu=False, prior=False, freeze=False)
-            Hll_i = _inv3(Hll)
+            Hcc, gc, Hll, gl, Hcl, _, _ = self._system(range(n), keys0, imu=False, prior=False, freeze=False, at=at)
+            Hll_i = (_pinv3 if self.fej else _inv3)(Hll)             # the ridge would add information too, 1.2 times in 10 s
             HclD = np.einsum("cli,lij->clj", Hcl.reshape(15 * n, -1, 3), Hll_i).reshape(15 * n, -1)
             Hcc, gc = Hcc - HclD @ Hcl.T, gc - HclD @ gl.ravel()
         if kernel is None and self.imu and self.pims[1] is not None:
-            r, J = self._imu_terms(0)
+            r, J = self._imu_terms(0, at)
             Hcc[:30, :30] += J.T @ J; gc[:30] += J.T @ r
         if self.prior is not None:
             g, H, _ = self._prior_terms()
@@ -808,10 +850,13 @@ class Window:
             for i in range(n):
                 Hcc[15 * i + 6:15 * i + 15, 15 * i + 6:15 * i + 15] += 1e-6 * np.eye(9)
         Hmm, Hmr, Hrr = Hcc[:15, :15], Hcc[:15, 15:], Hcc[15:, 15:]
-        Hmm_i = np.linalg.inv(Hmm + 1e-12 * np.eye(15))
+        Hmm_i = _ginv(Hmm) if self.fej else np.linalg.inv(Hmm + 1e-12 * np.eye(15))
         Hp = Hrr - Hmr.T @ Hmm_i @ Hmr
         gp = gc[15:] - Hmr.T @ Hmm_i @ gc[:15]
         self.prior = (0.5 * (Hp + Hp.T), gp, list(self.X[1:]))
+        if at is not None:                                         # that gradient is at the estimate: moved to the first estimates
+            H, g, X = self.prior
+            self.prior = (H, g - H @ _minus(X, at[1:]), at[1:])
         self.out.append((self.t[0], self.X[0]))
         self.X, self.t, self.pims, self.obs = self.X[1:], self.t[1:], self.pims[1:], self.obs[1:]
         self.pims[0] = None
@@ -827,10 +872,10 @@ class Window:
         has seen: the inverse of the reduced normal equations. Order (phi, p, v, b_g, b_a), with R_true = R Exp(phi) and the
         rest true minus estimate. The Huber weights count as they stand (tools/window_nees.py says what that does). With
         imu=False only phi and p mean anything."""
-        Hcc, _, Hll, _, Hcl, _, _ = self._system()
-        B = Hcl.reshape(len(Hcc), -1, 3)                            # exact elimination: _inv3's ridge would show in the 6th digit,
-        H = Hcc - np.einsum("cli,dli->cd", np.einsum("cli,lij->clj", B, np.linalg.pinv(Hll, 1e-12, hermitian=True)), B)
-        k = range(len(self.X))[k]                                   # and a lone mono point (rank 2) takes the pseudo-inverse
+        Hcc, _, Hll, _, Hcl, _, _ = self._system(at=self._first() if self.fej else None)
+        B = Hcl.reshape(len(Hcc), -1, 3)                            # exact: _inv3's ridge would show in the 6th digit
+        H = Hcc - np.einsum("cli,dli->cd", np.einsum("cli,lij->clj", B, _pinv3(Hll)), B)
+        k = range(len(self.X))[k]
         return cho_solve(cho_factor(H), np.eye(len(H))[:, 15 * k:15 * k + 15])[15 * k:15 * k + 15]
 
     def flush(self):
@@ -876,7 +921,10 @@ class _Flat:
         return g + Hd, H, 0.5 * d @ Hd + g @ d
 
     def _reduced(self, lam=0.0):
-        S, b, cost, l0, Y = self.kernel.reduce(*self.args(), lam)
+        at = None
+        if self.w.fej:                                              # as Window._first
+            at = self.X if self.xl is None else np.concatenate([self.xl, self.X[len(self.xl):]])
+        S, b, cost, l0, Y = self.kernel.reduce(*self.args(), lam, at)
         if self.xl is not None:
             g, H, c = self._prior_terms()
             m = len(g)
@@ -914,12 +962,12 @@ def _keyframe(w, kf, imu, x0, sig, dt=None):
     w.add(t, ids, z, None if imu is None else imu_between(*imu, w.t[-1], t, xb.bg, xb.ba, w.noise, dt))
 
 
-def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=None, iters=4, log=None):
+def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=None, iters=4, log=None, fej=None):
     """Run the window over frames [(t, track ids, z)]; imu = (t, gyro, acc) or None for stereo-only. x0 is the state
-    at the first keyframe. Returns times (K,) and States per keyframe (the estimate when the keyframe left the
+    at the first keyframe, fej as in Window. Returns times (K,) and States per keyframe (the estimate when the keyframe left the
     window, a fixed-lag smoother's output)."""
     check_input(frames, cam, imu)
-    w = Window(cam, noise, n_win, imu is not None, iters=iters)
+    w = Window(cam, noise, n_win, imu is not None, iters=iters, fej=fej)
     sig = prior_sig if prior_sig is not None else [1e-3] * 3 + [1e-3] * 3 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3
     for n_, kf in enumerate(frames):
         _keyframe(w, kf, imu, x0, sig)
@@ -977,9 +1025,11 @@ class Filter:
     """Error-state EKF over the IMU state (theta, p, v, b_g, b_a) and n_clones body-pose clones (theta, p). With fej,
     the propagation Jacobian uses the first estimates of position and velocity, and every measurement Jacobian of a
     clone uses the clone's first estimate (eq-fej) [@huang2010observability, pdf p. 2; @huang2014towards, pdf p. 4].
+    Without it the filter gains information along global position and yaw that no measurement gives: 1028 to 1632
+    times that of a wide start in 20 s of simulated flight, against 1.0000 with it (tests/test_first_estimates.py).
     record=True keeps the propagation Jacobians and measurement blocks for the observability matrix."""
 
-    def __init__(self, x0, P0, noise=Noise(), cam=None, n_clones=10, fej=False, record=False, chi2_p=0.95):
+    def __init__(self, x0, P0, noise=Noise(), cam=None, n_clones=10, fej=True, record=False, chi2_p=0.95):
         self.R, self.p, self.v, self.bg, self.ba = (np.array(a, float) for a in x0)
         self.P = np.array(P0, float)
         self.noise, self.cam, self.n_clones, self.fej, self.chi2_p = noise, cam, n_clones, fej, chi2_p
@@ -1089,7 +1139,7 @@ class Filter:
         J = np.zeros((6, n))
         J[:, :6] = np.eye(6)
         self.P = np.block([[self.P, self.P @ J.T], [J @ self.P, J @ self.P @ J.T]])
-        self.clones.append([self.R.copy(), self.p.copy(), self.R.copy(), self.p.copy(), frame, self.step])
+        self.clones.append([self.R.copy(), self.p.copy(), self.R.copy(), self.p_fe.copy(), frame, self.step])
 
     def _feature_rows(self, obs, keep_meas):
         """Residual and Jacobians of one feature track [(frame, z)] (eq-msckf-meas): triangulate with the current
@@ -1180,11 +1230,12 @@ class Filter:
         return State(self.R.copy(), self.p.copy(), self.v.copy(), self.bg.copy(), self.ba.copy())
 
 
-def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, record_until=None):
+def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=True, record_until=None):
     """MSCKF over frames [(t, ids, z)] with imu = (t, gyro, acc). Returns times, States and the 6 x 6 (theta, p)
     covariance at every frame, and the filter (with its records when record_until, in seconds, is given). filter.gate has
     the tracks offered and used at every image. A right filter uses about chi2_p of them (87 % on EuRoC V2_01); below
-    half it warns, because the state is then wrong by more than P says and the poses rest on the IMU."""
+    half it warns, because the state is then wrong by more than P says and the poses rest on the IMU.
+    fej as in Filter."""
     frames = list(frames)
     check_input(frames, cam, imu)
     t_imu, gyro, acc = imu
@@ -1215,7 +1266,7 @@ def run_loose(poses, x0, P0, imu, noise=Noise(), sig_th=0.01, sig_p=0.02, cov=Fa
     poses = list(poses)
     check_input(poses, imu=imu)
     t_imu, gyro, acc = imu
-    f = Filter(x0, P0, noise)
+    f = Filter(x0, P0, noise, fej=False)                         # the poses measure position and yaw
     ts, xs, Ps = [], [], []
     for t, R, p in poses:
         for s in imu_steps(t_imu, gyro, acc, ts[-1], t) if ts else ():
@@ -1422,6 +1473,12 @@ def klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, 
 START_SIG = (0.01,) * 3 + (1e-3,) * 3 + (0.05,) * 3 + (5e-3,) * 3 + (0.05,) * 3       # chapter 20's prior on EuRoC
 
 
+class LiveState(State):
+    """A State with two marks from StereoInertial. lost: nothing was tracked for 0.5 s, so it is the IMU's alone, and off by metres after 10 s.
+    piece: 0 from the first start, one more after every new one. Positions and yaws of two pieces have no known relation. _replace drops the marks."""
+    lost, piece = False, 0
+
+
 class StereoInertial:
     """Stereo-inertial odometry beside the sensors: give it every IMU sample and every image pair in the order of their stamps, and images returns
     the newest state. It joins what this module has (chapter 20): rectification, row offset, StereoTracker, a start, and Window.
@@ -1449,10 +1506,18 @@ class StereoInertial:
     T_CC0 that puts the second camera on the left, at construction, and for a T_BC that is turned round, once the body has turned enough to tell;
     states returned before that are wrong.
 
-    Mono-inertial use is untested, and an image without a right one is not taken. Nothing recovers after the tracks were lost for long: look at the
-    covariance and start anew."""
+    Lost tracks: a keyframe sees when it shares 15 tracks, as many as a start needs, with the one before. When none did for 0.5 s, the states that
+    images returns are marked `lost`. After 5 s the window is given up and the start is looked for again: images returns None until there is one, and
+    then the states of a new piece, with their number in `piece`, in a world of its own: where it lies relative to the earlier ones is not known.
+    `window` is then a new one that goes on with the same `out`, in which the last 5 s of the old piece are the IMU's alone; `pieces` holds the
+    time of the first keyframe of each, `ends` the last time that a piece given up saw something. A RuntimeWarning says both.
+    Only the number of tracks is looked at: a view that moves with the body, or tracks on noise, is not noticed.
 
-    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True):
+    fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken."""
+
+    ENOUGH, LOST, GIVE_UP = 15, 0.5, 5.0                              # tracks; s without a keyframe that sees
+
+    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True):
         from ..frontend.vo import stereo_rectify
         left, right = calibration["cam0"], calibration["cam1"]
         if left.T_BC is None or right.T_CC0 is None:
@@ -1462,11 +1527,13 @@ class StereoInertial:
             raise ValueError(f"the baseline is {b:.3g} m: cam1 must sit to the right of cam0. Is T_CC0 turned round, or are the cameras swapped?")
         self.cam, self.size, self.t_d = Cam(K, b, T_BC), left.size, left.t_d or 0.0
         self.x0, self.prior_sig, self.every, self.equal_exposure = x0, prior_sig, every, equal_exposure
-        self.window, self.tracker = Window(self.cam, noise), None
+        self.window, self.tracker = Window(self.cam, noise, fej=fej), None
         self._imu, self._dt = ([], [], []), None                      # samples since the last keyframe; their median spacing
         self._kfs = []                                                # keyframes that wait for the start; afterwards the last one
         self._t = -np.inf                                             # the last image
         self._blind = False                                           # whether that was said
+        self.pieces, self.ends = [], []
+        self._seen, self._lost = -np.inf, False                       # the last keyframe that saw; whether that is too long ago
         self._turns = collections.deque(maxlen=20)                    # for _check_extrinsic; None once it has decided
 
     def imu(self, t, gyro, acc):
@@ -1506,10 +1573,15 @@ class StereoInertial:
         if kf is not None:
             if self._kfs and self._turns is not None:
                 self._check_extrinsic(self._kfs[-1], kf, imu)
+            if w.X:
+                w = self._look(kf)
             started = bool(w.X)
             self._kfs = [kf] if started else self._kfs + [kf]
             x0 = None if started else self._start(imu)
             if started or x0 is not None:
+                if not started:
+                    self.pieces.append(self._kfs[0][0])
+                    self._seen, self._lost = t, False
                 for k in self._kfs:
                     _keyframe(w, k, imu, x0, self.prior_sig, self._dt)
                 self._kfs = [kf]
@@ -1520,10 +1592,32 @@ class StereoInertial:
         if not w.X:
             return None
         x = w.X[-1]
-        if kf is not None:
-            return x
-        R, v, p = pre.predict(x.R, x.v, x.p, imu_between(*imu, w.t[-1], t, x.bg, x.ba, w.noise, self._dt), x.bg, x.ba)
-        return State(R, p, v, x.bg, x.ba)
+        if kf is None:
+            R, v, p = pre.predict(x.R, x.v, x.p, imu_between(*imu, w.t[-1], t, x.bg, x.ba, w.noise, self._dt), x.bg, x.ba)
+            x = State(R, p, v, x.bg, x.ba)
+        x = LiveState(*x)
+        x.lost, x.piece = self._lost, len(self.pieces) - 1
+        return x
+
+    def _look(self, kf):
+        """Does keyframe kf still see what the one before saw? Returns the window to go on with, an empty one when nothing did for too long."""
+        t, w = kf[0], self.window
+        if len(np.intersect1d(self._kfs[-1][1], kf[1])) >= self.ENOUGH:
+            self._seen = t
+        dark, was = t - self._seen, self._lost
+        self._lost = dark > self.LOST
+        if self._lost and not was:
+            warnings.warn(f"fewer than {self.ENOUGH} tracks from one keyframe to the next since {self._seen:.3f} s: the states are the IMU's alone, marked "
+                          "lost", RuntimeWarning, stacklevel=3)
+        if dark > self.GIVE_UP:
+            warnings.warn(f"nothing tracked since {self._seen:.3f} s: given up at {t:.3f} s. The start is looked for again, and what follows is piece "
+                          f"{len(self.pieces)}, whose position and yaw relative to what came before are not known", RuntimeWarning, stacklevel=3)
+            w.flush()
+            self.ends.append(self._seen)
+            self.window = Window(self.cam, w.noise, fej=w.fej)
+            self.window.out = w.out
+            self.x0, self._kfs = None, []                             # x0 was for the first start
+        return self.window
 
     def _check(self, t, left, right):
         """Refuse an image pair before anything has changed."""
@@ -1561,7 +1655,7 @@ class StereoInertial:
             if x0 is not None:
                 del kfs[:i]
             else:
-                k = max((n + 1 for n, kf in enumerate(kfs) if len(kf[1]) < 15), default=0)
+                k = max((n + 1 for n, kf in enumerate(kfs) if len(kf[1]) < self.ENOUGH), default=0)
                 del kfs[:k]
                 if len(kfs) < 21:
                     return None

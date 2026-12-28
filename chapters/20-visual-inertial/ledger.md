@@ -242,3 +242,18 @@ measured (status recorded in results.json); M3 itself stays FAIL on V2_02 and op
 - Steps that make the fit worse are halved (docs/msckf-diagnosis.md, step 9). Smoke, then full run: no verdict changed (I2 and W1r fail as before). EuRoC errors unchanged to the printed digit.
 - Moved, simulation: N1 6.17 -> 6.46, N2 std 6.26 -> 6.51, yaw 1.08 and 0.98 -> 1.15 and 1.11; W1's seed, MSCKF 55.5 -> 47.5 mm; W1r difference +2.0 [-0.6, +4.7] -> +1.2 [-1.6, +3.9] mm;
   the observability matrix has 7 tracks more. Times differ too; the machine was not idle in either run.
+
+## 2026-12-28 first estimates in the window
+
+- `vio.Window` with an IMU keeps the first estimates of the states that its prior touches (`fej=None`, on with an IMU, off for stereo only). Every filter run here named `fej` already.
+  Why: without them the window gained information along global position and yaw (`tests/test_first_estimates.py`)
+- Expected, written before the runs from the compiled code: V2_01 44.8 mm, V2_02 43.9, with 20 keyframes 41.8, from EuRoC's bias 43.8; W1r's difference +1.1 mm; the four values of `bias_prior.py`
+  17.8, 18.5, 19.0 and 19.1; nothing else moves. All hold within 0.1 mm
+- Smoke: I2, W1 and W1r fail, as they did with the old window; every other check passes
+- Full run: no verdict changes, I2 and W1r fail as before. Before -> after, window only: V2_01 45.5 -> 44.8 mm (yaw-only alignment 47.8 -> 46.9), V2_02 50.6 -> 43.9 (56.0 -> 50.0), 20 keyframes 44.6 -> 41.8,
+  EuRoC's bias 50.2 -> 43.8. M3 1.37 -> 1.35 and 2.82 -> 2.45. M3r 1.26 [1.18, 1.37] -> 1.24 [1.16, 1.34] and 2.35 [2.25, 2.62] -> 2.04 [1.95, 2.27].
+  W1 42.2 -> 42.4 mm, W1r +1.2 [-1.6, +3.9] -> +1.1 [-1.7, +3.9]. `bias_prior.py` 18.8, 19.0, 19.7, 20.3 -> 17.8, 18.5, 18.9, 19.1
+- The 6.7 mm on V2_02 is one run of the tracker. On this flight the window was not repeated with noise in the images, so it is no proof of a gain; over six such runs each on four other flights
+  the ATE moves by -2.7 to +2.8 mm (`tools/window_flights.py`)
+- `window_damping.py` was not run again and names `fej=False`: it compares two dampings of the window of its day. The times of this run come from a loaded machine and are not comparable
+- Text: the shown marginalisation, the paragraph on first estimates, and a sentence on W1r ("almost all above zero") that the interval did not support

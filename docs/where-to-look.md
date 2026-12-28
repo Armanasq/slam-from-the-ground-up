@@ -21,7 +21,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | I have | I want | Call | Chapter |
 |---|---|---|---|
 | stereo images and an IMU | the state at every keyframe | `vio.klt_tracks`, then `calib.init_from_vision`, then `vio.run_window`; `calib.run_vio` does the last two | 20 |
-| the same, one image pair at a time, beside the sensors | the newest state | `vio.StereoInertial(io.kalibr.cameras(path))`, then its `imu` and `images`; it rectifies, tracks and starts by itself | 20 |
+| the same, one image pair at a time, beside the sensors | the newest state | `vio.StereoInertial(io.kalibr.cameras(path))`, then its `imu` and `images`; it rectifies, tracks and starts by itself, and marks each state with `lost` and `piece` | 20 |
 | the same, and little time per image | the same from a filter, with a covariance | `vio.run_msckf` | 20 |
 | two calibrated cameras, not rectified | rectified images | `camera.rectifying_rotations`, `camera.rectify_map`, then `cv2.remap` | 07 |
 | a rectified pair | the row offset that is left in it | `vo.stereo_row_offset`; `vio.klt_tracks` needs it | 10 |
@@ -96,6 +96,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | to know whether the noise I gave fits | compare twice the last cost of `opt.solve` with `dof` in its history | 05 |
 | the covariance of a pose | `graph.PoseGraph.covariance(X, [k])` for pose number `k`; it warns when the residuals contradict the noise you gave | 05 |
 | to know whether a covariance is honest | `filters.nees` over many runs, against `consistency.band` | 32 |
+| to know whether an estimator claims a position or yaw it never measured | `consistency.gauge_info` with `vio.null_basis`, from a start that is known badly; the NEES cannot show it | 20 |
 | to compare a published error with repeated runs of my own | `repro.compare`, which can answer "cannot tell" | 35 |
 
 ## Two names for nearly the same thing

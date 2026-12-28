@@ -5,7 +5,8 @@ Written before running (2026-12-24). The 64 flights of window_nees.py (cause), t
   smoke  the Python window with every hook in place and all switched off equals vio.Window bit for bit (since the fix: the arm damped); a tenth of the noise gives NEES inside both bands with every hook
   oracle marginalise with states and landmarks at their true values, which no filter can. If the velocity stays outside the band, the linearisation of the prior is not the cause and no
          choice of Jacobians cures it
-  fej    keep the Jacobians of every state that is in the prior at the value it entered with (first estimates). Cured if both means are inside their bands
+  fej    keep the Jacobians of every state that is in the prior at the value it entered with (first estimates). Cured if both means are inside their bands.
+         Since 2026-12-28 this arm is the library's Window(fej=True), which also eliminates the landmarks without a ridge
   far    no landmarks with a disparity below 10 px, whose depth is far from Gaussian. The cause if both means are inside
 Result: oracle, fej and far all stay outside (velocity 5.34, 5.79, 9.41), so the prior's linearisation is not the cause. In the worst flights landmarks were metres off after 11 observations,
 with residuals up to 97 px. First suspect, a landmark behind a camera blocks every step: refuted, 0 of 9536 solves had one. But 950 solves took no step and 768 ended with more than 1 of
@@ -29,34 +30,8 @@ from slamfoundry.lie import exp_so3, log_so3
 from window_nees import SD
 
 
-def minus(a, b):
-    """a [-] b in the error coordinates of the state."""
-    return np.r_[log_so3(b.R.T @ a.R), a.p - b.p, a.v - b.v, a.bg - b.bg, a.ba - b.ba]
-
-
 class Hooked(vio.Window):
-    fej, damped, truth = False, False, None                                        # truth: (state at time t, landmark of a track)
-
-    def _at_first(self, f, *a):
-        """f(*a) with the states of the prior where they entered it."""
-        X, lin = self.X, self.prior[2] if self.prior is not None else []
-        self.X = list(lin) + X[len(lin):]
-        try:
-            return f(*a)
-        finally:
-            self.X = X
-
-    def _visual(self, kfs, keys):
-        a = super()._visual(kfs, keys)
-        if not self.fej or a is None:
-            return a
-        b = self._at_first(super()._visual, kfs, keys)
-        seen = a[1].any((1, 2))[:, None, None]                    # a point behind the camera now has no Jacobian
-        return a[0], b[1] * seen, b[2] * seen, a[3], a[4]
-
-    def _imu_terms(self, i):
-        r, J = super()._imu_terms(i)
-        return (r, self._at_first(super()._imu_terms, i)[1]) if self.fej else (r, J)
+    damped, truth = False, None                                        # truth: (state at time t, landmark of a track)
 
     def _reduced(self, lam=0.0):
         """Without `damped` as the library had it until this test: no damping on the landmarks' blocks."""
@@ -68,7 +43,7 @@ class Hooked(vio.Window):
         self.left.append(0.5 * b @ np.linalg.solve(S + 1e-9 * np.eye(len(S)), b))         # the cost a full step still promises
 
     def marginalize(self):
-        X, L, lin = self.X, self.L, list(self.prior[2]) if self.prior is not None else []
+        X, L = self.X, self.L
         if self.truth is not None:
             self.X, self.L = [self.truth[0](t) for t in self.t], {k: self.truth[1][tr] for tr, k in self.key.items() if k in L}
             keep = L
@@ -76,10 +51,6 @@ class Hooked(vio.Window):
             self.X, self.L = X[1:], {k: keep[k] for k in self.L}
             return
         super().marginalize()
-        if self.fej:                                                # the gradient at the estimate, moved to the first estimates
-            H, g, _ = self.prior
-            lin = (lin + X[len(lin):])[1:]
-            self.prior = (H, g - H @ np.concatenate([minus(x, l) for x, l in zip(self.X, lin)]), lin)
 
 
 def flight(job):

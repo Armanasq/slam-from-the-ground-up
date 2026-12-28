@@ -426,6 +426,7 @@ R["p9r_b"], R["p9r_band"] = f"{b9:.2f}", f"{band9:.3f}"
 R["p9r_meas"] = ", ".join(f"{m:.2f}" for m, _, _ in ho9)
 R["p9r_pred"] = ", ".join(f"{p_:.2f}" for _, p_, _ in ho9)
 R["p9r_clean"] = ", ".join(f"{c:.2f}" for _, _, c in ho9)
+R["p9r_miss"] = f"{max(dev9):.2f}"
 R["p9r_b0_would_pass"] = "yes" if max(dev9_0) <= band9 else "no"
 
 
@@ -738,5 +739,7 @@ a.plot(pdd["t"][:len(myst["ms"])], myst["ms"][:len(pdd["t"])], color=REF, lw=0.7
 a.set_title("processing time per keyframe (ms)"); a.set_xlabel("time in segment (s)")
 fig.tight_layout()
 R.fig(fig, "atlas_mystery")
+if (HERE / "gate_cause.json").exists() and not SMOKE:
+    R.add_diagnostic("gate_cause")                 # why P5 and B1 moved on 28 December 2026 (gate_cause.py, not a check here)
 R["minutes"] = f"{(time.time() - T0) / 60:.1f}"
 R.write()

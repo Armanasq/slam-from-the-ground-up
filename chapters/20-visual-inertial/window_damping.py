@@ -30,7 +30,7 @@ def flight(job):
     sim = vio.simulate(T, seed=seed, noise=noise, sigma_px=s)
     xt, e = vio.sim_state(sim, 0), np.random.default_rng(seed).normal(0, s * SD)
     x0 = vio.State(xt.R @ exp_so3(-e[:3]), xt.p - e[3:6], xt.v - e[6:9], xt.bg - e[9:12], xt.ba - e[12:15])
-    w = vio.Window(sim.cam, noise, n_win=n_win, huber=1e9)
+    w = vio.Window(sim.cam, noise, n_win=n_win, huber=1e9, fej=False)       # the window of that day: first estimates came on 2026-12-28
     left, pos = [], []
     marginalize = w.marginalize
 

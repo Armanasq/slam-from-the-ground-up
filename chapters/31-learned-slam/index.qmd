@@ -444,8 +444,8 @@ They span {{< var ch31.v201_authors_runs_mm >}} mm on V2_01, {{< var ch31.v202_a
 {{< var ch31.v203_authors_runs_mm >}} mm on V2_03. On each sequence every run lies within a factor 1.5 of the median
 (check A1), so the rule's factor is wider than the run-to-run spread and a verdict can fail only for a real shift.
 The same numbers limit the comparison with the reader's M3. M3's V2_01 ATE, {{< var ch20.v201_tight_mm >}} mm, lies
-below all five of the authors' V2_01 runs; its V2_02 ATE, {{< var ch20.v202_tight_mm >}} mm, lies inside their V2_02
-range, so five runs cannot order the two systems on V2_02. V2_01 gets 10 runs here, V2_02 and V2_03 the paper's 5.
+below all five of the authors' V2_01 runs. Its V2_02 ATE, {{< var ch20.v202_tight_mm >}} mm, lies at the lower edge of
+theirs and is one run, so five runs cannot order the two systems on V2_02. V2_01 gets 10 runs here, V2_02 and V2_03 the paper's 5.
 
 ### The runs
 
@@ -623,8 +623,9 @@ The three systems do not see the same sensors, so the table orders them on this 
 pair and an IMU is the most accurate on all three sequences, by the widest margin on V2_03, where DPVO's median is
 {{< var ch31.v203_c_median_mm >}} mm and ORB-SLAM3's {{< var ch31.v203_orb_sim3_mm >}} mm. Against the reader's M3, the authors' spread
 decides, as @sec-learned-dpvo predicted. On V2_01 M3's {{< var ch20.v201_tight_mm >}} mm lies below every one of the
-ten DPVO runs, so M3 is better there. On V2_02 M3's {{< var ch20.v202_tight_mm >}} mm lies above three of the five and
-below two, with the medians less than a millimetre apart, so these runs order nothing on V2_02. Sim(3) also removed a
+ten DPVO runs, so M3 is better there. On V2_02 M3's {{< var ch20.v202_tight_mm >}} mm lies below all five, but
+by less than 2 mm, and it is a single run. With noise of one grey level added to the images, two of M3's six runs lie above
+DPVO's best (`tools/window_flights.py`), so these runs order nothing on V2_02. Sim(3) also removed a
 free scale from DPVO's numbers and not from M3's, and it can only lower a number, so the V2_01 ordering would stand
 under a common alignment.
 

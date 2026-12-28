@@ -36,7 +36,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.klt_tracks` assumes images of equal brightness. On V2_03 the right one is half as bright for long stretches, and the MSCKF is off by up to metres. `equal_exposure=False` corrects it (69 to 107 mm over six
   tracking runs), but is not confirmed on a fresh flight, does not cover vignetting, and is off by default
 - `vio.StereoInertial` has run on five EuRoC flights and on rendered images only. There the camera and the IMU share a trigger, so a time offset and stamps between the IMU's samples
-  are tested on rendered images alone. Mono-inertial use is untested, equidistant lenses are refused, and nothing starts it again after the tracks were lost
+  are tested on rendered images alone. Mono-inertial use is untested, and equidistant lenses are refused
+- `vio.StereoInertial` marks its states `lost` when nothing was tracked for 0.5 s, and starts a new piece after 5 s. It counts tracks and nothing else: corners tracked on noise, or on something that moves with the body, pass for sight. Up to
+  0.5 m of error is there before 5 s are over (V1_01). A new piece has its own origin and yaw, and nothing joins it to the one before; `odometry.stereo_inertial` and
+  `slamfoundry odometry` give out the piece with the most keyframes and name the times of the rest in their notes
 - `vio.StereoInertial` measures the row offset once, on the first pair that has a stereo match. If that pair shows little, a wrong offset stays, and shows as the warning that few tracks have a stereo match
 - `vio.init_at_rest` cannot separate a tilt from the accelerometer's bias across gravity: 0.4 to 0.9 deg at the start of three EuRoC flights,
   up to 1.6 deg at a later rest. Its check allows 1 deg and fails on V1_01 with 2.7 deg,
@@ -45,8 +48,16 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.StereoInertial` finds a `T_BC` that is turned round after 2 to 7 s on five EuRoC flights, once the body has turned enough; the states before that are wrong. It cannot find one whose rotation is its own
   inverse, such as none at all, or any other error of `T_BC`
 - One run of the tracker per flight says little about small differences: on MH_01 noise of one grey level in the images moves the MSCKF's ATE by 13.5 % (standard deviation, six runs)
-- Chapter 20: the sliding window does not fix its first estimates (FEJ). On simulated flights of 15 s its covariance is honest without
-  it (`tools/window_nees.py`); longer flights and real ones have not been tested for this
+- Until 28 December 2026 `vio.Window`, `vio.Filter` and `vio.run_msckf` gained information along global position and yaw that no measurement gives, and with `fej=False` they still do: after 20 s of
+  simulated flight 211 to 529 times (window) and 1028 to 1632 times (MSCKF) what a start known to 1 rad, 1 m and 10 m/s held, against 1.0003 and 1.0000 at most with first estimates, now the default
+  (`tests/test_first_estimates.py`). This list said before that the window's covariance is honest without them. That holds only for a start that is known well, and there the NEES cannot show the fault: over 64 flights
+  of 30 s it is the same with and without (`tools/window_nees.py`), because the start's own information is larger than the one gained.
+  On V1_01, V2_01, MH_01 and MH_03, six tracking runs each, first estimates move the window's ATE by -2.7 to +2.8 mm and lower its yaw error on all four, by 28 to 33 % (`tools/window_flights.py`). Four flights do not show
+  that this holds on others. The velocity's NEES on them stays 20 to 40 times too high
+- `faults.loop_stage` and `faults.loop_test` call a loop false by the odometry's one-step noise, which has to come from the same kind of flight. With the noise of clean V2_01 runs, four of six clean V2_02 runs have a true loop over the
+  99 % bound, and one of six had one while the window was worse on V2_01 (chapter 34, `gate_cause.py`). Steps are added as independent, and the window's drift over 75 keyframes is up to 2.1 times that
+- `vio.Window(imu=False)` keeps `fej=False` unless told otherwise. Over six tracking runs each, first estimates are better on V1_01 (0.83 to 0.61 m) and MH_03 (0.30 to 0.13 m) and make no difference that is seen on V2_01,
+  MH_01 and V2_02
 - Chapters 10, 12 and 29: a tracked point keeps its latest descriptor. For odometry this is no loss that one run per dataset shows: chapter 16's
   system without loops has an ATE of 8.74 m with it and 7.04 m with a representative descriptor on KITTI 00, and 0.049 and 0.064 m on EuRoC V2_01.
   It costs matches when the camera comes back to a place, which these odometries never use; `slamfoundry.system` keeps the representative one

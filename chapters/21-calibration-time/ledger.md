@@ -176,3 +176,14 @@ calib.py changed only in its module docstring):
 - `calib.gyro_delta`, written for this chapter, already handled partial intervals; the window did not use it. Two implementations of one idea, one tested.
 - Smoke: first run failed its known answer (equal on the grid) because the copy of the old code used 0.005 s where the library used the median
   spacing; the copy was corrected, the criterion kept.
+
+## 2026-12-28 chapter 20's window keeps first estimates now (its ledger, same date)
+
+- Expected, written before the run from the compiled code: baseline 44.8 mm; rotation 1/2/5 deg 71.2, 110.5, 244.5; lever arm 2/5/10 cm 50.0, 65.3, 99.5; offset 5/10/20/40/-10 ms 44.9, 58.5, 105.7, 208.8, 82.4;
+  the calibrations, the clock offset and every hand example unchanged. All hold to the printed digit
+- Smoke: V1 and V2 fail as before, and M2 passes, which it did not before: on the first 30 s the change at 10 ms is -2.1 mm instead of +9.4. Cause, by a test: the same smoke with `fej=False` gives back
+  the old +9.4 mm and all other values. So it is the window, and on 30 s only; the full flight decides
+- Full run: V1 (0.2116 s) and M2 fail as before. M2 60.8 against 45.5 mm (+15.3) -> 58.5 against 44.8 (+13.7), floor 9.3. Table before -> after: rotation 73.6/112.3/242.6 -> 71.2/110.5/244.5 mm, lever arm
+  51.6/67.1/101.8 -> 50.0/65.3/99.5, offset 46.4/60.8/113.6/239.7 -> 44.9/58.5/105.7/208.8, -10 ms 83.6 -> 82.4. No sentence of the text is contradicted
+- `stamps.py`: smoke and full run pass their known answers (equal on the grid, and equal to this lab's 45.0 and 58.6 mm at the true times). Integrating from sample to sample costs 277 to 295 mm (272 to 290 before)
+- The times come from a loaded machine and are not comparable

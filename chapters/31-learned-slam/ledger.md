@@ -249,3 +249,6 @@ One entry per failed check, false premise or warning, newest last.
 - DROID-SLAM's first two poses are held at run time too [pdf p. 6]; the table and text had this for training only.
 - Handbook page of the fronto-parallel patch was wrong (401, it is 400); DPVO's own page is cited instead.
 - Two formulas had lost their backslash commands to control characters (`\varepsilon`, `\text`, `\top`).
+- V2_02 against M3, 28 December 2026: chapter 20's window takes its Jacobians at first estimates now, and its V2_02 value went from 50.6 to
+  43.9 mm, below all five DPVO runs (45.6 mm is the lowest). Six tracking runs of M3 give 37.2 to 49.1 mm, two of them above 45.6 mm. The text
+  still says "order nothing", with the new reason. No DPVO run was repeated.
