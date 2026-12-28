@@ -855,7 +855,7 @@ window.Quarto = {
 </div>
 </div>
 <p>Prerequisites: chapter 16’s system and its three loops (<a href="../16-keyframe-slam/index.html#sec-sys-loops" class="quarto-xref"><span>Section 16.1</span></a>, <a href="../16-keyframe-slam/index.html#sec-sys-lab" class="quarto-xref"><span>Section 16.13</span></a>), local bundle adjustment (<a href="../12-bundle-adjustment/index.html#sec-ba-local" class="quarto-xref"><span>Section 12.8</span></a>) and the Schur complement’s cost against problem size (<a href="../12-bundle-adjustment/index.html#sec-ba-schur" class="quarto-xref"><span>Section 12.4</span></a>), the pose graph (<a href="../13-factor-graphs/index.html#sec-graph-pose" class="quarto-xref"><span>Section 13.2</span></a>) and fill-in (<a href="../13-factor-graphs/index.html#sec-graph-elimination" class="quarto-xref"><span>Section 13.4</span></a>). If the keyframe rule of chapter 10 is shaky, reread it first: every result below depends on how often it fires.</p>
-<p>Chapter 16 ran its loops one after the other and gave each frame all the time it needed. Its lab measured 138 ms per KITTI frame, and KITTI’s camera delivers one about every 100 ms, so that system could not have run on the car. This chapter asks what “real time” means for that system, measures where its time goes, and shows what happens to the trajectory when frames arrive faster than the system finishes them. The library is <code>slamfoundry/pipeline/profile.py</code>; it changes nothing that chapter 16’s system computes.</p>
+<p>Chapter 16 ran its loops one after the other and gave each frame all the time it needed. Its lab measured 325 ms per KITTI frame, and KITTI’s camera delivers one about every 100 ms, so that system could not have run on the car. This chapter asks what “real time” means for that system, measures where its time goes, and shows what happens to the trajectory when frames arrive faster than the system finishes them. The library is <code>slamfoundry/pipeline/profile.py</code>; it changes nothing that chapter 16’s system computes.</p>
 <section id="sec-rt-budget" class="level2" data-number="17.1">
 <h2 data-number="17.1" class="anchored" data-anchor-id="sec-rt-budget"><span class="header-section-number">17.1</span> Budgets: frame rate, latency and throughput</h2>
 <p>Three numbers describe a system on a clock. The frame period <span class="math inline">\(T\)</span> is the time between two camera frames, so the frame rate is <span class="math inline">\(1/T\)</span>. The service time <span class="math inline">\(s_k\)</span> is how long the system works on frame <span class="math inline">\(k\)</span>. The latency of frame <span class="math inline">\(k\)</span> is the time from its arrival to the moment its pose is out,</p>
@@ -863,7 +863,7 @@ window.Quarto = {
 \ell_k = f_k - a_k, \qquad f_k = \max(a_k,\ f_{k-1}) + s_k ,
 \tag{17.1}\]</span></span></p>
 <p>where <span class="math inline">\(a_k\)</span> is the arrival and <span class="math inline">\(f_k\)</span> the finish. The recursion on the right is Lindley’s: a frame starts when it has arrived and the previous one is done. Throughput is the number of frames finished per second. With the mean service time <span class="math inline">\(\bar s\)</span>, the utilisation <span class="math inline">\(\rho = \bar s / T\)</span> decides the long run: below 1 the system keeps up on average and latency does not grow without end, though a run of slow frames can still make it large, above 1 the work piles up by <span class="math inline">\(\bar s - T\)</span> per frame and something must give.</p>
-<p>KITTI 00 by hand. The sequence has 4541 frames (image files, timestamps and poses all agree: check H1), and its timestamps run from 0 to 470.58 s, so the mean period is <span class="math inline">\(470.58 / 4540 = 0.10365\)</span> s, 103.65 ms, or 9.65 Hz; single intervals range from 101.9 to 105.6 ms. Chapter 16’s 138 ms per frame would give <span class="math inline">\(\rho = 271 / 103.65 = 2.6\)</span>: the system would finish about two frames in every five, and with an unbounded queue the latency would grow by <span class="math inline">\(0.271 - 0.104 = 0.167\)</span> s per frame, <span class="math inline">\(0.167 \times 4541 \approx 760\)</span> s, about 13 minutes, by the end of the sequence. This chapter measures the same system again under stated conditions, and <a href="#sec-rt-disagree" class="quarto-xref"><span>Section 17.13</span></a> compares the two numbers.</p>
+<p>KITTI 00 by hand. The sequence has 4541 frames (image files, timestamps and poses all agree: check H1), and its timestamps run from 0 to 470.58 s, so the mean period is <span class="math inline">\(470.58 / 4540 = 0.10365\)</span> s, 103.65 ms, or 9.65 Hz; single intervals range from 101.9 to 105.6 ms. Chapter 16’s 325 ms per frame would give <span class="math inline">\(\rho = 271 / 103.65 = 2.6\)</span>: the system would finish about two frames in every five, and with an unbounded queue the latency would grow by <span class="math inline">\(0.271 - 0.104 = 0.167\)</span> s per frame, <span class="math inline">\(0.167 \times 4541 \approx 760\)</span> s, about 13 minutes, by the end of the sequence. This chapter measures the same system again under stated conditions, and <a href="#sec-rt-disagree" class="quarto-xref"><span>Section 17.13</span></a> compares the two numbers.</p>
 <p>A mean hides the frames that matter. Chapter 16’s system does two kinds of frame: one that only tracks, and one that also makes a keyframe and runs local mapping on it. If a fraction <span class="math inline">\(p\)</span> of the frames are keyframes, the mean is <span class="math inline">\(\bar s = p\, s_{\text{kf}} + (1-p)\, s_{\text{track}}\)</span>, but a keyframe frame alone can exceed <span class="math inline">\(T\)</span> while the mean is well inside it. The next sections measure both kinds.</p>
 </section>
 <section id="sec-rt-profiler" class="level2" data-number="17.2">
@@ -920,7 +920,7 @@ e_{\text{stage}} &amp;= \sum_{\text{intervals } [t_i, t_{i+1}) \text{ with stage
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Chapter 16 reported tracking at 36 ms and local mapping at 67 ms per frame. Before reading on, write down which single stage you expect to take the most time over the whole sequence, and which one dominates a keyframe frame. Then guess the share of frames that are keyframes.</p>
+<p>Chapter 16 reported tracking at 84 ms and local mapping at 145 ms per frame. Before reading on, write down which single stage you expect to take the most time over the whole sequence, and which one dominates a keyframe frame. Then guess the share of frames that are keyframes.</p>
 </div>
 </div>
 <p>The profile runs chapter 16’s full system, loop closing included, over all 4541 frames of KITTI 00 on one core (numpy, OpenBLAS and OpenCV each limited to one thread), with nothing else of this lab running. The load average of the machine, which other jobs share, was 2.97, 3.78, 6.01 at the end.</p>
@@ -1268,6 +1268,59 @@ Figure&nbsp;17.6: A car that drives 0.9 m and turns 9° per frame, seen from abo
 </div>
 <p>One replay says little about the next. The last three full runs gave 0.79, 8.13 and 1.16 m. <code>diag_spread.py</code> runs the same queue in virtual time and scales the processing time by 0.70 to 1.30, which changes the frames that are dropped and nothing else. The 16 runs give ATEs from 0.97 to 19.4 m with a median of 9.5 m, and 11 of them exceed 6 m. The bad ones have one thing in common: tracking is lost two or three times in a row in the sharp turn at frames 202 to 217. A single replay of a real-time system is one draw, so report the spread over several.</p>
 <p>Part of the damage is the tracker’s answer to a loss. It sets the velocity to zero, and the next frame is then predicted as if the car had stopped in the middle of the turn. Keeping the last tracked motion instead (<code>Settings.keep_velocity</code>), on the same drop patterns, lowers the median from 9.5 to 2.9 m. On the next two stretches of 600 frames, not used to find this, it goes from 1.4 to 1.3 m and from 2.2 to 1.7 m. The rule written before the test asked for a median below 2 m and 12 of 16 patterns improved on the first stretch; the result was 2.9 m and 11, so the option stays off by default. In the turn, tracking is still lost at the same frames. The reset makes a loss cost more; why the frame after a gap is lost there is open.</p>
+<p>All numbers above come from the version of the system that went on from the prediction after a loss and drew the map on from there. The first lost frame of a new place then hangs on a guess, and the map behind it is off by metres. Since 28 December 2026 a lost frame gives no pose, and after five of them a new piece of map starts that knows nothing of the old one (chapter 16). On the 48 runs with drops (<code>diag_pieces.py</code>) that looks like a great success:</p>
+<div id="tbl-rt-pieces" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-rt-pieces-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;17.2: Medians over 16 drop patterns. The new version gives out the largest piece only
+</figcaption>
+<div aria-describedby="tbl-rt-pieces-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 15%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 21%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Frames of KITTI 00</th>
+<th style="text-align: right;">ATE before</th>
+<th style="text-align: right;">ATE now</th>
+<th style="text-align: right;">Share of frames now given</th>
+<th style="text-align: right;">Before, on the same frames</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0 to 599</td>
+<td style="text-align: right;">9.53 m</td>
+<td style="text-align: right;">0.39 m</td>
+<td style="text-align: right;">54 %</td>
+<td style="text-align: right;">0.39 m</td>
+</tr>
+<tr class="even">
+<td>600 to 1199</td>
+<td style="text-align: right;">1.36 m</td>
+<td style="text-align: right;">0.53 m</td>
+<td style="text-align: right;">71 %</td>
+<td style="text-align: right;">0.51 m</td>
+</tr>
+<tr class="odd">
+<td>1200 to 1799</td>
+<td style="text-align: right;">2.19 m</td>
+<td style="text-align: right;">0.99 m</td>
+<td style="text-align: right;">62 %</td>
+<td style="text-align: right;">0.88 m</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The last column takes the success away. On the frames that the new version gives out, the old one was as good, and the new one is better in 24 of 48 runs, no more than a coin would give. A system that leaves out what went wrong has a small ATE. Whenever a method returns fewer poses than another, score both on the poses they share.</p>
+<p>What did change is what the output claims. Over 10 tracked frames the motion was off by more than 1 m in 3.8, 0.5 and 2.4 % of all pairs before, and in 0.3, 0.0 and 0.7 % of the pairs within one piece now. The jumps have not been repaired. They are now the seams between the pieces, up to 5 per run, and <code>st["piece"]</code> shows them. A planner that is told “I do not know how these two belong together” can stop; one that is handed a wrong 10 m cannot.</p>
 <p>The load decides how large the gaps are. With other jobs raising the load average to 49, each tracked frame took 233 ms at speed 3 and 85 % of the frames were dropped, with gaps of up to 30 (<code>ledger.md</code>). A keep-last queue hides the gaps from everything downstream, and the gaps grow with the load, which is when the tracker is least able to bridge them.</p>
 <p>An unbounded queue shows the other choice. At speed 3 with no bound, every frame was tracked, the ATE was 0.85 m, and the last frame came out 12.3 s after it arrived; the model’s prediction from the profile was 13.9 s. A pose that late is useless to a controller even though it is accurate.</p>
 </section>
@@ -1303,7 +1356,7 @@ Figure&nbsp;17.6: A car that drives 0.9 m and turns 9° per frame, seen from abo
 <div id="tbl-rt-twothread" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-rt-twothread-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;17.2: Local mapping as a second thread in virtual time, KITTI 00 frames 0 to 599. Mapping utilisation is the summed mapping time over the duration of the 600 frames.
+Table&nbsp;17.3: Local mapping as a second thread in virtual time, KITTI 00 frames 0 to 599. Mapping utilisation is the summed mapping time over the duration of the 600 frames.
 </figcaption>
 <div aria-describedby="tbl-rt-twothread-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
@@ -1360,7 +1413,7 @@ Table&nbsp;17.2: Local mapping as a second thread in virtual time, KITTI 00 fram
 </div>
 </figure>
 </div>
-<p>With mapping on its own core, the tracking thread’s 99th-percentile latency is 22.7 ms, against the single thread’s 275.7 ms in the profile: the split is what lets the tracker answer within one period. At twice the mapping time the utilisation was 0.72 and 0 keyframes were refused: the three places of the queue absorbed the bursts in which keyframes come (<a href="#fig-rt-frames" class="quarto-xref">Figure&nbsp;<span>17.2</span></a>). At four times, with mapping busy almost all the time, 112 were refused and the latency stayed under the bound of <a href="#eq-rt-bound" class="quarto-xref">Equation&nbsp;<span>17.5</span></a> instead of growing without limit (<a href="#fig-rt-twothread" class="quarto-xref">Figure&nbsp;<span>17.7</span></a>). The ATEs in <a href="#tbl-rt-twothread" class="quarto-xref">Table&nbsp;<span>17.2</span></a> differ by less than chapter 16’s 1 m floor, so one run of 600 frames cannot say whether the refused keyframes cost accuracy. Check T1 recomputes every schedule with <a href="#eq-rt-lindley" class="quarto-xref">Equation&nbsp;<span>17.1</span></a>, checks that offered keyframes equal made plus refused, and that no latency exceeds the bound.</p>
+<p>With mapping on its own core, the tracking thread’s 99th-percentile latency is 22.7 ms, against the single thread’s 275.7 ms in the profile: the split is what lets the tracker answer within one period. At twice the mapping time the utilisation was 0.72 and 0 keyframes were refused: the three places of the queue absorbed the bursts in which keyframes come (<a href="#fig-rt-frames" class="quarto-xref">Figure&nbsp;<span>17.2</span></a>). At four times, with mapping busy almost all the time, 112 were refused and the latency stayed under the bound of <a href="#eq-rt-bound" class="quarto-xref">Equation&nbsp;<span>17.5</span></a> instead of growing without limit (<a href="#fig-rt-twothread" class="quarto-xref">Figure&nbsp;<span>17.7</span></a>). The ATEs in <a href="#tbl-rt-twothread" class="quarto-xref">Table&nbsp;<span>17.3</span></a> differ by less than chapter 16’s 1 m floor, so one run of 600 frames cannot say whether the refused keyframes cost accuracy. Check T1 recomputes every schedule with <a href="#eq-rt-lindley" class="quarto-xref">Equation&nbsp;<span>17.1</span></a>, checks that offered keyframes equal made plus refused, and that no latency exceeds the bound.</p>
 <div id="fig-rt-twothread" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-rt-twothread-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1406,7 +1459,7 @@ Figure&nbsp;17.8: Forty frames, seven of them with a service time of 1.6 periods
 <div id="tbl-rt-sweep" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-rt-sweep-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;17.3: The time of each setting, alone on frames 0 to 599, and its keyframes over all of KITTI 00. The base has 2000 features, a bundle adjustment window of 10 and a keyframe ratio of 0.7, and each row changes one of them.
+Table&nbsp;17.4: The time of each setting, alone on frames 0 to 599, and its keyframes over all of KITTI 00. The base has 2000 features, a bundle adjustment window of 10 and a keyframe ratio of 0.7, and each row changes one of them.
 </figcaption>
 <div aria-describedby="tbl-rt-sweep-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
@@ -1462,11 +1515,11 @@ Table&nbsp;17.3: The time of each setting, alone on frames 0 to 599, and its key
 </div>
 <p>Only 500 features met the whole budget (<a href="#fig-rt-budget" class="quarto-xref">Figure&nbsp;<span>17.9</span></a>), at 26.5 ms on average and 70.2 ms at the 99th percentile. 1000 features stay well below 50 ms on average, at 36.5 ms, and miss the second condition with 116.7 ms. That verdict turns with the day. Four runs on a quiet machine gave 114.6, 92.8, 105.8 and 116.7 ms, so this setting lies on the limit, and one run cannot tell you on which side. The window of 3 and the ratio 0.5 have means below 50 ms too, and 99th percentiles far above the period. That percentile is set by keyframe frames, and only fewer features bring those near one period here.</p>
 <p>What does it cost? Until December 2026 this page answered from one run per setting. In three full runs, with small changes of the program between them, 1000 features gave an ATE of 2.70, 4.04 and 2.47 m. The base was 1.77, 1.74 and 1.94 m. So the table said “resolved” or “unresolved” for the same setting, depending on the day. The rule behind the word was at fault. It measured the spread between runs on the base system only, and assumed that a weakened system scatters no more than that.</p>
-<p><code>diag_sweep.py</code> runs every setting from 8 start frames. A change is resolved when the medians differ by more than the ground truth can be trusted, 1.00 m or 0.20 points, and a rank-sum test finds the two groups of runs too far apart for chance (<a href="#tbl-rt-accuracy" class="quarto-xref">Table&nbsp;<span>17.4</span></a>).</p>
+<p><code>diag_sweep.py</code> runs every setting from 8 start frames. A change is resolved when the medians differ by more than the ground truth can be trusted, 1.00 m or 0.20 points, and a rank-sum test finds the two groups of runs too far apart for chance (<a href="#tbl-rt-accuracy" class="quarto-xref">Table&nbsp;<span>17.5</span></a>).</p>
 <div id="tbl-rt-accuracy" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-rt-accuracy-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;17.4: The accuracy of each setting over all of KITTI 00, medians and ranges of 8 runs from start frames 0 to 7.
+Table&nbsp;17.5: The accuracy of each setting over all of KITTI 00, medians and ranges of 8 runs from start frames 0 to 7.
 </figcaption>
 <div aria-describedby="tbl-rt-accuracy-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
@@ -1560,7 +1613,7 @@ Figure&nbsp;17.9: Each configuration’s 99th-percentile time per frame against 
 </figcaption>
 </figure>
 </div>
-<p>The times in <a href="#tbl-rt-sweep" class="quarto-xref">Table&nbsp;<span>17.3</span></a> are one run each on a shared machine; the load average while they ran is stored with each (<code>sw_*_load</code> in <code>results.json</code>). They can move by tens of percent between runs, so the table shows which changes meet the budget with a margin and which sit at its edge, not a ranking of changes within a few milliseconds of each other.</p>
+<p>The times in <a href="#tbl-rt-sweep" class="quarto-xref">Table&nbsp;<span>17.4</span></a> are one run each on a shared machine; the load average while they ran is stored with each (<code>sw_*_load</code> in <code>results.json</code>). They can move by tens of percent between runs, so the table shows which changes meet the budget with a margin and which sit at its edge, not a ranking of changes within a few milliseconds of each other.</p>
 </section>
 <section id="sec-rt-sparse" class="level2" data-number="17.8">
 <h2 data-number="17.8" class="anchored" data-anchor-id="sec-rt-sparse"><span class="header-section-number">17.8</span> Sparsity and memory</h2>
@@ -1614,7 +1667,7 @@ Figure&nbsp;17.10: One linear solve of the KITTI 00 pose graph against the numbe
 <div id="tbl-rt-checks" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-rt-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;17.5: Checks of the chapter 17 lab, outcomes of the full run.
+Table&nbsp;17.6: Checks of the chapter 17 lab, outcomes of the full run.
 </figcaption>
 <div aria-describedby="tbl-rt-checks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
@@ -2216,7 +2269,7 @@ torn frames at 150, 151, ... 199 ms, nothing shared safely:
 <section id="sec-rt-disagree" class="level2" data-number="17.13">
 <h2 data-number="17.13" class="anchored" data-anchor-id="sec-rt-disagree"><span class="header-section-number">17.13</span> When your numbers disagree</h2>
 <p>Timing numbers disagree more often than any other kind, and the causes are rarely in the code being timed. The method is to hold everything fixed except one thing and to read the quantity the comparison rests on.</p>
-<p>A time per frame is several times another chapter’s for the same code. Chapter 16 measured 138 ms per frame, this chapter 64.9 ms. Before comparing algorithms, compare conditions: chapter 16 runs 21 configurations at once, each process free to start as many BLAS threads as the machine has cores; this chapter runs one process with every library on one thread. The test that would separate the two is the same 200 frames alone, once with one BLAS thread and once with the default 32. Run twice each after the lab, at load averages between 15 and 19, it gave 194 and 82 ms per frame with one thread and 130 and 89 ms with 32: the spread between two runs of the same setting was larger than the difference between settings, so on this machine, at that load, the cause is not isolated (<code>ledger.md</code>). What the test does show is the size of the noise any timing comparison here has to beat.</p>
+<p>A time per frame is several times another chapter’s for the same code. Chapter 16 measured 325 ms per frame, this chapter 64.9 ms. Before comparing algorithms, compare conditions: chapter 16 runs 21 configurations at once, each process free to start as many BLAS threads as the machine has cores; this chapter runs one process with every library on one thread. The test that would separate the two is the same 200 frames alone, once with one BLAS thread and once with the default 32. Run twice each after the lab, at load averages between 15 and 19, it gave 194 and 82 ms per frame with one thread and 130 and 89 ms with 32: the spread between two runs of the same setting was larger than the difference between settings, so on this machine, at that load, the cause is not isolated (<code>ledger.md</code>). What the test does show is the size of the noise any timing comparison here has to beat.</p>
 <p>A queue model’s prediction misses the real replay. Feed the model the replay’s own measured send and service times. If it then reproduces the drops, as it did here (check D2), the model is right and the service times changed: here the mean went from 64.9 ms in the profile to 56.6 ms in the replay, for reasons this chapter did not separate. If it still misses, the queue rule in the model and in the code differ; test the two on a hand case such as <a href="#sec-rt-queue" class="quarto-xref"><span>Section 17.4</span></a>’s seven frames.</p>
 <p>The same configuration is faster alone than in a batch. In the first smoke run the base configuration took 1.66 times as long per frame in a batch of seven processes as alone, on a machine with 32 cores. Cores are not independent: they share memory bandwidth, caches and a power budget. Time a configuration alone before judging it against a budget, and store the load average with the number.</p>
 <p>A trajectory is accurate frame by frame but its error against the ground truth is huge. Count the poses against the frames. If there are fewer poses than frames and nothing reported a loss, a queue dropped frames and the poses are being matched to the wrong ground truth; the gaps in the frame numbers, or in the stamps when there are no numbers, show where.</p>
