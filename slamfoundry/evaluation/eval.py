@@ -4,7 +4,7 @@ Trajectories are arrays of 4x4 poses T_WB(i) (body in world) with timestamps in 
 """
 import warnings
 import numpy as np
-from ..core.time import NS, check_step, to_ns
+from ..core.time import NS, check_step, shift, to_ns
 from ..core.pose import inv_T, rotation_angle, umeyama        # umeyama also serves frontend.registration
 
 
@@ -34,12 +34,12 @@ def associate(t_ref, t_est, max_dt, offset=0.0):
 
 
 def _in_ns(ref, est, max_dt, offset):
-    """The stamps of two trajectories, with max_dt and offset turned from seconds into the nanoseconds of the stamps."""
+    """The stamps of two trajectories, the estimate's shifted by offset, and max_dt, both turned from seconds into the nanoseconds of the stamps."""
     if not (hasattr(ref, "stamps") and hasattr(est, "stamps")):
         raise TypeError("associate needs two trajectories or two arrays of times, not one of each")
     for t in (ref.stamps, est.stamps):
         check_step(t, stacklevel=4)
-    return ref.stamps, est.stamps, np.rint(max_dt * NS), to_ns(offset)
+    return ref.stamps, shift(est.stamps, to_ns(offset)), np.rint(max_dt * NS), 0
 
 
 def _question_times(t_ref, t_est, max_dt):
@@ -58,6 +58,8 @@ def _question_times(t_ref, t_est, max_dt):
 
 # ---------- alignment ----------
 
+MODES = ("se3", "sim3", "yaw", "none")
+
 def yaw_align(X, Y):
     """Rotation about z only, plus translation: the 4-DoF alignment for visual-inertial runs, where gravity
     makes roll and pitch observable. The z residual does not depend on the yaw, so the yaw solves a 2D problem."""
@@ -74,6 +76,8 @@ def align(T_ref, T_est, mode="se3"):
     """Return T_est moved into the reference frame, and the (c, R, t) used.
     mode: 'se3' (rotation and translation), 'sim3' (plus scale), 'yaw' (4-DoF), 'none'.
     The fit uses positions only, as in the TUM and evo tools."""
+    if mode not in MODES:
+        raise ValueError(f"align: mode {mode!r} is none of {', '.join(MODES)}")
     X, Y = T_est[:, :3, 3], T_ref[:, :3, 3]
     if mode == "none":
         c, R, t = 1.0, np.eye(3), np.zeros(3)
@@ -98,6 +102,8 @@ def ate(T_ref, T_est):
 def rpe(T_ref, T_est, delta=1):
     """Relative pose error over a fixed frame gap: E_i = (Q_i^-1 Q_{i+d})^-1 (P_i^-1 P_{i+d}).
     Returns translation errors (m) and rotation errors (rad). Independent of any global alignment."""
+    if not delta >= 1:
+        raise ValueError(f"rpe: delta is a gap of at least one frame, got {delta}")
     dQ = inv_T(T_ref[:-delta]) @ T_ref[delta:]
     dP = inv_T(T_est[:-delta]) @ T_est[delta:]
     E = inv_T(dQ) @ dP
@@ -113,7 +119,7 @@ def kitti_segment_errors(T_gt, T_est, lengths=(100, 200, 300, 400, 500, 600, 700
     """The KITTI odometry metric, re-implemented from the devkit's evaluate_odometry.cpp [@geiger2012kitti]:
     for every 10th first frame and each length L, the last frame is the first one whose ground-truth path distance
     exceeds L; the error of the relative pose over that segment is divided by L.
-    Returns an array of rows (first_frame, L, t_err per metre, r_err in rad per metre)."""
+    Returns an array of rows (first_frame, L, t_err per metre, r_err in rad per metre), with no row if the path is too short."""
     dist = path_length(T_gt)
     rows = []
     for f in range(0, len(T_gt), step):
@@ -124,11 +130,13 @@ def kitti_segment_errors(T_gt, T_est, lengths=(100, 200, 300, 400, 500, 600, 700
             l = idx[0]
             E = inv_T(inv_T(T_est[f]) @ T_est[l]) @ (inv_T(T_gt[f]) @ T_gt[l])
             rows.append((f, L, np.linalg.norm(E[:3, 3]) / L, rotation_angle(E[:3, :3]) / L))
-    return np.array(rows)
+    return np.array(rows, float).reshape(-1, 4)
 
 
 def kitti_score(T_gt, T_est):
     """Mean translation error (fraction of distance) and mean rotation error (rad/m) over all segments, the two
     numbers the devkit writes to stats.txt. Multiply by 100 for percent; by 180/pi * 100 for deg per 100 m."""
     r = kitti_segment_errors(T_gt, T_est)
+    if not len(r):
+        raise ValueError(f"no segment to score: the path is {path_length(T_gt)[-1]:.1f} m long and the shortest segment is 100 m")
     return r[:, 2].mean(), r[:, 3].mean()
