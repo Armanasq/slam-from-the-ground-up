@@ -4,6 +4,13 @@ For someone who has a task and does not know the library yet. Each name is writt
 then `vio.run_window(...)`. The docstring says what goes in and in which units, and the chapter explains why it works. Where the files
 are, and which module may use which, is in [How slamfoundry is put together](architecture.md).
 
+## Data of my own
+
+| I have | I want | Call |
+|---|---|---|
+| a camchain of Kalibr | cameras, their place on the robot and the time offset | `io.kalibr.cameras`; compare `T_BC[:3, 3]` with the robot, and `size` with an image |
+| an imu.yaml of Kalibr | the noise for an estimator | `vio.Noise(**io.kalibr.imu(path).noise)` |
+
 ## Sensors to motion
 
 | I have | I want | Call | Chapter |
