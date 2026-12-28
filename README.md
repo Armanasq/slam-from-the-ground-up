@@ -145,7 +145,7 @@ python setup.py build_ext --inplace
 ```
 
 The C++ kernels are used when they are there; `SLAMFOUNDRY_NATIVE=0` turns them off, and the labs run without them. The CUDA
-kernels run only with `SLAMFOUNDRY_CUDA=1`, and it is an error to ask for one that was not built. Tests hold each kernel to the NumPy code, either bit for bit or within a stated rounding
+kernels run only with `SLAMFOUNDRY_CUDA=1`, and it is an error to ask for one that was not built; `SLAMFOUNDRY_CUDA=auto` takes the card where there is one and the processor elsewhere. Tests hold each kernel to the NumPy code, either bit for bit or within a stated rounding
 error. [The kernel notes](docs/native-kernels.md) give the measured gains, held-out data included, and the
 kernels that were dropped because they did not pay.
 
