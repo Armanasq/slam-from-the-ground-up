@@ -702,8 +702,73 @@ def run_registration(first=100):
     return ok
 
 
+def solutions_over(x1, x2, got, ref):
+    """Rule 2 for minimal.five_point: got and ref, the kernel's and NumPy's answers for the samples x1, x2, as sets up to sign. Returns the largest
+    difference of each sample, and for those over 1e-12 the ratio to the most that a last-bit change of x moves NumPy's own answer (20 random
+    directions). Allowed: 10. A sample that shows one keypoint three times has infinitely many solutions, so both answers are arbitrary: NaN."""
+    from slamfoundry import minimal
+
+    def apart(a, b, k):
+        e, f = (E[s == k] for E, s in (a, b))
+        if not (len(e) and len(f)):
+            return 2.0 * (len(e) != len(f))
+        d = np.minimum(np.abs(e[:, None] - f[None]).max((2, 3)), np.abs(e[:, None] + f[None]).max((2, 3)))
+        return max(d.min(0).max(), d.min(1).max())
+    d = np.array([np.nan if any(np.unique(x[k], axis=0, return_counts=True)[1].max() > 2 for x in (x1, x2)) else apart(got, ref, k) for k in range(len(x1))])
+    over, rng = np.flatnonzero(d > 1e-12), np.random.default_rng(0)
+    move = np.zeros(len(over))
+    with _native.off():
+        for _ in range(20):
+            again = minimal.five_point(*(np.nextafter(x[over], x[over] + rng.choice([-1, 1], x[over].shape)) for x in (x1, x2)))
+            near = ref[0][np.isin(ref[1], over)], np.searchsorted(over, ref[1][np.isin(ref[1], over)])
+            move = np.maximum(move, [apart(again, near, k) for k in range(len(over))])
+    return d, d[over] / np.maximum(move, 1e-300)
+
+
+def run_minimal(which="dev"):
+    """The five-point solver on samples of real matches, and the driver around it on three kinds of image pairs. The job the kernel is for is the
+    third: a loop candidate that is none, where RANSAC draws all its 2000 samples. With good matches it draws 32, and nearly all of the time is the
+    least squares afterwards; those two rows have no bar. The driver's error against the ground truth is in tools/minimal_solvers.py; here its
+    answers must agree."""
+    import minimal_solvers as ms
+    from slamfoundry import minimal
+    K, E = ms.Kitti(ms.SEQ[which][0]), ms.Euroc(ms.SEQ[which][1])
+    ok, rng = True, np.random.default_rng(0)
+    n = len(K.T)
+    for name, D, pairs in (("gap 1", K, [(i, i + 1) for i in range(100, n - 1, n // 7)]), ("gap 32", E, [(i, i + 32) for i in range(E.lo, E.hi, (E.hi - E.lo) // 6)]),
+                           ("unrelated", K, [(i, i + n // 2) for i in range(100, n // 2, n // 10)])):
+        P = []
+        for i, j in pairs:
+            a, b = D.points(i), D.points(j)
+            p, q = ms.match(a, b)
+            P.append((a[0][p], b[0][q]))
+        name = f"{D.name}, {name}"
+        k = [minimal._samples(len(p[0]), 5, 200, rng) for p in P]
+        x1, x2 = (np.concatenate([p[c][i] for p, i in zip(P, k)]) for c in (0, 1))
+        a, b, x, y = race(lambda: minimal.five_point(x1, x2), 15)
+        d, ratio = solutions_over(x1, x2, x, y)
+        print(f"minimal   {name}: {len(d)} samples, {(d > 1e-12).sum()} over 1e-12, largest ratio to a last-bit change {ratio.max(initial=0):.1f} (allowed 10), "
+              f"{np.isnan(d).sum()} without a finite set of solutions")
+        ok &= row("minimal", f"five_point, {len(d)} samples, {name}", 5, a, b, bool((ratio <= 10).all()))
+
+        def job():
+            out = []
+            for p in P:
+                try:
+                    E_ = minimal.ransac_five_point(*p, D.K)[0]
+                    out.append(E_ * np.sign(E_.flat[np.abs(E_).argmax()]))
+                except ValueError:
+                    out.append(np.zeros((3, 3)))
+            return np.array(out)
+        a, b, x, y = race(job, 5)
+        e = np.abs(x - y).max()
+        print(f"minimal   {len(P)} pairs, {sum(t.any() for t in x)} with a pose; E differs by {e:.0e}")
+        ok &= row("minimal", f"job: ransac_five_point, {name}", 1.5 if "unrelated" in name else 0, a, b, e <= 1e-6)
+    return ok
+
+
 RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
-        "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration}
+        "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration, "minimal": run_minimal}
 CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cuda": run_maps_cuda,
         "ba_cuda": run_ba_cuda}
 

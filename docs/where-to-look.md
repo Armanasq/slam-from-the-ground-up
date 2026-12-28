@@ -13,7 +13,10 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | two calibrated cameras, not rectified | rectified images | `camera.rectifying_rotations`, `camera.rectify_map`, then `cv2.remap` | 07 |
 | a rectified pair | the row offset that is left in it | `vo.stereo_row_offset`; `vio.klt_tracks` needs it | 10 |
 | stereo images | odometry, or a map with loop closing | `vo.stereo_vo`, `system.run` | 10, 16 |
-| matches between two images of one camera | the relative pose, without scale | `twoview.ransac_essential` on normalised points, then `twoview.relative_pose` | 09 |
+| matches between two images of one camera | the relative pose, without scale | `minimal.ransac_five_point` on normalised points, then `twoview.relative_pose`. It takes a plane and many wrong matches, and raises `ValueError` where unrelated matches would agree as well. The chapter builds `twoview.ransac_essential`, from eight points | 09 |
+| the same, of a plane or from a camera that only turned | every pose that explains it | `twoview.ransac_homography`, then `twoview.decompose_homography` | 09 |
+| points of a map and where an image shows them | the camera's pose | `minimal.ransac_p3p`, in the library's own code; `vo.pnp_ransac` is OpenCV's and about 25 times faster | 10 |
+| samples of five matches, or of three points | every pose each sample allows, for a RANSAC of my own | `minimal.five_point`, `minimal.p3p`; whether a consensus beats chance: `minimal.false_alarms` | 09 |
 | LiDAR scans | odometry | `lio.Odometry`; look at `lost` afterwards | 26 |
 | LiDAR scans and an IMU | odometry with bias estimates | `lio.LIO` | 26 |
 | two point clouds and a rough guess | the pose between them | `registration.register`; look at `stopped` and `weakest` | 24 |
