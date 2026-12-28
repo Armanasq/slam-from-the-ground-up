@@ -1240,7 +1240,7 @@ Figure&nbsp;31.4: EuRoC V2_01, ground truth only. Left: three seconds with a lar
 </section>
 <section id="can-the-runs-answer-the-question" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="can-the-runs-answer-the-question">Can the runs answer the question?</h3>
-<p>Before any run, the authors’ own five runs per sequence <span class="citation" data-cites="dpvocode"><a href="../../references.html#ref-dpvocode" role="doc-biblioref">[198]</a></span> decide what the rule of <a href="../35-reproducing-a-paper/index.html#sec-repro-median-hand" class="quarto-xref"><span>Section 35.7.1</span></a> can resolve. They span 50, 53, 57, 62, 70 mm on V2_01, 38, 44, 49, 53, 74 mm on V2_02 and 151, 165, 211, 213, 226 mm on V2_03. On each sequence every run lies within a factor 1.5 of the median (check A1), so the rule’s factor is wider than the run-to-run spread and a verdict can fail only for a real shift. The same numbers limit the comparison with the reader’s M3. M3’s V2_01 ATE, 45.5 mm, lies below all five of the authors’ V2_01 runs; its V2_02 ATE, 50.6 mm, lies inside their V2_02 range, so five runs cannot order the two systems on V2_02. V2_01 gets 10 runs here, V2_02 and V2_03 the paper’s 5.</p>
+<p>Before any run, the authors’ own five runs per sequence <span class="citation" data-cites="dpvocode"><a href="../../references.html#ref-dpvocode" role="doc-biblioref">[198]</a></span> decide what the rule of <a href="../35-reproducing-a-paper/index.html#sec-repro-median-hand" class="quarto-xref"><span>Section 35.7.1</span></a> can resolve. They span 50, 53, 57, 62, 70 mm on V2_01, 38, 44, 49, 53, 74 mm on V2_02 and 151, 165, 211, 213, 226 mm on V2_03. On each sequence every run lies within a factor 1.5 of the median (check A1), so the rule’s factor is wider than the run-to-run spread and a verdict can fail only for a real shift. The same numbers limit the comparison with the reader’s M3. M3’s V2_01 ATE, 44.8 mm, lies below all five of the authors’ V2_01 runs. Its V2_02 ATE, 43.9 mm, lies at the lower edge of theirs and is one run, so five runs cannot order the two systems on V2_02. V2_01 gets 10 runs here, V2_02 and V2_03 the paper’s 5.</p>
 <div class="no-row-height column-margin column-container"></div></section>
 <section id="the-runs" class="level3 page-columns page-full">
 <h3 class="anchored" data-anchor-id="the-runs">The runs</h3>
@@ -1538,14 +1538,14 @@ Table&nbsp;31.5: ATE in mm. The sensors differ: DPVO sees one camera, M3 and ORB
 <tr class="odd">
 <td>V2_01</td>
 <td style="text-align: right;">54.7</td>
-<td style="text-align: right;">45.5</td>
+<td style="text-align: right;">44.8</td>
 <td style="text-align: right;">37.4</td>
 <td style="text-align: right;">24.5</td>
 </tr>
 <tr class="even">
 <td>V2_02</td>
 <td style="text-align: right;">50.0</td>
-<td style="text-align: right;">50.6</td>
+<td style="text-align: right;">43.9</td>
 <td style="text-align: right;">13.9</td>
 <td style="text-align: right;">13.2</td>
 </tr>
@@ -1561,7 +1561,7 @@ Table&nbsp;31.5: ATE in mm. The sensors differ: DPVO sees one camera, M3 and ORB
 </div>
 </figure>
 </div>
-<p>The three systems do not see the same sensors, so the table orders them on this data only. ORB-SLAM3 with a stereo pair and an IMU is the most accurate on all three sequences, by the widest margin on V2_03, where DPVO’s median is 214.0 mm and ORB-SLAM3’s 37.0 mm. Against the reader’s M3, the authors’ spread decides, as <a href="#sec-learned-dpvo" class="quarto-xref"><span>Section 31.4</span></a> predicted. On V2_01 M3’s 45.5 mm lies below every one of the ten DPVO runs, so M3 is better there. On V2_02 M3’s 50.6 mm lies above three of the five and below two, with the medians less than a millimetre apart, so these runs order nothing on V2_02. Sim(3) also removed a free scale from DPVO’s numbers and not from M3’s, and it can only lower a number, so the V2_01 ordering would stand under a common alignment.</p>
+<p>The three systems do not see the same sensors, so the table orders them on this data only. ORB-SLAM3 with a stereo pair and an IMU is the most accurate on all three sequences, by the widest margin on V2_03, where DPVO’s median is 214.0 mm and ORB-SLAM3’s 37.0 mm. Against the reader’s M3, the authors’ spread decides, as <a href="#sec-learned-dpvo" class="quarto-xref"><span>Section 31.4</span></a> predicted. On V2_01 M3’s 44.8 mm lies below every one of the ten DPVO runs, so M3 is better there. On V2_02 M3’s 43.9 mm lies below all five, but by less than 2 mm, and it is a single run. With noise of one grey level added to the images, two of M3’s six runs lie above DPVO’s best (<code>tools/window_flights.py</code>), so these runs order nothing on V2_02. Sim(3) also removed a free scale from DPVO’s numbers and not from M3’s, and it can only lower a number, so the V2_01 ordering would stand under a common alignment.</p>
 </section>
 </section>
 <section id="sec-learned-kitti" class="level2 page-columns page-full" data-number="31.5">
