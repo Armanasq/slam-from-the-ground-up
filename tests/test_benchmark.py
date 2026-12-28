@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import benchmark as b                                                    # noqa: E402
 
 from slamfoundry import compare                                          # noqa: E402
+from slamfoundry.core.types import Trajectory                            # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -60,7 +61,7 @@ def test_a_second_call_makes_only_what_is_missing(plants, capsys):
     after = {r["sequence"]: r for r in json.loads(out.read_text())["runs"]}
     assert set(after) == set(first)
     if not b.version()["uncommitted"]:                                   # a changed library is measured again
-        assert all(f"plant:{k} is there" in said for k in b.PLANTS if k != "crash") and "planted crash" in said
+        assert all(f"plant:{k} draw 0 is there" in said for k in b.PLANTS if k != "crash") and "planted crash" in said
 
 
 def test_a_time_under_load_is_marked(plants):
@@ -80,6 +81,60 @@ def test_the_registry_names_every_recording_and_no_closed_one_is_run():
     for pipeline, sequence in (("keyframe_slam", "V1_02_medium"), ("lio", "kitti_05")):
         with pytest.raises(ValueError, match="no run"):
             b.build(pipeline, sequence, 1)
+
+
+def test_a_draw_is_a_change_of_one_grey_level():
+    image = np.random.default_rng(1).integers(0, 256, (120, 160)).astype(np.uint8)
+    one = b.noisy([image], 1, 7)[0]
+    assert b.noisy([image], 0, 7)[0] is image
+    assert np.array_equal(one, b.noisy([image], 1, 7)[0]) and not np.array_equal(one, b.noisy([image], 2, 7)[0])
+    d = one.astype(int) - image
+    assert np.abs(d).max() == 1 and 0.62 <= (d != 0).mean() <= 0.71
+
+
+def test_the_median_and_range_of_draws():
+    run = dict(pipeline="keyframe_slam", sequence="s", frames_asked=0, status="ok", use="development", times_usable=False,
+               ms_per_frame_median=9.0, frames=10, frames_lost=0, peak_mb=1.0, rpe_m=0.0, causal_rpe_m=0.0, kitti_percent=None,
+               causal_kitti_percent=None)
+    runs = [dict(run, ate_m=a, causal_ate_m=2 * a) for a in (3.0, 1.0, 2.0)]
+    runs.append(dict(pipeline="keyframe_slam", sequence="s", frames_asked=0, status="failed", use="development"))
+    e, = b.summary(runs)
+    assert (e["draws"], e["ok"]) == (4, 3)
+    assert e["corrected_ate_m"] == [2.0, 1.0, 3.0] and e["causal_ate_m"] == [4.0, 2.0, 6.0]
+    assert e["ms_per_frame_median"] is None                              # no run was made at a load that allows a time
+    lio, = b.summary([dict(run, pipeline="lio", ate_m=1.0)])
+    assert lio["causal_ate_m"] == [1.0] * 3 and lio["corrected_ate_m"] is None
+
+
+def test_the_page_is_made_from_the_record():
+    import benchmark_page
+    record = json.loads((ROOT / "docs" / "benchmarks.json").read_text())
+    assert (ROOT / "docs" / "benchmarks.md").read_text() == benchmark_page.page(record)
+
+
+def test_two_systems_are_scored_on_the_frames_both_have():
+    import compare_others as other
+    images = np.arange(10, dtype=np.int64) * 50_000_000
+    poses = np.tile(np.eye(4), (10, 1, 1))
+    poses[:, 0, 3] = np.arange(10)
+    ours = Trajectory(images[1:], poses[1:])                             # starts a frame late
+    theirs = Trajectory(np.delete(images, 4) + 300, np.delete(poses, 4, 0))   # lost a frame, stamps printed to 0.3 us
+    stopped = Trajectory(images[:3], poses[:3])                          # gave up: fails, and takes no frame from the others
+    (a, c, s), n, share = other.common_frames([ours, theirs, stopped], images)
+    assert n == 8 and s is None and share == [0.9, 0.9, 0.3]
+    assert np.array_equal(a.stamps, c.stamps) and np.array_equal(a.T[:, 0, 3], [1, 2, 3, 5, 6, 7, 8, 9])
+    assert np.array_equal(a.T, c.T)                                      # each stamp has the pose that came with it
+
+
+def test_a_verdict_row_says_whose_errors_are_larger():
+    import compare_others as other
+    v = compare.judge({"s": [2.0, 2.1, 2.2, 2.3, 2.4]}, {"s": [1.0, 1.1, 1.2, 1.3, np.inf]}, ("ours", "theirs"))
+    row = other.verdict_row("s", "ATE, cm", 7, 9, v, ([1.0, 0.5], [0.25]))
+    assert row[2:6] == ["7 of 9", "2.2 (2.0 to 2.4)", "1.1 (1.0 to 1.3), 1 failed", "50.0 % / 25.0 %"]
+    assert row[6] == {"A": "ours better", "B": "**ours worse**", "cannot tell": "cannot tell"}[v.answer]
+    flipped = compare.judge({"s": [1.0, 1.1, 1.2, 1.3, 1.4]}, {"s": [2.0, 2.1, 2.2, 2.3, 2.4]})
+    assert other.verdict_row("s", "ATE, cm", 7, 9, flipped, ([1.0], [1.0]))[6] == "ours better"
+    assert other.verdict_row("s", "ATE, cm", 7, 9, compare.judge(flipped.errors[1], flipped.errors[0]), ([1.0], [1.0]))[6] == "**ours worse**"
 
 
 @pytest.mark.parametrize("path", sorted(ROOT.glob("docs/benchmarks.json")))
