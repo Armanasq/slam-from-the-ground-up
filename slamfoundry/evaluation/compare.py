@@ -303,7 +303,8 @@ def _clocks(refs, A, B, names):
 def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, clock=0.0):
     """The verdict on trajectories: A and B {sequence: [Trajectory or None, ...]}, refs {sequence: Trajectory}. align as in eval.align.
     clock: by how much the reference's clock may be wrong, s. All runs are scored again with it early and late by that much, and a verdict that does
-    not survive both is withdrawn. So is one that does not survive the clock that the runs of both systems give the reference."""
+    not survive both is withdrawn. So is one that does not survive the clock that the runs of both systems give the reference.
+    Whole poses are paired and none is interpolated: an offset below half the time between two poses changes no score, and its error stays in all."""
     missing = sorted((set(A) | set(B)) - set(refs))
     if missing:
         raise ValueError(f"no reference for {missing}")

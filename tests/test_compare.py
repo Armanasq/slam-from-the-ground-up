@@ -167,14 +167,15 @@ def test_the_clock_that_both_systems_give_the_reference():
 
 
 def test_a_verdict_has_to_survive_the_clock_that_the_runs_give():
-    """The reference is 30 ms late. A is the more accurate system, but its stamps are 20 ms late as well, so the reference flatters it less wrongly
-    than B: B's errors are those of the clock. Set right, by the 10 ms that both share, A no longer wins."""
-    ref = {"s": turning(late=0.03)}
-    A, B = runs(0.02, 0, late=0.02), runs(0.004, 20)
-    r = compare.compare(A, B, ref, max_dt=0.05)
+    """The reference is 30 ms late and has a pose every 50 ms, so B is scored against the poses next to the right ones. A's stamps are 8 ms late as well: 22 ms
+    are left, less than half a step, A is scored against the right poses and seems better, with an error of its own that is larger. With the clock set
+    right B is better: the verdict is withdrawn, and the report says why."""
+    ref, A, B = {"s": turning(late=0.03)}, runs(0.01, 0, late=0.008), runs(0.002, 20)
     raw = compare.judge(*({"s": [compare.score(ref["s"], x, max_dt=0.05)[0] for x in X["s"]]} for X in (A, B)))
-    fair = compare.judge(*({"s": [compare.score(ref["s"], x, max_dt=0.05, clock=0.03)[0] for x in X["s"]]} for X in (A, B)))
-    assert raw.answer == "A" and fair.answer == "B" and "ms too late" in str(r)
+    assert raw.answer == "A"
+    r = compare.compare(A, B, ref, ("first", "second"), max_dt=0.05)
+    assert r.answer == "cannot tell" and r.needed is None and "clock set right the answer would be second" in r.why
+    assert any("ms too late" in n for n in r.notes) and "CANNOT TELL" in str(r)
 
 
 def test_lines_that_repeat_the_last_pose(folder, capsys):
