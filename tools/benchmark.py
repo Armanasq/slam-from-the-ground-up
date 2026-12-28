@@ -4,8 +4,8 @@ usage: python tools/benchmark.py [--out docs/benchmarks.json] [--frames N] [--on
        python tools/benchmark.py --smoke [--jobs J] [--frames N, 200 by default] [--keep DIR]
 
 Pipelines: lio (lio.Odometry), lidar_slam, keyframe_slam, stereo_inertial (vio.StereoInertial). Data from SLAM_KITTI, SLAM_EUROC
-and SLAM_EXTRA. A run that is in the file already, of the same pipeline, sequence, length, library commit and settings, is not
-made again; a failed one is. The errors are score.score's, the losses score.losses', on the poses that the pipeline does not
+and SLAM_EXTRA. A run that is in the file already, of the same pipeline, sequence and length, made by the same commit of the
+library and the same text of this file, is not made again; a failed one is. The errors are score.score's, the losses score.losses', on the poses that the pipeline does not
 call lost. Which sequence was used for what is in docs/registry.csv, see docs/benchmarks.md.
 
 The smoke test, --smoke, passes if all of this holds, fixed before the first run:
@@ -77,7 +77,7 @@ def _lidar(pipeline, seq, n):
         slam = lidar_slam.LidarSLAM()
         o = slam.odometry
         settings.update(slam=slam.cfg._asdict(), output="trajectory() after the last scan, loops included")
-    stamps = ref.stamps[:n]
+    stamps = ref.stamps[:n or None]
 
     def done():
         T = np.array(o.poses) if pipeline == "lio" else slam.trajectory()
@@ -108,7 +108,7 @@ def _keyframe_slam(seq, n):
         number = seq.split("_")[1]
         calib, folder, ref = datasets.kitti_calib(number), datasets.kitti_dir(number), kitti.poses(number)
         K, b, voc, T_BC = calib["P0"][:, :3], camera.stereo_from_P(calib["P0"], calib["P1"])[1], "euroc", np.eye(4)
-        stamps = ref.stamps[:n]
+        stamps = ref.stamps[:n or None]
 
         def load(k):
             return [cv2.imread(str(folder / f"image_{c}" / f"{k:06d}.png"), 0) for c in (0, 1)]
@@ -116,7 +116,7 @@ def _keyframe_slam(seq, n):
         maps, K, b, T_BC = vo.euroc_rectify(seq)
         ref, voc = euroc.groundtruth(seq), "kitti"
         right = {m.stamp: m.data for m in euroc.camera(seq, "cam1")}
-        pairs = [(m.stamp, m.data, right[m.stamp]) for m in euroc.camera(seq, "cam0") if m.stamp in right][:n]
+        pairs = [(m.stamp, m.data, right[m.stamp]) for m in euroc.camera(seq, "cam0") if m.stamp in right][:n or None]
         stamps = np.array([p[0] for p in pairs])
 
         def load(k):
@@ -143,7 +143,7 @@ def _stereo_inertial(seq, n):
     imu = euroc.imu(seq)
     t0, end = imu[0].stamp, imu[-1].stamp
     right = {m.stamp: m.data for m in euroc.camera(seq, "cam1")}
-    pairs = [(m.stamp, m.data, right[m.stamp]) for m in euroc.camera(seq, "cam0") if m.stamp in right and t0 <= m.stamp <= end][:n]
+    pairs = [(m.stamp, m.data, right[m.stamp]) for m in euroc.camera(seq, "cam0") if m.stamp in right and t0 <= m.stamp <= end][:n or None]
     est = vio.StereoInertial(camera.euroc_cameras(seq))
     states, fed = [], 0
 
@@ -365,7 +365,7 @@ def run(todo, out, n=None, jobs=1, keep=None):
     have = {key(r): r for r in record["runs"]}
     want = []
     for pipeline, sequence in todo:
-        frames = n or (KITTI_FRAMES if sequence.startswith("kitti") else 10 ** 9 if pipeline != "plant" else 20)
+        frames = n or (20 if pipeline == "plant" else KITTI_FRAMES if sequence.startswith("kitti") else 0)     # 0: all of it
         old = have.get((pipeline, sequence, frames))
         if old and old["status"] == "ok" and old["version"] == now and old["tool"] == tool and not now["uncommitted"]:
             print(f"{pipeline}:{sequence} is there")
@@ -373,17 +373,23 @@ def run(todo, out, n=None, jobs=1, keep=None):
         want.append((pipeline, sequence, frames))
     if keep:
         Path(keep).mkdir(parents=True, exist_ok=True)
+
+    def write():
+        for r in have.values():                                          # the registry may have learnt more since a run
+            r["use"] = "planted" if r["pipeline"] == "plant" else use_of(r["sequence"])
+        record["runs"] = [have[k] for k in sorted(have)]
+        score.to_json(record, f"{out}.part")
+        os.replace(f"{out}.part", out)
+
     with ThreadPoolExecutor(jobs) as pool:
         running = {pool.submit(spawn, *w, keep): w for w in want}
         for f in as_completed(running):
             pipeline, sequence, frames = running[f]
-            r = {"pipeline": pipeline, "sequence": sequence, "use": "planted" if pipeline == "plant" else use_of(sequence),
-                 "frames_asked": frames, "version": now, "tool": tool, "date": str(datetime.date.today()), **f.result()}
+            r = {"pipeline": pipeline, "sequence": sequence, "frames_asked": frames, "version": now, "tool": tool, "date": str(datetime.date.today()), **f.result()}
             have[key(r)] = r
-            record["runs"] = [have[k] for k in sorted(have)]
-            score.to_json(record, f"{out}.part")
-            os.replace(f"{out}.part", out)
+            write()
             print(line(r), flush=True)
+    write()
     return [have[k] for k in sorted(have)]
 
 
