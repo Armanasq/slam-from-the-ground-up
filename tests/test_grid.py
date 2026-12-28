@@ -149,3 +149,23 @@ def test_pose_graph_chain_reproduces_dead_reckoning():
     x_init = x + np.r_[[np.zeros(3)], rng.normal(0, 0.1, (30, 3))]       # pose 0 holds the prior
     out = gd.pose_graph(x_init, edges)
     assert np.allclose(out[:, :2], x[:, :2], atol=1e-6) and np.allclose(gd.wrap(out[:, 2] - x[:, 2]), 0, atol=1e-7)
+
+
+def test_a_saved_map_reads_back_by_the_rules_of_the_map_server(tmp_path):
+    """Written out here from ROS's map format: cell (x, y) is row height - 1 - y of the image, p = (255 - v) / 255, occupied above
+    occupied_thresh, free below free_thresh. The map server itself gave the same on 99396 cells."""
+    g = gd.Grid(-1.0, 2.0, 0.5, 2.6, 0.1)
+    g.l[0, 0], g.l[3, 1], g.l[-1, -1] = 2.0, -0.5, 0.4
+    g.save(tmp_path / "hall.yaml")
+    y = dict(line.split(": ", 1) for line in (tmp_path / "hall.yaml").read_text().splitlines())
+    raw = (tmp_path / y["image"]).read_bytes()
+    magic, size, top, cells = raw.split(b"\n", 3)
+    w, h = map(int, size.split())
+    v = np.frombuffer(cells, np.uint8).reshape(h, w)
+    p = (255 - v[::-1].T.astype(float)) / 255
+    assert (magic, top) == (b"P5", b"255") and (w, h) == g.l.shape
+    assert np.array_equal(p > float(y["occupied_thresh"]), g.l > 0) and np.array_equal(p < float(y["free_thresh"]), g.l < 0)
+    assert v[-1, 0] == 0 and v[0, -1] == 0                                       # smallest y in the last row, largest in the first
+    assert float(y["resolution"]) == 0.1 and np.allclose(eval(y["origin"]), [-1.0, 2.0, 0.0])
+    with pytest.raises(ValueError, match="yaml"):
+        g.save(tmp_path / "hall.pgm")

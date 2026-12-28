@@ -147,19 +147,30 @@ class Between(Factor):
 class Position(Factor):
     """r = t_i - z: the position of a pose is measured (GNSS after conversion to the map frame, metres), for SE(2) or
     SE(3) poses T_WB = [R, t; 0, 1]. T Exp(d) moves t by R rho, so dr/d(rho, theta) = [R, 0]. # eq-position
-    Assumes the antenna sits at the body origin; a lever arm l adds -R l^ in the rotation columns."""
+    arm: where the antenna sits in the body (m), one place or one per row. Then r = t_i + R_i l - z, and the rotation columns are
+    -R l^. Without it the antenna is taken to sit at the body's origin, and a turn of the body looks like a motion of the arm's length."""
 
-    def __init__(self, G, name, i, z, noise, kernel=L2):
+    def __init__(self, G, name, i, z, noise, kernel=L2, arm=None):
         super().__init__([(name, i)], noise, kernel)
         self.G, self.z = G, np.asarray(z, float)
+        self.arm = None if arm is None else np.asarray(arm, float)
+        if arm is not None and self.arm.shape[-1:] != self.z.shape[-1:]:
+            raise ValueError(f"an arm of shape {self.arm.shape} for positions of {self.z.shape[-1]} coordinates")
 
     def error(self, X, jac=True):
         k = self.z.shape[-1]
+        R = X[:, :k, :k]
         r = X[:, :k, k] - self.z
+        if self.arm is not None:
+            l = np.broadcast_to(self.arm, r.shape)
+            r = r + np.einsum("mij,mj->mi", R, l)
         if not jac:
             return r, None
         J = np.zeros((len(X), k, self.G.dim))
-        J[:, :, :k] = X[:, :k, :k]
+        J[:, :, :k] = R
+        if self.arm is not None:
+            turn = np.stack([-l[:, 1], l[:, 0]], -1)[..., None] if k == 2 else -lie.hat(l)        # d(Exp(theta) l) / d theta
+            J[:, :, k:k + turn.shape[-1]] = R @ turn
         return r, [J]
 
 

@@ -25,6 +25,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | LiDAR scans and an IMU | odometry with bias estimates | `lio.LIO` | 26 |
 | two point clouds and a rough guess | the pose between them | `registration.register`; look at `stopped` and `weakest` | 24 |
 | 2D scans | a relative pose with its covariance, an occupancy grid | `grid.match`, `grid.Grid` | 25 |
+| that grid | a map for a robot running ROS | `Grid.save("map.yaml")` | |
 | radar returns with Doppler | the sensor's velocity | `exotic.doppler_ransac`; look at the size of the mask | 27 |
 | an IMU log at rest | its noise densities | `imu.allan_deviation` | 18 |
 | IMU samples between two images | one factor | `vio.imu_between` | 19 |
@@ -48,6 +49,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | to read a g2o file | `graph.read_g2o` | 13 |
 | a start for a pose graph whose odometry is far off, or whose solve does not converge | `certify.chordal_start` | 33 |
 | a problem of my own, with several kinds of variables | a subclass of `factors.Factor`, `solve.Problem`, `solve.solve` | 13 |
+| to use the position of an antenna that does not sit at the origin of the body | `factors.Position(..., arm=l)`, `l` in body axes | 13 |
 | to know whether my Jacobian is right | `factors.check_factor` | 03 |
 | to know whether the graph holds every variable | the `nullity` in the report of `solve.solve` | 23 |
 | to know why a solve ended with NaN | `failures` in the same report: it names the factor and the measurement | 13 |
