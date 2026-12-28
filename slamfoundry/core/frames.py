@@ -21,6 +21,7 @@ lookup_latest(..., now, max_age_ns) refuses a "latest" transform older than max_
 """
 import numpy as np
 from . import lie
+from .pose import rigid_fault
 
 EXTRAPOLATE = ("raise", "hold", "twist")
 METHODS = ("se3", "so3xr3")
@@ -96,6 +97,12 @@ def _gap_check(dist, outside, max_gap_ns, name):
         raise StaleDataError(f"{name}: extrapolating {dist[outside].max()} ns past the data, > max_gap {max_gap_ns} ns")
 
 
+def _check_rigid(T, name):
+    fault = rigid_fault(T) if np.isfinite(T).all() else "not finite"
+    if fault:
+        raise ValueError(f"{name}: not a rigid transform: {fault}")
+
+
 class TransformBuffer:
     """Frames in a tree; lookup(target, source, stamp) returns T_target_source (maps source coordinates to target)."""
 
@@ -126,6 +133,7 @@ class TransformBuffer:
         T = np.asarray(T, float)
         if T.shape != (4, 4):
             raise ValueError("a static transform is one 4x4 matrix")
+        _check_rigid(T, f"{parent} -> {child}")
         self._attach(parent, child)
         self._edge[child] = ("static", T)
 
@@ -134,6 +142,7 @@ class TransformBuffer:
         T = np.asarray(T, float)
         if T.shape != (len(stamps), 4, 4):
             raise ValueError(f"need ({len(stamps)}, 4, 4) poses, got {T.shape}")
+        _check_rigid(T, f"{parent} -> {child}")
         self._attach(parent, child)
         self._edge[child] = ("dynamic", stamps, T, max_gap_ns)
 
@@ -146,6 +155,7 @@ class TransformBuffer:
             raise ValueError(f"{parent} -> {child} is not an existing dynamic edge")
         if int(stamp) <= e[1][-1]:
             raise ValueError(f"stamp {stamp} ns not after the last one, {e[1][-1]} ns")
+        _check_rigid(np.asarray(T, float), f"{parent} -> {child}")
         self._edge[child] = ("dynamic", np.r_[e[1], np.int64(stamp)], np.concatenate([e[2], np.asarray(T, float)[None]]),
                              e[3] if max_gap_ns is None else max_gap_ns)
 

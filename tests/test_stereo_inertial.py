@@ -1,0 +1,275 @@
+"""StereoInertial on rendered images of a wall, where the motion is known exactly, and init_at_rest on numbers made by hand.
+
+The scene: a textured wall 3 m in front of a stereo pair, seen through cv2.warpPerspective. The body stands still for 1.3 s and then sways and turns; its
+IMU readings are the derivatives of that motion, plus constant biases. So position, attitude and biases are known without slamfoundry."""
+import warnings
+
+import numpy as np
+import pytest
+from slamfoundry import vio
+from slamfoundry.io.kalibr import Camera
+from slamfoundry.pose import rotvec_to_R
+
+cv2 = pytest.importorskip("cv2")
+K = np.array([[300.0, 0, 240], [0, 300.0, 160], [0, 0, 1]])
+SIZE, BASE = (480, 320), 0.12
+R_BC = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0.0]]) @ rotvec_to_R([0.1, 0.05, -0.1])         # the camera looks along body x, not quite straight
+T_BC = np.block([[R_BC, np.array([[0.05], [0.03], [0.02]])], [np.zeros((1, 3)), 1]])
+T_CC0 = np.eye(4); T_CC0[0, 3] = -BASE                                                          # camera 1 is BASE to the right
+BG, UP = np.array([0.02, -0.03, 0.05]), np.array([0, 0, 9.81])
+CAMS = {"cam0": Camera(K, np.zeros(4), "radtan", SIZE, T_BC, np.eye(4), 0.0, None),
+        "cam1": Camera(K, np.zeros(4), "radtan", SIZE, T_BC @ np.linalg.inv(T_CC0), T_CC0, None, None)}
+
+
+def motion(t, rest):
+    """Pose at t: still until `rest`, then swaying by 0.25 m and turning by 0.15 rad, without a jump in velocity or acceleration."""
+    s = max(t - rest, 0.0)
+    g = s**3 / (0.2 + s**3)
+    p = 0.25 * g * np.array([np.sin(1.5 * s), np.sin(2 * s), np.cos(2.5 * s)])
+    return rotvec_to_R(0.15 * g * np.array([np.sin(3 * s), np.sin(2.2 * s + 1), np.cos(2.6 * s)])) @ rotvec_to_R([0.03, -0.05, 0]), p
+
+
+def fly(rest, seconds=4.0, imu_hz=200):
+    t = np.arange(int(seconds * imu_hz) + 1) / imu_hz
+    h = 1e-3
+    gyro, acc = [], []
+    for s in t:
+        (R0, p0), (R, p), (R1, p1) = (motion(s + d, rest) for d in (-h, 0, h))
+        W = R.T @ (R1 - R0) / (2 * h)
+        gyro.append([W[2, 1], W[0, 2], W[1, 0]])
+        acc.append(R.T @ ((p1 - 2 * p + p0) / h**2 + UP))
+    rng = np.random.default_rng(5)
+    px = 0.004                                                                                  # m per pixel of the wall
+    wall = cv2.normalize(cv2.GaussianBlur(rng.uniform(0, 255, (2000, 2800)).astype(np.float32), (0, 0), 3), None, 0, 255, cv2.NORM_MINMAX)
+    images = []
+    for s in t[::imu_hz // 20]:
+        R, p = motion(s, rest)
+        R_WC, pair = R @ R_BC, []
+        for x in 0.0, BASE:
+            c = p + R @ T_BC[:3, 3] + R_WC @ [x, 0, 0]
+            # the wall is x_W = 3; its pixel (i, j) is at y_W = (1400 - i) px, z_W = (1000 - j) px
+            to_wall = np.array([[0, 0, 3.0], [-px, 0, 1400 * px], [0, -px, 1000 * px]]) - np.outer(c, [0, 0, 1])
+            pair.append(cv2.warpPerspective(wall, K @ R_WC.T @ to_wall, SIZE, flags=cv2.INTER_LINEAR).astype(np.uint8))
+        images.append((s, *pair))
+    return (t, np.array(gyro) + BG, np.array(acc)), images
+
+
+@pytest.fixture(scope="module")
+def stood():
+    return fly(1.3)
+
+
+@pytest.fixture(scope="module")
+def moving():
+    return fly(-5.0)
+
+
+def feed(est, imu, images):
+    k, out = 0, []
+    for s, L, R in images:
+        while k < len(imu[0]) and (k == 0 or imu[0][k - 1] < s - 1e-9):
+            est.imu(imu[0][k], imu[1][k], imu[2][k])
+            k += 1
+        out.append(est.images(s, L, R))
+    return out
+
+
+def functions(imu, images, start):
+    """The same flight through the functions, joined by hand."""
+    from slamfoundry import vo
+    maps, Kr, b, T = vo.stereo_rectify(CAMS["cam0"], CAMS["cam1"])
+    frames = [(s, *(cv2.remap(I, *m, cv2.INTER_LINEAR) for I, m in zip((L, R), maps))) for s, L, R in images]
+    tracks = vio.klt_tracks(frames, vo.stereo_row_offset(*frames[0][1:]))
+    x0 = vio.init_at_rest(tracks[:11], Kr, imu) if start == "rest" else vio.init_from_vision(tracks, Kr, b, T, imu)
+    return x0, vio.run_window(tracks, vio.Cam(Kr, b, T), x0, imu, prior_sig=vio.START_SIG)
+
+
+def equal(out, ts, xs):
+    return [t for t, _ in out] == list(ts) and all(np.array_equal(u, v) for (_, a), b in zip(out, xs) for u, v in zip(a, b))
+
+
+def test_it_follows_a_known_motion_from_rest(stood):
+    """The world of the estimate has its origin at the body and a free yaw, so the truth is turned by the yaw at the start. At every image after
+    the start: position within 2 cm (the body moves by up to 0.4 m, and by 2.5 cm between a keyframe and the next image), tilt and turn within 0.3 deg."""
+    imu, images = stood
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        x = feed(vio.StereoInertial(CAMS), imu, images)
+    first = next(i for i, a in enumerate(x) if a is not None)
+    assert first == 20                                                   # 1 s
+    R0, p0 = motion(0, 1.3)
+    Q = x[first].R @ R0.T                                                # no motion yet: the yaw between the two worlds, and the tilt error
+    yaw = rotvec_to_R([0, 0, np.arctan2(Q[1, 0] - Q[0, 1], Q[0, 0] + Q[1, 1])])
+    truth = [motion(s, 1.3) for s, _, _ in images]
+    dp = [np.linalg.norm(a.p - yaw @ (p - p0)) for a, (R, p) in zip(x[first:], truth[first:])]
+    dR = [np.degrees(np.arccos(np.clip((np.trace(a.R.T @ yaw @ R) - 1) / 2, -1, 1))) for a, (R, p) in zip(x[first:], truth[first:])]
+    assert max(np.linalg.norm(p - p0) for _, p in truth) > 0.3
+    assert max(dp) < 0.02 and max(dR) < 0.3
+    assert np.abs(x[-1].bg - BG).max() < 0.002
+
+
+@pytest.mark.parametrize("late", [0, 0.002])
+def test_from_rest_it_is_the_functions_bit_for_bit(stood, late):
+    """late: the IMU has no sample at the stamps of the images, and is interpolated there. The class holds only the end of the log, the functions all of it."""
+    (t, gyro, acc), images = stood
+    imu = t - late, gyro, acc
+    est = vio.StereoInertial(CAMS)
+    feed(est, imu, images[:-1])
+    assert equal(est.window.flush(), *functions(imu, images[:-1], "rest")[1])
+
+
+def test_from_motion_it_is_the_functions_bit_for_bit(moving):
+    est = vio.StereoInertial(CAMS)
+    x = feed(est, *moving)
+    x0, want = functions(*moving, "motion")
+    assert next(i for i, a in enumerate(x) if a is not None) == 40       # 21 keyframes
+    assert equal(est.window.flush(), *want)
+    est = vio.StereoInertial(CAMS, x0=x0)
+    x = feed(est, *moving)
+    assert next(i for i, a in enumerate(x) if a is not None) == 6        # 50 IMU samples are there at 0.25 s, the next keyframe is at 0.3
+    assert equal(est.window.flush(), *want)
+
+
+def test_the_log_does_not_grow(stood):
+    est = vio.StereoInertial(CAMS)
+    feed(est, *stood)
+    assert len(est._imu[0]) <= 22 and len(est._kfs) == 1
+
+
+def test_a_time_offset_is_added_to_the_stamps_of_the_images(stood):
+    imu, images = stood
+    a = feed(vio.StereoInertial(CAMS), imu, images[:40])[-1]
+    late = vio.StereoInertial(dict(CAMS, cam0=CAMS["cam0"]._replace(t_d=0.125)))
+    k, out = 0, []
+    for s, L, R in images[:40]:                                          # the camera's clock runs 0.125 s early
+        while k < len(imu[0]) and (k == 0 or imu[0][k - 1] < s):
+            late.imu(*(v[k] for v in imu)); k += 1
+        out.append(late.images(s - 0.125, L, R))
+    assert np.abs(out[-1].p - a.p).max() < 1e-9 and late.window.t[-1] == images[38][0]
+
+
+@pytest.mark.parametrize("wrong, says", [("early", "before the first IMU sample"), ("ahead", "only reached"), ("imu order", "IMU sample at .* out of order"),
+                                         ("nan", "finite"), ("image order", "image at .* out of order"), ("size", "size"), ("colour", "size"), ("float", "float"),
+                                         ("none", "object")])
+def test_a_wrong_input_is_refused_by_name_and_the_next_good_one_goes_on(stood, wrong, says):
+    imu, images = stood
+    est, (s, L, R) = vio.StereoInertial(CAMS), images[0]
+    sample = lambda k: (imu[0][k], imu[1][k], imu[2][k])
+    if wrong != "early":
+        est.imu(*sample(0))
+        if wrong != "ahead":
+            est.images(s, L, R)
+            est.imu(*sample(1))
+    bad = {"early": lambda: est.images(s, L, R), "ahead": lambda: est.images(images[1][0], L, R), "imu order": lambda: est.imu(*sample(0)),
+           "nan": lambda: est.imu(imu[0][2], [0, np.nan, 0], imu[2][2]), "image order": lambda: est.images(s, L, R),
+           "size": lambda: est.images(imu[0][1], L[:100], R[:100]), "colour": lambda: est.images(imu[0][1], np.dstack([L] * 3), np.dstack([R] * 3)),
+           "none": lambda: est.images(imu[0][1], None, None),           # cv2.imread of a file that is not there
+           "float": lambda: est.images(imu[0][1], L.astype(float), R.astype(float))}[wrong]
+    with pytest.raises(ValueError, match=says):
+        bad()
+    good = vio.StereoInertial(CAMS)
+    k0, i0 = {"early": (0, 0), "ahead": (1, 0)}.get(wrong, (2, 1))
+    for k in range(k0, len(imu[0])):
+        est.imu(*sample(k)) if k <= 200 else None
+    for i in range(i0, 21):
+        x = est.images(*images[i])
+    assert np.array_equal(x.R, feed(good, imu, images[:21])[-1].R)
+
+
+def test_a_short_gap_in_the_imu_is_bridged_aloud_and_a_long_one_refuses_images_until_enough_is_there(stood):
+    imu, images = stood
+    hole = lambda a, b: tuple(v[(imu[0] < a) | (imu[0] > b)] for v in imu)
+    with pytest.warns(RuntimeWarning, match=r"IMU gap of 0.035 s after 2.505"):
+        feed(vio.StereoInertial(CAMS), hole(2.508, 2.537), images)
+    est, log, k, refused = vio.StereoInertial(CAMS), hole(2.508, 2.68), 0, []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for s, L, R in images:
+            while k < len(log[0]) and (k == 0 or log[0][k - 1] < s - 1e-9):
+                est.imu(*(v[k] for v in log)); k += 1
+            try:
+                x = est.images(s, L, R)
+            except ValueError as e:
+                refused.append(s)
+                assert "IMU gap of 0.18" in str(e)
+    # keyframes are at 2.5, then due at 2.6; the gap of 0.18 s is less than half of the time since 2.5 from 2.9 on
+    assert np.allclose(refused, [2.6, 2.65, 2.7, 2.75, 2.8, 2.85]) and np.allclose(est.window.t[-1], images[-1][0], atol=0.051)
+
+
+def test_transforms_that_are_turned_round_are_refused(stood):
+    with pytest.raises(ValueError, match="baseline"):
+        vio.StereoInertial(dict(CAMS, cam1=CAMS["cam1"]._replace(T_CC0=np.linalg.inv(T_CC0))))
+    est = vio.StereoInertial(dict(CAMS, cam0=CAMS["cam0"]._replace(T_BC=np.linalg.inv(T_BC))))
+    with pytest.raises(ValueError, match="T_BC is turned round"):
+        feed(est, *stood)
+    est = vio.StereoInertial(CAMS)
+    feed(est, *stood)
+    assert est._turns is None                                            # the right one was judged as well, not left open
+
+
+def test_a_calibration_that_cannot_be_used_is_refused():
+    with pytest.raises(ValueError, match="T_BC"):
+        vio.StereoInertial(dict(CAMS, cam0=CAMS["cam0"]._replace(T_BC=None)))
+    with pytest.raises(ValueError, match="equidistant"):
+        vio.StereoInertial(dict(CAMS, cam0=CAMS["cam0"]._replace(model="equidistant")))
+
+
+def test_dark_and_swapped_images_are_said_aloud(stood):
+    imu, images = stood
+    dark = [(s, 0 * L, 0 * R) for s, L, R in images[:10]]
+    est = vio.StereoInertial(CAMS)
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        assert feed(est, imu, dark) == [None] * 10
+    assert [str(x.message)[:15] for x in w] == ["no stereo match"]       # once, and no warning of NumPy's
+    with pytest.warns(RuntimeWarning, match="stereo match"):
+        feed(vio.StereoInertial(CAMS), imu, [(s, R, L) for s, L, R in images[:45]])
+
+
+def test_an_accelerometer_in_g_is_said_aloud(stood):
+    (t, gyro, acc), images = stood
+    with pytest.warns(RuntimeWarning, match="the accelerometer's median is 1;"):
+        feed(vio.StereoInertial(CAMS), (t, gyro, acc / 9.81), images[:21])
+
+
+@pytest.mark.parametrize("dark, first", [(range(3, 11), 52), (range(50, 57), 40)])
+def test_a_covered_lens_delays_the_start_or_leaves_the_imu_alone(moving, dark, first):
+    """Dark before the start: keyframes 4 to 10 see nothing, so the 21 that a start needs are 12 to 52. Dark for 0.35 s after it: the IMU carries the
+    state, and the estimate stays within 5 cm of the one that saw everything."""
+    imu, images = moving
+    x = feed(vio.StereoInertial(CAMS), imu, [(s, 0 * L, 0 * R) if i in dark else (s, L, R) for i, (s, L, R) in enumerate(images)])
+    assert next(i for i, a in enumerate(x) if a is not None) == first
+    if first == 40:
+        assert max(np.linalg.norm(a.p - b.p) for a, b in zip(x[40:], feed(vio.StereoInertial(CAMS), imu, images)[40:])) < 0.05
+
+
+# ---------------------------------------------------------------- the start at rest
+
+def still(move=lambda uv, s: uv, n=100, turn=np.zeros(3), push=np.zeros(3)):
+    """Eleven keyframes in 1 s, points spread over the image and moved by move(uv, s), 0.1 px of noise; the IMU of a body tilted by (0.1, -0.2, 0) rad with
+    gyro bias BG, whose rate changes by turn and whose acceleration by push in the second half."""
+    rng = np.random.default_rng(8)
+    uv = rng.uniform([0, 0], SIZE, (n, 2))
+    tracks = [(s, np.arange(n), np.c_[move(uv, s) + rng.normal(0, 0.1, (n, 2)), np.full(n, np.nan)]) for s in np.linspace(0, 1, 11)]
+    t = np.arange(201) / 200
+    late = (t > 0.5)[:, None]
+    up = rotvec_to_R([0.1, -0.2, 0]).T @ [0, 0, 10.21]                   # 0.4 m/s^2 longer than gravity
+    return tracks, K, (t, BG + late * turn + rng.normal(0, 0.02, (201, 3)), up + late * push + rng.normal(0, 0.3, (201, 3)))
+
+
+def test_a_body_at_rest_gives_its_tilt_and_biases():
+    """The means of 201 samples: 0.02 / sqrt(201) = 0.0014 rad/s and 0.3 / sqrt(201) = 0.021 m/s^2, 0.12 deg; the bounds are four of these."""
+    x = vio.init_at_rest(*still())
+    R = rotvec_to_R([0.1, -0.2, 0])
+    assert np.degrees(np.arccos(x.R[2] @ R[2])) < 0.5 and np.abs(x.bg - BG).max() < 0.0057
+    assert x.ba @ x.R[2] == pytest.approx(0.4, abs=0.085) and np.linalg.norm(np.cross(x.ba, x.R[2])) < 1e-12
+    assert not x.p.any() and not x.v.any()
+
+
+@pytest.mark.parametrize("case", [
+    dict(move=lambda uv, s: uv + [1.5 * s, 0]),                                                 # 5 mrad/s of turn, or 1.5 cm/s at 3 m
+    dict(move=lambda uv, s: uv + [1.5 * np.sin(np.pi * s), 0]),                                 # back where it was at the end
+    dict(move=lambda uv, s: uv + 0.004 * s * (uv - uv.mean(0)) @ [[0, 1], [-1, 0]]),            # 4 mrad about the optical axis, as on MH_01 at 20.5 s
+    dict(turn=np.array([0.02, 0, 0])), dict(push=np.array([0, 0.6, 0])), dict(n=10)])           # a still view on a moving body; too few points
+def test_what_is_not_rest_is_not_taken_for_it(case):
+    assert vio.init_at_rest(*still(**case)) is None

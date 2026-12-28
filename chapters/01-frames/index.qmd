@@ -312,7 +312,9 @@ def euroc_groundtruth(seq="V2_01_easy"):
 
 ```{.python filename="slamfoundry/core/pose.py"}
 def quat_to_R(q):
-    """Hamilton quaternion (w, x, y, z) to rotation matrix. q need not be unit; it is normalised."""
+    """Hamilton quaternion (w, x, y, z) to rotation matrix. q need not be unit; it is normalised.
+    SciPy, ROS and TUM files have w last. That order gives a valid but wrong rotation, which nothing here can
+    detect: reorder with q[[3, 0, 1, 2]]."""
     w, x, y, z = np.asarray(q, float) / np.linalg.norm(q)
     return np.array([
         [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],

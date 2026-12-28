@@ -1,7 +1,9 @@
 """python -m slamfoundry: what this installation can do, and what would make it slow or silent.
+python -m slamfoundry compare runs/ --ref ref/: is one system better than the other? (slamfoundry.compare)
 
-Ends with exit code 1 if something that was asked for does not work: a compiled kernel that is there and does not load, or
+The first ends with exit code 1 if something that was asked for does not work: a compiled kernel that is there and does not load, or
 SLAMFOUNDRY_CUDA=1 without the CUDA kernels. What is only missing is listed and is no error."""
+import argparse
 import importlib.metadata as meta
 import importlib.util
 import os
@@ -74,7 +76,67 @@ def first_line(*cmd, last=False):
     return out[-1 if last else 0]
 
 
-def main():
+def read(path):
+    """A trajectory file: TUM lines, the same with stamps in nanoseconds as ORB-SLAM3 writes them, or a ground truth csv of EuRoC."""
+    from .core.types import Trajectory
+    from .io import euroc, tum
+    first = next((l for l in path.read_text().splitlines() if l.strip() and l[0] != "#"), "")
+    if "," in first:
+        t, d = euroc._table(path, len(first.split(",")))
+        return Trajectory(t, euroc._poses(d[:, :3], d[:, 3:7]))
+    out = tum.read_trajectory(path, ns=len(first.split(".")[0].split()[0]) > 15) if first else None        # 10^15 s is no date
+    return out if out is not None and len(out) else None
+
+
+def compare_files(argv):
+    p = argparse.ArgumentParser(prog="python -m slamfoundry compare", description="Is one system better than the other, or can these runs not tell?",
+                                epilog="Exit code: 0 with a verdict, 3 if the runs cannot tell, 2 for a mistake in the call or the files.")
+    p.add_argument("runs", type=Path, help="folder <system>/<sequence>/<run>, each run a trajectory file (TUM format; stamps in s or ns) or a folder that holds one named --file")
+    p.add_argument("--ref", type=Path, required=True, help="folder with <sequence>.txt (TUM) or <sequence>.csv (EuRoC) for each sequence")
+    p.add_argument("--systems", nargs=2, metavar=("A", "B"), help="which two, if runs/ holds more")
+    p.add_argument("--file", default="f_traj.txt", help="name of the trajectory in a run's folder (default %(default)s, ORB-SLAM3's)")
+    p.add_argument("--align", default="se3", choices=("se3", "sim3", "yaw", "none"), help="sim3 for one camera without scale, yaw where gravity is known (default %(default)s)")
+    p.add_argument("--max-dt", type=float, default=0.01, help="poses this close in time are a pair, s (default %(default)s)")
+    p.add_argument("--cover", type=float, default=0.9, help="a run that covers less of the reference counts as failed (default %(default)s)")
+    p.add_argument("--ref-clock", type=float, default=0.0, help="how far the reference's clock may be off, s: a verdict has to survive it")
+    a = p.parse_args(argv)
+    from .evaluation import compare
+    folders = lambda d: sorted(x.name for x in d.iterdir() if x.is_dir()) if d.is_dir() else p.error(f"{d} is no folder")
+    names = a.systems or folders(a.runs)
+    if len(names) != 2:
+        p.error(f"{a.runs} holds {len(names)} systems ({', '.join(names)}); choose two with --systems. Of many pairs, one in twenty wins by chance")
+    notes, X = [], ({}, {})
+    for name, out in zip(names, X):
+        for seq in folders(a.runs / name):
+            files = [f / a.file if f.is_dir() else f for f in sorted((a.runs / name / seq).iterdir()) if f.name[0] != "."]
+            out[seq] = []
+            for f in files:
+                try:
+                    out[seq].append(read(f))
+                except (OSError, ValueError) as e:
+                    out[seq].append(None)
+                    notes.append(f"{name}, {seq}: {f.name if f.exists() else f} cannot be read: {e}")
+    refs = {}
+    for seq in {**X[0], **X[1]}:
+        f = next((f for f in (a.ref / f"{seq}.txt", a.ref / f"{seq}.csv") if f.exists()), None)
+        if f is None:
+            p.error(f"no {seq}.txt or {seq}.csv in {a.ref}")
+        refs[seq] = read(f)
+    try:
+        r = compare.compare(*X, refs, tuple(names), a.align, a.max_dt, a.cover, a.ref_clock)
+    except ValueError as e:
+        p.error(str(e))
+    r.notes = notes + r.notes
+    print(r)
+    return 3 if r.answer == "cannot tell" else 0
+
+
+def main(argv=()):
+    if argv and argv[0] == "compare":
+        return compare_files(argv[1:])
+    if argv:
+        print(__doc__)
+        return 2
     print(f"slamfoundry {version('slamfoundry')} in {Path(__file__).parent}")
     print(f"Python {platform.python_version()}, NumPy {np.__version__}, SciPy {version('scipy')}, {platform.platform()}")
     copies, warnings = blas()
@@ -103,5 +165,10 @@ def main():
     return 1 if bad else 0
 
 
+def command():
+    """The program slamfoundry that pip installs."""
+    sys.exit(main(sys.argv[1:]))
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    command()
