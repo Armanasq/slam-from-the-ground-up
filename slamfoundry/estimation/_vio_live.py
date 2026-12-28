@@ -6,6 +6,8 @@ import math
 import numpy as np
 from ..sensors.imu import ImuCheck
 from ..core.types import Health
+from ..core.lie_single import hat
+from ..core.pose import carry_covariance, odometry_covariance, step_covariance
 from ..sensors import preint as pre
 from ._vio_sim import Cam, Noise, State
 from ._vio_imu import _ON, _log, check_input, imu_between
@@ -16,6 +18,21 @@ from ._vio_tracker import StereoTracker, _check_stereo
 # ---------------------------------------------------------------- one object, one image pair at a time
 
 START_SIG = (0.01,) * 3 + (1e-3,) * 3 + (0.05,) * 3 + (5e-3,) * 3 + (0.05,) * 3       # chapter 20's prior on EuRoC
+
+
+def _carried(P, R, pim, walk):
+    """(30, 30): the covariance of the errors, each as in Window.covariance, of a state with rotation R and covariance P (15, 15) and of the state predicted
+    from it through the IMU preintegrated from it, pim, whose cov is that of the noise; walk: the densities of the biases' random walks (gyro, acc). The
+    first state comes first. To first order."""
+    F = np.eye(15)
+    F[0:3, 0:3], F[0:3, 9:12], F[3:6, 6:9] = pim.dR.T, pim.dR_dbg, pim.dt * np.eye(3)
+    for row, delta, by_bg, by_ba in (3, pim.dp, pim.dp_dbg, pim.dp_dba), (6, pim.dv, pim.dv_dbg, pim.dv_dba):
+        F[row:row + 3, 0:3], F[row:row + 3, 9:12], F[row:row + 3, 12:15] = -R @ hat(delta), R @ by_bg, R @ by_ba
+    G = np.zeros((15, 9))                                           # pim.cov is of (phi, v, p)
+    G[0:3, 0:3], G[6:9, 3:6], G[3:6, 6:9] = np.eye(3), R, R
+    after = F @ P @ F.T + G @ pim.cov[:9, :9] @ G.T
+    after[9:, 9:] += np.diag(np.repeat(np.square(walk), 3)) * pim.dt
+    return np.block([[P, P @ F.T], [F @ P, after]])
 
 
 class LiveState(State):
@@ -64,12 +81,19 @@ class StereoInertial:
     stays at the end of its range, that sensor is given the noise ImuCheck.BLIND, as large as a motion it may hide, and the images decide. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
     sensor from its data sheet or settings; without it, range is not checked.
 
-    fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken."""
+    fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken.
+    covariance: keep what odometry gives. It costs one more solve of the window's normal equations at every keyframe.
+    COV_SCALE: what odometry multiplies the variances of position and rotation by. The window takes its matches for independent and they are not, so its
+    own covariance is far too small. On EuRoC V1_01, V2_01 and MH_03 the mean NEES per degree of freedom of the motion over 50 and 100 frames goes up to
+    280 (position) and 240 (rotation), where 1 is meant: sigmas 17 and 15 times too small. These are upper bounds, measured against references whose own
+    errors on those lengths are too large to say how much lower the truth is."""
 
     ENOUGH, LOST, GIVE_UP = 15, 0.5, 5.0                              # tracks; s without a keyframe that sees
+    COV_SCALE = 280.0, 240.0
     DROP = ("range", "jump")                                          # the faults whose sample is left out
 
-    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None):
+    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None,
+                 covariance=False):
         from ..frontend.vo import stereo_rectify
         left, right = calibration["cam0"], calibration["cam1"]
         if left.T_BC is None or right.T_CC0 is None:
@@ -91,6 +115,7 @@ class StereoInertial:
         self._watch, self.imu_faults = ImuCheck(*(imu_range or ())), []
         self._given = -np.inf                                         # the last IMU stamp, of a sample left out too
         self._hid = [-np.inf, -np.inf]                                # when the gyro and the acc last had a stuck or saturated axis
+        self.covariance, self._cov, self._now = covariance, None, None
 
     def imu(self, t, gyro, acc):
         """One IMU sample at t (s): gyro (3,) in rad/s and acc (3,) in m/s^2, the specific force, +9.8 upwards at rest."""
@@ -155,19 +180,52 @@ class StereoInertial:
                 for k in self._kfs:
                     _keyframe(w, k, imu, x0, self.prior_sig, self._dt, self._noise(w))
                 self._kfs = [kf]
+                if self.covariance:
+                    self._keep_covariance(new=not started)
             keep = self._kfs[0][0] if self._kfs else t                    # none is left when this one saw too little to start from
             i = max(np.searchsorted(imu[0], keep - _ON) - 1, 0)           # one before, to interpolate at the keyframe
             for a in self._imu:
                 del a[:i]
         if not w.X:
+            self._now = None
             return None
         x = w.X[-1]
+        pim = None
         if kf is None:
-            R, v, p = pre.predict(x.R, x.v, x.p, imu_between(*imu, w.t[-1], t, x.bg, x.ba, w.noise, self._dt), x.bg, x.ba)
+            pim = imu_between(*imu, w.t[-1], t, x.bg, x.ba, w.noise, self._dt)
+            R, v, p = pre.predict(x.R, x.v, x.p, pim, x.bg, x.ba)
             x = State(R, p, v, x.bg, x.ba)
+        self._now = x, w.X[-1], pim
         x = LiveState(*x)
         x.lost, x.piece = self._lost, len(self.pieces) - 1
         return x
+
+    def _keep_covariance(self, new):
+        """After a keyframe: (the covariance of its pose gathered over the path of this piece, without COV_SCALE; that of its state (15, 15)). The steps
+        of pose.step_covariance, carried along as pose.carry_covariance does: an error in the world that the window set at its start is not in it."""
+        w = self.window
+        if new or len(w.X) < 2:
+            self._cov = 1e-6 * np.eye(6), w.covariance()
+            return
+        joint, a, b = w.joint_covariance(), w.X[-2], w.X[-1]
+        self._cov = carry_covariance(self._cov[0], b.p - a.p) + step_covariance(a, b, joint), joint[15:, 15:]
+
+    def odometry(self):
+        """(covariance (6, 6) of the pose that images last returned, twist (6,), its covariance (6, 6)) as nav_msgs/Odometry has them: the pose's in the
+        world, the twist, linear then angular, in the IMU's frame. None before the start and without covariance=True. The pose's covariance has gathered
+        since the start of the piece; between keyframes it and the twist's are carried through the IMU. The variances are multiplied by COV_SCALE, which
+        was found for the pose: nothing here has judged the twist's."""
+        if self._now is None or self._cov is None:
+            return None
+        (x, kf, pim), w, (cov, P) = self._now, self.window, self._cov
+        if pim is not None:
+            joint = _carried(P, kf.R, pim, (w.noise.bg, w.noise.ba))
+            cov, P = carry_covariance(cov, x.p - kf.p) + step_covariance(kf, x, joint), joint[15:, 15:]
+        D = np.repeat(np.sqrt(self.COV_SCALE), 3)
+        _, v_body, v_cov = odometry_covariance(x.R, x.v, P)
+        twist_cov = np.zeros((6, 6))
+        twist_cov[:3, :3], twist_cov[3:, 3:] = v_cov, w.noise.g ** 2 / self._dt * np.eye(3) + P[9:12, 9:12]
+        return cov * np.outer(D, D), np.r_[v_body, self._imu[1][-1] - x.bg], twist_cov * np.outer(D, D)
 
     def health(self):
         """types.Health of the last images. weak: too few tracks since a keyframe less than LOST s ago, or a stuck or saturated axis of the IMU since the

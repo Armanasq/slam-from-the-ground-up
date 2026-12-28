@@ -46,12 +46,13 @@ spec = json.load(open(sys.argv[1]))
 data = np.load(spec["messages"])
 rclpy.init()
 node = rclpy.create_node("driver")
-heard = {"odometry": [], "keyframes": 0, "tf": [], "said": [], "values": {}}
+heard = {"odometry": [], "cov": [], "keyframes": 0, "tf": [], "said": [], "values": {}}
 ns = lambda h: h.stamp.sec * 10**9 + h.stamp.nanosec
 
 
 def odometry(m):
     heard["odometry"].append([ns(m.header), m.header.frame_id, m.child_frame_id])
+    heard["cov"].append([min(m.pose.covariance[::7]), max(m.pose.covariance[::7])])
 
 
 def diagnostics(m):
@@ -205,7 +206,9 @@ def ran(tmp_path_factory):
 
 
 def frames(heard, child):
-    """odometry and /tf arrived, one transform per message, from odom to child."""
+    """odometry and /tf arrived, one transform per message, from odom to child, each pose with a covariance that was estimated: not zero, and not the
+    1e6 of nothing."""
+    assert all(0 < low and high < 1e5 for low, high in heard["cov"])
     assert {(f, c) for _, f, c in heard["odometry"]} == {("odom", child)}
     assert sorted(heard["tf"]) == sorted(heard["odometry"])
 

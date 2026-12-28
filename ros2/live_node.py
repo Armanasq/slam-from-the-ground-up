@@ -11,6 +11,10 @@ for what the publisher had written over before it was sent (110 of 110) and for 
 the subscription itself had written over, and Cyclone DDS not at all. Those losses show in the stamps as well, so the two are not to be added.
 What cannot be seen: messages lost before the first that reached the node or after the last one, and losses of half the messages or more, which look
 like a slower topic. Humble gives a subscription no sequence numbers that would show them.
+Each odometry message has the estimator's covariances in the order and frames of nav_msgs/Odometry: the pose's in the header frame, position then
+rotation about that frame's axes; the twist and its covariance in the child frame. Where nothing is estimated the diagonal is 1e6, never zero, which a
+filter would take for exact; the twist is then zero.
+
 /diagnostics carries every count and `waiting`, the frames that wait behind the one just done. It is a WARN when more than half of `keep` wait, a
 node that falls behind says so before it leaves anything out, and whenever one of these counts has grown:
     missing_T    messages of topic T that the stamps say never arrived: a lower bound, see above
@@ -58,6 +62,7 @@ from slamfoundry.io import bag, tum
 from slamfoundry.pose import R_to_quat
 
 TROUBLE = "missing_", "lost_", "refused_", "dropped_", "failed", "lonely", "no_imu", "not_at_rest", "imu_gaps", "before_imu", "clock_", "left_"   # counts that are a WARN
+UNKNOWN = 1e6 * np.eye(6)              # a covariance where nothing is estimated: large, never zero, which a filter would take for exact
 JUMP = NS                              # ns: a stamp this far behind, with the next going on from it, is a clock that has jumped back
 HURRY = 3.0                            # s for what waits after ros2 launch has lost patience: its SIGTERM, and 5 s later its SIGKILL
 IMU_KEEP = 20000                                                       # IMU samples that may wait: 100 s at 200 Hz
@@ -72,6 +77,9 @@ class Result(NamedTuple):
     values: dict = {}
     keyframes: tuple = ()                                              # (stamp, T) of poses that will not change any more
     said: tuple = ()                                                   # warnings of the library
+    cov: np.ndarray = None                                             # of the pose, (6, 6) as nav_msgs/Odometry has it; None: not estimated
+    twist: np.ndarray = None                                           # (6,) linear then angular, in the child frame
+    twist_cov: np.ndarray = None
 
 
 class Core:
@@ -293,8 +301,13 @@ class LiveNode(Node):
         except Exception as e:                                           # a full disk must not end the thread that works
             return [f"{out} is not written: {type(e).__name__}: {e}"]
 
-    def message(self, stamp, T, child):
+    def message(self, stamp, T, child, cov=None, twist=None, twist_cov=None):
         out = Odometry(child_frame_id=child)
+        out.pose.covariance = np.asarray(UNKNOWN if cov is None else cov, float).ravel()
+        out.twist.covariance = np.asarray(UNKNOWN if twist_cov is None else twist_cov, float).ravel()
+        if twist is not None:
+            v, w = out.twist.twist.linear, out.twist.twist.angular
+            v.x, v.y, v.z, w.x, w.y, w.z = map(float, twist)
         out.header.stamp.sec, out.header.stamp.nanosec = divmod(int(stamp), NS)
         out.header.frame_id = self.frame
         w, x, y, z = map(float, R_to_quat(T[:3, :3]))
@@ -315,7 +328,7 @@ class LiveNode(Node):
             self.keyframes.publish(self.message(stamp, T, r.child))
         head = self.message(r.stamp, np.eye(4), r.child).header
         if r.T is not None:
-            out = self.message(r.stamp, r.T, r.child)
+            out = self.message(r.stamp, r.T, r.child, r.cov, r.twist, r.twist_cov)
             self.odometry.publish(out)
             if self.tf:
                 t = TransformStamped(header=out.header, child_frame_id=r.child)

@@ -18,6 +18,40 @@ def hat(w):
     return _hat(w)
 
 
+def carry_covariance(cov, d):
+    """cov (6, 6) of the error of a pose, position then rotation vector, both in the world's axes (as nav_msgs/Odometry has it), after the pose has moved
+    on by d (3,) m in the world: A cov A^T with A = [[I, -hat(d)], [0, I]]. An error of orientation swings the rest of the path. The covariance of the
+    new pose is this plus that of the step."""
+    A = np.eye(6)
+    A[:3, 3:] = -hat(d)
+    return A @ cov @ A.T
+
+
+def step_covariance(xa, xb, joint):
+    """What the error of pose b adds to that of pose a before it: the covariance (6, 6), position and rotation in the world's axes, of e_b - A e_a with A
+    as in carry_covariance. xa, xb: states with R and p; joint (2n, 2n): the covariance of their errors (phi, p, ...), a's first, n entries each, with
+    R_true = R Exp(phi) and p_true = p + the rest. An error that the two share, such as where the whole path lies, cancels."""
+    n = len(joint) // 2
+    A = np.eye(6)
+    A[:3, 3:] = -hat(xb.p - xa.p)
+    M = np.zeros((6, 2 * n))
+    for at, x, sign in (0, xa, -A), (n, xb, np.eye(6)):
+        J = np.zeros((6, 6))                                        # (phi, p) to (position, rotation in the world's axes)
+        J[:3, 3:], J[3:, :3] = np.eye(3), x.R
+        M[:, at:at + 6] = sign @ J
+    return M @ joint @ M.T
+
+
+def odometry_covariance(R, v, P):
+    """From the error of a filter or a window to the covariances of nav_msgs/Odometry. P (9, 9 or larger) is that of (phi, p, v, ...) with R_true =
+    R Exp(phi), the rest true minus estimate, in the world; R = R_world_body; v (3,) the velocity in the world. Returns (pose (6, 6): position and
+    rotation in the world's axes; velocity (3,) in the body's frame; its covariance (3, 3)), all to first order."""
+    J = np.zeros((9, len(P)))
+    J[:3, 3:6], J[3:6, :3], J[6:, :3], J[6:, 6:9] = np.eye(3), R, hat(R.T @ v), R.T
+    C = J @ P @ J.T
+    return C[:6, :6], R.T @ v, C[6:, 6:]
+
+
 def rigid_fault(T, tol=5e-3):
     """What keeps T (..., 4, 4) from being rigid transforms, in words, or None. R (..., 3, 3) is judged alone. tol bounds the
     entries of R R^T - I: a rotation typed with three decimals reaches 2e-3, a scale that is wrong by 1 % gives 2e-2. NaN is
