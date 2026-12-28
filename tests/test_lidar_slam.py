@@ -201,3 +201,37 @@ def test_keyframes_without_a_loop_are_carried_on_as_the_solver_would(rounds):
     finally:
         slam.key[:], slam.way[:], slam.odometry.poses[:] = keep
         slam.done, slam.solved = len(slam.key), None
+
+
+def test_a_blocked_stretch_is_held_loosely_and_the_loops_close_it():
+    # ten scans at a corner see nothing: the odometry says it is lost and goes straight on, 90 deg wrong from there
+    rng = np.random.default_rng(3)
+    world = town(rng)
+    T = np.array(block() + block()[:30])
+    blocked = range(36, 46)
+    odo, step = [T[0]], np.eye(4)
+    for k in range(1, len(T)):
+        step = step if k in blocked else inv_T(T[k - 1]) @ T[k]
+        odo.append(odo[-1] @ step)
+
+    class Blocked(Given):
+        def step(self, P):
+            super().step(P)
+            self.lost[-1] = len(self.poses) - 1 in blocked
+            return self.poses[-1]
+
+    slam = lidar_slam.LidarSLAM(lidar_slam.Settings(gap=250.0), Blocked(np.array(odo)))
+    for k, t in enumerate(T):
+        slam.step(np.zeros((0, 3)) if k in blocked else scan(world, t, rng))
+    assert not set(slam.key) & set(blocked)                    # nothing to see there
+    after = next(n for n, k in enumerate(slam.key) if k >= 46)
+    assert slam.key[after] == 46 and slam.key[slam._near(after)[0]] == 46 and slam.key[slam._near(after - 1)[-1]] < 36
+    X = slam.trajectory()
+    far = [np.linalg.norm(Y[46:, :3, 3] - T[46:, :3, 3], axis=1).max() for Y in (np.array(odo), X)]
+    assert far[0] > 20 and far[1] < 1.0, far
+
+
+def test_an_empty_first_scan_makes_no_keyframe():
+    slam = lidar_slam.LidarSLAM(odometry=Given(np.array([np.eye(4)])))
+    slam.step(np.zeros((0, 3)))
+    assert not slam.key and slam.trajectory().shape == (0, 4, 4)

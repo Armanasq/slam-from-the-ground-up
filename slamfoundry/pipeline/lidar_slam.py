@@ -13,8 +13,12 @@ from the registration's Hessian: between two parallel walls a loop says nothing 
 The graph holds the odometry between keyframes and the loops, and is solved when a trajectory is asked for, by graduated
 non-convexity (robust.gnc), which drops loops that the others contradict.
 
+Where the odometry is lost (`odometry.lost`), no local map reaches across that step, and the graph holds it so loosely that loops between
+before and after put the two parts together. A scan without points makes no keyframe.
+
 What it cannot do. A place that looks the same in two parts of a building passes the overlap test, and if no other loop contradicts it, it
-stays. The scans of a keyframe are joined by the odometry, so where that is lost (`odometry.lost`) nothing here repairs it."""
+stays; a single loop across a lost step has nothing that could contradict it. A wrong pose that the odometry does not report as lost is taken
+as a good one. A scan between two keyframes keeps its odometry to the one before it, lost or not."""
 from typing import NamedTuple
 
 import numpy as np
@@ -84,8 +88,8 @@ class LidarSLAM:
         T = self.odometry.step(P)
         poses = self.odometry.poses
         self.way.append(self.way[-1] + np.linalg.norm(T[:3, 3] - poses[-2][:3, 3]) if self.way else 0.0)
-        if not self.key or self.way[-1] - self.way[self.key[-1]] >= self.cfg.keyframe or \
-                np.linalg.norm(lie.log_so3(poses[self.key[-1]][:3, :3].T @ T[:3, :3])) >= self.cfg.turn:
+        if len(P) and (not self.key or self.way[-1] - self.way[self.key[-1]] >= self.cfg.keyframe or
+                       np.linalg.norm(lie.log_so3(poses[self.key[-1]][:3, :3].T @ T[:3, :3])) >= self.cfg.turn):
             Q = P[lio.keep_first_per_voxel(P, self.cfg.voxel)]
             sc = place.scan_context(Q, lmax=self.cfg.lmax, z_offset=-np.quantile(Q[:, 2], 0.01))
             if self._ahead:                                        # asked in mid-drive: search those keyframes again, with whole maps
@@ -101,10 +105,15 @@ class LidarSLAM:
             self.done += 1
         return T
 
+    def _breaks(self):
+        """For each keyframe the number of lost scans up to it. lost[k] speaks of the step into scan k, so between two keyframes with the
+        same number the odometry held all the way."""
+        return np.cumsum(self.odometry.lost, dtype=int)[self.key]
+
     def _near(self, k):
-        """The keyframes within `reach` of way of keyframe k."""
-        way = np.array([self.way[i] for i in self.key])
-        return np.flatnonzero(np.abs(way - way[k]) <= self.cfg.reach)
+        """The keyframes within `reach` of way of keyframe k, with no lost scan in between."""
+        way, breaks = np.array([self.way[i] for i in self.key]), self._breaks()
+        return np.flatnonzero((np.abs(way - way[k]) <= self.cfg.reach) & (breaks == breaks[k]))
 
     def _cloud(self, k, voxel):
         """The local map of keyframe k as a registration.Cloud. The same earlier keyframes are tried again and again, so the last 32
@@ -193,8 +202,9 @@ class LidarSLAM:
         if self.solved is None or self.solved[0] != used:
             X = np.array([self.odometry.poses[k] for k in self.key])
             way = np.array([self.way[k] for k in self.key])
-            sigma = np.repeat(self.cfg.odo_sigma, 3)
-            chain = [(k, k + 1, inv_T(X[k]) @ X[k + 1], sigma * np.sqrt(max(way[k + 1] - way[k], 0.1))) for k in range(len(X) - 1)]
+            sigma, breaks = np.repeat(self.cfg.odo_sigma, 3), self._breaks()
+            chain = [(k, k + 1, inv_T(X[k]) @ X[k + 1], sigma * np.sqrt(max(way[k + 1] - way[k], 0.1)) if breaks[k + 1] == breaks[k]
+                      else np.repeat((max(way[k + 1] - way[k], self.cfg.keyframe), 1.0), 3)) for k in range(len(X) - 1)]   # lost: as long as the way, 1 rad
             loops = [(l.i, l.j, l.T, Noise.cov(l.cov)) for l in self.loops]
             m = len(chain)
             w, cost, dof = np.ones(len(self.loops)), 0.0, 0
