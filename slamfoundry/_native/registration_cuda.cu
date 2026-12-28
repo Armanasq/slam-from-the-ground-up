@@ -4,6 +4,7 @@
 //
 // Every sum runs in a fixed order, so that two runs give the same bits: one thread writes the terms of one scan point, one adds up a
 // chunk of CHUNK points, and the host adds up the chunks.
+#include "arrays.h"
 #include "cuda.h"
 #include "registration.h"
 #include "tree.h"
@@ -14,7 +15,7 @@
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
 using Size = py::ssize_t;
-using Reals = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using Reals = arrays::Cast<double>;
 
 constexpr int CHUNK = 64, THREADS = 128, TERMS = 28, MOST = 3;       // terms: H 21, g 6, the number of pairs; neighbours at most
 enum Method { PLANE, GICP, NDT };

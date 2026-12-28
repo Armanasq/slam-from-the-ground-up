@@ -152,8 +152,6 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.run_msckf` warns when its gate refuses more than half of the tracks. A smaller fault passes unseen: on V2_02 a start velocity wrong by 1 m/s kept about 90 % of the tracks in three of four directions, with an ATE of 0.4 to 0.7 m instead of below 0.1
 - `solve.solve` finds a minimum near its start, not the lowest one: on GTSAM's w10000 it converges at 148.1 from the poses of the file and at 144.9 from `certify.chordal_start`. From the odometry of w20000 it does not converge in
   300 steps, from the chordal start in 42
-- The kernels read an array of doubles that does not start at a multiple of 8 bytes (a field of a packed record, for example) without copying it. The x86-64 processors they were tested on do this correctly; C++ does not promise it, and
-  another processor may stop. `np.require(a, requirements="A")` makes an aligned copy. Seen in `tree.cpp` with a build that checks for it; the other kernels take their arrays the same way
 - `opt.SolveReport` gives the same `status` for the same case from `solve.solve`, `opt.solve`, `ba.solve`, `certify.newton`, `robust.gnc` and `fusion.solve`. The check that every optimiser does so FAILS: on input that is not
   finite `calib.calibrate_rotation`, `vio.Window`, `vio.align` and `certify.staircase` raise an error that says "not finite", because a caller that ignores a report would go on with the answer, and `staircase` raises for a graph in two parts. `vio.Window` and
   `vio.align` run a fixed number of iterations and say `max_iter` on a good day. `registration`, `direct` and `lio` keep reports of their own. Weakly seen directions are not reported, only unseen ones

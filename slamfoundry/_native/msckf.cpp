@@ -1,6 +1,7 @@
 // The MSCKF's inner loops: the twins of slamfoundry.vio.triangulate, of the per-clone loop in Filter._feature_rows, and of
 // Filter.propagate. Conventions as in slamfoundry/estimation/vio.py: R = R_WB, p = p_WB, T_BC the left camera in the body frame,
 // z = (u_L, v_L, u_R) with u_R = NaN for a point without a stereo match, attitude error on the left (world frame).
+#include "arrays.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -11,7 +12,7 @@
 #include <string>
 #include <utility>
 namespace py = pybind11;
-using Array = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using Array = arrays::Cast<double>;
 using V3 = std::array<double, 3>;
 using M3 = std::array<double, 9>;                                // row by row
 
@@ -178,7 +179,7 @@ static Array triangulate(const Array &K, double b, const Array &T_BC, const Arra
 // estimates (R, p), the Jacobian at (Rl, pl); col[o] is the first of clone o's six columns (theta, p) in Hx.
 static py::tuple rows(const Array &K, double b, const Array &T_BC, const Array &R, const Array &p, const Array &Rl,
                       const Array &pl, const Array &z, const Array &X_, double sigma,
-                      const py::array_t<int64_t, py::array::c_style> &col, py::ssize_t n) {
+                      const arrays::Exact<int64_t> &col, py::ssize_t n) {
     const Camera c = camera(K, b, T_BC);
     if (z.ndim() != 2) throw py::value_error("msckf: z has the wrong shape");
     const py::ssize_t m = z.shape(0);

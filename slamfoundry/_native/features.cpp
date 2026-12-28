@@ -1,10 +1,11 @@
 // Hamming distances between binary descriptors: the twin of slamfoundry.features.hamming.
+#include "arrays.h"
 #include <cstdint>
 #include <cstring>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
-using Bytes = py::array_t<uint8_t, py::array::c_style>;      // no forcecast: a wider integer type is refused, not cut
+using Bytes = arrays::Exact<uint8_t>;      // no forcecast: a wider integer type is refused, not cut
 
 static inline uint64_t word(const uint8_t *p) {
     uint64_t x;                                              // memcpy: a descriptor row need not be aligned to 8 bytes

@@ -2,6 +2,7 @@
 // for the same points again and again, moved by a little, so from the second call on some candidates are kept for each query, with
 // a distance bound that proves the answer unchanged (the idea is that of lidar.cpp). Also the covariance of the neighbours of
 // every point, the twin of registration.local_covariances, their eigenvectors, and the pairs of a point-to-plane step.
+#include "arrays.h"
 #include "tree.h"
 #include "threads.h"
 #include <algorithm>
@@ -17,7 +18,7 @@
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
 using Size = py::ssize_t;
-using Reals = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using Reals = arrays::Cast<double>;
 
 static Size points(const Reals &a, const char *what) {
     if (a.ndim() != 2 || a.shape(1) != 3) throw py::value_error(std::string(what) + ": an (N, 3) array is needed");

@@ -1,12 +1,13 @@
 // The loops of slamfoundry.direct: the twins of _reference and _step there. reference: grey value and Jacobian of every point in the first image, once per pyramid level. step: the sums of one Gauss-Newton
 // step. The solution of the 8 x 8 system and the update of the pose stay in Python.
+#include "arrays.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
-using Reals = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using Reals = arrays::Cast<double>;
 
 static int64_t mirror(int64_t i, int64_t m) { return i < 0 ? -i : i >= m ? 2 * m - 2 - i : i; }
 

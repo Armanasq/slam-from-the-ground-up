@@ -1,12 +1,13 @@
 // The scores of slamfoundry.place.similarity_matrix, sum over the words of min(a, b), row by row through the inverted index. Every score is
 // added up in the order of the words in single precision, as the NumPy code does, so the two are equal bit for bit.
+#include "arrays.h"
 #include <algorithm>
 #include <cstdint>
 #include <vector>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
-using Floats = py::array_t<float, py::array::c_style>;
+using Floats = arrays::Exact<float>;
 
 static void similarity(const float *V, int64_t n, int64_t W, float *S) {
     std::vector<int64_t> start(W + 1);                              // word w: the images that have it, start[w] to end[w], and their weights

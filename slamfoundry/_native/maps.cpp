@@ -1,14 +1,15 @@
 // Occupancy maps: the twins of slamfoundry.maps.scan_update, one scan's evidence, and of maps._Rows, the map while maps.build
 // adds to it. Every beam walks through the voxels as in maps._walk, with the same additions in the same order, so both
 // choose the same voxels where rounding decides.
+#include "arrays.h"
 #include "threads.h"
 #include "tiles.h"
 #include <cmath>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
-using Points = py::array_t<double, py::array::c_style | py::array::forcecast>;
-using Keys = py::array_t<int64_t, py::array::c_style | py::array::forcecast>;
-using Values = py::array_t<float, py::array::c_style | py::array::forcecast>;
+using Points = arrays::Cast<double>;
+using Keys = arrays::Cast<int64_t>;
+using Values = arrays::Cast<float>;
 
 // A box of voxels, one bit each; a word holds 64 of them along the last axis, so the bits in order are the keys in order.
 // It starts at multiples of 4, 4 and 64 voxels, and has a multiple of 4 rows and slabs: whole tiles (tiles.h).

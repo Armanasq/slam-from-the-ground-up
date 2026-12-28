@@ -1,13 +1,14 @@
 // IMU preintegration between two keyframes, the twin of the loop in slamfoundry.preint.preintegrate for one interval with
 // noise. The formulas and the hold of the samples are described there. Matrices by rows; the state of the covariance is
 // (phi, v, p), and with a bias random walk (phi, v, p, b_g, b_a).
+#include "arrays.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
-using Doubles = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using Doubles = arrays::Cast<double>;
 using idx = py::ssize_t;
 
 // ---------------------------------------------------------------- 3x3 algebra

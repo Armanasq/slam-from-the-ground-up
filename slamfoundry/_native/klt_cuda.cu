@@ -2,6 +2,7 @@
 // for bit to cv2.remap, cv2.calcOpticalFlowPyrLK and cv2.goodFeaturesToTrack of OpenCV 4.10 on a processor with AVX2 and FMA. An Image stays
 // on the card, so that each one is sent once. Sums of floats run in OpenCV's order, that of four SSE lanes and a scalar rest: single
 // precision rounds here, and another order would be another answer. The corners are ranked and spaced on the processor.
+#include "arrays.h"
 #include "cuda.h"
 #include <algorithm>
 #include <cfloat>
@@ -14,8 +15,8 @@
 #include <pybind11/pybind11.h>
 #include <vector>
 namespace py = pybind11;
-using Bytes = py::array_t<uint8_t, py::array::c_style>;      // no forcecast: a wider integer type is refused, not cut
-using Floats = py::array_t<float, py::array::c_style>;
+using Bytes = arrays::Exact<uint8_t>;      // no forcecast: a wider integer type is refused, not cut
+using Floats = arrays::Exact<float>;
 
 constexpr int WIN = 21, LEVELS = 4, ITERS = 30;              // winSize, maxLevel + 1 and the criteria of StereoTracker.lk
 constexpr double EPS = 0.01;

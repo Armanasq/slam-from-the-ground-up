@@ -8,6 +8,7 @@
 //                 dp_dbg 9, dp_dba 9, W 81; factor f joins keyframes at[f] and at[f] + 1
 //   observation o of landmark lm[o] in keyframe kf[o]: z[o] = (u_L, v_L, u_R), u_R = NaN without a stereo match
 // Perturbation of a keyframe: (phi, p, v, b_g, b_a), 15 numbers, phi on the right.
+#include "arrays.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -18,8 +19,8 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 namespace py = pybind11;
-using Doubles = py::array_t<double, py::array::c_style | py::array::forcecast>;
-using Index = py::array_t<int64_t, py::array::c_style>;       // no forcecast: a float index is refused, not cut
+using Doubles = arrays::Cast<double>;
+using Index = arrays::Exact<int64_t>;       // no forcecast: a float index is refused, not cut
 using idx = py::ssize_t;
 
 static const double GRAVITY = 9.81;                           // slamfoundry.imu.GRAVITY; a test compares the two

@@ -2,6 +2,7 @@
 // on the device, and the keys and log-odds come back once at the end. Every beam makes the additions of maps._walk in the
 // same order, in double precision, so it chooses the same voxels. The threads only set bits and take the lowest index of a
 // point, and every voxel is changed by one thread per scan, so nothing depends on the order in which they run.
+#include "arrays.h"
 #include "cuda.h"
 #include "tiles.h"
 #include <cmath>
@@ -13,7 +14,7 @@
 #include <thrust/scan.h>
 #include <thrust/transform_scan.h>
 namespace py = pybind11;
-using Points = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using Points = arrays::Cast<double>;
 using Word = unsigned long long;                             // the type that atomicOr takes; one bit per voxel of a tile
 
 constexpr int CHUNK = 1 << 16, CHUNKS = 128;                 // tiles in 16 MB, and how many of these a map may have: 2 GB

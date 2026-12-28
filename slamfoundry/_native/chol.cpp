@@ -2,6 +2,7 @@
 // Multifrontal (Duff and Reid 1983; Liu 1992). The constructor does the symbolic work once: elimination tree, postorder,
 // supernodes, relaxed as CHOLMOD does it (Chen, Davis, Hager and Rajamanickam 2008), and where every number goes. `solve` then
 // only computes. The order of the unknowns is the caller's; a postorder on top of it changes no fill.
+#include "arrays.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -12,8 +13,8 @@
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
-using Reals = py::array_t<double, py::array::c_style | py::array::forcecast>;
-using Index = py::array_t<int32_t, py::array::c_style | py::array::forcecast>;
+using Reals = arrays::Cast<double>;
+using Index = arrays::Cast<int32_t>;
 using std::vector;
 typedef int64_t I;
 

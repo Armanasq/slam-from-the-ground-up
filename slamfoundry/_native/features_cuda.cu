@@ -1,10 +1,11 @@
 // The nearest two of many binary descriptors, on the GPU: the twin of slamfoundry.features.nearest.
+#include "arrays.h"
 #include "cuda.h"
 #include <cstdint>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
-using Bytes = py::array_t<uint8_t, py::array::c_style>;      // no forcecast: a wider integer type is refused, not cut
+using Bytes = arrays::Exact<uint8_t>;      // no forcecast: a wider integer type is refused, not cut
 
 constexpr int WORDS = 4;                                     // 64-bit words of an ORB descriptor
 
