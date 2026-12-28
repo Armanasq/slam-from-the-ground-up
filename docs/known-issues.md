@@ -105,6 +105,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.run_msckf` warns when its gate refuses more than half of the tracks. A smaller fault passes unseen: on V2_02 a start velocity wrong by 1 m/s kept about 90 % of the tracks in three of four directions, with an ATE of 0.4 to 0.7 m instead of below 0.1
 - `solve.solve` finds a minimum near its start, not the lowest one: on GTSAM's w10000 it converges at 148.1 from the poses of the file and at 144.9 from `certify.chordal_start`. From the odometry of w20000 it does not converge in
   300 steps, from the chordal start in 42
+- The kernels read an array of doubles that does not start at a multiple of 8 bytes (a field of a packed record, for example) without copying it. The x86-64 processors they were tested on do this correctly; C++ does not promise it, and
+  another processor may stop. `np.require(a, requirements="A")` makes an aligned copy. Seen in `tree.cpp` with a build that checks for it; the other kernels take their arrays the same way
 - `direct.align_affine` does not say whether it converged, and a wrong minimum of `align_se3` shows only in a large RMS
 - Chapter 29: masking people who sit still costs 2.5 mm per frame pair, and no gain is shown on walking_static
 - Chapter 30: 73 % of the voxels labelled car are cars. The summed log-probabilities of `semantic.fuse_logprob` state too high a confidence, 3.3 points from the truth on average; divided by the number of views they are 1.3 points from it

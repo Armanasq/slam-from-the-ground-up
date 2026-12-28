@@ -116,6 +116,13 @@ def seeds(name):
             t.query(P[:7], 4, 1.0)
             return t
         method("Tree.query@again", asked_twice, [P[:7] + 0.01, 4, 1.0])
+        method("Tree.pairs", lambda: k.Tree(P), [P[:7] + 0.01, np.zeros(3), r(size=(60, 3)), 1.0])
+
+        def paired_twice():
+            t = k.Tree(P)
+            t.pairs(P[:7], np.zeros(3), P, 1.0)
+            return t
+        method("Tree.pairs@again", paired_twice, [P[:7] + 0.01, np.zeros(3), r(size=(60, 3)), 1.0])
         method("Tree.covariances", lambda: k.Tree(P), [5])
         method("Tree.view", lambda: k.Tree(P), [])
     elif name == "tsdf":
