@@ -10,8 +10,9 @@ description: "Seven faults injected into a visual-inertial run, their signatures
 
 Checks: {{< var ch34.status >}}. See the lab section and `ledger.md`. Each failure has a cause found by a test. The
 blind diagnosis (B1) is the chapter's main result and it failed: a loop-closure test fires on every fault that adds
-drift. P5 failed because the window's drift is correlated from keyframe to keyframe. Both stay open: they are limits
-of the method. P9, A1 and D1 could not pass as written; I retired them on 20 December 2026, and their
+drift, and on most clean runs of a sequence that its noise model does not come from. It stays open: this is a limit
+of the method. P5 failed for the same reason until 28 December 2026, when the window got first estimates and
+drifted less; it now passes exactly at its limit (@sec-atlas-falseloop). P9, A1 and D1 could not pass as written; I retired them on 20 December 2026, and their
 replacements P9r, A1r and D1r were written before their held-out runs on V2_02 and new simulation seeds. A1r and D1r
 pass. P9r passed, then failed after `slamfoundry`'s IMU integration and the window's marginalisation were fixed on
 20 December 2026. P2, which predicted the half-sample lag that fix removed, fails with it and was withdrawn on
@@ -101,22 +102,23 @@ no signature reads it. The call that the next sections repeat for every fault:
 ```python
 from slamfoundry import faults
 cfg = faults.inject(faults.segment("V2_01_easy", k0=160, n=300), "time_offset", 0.010, seed=1)
-out = faults.run(cfg, sig_odo=(1.41e-3, 1.30e-3))
+out = faults.run(cfg, sig_odo=(0.69e-3, 1.02e-3))
 sig = faults.signature(out)
 print({k: round(v, 3) for k, v in sig.items()})
 print(round(out["truth"]["ate_m"] * 1e3, 1), "mm")
 ```
 
 ```
-{'gap': 1.0, 'tracks_min': 0.516, 'loop_max': 2.0, 'outlier_max': 0.233, 'ba_step': 0.344, 'offset_ms': 5.344,
- 'radial': 0.934, 'imu_chi2': 21.519, 'res_px': 0.601, 'ms_p95': 1757.852}
-51.6 mm
+{'gap': 1.0, 'tracks_min': 0.516, 'loop_max': 0.914, 'outlier_max': 0.233, 'ba_step': 0.315, 'offset_ms': 5.348,
+ 'radial': 0.932, 'imu_chi2': 21.726, 'res_px': 0.596, 'ms_p95': 227.922}
+24.1 mm
 ```
 
-`loop_max` is the largest loop chi² over its bound: 2.0 on a run whose loops are all true, because the offset adds
-drift. Keep that in mind for @sec-atlas-blind. `ms_p95` is the 95th percentile of keyframe time, and here it says
-nothing about the estimator: other jobs kept the one-minute load near 100 on 32 threads. Over all of V2_01 that
-load gave a median of 632 ms per keyframe; on a quiet machine it is {{< var ch34.ms_median >}} ms (`ledger.md`). The
+`loop_max` is the largest loop chi² over its bound: 0.914 on a run whose loops are all true, so one of them almost counts as
+false. With other loops drawn from the same segment, even the clean run crosses the bound. Keep that in mind for @sec-atlas-blind.
+`ms_p95` is the 95th percentile of keyframe time, and here it says nothing about the estimator, because other jobs shared the
+machine. Over all of V2_01 the median was {{< var ch34.ms_median >}} ms per keyframe in that company; the window before 28 December
+2026 needed 632 ms under a heavier load and 51 ms on an idle machine (`ledger.md`). The
 instrumented window is a subclass of chapter 20's, `faults.LoggedWindow`, that records the residuals of each keyframe
 just before it is marginalised. Check R1 confirms that the instrumentation changes nothing: on the whole of V2_01 it
 gives {{< var ch34.r1_mm >}} mm, chapter 20's {{< var ch20.v201_tight_mm >}} mm. Check R2 confirms the injection: with
@@ -230,7 +232,7 @@ since the gyro integration was fixed). How many of the six segments will show a 
 
 ![Each fault's own feature against its injected magnitude, one line per training segment. The grey band is the range
 of the six clean runs, the black dashed line the threshold. Intrinsics: focal error in percent (circles) or $k_1$ times 100
-(triangles). The bias step never leaves the band.](figures/atlas_answer.png){#fig-atlas-answer}
+(triangles). The bias step never reaches its threshold.](figures/atlas_answer.png){#fig-atlas-answer}
 
 @fig-atlas-answer gives the answer. Time offset, texture loss and the dropped stream are visible at the
 smallest magnitude on every segment, so their $m^*$ is the bottom of the ladder: {{< var ch34.m_time_offset >}} s,
@@ -239,7 +241,7 @@ s. The false loop needs {{< var ch34.m_false_loop >}} m. The moving object cross
 steps, so it needs the largest cluster, {{< var ch34.m_dynamic >}} points. Intrinsics crossed on {{< var ch34.ans_intrinsics_n >}} and never reached five
 of six; the largest step, {{< var ch34.m_intrinsics >}}, is used without having met the rule. The bias step crossed on {{< var ch34.ans_bias_step_n >}} (check A1
 fails on these two): the clean runs' accelerometer bias itself moves by up to the threshold within 3 s while it converges from
-zero, so a step of 0.4 m/s² hides inside that settling. The held-out bias runs were made at 0.4 to 0.8 m/s² anyway,
+zero, so a step of 0.4 m/s² is no larger than that settling. The held-out bias runs were made at 0.4 to 0.8 m/s² anyway,
 and the confusion matrix below shows what that buys. Subtracting the clean run of the same segment removes the
 settling: A1r (after the decision) takes the change of $b_a$(fault) $-$ $b_a$(clean) over 3 s, and on six new
 V2_02 segments it reaches half the step at every step size, medians {{< var ch34.a1r_1_med >}},
@@ -296,7 +298,7 @@ are outputs.</p>`
 @fig-atlas-panels-pdf puts each fault next to the one output that is meant to show it. The moving object, the texture loss and the
 dropped stream break away from the grey run for a moment and come back. The time offset has no moment: it tilts the whole cloud. The
 $k_1$ error can hardly be told from the clean run. The bias does move here, but clean runs on other segments
-move as much, and a reader without the grey line could not tell. One true loop also lies above the bound, next to the false one.
+move almost as much, and a reader without the grey line could not tell. The true loops of this draw all lie below the bound.
 
 ![Each fault at its magnitude $m^*$ on the training segment that starts at keyframe 160 (blue), against the clean
 run of the same segment (grey), or its true loops. The intrinsics fault is a $k_1$ error here.](figures/atlas_panels.png){#fig-atlas-panels-pdf}
@@ -362,7 +364,7 @@ found that about a tenth of the displacement reaches the residual (ledger, P9): 
 take part of the rest, so only how the displacement changes along a track survives. P9r, registered after I retired P9, predicts the ratio from exactly that: per keyframe, the clean residual plus, in quadrature, $b$
 times the median distance of each observation's displacement from its track's mean. Fitted on the nine training runs,
 $b$ = {{< var ch34.p9r_b >}}; on six new V2_02 runs with $k_1$ off by 0.02 the predicted ratios
-({{< var ch34.p9r_pred >}}) against the measured ones ({{< var ch34.p9r_meas >}}) miss by up to 0.57 in log
+({{< var ch34.p9r_pred >}}) against the measured ones ({{< var ch34.p9r_meas >}}) miss by up to {{< var ch34.p9r_miss >}} in log
 against the bound of {{< var ch34.p9r_band >}}, so P9r fails. It passed before the window's marginalisation was made
 exact on 20 December 2026. A test (`p9r_cause.py`) found why: the window now drops a continuing track's landmark with
 the oldest keyframe and starts it again from the next stereo pair, so many outer-image landmarks are seen once in the
@@ -389,7 +391,7 @@ the clean runs' 3 s bias change spans {{< var ch34.a1_clean_ba_step >}} m/s² an
 has already settled, which in this set-up means segments longer than 30 s or a bias carried over from a previous run.
 The error against the ground truth does show it: the held-out bias-step runs have a median ATE of
 {{< var ch34.ate_bias_step_mm >}} mm against {{< var ch34.ate_clean_mm >}} mm clean. The moving object
-({{< var ch34.ate_dynamic_mm >}} mm) costs more and the time offset ({{< var ch34.ate_time_offset_mm >}} mm) less, and both cross
+({{< var ch34.ate_dynamic_mm >}} mm) and the time offset ({{< var ch34.ate_time_offset_mm >}} mm) cost more, but both cross
 their thresholds on the training segments. The bias step multiplies the error and crosses nothing, which makes it the one to worry about. Chapter 32's NEES test is the check
 that sees it with ground truth: an overconfident bias model is what made its EuRoC velocity NEES fail (E2).
 
@@ -425,16 +427,18 @@ silent) matters depends on the estimator.
 ### False loop {#sec-atlas-falseloop}
 
 False loops of 0.1, 0.3 and 1.0 m exceeded the chi² bound on {{< var ch34.ans_false_loop_n >}} of the six training
-segments (@fig-atlas-falseloop). The other half of the check failed (P5): {{< var ch34.p5_true_pct >}} % of the
-{{< var ch34.p5_true_n >}} true loops also exceeded the bound, against at most 5 % allowed. The test measured why:
-between the two ends of a loop, the window had drifted up to {{< var ch34.p5_drift_ratio_max >}} times what the
-one-step noise model predicts when its errors are added as independent steps. The window's error is correlated from keyframe to keyframe
+segments (@fig-atlas-falseloop). Of the {{< var ch34.p5_true_n >}} true loops, {{< var ch34.p5_true_pct >}} % also exceeded
+the bound. At most 5 % are allowed, so P5 passes with nothing to spare: a second loop would fail it.
+
+Until 28 December 2026 it did fail, with {{< var ch34.gc_v201_oldtraj_oldnoise_loops >}} loops. The window did not keep first estimates then
+(@sec-vio-window), and over 75 keyframes it drifted {{< var ch34.gc_v201_old_75_mm >}} mm per axis on these runs, where it drifts
+{{< var ch34.gc_v201_new_75_mm >}} mm now. The noise model of the test is still wrong. Between the two ends of a loop, the window drifts up to
+{{< var ch34.p5_drift_ratio_max >}} times what the one-step errors predict when they are added as independent steps. The window's error is correlated from keyframe to keyframe
 (it follows the bias and tilt estimates), so a covariance built from one-step errors is too small over 75 keyframes.
 @fig-atlas-drift has the same step error in both panels. Independent steps cancel each other, and their sum grows like the square root
 of their number. Steps that resemble the last one add up, and most of the paths leave the band.
 On the same runs the post-solve statistic of @eq-atlas-postsolve flags
-{{< var ch34.p5_post_true_pct >}} % of the true loops, so the choice of residual did not cause this failure: the drifted loops
-are far beyond either bound. It does cost sensitivity. The 0.1 m false loop is caught on {{< var ch34.p5_false_0p1_n >}}
+{{< var ch34.p5_post_true_pct >}} % of the true loops too. What it costs is sensitivity. The 0.1 m false loop is caught on {{< var ch34.p5_false_0p1_n >}}
 segments by the test before the solve and on {{< var ch34.p5_post_false_0p1_n >}} after it. The chi² test assumes Gaussian noise with the stated covariance [@mangelson2018pcm, pdf p. 3]; the odometry here does
 not have it.
 
@@ -523,7 +527,8 @@ reference, inside the clean spread; the IMU chi² median is {{< var ch34.myst_im
 moves by {{< var ch34.myst_ba_step >}} m/s² over 3 s, less than clean runs settle. One more feature crosses its
 threshold: the outer-to-inner residual ratio is {{< var ch34.myst_radial_dev >}} from the V2_01 reference. The clean V2_02
 runs sit {{< var ch34.b1_radial_dev_clean_test >}} away, so on this sequence it says nothing (@sec-atlas-blind). A reader
-without clean V2_02 runs could not have dismissed it. What remains is the one loop, so the loop itself is wrong. The label: {{< var ch34.myst_fault >}}, {{< var ch34.myst_mag >}} m; the rule
+without clean V2_02 runs could not have dismissed it. What remains is the one loop, so the reading is that the loop itself is wrong. It is a weak
+reading, because {{< var ch34.b1_clean_as_false_loop >}} of the six clean V2_02 runs have a true loop over the bound as well. This time it is right. The label: {{< var ch34.myst_fault >}}, {{< var ch34.myst_mag >}} m; the rule
 said {{< var ch34.myst_pred >}}. The ATE, {{< var ch34.myst_ate_mm >}} mm, is that of the clean run, because the
 loop stage runs after the window and does not feed back into it. The processing time per keyframe (median {{< var ch34.myst_ms_med >}} ms)
 is not a fault either: thirty runs shared the machine, and chapter 17 found the same load dependence
@@ -554,8 +559,7 @@ The false-loop column takes most of the runs whose fault adds drift.](figures/at
 
 @fig-atlas-confusion shows two failures. Texture loss and the dropped stream are right on all six segments and
 the false loop on {{< var ch34.b1_false_loop >}}: they are the faults whose signatures need no learned clean level. The false loop here is
-the smallest one the training segments could show, {{< var ch34.m_false_loop >}} m, about the size of the window's own drift,
-and one of six stays below the bound. The drift faults (time offset, intrinsics,
+the smallest one the training segments could show, {{< var ch34.m_false_loop >}} m. The drift faults (time offset, intrinsics,
 bias step, moving object) went to "false loop" on {{< var ch34.b1_time_offset_as_false_loop >}},
 {{< var ch34.b1_intrinsics_as_false_loop >}}, {{< var ch34.b1_bias_step_as_false_loop >}} and
 {{< var ch34.b1_dynamic_as_false_loop >}} of 6. Counting, in those runs, the true loops above the bound (no false
@@ -564,8 +568,15 @@ loop was injected into them) gives {{< var ch34.b1_time_offset_trueloop_over >}}
 {{< var ch34.b1_dynamic_trueloop_over >}} of 6 runs with at least one. A fault that adds drift makes correct loops disagree
 with the odometry, and the loop rule comes before the residual rules in the order. The chi² test answers "does this
 loop disagree with the odometry?", which is not the question "is this loop wrong?" unless the odometry is known to be
-fine. Even {{< var ch34.b1_clean_as_false_loop >}} of the six clean runs is called a false loop, its true loops above the bound with no
-fault at all. Second, {{< var ch34.b1_clean_as_intrinsics >}} of the six clean runs were called intrinsics: the
+fine.
+
+It is not fine here even without a fault: {{< var ch34.b1_clean_as_false_loop >}} of the six clean runs are called a false loop. The test takes its noise
+from the clean V2_01 runs, {{< var ch34.gc_v201_new_mrad >}} mrad per keyframe, and on V2_02 the window makes {{< var ch34.gc_v202_new_mrad >}}. A better
+window made this worse. First estimates lowered the error on V2_01 from {{< var ch34.gc_v201_old_mrad >}} mrad and left that of V2_02 where it was, so the bound became too tight for V2_02:
+before, one clean run was called a false loop, and B1 got {{< var ch34.gc_b1_oldnoise >}} right. `gate_cause.py` gives the test its old noise model back and leaves the
+new window as it is, and both old counts return.
+
+Second, {{< var ch34.b1_clean_as_intrinsics >}} of the six clean runs were called intrinsics: the
 outer-to-inner residual ratio of four clean V2_02 runs differs from V2_01's by {{< var ch34.b1_radial_dev_clean_test >}},
 against a threshold of {{< var ch34.b1_radial_th >}} learned on V2_01. A feature whose clean level
 depends on the sequence cannot be thresholded on another sequence.
@@ -617,7 +628,7 @@ a warning. Checks: {{< var ch34.status >}}.
 | P2 | clean offset estimate | chapter 21 C1, attenuated | 0.7 to 2.9 ms | {{< var ch34.p2_clean_ms >}} ms, fail, withdrawn (the lag it predicts was removed on 2026-12-20; `p2_cause.py`) |
 | P3 | largest keyframe gap | timestamp accounting | $m/0.1$ to $m/0.1 + 1.5$ | pass |
 | P4 | lowest track share | the strip width | $\le 2q + 0.05$ | pass |
-| P5 | false loops above, true loops below the bound | chi² with 6 dof | 5 of 6; at most 5 % | fail |
+| P5 | false loops above, true loops below the bound | chi² with 6 dof | 5 of 6; at most 5 % | {{< var ch34.p5_true_pct >}} %, pass (failed before 2026-12-28; `gate_cause.py`) |
 | P6 | bias estimate change after a 0.4 m/s² step | the injection | half the step, 5 of 6 | pass |
 | P7 | rise of the outlier share, 80 points | share of object points | half of it | pass |
 | P8 | IMU chi² ratio, focal 4 % | translation and rotation conflict | 1.5, all three | pass |
@@ -1109,7 +1120,7 @@ states. The separating test is a regression of the residual on the injected quan
 means the residual carries the fault, a slope near 0 means another state took it. For $k_1$ about a tenth reached the residual;
 regressing on the injected quantity minus its mean along each track then showed where the rest went (the landmarks).
 
-A test fires on clean data (P5, the clean V2_02 runs called intrinsics). The test's distribution is not the one
+A test fires on clean data (the clean V2_02 runs called a false loop or intrinsics). The test's distribution is not the one
 assumed. Compare the quantity the test sums (the drift between loop ends) with what its covariance predicts, on clean
 runs with ground truth; a ratio far from 1 names the broken assumption (here, independent one-step errors). If the
 clean level differs between sequences, the threshold must come from the same sequence or be normalised.
@@ -1139,7 +1150,7 @@ outputs at all, and finds that one of the costly ones cannot.
 1. Predict $\hat d$ for a 40 ms offset on the training segments from the ratio P1 measured, then run
    `faults.inject(..., "time_offset", 0.040, seed)` on two of them. Does the attenuation stay constant?
 2. Replace the loop stage's odometry noise by one fitted to the drift over 75 keyframes instead of one. Predict how
-   many of the 20 true loops stay above the bound, then rerun the loop stage on the cached runs (it does not rerun
+   many of the six clean V2_02 runs still have a true loop above the bound, then rerun the loop stage on the cached runs (it does not rerun
    the window).
 3. Move the false-loop rule to the end of `ORDER` and score the 48 held-out runs again. Before you run, write down
    which cells of @fig-atlas-confusion you expect to change and by how much.

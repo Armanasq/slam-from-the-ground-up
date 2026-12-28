@@ -282,12 +282,23 @@ $$
 H_0' = H_{rr} - H_{rm} H_{mm}^{-1} H_{mr},\qquad g_0' = g_r - H_{rm} H_{mm}^{-1} g_m ,
 $$ {#eq-schur-marg}
 
-linearised at the current estimate and never again [@qin2018vinsmono, pdf p. 9; @carlone2026handbook, pdf p. 343].
+linearised once and never again [@qin2018vinsmono, pdf p. 9; @carlone2026handbook, pdf p. 343].
 The remaining states keep moving, so the code stores with the prior the states $x^0$ it was built at. In later solves
 the prior contributes the Hessian $H_0'$ and the gradient $g_0' + H_0'(x \boxminus x^0)$, where $\boxminus$ is the
 difference in the error coordinates of the state. Leaving out the second term pins the window to the old estimate.
 Marginalisation fixes the linearisation points of those factors early; VINS-Mono notes that this may make the
-estimate suboptimal and argues that the effect is not critical for VIO [@qin2018vinsmono, pdf p. 9]. In the course window, the landmarks that the
+estimate suboptimal and argues that the effect is not critical for VIO [@qin2018vinsmono, pdf p. 9].
+
+The point where the factors are linearised still has to be chosen with care. The next keyframe that leaves shares states with the prior. If its
+factors are linearised at today's estimate of those states and the prior at an older one, the two disagree about which directions no measurement fixes,
+and their sum claims to know the global position and yaw a little better after every marginalisation. So a state keeps the point it had when it first entered the prior,
+and every later Jacobian with respect to it is taken there: the first estimates of @sec-vio-obs, for a window. The residuals still use the newest estimate.
+Until 28 December 2026 this window linearised at the current estimate instead. In `tests/test_first_estimates.py` a flight starts with
+position and yaw almost unknown, and after 20 s the old window claimed hundreds of times the information it started with,
+where none had been measured. In the lab the first keyframe is known to 1 mm and 10 mrad, which covers most of that false knowledge, so the errors move by millimetres:
+the ledger lists them before and after.
+
+In the course window, the landmarks that the
 oldest keyframe sees leave the window with all their observations, so their information lives in $H_0'$ and nowhere
 else; `tests/test_vio.py::test_marginalisation_keeps_exactly_the_batch_information` checks that the window's
 information after marginalisation equals the Schur complement of the batch before it. Until 20 December 2026 a track
@@ -298,11 +309,15 @@ instead of marginalising removed the prior's pose block and made the system sing
 
 ```{.python filename="slamfoundry/estimation/vio.py"}
         Hmm, Hmr, Hrr = Hcc[:15, :15], Hcc[:15, 15:], Hcc[15:, 15:]
-        Hmm_i = np.linalg.inv(Hmm + 1e-12 * np.eye(15))
+        Hmm_i = _ginv(Hmm) if self.fej else np.linalg.inv(Hmm + 1e-12 * np.eye(15))
         Hp = Hrr - Hmr.T @ Hmm_i @ Hmr
         gp = gc[15:] - Hmr.T @ Hmm_i @ gc[:15]
         self.prior = (0.5 * (Hp + Hp.T), gp, list(self.X[1:]))
 ```
+
+`_ginv` is an inverse that leaves out directions without information. A keyframe tied to the others by a single landmark has three of them, and what stands there
+is rounding. A plain inverse divides by it, and one stereo-only run left MH_03 by metres that way.
+The first estimates of the states that stay enter in the lines after these.
 
 ### The failure: one landmark that stops the whole window {#sec-vio-window-stuck}
 
@@ -361,7 +376,7 @@ they are eliminated. @sec-bundle-adjustment does that in `bundle_adjust`, and `W
 | on the landmarks too | 64 new ones | {{< var ch20.wd_b_both_stuck >}} | {{< var ch20.wd_b_both_vel >}} | {{< var ch20.wd_b_both_pose >}} | {{< var ch20.wd_b_both_mm >}} mm |
 
 : The same flights solved with both dampings, least squares, no Huber weights. A solve counts as stuck when a full step still promises to lower the
-cost by more than 1. An honest mean lies between {{< var ch20.wd_vel_lo >}} and {{< var ch20.wd_vel_hi >}} for the velocity and between
+cost by more than 1. Both windows linearise at the current estimate, as this one did at the time. An honest mean lies between {{< var ch20.wd_vel_lo >}} and {{< var ch20.wd_vel_hi >}} for the velocity and between
 {{< var ch20.wd_pose_lo >}} and {{< var ch20.wd_pose_hi >}} for the pose. {#tbl-window-stuck}
 
 ![Top: for each NEES value, the share of the first 64 flights that stay below it, against the $\chi^2$ distribution of an honest covariance.
@@ -479,8 +494,7 @@ that the filter's single update per track, gated at 95 %, lets through. One seed
 new seeds and compares the paired difference: the window minus the MSCKF averages {{< var ch20.w1r_d_mm >}} mm, the
 window is lower on {{< var ch20.w1r_nbetter >}} of {{< var ch20.w1r_n >}} seeds, and the 95 % interval
 [{{< var ch20.w1r_lo_mm >}}, {{< var ch20.w1r_hi_mm >}}] mm reaches above zero, so W1r fails: the window is not shown
-to be lower, and the interval is now almost all above zero. On the 15 s flights of the smoke run the mean was 0.1 mm with a spread of 10.5 mm across seeds; at both lengths the
-difference stays inside the seed-to-seed scatter. Before the fixes of 20 December 2026 the
+to be lower. Zero lies well inside the interval, so it is not shown to be higher either. Before the fixes of 20 December 2026 the
 interval was wider and mostly below zero (`ledger.md`). In this Python the window costs {{< var ch20.w_win_ms >}} ms per keyframe against
 {{< var ch20.w_msckf_ms >}} ms for the filter.
 
@@ -548,7 +562,7 @@ frame is {{< var ch20.n_fej >}} for FEJ and {{< var ch20.n_std >}} for the stand
 with an expected value of 1, gives {{< var ch20.n_yaw_std >}} and {{< var ch20.n_yaw_fej >}}. The inconsistency the
 theory predicts is real in the matrix and too small to see in a minute of flight with these noise densities. This
 chapter's EuRoC runs use FEJ anyway, because it changes which estimate a Jacobian is evaluated at and adds no
-computation.
+computation. The window uses first estimates too (@sec-vio-window).
 
 ![Mean pose NEES of the standard and FEJ MSCKF over the Monte Carlo runs, with the $\chi^2$ 99 % band. The two
 curves overlap for most of the flight, and both leave the band only for moments, near 5 s and 10 s.](figures/nees.png){#fig-vio-nees}

@@ -54,6 +54,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   of 30 s it is the same with and without (`tools/window_nees.py`), because the start's own information is larger than the one gained.
   On V1_01, V2_01, MH_01 and MH_03, six tracking runs each, first estimates move the window's ATE by -2.7 to +2.8 mm and lower its yaw error on all four, by 28 to 33 % (`tools/window_flights.py`). Four flights do not show
   that this holds on others. The velocity's NEES on them stays 20 to 40 times too high
+- `faults.loop_stage` and `faults.loop_test` call a loop false by the odometry's one-step noise, which has to come from the same kind of flight. With the noise of clean V2_01 runs, four of six clean V2_02 runs have a true loop over the
+  99 % bound, and one of six had one while the window was worse on V2_01 (chapter 34, `gate_cause.py`). Steps are added as independent, and the window's drift over 75 keyframes is up to 2.1 times that
 - `vio.Window(imu=False)` keeps `fej=False` unless told otherwise. Over six tracking runs each, first estimates are better on V1_01 (0.83 to 0.61 m) and MH_03 (0.30 to 0.13 m) and make no difference that is seen on V2_01,
   MH_01 and V2_02
 - Chapters 10, 12 and 29: a tracked point keeps its latest descriptor. For odometry this is no loss that one run per dataset shows: chapter 16's
