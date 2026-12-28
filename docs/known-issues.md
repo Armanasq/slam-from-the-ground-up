@@ -82,6 +82,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - A lost frame keeps a predicted pose, which can be far off: with the 60 dark frames in it, that drive has an ATE of 4.8 m after the loop at frame 1569 joined the pieces, and 2.7 m without them. Score the frames where `pieces()` is not negative
 - `Settings.grace`, 5 lost frames before a new piece may start, and `min_seed`, 100 stereo points, were chosen, not fitted. They cost five frames when the place really changed: chapter 16's jump from frame 199 to 4400 now loses
   6 frames, not 1, and its ATE with them is 14.3 m, 0.43 m without them (0.41 m before)
+- `KeyframeSLAM` is lost for the last 4.7 s of EuRoC V2_01, after the landing, and says so. The camera then stands in front of a carpet that fills the lower part of the image: 93 % of
+  the corners lie on it, and 12 to 52 points find a stereo match where a new piece asks for 100, against 566 to 754 in flight. A larger limit on the disparity gives no more. `vio.StereoInertial` goes on there
 - With `Settings(reloc=False)` a lost frame still becomes a keyframe at its predicted pose, as in chapter 10's odometry, and the map counts as one piece
 - `KeyframeSLAM.join` needs both maps to be good. Of V2_01 and V2_02 in one Vicon frame it found 87 keyframes that agree, each within 0.17 m of the reference, but the second flight begins 0.31 m and 4.8 deg off in the joined map, where 0.21 m
   and 2.28 deg were allowed before the run: its own map is wrong by 9.5 deg after 300 frames. On the start of KITTI 00 the joined half is 3.11 m and 2.13 deg off, where 1.5 m and 2.0 deg were allowed. Joined with matches
