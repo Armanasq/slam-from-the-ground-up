@@ -40,7 +40,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | I have | I want | Call | Chapter |
 |---|---|---|---|
 | scans | which space is free, occupied or unknown | `maps.build`, then `state` of the map | 28 |
-| depth images | distances to the surface, or a mesh | `tsdf.TSDF(v, trunc)`, then `integrate_depth` per image, `query` and `mesh` | |
+| depth images | distances to the surface, or a mesh | `tsdf.TSDF(v, trunc)`, then `integrate_depth` per image, `query` and `mesh`. `SLAMFOUNDRY_CUDA=1` for the GPU | |
 | LiDAR scans | the same | `integrate_scan` per scan, with `registration.Cloud(P).N` as the normals. Without them distances on level ground come out about twice too large | |
 | a mesh | a file that other programs read | `tsdf.save_ply` | |
 
