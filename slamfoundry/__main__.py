@@ -17,7 +17,7 @@ from . import _native
 
 EXTRAS = {"cv2": "labs: images, chapters 07 onward", "open3d": "labs: checks of the point-cloud chapters",
           "gtsam": "check: the second solver", "evo": "check: the second evaluator", "numba": "fast: lio (chapter 26)",
-          "torch": "learned: chapter 31"}
+          "torch": "learned: chapter 31", "rosbags": "bags: ROS bags"}
 DATA = "SLAM_KITTI", "SLAM_EUROC", "SLAM_EXTRA", "KITTI_DEVKIT"
 AVX2 = {"Haswell", "Zen", "SkylakeX", "Cooperlake", "Sapphirerapids"}        # OpenBLAS's names for its code with AVX2 or more
 

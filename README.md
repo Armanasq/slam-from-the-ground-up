@@ -123,6 +123,7 @@ Chapter 13 builds this solver, and chapter 14 shows what one false loop closure 
 | `labs` | OpenCV, Open3D | chapters 07 onward |
 | `fast` | Numba | compiled LiDAR kernels (chapter 26) |
 | `learned` | PyTorch | chapter 31 |
+| `bags` | rosbags | reading ROS 1 and ROS 2 bags of your own, without ROS (`slamfoundry.io.bag`) |
 
 `slamfoundry` by itself needs only NumPy, SciPy and Matplotlib. It is tested with NumPy 1.26 on Python 3.10, which the published
 numbers use, and with NumPy 2 on Python 3.12.
@@ -209,7 +210,7 @@ between versions.
 | Range sensors | `registration`, `grid`, `lio`, `exotic` |
 | Maps and learned parts | `maps`, `semantic`, `dynamic`, `learned` |
 | Evaluation and diagnosis | `eval`, `consistency`, `faults`, `repro`, `exam` |
-| Readers | `datasets`, `io` (KITTI, EuRoC, TUM, Kalibr's calibration files) |
+| Readers | `datasets`, `io` (KITTI, EuRoC, TUM, ROS bags, Kalibr's calibration files) |
 
 The files sit in layers, each of which uses only the ones below it: `slamfoundry.vio` is `slamfoundry/estimation/vio.py`. [The architecture](docs/architecture.md) lists
 them and says how to add a module, a factor, a sensor or a kernel.

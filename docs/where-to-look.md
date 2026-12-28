@@ -8,6 +8,10 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 
 | I have | I want | Call |
 |---|---|---|
+| a ROS bag, 1 or 2 | what is in it, and whether its stamps can be used | `io.bag.topics`; it warns of a clock that is not the recorder's and of headers without a stamp |
+| the same | the messages as arrays | `io.bag.read`; its table `io.bag.DECODE` says what each type becomes |
+| a scan from a bag | the time of every point | `io.bag.point_times` |
+| `/tf_static` | where the sensors sit | `io.bag.static_transforms`, then `lookup` |
 | a camchain of Kalibr | cameras, their place on the robot and the time offset | `io.kalibr.cameras`; compare `T_BC[:3, 3]` with the robot, and `size` with an image |
 | an imu.yaml of Kalibr | the noise for an estimator | `vio.Noise(**io.kalibr.imu(path).noise)` |
 

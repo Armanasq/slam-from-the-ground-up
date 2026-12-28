@@ -13,6 +13,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - Chapter 15 has no loop-closure data from outside KITTI and EuRoC
 - Chapter 26, M4: rests on the sequence it was developed on, and a third of the frames stop at the iteration cap
 - `io.kalibr` finds a transform that stands under the wrong name only where the file holds `T_cn_cnm1` too. Of the 17 camera chains it was tried on, 8 do
+- `io.bag`: the time per point was tested on clouds made by ROS 2 and by hand, on no recording of a real LiDAR. Not read: compressed images, Bayer and YUV images,
+  the messages of Livox' own driver, and transforms that move (`/tf`). A clock off by less than a second is not reported, because that looks like a slow message
 
 ## Estimators
 

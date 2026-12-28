@@ -12,6 +12,7 @@ check = ["numpy<2", "gtsam==4.2", "evo==1.38.0", "pytest", "mpmath", "networkx",
 labs = ["opencv-contrib-python-headless==4.10.0.84", "open3d==0.19.0"]   # used by chapters 07 onward
 fast = ["numba==0.68.1"]       # lio's compiled kernels; slamfoundry imports it lazily (slamfoundry/core/_lazy.py)
 learned = ["torch==2.8.0"]     # learned.py (chapter 31); imported lazily
+bags = ["rosbags==0.11.11"]    # io/bag.py, to read ROS bags without ROS; imported when a bag is opened
 
 [build-system]
 requires = ["setuptools>=61", "pybind11>=2.9"]          # pybind11 builds the optional kernels of slamfoundry/_native
