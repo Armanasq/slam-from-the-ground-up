@@ -51,6 +51,8 @@ class Settings(NamedTuple):
     eg_depth: float | None = None  # metres that weigh one radian there; None: the map's median depth, 1: identity (ORB-SLAM3)
     loop_agree: float = 0.1     # two verifications of one loop agree within this share of the median depth; np.inf: not compared,
     #                             and EuRoC MH_03 from frame 6 closes a wrong loop (chapter 16, loop_units.py)
+    grace: int = 5              # frames in a row that neither tracking nor relocalisation could place before a new piece of map may start
+    min_seed: int = 100         # ... with a frame that has at least this many stereo points
 
 
 # ---------------------------------------------------------------- covisibility and the spanning tree
@@ -303,7 +305,26 @@ class KeyframeSLAM:
         b, part = self.bow[:upto], np.empty((32, self.bow.shape[1]), np.float32)       # 32 keyframes at a time stay in the cache
         return np.concatenate([np.zeros(0, np.float32)] + [np.minimum(x, v, out=part[:len(x)]).sum(1) for x in (b[i:i + 32] for i in range(0, upto, 32))])
 
+    def _stereo(self, pts, desc, imL, imR):
+        """vo.stereo with the rows that the first pair with matches disagrees by, if the constructor was not told."""
+        if self.row_offset is None:
+            off = vo.stereo_row_offset(imL, imR, self.cfg.n)
+            if np.isnan(off):                                                          # a covered lens says nothing about the rows
+                return np.zeros(0, int), np.zeros(0), np.zeros(0)
+            self.row_offset = off
+        return vo.stereo(pts, desc, imL, imR, self.f, self.b, self.cfg.n, self.max_depth, self.row_offset)
+
     # -------------------------------------------- tracking
+    def _adrift(self, n=1):
+        """Were the last n frames all lost, without starting a piece of their own?"""
+        return self.i >= n and all(l and not k for l, k in zip(self.st["lost"][self.i - n:], self.st["keyframe"][self.i - n:]))
+
+    def _can_seed(self, pts, desc, imL, imR):
+        """May this lost frame start a new piece of map? Not before the tracker had `grace` frames to find the old one again,
+        and not with a dark or blurred image, whose map no later frame could be tracked in."""
+        cfg = self.cfg
+        return self._adrift(cfg.grace) and len(pts) >= cfg.min_seed and len(self._stereo(pts, desc, imL, imR)[0]) >= cfg.min_seed
+
     def relocalise(self, pts, desc, oc):
         """Bag-of-words query of every active keyframe, the n_cand best verified by _verify."""
         if self.voc is None or len(self.kfT) == 0:
@@ -338,7 +359,11 @@ class KeyframeSLAM:
         """Track one stereo frame. k: its index in the camera's sequence (default: the frame after the last one).
         The constant-velocity prediction spans the k - k_last frames elapsed: the last motion, which spanned v_gap
         frames, raised to the power (k - k_last) / v_gap on SE(3). With no frame skipped the power is 1
-        and the last motion is used as it is."""
+        and the last motion is used as it is.
+        A frame that neither tracking nor relocalisation can place is lost: it keeps the predicted pose and adds nothing to the map,
+        and the next frame is searched in the same map. After `grace` lost frames, one with min_seed stereo points starts a new piece
+        of map at its predicted pose. Without relocalisation (reloc=False) this is chapter 10's odometry, in which every lost frame
+        is a keyframe at the predicted pose."""
         cfg, M, ob, K = self.cfg, self.M, self.ob, self.K
         self._check_image(imL, first=self.i == 0)
         t0 = time.time()
@@ -370,15 +395,20 @@ class KeyframeSLAM:
                     inside = (z > 0.1) & (u[:, 0] >= 0) & (u[:, 0] < imL.shape[1]) & (u[:, 1] >= 0) & (u[:, 1] < imL.shape[0])
                     self.vis[loc[inside]] += 1
                     self.found[loc[im]] += 1
-            if not (lost or reloc):
+            if not (lost or reloc or self._adrift()):                    # after a lost frame T_cw is a prediction: no motion to measure
                 self.v, self.v_gap = T @ inv_T(self.T_cw), gap
             elif not cfg.keep_velocity:
                 self.v, self.v_gap = np.eye(4), gap
             self.T_cw = T
             self.since += 1
-            if self.n_ref is None:
+            if self.n_ref is None and not lost:
                 self.n_ref = n_inl
-        kf = self.i == 0 or lost or reloc or vo.need_keyframe(cfg.rule, n_inl, self.n_ref, self.since)
+        if lost:
+            kf = not cfg.reloc or self._can_seed(pts, desc, imL, imR)
+        else:
+            kf = self.i == 0 or reloc or vo.need_keyframe(cfg.rule, n_inl, self.n_ref, self.since)
+        if self.log and lost and kf and cfg.reloc:
+            self.log(f"frame {self.i}: lost, a new piece of map starts at keyframe {len(self.kfT)}")
         self.timing["track"] += time.time() - t0
         if kf:
             self._new_keyframe(pts, desc, oc, imL, imR, used, ik, im_g, lost)
@@ -398,9 +428,7 @@ class KeyframeSLAM:
     def _new_keyframe(self, pts, desc, oc, imL, imR, used, ik, im_g, lost):
         cfg, M, ob, K = self.cfg, self.M, self.ob, self.K
         t0 = time.time()
-        if self.row_offset is None:
-            self.row_offset = vo.stereo_row_offset(imL, imR, cfg.n)
-        iL, z, d = vo.stereo(pts, desc, imL, imR, self.f, self.b, cfg.n, self.max_depth, self.row_offset)
+        iL, z, d = self._stereo(pts, desc, imL, imR)
         new = ~used[iL]
         Xw = (inv_T(self.T_cw) @ np.c_[vo.backproject(pts[iL[new]], z[new], K), np.ones(new.sum())].T).T[:, :3]
         self.n_kf += 1

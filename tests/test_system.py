@@ -493,7 +493,7 @@ def test_a_file_that_is_no_whole_map_is_refused_by_name(drive, tmp_path):
         y[at] ^= 1 << rng.integers(8)
         x.write_bytes(y)
         try:
-            assert _same(_state(system.KeyframeSLAM.load(x)), _state(s)), at
+            assert _same(_state(s), _state(system.KeyframeSLAM.load(x))), at
         except ValueError as e:
             assert "x.npz" in str(e)
     # whole files whose numbers do not fit together. An index outside the map would be followed by compiled code
@@ -543,4 +543,51 @@ def test_a_covered_lens_does_not_end_the_run(drive, compiled):
         for T in (path[5], path[6]):
             s.step(see(T), None)
             assert np.abs(s.trajectory()[-1] - T).max() < 1e-6
-        assert s.st["reloc"][-2] and not s.st["lost"][-2]
+        assert s.st["lost"][-2:] == [False, False] and s.parent.count(-1) == 1
+
+
+# ---------------------------------------------------------------- a loss, and a map in several pieces
+
+DARK = make_T(np.eye(3), [0, 0, 100.0])                                          # from here no point is seen
+
+
+def test_lost_frames_add_nothing_to_the_map(drive):
+    """On KITTI 00 sixty black images made sixty empty keyframes. Four dark frames, then the camera is back where the tracker left it:
+    the map is found again by tracking, and nothing of the dark is in it."""
+    s, see, path = drive
+    n = len(s.kfT)
+    for _ in range(4):
+        s.step(see(DARK), None)
+    assert len(s.kfT) == n and s.st["lost"][-4:] == [True] * 4 and s.st["keyframe"][-4:] == [False] * 4
+    s.step(see(path[11]), None)
+    assert not s.st["lost"][-1] and not s.st["reloc"][-1] and np.abs(s.trajectory()[-1] - path[11]).max() < 1e-6
+    assert np.array_equal(s.v, np.eye(4))                                        # no motion is known across the dark
+    s.step(see(path[12]), None)
+    assert np.abs(s.trajectory()[-1] - path[12]).max() < 1e-6
+
+
+def test_a_new_piece_waits_and_needs_a_frame_with_points(drive):
+    """Another room: its first five frames could still be a disturbance, the sixth starts a piece. In the dark none ever starts."""
+    s, see, path = drive
+    n, other = len(s.kfT), _room(seed=1)[0]
+    for T in path[:5]:
+        s.step(see(T, other), None)
+    assert len(s.kfT) == n and s.parent.count(-1) == 1
+    s.step(see(path[5], other), None)
+    assert len(s.kfT) == n + 1 and s.parent[-1] == -1 and s.st["lost"][-1] and s.st["keyframe"][-1]
+    s.step(see(path[6], other), None)
+    assert not s.st["lost"][-1] and s.parent.count(-1) == 2
+    for _ in range(30):
+        s.step(see(DARK), None)
+    assert s.parent.count(-1) == 2 and len(s.kfT) == n + 2
+
+
+def test_a_dark_first_image_does_not_spoil_the_row_offset(drive, monkeypatch):
+    # the offset is measured once, on the first pair. A pair without a match gives NaN, and every later stereo match failed with it
+    s, see, path = drive
+    monkeypatch.setattr(system.vo, "stereo_row_offset", lambda *a: 0.25 if len(s.vo_now()) else float("nan"), raising=False)
+    s = system.KeyframeSLAM(s.K, s.b, s.voc, s.cfg)
+    s.vo_now = lambda: system.vo.orb_features()[0]
+    for T in [DARK] * 7 + path[:3]:
+        s.step(see(T), None)
+    assert s.row_offset == 0.25 and len(s.M.X) and s.st["lost"][-2:] == [False, False]
