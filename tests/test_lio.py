@@ -482,6 +482,33 @@ def test_odometry_follows_a_turn_that_begins_from_one_scan_to_the_next():
     assert not any(od.lost)
 
 
+def test_lio_with_an_axis_stuck_or_out_of_range_lets_the_scans_decide():
+    """The car drives at 5 m/s along x and is at 0.5 i at scan i. The accelerometer's x is held at 6 m/s^2 for 0.3 s, or reads its full scale of 50 for one sample.
+    Checked, the poses stay right and health() names the sensor; unchecked, the held axis pulls the pose away. Without a fault the bits are the same."""
+    rng = np.random.default_rng(0)
+    w, clean = 1e-6 * rng.standard_normal((10, 10, 3)), [0, 0, 9.81] + 1e-6 * rng.standard_normal((10, 10, 3))
+    stuck, full = clean.copy(), clean.copy()
+    stuck[4:7, :, 0], full[4, 3, 0] = 6.0, 50.0
+
+    def fly(a, ranges):
+        f, said = _filter([5, 0, 0]), []
+        f = lio.LIO(f.g, f.Q, f.P, v0=f.x[2], imu_range=ranges)
+        for i in range(10):
+            f.step(room(20000, i) - [0.5 * i, 0, 0], w[i], a[i], 0.01)
+            said.append(f.health())
+        return f, said, np.abs(np.array(f.poses)[:, :3, 3] - np.c_[0.5 * np.arange(10), np.zeros((10, 2))]).max()
+    ranges = 10.0, 50.0
+    f, said, err = fly(stuck, ranges)
+    assert err < 0.03 and [str(x) for x in f.imu_faults] == ["acc x is stuck at 6 m/s^2, 10 samples or more, from 0.300000 s"]
+    assert [h.state for h in said] == ["ok"] * 4 + ["weak"] * 3 + ["ok"] * 3 and said[5].why == "the acc has a stuck or saturated axis"
+    assert fly(stuck, None)[2] > 2 * err
+    f, said, err = fly(full, ranges)
+    assert err < 0.02 and [x.kind for x in f.imu_faults] == ["range"] and said[4].state == "weak" and said[5].state == "ok"
+    assert np.array_equal(fly(clean, ranges)[0].poses, fly(clean, None)[0].poses)
+    with pytest.raises(ValueError, match="NaN"):
+        f.step(room(20000, 0), np.full((10, 3), np.nan), clean[0], 0.01)
+
+
 def test_lio_takes_a_time_for_every_sample():
     """No scan matches, so the IMU decides. By hand: accelerations of 1, 2 and -1 m/s^2 along x held for 0.1, 0.3 and 0.05 s give v = 0.1, 0.7, 0.65 and
     x = 0.005, 0.125, 0.15875. White noise of density s gives the velocity a variance of s^2 times the 0.45 s, however they are cut up."""

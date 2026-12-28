@@ -1540,16 +1540,13 @@ class StereoInertial:
     The IMU's samples are checked as they come (sensors.imu.ImuCheck): imu_faults lists what was found, with the time and the reason, and a
     RuntimeWarning says it; for a gap the warning is the one above. The sample that shows a jump or a reading at the end of the range is left
     out, and the IMU is interpolated there. Only that first one: a step that stays is used from the next sample on. While an axis is stuck or
-    stays at the end of its range, that sensor is given the noise BLIND, as large as a motion it may hide, and the images decide. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
+    stays at the end of its range, that sensor is given the noise ImuCheck.BLIND, as large as a motion it may hide, and the images decide. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
     sensor from its data sheet or settings; without it, range is not checked.
 
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken."""
 
     ENOUGH, LOST, GIVE_UP = 15, 0.5, 5.0                              # tracks; s without a keyframe that sees
     DROP = ("range", "jump")                                          # the faults whose sample is left out
-    # noise density of a sensor with a stuck axis: an unseen 1 rad/s or 10 m/s^2, constant over a keyframe interval of 0.1 s, turns or pushes as
-    # far as white noise of 1 sqrt(0.1) rad/s/sqrt(Hz) or 10 sqrt(0.1) m/s^2/sqrt(Hz)
-    BLIND = (0.3, 3.0)
 
     def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None):
         from ..frontend.vo import stereo_rectify
@@ -1667,7 +1664,7 @@ class StereoInertial:
         """The noise for the IMU since the last keyframe of window w: BLIND for a sensor that had a stuck or saturated axis in that time."""
         if not w.X or max(self._hid) <= w.t[-1]:
             return w.noise
-        g, a = (max(n, b) if hid > w.t[-1] else n for n, b, hid in zip((w.noise.g, w.noise.a), self.BLIND, self._hid))
+        g, a = (max(n, b) if hid > w.t[-1] else n for n, b, hid in zip((w.noise.g, w.noise.a), ImuCheck.BLIND, self._hid))
         return w.noise._replace(g=g, a=a)
 
     def _look(self, kf):

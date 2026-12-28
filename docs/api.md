@@ -2152,6 +2152,9 @@ ImuCheck(gyro_range=None, acc_range=None, dt=None)
   .step(t, gyro, acc)
       One sample: t in s, gyro (3,) in rad/s, acc (3,) in m/s^2.
 
+  .out()
+      Whether the last sample has an axis at the end of its range.
+
   .blind()
       (gyro, acc): whether an axis of that sensor is stuck or at the end of its range at the last sample, so that it hides the motion.
 ~~~~
@@ -5559,7 +5562,7 @@ frame of scan k-1.
 
 Constants: `PLANAR_GATE = 0.1`, `LINE_GATE = 0.05`
 
-Also here, from elsewhere in slamfoundry: `Health` (core.types), `exp_so3` (core.lie_single), `hat` (core.pose), `jr_so3` (core.lie_single), `log_so3` (core.lie_single), `njit` (core._lazy), `numba` (core._lazy), `rigid_fault` (core.pose), `transform` (core.pose)
+Also here, from elsewhere in slamfoundry: `Health` (core.types), `ImuCheck` (sensors.imu), `exp_so3` (core.lie_single), `hat` (core.pose), `jr_so3` (core.lie_single), `log_so3` (core.lie_single), `njit` (core._lazy), `numba` (core._lazy), `rigid_fault` (core.pose), `transform` (core.pose)
 
 ### `lio.deskew_cv`
 
@@ -5781,7 +5784,7 @@ p2pl_rows(Pw, Ps, R, lmap, max_dist, k=5)
 ### `lio.LIO`
 
 ~~~~text
-LIO(g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None)
+LIO(g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None, imu_range=None)
     LiDAR-inertial odometry after FAST-LIO2: IMU propagation between scans (eq-lio-prop) and the iterated update
     eq-iekf against the same local map as Odometry. T_IMU_LIDAR maps the LiDAR's points into the IMU's frame; none means that the two are one.
     State, poses and map are the IMU's: the world is its frame at the first scan, gravity g is given there, and the LiDAR's pose is poses[k] @ T_IMU_LIDAR.
@@ -5789,10 +5792,13 @@ LIO(g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_di
     share, weak and lost are Odometry's. A low share keeps no scan out of the map here: the IMU puts it in its place, and after a gap it shows new ground.
     A scan changes the state only along what it holds. Along what is weak, and in everything if fewer than six points match, the pose rests on the IMU and P
     grows as it should; there the state is good for as long as the IMU is (chapter 26, sec-lidar-lost).
+    imu_range: (gyro in rad/s, acc in m/s^2), what the sensor can measure or, if that is less, what the vehicle can do. With it every sample is
+    checked (sensors.imu.ImuCheck). At the end of the range and at a jump the last good sample is held on, and while an axis is stuck or out of range
+    that sensor gets the noise ImuCheck.BLIND, so that the scans decide. imu_faults lists what was found, with the time since the first scan.
+    Without it nothing is checked. An IMU made up without noise counts as stuck.
 
   .health()
-      types.Health of the last scan. The piece rises where a map that nothing had matched is thrown away, and in Odometry where a scan that slipped is
-      let into the map after `patience` others: what follows may sit in the wrong place. With an IMU a scan that matches badly stays in its piece.
+      As of Odometry, and weak too when the IMU had a stuck axis or one out of range since the scan before (with imu_range only).
 
   .step(P, gyro=None, acc=None, dt=None)
       P: scan (N, 3) in the LiDAR's frame; gyro, acc (n, 3): IMU samples since the previous scan; dt: how long each is held, s, one number or
@@ -6262,7 +6268,7 @@ StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2
     The IMU's samples are checked as they come (sensors.imu.ImuCheck): imu_faults lists what was found, with the time and the reason, and a
     RuntimeWarning says it; for a gap the warning is the one above. The sample that shows a jump or a reading at the end of the range is left
     out, and the IMU is interpolated there. Only that first one: a step that stays is used from the next sample on. While an axis is stuck or
-    stays at the end of its range, that sensor is given the noise BLIND, as large as a motion it may hide, and the images decide. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
+    stays at the end of its range, that sensor is given the noise ImuCheck.BLIND, as large as a motion it may hide, and the images decide. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
     sensor from its data sheet or settings; without it, range is not checked.
 
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken.
