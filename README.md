@@ -69,8 +69,8 @@ python tools/smoke_install.py        # GTSAM and evo against answers worked out 
 ```
 
 The installation compiles the kernels, which takes a few minutes without printing anything. To use `slamfoundry` in a project of
-your own, without the course: `uv pip install "slamfoundry @ git+https://github.com/Armanasq/slam-from-the-ground-up.git"`, or `slamfoundry[bags]` in the same
-place to read ROS bags as well. It is not on PyPI.
+your own, without the course: `uv pip install "slamfoundry @ git+https://github.com/Armanasq/slam-from-the-ground-up.git"`.
+It is not on PyPI.
 
 This example needs no dataset. A robot drives one lap and its odometry drifts; one loop closure pulls the path back.
 
