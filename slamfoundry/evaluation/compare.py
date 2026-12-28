@@ -16,8 +16,10 @@ their signs flipped (Wilcoxon's signed ranks); the claim is then about sequences
 Two consequences are arithmetic: three runs each on one sequence never give p below 0.10, and one run each needs six sequences.
 
 What it cannot do. It takes the runs as independent and made alike: the same machine, the same load, the same settings. It
-judges the error it is given. Of the reference it asks one thing: do the runs of both systems say that its clock is off? A run is a second
-sensor, and an offset that two systems share is not the fault of one. Its positions are not checked, see slamfoundry.reference."""
+does not know which sensor a trajectory is of: a run of the camera scored against a reference of the IMU carries the distance between
+the two as error. Files name no frame, so nothing is checked there; names that a caller's Trajectory objects give are compared.
+It judges the error it is given. Of the reference it asks one thing: do the runs of both systems say that its clock is off? A run is a
+second sensor, and an offset that two systems share is not the fault of one. Its positions are not checked, see slamfoundry.reference."""
 import warnings
 from dataclasses import dataclass, field
 
@@ -61,7 +63,8 @@ class Verdict:
             low, high = (a, b) if self.ratio < 1 else (b, a)
             out.append(f"difference  {low} has {100 * (1 - min(self.ratio, 1 / self.ratio)):.0f} % less error than {high}, p = {self.p:.2g}" if self.ratio != 1 else f"difference  none, p = {self.p:.2g}")
         else:
-            out.append(f"difference  no sequence has a finite median for both, p = {self.p:.2g}")
+            finite = any(np.isfinite(np.median(A[s]) + np.median(B[s])) for s in A)
+            out.append(f"difference  {'no ratio to a median error of 0' if finite else 'no sequence has a finite median for both'}, p = {self.p:.2g}")
         out.append(f"verdict     {'CANNOT TELL' if self.answer == 'cannot tell' else {'A': a, 'B': b}[self.answer] + ' is better on these data'}")
         if self.why:
             out.append(f"why         {self.why}")
@@ -107,10 +110,11 @@ def _shuffles(R, n):
 
 
 def _log_ratio(a, b):
-    """log(a / b) with a failed run beyond every finite one, 0 if both failed."""
-    with np.errstate(invalid="ignore"):
+    """log(a / b). 0 where the two are equal, both failed and both 0 among them. A failed run against a finite one, and an error of 0
+    against a positive one, give +-inf: beyond every finite ratio, which is all that ranks and signs need."""
+    with np.errstate(divide="ignore", invalid="ignore"):
         d = np.log(a) - np.log(b)
-    return np.where(np.isinf(a) & np.isinf(b), 0.0, d)
+    return np.where(a == b, 0.0, d)
 
 
 def _signed(d):
@@ -152,10 +156,11 @@ def _critical(v, p):
 
 def _spread(A, B):
     """Per sequence the logarithms of the errors about their system's median, and inf for each failed run: where runs can fail, a difference takes
-    more of them to show. A sequence without two finite runs of one system borrows from all."""
+    more of them to show. A sequence without two finite runs of one system borrows from all. An error of 0 has no logarithm and says nothing
+    about the spread of the others."""
     out = []
     for pair in zip(A, B):
-        r = [np.log(x[np.isfinite(x)]) for x in pair]
+        r = [np.log(x[np.isfinite(x) & (x > 0)]) for x in pair]
         out.append(np.concatenate([(y - np.median(y)) * np.sqrt(len(y) / (len(y) - 1)) for y in r if len(y) > 1] or [np.zeros(0)]))
     every = np.concatenate(out)
     return [np.concatenate([s if len(s) else every, np.full(sum(np.isinf(x).sum() for x in pair), np.inf)]) for s, pair in zip(out, zip(A, B))] if len(every) else []
@@ -214,26 +219,33 @@ def _tables(A, B):
     for X in (A, B):
         out.append([np.atleast_1d(np.asarray(X[s], float)) for s in A])
         for s, x in zip(A, out[-1]):
-            if x.ndim != 1 or not len(x) or not (x > 0).all():                                       # NaN is not above 0
-                raise ValueError(f"{s}: one positive error per run, np.inf for a failed one, got {x}")
+            if x.ndim != 1 or not len(x) or not (x >= 0).all():                                      # NaN is not 0 or above
+                raise ValueError(f"{s}: one error of 0 or more per run, np.inf for a failed one, got {x}")
     return out
 
 
 def judge(A, B, names=("A", "B")):
-    """The verdict on errors {sequence: [one per run]}, smaller being better, np.inf for a failed run. Both need the same sequences."""
+    """The verdict on errors {sequence: [one per run]}, smaller being better, np.inf for a failed run. Both need the same sequences.
+    An error of 0 is an error: the test ranks it first. The ratio of the errors is from the sequences that have one, where the medians are
+    finite and either both above 0 or both 0: no number says how many times 0 goes into a positive error."""
     a, b = _tables(A, B)
     t, v, w = _statistic(a, b)
     p = float(min(1, w[np.abs(v) >= abs(t) - 1e-5].sum()))
     m = np.array([[np.median(x), np.median(y)] for x, y in zip(a, b)])
-    fine = np.isfinite(m).all(1)
-    ratio = float(np.exp(np.log(m[fine, 0] / m[fine, 1]).mean())) if fine.any() else np.nan
+    failed = ~np.isfinite(m).all(1)
+    nought = ~failed & (m == 0).any(1) & (m[:, 0] != m[:, 1])
+    fine = ~failed & ~nought
+    x, y = np.where(m[fine, :1] == m[fine, 1:], 1.0, m[fine]).T                                       # equal medians, 0 among them: ratio 1
+    ratio = float(np.exp(np.log(x / y).mean())) if fine.any() else np.nan
     power = _Power(a, b)
     r = Verdict("cannot tell", p, ratio, power.detectable(), names=tuple(names), single=power.single, errors=(dict(zip(A, a)), dict(zip(A, b))))
     best = float(w[np.abs(v) >= np.abs(v).max() - 1e-5].sum())
     if p <= LEVEL:
         r.answer = "B" if t > 0 else "A"
-        if (~fine).any():
-            r.why = f"{(~fine).sum()} of {len(fine)} sequences have a system whose median run failed; the difference in per cent is from the others"
+        said = [f"{k.sum()} of {len(fine)} sequences have a system {what}" for k, what in
+                ((failed, "whose median run failed"), (nought, "with a median error of 0 and no ratio to it")) if k.any()]
+        if said:
+            r.why = "; ".join([*said, "the difference in per cent is from the others" if fine.any() else "there is none in per cent"])
     elif best > LEVEL:
         r.why = f"with so few runs even a complete separation gives p = {best:.2g}"
     else:
@@ -245,21 +257,43 @@ def judge(A, B, names=("A", "B")):
 
 # ---------- from trajectories ----------
 
+def _named(ref, run, align):
+    """What the frame names of two trajectories say against scoring one on the other, or ''. "world" and "body" are what a reader writes when
+    its file names no frame, so they say nothing."""
+    said = []
+    if "body" not in (ref.child, run.child) and ref.child != run.child:
+        said.append(f"the reference is of frame {ref.child} and the run of frame {run.child}: the distance between the two is scored as error")
+    if align == "none" and "world" not in (ref.frame, run.frame) and ref.frame != run.frame:
+        said.append(f"with no alignment the reference's poses are in frame {ref.frame} and the run's in {run.frame}")
+    return "; ".join(said)
+
+
 def score(ref, run, align="se3", max_dt=0.01, clock=0.0, cover=0.9):
     """(error, share of the reference covered, what is wrong or ''). The error is the ATE's RMSE, np.inf for a run that is None, has fewer than
     three poses on the reference's clock, or covers less than `cover` of its seconds: a run that stops early would otherwise look good.
-    clock: seconds added to the run's stamps."""
+    The share is of seconds that hold a pose, not of samples: a reference at 200 Hz and a run at 20 Hz can cover all of it, and so can a run
+    with one pose a second, whose error is then from those moments only. Two trajectories that name different moving frames are scored, with a
+    warning. clock: seconds added to the run's stamps."""
+    if run is not None and (said := _named(ref, run, align)):
+        warnings.warn(said, UserWarning, stacklevel=2)
+    return _score(ref, run, align, max_dt, clock, cover)[:3]
+
+
+def _score(ref, run, align, max_dt, clock, cover):
+    """score, and the number of pairs the error is from."""
     if run is None:
-        return np.inf, 0.0, "no trajectory"
+        return np.inf, 0.0, "no trajectory", 0
     t, s = _seconds(ref, run)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)                                        # of clocks that do not meet: said below
         i, j = ev.associate(t, s, max_dt, clock)
     if len(i) < 3:
-        return np.inf, 0.0, f"{len(i)} poses within {1e3 * max_dt:g} ms of the reference, whose stamps begin {t[0] - s[0]:.3f} s after the run's"
+        return np.inf, 0.0, f"{len(i)} poses within {1e3 * max_dt:g} ms of the reference, whose stamps begin {t[0] - s[0]:.3f} s after the run's", len(i)
     share = len(np.unique(t[i] // 1)) / len(np.unique(t // 1))
     e = ev.ate(ref.T[i], ev.align(ref.T[i], run.T[j], align)[0])[1]
-    return (e, share, "") if share >= cover else (np.inf, share, f"covers {100 * share:.1f} % of the reference, {100 * cover:.0f} % are asked for")
+    if share >= cover:
+        return e, share, "", len(i)
+    return np.inf, share, f"covers {100 * share:.1f} % of the reference, {100 * cover:.0f} % are asked for", len(i)
 
 
 def _seconds(ref, run):
@@ -309,7 +343,7 @@ def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, c
     if missing:
         raise ValueError(f"no reference for {missing}")
     A, B = ({s: X.get(s) or [None] for s in {**A, **B}} for X in (A, B))
-    notes, low = [], 1.0
+    notes, low, pairs = [], 1.0, {}
 
     def errors(shift, say=False, off={}):
         nonlocal low
@@ -317,13 +351,18 @@ def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, c
         for name, X in zip(names, (A, B)):
             out.append({})
             for s, runs in X.items():
-                got = [score(refs[s], r, align, max_dt, shift + off.get(s, 0.0), cover) for r in runs]
-                out[-1][s] = [max(e, 1e-12) for e, _, _ in got]
+                got = [_score(refs[s], r, align, max_dt, shift + off.get(s, 0.0), cover) for r in runs]
+                out[-1][s] = [max(e, 1e-12) for e, _, _, _ in got]
                 if say:
-                    notes.extend(f"{name}, {s}, run {k + 1} counts as failed: {why}" for k, (_, _, why) in enumerate(got) if why)
-                    low = min([low, *(c for e, c, _ in got if np.isfinite(e))])
+                    notes.extend(f"{name}, {s}, run {k + 1} counts as failed: {why}" for k, (_, _, why, _) in enumerate(got) if why)
+                    low = min([low, *(c for e, c, _, _ in got if np.isfinite(e))])
+                    notes.extend(f"{name}, {s}: {x}" for x in dict.fromkeys(_named(refs[s], r, align) for r in runs if r is not None) if x)
+                    pairs.setdefault(s, []).append([n for e, _, _, n in got if np.isfinite(e)])
         return out
     r = judge(*errors(0.0, True), names)
+    for s, (a, b) in pairs.items():
+        if a and b and max(np.median(a), np.median(b)) > 2 * min(np.median(a), np.median(b)):
+            notes.append(f"{s}: {names[0]} is scored on {np.median(a):.0f} poses of a run and {names[1]} on {np.median(b):.0f}: the two errors are not taken at the same moments")
     off, said = _clocks(refs, A, B, names)
     r.notes = notes + [f"every other run covers at least {100 * low:.0f} % of its reference", *said, "positions of the reference not checked" + (f", its clock taken as right to {1e3 * clock:g} ms" if clock else "")]
     if off:

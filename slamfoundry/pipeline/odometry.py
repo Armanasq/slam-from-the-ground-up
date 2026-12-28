@@ -69,7 +69,9 @@ def lidar(path, topic=None, voxel=None, nearest=0.5, farthest=100.0, limit=None)
     if not poses:
         raise ValueError(f"{path}: {topic} holds no scan")
     if any(est.lost):
-        notes.append(f"{sum(est.lost)} of {len(poses)} scans matched too little of the map, the first at {stamps[est.lost.index(True)] / NS:.3f} s: do not trust the poses from there on")
+        low = sum(q < est.min_share for q in est.share)
+        notes.append(f"{sum(est.lost)} of {len(poses)} scans are lost, {low} because they matched too little of the map and the others because they do not hold the pose in every "
+                     f"direction, the first at {stamps[est.lost.index(True)] / NS:.3f} s: do not trust the poses from there on")
     return Trajectory(np.array(stamps), np.array(poses), "odom", topic), notes
 
 

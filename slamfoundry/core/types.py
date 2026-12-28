@@ -3,14 +3,15 @@
 - Measurement: one reading of one sensor at one time, in one frame. stamp is int64 nanoseconds (slamfoundry.core.time):
   the time the event happened on the sensor's own clock, before any offset correction.
 - Trajectory: poses T_frame_child (4x4, mapping child coordinates to `frame`) at strictly increasing int64 stamps,
-  with interpolation through slamfoundry.core.frames (geodesic by default, no extrapolation unless asked).
+  with interpolation through slamfoundry.core.frames (geodesic by default, no extrapolation unless asked). It keeps its own
+  read-only copies of both, so what was checked stays (136 bytes per pose).
 """
 from dataclasses import dataclass, field
 from typing import Any
 import numpy as np
 from . import frames as _frames
 from .pose import rigid_fault
-from .time import check_step, to_sec
+from .time import check_step, int_ns, to_sec
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class Measurement:
     def __post_init__(self):
         if not isinstance(self.stamp, (int, np.integer)):
             raise TypeError(f"stamp must be integer nanoseconds, got {type(self.stamp).__name__}")
+        int_ns(self.stamp, "stamp")                            # and one that int64 holds
 
 
 @dataclass(frozen=True)
@@ -35,7 +37,7 @@ class Trajectory:
 
     def __post_init__(self):
         stamps = _frames._check_stamps(self.stamps)
-        T = np.asarray(self.T, float)
+        T = np.array(self.T, float)
         if T.shape != (len(stamps), 4, 4):
             raise ValueError(f"T must be ({len(stamps)}, 4, 4), got {T.shape}")
         bad = np.flatnonzero(~np.isfinite(T).all((1, 2)))                       # a comparison with NaN is never true
@@ -44,6 +46,7 @@ class Trajectory:
         fault = rigid_fault(T, 1e-6)
         if fault:
             raise ValueError(f"not rigid transforms: {fault}")
+        stamps.flags.writeable = T.flags.writeable = False
         object.__setattr__(self, "stamps", stamps)
         object.__setattr__(self, "T", T)
 

@@ -21,7 +21,7 @@ from typing import NamedTuple
 import numpy as np
 from ..core.frames import TransformBuffer
 from ..core.pose import quat_to_R
-from ..core.time import NS
+from ..core.time import NS, int_ns
 from ..core.types import Measurement
 
 CLOCK = 1 * NS          # header and record time further apart than this are taken for different clocks: a message seldom waits a second to be recorded
@@ -234,6 +234,7 @@ def point_times(points, stamp, field=None, unit=None):
     (seconds) for floats. The message says neither the unit nor whether the times count from the stamp or are absolute. Values up to 1 s are taken to count from
     the stamp, larger ones to be absolute. A wrong guess shows and raises ValueError: a scan shorter than 1 ms or longer than 1 s, one that begins
     more than 1 s from its stamp, or a type too coarse for 0.1 ms. What does not show is a driver that stamps the end of a scan and counts from its start."""
+    stamp = int(int_ns(stamp, "stamp"))
     names = [field] if field else [n for n in ("t", "time", "timestamp", "offset_time") if n in points.dtype.names]
     if not names or names[0] not in points.dtype.names:
         raise ValueError(f"no time per point in the fields {', '.join(points.dtype.names)}")
@@ -249,8 +250,8 @@ def point_times(points, stamp, field=None, unit=None):
     inside = np.rint((v - first).astype(float) * unit)                                    # the difference first: exact for integers
     start = round(Fraction(first.item()) * Fraction(unit))
     if abs(start) + inside.max() > NS:
-        start -= int(stamp)
+        start -= stamp
     if abs(start) > NS or not (inside.max() == 0 or 1e6 <= inside.max() <= NS):
         raise ValueError(f"{names[0]} spans {inside.max() / NS:.3g} s and begins {start / NS:.3g} s from the stamp of the scan: give the ns per count as "
                          "unit, or the times are on another clock than the header")
-    return int(stamp) + start + inside.astype(np.int64)
+    return stamp + start + inside.astype(np.int64)
