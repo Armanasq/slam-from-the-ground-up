@@ -1,6 +1,7 @@
 # How SLAMFoundry is put together
 
-For someone who wants to change or extend the library. [Which function do I call?](where-to-look.md) is for using it. What a function computes
+For someone who wants to change or extend the library. [Which function do I call?](where-to-look.md) is for using it, and [the reference](api.md)
+lists every public name. What a function computes
 is explained in its chapter, how it is tested in [CONTRIBUTING.md](../CONTRIBUTING.md). Commits before 25 December 2026 have the library under its
 former name, in `slamkit/`.
 
@@ -41,7 +42,33 @@ imports the real place, `from ..frontend import vo`, so that the layers can be r
 The table of flat names, `_LAYERS`, and the few lines that resolve them are in `slamfoundry/__init__.py`. `import slamfoundry` loads no module. SciPy comes
 with the first module that needs it, and OpenCV, PyTorch, GTSAM and Numba with the first function that needs them (`core/_lazy.py`), and rosbags when a bag is opened.
 
-An editor or a type checker that does not run the code cannot follow a flat name. It can follow the real one.
+An editor or a type checker does not run the code that resolves a flat name. It reads the stubs instead: `slamfoundry/__init__.pyi` and one
+`slamfoundry/<name>.pyi` per flat name, written from `_LAYERS` by `python tools/make_api.py` and shipped with `py.typed`. Python never imports a `.pyi`.
+jedi, mypy and pyright follow them.
+
+## BLAS threads
+
+`import slamfoundry` gives the BLAS of NumPy and SciPy one thread each, for the whole process: the arrays of this process that have nothing to do with
+slamfoundry are computed on one thread as well, so are those of other libraries that use the same BLAS, and `OPENBLAS_NUM_THREADS=1` and
+`MKL_NUM_THREADS=1` are put into the environment, which child processes and libraries loaded later read. It does not touch OpenMP. Where NumPy was
+loaded first, the cap needs the package threadpoolctl.
+
+- `SLAMFOUNDRY_BLAS_THREADS=0`, set before the import, leaves threads and environment as they were
+- where the caller has set `OPENBLAS_NUM_THREADS` or `MKL_NUM_THREADS`, slamfoundry changes nothing either
+
+The cap stays the default because slamfoundry's matrices are small and the threads of OpenBLAS wait for each other when the cores are busy. Measured
+on 28 December 2026 with `tools/slamfoundry_pipelines.py camera window msckf`, on 4 cores of a machine with 32 threads and other work on it, one run
+each, at a load of 12 to 15 with one thread and 18 to 38 with four:
+
+| Job | 1 thread | 4 threads |
+|---|---|---|
+| calibration of chapter 07, one call | 419 ms | 1912 ms |
+| `vio.run_window`, per keyframe | 9.1 ms | 20.8 ms |
+| `vio.run_msckf`, per keyframe | 12.0 ms | 131 ms |
+
+The known answers of the three jobs agreed to the printed digits; the last digits of a result change with the number of threads. Two other measurements
+of the same day, at loads up to 75, gave 4 threads 1.0 to 1.1 times the time of one for the calibration, 1.0 to 4.5 times for the window and 7 to 19
+times for the MSCKF. The spread is wide, and an idle machine was not measured: there the threads may cost less.
 
 ## Adding something
 
@@ -50,6 +77,8 @@ A module:
 1. Choose the lowest layer that has everything it needs. If it needs something from a higher one, move that small function down, or the module up
 2. Add its name to `_LAYERS` in `slamfoundry/__init__.py`
 3. Write `tests/test_<name>.py` with an answer that does not come from slamfoundry
+4. Add its row to the table of [evidence](maturity.md) and run `python tools/make_api.py`, which also has to be run after a change of a public name,
+   signature or docstring (`tests/test_api.py` fails until then)
 
 A factor:
 
@@ -81,7 +110,8 @@ To use another network, return the same arrays from it. No module trains a netwo
 
 ## What has been checked, and what has not
 
-slamfoundry has no label such as "stable" or "experimental" on a module. The evidence is in four places:
+slamfoundry has no label such as "stable" or "experimental" on a module. [The evidence table](maturity.md) says for every module what it was
+compared with, on which real data, and what was held back; it also holds the rules for versions. The evidence itself is in four places:
 
 - the test of the module names its independent answer in the first lines: SciPy, GTSAM, OpenCV, evo, a value worked out by hand or a finite difference
 - the chapter says how it does on real data, with failed checks named at the top
