@@ -2,8 +2,11 @@
 variable that no measurement touches, or a graph with nothing held, has a normal matrix without an inverse; a solve allowed one
 iteration from 0.3 rad away has not arrived; a measurement that is NaN leaves no cost. The healthy twin of every problem is the
 control: its word is none of the three."""
+import pickle
+
 import numpy as np
 import pytest
+import scipy.sparse as sp
 from slamfoundry import _native, ba, calib, certify as cf, fusion, graph, opt, robust, solve, vio
 from slamfoundry.core import lie
 
@@ -195,7 +198,6 @@ def test_start():
 
 def test_the_report_reads_as_the_history_did():
     """The keys of the dicts that opt.solve returned, and dict() and ** of one; a pickled report keeps its word."""
-    import pickle
     h = dense("lm", "gauge")
     old = ("cost", "mu", "accepted", "factorisations", "converged", "finite", "singular", "dof", "x")
     assert set(old) <= set(h) and set(old) <= set(dict(h)) == set({**h})
@@ -203,3 +205,82 @@ def test_the_report_reads_as_the_history_did():
     with pytest.raises(KeyError):
         h["status"]
     assert pickle.loads(pickle.dumps(h)).status == "singular"
+
+
+def eigen(rep):
+    """LAPACK on the report's normal matrix with unit columns: how many eigenvalues are unseen, the smallest seen one, its vectors and
+    the angle to which LAPACK itself can give them (rounding over the gap to the next eigenvalue)."""
+    H = rep._normal()
+    H = H.toarray() if sp.issparse(H) else np.asarray(H)
+    q = 1.0 / np.sqrt(np.where(np.diag(H) > 0, np.diag(H), 1.0))
+    lam, V = np.linalg.eigh(q[:, None] * H * q)
+    seen = lam > 1e-13
+    lam, V = lam[seen], V[:, seen]
+    same = lam <= 1.001 * lam[0]
+    return int((~seen).sum()), lam[0], V[:, same], 30 * np.finfo(float).eps / (lam[~same][0] - lam[0])
+
+
+@pytest.mark.parametrize("name", ["solve", "opt lm", "ba lm", "fusion", "window", "window at rest"])
+def test_weakest_is_the_dense_eigenvector(name):
+    """vio.Window "at rest": many steps after it has converged, so the last one is heavily damped; the factor of that step is of another
+    matrix."""
+    f = dict(SOLVERS, window=window, **{"window at rest": lambda case: window(case, iters=12)})[name]
+    for case in ("healthy", "gauge"):
+        rep = f(case)
+        unseen, lam, V, rounding = eigen(rep)
+        got = rep.weakest
+        assert got.unseen == unseen and (unseen > 0) == (case == "gauge")
+        assert got.sigma**-2 == pytest.approx(lam, rel=1e-5)
+        assert np.linalg.norm(got.direction - V @ (V.T @ got.direction)) < max(1e-6, rounding)
+        if case == "healthy":                  # fixes of 1 m on a path of 3 m do leave a rotation open by more than 1 rad
+            assert got.weak == (name == "fusion")
+        assert sum(share for _, share in got.carriers) <= 1 + 1e-12 and (len(got.carriers) == 5 or sum(s for _, s in got.carriers) >= 0.9)
+
+
+@pytest.mark.parametrize("w", [4.0, 1e9])
+def test_weakest_by_hand(w):
+    """x1 is measured with sigma 1 and x2 - x1 with sigma 1 / sqrt(w). With unit columns H = [[1, -r], [-r, 1]], r = sqrt(w / (1 + w)):
+    the weakest direction is (1, 1) / sqrt(2) with sigma 1 / sqrt(1 - r). Weak is more than 8 digits lost: not at w = 4, yes at 1e9."""
+    A = np.array([[1.0, 0], [-np.sqrt(w), np.sqrt(w)]])
+    got = opt.solve(opt.VectorProblem(lambda x: A @ x - [1.0, 0], lambda x: A), np.zeros(2))[1].weakest
+    r = np.sqrt(w / (1 + w))
+    lam = 1 / ((1 + w) * (1 + r))                                   # 1 - r without the cancellation
+    assert got.sigma == pytest.approx(1 / np.sqrt(lam), rel=1e-5) and got.digits == pytest.approx(-np.log10(lam), abs=1e-4)
+    np.testing.assert_allclose(got.direction * np.sign(got.direction[0]), np.sqrt(0.5), atol=1e-9)
+    assert got.weak == (w > 4) and got.unseen == 0 and sorted(k for k, _ in got.carriers) == [0, 1]
+
+
+@pytest.mark.parametrize("name, solve_it", [("x", lambda g, X: solve.solve(solve.from_pose_graph(g), {"x": X})[1]),
+                                            ("pose", lambda g, X: opt.solve(g, X)[1])])
+def test_weakest_names_a_pair_that_hangs_loose(name, solve_it):
+    """Two more poses, tied well to each other and by 100 m and 100 rad to the graph: they move together by more than the graph is
+    large. A single pose on one loose factor is not such a direction: with unit columns it is as well seen as any."""
+    g, X0, _ = chain("healthy")
+    loose, stiff, one = np.eye(6) * 0.01, np.eye(6) * 20, np.eye(4)
+    start = np.concatenate([X0, X0[-1:], X0[-1:]])
+    pair = graph.PoseGraph(lie.SE3, N + 2, [*g.factors, (N - 1, N, one, loose), (N, N + 1, one, stiff)], fixed=[0])
+    got = solve_it(pair, start).weakest
+    assert got.weak and got.digits < 8 and {k for k, _ in got.carriers[:2]} == {(name, N), (name, N + 1)}
+    assert sum(share for _, share in got.carriers[:2]) > 0.99 and np.abs(got.move).max() > 10
+    single = graph.PoseGraph(lie.SE3, N + 1, [*g.factors, (N - 1, N, one, loose)], fixed=[0])
+    assert not solve_it(single, start[:-1]).weakest.weak
+
+
+def test_weakest_sizes_in_a_bundle_adjustment():
+    """One length for camera translations and points, the scene's; 1 rad; none for intrinsics, whose unit is not known."""
+    sc = ba.synthetic_scene(4, 30, seed=1)
+    prob, values = ba.to_core(sc["prob"], sc["init"], fixed=ba.gauge_fix(sc["prob"], sc["init"]))
+    values["T"] = values["T"].copy()
+    values["T"][:, :3, 3] = [0.0, 0, 5]                                 # world-to-camera translations that do not differ at all
+    names, block, size = solve.solve(prob, values, max_iter=0)[1]._layout()
+    scene = np.linalg.norm(values["X"] - values["X"].mean(0), axis=1).max()
+    kind = np.array([names[b][0] for b in block])
+    assert np.isclose(size[kind == "X"], scene, rtol=0.2).all() and set(size[kind == "T"]) == {size[kind == "X"][0], 1.0}
+
+
+def test_weakest_after_pickling():
+    read, unread = dense("lm", "healthy"), dense("lm", "healthy")
+    sigma = read.weakest.sigma
+    assert pickle.loads(pickle.dumps(read)).weakest.sigma == sigma
+    assert pickle.loads(pickle.dumps(unread)).weakest is None
+    assert dense("lm", "nan").weakest is None

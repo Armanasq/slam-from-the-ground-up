@@ -11,7 +11,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import solveh_banded
 
-from ..optim.opt import SolveReport
+from ..optim.opt import SolveReport, extent
 from ..core._lazy import module as _lazy_module
 gtsam = _lazy_module("gtsam")         # optional dependency: imported at first use
 
@@ -126,7 +126,14 @@ def solve(graph, values, max_iter=100, report=False):
     stop = ("not finite" if not finite else "max_iter" if optimizer.iterations() >= max_iter else
             "damping" if optimizer.lambda_() >= params.getlambdaUpperBound() else "cost")
     rep = SolveReport(stop=stop, converged=None, cost=cost, accepted=optimizer.iterations(), finite=finite)
+    rep.factor_at(layout=partial(_layout, poses))
     return poses, rep.normal_at(partial(_normal_matrix, graph, r))
+
+
+def _layout(poses):
+    """SolveReport.weakest's variables, ("pose", key), in GTSAM's tangent order (theta, rho): 1 rad and the size of the graph."""
+    one = np.r_[np.ones(3), np.full(3, extent(poses[:, :3, 3]))]
+    return [("pose", k) for k in range(len(poses))], np.repeat(np.arange(len(poses)), 6), np.tile(one, len(poses))
 
 
 def _normal_matrix(graph, values):

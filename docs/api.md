@@ -2725,6 +2725,9 @@ PoseGraph(G, n, factors, priors=(), fixed=(), exact=True)
     only opt.question_noise and covariance can notice it, from the residuals. The problem interface of opt.PoseGraph (residual,
     jacobian, retract), for either group; every factor is the `between` above, evaluated for all factors at once.
 
+  .layout(X)
+      Each free pose a variable, for SolveReport.weakest (opt.pose_layout).
+
   .residual(X)
 
   .jacobian(X)
@@ -2969,6 +2972,31 @@ geman_mcclure(c)
     rho = c^2/2 u^2 / (c^2 + u^2); w = 1 / (1 + u^2/c^2)^2. # eq-gm
 ~~~~
 
+### `opt.Weakest`
+
+~~~~text
+Weakest
+    is a NamedTuple
+    fields: sigma: float; digits: float; weak: bool; direction: np.ndarray; move: np.ndarray; carriers: list; unseen: int
+    The direction that the measurements see worst, of those they see at all: SolveReport.weakest. The metric is that of the
+    columns of the Jacobian scaled to unit length, H_s = D^-1/2 H D^-1/2 with D = diag(H), so metres, radians and pixels count alike.
+~~~~
+
+### `opt.extent`
+
+~~~~text
+extent(points)
+    The size of a set of positions (n, d): the largest distance from their mean; inf where there is none, so nothing is larger than it.
+~~~~
+
+### `opt.pose_layout`
+
+~~~~text
+pose_layout(X, free)
+    SolveReport.factor_at's layout for a pose graph, poses (n, k, k) with tangent (rho, theta): every free pose is a variable,
+    its translation has the size of the graph and its rotation 1 rad.
+~~~~
+
 ### `opt.SolveReport`
 
 ~~~~text
@@ -2990,6 +3018,14 @@ SolveReport
     a covariance from this problem is too small with it. Both are None when a factor has a robust kernel, whose cost is no chi2.
     With rank=False the nullity is not known and dof is that of a fully determined problem. In opt.solve dof is equations minus
     free unknowns.
+    weakest, a Weakest, is the direction seen worst of those seen: status says what nothing measures, weakest how little is left of
+    the next. It is computed when read, of the undamped normal matrix at the answer (vio.Window: with the landmarks eliminated, so
+    the variables are the keyframes). ba.solve factorises the reduced camera system there, solve.solve its last normal equations
+    once more, the others the normal matrix. Reading it costs a linearisation, that factorisation and some 5 to 30 back
+    substitutions: a few per cent of a solve of many iterations, but a sixth of ba.solve on a well posed problem, half of
+    vio.Window.optimize, and as much as the whole of fusion.solve, whose own factor GTSAM does not give out; unseen directions add
+    to it.
+    None when the solve ended "not finite", when more than 32 directions are unseen, and after unpickling unless it was read before.
 
   .status
       The same word for the same case from every optimiser: "not finite"; else "singular" when the normal matrix at the answer
@@ -2999,6 +3035,13 @@ SolveReport
   .normal_at(f, order='MMD_AT_PLUS_A')
       f() returns the normal matrix J^T J of the free unknowns at the answer; status asks for it and factorises it in
       SuperLU's ordering `order`.
+
+  .factor_at(factor=None, layout=None)
+      What weakest needs beyond normal_at. factor() returns (solve, D, mu) with solve(b) = (H + mu diag(D))^-1 b over the free
+      unknowns, or None; without it the normal matrix is factorised. layout() returns (names, block, size): a name per variable,
+      the variable of every unknown, and the size of the problem in the unit of every unknown (inf where it has none).
+
+  .weakest
 ~~~~
 
 ### `opt.VectorProblem`
@@ -3095,6 +3138,9 @@ PoseGraph(n, factors, priors=(), fixed=(), exact=True)
     how the gauge is fixed without a prior. The tangent of the free poses is stacked in pose order, 6 per pose. exact=False uses
     between_residual's GTSAM-style Jacobian (no Jr^-1) for the between factors. Every between factor is evaluated at
     once, with the same bits as between_residual one factor at a time.
+
+  .layout(X)
+      Each free pose a variable, for SolveReport.weakest (pose_layout).
 
   .whitener(cov)
 
@@ -3309,7 +3355,7 @@ certify.chordal_start gives a good one); residuals must be smooth along the step
 crossing the camera plane, which no factor reports); and coordinates should be near the origin, because a position at 10^6 m carries 1e-10 m of rounding.
 ~~~~
 
-Also here, from elsewhere in slamfoundry: `L2` (optim.opt), `SolveReport` (optim.opt), `at_minimum` (optim.opt)
+Also here, from elsewhere in slamfoundry: `L2` (optim.opt), `SolveReport` (optim.opt), `at_minimum` (optim.opt), `extent` (optim.opt)
 
 ### `solve.Problem`
 
@@ -4887,7 +4933,7 @@ Conventions (chapters 03, 05, 07, 10):
 - The cost is sum_k rho(|r_k|) with the kernels of slamfoundry.opt; all rows of one observation share one IRLS weight.
 ~~~~
 
-Also here, from elsewhere in slamfoundry: `L2` (optim.opt), `SolveReport` (optim.opt), `at_minimum` (optim.opt), `huber` (optim.opt), `inv_T` (core.pose), `project` (sensors.camera), `project_jacobian` (sensors.camera)
+Also here, from elsewhere in slamfoundry: `L2` (optim.opt), `SolveReport` (optim.opt), `at_minimum` (optim.opt), `extent` (optim.opt), `huber` (optim.opt), `inv_T` (core.pose), `project` (sensors.camera), `project_jacobian` (sensors.camera)
 
 ### `ba.State`
 
@@ -5409,7 +5455,7 @@ Time is counted in frames; q is a variance per frame, R a continuous measurement
 
 Constants: `gtsam = _lazy_module('gtsam')`, `ROT_KNOWN = 1e-05`
 
-Also here, from elsewhere in slamfoundry: `SolveReport` (optim.opt)
+Also here, from elsewhere in slamfoundry: `SolveReport` (optim.opt), `extent` (optim.opt)
 
 ### `fusion.diff_drive`
 

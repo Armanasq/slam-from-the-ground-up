@@ -156,7 +156,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   another processor may stop. `np.require(a, requirements="A")` makes an aligned copy. Seen in `tree.cpp` with a build that checks for it; the other kernels take their arrays the same way
 - `opt.SolveReport` gives the same `status` for the same case from `solve.solve`, `opt.solve`, `ba.solve`, `certify.newton`, `robust.gnc` and `fusion.solve`. The check that every optimiser does so FAILS: on input that is not
   finite `calib.calibrate_rotation`, `vio.Window`, `vio.align` and `certify.staircase` raise an error that says "not finite", because a caller that ignores a report would go on with the answer, and `staircase` raises for a graph in two parts. `vio.Window` and
-  `vio.align` run a fixed number of iterations and say `max_iter` on a good day. `registration`, `direct` and `lio` keep reports of their own. Weakly seen directions are not reported, only unseen ones
+  `vio.align` run a fixed number of iterations and say `max_iter` on a good day. `registration`, `direct` and `lio` keep reports of their own
+- `opt.SolveReport.weakest` judges with the columns of the Jacobian scaled to unit length, so a variable that only its own weak factor holds is not a weak direction there; `covariance` says how far it may move. Reading it does not
+  always cost under a tenth of the solve: measured 2 to 9 % of `solve.solve`, `opt.solve` and a `ba.solve` of many iterations, 15 to 18 % of `ba.solve` on a well posed scene, 40 % with 7 unseen directions, a quarter to three quarters of
+  `vio.Window.optimize`, and as much as the whole of `fusion.solve`. On `parking-garage` it says weak, rightly: at the stated noise the height of a pose is open by 444 m (1 sigma) in a graph 264 m wide
 - `vio.Window(imu=False)` has no absolute pose to offer: it holds the start's prior on the oldest keyframe of the window, so `covariance` is relative to that keyframe and does not grow with the distance driven;
   its trajectories are not those of chapters 20 and 21, whose stereo-only figures were computed before 29 December 2026: on V2_01 the draw that had 158 mm has 225 mm, after one step of about 1 m at the landing
   (1.6 m before), where stereo itself fails; the mean of 6 draws went from 100 to 110 mm there, and fell by 14 to 53 % on V1_01, V2_02, MH_01 and MH_03

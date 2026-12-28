@@ -1,12 +1,13 @@
 """The sliding window of slamfoundry.vio: Window, its arrays for the compiled kernel, and run_window. A part of slamfoundry.vio."""
 import copy
+from functools import partial
 
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve
 from ..core.lie_single import hat
 from ..core.pose import inv_T
 from .. import _native
-from ..optim.opt import SolveReport
+from ..optim.opt import SolveReport, _factor_of, extent
 from ..sensors import preint as pre
 from ._vio_sim import Noise, State, project
 from ._vio_imu import (_Pim, _exp, _imu_jac, _imu_jac_exact, _log, _whiten, check_input, imu_between, imu_residual)
@@ -52,6 +53,19 @@ def _anchored(H, g, xl, anchor):
     H = H - (H @ Q) @ Q.T
     H[:6, :6] += anchor
     return 0.5 * (H + H.T), g - Q @ (Q.T @ g)
+
+
+def _factor(w, kernel):
+    """SolveReport.weakest's factorisation of window w: the reduced normal matrix at w, without damping, by the kernel where there is
+    one. The factor of optimize's last step is another matrix: it damps the landmarks before they are eliminated."""
+    return _factor_of(w._information() if kernel is None else _Flat(w, kernel)._reduced()[0])
+
+
+def _layout(X, L):
+    """SolveReport.weakest's variables, (keyframe, part), and sizes: the scene and the path for p, 1 rad for phi, none for v and the biases."""
+    one = np.r_[np.ones(3), np.full(3, extent(np.array([x.p for x in X] + list(L.values())))), np.full(9, np.inf)]
+    names = [(k, part) for k in range(len(X)) for part in ("phi", "p", "v", "b_g", "b_a")]
+    return names, np.repeat(np.arange(len(names)), 3), np.tile(one, len(X))
 
 
 def _minus(X, X0):
@@ -352,6 +366,7 @@ class Window:
         now.X, now.t, now.pims, now.obs, now.L = list(self.X), list(self.t), list(self.pims), list(self.obs), dict(self.L)
         now.report = None                                          # or the report and its window hold each other
         rep.normal_at(now._information)
+        rep.factor_at(partial(_factor, now, kernel), partial(_layout, now.X, now.L))
 
     def marginalize(self):
         """Marginalise the oldest keyframe and the landmarks it sees (eq-schur-marg): build the normal equations of
