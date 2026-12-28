@@ -201,7 +201,7 @@ def test_revisit_matches_the_keyframe_map(seq, t, c_frame, monkeypatch):
     # Verification needs min_inliers = 50 matches. Before the fix: 21 (06) and 52 (05; 45 in F1r2's full run), while
     # raw ORB on the same image pairs matches 497 and 272
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "chapters" / "16-keyframe-slam"))
-    import revisits as rv
+    rv = pytest.importorskip("revisits", reason="the course is not here")
     from slamfoundry import vo
     K, b = rv.calib(seq)
     sl = system.KeyframeSLAM(K, b, rv.vocabulary(), system.Settings(reloc=False))
@@ -265,7 +265,7 @@ def test_newest_policy_is_the_code_before_a9a7953(tmp_path, monkeypatch):
                    env=env, check=True)
     ref = np.load(tmp_path / "old.npz")
     monkeypatch.syspath_prepend(str(ch16))
-    import revisits as rv
+    rv = pytest.importorskip("revisits", reason="the course is not here")
     K, b = rv.calib("06")
 
     def run(pol):
