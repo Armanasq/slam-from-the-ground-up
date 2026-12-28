@@ -1,5 +1,6 @@
 """python -m slamfoundry: what this installation can do, and what would make it slow or silent.
 python -m slamfoundry compare runs/ --ref ref/: is one system better than the other? (slamfoundry.compare)
+python -m slamfoundry odometry BAG -o out.txt: from a ROS bag to a trajectory, with a LiDAR or with two cameras and an IMU (slamfoundry.odometry)
 
 The first ends with exit code 1 if something that was asked for does not work: a compiled kernel that is there and does not load, or
 SLAMFOUNDRY_CUDA=1 without the CUDA kernels. What is only missing is listed and is no error."""
@@ -19,7 +20,7 @@ from . import _native
 
 EXTRAS = {"cv2": "labs: images, chapters 07 onward", "open3d": "labs: checks of the point-cloud chapters",
           "gtsam": "check: the second solver", "evo": "check: the second evaluator", "numba": "fast: lio (chapter 26)",
-          "torch": "learned: chapter 31"}
+          "torch": "learned: chapter 31", "rosbags": "bags: ROS bags"}
 DATA = "SLAM_KITTI", "SLAM_EUROC", "SLAM_EXTRA", "KITTI_DEVKIT"
 AVX2 = {"Haswell", "Zen", "SkylakeX", "Cooperlake", "Sapphirerapids"}        # OpenBLAS's names for its code with AVX2 or more
 
@@ -131,9 +132,45 @@ def compare_files(argv):
     return 3 if r.answer == "cannot tell" else 0
 
 
+def odometry_of(argv):
+    p = argparse.ArgumentParser(prog="python -m slamfoundry odometry", description="A trajectory from a ROS bag: from a LiDAR, or from two cameras and an IMU if --cameras is given.",
+                                epilog="Exit code: 0 with a trajectory, 2 for a mistake in the call or a bag that cannot be used. Needs the extra `bags`.")
+    p.add_argument("bag", type=Path, help="a .bag file, the folder of a ROS 2 recording, or its .mcap or .db3 file")
+    p.add_argument("-o", "--out", type=Path, required=True, help="the trajectory, TUM format")
+    p.add_argument("--lidar", metavar="TOPIC", help="the point clouds, if the bag holds more than one topic of them")
+    p.add_argument("--voxel", type=float, help="LiDAR: one point per so many metres is matched (default: chosen by the number of points it leaves)")
+    p.add_argument("--cameras", type=Path, metavar="YAML", help="Kalibr's camchain-imucam.yaml; cam0 is the left camera")
+    p.add_argument("--imu-noise", type=Path, metavar="YAML", help="Kalibr's imu.yaml")
+    p.add_argument("--images", nargs=2, metavar=("LEFT", "RIGHT"), help="topics of the cameras (default: those in the camchain)")
+    p.add_argument("--imu", metavar="TOPIC", help="topic of the IMU (default: that in imu.yaml, or the only one)")
+    p.add_argument("--limit", type=int, metavar="N", help="stop after N scans or image pairs, for a quick look")
+    a = p.parse_args(argv)
+    if (a.cameras is None) != (a.imu_noise is None) or a.cameras is None and (a.images or a.imu) or a.cameras and (a.lidar or a.voxel):
+        p.error("either a LiDAR (--lidar, --voxel) or cameras with an IMU (--cameras and --imu-noise, --images, --imu)")
+    if a.voxel is not None and not a.voxel > 0 or a.limit is not None and a.limit < 1:
+        p.error("--voxel and --limit are positive")
+    if not a.out.resolve().parent.is_dir():
+        p.error(f"{a.out.resolve().parent} is no folder")
+    from .io import tum
+    from .pipeline import odometry
+    try:
+        traj, notes = odometry.stereo_inertial(a.bag, a.cameras, a.imu_noise, *(a.images or (None, None)), a.imu, a.limit) if a.cameras else \
+            odometry.lidar(a.bag, a.lidar, a.voxel, limit=a.limit)
+    except (ValueError, ImportError, OSError) as e:
+        p.error(str(e))
+    tum.write_trajectory(a.out, traj)
+    steps = np.linalg.norm(np.diff(traj.T[:, :3, 3], axis=0), axis=1)
+    print(f"{len(traj)} poses of {traj.child} over {(int(traj.stamps[-1]) - int(traj.stamps[0])) / 1e9:.1f} s, {steps.sum():.2f} m of path, written to {a.out}")
+    for n in notes:
+        print("note:", n)
+    return 0
+
+
 def main(argv=()):
     if argv and argv[0] == "compare":
         return compare_files(argv[1:])
+    if argv and argv[0] == "odometry":
+        return odometry_of(argv[1:])
     if argv:
         print(__doc__)
         return 2

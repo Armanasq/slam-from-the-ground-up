@@ -631,6 +631,11 @@ def run_tsdf(seq="sitting_static", first=0, scan=2300, n=4):
             return m.voxels()
         a, b, x, y = race(job, 5)
         ok &= row("tsdf", f'job: integrate_depth along "{along}", {n} images', 1.5, a, b, all(map(np.array_equal, x, y)))
+    m = tsdf.TSDF(0.01, 0.04)
+    for d, P in zip(z, T):
+        m.integrate_depth(P, K, d)
+    a, b, x, y = race(m.mesh, 5)
+    ok &= row("tsdf", f"job: mesh, {len(y[1])} triangles", 5, a, b, all(map(np.array_equal, x, y)))
     T, scans = _kitti_map(scan, 4)
     scans = [X[(r > 3) & (r < 40)] for X in scans for r in [np.linalg.norm(X, axis=1)]]
     calls, beams = [], tsdf._beams
@@ -673,6 +678,36 @@ def run_maps_cuda(first=2300, n=10):
     miss = sp._unknown(T[:, :3, 3], W, v, lambda c: x.state(maps.pack(c)) != 0)
     print(f"maps_cuda places on a beam that the map does not know: {miss:.1e} (at most 1e-4)")
     return ok and miss <= 1e-4
+
+
+def run_tsdf_cuda(seq="sitting_static", scan=2300, n=50):
+    """Every tenth depth image of a sequence, and n scans, into a map on the device, which is read once at the end. Against the C++ code. The answer
+    that is not ours: SLAMFOUNDRY_CUDA=1 python tools/check_tsdf.py."""
+    from slamfoundry import dynamic, tsdf
+    S, ok = dynamic.tum_sequence(seq), True
+    k = np.arange(0, len(S["t"]), 10)
+    z = [np.where(d <= 4, d, 0) for d in (dynamic.tum_frame(S, i)[2] for i in k)]
+    T = S["T_gt"][np.abs(S["t_gt"][:, None] - S["t_depth"][k]).argmin(0)]
+    Ts, scans = _kitti_map(scan, n)
+    scans = [X[(r > 3) & (r < 40)] for X in scans for r in [np.linalg.norm(X, axis=1)]]
+
+    def images(along, end=tsdf.TSDF.voxels):
+        m = tsdf.TSDF(0.01, 0.04)
+        for d, P in zip(z, T):
+            m.integrate_depth(P, dynamic.K_FR3, d, along)
+        return m.blocks, m.at, *end(m)
+
+    def lidar():
+        m = tsdf.TSDF(0.2, 0.6)
+        for P, X in zip(Ts, scans):
+            m.integrate_scan(P, X)
+        return m.blocks, m.at, *m.voxels()
+    print(f"load {os.getloadavg()[0]:.1f}")
+    for what, job in ((f'{len(z)} images along "normal"', lambda: images("normal")), (f'{len(z)} images along "z"', lambda: images("z")),
+                      (f"{len(z)} images, then the mesh", lambda: images("normal", tsdf.TSDF.mesh)), (f"{n} scans", lidar)):
+        a, b, x, y = race_cuda(job, 5)
+        ok &= row("tsdf_cuda", f"job: {what}", 1.5, a, b, all(p.dtype == q.dtype and p.tobytes() == q.tobytes() for p, q in zip(x, y)))
+    return ok
 
 
 def run_grid(first=100, n=10):
@@ -915,7 +950,7 @@ RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run
         "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration, "graph": run_graph,
         "tsdf": run_tsdf, "tree": run_tree}
 CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cuda": run_maps_cuda,
-        "ba_cuda": run_ba_cuda, "registration_cuda": run_registration_cuda}
+        "ba_cuda": run_ba_cuda, "registration_cuda": run_registration_cuda, "tsdf_cuda": run_tsdf_cuda}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)          # the CUDA ones only by name

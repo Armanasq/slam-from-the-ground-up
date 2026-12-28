@@ -12,14 +12,14 @@ exceptions: `tests/test_layers.py` reads this table and every import, those insi
 | Layer | Modules | What it may assume | Uses |
 |---|---|---|---|
 | `core` | `pose`, `lie`, `lie_single`, `types`, `time`, `frames`, `spline` | arrays; one convention for poses, tangents and stamps | nothing |
-| `io` | `datasets`, `euroc`, `kalibr`, `kitti`, `tum` | files on disk, at the paths in the environment | `core` |
+| `io` | `bag`, `datasets`, `euroc`, `kalibr`, `kitti`, `tum` | files on disk, at the paths in the environment | `core` |
 | `sensors` | `camera`, `imu`, `preint`, `gnss`, `exotic` | one sensor and its noise; no map, no trajectory estimate | `core`, `io` |
 | `optim` | `factors`, `solve`, `opt`, `graph`, `robust`, `certify`, `learned` | residuals and Jacobians; it does not know which sensor they come from | `core` |
-| `frontend` | `features`, `twoview`, `direct`, `registration`, `place`, `vo` | images or scans; it gives matches, relative poses and tracks | up to `optim` |
+| `frontend` | `features`, `twoview`, `minimal`, `direct`, `registration`, `place`, `vo` | images or scans; it gives matches, relative poses and tracks | up to `optim` |
 | `estimation` | `filters`, `assoc`, `ba`, `vio`, `lio`, `fusion`, `calib` | tracks and inertial data; it gives a state and its covariance | up to `frontend` |
 | `mapping` | `maps`, `tsdf`, `grid`, `semantic`, `dynamic` | poses are given | `core`, `frontend` |
-| `pipeline` | `system`, `profile` | all of the above | up to `estimation` |
-| `evaluation` | `eval`, `compare`, `repro`, `exam` | a finished trajectory and a reference; it never feeds a result back | `core` |
+| `pipeline` | `system`, `odometry`, `profile` | all of the above | up to `estimation` |
+| `evaluation` | `eval`, `compare`, `reference`, `repro`, `exam` | a finished trajectory and a reference; it never feeds a result back | `core` |
 | `diagnostics` | `consistency`, `faults` | whole runs, with or without a reference | up to `evaluation` |
 
 `_native` holds the compiled kernels. Any layer may call it, and it imports nothing from slamfoundry.
@@ -39,7 +39,7 @@ one replaces it in the other, and a pickle that names `slamfoundry.vio.State` st
 imports the real place, `from ..frontend import vo`, so that the layers can be read and checked.
 
 The table of flat names, `_LAYERS`, and the few lines that resolve them are in `slamfoundry/__init__.py`. `import slamfoundry` loads no module. SciPy comes
-with the first module that needs it, and OpenCV, PyTorch, GTSAM and Numba with the first function that needs them (`core/_lazy.py`).
+with the first module that needs it, and OpenCV, PyTorch, GTSAM and Numba with the first function that needs them (`core/_lazy.py`), and rosbags when a bag is opened.
 
 An editor or a type checker that does not run the code cannot follow a flat name. It can follow the real one.
 
@@ -91,5 +91,5 @@ slamfoundry has no label such as "stable" or "experimental" on a module. The evi
 A setting that is not confirmed is off by default. Two examples are `equal_exposure=False` in `vio.klt_tracks`, and accelerometer noise found from the innovations of
 the MSCKF. The CUDA kernels are off as well, because starting CUDA costs time and memory.
 
-`tsdf`, `factors`, `solve`, `types`, `core.time`, `core.frames` and the readers `io.euroc`, `io.kalibr`, `io.kitti` and `io.tum` have tests, but no chapter or pipeline runs on them yet: `graph.PoseGraph`
+`tsdf`, `factors`, `solve`, `types`, `core.time`, `core.frames` and the readers `io.bag`, `io.euroc`, `io.kalibr`, `io.kitti` and `io.tum` have tests, but no chapter or pipeline runs on them yet: `graph.PoseGraph`
 accepts a `factors.Noise`, and `ba`, `vio` and `system` still use their own solvers or `opt`.

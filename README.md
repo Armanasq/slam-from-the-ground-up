@@ -69,8 +69,8 @@ python tools/smoke_install.py        # GTSAM and evo against answers worked out 
 ```
 
 The installation compiles the kernels, which takes a few minutes without printing anything. To use `slamfoundry` in a project of
-your own, without the course: `uv pip install "slamfoundry @ git+https://github.com/Armanasq/slam-from-the-ground-up.git"`.
-It is not on PyPI.
+your own, without the course: `uv pip install "slamfoundry @ git+https://github.com/Armanasq/slam-from-the-ground-up.git"`, or `slamfoundry[bags]` in the same
+place to read ROS bags as well. It is not on PyPI.
 
 This example needs no dataset. A robot drives one lap and its odometry drifts; one loop closure pulls the path back.
 
@@ -124,6 +124,7 @@ Chapter 13 builds this solver, and chapter 14 shows what one false loop closure 
 | `labs` | OpenCV, Open3D | chapters 07 onward |
 | `fast` | Numba | compiled LiDAR kernels (chapter 26) |
 | `learned` | PyTorch | chapter 31 |
+| `bags` | rosbags | reading ROS 1 and ROS 2 bags of your own, without ROS (`slamfoundry.io.bag`) |
 
 `slamfoundry` by itself needs only NumPy, SciPy and Matplotlib. It is tested with NumPy 1.26 on Python 3.10, which the published
 numbers use, and with NumPy 2 on Python 3.12.
@@ -134,8 +135,8 @@ Chapters 10, 16, 20, 29, 31 and 35 also compare with ORB-SLAM3 or DPVO, which yo
 
 ### Compiled kernels
 
-`slamfoundry` is written in NumPy, so that you can read it. The slowest loops also exist in C++, and five whole jobs in CUDA:
-matching descriptors, matching 2D scans, registering 3D scans, building an occupancy map, and bundle adjustment. The C++ kernels are built during
+`slamfoundry` is written in NumPy, so that you can read it. The slowest loops also exist in C++, and six whole jobs in CUDA:
+matching descriptors, matching 2D scans, registering 3D scans, building an occupancy map, building a distance map from depth images or scans, and bundle adjustment. The C++ kernels are built during
 the installation if there is a compiler (the loop of NDT and GICP is taken from Rust if there is a `rustc`), the CUDA ones if there is also an `nvcc` that knows your card (a Linux distribution's
 often does not). `python -m slamfoundry` lists what was built. To build them again and see what the compilers say:
 
@@ -204,13 +205,13 @@ between versions.
 | Area | Modules |
 |---|---|
 | Geometry and estimation | `pose`, `lie`, `opt`, `filters`, `factors`, `solve`, `spline` |
-| Cameras and visual odometry | `camera`, `features`, `twoview`, `vo`, `direct`, `ba` |
-| Graphs, loops and full systems | `graph`, `robust`, `place`, `certify`, `system`, `profile`, `assoc` |
+| Cameras and visual odometry | `camera`, `features`, `twoview`, `minimal`, `vo`, `direct`, `ba` |
+| Graphs, loops and full systems | `graph`, `robust`, `place`, `certify`, `system`, `odometry`, `profile`, `assoc` |
 | Inertial sensors, GNSS and fusion | `imu`, `preint`, `gnss`, `vio`, `calib`, `fusion` |
 | Range sensors | `registration`, `grid`, `lio`, `exotic` |
 | Maps and learned parts | `maps`, `semantic`, `dynamic`, `learned` |
-| Evaluation and diagnosis | `eval`, `compare`, `consistency`, `faults`, `repro`, `exam` |
-| Readers | `datasets`, `io` (KITTI, EuRoC, TUM, Kalibr's calibration files) |
+| Evaluation and diagnosis | `eval`, `compare`, `reference`, `consistency`, `faults`, `repro`, `exam` |
+| Readers | `datasets`, `io` (KITTI, EuRoC, TUM, ROS bags, Kalibr's calibration files) |
 
 The files sit in layers, each of which uses only the ones below it: `slamfoundry.vio` is `slamfoundry/estimation/vio.py`. [The architecture](docs/architecture.md) lists
 them and says how to add a module, a factor, a sensor or a kernel.
@@ -219,6 +220,12 @@ $T_{AB}$ maps coordinates in frame B to frame A, quaternions are Hamilton and sc
 are ordered translation first, with perturbations on the right.
 
 ### Is system A better than system B?
+
+A ROS bag becomes a trajectory without writing code, from a LiDAR, or from two cameras and an IMU with Kalibr's two files (`slamfoundry odometry --help`). It needs the extra `bags`:
+
+```
+$ slamfoundry odometry run1.mcap -o run1.txt
+```
 
 A table of medians always names a winner. `slamfoundry compare` also says when the runs do not. It reads trajectory files laid out as `runs/<system>/<sequence>/<run>`, and here it compares ORB-SLAM3 with one camera and an IMU (`mi`) and with two cameras and an IMU (`si`), on the runs of chapter 35:
 

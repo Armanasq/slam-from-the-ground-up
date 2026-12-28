@@ -3,7 +3,7 @@ tests/test_tsdf.py, which runs on the kernel where it is built. Skipped where it
 import numpy as np
 import pytest
 
-from slamfoundry import _native, tsdf
+from slamfoundry import _native, maps, tsdf
 from slamfoundry.core.pose import rotvec_to_R
 
 kernel = _native.load("tsdf")
@@ -64,6 +64,35 @@ def test_scans():
         m.integrate_scan(np.eye(4), np.zeros((0, 3)))
         return m.blocks, *m.voxels()
     assert len(both(run)[1]) > 10000
+
+
+def test_meshes():
+    """Real maps, and noise whose signs give every case of marching cubes, with voxels and blocks that are missing."""
+    m, rng = tsdf.TSDF(0.02, 0.07), np.random.default_rng(0)
+    for seed in range(3):
+        z, T, w = scene(seed)
+        m.integrate_depth(T, K, z, weight=w)
+    noise = tsdf.TSDF(0.1, 1.0)
+    at = noise._places(np.sort(maps.pack(np.argwhere(rng.random((5, 5, 5)) < 0.8) - 2)))
+    noise.d[at], noise.w[at] = rng.uniform(-1, 1, (len(at), 8, 8, 8)), rng.random((len(at), 8, 8, 8)) < 0.97
+    noise.d[at[0], 0, 0, :3] = 0.0, -0.0, np.nan
+    for x, sizes in ((m, (0.0, 0.5, 0.1, np.inf)), (noise, (0.0,)), (tsdf.TSDF(1, 2), (0.0,))):
+        for least in sizes:
+            V, F = both(lambda: x.mesh(least))
+            assert len(V) > 1000 or least == np.inf or not len(x.blocks)
+
+
+def test_refused_meshes():
+    count, table = tsdf._triangles()
+    D, at, keys = np.ones((2, 8, 8, 8), np.float32), np.array([0, 1]), np.array([5, 6])
+
+    def mesh(D=D, G=D, at=at, keys=keys, count=count, table=table):
+        return kernel.surface(D, G, at, keys, 0.1, 0.0, count, table)
+    mesh()
+    for bad in (dict(D=D[:1]), dict(D=D[0]), dict(G=D[..., :7]), dict(at=[0, 2]), dict(at=[-1, 0]), dict(at=[0]), dict(keys=[6, 5]), dict(keys=[5, 5]), dict(count=count[:9]),
+                dict(count=count + 6), dict(count=count - 1), dict(table=table[:, :4]), dict(table=table + 8), dict(table=table[..., ::-1])):
+        with pytest.raises(ValueError):
+            mesh(**bad)
 
 
 def test_refused():

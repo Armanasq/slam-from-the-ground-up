@@ -49,9 +49,9 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 | `tree.cpp`, `tree.h` | SciPy's k-d tree under `registration.register`, `registration.Cloud` and `maps.chamfer` | the bar is 1.5 throughout, because SciPy is compiled. On KITTI 00 the searches of a registration 3.2 to 7.7 times, `register` 2.5 to 3.4, the covariances of a cloud 2.8, `Cloud` 2.0 and `chamfer` 2.2 times. Held out, KITTI raw drive 0009 and TUM fr3 walking_halfsphere: 3.9 to 11.9, 2.5 to 5.6, 2.9, 2.0 to 2.2 and 2.3 to 3.2 times. Distances equal bit for bit. See "The search of a registration" |
 | `chol.cpp` | SuperLU in a step of `solve.solve` without elimination: a multifrontal sparse Cholesky factorisation whose symbolic step is done once | on four pose graphs 3.2 to 5.1 times faster than SuperLU, on three held-out ones 2.8, 3.7 and 5.4 times. The bar is 1.5 here, because SuperLU is compiled too. See "The graph solver" |
 | `graph.cpp` | residuals and Jacobians of `factors.Between` on SE(2) and SE(3) | 8.6 to 9.8 times, held out 8.0 to 8.8. At most 8e-16 from NumPy. With both kernels `solve.solve` is 1.9 to 3.0 times faster |
-| `tsdf.cpp` | `tsdf.tangent_planes`, `_touched` and `_fuse` for a depth image, `_beams` for a scan | in NumPy they are about 90 % of an image of TUM fr3 at voxels of 1 cm (0.3 s). On sitting_static the normals 5.6 times, the blocks 8.4, the voxels 11, the three together 8.4 times, `integrate_depth` 4.3 times; the beams of KITTI 00 at 0.2 m 10 times, `integrate_scan` 6.1 times. On the held-out walking_static and scans from 1000 the three 11, the beams 8.4, `integrate_depth` 4.0 and `integrate_scan` 6.0 times. Equal bit for bit. All on a busy machine; the normals alone were once at 4.7, before they kept only the rows they need |
+| `tsdf.cpp` | `tsdf.tangent_planes`, `_touched` and `_fuse` for a depth image, `_beams` for a scan, `_surface` for the mesh | in NumPy they are about 90 % of an image of TUM fr3 at voxels of 1 cm (0.3 s). On sitting_static the normals 5.6 times, the blocks 8.4, the voxels 11, the three together 8.4 times, `integrate_depth` 4.3 times; the beams of KITTI 00 at 0.2 m 10 times, `integrate_scan` 6.1 times. On the held-out walking_static and scans from 1000 the three 11, the beams 8.4, `integrate_depth` 4.0 and `integrate_scan` 6.0 times. Equal bit for bit. All on a busy machine; the normals alone were once at 4.7, before they kept only the rows they need. The mesh: 270 to 31 ms for 322 000 triangles (8.6 times), 8.1 to 9.7 times on a second map and with other smallest weights, on the held-out walking_halfsphere 1990 to 207 ms (9.6 times) |
 
-Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149, TUM fr3 walking_static for `tsdf`.
+Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149, TUM fr3 walking_static for `tsdf`; for its mesh and its CUDA kernel TUM fr3 walking_halfsphere and KITTI 00 scans 3700 to 3749.
 
 ## The graph solver
 
@@ -126,6 +126,10 @@ A whole scan of KITTI 00, thinned to 0.5 m, made into a cloud and registered, in
 
 The third row is NumPy: `voxel_downsample` sorted rows of three numbers and took 77 to 85 ms for a scan at 0.25 m. Sorting one number per voxel takes 11 to 14 ms and gives the same bits. It is on for everybody, kernels or not.
 
+## The five-point solver: no kernel
+
+A C++ version of `minimal.five_point` was 5.2 to 6.2 times faster on samples of real matches (43 to 8 us per sample) and right to rule 2. The job around it, `minimal.ransac_five_point`, gained 3.3 to 3.6 times on pairs that have nothing to do with each other, where RANSAC draws all its 2000 samples, but only 1.0 to 1.2 times on good matches: there it draws 32, and the time goes into the least squares afterwards. It FAILS rule 3 on that input and was not kept. A program that tests many wrong loop candidates would gain from it.
+
 ## Limits of the search kernel
 
 - With scans four frames apart, no motion guess and a window of 8 m, the search is only 3.5 times faster, under the bar of 5. No chapter runs that case
@@ -172,12 +176,30 @@ Rules, on top of the ones for every kernel:
 | `grid_cuda.cu` | the whole of `grid.match` but the last fit | against the C++ search, on a busy machine: consecutive scans 16.4 to 0.9 ms per match (18 times), the loop closures of chapter 25 33 to 1.4 ms (23 times); on the held-out scans 28 times. Pose, covariance and search counts equal bit for bit. It wins at every size tried. A match with a point on the edge of a cell to the last bits is left to the CPU; that has not happened on real scans |
 | `maps_cuda.cu` | the whole of `maps.build` but the range filter and the change of frame | against the new C++ tiles, 10 scans of KITTI 00: voxels of 0.2 m 129 to 37 ms (3.4 times), of 0.4 m 2.6 times, of 0.8 m 1.2 to 1.5 times, which is under the bar on most runs; held out, 30 scans from 1000: 4.3, 3.8 and 1.2 times. Keys and log-odds equal bit for bit. Used from 5000 points per metre of voxel size in the first scan. A map over 2 GB goes on on the CPU |
 | `ba_cuda.cu` | the whole of `ba.solve` for BAL problems with the L2 kernel, but the Cholesky factorisation | 10 iterations, against the C++ kernels: BAL 21-11315 125 to 16 ms (7.6 times), held out 49-7776 140 to 35 ms (4.0 times). Sums within 7.4e-13 of NumPy's, a step within 3e-12 of GTSAM's, the same bits in two runs. Everything is in double. Used from 3000 observations; with 50 to 100 cameras and few points it gains 1.1 to 1.5 times. The first call takes 0.15 to 0.25 s, so one short solve in a new process does not gain |
-
+| `tsdf_cuda.cu` | the whole of `integrate_depth` and `integrate_scan`, but the norms and rotations of a scan's points | against the C++ kernels, voxels of 1 cm and one reading of all voxels at the end: 68 images of TUM fr3 3.6 to 0.23 s (15 times), along "z" 2.2 to 0.23 s (9.5 times); 50 scans of KITTI 00 at 0.2 m 2.6 to 0.61 s (4.2 times); held out 8.0, 4.3 and 3.8 times. Equal bit for bit. See "The distance map on the GPU" |
 | `registration_cuda.cu` | a step of `registration.register`, search and sums, for point-to-plane, GICP and NDT; the scan and the target go over once | against `tree.cpp` and the Rust sums, two scans of KITTI 00: 13 to 2.1 ms, 9.6 to 2.6 ms and 40 to 5.6 ms (6.2, 3.7 and 7.2 times); held out 3.9 to 7.6 times. The search runs the lines of `tree.h`, so the pairs are the same; H within 8e-15, poses within 1e-15, the same bits in two runs. Used from 3500 scan points, where the slowest case, GICP that needs all 60 steps, still gains 1.6 times; with 2500 it gains 1.2 to 1.5 times there, and with 800 points or fewer nothing or less. The first call takes 0.2 s. Point-to-point stays on the processor |
 
 The CPU side was checked on 2026-12-24 for a slow library. The OpenBLAS 0.3.23 inside NumPy 1.26 takes this processor for a Prescott; the one inside SciPy recognises it. With `OPENBLAS_CORETYPE=Haswell` the gains are: scan match 22 to 24 times for the scans of chapter 25, map at 0.2 m 3.8 times, bundle adjustment 7.8 and 4.2 times. No kernel falls under its bar. The published numbers were made with the code OpenBLAS chose, and the setting changes last bits, so it is not set for the chapters.
 
 The new C++ and NumPy code for the same jobs, against the code before it: `maps.build` 3.3 times faster in C++ and 1.2 times in NumPy, `ba.solve` 1.5 and 1.4 times faster in C++. The compiled inverse of a point's 3 x 3 block refuses a pivot that is not positive, where `np.linalg.inv` refuses only an exact zero. On 21-11315 with 100 points cut down to one observation all three versions end at the same cost.
+
+### The distance map on the GPU
+
+One image took 48 to 55 ms with the C++ kernels, 86 % of it in the kernels and most of the rest in array work around them; a scan took 64 ms, half of it in the kernel. So whole measurements moved, not
+the kernels one by one: an image now takes 1.7 ms and a scan 18 ms, of which 15 were norms, rotations and copies in NumPy. Those stay, because the order of the sums in a BLAS product is not fixed. Fewer copies there and a
+faster `voxels` (2.5 times) help the CPU as well, and the times above are against that code.
+
+- Equal bit for bit was the bar from the start, for blocks, places, distances and weights. A voxel is a fixed chain of double operations, and the beams of a voxel are summed in the order of the points, after a stable sort
+- The answer that is not ours is Open3D's `VoxelBlockGrid`, with `SLAMFOUNDRY_CUDA=1 python tools/check_tsdf.py` and its bars. On the held-out walking_halfsphere 99.99 % of 7.0 million voxels agree within 0.01 mm (bar 98 %)
+  and the meshes are 0.29 voxels apart (bar 1). The two bars for scans hold on the held-out scans too
+- The voxels stay on the device. Which blocks there are, and where, stays in NumPy. `d` and `w` fetch the voxels when somebody reads them, and the next measurement takes them back, so changes by hand count. An array read before a
+  measurement does not change with it: read it again. `query`, `voxels` and `mesh` only fetch
+- Reading after every image costs: per image 1.7 ms without, 6 ms with `query`, 11 ms with `d`, 35 ms with `mesh`, against 47 to 77 ms in C++, on a map of 5000 blocks (20 MB). It grows with the map: 2 GB take 1.2 s to come back
+- From 2000 pixels or points in a measurement on. One image of 1200 pixels, or one scan of 470 to 1900 points, gained 0.8 to 1.5 times at voxels of 4 cm or 0.2 to 0.8 m; one image of 640 x 480, 6 to 11 times. The first call in a process takes 0.19 s
+- A map over 2 GB (524 288 blocks), a card without room for more blocks, or a measurement whose box has more than 2^28 blocks goes on on the CPU, with the same result. Any other error raises
+
+The mesh was the larger part once the images ran on the GPU: 0.29 s in NumPy after 0.12 s for all 67 images. In C++ it takes 0.03 s, and the voxels come back in some milliseconds. A CUDA mesh that took no time at all would make
+the images and their mesh together 1.27 times faster, under the bar of 1.5, so there is none. For somebody who wants a mesh after every image the sum is another one, 35 ms per image of which 33 are the mesh; that case was not pursued.
 
 ## The window kernel on held-out data
 
@@ -224,5 +246,7 @@ A fourth job, on the same day: the k-d tree of `tree.cpp`, a search with branche
 | Go, its own compiler, 1.19 | 1.35 to 1.42 | 1.45 to 1.67 | 1.20 to 1.23 |
 
 For a tree and a single search, tried before, Rust took 0.86 to 0.93. No language reaches 1.2, so it is C++. Rust and Clang share LLVM and still differ, so here it is not the compiler's back end that decides; why Clang is slow on NDT was not looked into. Go is slower with its own compiler too, not only with gccgo.
+
+A fifth, on the same day: the five-point solver, in C++ and Rust, equal bit for bit. Rust takes 1.05 to 1.08 times as long. Neither was kept, see "The five-point solver: no kernel".
 
 Threads FAIL the rule: the results are equal bit for bit, but four cores make `ba.solve` only 0.99 to 1.26 times faster on the two BAL problems. They reach 1.5 to 2.0 times where 80 cameras see every point. The code was removed.

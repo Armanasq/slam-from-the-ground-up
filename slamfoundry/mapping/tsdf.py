@@ -24,6 +24,9 @@ What was decided, and why:
   again; maps.OccupancyMap records free space
 - Never seen. Weight 0, and NaN from `query`; no triangle has a corner there
 
+With SLAMFOUNDRY_CUDA=1 the voxels are kept on the GPU from the first image or scan of 2000 measurements on, and come back when somebody
+reads them. The results are the same bit for bit. Every reading between two measurements costs a copy of the whole map, 0.6 s for each GB.
+
 Beside the outline of an object, voxels are also seen against what is behind it. They then hold too large a value, as in
 every map of this kind.
 
@@ -42,6 +45,7 @@ from .. import _native
 N = 8                                # voxels along the edge of a block
 COS_MIN = 0.17                       # a surface seen at more than 80 degrees from its normal is not used
 FIT = 3                              # normals come from windows of 2 FIT + 1 pixels
+_GPU_FROM = 2000                     # pixels of an image or points of a scan from which a map moves to the GPU if asked to
 
 
 def tangent_planes(depth, K):
@@ -148,6 +152,46 @@ def _beams(start, end, P, beam, m, weight, v, trunc):
     return keys, np.bincount(back, w * np.minimum(d[ok], trunc), len(keys)) / total, total
 
 
+def _surface(d, w, where, blocks, v, min_weight):
+    """TSDF.mesh. where: the places of these blocks in the distances d and weights w."""
+    count, table = _triangles()
+    if kernel := _native.load("tsdf"):
+        return kernel.surface(d, w, where, blocks, v, min_weight, count, table)
+    corner = np.indices((2, 2, 2)).reshape(3, 8).T
+    n, ids, value = len(blocks), [], []
+    ijk = maps.unpack(blocks)
+    near = np.stack([np.searchsorted(blocks, maps.pack(ijk + c)) for c in corner], 1)        # rank of each neighbour
+    there = np.append(blocks, -1)[near] == np.stack([maps.pack(ijk + c) for c in corner], 1)
+    for s in range(0, n, 4096):                            # blocks at a time, for memory
+        rank, has = near[s:s + 4096], there[s:s + 4096]
+        P = np.full((len(rank), N + 1, N + 1, N + 1), np.nan, np.float32)      # a block and the first layer of its neighbours
+        for c, r, h in zip(corner, rank.T, has.T):
+            to = tuple(slice(N, N + 1) if e else slice(0, N) for e in c)
+            of = tuple(slice(0, 1) if e else slice(0, N) for e in c)
+            at = where[r[h]]
+            P[(h, *to)] = np.where(w[(at, *of)] > min_weight, d[(at, *of)], np.nan)
+        C = [P[:, x:x + N, y:y + N, z:z + N] for x, y, z in corner]
+        code = sum((c < 0).astype(np.uint8) << k for k, c in enumerate(C))
+        code[np.isnan(sum(C))] = 0
+        cube = np.stack(np.nonzero(count[code]), 1)
+        code = code[tuple(cube.T)]
+        which = np.repeat(np.arange(len(cube)), count[code])
+        step = np.arange(len(which)) - np.repeat(np.cumsum(count[code]) - count[code], count[code])
+        edge = table[code[which], step]                    # (triangles, 3, 2): the two corners of each cut edge
+        low, axis = cube[which, None, 1:] + corner[edge[..., 0]], corner[edge[..., 0]] ^ corner[edge[..., 1]]
+        a, b = (P[(cube[which, 0, None], *np.moveaxis(x, -1, 0))].astype(float) for x in (low, low + axis))
+        owner = rank[cube[which, 0, None], (low // N) @ [4, 2, 1]]           # the block of the lower voxel, which exists
+        ids.append(((owner * N ** 3 + low % N @ [N * N, N, 1]) * 3 + axis @ [0, 1, 2]).ravel())
+        value.append((a / (a - b)).ravel())
+    if not sum(map(len, ids)):
+        return np.zeros((0, 3)), np.zeros((0, 3), np.int64)
+    ids, first, F = np.unique(np.concatenate(ids), return_index=True, return_inverse=True)      # one vertex per cut edge
+    low, axis = np.divmod(ids, 3)
+    V = ijk[low // N ** 3] * N + np.stack(np.unravel_index(low % N ** 3, (N, N, N)), 1) + 0.5
+    V[np.arange(len(V)), axis] += np.concatenate(value)[first]
+    return V * v, F.reshape(-1, 3)
+
+
 def _mean(d, w, new_d, new_w):
     """The weighted mean, in double precision; the map stores single."""
     total = w + new_w
@@ -163,17 +207,64 @@ class TSDF:
         self.v, self.trunc = float(v), float(trunc)
         self.blocks = np.empty(0, np.int64)                    # maps.pack(ijk // 8), sorted
         self.at = np.empty(0, np.int64)                        # where each block is in d and w
-        self.d = np.zeros((0, N, N, N), np.float32)
-        self.w = np.zeros((0, N, N, N), np.float32)
+        self._d = np.zeros((0, N, N, N), np.float32)
+        self._w = np.zeros((0, N, N, N), np.float32)
+        self._gpu = None                                       # the voxels on the GPU, with SLAMFOUNDRY_CUDA=1
+        self._ahead = False                                    # these are newer than _d and _w
+        self._fits = True
+
+    @property
+    def d(self):
+        """Distances, (places, 8, 8, 8). A map on the GPU comes back for this, and goes there again with the next measurement. So change
+        what you read before that, and read it again after it."""
+        self._leave_gpu()
+        return self._d
+
+    @property
+    def w(self):
+        """Weights, as d."""
+        self._leave_gpu()
+        return self._w
+
+    def _read(self):
+        """d and w for reading only: the voxels stay on the GPU as well."""
+        if self._ahead:
+            (self._d, self._w), self._ahead = self._gpu.get(len(self.blocks)), False
+        return self._d, self._w
+
+    def _leave_gpu(self):
+        self._read()
+        self._gpu = None
+
+    def __getstate__(self):                                    # to copy or to pickle a map
+        self._read()
+        return {**self.__dict__, "_gpu": None}
+
+    def _on_gpu(self, n):
+        """Whether the GPU adds a measurement of n pixels or points. Moves the voxels to where they are needed."""
+        kernel = _native.cuda("tsdf")
+        if kernel and self._gpu is None and self._fits and n and n >= _GPU_FROM:
+            gpu = kernel.Volume(self.v, self.trunc)
+            self._fits = gpu.room(len(self.blocks))
+            if self._fits:
+                gpu.put(self._d, self._w, len(self.blocks))
+                self._gpu = gpu
+        on = bool(kernel and self._gpu and n)
+        if not on:
+            self._leave_gpu()
+        return on
 
     def _places(self, blocks):
-        """Where these blocks (keys, sorted, unique) are in d and w. Makes the missing ones."""
+        """Where these blocks (keys, sorted, unique) are in d and w. Makes the missing ones. None, and no change: the GPU has no room."""
         i, n = np.searchsorted(self.blocks, blocks), len(self.blocks)
         new = np.append(self.blocks, -1)[i] != blocks
         k = int(new.sum())
-        if n + k > len(self.d):
+        if self._gpu:
+            if not self._gpu.room(n + k):
+                return None
+        elif n + k > len(self.d):
             more = np.zeros((n + k + n // 2 - len(self.d), N, N, N), np.float32)
-            self.d, self.w = np.concatenate([self.d, more]), np.concatenate([self.w, more])
+            self._d, self._w = np.concatenate([self.d, more]), np.concatenate([self.w, more])
         self.blocks, self.at = np.insert(self.blocks, i[new], blocks[new]), np.insert(self.at, i[new], np.arange(n, n + k))
         return self.at[i + np.cumsum(new) - new]
 
@@ -181,6 +272,25 @@ class TSDF:
         for p in points:
             if len(p) and not np.abs(p).max() < (maps._OFF - N) * self.v:          # NaN too
                 raise ValueError("a point is not finite, or a voxel index is not below 2^20: the voxels are too small for this scene")
+
+    def _need_view(self, T, K, size, z_max):
+        """Raises unless every voxel that a depth image can reach has an index."""
+        T, (fx, fy, cx, cy) = np.asarray(T, float), _pinhole(K)
+        x, y = (np.arange(size[1]) - cx) / fx, (np.arange(size[0]) - cy) / fy
+        reach = np.max([np.abs(x).max(initial=0), np.abs(y).max(initial=0), 1]) * (z_max + self.trunc)
+        self._need(np.abs(T[:3, 3]) + reach * np.abs(T[:3, :3]).sum(1))
+
+    def _add(self, blocks, add):
+        """Adds what the GPU holds of a measurement that touches these blocks. False, and no change, where it does not fit: the map then
+        goes on without the GPU."""
+        at = None if blocks is None else self._places(blocks)
+        if at is None:
+            self._leave_gpu()
+            self._fits = False
+            return False
+        self._ahead = True
+        add(at)
+        return True
 
     def integrate_depth(self, T_WC, K, depth, along="normal", weight=1.0):
         """Adds a depth image (H, W) in metres along z, taken at T_WC (4, 4) with the pinhole matrix K. Pixels that are not
@@ -190,6 +300,12 @@ class TSDF:
         depth = np.asarray(depth, float)
         if depth.ndim != 2 or along not in ("normal", "z"):
             raise ValueError('a depth image (H, W) is needed, and along is "normal" or "z"')
+        if self._on_gpu(depth.size):
+            m = self._gpu
+            z_max = m.image(depth, weight if np.ndim(weight) == 0 else np.broadcast_to(weight, depth.shape), *_pinhole(K), FIT if along == "normal" else 0, COS_MIN)
+            self._need_view(T_WC, K, depth.shape, z_max)
+            if self._add(m.image_blocks(T_WC), m.add_image):
+                return
         weight = np.where(np.isfinite(depth) & (depth > 0), weight, 0.0)
         z = np.where(weight > 0, depth, 0.0)
         fx, fy, cx, cy = pinhole = _pinhole(K)
@@ -201,8 +317,7 @@ class TSDF:
         else:
             m, q = np.broadcast_to([0.0, 0.0, 1.0], (*z.shape, 3)), z
         T, used = np.asarray(T_WC, float), weight > 0
-        reach = np.max([np.abs(x).max(initial=0), np.abs(y).max(initial=0), 1]) * (z.max(initial=0) + self.trunc)
-        self._need(np.abs(T[:3, 3]) + reach * np.abs(T[:3, :3]).sum(1))
+        self._need_view(T, K, z.shape, z.max(initial=0))
         blocks = _touched(z, used, T, pinhole, self.trunc, N * self.v)
         at = self._places(blocks)
         _fuse(self.d, self.w, at, blocks, self.v, self.trunc, T, pinhole, z, m, q, weight)
@@ -216,20 +331,26 @@ class TSDF:
         P = np.asarray(points, float)
         if P.ndim != 2 or P.shape[1] != 3 or normals is not None and np.shape(normals) != P.shape:
             raise ValueError("points (n, 3) are needed, and as many normals")
-        reach = np.linalg.norm(P, axis=1)
-        used = np.isfinite(reach) & (reach > 0)
-        P, reach, weight = P[used], reach[used, None], np.broadcast_to(weight, len(P))[used].astype(float)
+        reach = np.linalg.norm(P, axis=1)[:, None]
+        used = np.isfinite(reach[:, 0]) & (reach[:, 0] > 0)
+        P, reach, weight = (np.compress(used, a, 0) for a in (P, reach, np.broadcast_to(weight, len(P)).astype(float)))      # faster than P[used]
         m = beam = P / reach
         if normals is not None:
-            cos = (beam * np.asarray(normals, float)[used]).sum(1)
-            m = np.asarray(normals, float)[used] * np.sign(cos)[:, None]
+            normals = np.compress(used, np.asarray(normals, float), 0)
+            cos = (beam * normals).sum(1)
+            m = normals * np.sign(cos)[:, None]
             weight = weight * np.where(np.abs(cos) > COS_MIN, cos * cos, 0.0)
         used = weight > 0
         R, t = T_WS[:3, :3], T_WS[:3, 3]
-        P, beam, m, reach, weight = P[used] @ R.T + t, beam[used] @ R.T, m[used] @ R.T, reach[used], weight[used]
+        P, reach, weight = (np.compress(used, a, 0) for a in (P, reach, weight))
+        P, beam, m = P @ R.T + t, *(None if a is None else np.compress(used, a, 0) @ R.T for a in (beam, None if normals is None else m))
+        if self._on_gpu(len(P)):
+            self._need(*self._gpu.scan(P, beam, m, reach, weight, t))
+            if self._add(self._gpu.scan_blocks(), self._gpu.add_scan):
+                return
         start, end = t + beam * np.maximum(reach - self.trunc, 0), P + beam * self.trunc
         self._need(start, end)
-        keys, d, total = _beams(start, end, P, beam, m, weight, self.v, self.trunc)
+        keys, d, total = _beams(start, end, P, beam, beam if m is None else m, weight, self.v, self.trunc)
         ijk = maps.unpack(keys)
         blocks, back = np.unique(maps.pack(ijk // N), return_inverse=True)
         i = (self._places(blocks)[back], *(ijk % N).T)
@@ -237,14 +358,18 @@ class TSDF:
 
     def voxels(self):
         """The voxels seen: keys as in maps (sorted; maps.centres gives the points), distances and weights."""
-        block, x, y, z = np.nonzero(self.w[self.at] > 0)
-        keys = maps.pack(maps.unpack(self.blocks[block]) * N + np.stack([x, y, z], 1))
-        i, o = (self.at[block], x, y, z), np.argsort(keys)
-        return keys[o], self.d[i][o], self.w[i][o]
+        d, w = self._read()
+        i = np.flatnonzero(w[self.at] > 0)
+        block, i = i // N ** 3, i % N ** 3
+        first, inside = maps.pack(maps.unpack(self.blocks) * N), maps.pack(np.indices((N, N, N)).reshape(3, -1).T) - maps.pack([[0, 0, 0]])
+        keys, i = first[block] + inside[i], self.at[block] * N ** 3 + i
+        o = np.argsort(keys)
+        i = i[o]
+        return keys[o], d.ravel()[i], w.ravel()[i]
 
     def _values(self, ijk):
         """Distances of voxels (..., 3), NaN where never seen."""
-        ijk = np.asarray(ijk)
+        ijk, (d, w) = np.asarray(ijk), self._read()
         far = (np.abs(ijk) >= maps._OFF).any(-1)
         blocks = maps.pack(np.where(far[..., None], 0, ijk).reshape(-1, 3) // N).reshape(far.shape)
         i = np.searchsorted(self.blocks, blocks)
@@ -252,7 +377,7 @@ class TSDF:
         i = (np.append(self.at, 0)[np.where(known, i, 0)], *np.moveaxis(ijk % N, -1, 0))
         if not len(self.blocks):
             return np.full(far.shape, np.nan)
-        return np.where(known & (self.w[i] > 0), self.d[i].astype(float), np.nan)
+        return np.where(known & (w[i] > 0), d[i].astype(float), np.nan)
 
     def query(self, points):
         """Signed distance (n,) in metres at points (n, 3) in the world frame, and its gradient (n, 3), which points into free
@@ -275,40 +400,7 @@ class TSDF:
         """The surface as vertices (n, 3) in the world frame and triangles (m, 3), indices counter-clockwise seen from free
         space. Marching cubes between the centres of voxels whose weight is above min_weight; a cube with another corner
         gives nothing, so the mesh ends where the map does. Everywhere else each edge belongs to two triangles."""
-        count, table = _triangles()
-        corner = np.indices((2, 2, 2)).reshape(3, 8).T
-        n, ids, value = len(self.blocks), [], []
-        ijk = maps.unpack(self.blocks)
-        near = np.stack([np.searchsorted(self.blocks, maps.pack(ijk + c)) for c in corner], 1)        # rank of each neighbour
-        there = np.append(self.blocks, -1)[near] == np.stack([maps.pack(ijk + c) for c in corner], 1)
-        for s in range(0, n, 4096):                            # blocks at a time, for memory
-            rank, has = near[s:s + 4096], there[s:s + 4096]
-            P = np.full((len(rank), N + 1, N + 1, N + 1), np.nan, np.float32)      # a block and the first layer of its neighbours
-            for c, r, h in zip(corner, rank.T, has.T):
-                to = tuple(slice(N, N + 1) if e else slice(0, N) for e in c)
-                of = tuple(slice(0, 1) if e else slice(0, N) for e in c)
-                at = self.at[r[h]]
-                P[(h, *to)] = np.where(self.w[(at, *of)] > min_weight, self.d[(at, *of)], np.nan)
-            C = [P[:, x:x + N, y:y + N, z:z + N] for x, y, z in corner]
-            code = sum((c < 0).astype(np.uint8) << k for k, c in enumerate(C))
-            code[np.isnan(sum(C))] = 0
-            cube = np.stack(np.nonzero(count[code]), 1)
-            code = code[tuple(cube.T)]
-            which = np.repeat(np.arange(len(cube)), count[code])
-            step = np.arange(len(which)) - np.repeat(np.cumsum(count[code]) - count[code], count[code])
-            edge = table[code[which], step]                    # (triangles, 3, 2): the two corners of each cut edge
-            low, axis = cube[which, None, 1:] + corner[edge[..., 0]], corner[edge[..., 0]] ^ corner[edge[..., 1]]
-            a, b = (P[(cube[which, 0, None], *np.moveaxis(x, -1, 0))].astype(float) for x in (low, low + axis))
-            owner = rank[cube[which, 0, None], (low // N) @ [4, 2, 1]]           # the block of the lower voxel, which exists
-            ids.append(((owner * N ** 3 + low % N @ [N * N, N, 1]) * 3 + axis @ [0, 1, 2]).ravel())
-            value.append((a / (a - b)).ravel())
-        if not sum(map(len, ids)):
-            return np.zeros((0, 3)), np.zeros((0, 3), np.int64)
-        ids, first, F = np.unique(np.concatenate(ids), return_index=True, return_inverse=True)      # one vertex per cut edge
-        low, axis = np.divmod(ids, 3)
-        V = ijk[low // N ** 3] * N + np.stack(np.unravel_index(low % N ** 3, (N, N, N)), 1) + 0.5
-        V[np.arange(len(V)), axis] += np.concatenate(value)[first]
-        return V * self.v, F.reshape(-1, 3)
+        return _surface(*self._read(), self.at, self.blocks, self.v, min_weight)
 
 
 @functools.cache

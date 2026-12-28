@@ -6,6 +6,8 @@ Conventions (chapter 01 and slamfoundry.features): T_12 maps camera-2 coordinate
 epipolar constraint reads x_1^T E x_2 = 0 with E = [t]x R. x are normalised coordinates (N, 2) (pixels with K removed
 and, for EuRoC, the distortion undone); u are pixels. OpenCV's findEssentialMat(p1, p2) solves p2^T E p1 = 0, so it is
 called with the images swapped: findEssentialMat(x2, x1).
+
+Solvers from five matches and from three known points, with their RANSAC, are in slamfoundry.minimal.
 """
 import numpy as np
 from ..core.pose import hat, make_T

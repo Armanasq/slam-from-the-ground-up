@@ -8,6 +8,11 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 
 | I have | I want | Call |
 |---|---|---|
+| a ROS bag, 1 or 2 | what is in it, and whether its stamps can be used | `io.bag.topics`; it warns of a clock that is not the recorder's and of headers without a stamp |
+| the same | the messages as arrays | `io.bag.read`; its table `io.bag.DECODE` says what each type becomes |
+| a scan from a bag | the time of every point | `io.bag.point_times` |
+| a bag with LiDAR scans, or with two cameras and an IMU | a trajectory file, without writing code | `slamfoundry odometry BAG -o out.txt`; in Python `odometry.lidar`, `odometry.stereo_inertial` |
+| `/tf_static` | where the sensors sit | `io.bag.static_transforms`, then `lookup` |
 | a camchain of Kalibr | cameras, their place on the robot and the time offset | `io.kalibr.cameras`; compare `T_BC[:3, 3]` with the robot, and `size` with an image |
 | an imu.yaml of Kalibr | the noise for an estimator | `vio.Noise(**io.kalibr.imu(path).noise)` |
 
@@ -21,8 +26,11 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | two calibrated cameras, not rectified | rectified images | `camera.rectifying_rotations`, `camera.rectify_map`, then `cv2.remap` | 07 |
 | a rectified pair | the row offset that is left in it | `vo.stereo_row_offset`; `vio.klt_tracks` needs it | 10 |
 | stereo images | odometry, or a map with loop closing | `vo.stereo_vo`, `system.run` | 10, 16 |
-| matches between two images of one camera | the relative pose, without scale | `twoview.ransac_essential` on normalised points, then `twoview.relative_pose` | 09 |
-| LiDAR scans | odometry | `lio.Odometry`; look at `lost` afterwards | 26 |
+| matches between two images of one camera | the relative pose, without scale | `minimal.ransac_five_point` on normalised points, then `twoview.relative_pose`. It takes a plane and many wrong matches, and raises `ValueError` where unrelated matches would agree as well. The chapter builds `twoview.ransac_essential`, from eight points | 09 |
+| the same, of a plane or from a camera that only turned | every pose that explains it | `twoview.ransac_homography`, then `twoview.decompose_homography` | 09 |
+| points of a map and where an image shows them | the camera's pose | `minimal.ransac_p3p`, in the library's own code; `vo.pnp_ransac` is OpenCV's and about 25 times faster | 10 |
+| samples of five matches, or of three points | every pose each sample allows, for a RANSAC of my own | `minimal.five_point`, `minimal.p3p`; whether a consensus beats chance: `minimal.false_alarms` | 09 |
+| LiDAR scans | odometry | `lio.Odometry`, indoors with `voxel_src=0.25, voxel_merge=0.25`; look at `lost` afterwards | 26 |
 | LiDAR scans and an IMU | odometry with bias estimates | `lio.LIO` | 26 |
 | two point clouds and a rough guess | the pose between them | `registration.register`; look at `stopped` and `weakest` | 24 |
 | 2D scans | a relative pose with its covariance, an occupancy grid | `grid.match`, `grid.Grid` | 25 |
@@ -40,7 +48,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | I have | I want | Call | Chapter |
 |---|---|---|---|
 | scans | which space is free, occupied or unknown | `maps.build`, then `state` of the map | 28 |
-| depth images | distances to the surface, or a mesh | `tsdf.TSDF(v, trunc)`, then `integrate_depth` per image, `query` and `mesh` | |
+| depth images | distances to the surface, or a mesh | `tsdf.TSDF(v, trunc)`, then `integrate_depth` per image, `query` and `mesh`. `SLAMFOUNDRY_CUDA=1` for the GPU | |
 | LiDAR scans | the same | `integrate_scan` per scan, with `registration.Cloud(P).N` as the normals. Without them distances on level ground come out about twice too large | |
 | a mesh | a file that other programs read | `tsdf.save_ply` | |
 
@@ -74,6 +82,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | to read or write a TUM trajectory | `slamfoundry.io.tum.read_trajectory`, `write_trajectory` | 02 |
 | to pair two trajectories in time | `eval.associate`; it takes two trajectories, or two arrays of seconds on the same clock | 02 |
 | the ATE with alignment and pairing done | `repro.score(a.seconds(t0), a.T, b.seconds(t0), b.T)` with one `t0`, say `a.stamps[0]`. Otherwise each trajectory counts from its own first stamp, and a perfect estimate that starts late scores badly | 35 |
+| to know whether the reference itself can be trusted: its clock, its frame, the length of its steps | `reference.against_gyro` with a gyroscope, `reference.against_poses` with LiDAR or visual odometry; print the report | 21 |
 | to know whether one system is better than another, or whether my runs cannot tell | `slamfoundry compare runs/ --ref ref/`; from numbers `compare.judge`, from trajectories `compare.compare` | 35 |
 | the parts | `eval.align`, `eval.ate`, `eval.rpe`, `eval.kitti_score` | 02 |
 | to know whether the noise I gave fits | compare twice the last cost of `opt.solve` with `dof` in its history | 05 |
