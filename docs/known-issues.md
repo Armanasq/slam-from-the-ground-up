@@ -11,7 +11,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - The ground truth of KITTI 00 is too long at its start: 5.16 m over the first six frames, where scan registration gives 4.19 m and stereo cameras 4.28 m.
   At frames 100 and 1000 the three agree within about 2 %. How far the fault lasts has not been measured
 - The orientation in EuRoC's reference of V1_01 is wrong by over 2 deg, as OpenVINS' documentation says: at rest the accelerometer's mean is 2.85 deg from its vertical, and 0.59 deg
-  from that of the reference OpenVINS recomputed. On V2_01, V2_02 and MH_03 it is 0.5 to 1.0 deg. The positions are not concerned
+  from that of the reference OpenVINS recomputed. On V2_01, V2_02 and MH_03 it is 0.5 to 1.0 deg. EuRoC's reference explains it by a bias of the accelerometer, 0.55 m/s^2 along y, where the same
+  sensor has 0.04 to 0.14 on four other flights. A bias cannot turn the body's axes away from the gyro's, and they are 1.1 deg apart in both halves of V1_01, at most 0.2 deg on the others. The positions are not concerned
 - Chapter 15 has no loop-closure data from outside KITTI and EuRoC
 - Chapter 26, M4: rests on the sequence it was developed on, and a third of the frames stop at the iteration cap
 - `io.kalibr` finds a transform that stands under the wrong name only where the file holds `T_cn_cnm1` too. Of the 17 camera chains it was tried on, 8 do
