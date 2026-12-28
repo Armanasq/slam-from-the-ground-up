@@ -79,6 +79,15 @@ def run_features_cuda():
     return row("cuda", "job: match two images (ratio, mutual)", 1.5, a, b, all(np.array_equal(p, q) for p, q in zip(x, y)))
 
 
+def run_orb_cuda(first=1000, n=20):
+    """vo.orb_features on both images of n frames, one image at a time. The twin is OpenCV on one core."""
+    import cv2
+    from slamfoundry import vo
+    ims = [cv2.imread(str(datasets.kitti_dir("00") / side / f"{k:06d}.png"), 0) for k in range(first, first + n) for side in ("image_0", "image_1")]
+    a, b, x, y = race_cuda(lambda: [vo.orb_features(im) for im in ims])
+    return row("orb_cuda", f"job: vo.orb_features, {len(ims)} images of KITTI 00", 5, a, b, all(p.tobytes() == q.tobytes() for u, v in zip(x, y) for p, q in zip(u, v)))
+
+
 def _gtsam_normal_equations(p, s):
     """H, g and the cost of a BAL problem from GTSAM's own factor, in the coordinates of slamfoundry.ba (cameras first).
     GTSAM's camera looks along +z, so its pose is the inverse of F T_CW with F = diag(1, -1, -1, 1), and the measured y
@@ -996,7 +1005,7 @@ RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run
         "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration, "graph": run_graph,
         "tsdf": run_tsdf, "tree": run_tree, "direct": run_direct, "place": run_place}
 CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cuda": run_maps_cuda,
-        "ba_cuda": run_ba_cuda, "registration_cuda": run_registration_cuda, "tsdf_cuda": run_tsdf_cuda}
+        "ba_cuda": run_ba_cuda, "registration_cuda": run_registration_cuda, "tsdf_cuda": run_tsdf_cuda, "orb_cuda": run_orb_cuda}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(RUNS)          # the CUDA ones only by name
