@@ -14,6 +14,7 @@
 #include <exception>
 #include <functional>
 #include <mutex>
+#include <system_error>
 #include <thread>
 #include <utility>
 #ifndef _WIN32
@@ -65,7 +66,9 @@ public:
         {
             std::lock_guard<std::mutex> lock(m);
             seats = int(std::min<int64_t>(threads, chunks)) - 1;
-            for (; helpers < seats; ++helpers) std::thread([this] { help(); }).detach();
+            try {
+                for (; helpers < seats; ++helpers) std::thread([this] { help(); }).detach();
+            } catch (const std::system_error &) {}      // the system gives no more: those there are do it, or the caller alone
             job = &f, count = chunks, next = 0, ++round;
         }
         start.notify_all();

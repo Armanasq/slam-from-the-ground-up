@@ -9,7 +9,10 @@ Some jobs also have a CUDA kernel (<name>_cuda.cu, built where nvcc is found). I
 process time and memory. SLAMFOUNDRY_CUDA=1 asks for it and a kernel that is not there is an error; SLAMFOUNDRY_CUDA=auto takes the card
 where the kernel is built and a card answers, and the processor elsewhere. Do not fork a process that has used it; start new ones (spawn).
 The ORB and tracker kernels promise OpenCV's bytes: the first time a process takes one, a fixed image is run through both, and a
-difference is a RuntimeWarning."""
+difference is a RuntimeWarning; under auto the processor then does the work.
+
+SLAMFOUNDRY_THREADS=n lets the tree and registration kernels use n threads (threads.h), 1 by default. The results are the same bits with
+any number."""
 import contextlib
 import importlib
 import os
@@ -26,7 +29,7 @@ _on = os.environ.get("SLAMFOUNDRY_NATIVE", "1") != "0"
 _cuda = {"1": True, "auto": "auto"}.get(os.environ.get("SLAMFOUNDRY_CUDA"), False)
 _loaded = {}
 _answers = None                  # whether a card answers, asked once
-_checked = set()                 # the kernels that have been compared with OpenCV
+_equal = {}                      # kernel: whether it gave OpenCV's results
 
 
 def load(name):
@@ -72,13 +75,16 @@ def cuda(name):
         return None
     if kernel is None:
         raise ImportError(f"SLAMFOUNDRY_CUDA=1, but slamfoundry._native.{name}_cuda is not built. {HOW}")
-    if name in ("orb", "klt") and kernel not in _checked:
-        _checked.add(kernel)
-        if not _same_as_opencv(name, kernel):
+    if name in ("orb", "klt") and kernel not in _equal:
+        _equal[kernel] = _same_as_opencv(name, kernel)
+        if not _equal[kernel]:
             import cv2
             warnings.warn(f"the CUDA kernel {name} does not give the results of OpenCV {cv2.__version__} on a fixed image: another version of "
-                          "OpenCV, or a processor without AVX2 and FMA, may round differently. Without SLAMFOUNDRY_CUDA the results are OpenCV's",
+                          "OpenCV, or a processor without AVX2 and FMA, may round differently. "
+                          + ("The processor does the work" if _cuda == "auto" else "Without SLAMFOUNDRY_CUDA the results are OpenCV's"),
                           RuntimeWarning, stacklevel=2)
+    if _cuda == "auto" and not _equal.get(kernel, True):
+        return None
     return kernel
 
 

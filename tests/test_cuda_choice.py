@@ -124,3 +124,5 @@ def test_a_planted_difference_is_reported_once(monkeypatch, name, part):
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         assert _native.cuda(name) is wrong                      # once a process
+        monkeypatch.setattr(_native, "_cuda", "auto")
+        assert _native.cuda(name) is None                       # auto promises the processor's results
