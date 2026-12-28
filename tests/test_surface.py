@@ -38,9 +38,17 @@ ADDED = {
     "system.run": ", descriptor_policy='representative', keep_velocity=False, eg_depth=None, loop_agree=0.1, grace=5, min_seed=100",
     "graph.read_g2o": ", rot_info='log'",                                    # 2026-12-22, g2o's own convention
     "vio.run_loose": ", cov=False",                                          # 2026-12-25, the covariance of every pose
-    "vio.Window": ", fej=False",                                             # 2026-12-28, first estimates
-    "vio.run_window": ", fej=False",
+    "vio.Window": ", fej=None",                                              # 2026-12-28, first estimates: on with an IMU, off without
+    "vio.run_window": ", fej=None",
     "vio.klt_tracks": ", equal_exposure=True",                               # 2026-12-24, cameras with separate exposure (V2_03)
+}
+
+# Defaults changed on purpose since the freeze: the text now and the text frozen, with the date and the reason. An old call without the setting means
+# something else now, so every chapter that relied on it was run again or names the old value.
+CHANGED = {
+    # 2026-12-28: without first estimates the filter gains 1028 to 1632 times the information of its start along global position and yaw, which nothing
+    # measures. Every chapter names fej in its calls, so none of their numbers moved
+    "vio.run_msckf": ("fej=True", "fej=False"),
 }
 
 
@@ -56,6 +64,10 @@ def test_name_imports_with_same_kind_signature_and_value(full):
     if full in ADDED:
         assert new["signature"].count(ADDED[full]) == 1, f"{full}: the recorded addition is not there"
         new["signature"] = new["signature"].replace(ADDED[full], "")
+    if full in CHANGED:
+        now, then = CHANGED[full]
+        assert new["signature"].count(now) == 1 and old["signature"].count(then) == 1, f"{full}: the recorded change is not there"
+        new["signature"] = new["signature"].replace(now, then)
     assert new["kind"] == old["kind"], f"{full}: {old['kind']} -> {new['kind']}"
     for key in ("signature", "digest", "shape", "dtype"):
         assert new.get(key) == old.get(key), f"{full}: {key} {old.get(key)} -> {new.get(key)}"

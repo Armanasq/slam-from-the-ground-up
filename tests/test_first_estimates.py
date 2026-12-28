@@ -122,3 +122,22 @@ def test_marginalisation_does_not_push_the_window(native):
         assert push(True, None if native else 12) < 1e-6
     if native:
         assert push(False) > 0.05
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_a_keyframe_tied_by_one_landmark_leaves_no_false_information(seed):
+    """One stereo landmark fixes three of a pose's six directions. When such a keyframe leaves a window without an IMU, its block cannot be inverted, and
+    rounding divided by rounding makes the prior's Hessian negative (-0.9 on MH_03), if the inverse is not refused as singular, as it is here. Information
+    cannot be negative; -0.01 is that of 10 rad or 10 m."""
+    sim = vio.simulate(4.0, seed=seed, n_landmarks=300)
+    w, least = vio.Window(sim.cam, NOISE, 5, imu=False, fej=True), 0.0
+    for i, (k, ids, z) in enumerate(sim.frames):
+        if i in (8, 14, 20):                                      # stereo, and seen by the keyframe before
+            one = [n for n in range(len(ids)) if ids[n] in w.key and np.isfinite(z[n, 2])][:1]
+            ids, z = ids[one], z[one]
+        w.add(sim.t[k], ids, z, None, vio.sim_state(sim, k))
+        if i == 0:
+            w.set_prior(np.repeat([1e-3, 1e-3, 0.05, 5e-3, 0.05], 3))
+        least = min(least, np.linalg.eigvalsh(w.prior[0])[0])
+    print(least)
+    assert least > -1e-2

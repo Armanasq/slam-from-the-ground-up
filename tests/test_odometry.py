@@ -98,7 +98,7 @@ class Recorder:
     """In place of vio.StereoInertial: it writes down what it is given, and refuses one image as after a hole in the IMU."""
     def __init__(self, *_):
         self.seen, self.window, self.reached = [], self, -1.0
-        self.out = []
+        self.out, self.pieces, self.ends = [], [0.0], []
 
     def imu(self, t, gyro, acc):
         self.reached = t
@@ -128,3 +128,33 @@ def test_images_wait_for_their_partner_and_for_the_imu(monkeypatch):
     traj, notes = odometry.stereo_inertial("x", "c", "i")
     assert traj.T[:, 0, 3].tolist() == [1, 2, 3, 5, 6, 8, 9]               # 0 is older than the IMU, 4 has no partner, 7 follows the hole
     assert traj.stamps[0] == 10**18 + 50 * ms and any("1 images had no partner" in n for n in notes) and any("IMU gap" in n for n in notes)
+
+
+def test_after_a_blackout_only_one_piece_is_given_out(monkeypatch):
+    """Black images from 3 to 9 s of 14, so 3 s are seen before and 5 s after. The two pieces lie in worlds of their own, so the file gets the longer
+    one, of 5 s, whose poses fit the known motion after one shift and one yaw. Joined, as they were before, no such fit exists."""
+    from test_stereo_inertial import CAMS, fly, motion
+    monkeypatch.setattr(odometry.kalibr, "cameras", lambda _: {"cam0": CAMS["cam0"]._replace(topic="/l", t_d=0.0), "cam1": CAMS["cam1"]._replace(topic="/r")})
+    monkeypatch.setattr(odometry.kalibr, "imu", lambda _: kalibr.Imu(dict(vio.Noise()._asdict()), 200.0, None))
+    (ti, gyro, acc), images = fly(-5.0, 14.0)
+    at = lambda t: 10**18 + round(t * 1e9)
+    messages = [Measurement("/imu", at(t), "imu", np.r_[w, a]) for t, w, a in zip(ti, gyro, acc)]
+    messages += [Measurement(side, at(t), "cam", I * (not 3 <= t < 9)) for t, L, R in images for side, I in (("/l", L), ("/r", R))]
+    bag(monkeypatch, {"/l": IMAGE, "/r": IMAGE, "/imu": IMU}, sorted(messages, key=lambda m: m.stamp))
+    traj, notes = odometry.stereo_inertial("x", "c", "i")
+    t = (traj.stamps - 10**18) / 1e9
+    assert abs(t[0] - 9) <= 0.1 and t[-1] == 14
+    assert sum("left out: piece 0" in n for n in notes) == 1 and any("0.000 to 2.9" in n for n in notes)
+    p = np.array([motion(s, -5.0)[1] for s in t])
+    Q = traj.T[0, :3, :3] @ motion(t[0], -5.0)[0].T
+    yaw = Rot.from_euler("z", np.arctan2(Q[1, 0] - Q[0, 1], Q[0, 0] + Q[1, 1])).as_matrix()
+    assert np.linalg.norm(traj.T[:, :3, 3] - traj.T[0, :3, 3] - (p - p[0]) @ yaw.T, axis=1).max() < 0.03
+
+
+def test_the_longest_piece_and_what_is_left_out():
+    """By hand: keyframes at 0 to 9 s and 20 to 24 s. The first piece saw nothing after 3 s, so it has 4 keyframes, one less than the second."""
+    out = [(float(t), None) for t in [*range(10), *range(20, 25)]]
+    kept, gone = odometry._longest(out, [0.0, 20.0], [3.0])
+    assert [t for t, _ in kept] == [20, 21, 22, 23, 24] and [(a, b) for _, a, b in gone] == [(0, 3)]
+    kept, gone = odometry._longest(out[:-2], [0.0, 20.0], [3.0])
+    assert [t for t, _ in kept] == [0, 1, 2, 3] and [(a, b) for _, a, b in gone] == [(20, 22), (4, 9)]

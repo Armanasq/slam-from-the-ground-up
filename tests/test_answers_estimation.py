@@ -52,10 +52,11 @@ def test_marginalised_window_gives_the_answer_of_the_batch():
 def test_the_window_stops_at_the_minimum():
     """After up to 30 iterations no step is left: the Newton step H^-1 g of the normal equations is below 0.01 of the standard
     deviations, whatever has been marginalised before. A step is accepted when the cost falls, so the cost that is compared must hold
-    every term that the equations hold. Without the prior in it 0.1 to 0.6 sigma are left, here less than 0.001."""
+    every term that the equations hold. Without the prior in it 0.1 to 0.6 sigma are left, here less than 0.001.
+    fej=False: with first estimates the step is not along the slope of the cost, and up to 0.08 sigma stay because the cost would rise."""
     sim = vio.simulate(2.0, seed=2, n_landmarks=200)
     x, left = vio.sim_state(sim, 0), []
-    w = vio.Window(sim.cam, vio.Noise(), 4, iters=30, huber=1e9)
+    w = vio.Window(sim.cam, vio.Noise(), 4, iters=30, huber=1e9, fej=False)
     marginalize, w.marginalize = w.marginalize, lambda: None               # looked at before the oldest keyframe goes
     for i, (k, ids, z) in enumerate(sim.frames):
         pim = vio.imu_between(sim.t, sim.gyro, sim.acc, sim.t[sim.frames[i - 1][0]], sim.t[k], w.X[-1].bg, w.X[-1].ba, vio.Noise()) if i else None

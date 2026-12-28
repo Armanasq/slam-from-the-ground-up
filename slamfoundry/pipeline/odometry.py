@@ -85,9 +85,24 @@ def _thin(P, voxel):
     return P[lio.keep_first_per_voxel(P, voxel)]
 
 
+def _longest(out, starts, ends):
+    """The keyframes (t, state) of the piece that has the most, and what is left out as (what, first time, last time). A piece ends where it last saw
+    something: after that, until it was given up, its poses are the IMU's alone."""
+    piece, held = np.searchsorted(starts, [t for t, _ in out], "right") - 1, [[] for _ in starts]
+    blind = [[] for _ in starts]
+    for k, x in zip(piece, out):
+        (held if k >= len(ends) or x[0] <= ends[k] else blind)[k].append(x)
+    best = max(range(len(starts)), key=lambda k: len(held[k]))
+    gone = [(f"piece {k}, {len(p)} keyframes in a world of its own", p) for k, p in enumerate(held) if k != best and p]
+    gone += [("poses of the IMU alone after the last view", blind[best])] if blind[best] else []
+    return held[best], [(what, p[0][0], p[-1][0]) for what, p in gone]
+
+
 def stereo_inertial(path, cameras, noise, left=None, right=None, imu=None, limit=None):
     """Poses of the IMU, T_world_imu with z up, at the keyframes. cameras: Kalibr's camchain with T_cam_imu, whose cam0 is the left camera; noise:
-    Kalibr's imu.yaml. left, right, imu: topics; by default the rostopic of the two files."""
+    Kalibr's imu.yaml. left, right, imu: topics; by default the rostopic of the two files.
+    When nothing was tracked for 5 s the estimator starts again, in a world that has no known relation to the one before. The poses are those of the piece with
+    the most keyframes; notes says what was left out, and when that was."""
     chain, sensor = kalibr.cameras(cameras), kalibr.imu(noise)
     left, right = (a or chain[c].topic for a, c in ((left, "cam0"), (right, "cam1")))
     left, right = _topics(path, "sensor_msgs/msg/Image", [k for k in (left, right) if k], 2)
@@ -132,7 +147,9 @@ def stereo_inertial(path, cameras, noise, left=None, right=None, imu=None, limit
     if not est.window.out:
         raise ValueError(f"{path}: no start was found in {used} image pairs. " + " ".join(notes))
     notes.append(f"{seen} of {used} image pairs have a state; the poses are those of the keyframes")
-    t, X = zip(*est.window.out)
+    out, left_out = _longest(est.window.out, est.pieces, est.ends)
+    notes += [f"left out: {what}, {a:.3f} to {b:.3f} s" for what, a, b in left_out]
+    t, X = zip(*out)
     T = np.tile(np.eye(4), (len(X), 1, 1))
     T[:, :3, :3], T[:, :3, 3] = [x.R for x in X], [x.p for x in X]
     return Trajectory(first + np.rint(np.array(t) * NS).astype(np.int64), T, "world", imu), notes

@@ -538,6 +538,15 @@ def _pinv3(H):
     return np.linalg.pinv(H, 1e-12, hermitian=True)
 
 
+def _ginv(H):
+    """A generalised inverse of a keyframe's block (rows of three per unit). A keyframe that shares a single landmark with the others is tied in three of
+    its six directions only; the rest is rounding, and dividing by it put -0.9 of information into the prior: a stereo-only run left MH_03 by 5.5 m.
+    With every unit scaled to 1 that rounding is 1e-11 at most, and what was measured 9e-9 at least (tools/window_flights.py)."""
+    s = np.repeat(np.diag(H).reshape(-1, 3).max(1), 3)
+    s = 1 / np.sqrt(np.where(s > 0, s, 1.0))
+    return np.linalg.pinv(H * np.outer(s, s), 1e-10, hermitian=True) * np.outer(s, s)
+
+
 def _minus(X, X0):
     """States X minus the states X0 at the start of the same list, 15 numbers each."""
     return np.concatenate([np.r_[_log(b.R.T @ a.R), a.p - b.p, a.v - b.v, a.bg - b.bg, a.ba - b.ba] for a, b in zip(X, X0)])
@@ -557,11 +566,12 @@ class Window:
     with it (tests/test_first_estimates.py). optimize must use the first estimates too: when it settled where the
     gradient of the present Jacobians is zero, the prior, which has that of the first ones, pushed the window away at every
     marginalisation, and stereo only went from 158 to 218 mm on V2_01 and from 206 to 395 mm on V2_02.
-    With imu=False leave fej off: one stereo-only run of 30 broke with it, 5.5 m on MH_03 (tools/window_flights.py)."""
+    None, the default, is on with an IMU and off without one, where six runs on each of five flights do not show which is
+    better (tools/window_flights.py). fej=False is the window as it was before 28 December 2026."""
 
-    def __init__(self, cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0, fej=False):
+    def __init__(self, cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0, fej=None):
         self.cam, self.noise, self.n_win, self.imu, self.k, self.iters = cam, noise, n_win, imu, huber, iters
-        self.fej = fej
+        self.fej = bool(imu) if fej is None else fej
         self.min_disp = min_disp                                  # px; 3 px is 17 m at EuRoC's f b
         self.n_singular = 0
         self.X, self.t, self.pims, self.obs = [], [], [], []      # obs[k]: (landmark keys, z)
@@ -840,7 +850,7 @@ class Window:
             for i in range(n):
                 Hcc[15 * i + 6:15 * i + 15, 15 * i + 6:15 * i + 15] += 1e-6 * np.eye(9)
         Hmm, Hmr, Hrr = Hcc[:15, :15], Hcc[:15, 15:], Hcc[15:, 15:]
-        Hmm_i = np.linalg.inv(Hmm + 1e-12 * np.eye(15))
+        Hmm_i = _ginv(Hmm) if self.fej else np.linalg.inv(Hmm + 1e-12 * np.eye(15))
         Hp = Hrr - Hmr.T @ Hmm_i @ Hmr
         gp = gc[15:] - Hmr.T @ Hmm_i @ gc[:15]
         self.prior = (0.5 * (Hp + Hp.T), gp, list(self.X[1:]))
@@ -952,7 +962,7 @@ def _keyframe(w, kf, imu, x0, sig, dt=None):
     w.add(t, ids, z, None if imu is None else imu_between(*imu, w.t[-1], t, xb.bg, xb.ba, w.noise, dt))
 
 
-def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=None, iters=4, log=None, fej=False):
+def run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=None, iters=4, log=None, fej=None):
     """Run the window over frames [(t, track ids, z)]; imu = (t, gyro, acc) or None for stereo-only. x0 is the state
     at the first keyframe, fej as in Window. Returns times (K,) and States per keyframe (the estimate when the keyframe left the
     window, a fixed-lag smoother's output)."""
@@ -1015,11 +1025,11 @@ class Filter:
     """Error-state EKF over the IMU state (theta, p, v, b_g, b_a) and n_clones body-pose clones (theta, p). With fej,
     the propagation Jacobian uses the first estimates of position and velocity, and every measurement Jacobian of a
     clone uses the clone's first estimate (eq-fej) [@huang2010observability, pdf p. 2; @huang2014towards, pdf p. 4].
-    Without it, the default, the filter gains information along global position and yaw that no measurement gives: 1028 to 1632
+    Without it the filter gains information along global position and yaw that no measurement gives: 1028 to 1632
     times that of a wide start in 20 s of simulated flight, against 1.0000 with it (tests/test_first_estimates.py).
     record=True keeps the propagation Jacobians and measurement blocks for the observability matrix."""
 
-    def __init__(self, x0, P0, noise=Noise(), cam=None, n_clones=10, fej=False, record=False, chi2_p=0.95):
+    def __init__(self, x0, P0, noise=Noise(), cam=None, n_clones=10, fej=True, record=False, chi2_p=0.95):
         self.R, self.p, self.v, self.bg, self.ba = (np.array(a, float) for a in x0)
         self.P = np.array(P0, float)
         self.noise, self.cam, self.n_clones, self.fej, self.chi2_p = noise, cam, n_clones, fej, chi2_p
@@ -1220,12 +1230,12 @@ class Filter:
         return State(self.R.copy(), self.p.copy(), self.v.copy(), self.bg.copy(), self.ba.copy())
 
 
-def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=False, record_until=None):
+def run_msckf(frames, cam, x0, P0, imu, noise=Noise(), n_clones=10, fej=True, record_until=None):
     """MSCKF over frames [(t, ids, z)] with imu = (t, gyro, acc). Returns times, States and the 6 x 6 (theta, p)
     covariance at every frame, and the filter (with its records when record_until, in seconds, is given). filter.gate has
     the tracks offered and used at every image. A right filter uses about chi2_p of them (87 % on EuRoC V2_01); below
     half it warns, because the state is then wrong by more than P says and the poses rest on the IMU.
-    fej as in Filter; the chapters fly with fej=True."""
+    fej as in Filter."""
     frames = list(frames)
     check_input(frames, cam, imu)
     t_imu, gyro, acc = imu
@@ -1500,14 +1510,14 @@ class StereoInertial:
     images returns are marked `lost`. After 5 s the window is given up and the start is looked for again: images returns None until there is one, and
     then the states of a new piece, with their number in `piece`, in a world of its own: where it lies relative to the earlier ones is not known.
     `window` is then a new one that goes on with the same `out`, in which the last 5 s of the old piece are the IMU's alone; `pieces` holds the
-    time of the first keyframe of each. A RuntimeWarning says both.
+    time of the first keyframe of each, `ends` the last time that a piece given up saw something. A RuntimeWarning says both.
     Only the number of tracks is looked at: a view that moves with the body, or tracks on noise, is not noticed.
 
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken."""
 
     ENOUGH, LOST, GIVE_UP = 15, 0.5, 5.0                              # tracks; s without a keyframe that sees
 
-    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=False):
+    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True):
         from ..frontend.vo import stereo_rectify
         left, right = calibration["cam0"], calibration["cam1"]
         if left.T_BC is None or right.T_CC0 is None:
@@ -1522,7 +1532,8 @@ class StereoInertial:
         self._kfs = []                                                # keyframes that wait for the start; afterwards the last one
         self._t = -np.inf                                             # the last image
         self._blind = False                                           # whether that was said
-        self.pieces, self._seen, self._lost = [], -np.inf, False      # starts; the last keyframe that saw; whether that is too long ago
+        self.pieces, self.ends = [], []
+        self._seen, self._lost = -np.inf, False                       # the last keyframe that saw; whether that is too long ago
         self._turns = collections.deque(maxlen=20)                    # for _check_extrinsic; None once it has decided
 
     def imu(self, t, gyro, acc):
@@ -1602,6 +1613,7 @@ class StereoInertial:
             warnings.warn(f"nothing tracked since {self._seen:.3f} s: given up at {t:.3f} s. The start is looked for again, and what follows is piece "
                           f"{len(self.pieces)}, whose position and yaw relative to what came before are not known", RuntimeWarning, stacklevel=3)
             w.flush()
+            self.ends.append(self._seen)
             self.window = Window(self.cam, w.noise, fej=w.fej)
             self.window.out = w.out
             self.x0, self._kfs = None, []                             # x0 was for the first start

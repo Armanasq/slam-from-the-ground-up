@@ -29,11 +29,10 @@ Result (means of 6 tracking runs, old -> new; the intervals are over the tracker
   MSCKF   ATE mm         45.1 -> 44.8, 133.4 -> 129.8, 115.3 -> 111.4, 164.9 -> 166.0; only MH_01 is seen
           yaw RMS mrad   7.7 -> 6.8, 7.8 -> 6.7, 24.9 -> 26.9, 14.6 -> 13.8; only MH_01 is seen, and it is worse
           claimed yaw deviation 7.2 to 8.2 -> 11.5 to 12.3
-  stereo  ATE mm         V1_01 828 -> 612 (seen), V2_01 100 -> 133, MH_01 97.4 -> 97.8, V2_02 365 -> 259 (not seen): seed 0 of V2_02 was noise
-          MH_03          268, 332, 339, 349, 204, 279 -> 158, 139, 117, 117, 5544, 129. Seed 4 breaks. From keyframe 53 on the window as a whole turns away from its first estimates, by
-                         0.08 rad in the median, while the motion between keyframes stays right to 0.06 deg and 7 mm there; the healthy runs stay below 0.006 rad. Suspect tested: the cost
-                         test of optimize refuses steps. Refuted, without it seed 4 is worse and the others the same. The cause is open. With an IMU the largest
-                         distance was 0.028 rad (V2_01) in 8 runs, and none of the 24 broke"""
+  stereo  ATE mm         V1_01 828 -> 612 and MH_03 295 -> 126, seen; V2_01 99.7 -> 88.8, MH_01 97.4 -> 97.8, V2_02 365 -> 259, not seen: seed 0 of V2_02 was noise
+          The first run of this had MH_03 at 1034: seed 4 broke, 5544 mm. After the 22nd marginalisation the prior had an eigenvalue of -0.9: the keyframe that left was tied to the others by
+          a single landmark, three of its six directions were rounding, and marginalize divided by them. Refuted before that: that optimize refuses steps, and that the
+          window turns away from its first estimates as a whole. vio._ginv leaves such directions out; seed 4 has 98 mm since. With an IMU the smallest eigenvalue was -4e-8"""
 import json
 import multiprocessing as mp
 import os
