@@ -25,7 +25,7 @@ _LAYERS = {
     "io": "datasets",
     "sensors": "camera exotic imu preint",
     "optim": "certify factors graph learned opt robust solve",
-    "frontend": "direct features place registration twoview vo",
+    "frontend": "direct features minimal place registration twoview vo",
     "estimation": "assoc ba calib filters fusion lio vio",
     "mapping": "dynamic grid maps semantic tsdf",
     "pipeline": "profile system",
