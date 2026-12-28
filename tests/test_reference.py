@@ -173,3 +173,30 @@ def test_two_clocks_have_too_little_in_common(flight):
     t, R, ti, w = flight
     r = reference.against_gyro(t + 1000, R, ti, w)
     assert len(r.unknown) == 1 and "too little in common" in r.unknown[0]
+
+
+def flat_road(seed, n=200):
+    """A car on a flat road: it turns about the vertical only, and the noise of its pose is all the pitch and roll there is."""
+    rng, t = np.random.default_rng(seed), np.arange(n) / 10
+    start = np.clip(np.arange(n) / 30, 0, 1)
+    yaw = np.cumsum(np.convolve(np.repeat(rng.normal(0, 0.04, n // 20 + 1), 20)[:n], np.ones(15) / 15, "same") * start)
+    p = np.cumsum((rng.uniform(0.3, 1.5) * start)[:, None] * np.stack([np.cos(yaw), np.sin(yaw), 0 * yaw], -1), 0)
+    T = np.tile(np.eye(4), (n, 1, 1))
+    T[:, :3, :3], T[:, :3, 3] = Rot.from_euler("z", yaw).as_matrix(), p
+    E = T.copy()
+    E[:, :3, :3] = E[:, :3, :3] @ Rot.from_rotvec(rng.normal(0, 1e-3, (n, 3))).as_matrix()
+    E[:, :3, 3] += rng.normal(0, 0.003, (n, 3))
+    return t, T, E
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_a_flat_road_has_no_fault_and_a_turned_sensor_is_found(seed):
+    """The heading of the sensor comes from the steps alone, as the turns do not show it. It once came out half a turn off on half of such roads."""
+    t, T, E = flat_road(seed)
+    r = reference.against_poses(t, T, t, E)
+    assert not r.faults and abs(r.ratio - 1) < 0.02 and np.linalg.norm(r.off) < np.radians(0.5)
+    for angle in 3, 180:
+        turned = E.copy()
+        turned[:, :3, :3] = E[:, :3, :3] @ Rot.from_euler("z", angle, degrees=True).as_matrix()
+        r = reference.against_poses(t, T, t, turned)
+        assert len(r.faults) == 1 and "turned" in r.faults[0] and abs(np.degrees(np.linalg.norm(r.off)) - angle) < 0.5

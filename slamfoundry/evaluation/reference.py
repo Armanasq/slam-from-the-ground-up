@@ -206,6 +206,7 @@ def _fit(S, D, a, W, tau, w0, w1, more, cuts):
         if np.abs(x).max() < 1e-10:
             break
     C = _spread(A, r / noise, 4 * cuts)
+    C[1:4, 1:4] = _beyond_noise(C[1:4, 1:4], H[1:4, 1:4], noise, h.sum())
     sigma = np.sqrt(np.diag(C))
     return Report(tau, sigma[0], drift, sigma[4], middle, a[-1] + W - a[0], ratio=rest[-1] if len(rest) else np.nan, ratio_sigma=sigma[-1], windows=len(a) // cuts), X, C[1:4, 1:4]
 
@@ -251,6 +252,24 @@ def _judge(rep, X, C, stated, clock):
         rep.faults.append(f"the reference's body frame is turned by {np.degrees(angle):.1f} deg from where it was said to be")
 
 
+def _beyond_noise(C, H, noise, n):
+    """The covariance C of the rotation, with less taken for known where the turns are little more than noise. The curvature H counts the noise of the
+    turns as if it were turning: on a flat road the pitch and roll of LiDAR odometry then seem to fix the heading to half a degree, 100 degrees from
+    the truth. noise: sigmas of one window, n: windows. Of each axis the share 1 - 2 b stays, b being what noise alone gives of H: nothing where the
+    turning is not larger than its noise, all of it where there is none."""
+    cross = np.cross(np.eye(3)[:, None], np.eye(3)[None])              # cross[c, a]: e_c x e_a, a turn error along a seen through noise along c
+    B = n * np.einsum("c,cai,i,cbi->ab", noise**2, cross, 1 / noise**2, cross)
+    size, axes = np.linalg.eigh(H)
+    whiten = axes / np.sqrt(np.maximum(size, 1e-10 * size.max()))
+    b, V = np.linalg.eigh(whiten.T @ B @ whiten)
+    keep = np.maximum(0, 1 - 2 * b)
+    if keep.min() > 1 - 1e-3:
+        return C                                                       # far more turning than noise about every axis
+    F = (axes * np.sqrt(np.maximum(size, 0))) @ (V * keep) @ V.T @ whiten.T
+    C = np.linalg.inv(F @ _information(C) @ F.T + np.eye(3) / np.pi**2)          # nothing is further off than half a turn
+    return C
+
+
 def _information(C):
     """The inverse of a covariance; an axis with an infinite variance gives nothing."""
     known = np.isfinite(np.diag(C))
@@ -270,6 +289,10 @@ def _steps(rep, X, C, t_ref, p_ref, S, t, p, O, W):
     own = O(a).inv().apply(between(t, a + W, p) - between(t, a, p))
     ref = S(b).inv().apply(between(t_ref, b + W, p_ref) - between(t_ref, b, p_ref))
     lever = (S(b).inv() * S(b + W)).as_matrix() - np.eye(3)
+    size, axes = np.linalg.eigh(_information(C))
+    if size[0] < 1 / BLIND[1] ** 2:                             # on a flat road the turns leave the heading open: it comes from the steps, before the rest is fitted.
+        n, y = axes[:, 0], X.apply(ref)                         # From a start half a turn off the same steps fit as well, with k = -1
+        X = Rot.from_rotvec(n * np.arctan2((np.cross(y, own) @ n).sum(), (y * own).sum() - (y @ n) @ (own @ n))) * X
     h, k, l, turn = np.ones(len(a)), 1.0, np.zeros(3), np.zeros(3)
     for _ in range(50):
         M = X.as_matrix()
