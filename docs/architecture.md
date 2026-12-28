@@ -13,7 +13,7 @@ exceptions: `tests/test_layers.py` reads this table and every import, those insi
 |---|---|---|---|
 | `core` | `pose`, `lie`, `lie_single`, `types`, `time`, `frames`, `spline` | arrays; one convention for poses, tangents and stamps | nothing |
 | `io` | `datasets`, `euroc`, `kalibr`, `kitti`, `tum` | files on disk, at the paths in the environment | `core` |
-| `sensors` | `camera`, `imu`, `preint`, `exotic` | one sensor and its noise; no map, no trajectory estimate | `core`, `io` |
+| `sensors` | `camera`, `imu`, `preint`, `gnss`, `exotic` | one sensor and its noise; no map, no trajectory estimate | `core`, `io` |
 | `optim` | `factors`, `solve`, `opt`, `graph`, `robust`, `certify`, `learned` | residuals and Jacobians; it does not know which sensor they come from | `core` |
 | `frontend` | `features`, `twoview`, `direct`, `registration`, `place`, `vo` | images or scans; it gives matches, relative poses and tracks | up to `optim` |
 | `estimation` | `filters`, `assoc`, `ba`, `vio`, `lio`, `fusion`, `calib` | tracks and inertial data; it gives a state and its covariance | up to `frontend` |

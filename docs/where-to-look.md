@@ -30,6 +30,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | radar returns with Doppler | the sensor's velocity | `exotic.doppler_ransac`; look at the size of the mask | 27 |
 | an IMU log at rest | its noise densities | `imu.allan_deviation` | 18 |
 | IMU samples between two images | one factor | `vio.imu_between` | 19 |
+| latitude, longitude and height | metres to the east, north and up | `gnss.Local(*first_fix).to_enu(fixes)` | 23 |
 | an IMU and position fixes, from GNSS for example | the state and its covariance | `vio.Filter`: `propagate_interval` over `vio.imu_steps` up to the stamp of the fix, then `update_position` | 20 |
 | keyframes and an IMU of a body that may stand still | the start of an estimator, or None if it moves | `vio.init_at_rest` | 20 |
 | a gyro and a camera | their rotation and time offset | `calib.calibrate_rotation` | 21 |
@@ -55,7 +56,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | I want | Call | Chapter |
 |---|---|---|
 | a pose graph in the plane or in space | `graph.PoseGraph` with `factors.Noise`, then `opt.solve` | 13 |
-| to read a g2o file | `graph.read_g2o` | 13 |
+| to read or write a g2o file | `graph.read_g2o`, `graph.write_g2o`; for g2o itself with `rot_info="quaternion"` | 13 |
 | a start for a pose graph whose odometry is far off, or whose solve does not converge | `certify.chordal_start` | 33 |
 | a problem of my own, with several kinds of variables | a subclass of `factors.Factor`, `solve.Problem`, `solve.solve` | 13 |
 | to use the position of an antenna that does not sit at the origin of the body | `factors.Position(..., arm=l)`, `l` in body axes | 13 |

@@ -15,6 +15,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   sensor has 0.04 to 0.14 on four other flights. A bias cannot turn the body's axes away from the gyro's, and they are 1.1 deg apart in both halves of V1_01, at most 0.2 deg on the others. The positions are not concerned
 - Chapter 15 has no loop-closure data from outside KITTI and EuRoC
 - Chapter 26, M4: rests on the sequence it was developed on, and a third of the frames stop at the iteration cap
+- `gnss` was compared with GeographicLib and a published example, not with a surveyed track. On two KITTI drives the receiver's own velocities, summed,
+  end up to 1.1 m from the converted fixes. GeographicLib's conversion gives the same distance, so the receiver disagrees with itself
+- `graph.write_g2o`: in the plane GTSAM 4.2 gives another cost than `graph.PoseGraph` for the same file (275.87 and 277.00 on intel), because its residual is
+  (x, y, theta) and not the logarithm (chapter 13). g2o itself has not read a written file
 - `io.kalibr` finds a transform that stands under the wrong name only where the file holds `T_cn_cnm1` too. Of the 17 camera chains it was tried on, 8 do
 
 ## Estimators
