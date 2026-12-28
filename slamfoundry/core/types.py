@@ -1,13 +1,14 @@
-"""The two data types every slamfoundry 2 reader returns and every estimator consumes.
+"""The data types that slamfoundry's readers and estimators share.
 
 - Measurement: one reading of one sensor at one time, in one frame. stamp is int64 nanoseconds (slamfoundry.core.time):
   the time the event happened on the sensor's own clock, before any offset correction.
 - Trajectory: poses T_frame_child (4x4, mapping child coordinates to `frame`) at strictly increasing int64 stamps,
   with interpolation through slamfoundry.core.frames (geodesic by default, no extrapolation unless asked). It keeps its own
   read-only copies of both, so what was checked stays (136 bytes per pose).
+- Health: what an estimator says about its last pose, returned by its health().
 """
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NamedTuple
 import numpy as np
 from . import frames as _frames
 from .pose import rigid_fault
@@ -25,6 +26,14 @@ class Measurement:
         if not isinstance(self.stamp, (int, np.integer)):
             raise TypeError(f"stamp must be integer nanoseconds, got {type(self.stamp).__name__}")
         int_ns(self.stamp, "stamp")                            # and one that int64 holds
+
+
+class Health(NamedTuple):
+    """How far the last pose of an estimator can be trusted: health() of lio.Odometry, lio.LIO, lidar_slam.LidarSLAM, system.KeyframeSLAM and
+    vio.StereoInertial. An estimator knows only what it can see: a wrong pose that fits its measurements is "ok" here."""
+    state: str              # "ok"; "weak": measured, but not in every direction or not by every sensor; "lost": a prediction, or not to be trusted
+    piece: int = 0          # poses of two pieces have no measured relation; a loop can join two pieces, and then the number falls
+    why: str = ""           # the reason in words, empty when all is well
 
 
 @dataclass(frozen=True)

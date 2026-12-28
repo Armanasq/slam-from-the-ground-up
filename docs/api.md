@@ -1280,13 +1280,14 @@ shift(stamps, offset_ns)
 - Held back: none
 
 ~~~~text
-The two data types every slamfoundry 2 reader returns and every estimator consumes.
+The data types that slamfoundry's readers and estimators share.
 
 - Measurement: one reading of one sensor at one time, in one frame. stamp is int64 nanoseconds (slamfoundry.core.time):
   the time the event happened on the sensor's own clock, before any offset correction.
 - Trajectory: poses T_frame_child (4x4, mapping child coordinates to `frame`) at strictly increasing int64 stamps,
   with interpolation through slamfoundry.core.frames (geodesic by default, no extrapolation unless asked). It keeps its own
   read-only copies of both, so what was checked stays (136 bytes per pose).
+- Health: what an estimator says about its last pose, returned by its health().
 ~~~~
 
 Also here, from elsewhere in slamfoundry: `check_step` (core.time), `int_ns` (core.time), `rigid_fault` (core.pose), `to_sec` (core.time)
@@ -1296,6 +1297,16 @@ Also here, from elsewhere in slamfoundry: `check_step` (core.time), `int_ns` (co
 ~~~~text
 Measurement
     fields: sensor_id: str; stamp: int; frame: str; data: Any
+~~~~
+
+### `types.Health`
+
+~~~~text
+Health
+    is a NamedTuple
+    fields: state: str; piece: int = 0; why: str = ''
+    How far the last pose of an estimator can be trusted: health() of lio.Odometry, lio.LIO, lidar_slam.LidarSLAM, system.KeyframeSLAM and
+    vio.StereoInertial. An estimator knows only what it can see: a wrong pose that fits its measurements is "ok" here.
 ~~~~
 
 ### `types.Trajectory`
@@ -5545,7 +5556,7 @@ frame of scan k-1.
 
 Constants: `PLANAR_GATE = 0.1`, `LINE_GATE = 0.05`
 
-Also here, from elsewhere in slamfoundry: `exp_so3` (core.lie_single), `hat` (core.pose), `jr_so3` (core.lie_single), `log_so3` (core.lie_single), `njit` (core._lazy), `numba` (core._lazy), `rigid_fault` (core.pose), `transform` (core.pose)
+Also here, from elsewhere in slamfoundry: `Health` (core.types), `exp_so3` (core.lie_single), `hat` (core.pose), `jr_so3` (core.lie_single), `log_so3` (core.lie_single), `njit` (core._lazy), `numba` (core._lazy), `rigid_fault` (core.pose), `transform` (core.pose)
 
 ### `lio.deskew_cv`
 
@@ -5688,6 +5699,10 @@ Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deske
     The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and less) with the settings below; other
     sensors and settings need their own.
 
+  .health()
+      types.Health of the last scan. The piece rises where a map that nothing had matched is thrown away, and in Odometry where a scan that slipped is
+      let into the map after `patience` others: what follows may sit in the wrong place. With an IMU a scan that matches badly stays in its piece.
+
   .step(P, s=None, src=None)
       P: one scan (N, 3) in the sensor frame; s: sweep fraction of each point (needed only to de-skew); src:
       registration points chosen elsewhere (LOAM-style features) instead of the voxel subsample.
@@ -5771,6 +5786,10 @@ LIO(g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_di
     share, weak and lost are Odometry's. A low share keeps no scan out of the map here: the IMU puts it in its place, and after a gap it shows new ground.
     A scan changes the state only along what it holds. Along what is weak, and in everything if fewer than six points match, the pose rests on the IMU and P
     grows as it should; there the state is good for as long as the IMU is (chapter 26, sec-lidar-lost).
+
+  .health()
+      types.Health of the last scan. The piece rises where a map that nothing had matched is thrown away, and in Odometry where a scan that slipped is
+      let into the map after `patience` others: what follows may sit in the wrong place. With an IMU a scan that matches badly stays in its piece.
 
   .step(P, gyro=None, acc=None, dt=None)
       P: scan (N, 3) in the LiDAR's frame; gyro, acc (n, 3): IMU samples since the previous scan; dt: how long each is held, s, one number or
@@ -7154,6 +7173,10 @@ LidarSLAM(cfg=Settings(), odometry=None)
   .step(P)
       One scan. Returns its pose by odometry; the corrected ones come from trajectory().
 
+  .health()
+      types.Health of the last scan, that of the odometry. Its pieces are those of the odometry: trajectory() joins them where a loop reaches across. An odometry
+      of your own needs a health() for it.
+
   .solve()
       Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped. Solved anew when the loops have changed;
       keyframes that came without a loop hang on the last solve by their odometry, which is where the solver would put them.
@@ -7377,7 +7400,7 @@ Nothing here reads ground truth.
 
 Constants: `FORMAT = 1`
 
-Also here, from elsewhere in slamfoundry: `inv_T` (core.pose)
+Also here, from elsewhere in slamfoundry: `Health` (core.types), `inv_T` (core.pose)
 
 ### `system.Settings`
 
@@ -7488,6 +7511,9 @@ KeyframeSLAM(K, b, voc, cfg=Settings(), max_depth=None, row_offset=None, log=Non
 
   .pieces()
       The piece of every frame, -1 for a lost frame, whose pose is only a prediction.
+
+  .health()
+      types.Health of the last frame. A lost frame has the piece in which it was predicted; the first frame of a new piece is "ok", and why says so.
 
   .relocalise(pts, desc, oc)
       The place recogniser asked for every active keyframe, the n_cand best verified by _verify.

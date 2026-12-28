@@ -11,7 +11,8 @@ Published, one of each per scan:
     odometry       nav_msgs/Odometry. No twist, and a covariance of zeros that means "not estimated", not "exact": do not fuse it as it is
     /tf            odom_frame -> the frame of the cloud. tf:=false if the robot's description already gives that frame a parent
     /diagnostics   diagnostic_msgs/DiagnosticArray. share: matched fraction of the scan; weak: directions of the pose that the scan does not hold,
-                   each as (translation, rotation); lost: the pose is not to be trusted. WARN for a lost scan, ERROR for a message that is left out
+                   each as (translation, rotation); lost: the pose is not to be trusted; piece and why: those of types.Health.
+                   WARN for a lost scan, ERROR for a message that is left out
 
 Parameters: odom_frame (odom), tf (true), voxel (m, 0 to choose it from the first scan), nearest and farthest (m, 0.5 and 100), depth (messages
 that may wait, 5) and reliable (true). A driver that publishes best effort, as sensor-data QoS does, needs reliable:=false; until then nothing
@@ -115,8 +116,8 @@ class LidarOdometry(Node):
         if len(est.poses) == 1:                                          # what the command puts into its notes
             self.get_logger().info(f"voxel size {est.voxel_src} m; " + ("scans are corrected for the motion during a sweep" if self.scans.timed
                                                                         else "no time per point, scans are used as they are"))
-        share, weak, lost = est.share[-1], est.weak[-1], est.lost[-1]
-        values = {"share": f"{share:.3f}", "lost": str(bool(lost)).lower(), "weak": str(len(weak))}
+        share, weak, lost, health = est.share[-1], est.weak[-1], est.lost[-1], est.health()
+        values = {"share": f"{share:.3f}", "lost": str(bool(lost)).lower(), "weak": str(len(weak)), "piece": str(health.piece), "why": health.why}
         values |= {f"weak_{i}": " ".join(f"{v:.3f}" for v in w) for i, w in enumerate(weak)}
         self.report(head.stamp, DiagnosticStatus.WARN if lost else DiagnosticStatus.OK, "lost" if lost else "tracking", values)
 

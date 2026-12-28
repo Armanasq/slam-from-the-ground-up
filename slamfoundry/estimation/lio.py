@@ -11,6 +11,7 @@ from scipy.linalg import eigh
 from scipy.spatial import cKDTree
 from ..core.lie_single import exp_so3, jr_so3, log_so3
 from ..core.pose import hat, rigid_fault, transform
+from ..core.types import Health
 from .. import _native
 from ..frontend import registration as rg
 
@@ -307,6 +308,7 @@ class _ScanToMap:
         self.start = 0                                               # the scan the map begins with
         self.fresh = not len(self.lmap.P)                            # nothing but that scan is in the map, and nothing has matched it yet
         self.good, self.refused = 0.0, 0                             # share of the last scan that went into the map; matching scans refused since
+        self.piece = 0                                               # one more each time the map goes on in a place that nothing has measured
 
     def _belongs(self, share):
         """Whether a scan with this share may change the map: not if it is too low and has fallen by a fifth since the last scan that did. A scan from elsewhere
@@ -321,9 +323,11 @@ class _ScanToMap:
         self.slipped.append(share < self.min_share and not share >= 0.8 * self.good > 0)
         if let_in:
             self.fresh = self.fresh and not self.poses
+            self.piece += self.patience > 0 and self.slipped[-1] and bool(self.poses)
         elif self.fresh and len(merge) > len(self.lmap.P):
             self.lost[self.start] = True                             # nothing ever matched the scan that the map began with
             self.lmap.P, self.start = np.zeros((0, 3)), len(self.poses)
+            self.piece += 1
             let_in = True
         if let_in:
             self.good, self.refused = share if self.poses else 0.0, 0
@@ -337,6 +341,18 @@ class _ScanToMap:
         self.lost.append(share < self.min_share or len(self.weak[-1]) > 0)
         self.poses.append(T)
         return T
+
+    def health(self):
+        """types.Health of the last scan. The piece rises where a map that nothing had matched is thrown away, and in Odometry where a scan that slipped is
+        let into the map after `patience` others: what follows may sit in the wrong place. With an IMU a scan that matches badly stays in its piece."""
+        if not self.poses:
+            return Health("lost", 0, "no scan yet")
+        share, weak = self.share[-1], len(self.weak[-1])
+        if share < self.min_share:
+            return Health("lost", self.piece, f"{share:.0%} of the scan match the map, {self.min_share:.0%} are asked" if share else "the scan could not be registered")
+        if weak:
+            return Health("weak", self.piece, f"the scan does not hold {weak} of the 6 directions of the pose")
+        return Health("ok", self.piece)
 
 
 class Odometry(_ScanToMap):

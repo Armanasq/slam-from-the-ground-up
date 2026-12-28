@@ -596,6 +596,20 @@ def two_rooms(drive):
     return s, see, path, other, path[11] @ system.inv_T(path[10]) @ path[11] @ system.inv_T(path[0])
 
 
+def test_health_follows_a_loss_and_a_new_piece(drive):
+    """Twelve good frames, five dark ones, then another room: its first frame begins piece 12, named by its keyframe."""
+    s, see, path = drive
+    assert s.health() == ("ok", 0, "")
+    for _ in range(5):
+        s.step(see(DARK), IM)
+        assert s.health()[:2] == ("lost", 0) and "prediction" in s.health().why
+    n, other = len(s.kfT), _room(seed=1)[0]
+    for T, why in ((path[0], "a new piece of the map starts here"), (path[1], "")):
+        s.step(see(T, other), IM)
+        assert s.health() == ("ok", n, why)
+    assert system.KeyframeSLAM(s.K, s.b, None).health() == ("lost", 0, "no frame yet")
+
+
 def test_every_pose_carries_its_piece(two_rooms, tmp_path):
     s, see, path, other, move = two_rooms
     s.save(tmp_path / "m.npz")

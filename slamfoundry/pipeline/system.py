@@ -21,6 +21,7 @@ from ..optim import graph, opt
 from ..frontend import place, vo
 from ..estimation import ba
 from ..core.pose import inv_T
+from ..core.types import Health
 
 
 class Settings(NamedTuple):
@@ -276,6 +277,16 @@ class KeyframeSLAM:
         """The piece of every frame, -1 for a lost frame, whose pose is only a prediction."""
         lost, kf = (np.array(self.st[s], bool) for s in ("lost", "keyframe"))
         return np.where(lost & ~kf, -1, self.kf_pieces()[self.ref])
+
+    def health(self):
+        """types.Health of the last frame. A lost frame has the piece in which it was predicted; the first frame of a new piece is "ok", and why says so."""
+        if not self.i:
+            return Health("lost", 0, "no frame yet")
+        inliers, kf, lost, reloc = (s[-1] for s in self.st.values())
+        piece = int(self.kf_pieces()[self.ref[-1]])
+        if lost and not (kf and self.cfg.reloc):
+            return Health("lost", piece, "neither tracked nor recognised, the pose is a prediction")
+        return Health("ok", piece, "a new piece of the map starts here" if lost else f"found again, {inliers} matches" if reloc else "")
 
     def _local(self):
         """The map points that the tracker searches: those made by the last n_local keyframes of the piece the camera is in."""
