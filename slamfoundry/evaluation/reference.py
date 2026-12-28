@@ -246,7 +246,8 @@ def _judge(rep, X, C, stated, clock):
     if moved > LEAST[0] and abs(rep.drift) > SURE * rep.drift_sigma:
         rep.faults.append(f"the reference's clock runs {'fast' if rep.drift > 0 else 'slow'}: its stamps move by {1e3 * moved:.1f} ms over the {rep.covers:.0f} s")
     if r > BLIND[1]:
-        rep.unknown.append(f"the rotation: about one axis only errors above {np.degrees(r):.0f} deg would show")
+        rep.unknown.append(f"the rotation: about one axis only errors above {np.degrees(r):.0f} deg would show" if r < np.pi else
+                           "the rotation: this motion does not show it about one axis, as on a circle or without turns about a second axis")
     angle = np.linalg.norm(rep.off)
     if angle > LEAST[1] and rep.off @ _information(C) @ rep.off > chi2.isf(LEVEL, 3):
         rep.faults.append(f"the reference's body frame is turned by {np.degrees(angle):.1f} deg from where it was said to be")
