@@ -233,11 +233,22 @@ One thread against the code before, whole job, medians of 30 runs in turns: 1.01
 - Divided are: the normals, blocks, voxels and beams of `tsdf.cpp`; the rays and the tiles of `maps.cpp`; the residuals, normal equations and Schur complement of `ba.cpp`
 - The four cores should be free. With other jobs on them `maps.build` once gained nothing (0.91) and `ba.solve`, which has many short parallel stretches, was slower with four threads than with one (0.66 times at the worst)
 - With several threads `ba.solve` allocates scratch arrays at every step. Telling glibc to keep freed memory did not change its gain (1.41 and 1.42)
+- On one core the functions for several threads take longer than those for one, before any thread is started: on BAL 21-11315, 13.3 ms against 8.7 for the residuals and normal equations and 20.5 against 16.3 for the Schur complement (2026-12-29, load 40 to 60). Scratch arrays kept between steps end most of the page faults and leave the time as it was. The cause is not known. The wait at the end of a stretch is small beside it, 0.5 ms on average for the longest ones, of 9 ms
 - One thread and several threads have separate functions. In one large function GCC stopped inlining, and one thread was up to 11 % slower
 - Not divided: the back-substitution (6 % of `ba.solve`), the inverses of the point blocks, the Jacobians and normal equations of pinhole and stereo bundle adjustment (their Schur complement is divided), and the mesh of a distance map
 - ThreadSanitizer reports nothing on the four jobs, the tests of these kernels and their malformed input, and it does report a race planted in the rays of `maps.cpp`. Two malformed calls of `tsdf.touched` could not be checked: under the sanitizer they exceed the 60 s of processor time that the test allows
 
 `grid.match` got no threads. The search is 31 % of the job, and the parts of it that could run side by side, the bound tables and the two coarse passes, are 22 %: at most 1.2 times on four cores, under the bar of 1.3. The blocks of the search are opened one after the other, because each may rule out the next. For loop closures, with a window of 8 m, those parts are 41 % of the job and the ceiling is 1.45 times. That was not tried.
+
+## A second copy of a loop for the processor at hand
+
+The elimination of a front (`chol.cpp`), the rotations of `eig3.h` and the Hamming distances (`features.cpp`) are compiled twice, with and without AVX2 or POPCNT, and the loader picks. Such a function is `inline` and never `static`: GNU ld 2.38 with `-s`, which `LDFLAGS` may hold, leaves the pointer of a `static` one unfilled, and its first call crashes. `tests/test_packaging.py` holds that.
+
+Tried on 2026-12-29 and not in the library. Each is the whole job on one thread of a fast core, the time against the build without the change, in turns with a second copy of that build as the control:
+
+- Normal equations of the planes (`lidar.cpp`, job `lio.Odometry`): 0.996 with a clone, control 0.993
+- NDT sums: the C++ loop built wholly with `-mavx2` was no faster than without it
+- Rows of the Schur complement (`ba.cpp`, job `ba.solve`): a clone alone gave 0.975. With explicit vectors of four as well 0.847, or 1.18 times faster (control 1.012, load 57), the same bits, and the copy without AVX2 no slower. The rule asks 1.15 times on the slower cores too, and they were not measured
 
 ## Eigenvectors of 3 x 3 matrices
 
