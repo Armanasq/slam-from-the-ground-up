@@ -19,7 +19,7 @@ exceptions: `tests/test_layers.py` reads this table and every import, those insi
 | `estimation` | `filters`, `assoc`, `ba`, `vio`, `lio`, `fusion`, `calib` | tracks and inertial data; it gives a state and its covariance | up to `frontend` |
 | `mapping` | `maps`, `tsdf`, `grid`, `semantic`, `dynamic` | poses are given | `core`, `frontend` |
 | `pipeline` | `system`, `profile` | all of the above | up to `estimation` |
-| `evaluation` | `eval`, `repro`, `exam` | a finished trajectory and a reference; it never feeds a result back | `core` |
+| `evaluation` | `eval`, `reference`, `repro`, `exam` | a finished trajectory and a reference; it never feeds a result back | `core` |
 | `diagnostics` | `consistency`, `faults` | whole runs, with or without a reference | up to `evaluation` |
 
 `_native` holds the compiled kernels. Any layer may call it, and it imports nothing from slamfoundry.

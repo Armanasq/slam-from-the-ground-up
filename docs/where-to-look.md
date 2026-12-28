@@ -53,6 +53,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | to read or write a TUM trajectory | `slamfoundry.io.tum.read_trajectory`, `write_trajectory` | 02 |
 | to pair two trajectories in time | `eval.associate`; it takes two trajectories, or two arrays of seconds on the same clock | 02 |
 | the ATE with alignment and pairing done | `repro.score(a.seconds(t0), a.T, b.seconds(t0), b.T)` with one `t0`, say `a.stamps[0]`. Otherwise each trajectory counts from its own first stamp, and a perfect estimate that starts late scores badly | 35 |
+| to know whether the reference itself can be trusted: its clock, its frame, the length of its steps | `reference.against_gyro` with a gyroscope, `reference.against_poses` with LiDAR or visual odometry; print the report | 21 |
 | the parts | `eval.align`, `eval.ate`, `eval.rpe`, `eval.kitti_score` | 02 |
 | to know whether the noise I gave fits | compare twice the last cost of `opt.solve` with `dof` in its history | 05 |
 | the covariance of a pose | `opt.marginal_cov(opt.hessian(graph, X), [graph.col[k]], 6)[0]` for pose `k` | 05 |

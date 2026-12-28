@@ -208,7 +208,7 @@ between versions.
 | Inertial sensors and fusion | `imu`, `preint`, `vio`, `calib`, `fusion` |
 | Range sensors | `registration`, `grid`, `lio`, `exotic` |
 | Maps and learned parts | `maps`, `semantic`, `dynamic`, `learned` |
-| Evaluation and diagnosis | `eval`, `consistency`, `faults`, `repro`, `exam` |
+| Evaluation and diagnosis | `eval`, `reference`, `consistency`, `faults`, `repro`, `exam` |
 | Readers | `datasets`, `io` (KITTI, EuRoC, TUM) |
 
 The files sit in layers, each of which uses only the ones below it: `slamfoundry.vio` is `slamfoundry/estimation/vio.py`. [The architecture](docs/architecture.md) lists
