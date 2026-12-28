@@ -32,7 +32,7 @@ named in the chapters and in [known issues](known-issues.md). The evidence is of
 | `slamfoundry.camera` | `tests/test_camera.py`: OpenCV | course chapter 07, KITTI and EuRoC | none |
 | `slamfoundry.exotic` | `tests/test_exotic.py`: hand calculations, Monte Carlo | course chapter 27: events made from EuRoC images (the radar is simulated) | none |
 | `slamfoundry.gnss` | `tests/test_gnss.py`: a published example, the ellipsoid | `docs/known-issues.md`: two KITTI raw drives, one of them FAILS | none |
-| `slamfoundry.imu` | `tests/test_imu.py`: SciPy, closed-form Allan variance | course chapter 18, EuRoC | course chapter 18: segments of 1 s not used before |
+| `slamfoundry.imu` | `tests/test_imu.py`: SciPy, closed-form Allan variance | course chapter 18, EuRoC | course chapter 18: segments of 1 s not used before; `docs/known-issues.md`: no false report on TUM-VI room 3 |
 | `slamfoundry.preint` | `tests/test_preint.py`: SciPy, hand-derived covariances | course chapter 19, EuRoC | `docs/native-kernels.md`: the kernel on EuRoC V1_03 |
 | `slamfoundry.certify` | `tests/test_certify.py`: dense LAPACK, noise-free graphs | course chapter 33, pose-graph benchmarks | none |
 | `slamfoundry.factors` | `tests/test_factors.py`: GTSAM, central differences | `docs/native-kernels.md`: the kernel on pose graphs | `docs/native-kernels.md`: the kernel against NumPy on three pose graphs |

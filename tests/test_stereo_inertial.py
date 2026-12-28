@@ -51,7 +51,8 @@ def fly(rest, seconds=4.0, imu_hz=200):
             to_wall = np.array([[0, 0, 3.0], [-px, 0, 1400 * px], [0, -px, 1000 * px]]) - np.outer(c, [0, 0, 1])
             pair.append(cv2.warpPerspective(wall, K @ R_WC.T @ to_wall, SIZE, flags=cv2.INTER_LINEAR).astype(np.uint8))
         images.append((s, *pair))
-    return (t, np.array(gyro) + BG, np.array(acc)), images
+    last = 1e-9 * rng.standard_normal((2, len(t), 3))          # a sensor's last digit is never still; an exact repeat is a stuck axis
+    return (t, np.array(gyro) + BG + last[0], np.array(acc) + last[1]), images
 
 
 @pytest.fixture(scope="module")
@@ -194,6 +195,33 @@ def test_a_short_gap_in_the_imu_is_bridged_aloud_and_a_long_one_refuses_images_u
                 assert "IMU gap of 0.18" in str(e)
     # keyframes are at 2.5, then due at 2.6; the gap of 0.18 s is less than half of the time since 2.5 from 2.9 on
     assert np.allclose(refused, [2.6, 2.65, 2.7, 2.75, 2.8, 2.85]) and np.allclose(est.window.t[-1], images[-1][0], atol=0.051)
+
+
+def test_a_fault_of_the_imu_is_said_with_its_time_and_reason_and_a_jump_is_left_out(stood):
+    """By hand: 16 g is 157 m/s^2; a step of 55 m/s^2 at sample 400, 2 s, where an image is taken too; the gyro's y held from sample 500, 2.5 s;
+    full scale at sample 600, 3 s. The states must be those of a log without samples 400 and 600, to the bit."""
+    (t, gyro, acc), images = stood
+    gyro, acc = gyro.copy(), acc.copy()
+    acc[400, 0] += 55
+    gyro[500:520, 1] = gyro[500, 1]
+    acc[600, 2] = -16 * 9.81
+    est = vio.StereoInertial(CAMS, imu_range=(np.radians(2000), 16 * 9.81))
+    with pytest.warns(RuntimeWarning) as said:
+        x = feed(est, (t, gyro, acc), images[:65])
+    assert [(f.kind, f.sensor, f.axis, f.t) for f in est.imu_faults] == [("jump", "acc", "x", 2.0), ("stuck", "gyro", "y", 2.5), ("range", "acc", "z", 3.0)]
+    assert [str(w.message).split(",")[0][:16] for w in said if "IMU" in str(w.message)] == ["IMU: acc x jumps", "IMU: gyro y is s", "IMU: acc z reads"]
+    keep = np.r_[0:400, 401:600, 601:len(t)]
+    other, k, y = vio.StereoInertial(CAMS), 0, []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)                # the stuck axis is still there
+        for s, L, R in images[:65]:                                   # not feed(): it would give the sample after a missing one first
+            while k < len(keep) and t[keep[k]] < s + 1e-9:
+                other.imu(t[keep[k]], gyro[keep[k]], acc[keep[k]])
+                k += 1
+            if s in (2.0, 3.0):                                       # as if the sample at this stamp had been given
+                other._given = s
+            y.append(other.images(s, L, R))
+    assert all(np.array_equal(u, v) for a, b in zip(x[20:], y[20:]) for u, v in zip(a, b)) and x[-1] is not None
 
 
 def test_transforms_that_are_turned_round_are_refused(stood):

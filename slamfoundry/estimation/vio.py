@@ -23,7 +23,7 @@ from typing import NamedTuple
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve, qr
 from scipy.stats import chi2
-from ..sensors.imu import GRAVITY, strapdown, strapdown_step
+from ..sensors.imu import GRAVITY, ImuCheck, strapdown, strapdown_step
 from ..core.lie_single import exp_so3, log_so3, hat, jr_so3
 from ..core.pose import inv_T
 from .. import _native
@@ -1536,11 +1536,18 @@ class StereoInertial:
     time of the first keyframe of each, `ends` the last time that a piece given up saw something. A RuntimeWarning says both.
     Only the number of tracks is looked at: a view that moves with the body, or tracks on noise, is not noticed.
 
+    The IMU's samples are checked as they come (sensors.imu.ImuCheck): imu_faults lists what was found, with the time and the reason, and a
+    RuntimeWarning says it; for a gap the warning is the one above. The sample that shows a jump or a reading at the end of the range is left
+    out, and the IMU is interpolated there. Only that first one: a step that stays and a saturation that lasts are used from the next sample on,
+    and so is a stuck axis, which can put the estimate hundreds of metres off. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
+    sensor from its data sheet or settings; without it, range is not checked.
+
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken."""
 
     ENOUGH, LOST, GIVE_UP = 15, 0.5, 5.0                              # tracks; s without a keyframe that sees
+    DROP = ("range", "jump")                                          # the faults whose sample is left out
 
-    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True):
+    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None):
         from ..frontend.vo import stereo_rectify
         left, right = calibration["cam0"], calibration["cam1"]
         if left.T_BC is None or right.T_CC0 is None:
@@ -1559,6 +1566,8 @@ class StereoInertial:
         self.pieces, self.ends = [], []
         self._seen, self._lost = -np.inf, False                       # the last keyframe that saw; whether that is too long ago
         self._turns = collections.deque(maxlen=20)                    # for _check_extrinsic; None once it has decided
+        self._watch, self.imu_faults = ImuCheck(*(imu_range or ())), []
+        self._given = -np.inf                                         # the last IMU stamp, of a sample left out too
 
     def imu(self, t, gyro, acc):
         """One IMU sample at t (s): gyro (3,) in rad/s and acc (3,) in m/s^2, the specific force, +9.8 upwards at rest."""
@@ -1566,12 +1575,19 @@ class StereoInertial:
         x = np.array([gyro, acc], float)                              # a copy: the caller may use its buffer again
         if x.shape != (2, 3) or not (np.isfinite(x).all() and math.isfinite(t)):
             raise ValueError(f"IMU sample at {t}: gyro and acc must be three finite numbers each, not {gyro} and {acc}")
-        if times and t <= times[-1]:
-            raise ValueError(f"IMU sample at {t:.6f} s out of order: the last one was at {times[-1]:.6f} s")
-        for a, v in zip(self._imu, (float(t), *x)):
-            a.append(v)
-        if len(times) == 50 and self._dt is None:
-            self._dt = float(np.median(np.diff(times)))
+        if t <= self._given:
+            raise ValueError(f"IMU sample at {t:.6f} s out of order: the last one was at {self._given:.6f} s")
+        self._given, faults = float(t), self._watch.step(t, *x)
+        if not any(f.kind in self.DROP for f in faults):
+            for a, v in zip(self._imu, (self._given, *x)):
+                a.append(v)
+            if len(times) == 50 and self._dt is None:
+                self._dt = float(np.median(np.diff(times)))
+        for fault in faults:
+            self.imu_faults.append(fault)
+            if fault.kind != "gap":                                   # _check says a gap, with what it does about it
+                out = "; this sample is left out" if fault.kind in self.DROP else ""
+                warnings.warn(f"IMU: {fault}{out}", RuntimeWarning, stacklevel=2)
 
     def images(self, t, left, right):
         """One image pair, uint8 as the cameras gave it, taken at t (s) on the camera's clock. Returns the State at t, or None before the start."""
@@ -1659,8 +1675,8 @@ class StereoInertial:
             raise ValueError(f"image at {t:.6f} s out of order: the last one was at {self._t:.6f} s")
         if not times or t < times[0] - _ON:
             raise ValueError(f"image at {t:.6f} s before the first IMU sample" + (f", at {times[0]:.6f} s" if times else ""))
-        if times[-1] < t - _ON:
-            raise ValueError(f"image at {t:.6f} s, and the IMU has only reached {times[-1]:.6f} s: give imu every sample up to an image before it")
+        if self._given < t - _ON:
+            raise ValueError(f"image at {t:.6f} s, and the IMU has only reached {self._given:.6f} s: give imu every sample up to an image before it")
         if self._kfs and self.tracker.at_keyframe:
             t0 = self._kfs[-1][0]
             s = np.array(times)

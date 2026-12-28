@@ -2065,7 +2065,7 @@ Local(lat, lon, h)
 
 - Independent answer: `tests/test_imu.py`: SciPy, closed-form Allan variance
 - Real data: course chapter 18, EuRoC
-- Held back: course chapter 18: segments of 1 s not used before
+- Held back: course chapter 18: segments of 1 s not used before; `docs/known-issues.md`: no false report on TUM-VI room 3
 
 ~~~~text
 IMU models, strapdown integration and Allan deviation (chapter 18).
@@ -2075,6 +2075,8 @@ Measurement model, as in the SLAM Handbook eqs. 11.1 and 11.2 [@carlone2026handb
     w_m = w_B + b_g + n_g                       angular rate of the body in the body frame, rad/s
 with g_W = (0, 0, -GRAVITY) in a z-up world frame. Arrays of samples have shape (..., n, 3) so that several
 windows can be integrated at once.
+
+imu_faults and ImuCheck name what is wrong with the samples themselves: outside the sensor's range, a stuck axis, a gap, a jump.
 ~~~~
 
 Constants: `GRAVITY = 9.81`, `OMEGA_EARTH = 7.292115e-05`
@@ -2108,6 +2110,44 @@ allan_deviation(x, fs, m=None)
 adev_rel_error(n, m)
     Relative standard deviation of an Allan-deviation estimate from n samples in clusters of m samples,
     1 / sqrt(2 (n/m - 1)) (IEEE Std 952, as given by Hou 2004, eq. 4.66).
+~~~~
+
+### `imu.ImuFault`
+
+~~~~text
+ImuFault
+    is a NamedTuple
+    fields: t: float; kind: str; sensor: str; axis: str; value: float
+~~~~
+
+### `imu.ImuCheck`
+
+~~~~text
+ImuCheck(gyro_range=None, acc_range=None, dt=None)
+    What is wrong with IMU samples that come one by one: step returns the ImuFaults that this sample shows, each once, when it begins.
+
+    range  a reading at 99.9 % of gyro_range (rad/s) or acc_range (m/s^2) or beyond. Both are the sensor's, from its data sheet or its
+           settings; without one, nothing is said about that sensor's range
+    stuck  an axis gives the same number STUCK samples in a row. A working MEMS sensor is never that still: its noise is larger than
+           its last digit. Simulated data without noise is, and so is a driver that reads faster than the sensor measures
+    gap    more than GAP sample spacings without a sample. dt is that spacing (s); without it, the median of the first 50, and the gaps among
+           those are reported with the fiftieth
+    jump   a step between two neighbouring samples by more than JUMP, (rad/s, m/s^2), on one axis. A smaller jump is not seen, and a
+           hard collision can make a larger one
+
+    Stamps must increase and the numbers be finite: imu_faults and vio.StereoInertial see to that. Only the samples are looked at: a wrong
+    scale, a bias, turned axes or a wrong clock are not found.
+
+  .step(t, gyro, acc)
+      One sample: t in s, gyro (3,) in rad/s, acc (3,) in m/s^2.
+~~~~
+
+### `imu.imu_faults`
+
+~~~~text
+imu_faults(t, gyro, acc, gyro_range=None, acc_range=None)
+    Every fault in a recording: t (n,) in s, gyro (n, 3) in rad/s, acc (n, 3) in m/s^2. A list of ImuFault, empty when nothing is wrong;
+    what is looked for, and what the ranges are, is in ImuCheck. ValueError for stamps that do not increase and for a NaN.
 ~~~~
 
 ### `imu.so3_exp`
@@ -5777,7 +5817,7 @@ Conventions (chapters 01, 03, 19):
 
 Constants: `GW = np.array([0.0, 0.0, -GRAVITY])`, `BEHIND = 1000.0`, `START_SIG = (0.01,) * 3 + (0.001,) * 3 + (0.05,) * 3 + (0.005,) * 3 +...`
 
-Also here, from elsewhere in slamfoundry: `GRAVITY` (sensors.imu), `exp_so3` (core.lie_single), `hat` (core.lie_single), `inv_T` (core.pose), `jr_so3` (core.lie_single), `log_so3` (core.lie_single), `strapdown` (sensors.imu), `strapdown_step` (sensors.imu)
+Also here, from elsewhere in slamfoundry: `GRAVITY` (sensors.imu), `ImuCheck` (sensors.imu), `exp_so3` (core.lie_single), `hat` (core.lie_single), `inv_T` (core.pose), `jr_so3` (core.lie_single), `log_so3` (core.lie_single), `strapdown` (sensors.imu), `strapdown_step` (sensors.imu)
 
 ### `vio.Cam`
 
@@ -6163,7 +6203,7 @@ LiveState
 ### `vio.StereoInertial`
 
 ~~~~text
-StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True)
+StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None)
     Stereo-inertial odometry beside the sensors: give it every IMU sample and every image pair in the order of their stamps, and images returns
     the newest state. It joins what this module has (chapter 20): rectification, row offset, StereoTracker, a start, and Window.
 
@@ -6196,6 +6236,12 @@ StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2
     `window` is then a new one that goes on with the same `out`, in which the last 5 s of the old piece are the IMU's alone; `pieces` holds the
     time of the first keyframe of each, `ends` the last time that a piece given up saw something. A RuntimeWarning says both.
     Only the number of tracks is looked at: a view that moves with the body, or tracks on noise, is not noticed.
+
+    The IMU's samples are checked as they come (sensors.imu.ImuCheck): imu_faults lists what was found, with the time and the reason, and a
+    RuntimeWarning says it; for a gap the warning is the one above. The sample that shows a jump or a reading at the end of the range is left
+    out, and the IMU is interpolated there. Only that first one: a step that stays and a saturation that lasts are used from the next sample on,
+    and so is a stuck axis, which can put the estimate hundreds of metres off. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
+    sensor from its data sheet or settings; without it, range is not checked.
 
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken.
 
