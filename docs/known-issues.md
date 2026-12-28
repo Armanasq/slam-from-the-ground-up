@@ -36,7 +36,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.klt_tracks` assumes images of equal brightness. On V2_03 the right one is half as bright for long stretches, and the MSCKF is off by up to metres. `equal_exposure=False` corrects it (69 to 107 mm over six
   tracking runs), but is not confirmed on a fresh flight, does not cover vignetting, and is off by default
 - `vio.StereoInertial` has run on five EuRoC flights and on rendered images only. There the camera and the IMU share a trigger, so a time offset and stamps between the IMU's samples
-  are tested on rendered images alone. Mono-inertial use is untested, equidistant lenses are refused, and nothing starts it again after the tracks were lost
+  are tested on rendered images alone. Mono-inertial use is untested, and equidistant lenses are refused
+- `vio.StereoInertial` marks its states `lost` when nothing was tracked for 0.5 s, and starts a new piece after 5 s. It counts tracks and nothing else: corners tracked on noise, or on something that moves with the body, pass for sight. Up to
+  0.5 m of error is there before 5 s are over (V1_01). A new piece has its own origin and yaw, and nothing joins it to the one before; `odometry.stereo_inertial` writes all pieces
+  into one trajectory and says so only in its notes
 - `vio.StereoInertial` measures the row offset once, on the first pair that has a stereo match. If that pair shows little, a wrong offset stays, and shows as the warning that few tracks have a stereo match
 - `vio.init_at_rest` cannot separate a tilt from the accelerometer's bias across gravity: 0.4 to 0.9 deg at the start of three EuRoC flights,
   up to 1.6 deg at a later rest. Its check allows 1 deg and fails on V1_01 with 2.7 deg,

@@ -239,8 +239,37 @@ def test_a_covered_lens_delays_the_start_or_leaves_the_imu_alone(moving, dark, f
     imu, images = moving
     x = feed(vio.StereoInertial(CAMS), imu, [(s, 0 * L, 0 * R) if i in dark else (s, L, R) for i, (s, L, R) in enumerate(images)])
     assert next(i for i, a in enumerate(x) if a is not None) == first
+    assert not any(a.lost or a.piece for a in x if a is not None)
     if first == 40:
         assert max(np.linalg.norm(a.p - b.p) for a, b in zip(x[40:], feed(vio.StereoInertial(CAMS), imu, images)[40:])) < 0.05
+
+
+def test_a_lens_that_stays_covered_is_reported_and_starts_a_new_piece():
+    """Dark from 3 to 9 s. The states are marked within a second of 3 s; 5 s after the last view the piece ends; the new one starts from the 21 keyframes after
+    9 s, in a world of its own. Within that piece the motion is the known one, as after a first start, up to a shift and a yaw."""
+    imu, images = fly(-5.0, 14.0)
+    est = vio.StereoInertial(CAMS)
+    with pytest.warns(RuntimeWarning) as said:
+        x = feed(est, imu, [(s, 0 * L, 0 * R) if 3 <= s < 9 else (s, L, R) for s, L, R in images])
+    t = np.array([s for s, _, _ in images])
+    got = np.array([a is not None for a in x])
+    lost, piece = (np.array([getattr(a, k, -1) for a in x]) for k in ("lost", "piece"))
+    assert 3 < t[lost == 1].min() < 4 and not lost[(t < 3) & got].any()
+    assert (piece[(t >= 2) & (t < 7.8)] == 0).all() and not got[(t > 8.1) & (t < 10.9)].any()
+    assert got[t > 11.2].all() and (piece[t > 11.2] == 1).all() and not lost[t > 11.2].any()
+    assert len(est.pieces) == 2 and est.pieces[0] == 0 and abs(est.pieces[1] - 9) <= 0.1
+    assert [w for w in ("marked lost", "piece 1") if not any(w in str(m.message) for m in said)] == []
+
+    def off(i):
+        """Largest error of the positions over the images i, turned and shifted to fit the first of them."""
+        true = [motion(s, -5.0) for s in t[i]]
+        Q = x[i[0]].R @ true[0][0].T
+        yaw = rotvec_to_R([0, 0, np.arctan2(Q[1, 0] - Q[0, 1], Q[0, 0] + Q[1, 1])])
+        return max(np.linalg.norm(x[k].p - x[i[0]].p - yaw @ (p - true[0][1])) for k, (_, p) in zip(i, true))
+    first, second = np.flatnonzero((t < 3) & got), np.flatnonzero(piece == 1)
+    assert off(first) < 0.03 and off(second) < 0.03
+    out = est.window.flush()                                             # both pieces are there, in order
+    assert np.all(np.diff([s for s, _ in out]) > 0) and out[0][0] == 0 and out[-1][0] == t[-1]
 
 
 # ---------------------------------------------------------------- the start at rest

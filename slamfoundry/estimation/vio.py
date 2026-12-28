@@ -1458,6 +1458,12 @@ def klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, 
 START_SIG = (0.01,) * 3 + (1e-3,) * 3 + (0.05,) * 3 + (5e-3,) * 3 + (0.05,) * 3       # chapter 20's prior on EuRoC
 
 
+class LiveState(State):
+    """A State with two marks from StereoInertial. lost: nothing was tracked for 0.5 s, so it is the IMU's alone, and off by metres after 10 s.
+    piece: 0 from the first start, one more after every new one. Positions and yaws of two pieces have no known relation. _replace drops the marks."""
+    lost, piece = False, 0
+
+
 class StereoInertial:
     """Stereo-inertial odometry beside the sensors: give it every IMU sample and every image pair in the order of their stamps, and images returns
     the newest state. It joins what this module has (chapter 20): rectification, row offset, StereoTracker, a start, and Window.
@@ -1485,10 +1491,18 @@ class StereoInertial:
     T_CC0 that puts the second camera on the left, at construction, and for a T_BC that is turned round, once the body has turned enough to tell;
     states returned before that are wrong.
 
-    Mono-inertial use is untested, and an image without a right one is not taken. Nothing recovers after the tracks were lost for long: look at the
-    covariance and start anew."""
+    Lost tracks: a keyframe sees when it shares 15 tracks, as many as a start needs, with the one before. When none did for 0.5 s, the states that
+    images returns are marked `lost`. After 5 s the window is given up and the start is looked for again: images returns None until there is one, and
+    then the states of a new piece, with their number in `piece`, in a world of its own: where it lies relative to the earlier ones is not known.
+    `window` is then a new one that goes on with the same `out`, in which the last 5 s of the old piece are the IMU's alone; `pieces` holds the
+    time of the first keyframe of each. A RuntimeWarning says both.
+    Only the number of tracks is looked at: a view that moves with the body, or tracks on noise, is not noticed.
 
-    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True):
+    fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken."""
+
+    ENOUGH, LOST, GIVE_UP = 15, 0.5, 5.0                              # tracks; s without a keyframe that sees
+
+    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=False):
         from ..frontend.vo import stereo_rectify
         left, right = calibration["cam0"], calibration["cam1"]
         if left.T_BC is None or right.T_CC0 is None:
@@ -1498,11 +1512,12 @@ class StereoInertial:
             raise ValueError(f"the baseline is {b:.3g} m: cam1 must sit to the right of cam0. Is T_CC0 turned round, or are the cameras swapped?")
         self.cam, self.size, self.t_d = Cam(K, b, T_BC), left.size, left.t_d or 0.0
         self.x0, self.prior_sig, self.every, self.equal_exposure = x0, prior_sig, every, equal_exposure
-        self.window, self.tracker = Window(self.cam, noise), None
+        self.window, self.tracker = Window(self.cam, noise, fej=fej), None
         self._imu, self._dt = ([], [], []), None                      # samples since the last keyframe; their median spacing
         self._kfs = []                                                # keyframes that wait for the start; afterwards the last one
         self._t = -np.inf                                             # the last image
         self._blind = False                                           # whether that was said
+        self.pieces, self._seen, self._lost = [], -np.inf, False      # starts; the last keyframe that saw; whether that is too long ago
         self._turns = collections.deque(maxlen=20)                    # for _check_extrinsic; None once it has decided
 
     def imu(self, t, gyro, acc):
@@ -1542,10 +1557,15 @@ class StereoInertial:
         if kf is not None:
             if self._kfs and self._turns is not None:
                 self._check_extrinsic(self._kfs[-1], kf, imu)
+            if w.X:
+                w = self._look(kf)
             started = bool(w.X)
             self._kfs = [kf] if started else self._kfs + [kf]
             x0 = None if started else self._start(imu)
             if started or x0 is not None:
+                if not started:
+                    self.pieces.append(self._kfs[0][0])
+                    self._seen, self._lost = t, False
                 for k in self._kfs:
                     _keyframe(w, k, imu, x0, self.prior_sig, self._dt)
                 self._kfs = [kf]
@@ -1556,10 +1576,31 @@ class StereoInertial:
         if not w.X:
             return None
         x = w.X[-1]
-        if kf is not None:
-            return x
-        R, v, p = pre.predict(x.R, x.v, x.p, imu_between(*imu, w.t[-1], t, x.bg, x.ba, w.noise, self._dt), x.bg, x.ba)
-        return State(R, p, v, x.bg, x.ba)
+        if kf is None:
+            R, v, p = pre.predict(x.R, x.v, x.p, imu_between(*imu, w.t[-1], t, x.bg, x.ba, w.noise, self._dt), x.bg, x.ba)
+            x = State(R, p, v, x.bg, x.ba)
+        x = LiveState(*x)
+        x.lost, x.piece = self._lost, len(self.pieces) - 1
+        return x
+
+    def _look(self, kf):
+        """Does keyframe kf still see what the one before saw? Returns the window to go on with, an empty one when nothing did for too long."""
+        t, w = kf[0], self.window
+        if len(np.intersect1d(self._kfs[-1][1], kf[1])) >= self.ENOUGH:
+            self._seen = t
+        dark, was = t - self._seen, self._lost
+        self._lost = dark > self.LOST
+        if self._lost and not was:
+            warnings.warn(f"fewer than {self.ENOUGH} tracks from one keyframe to the next since {self._seen:.3f} s: the states are the IMU's alone, marked "
+                          "lost", RuntimeWarning, stacklevel=3)
+        if dark > self.GIVE_UP:
+            warnings.warn(f"nothing tracked since {self._seen:.3f} s: given up at {t:.3f} s. The start is looked for again, and what follows is piece "
+                          f"{len(self.pieces)}, whose position and yaw relative to what came before are not known", RuntimeWarning, stacklevel=3)
+            w.flush()
+            self.window = Window(self.cam, w.noise, fej=w.fej)
+            self.window.out = w.out
+            self.x0, self._kfs = None, []                             # x0 was for the first start
+        return self.window
 
     def _check(self, t, left, right):
         """Refuse an image pair before anything has changed."""
@@ -1597,7 +1638,7 @@ class StereoInertial:
             if x0 is not None:
                 del kfs[:i]
             else:
-                k = max((n + 1 for n, kf in enumerate(kfs) if len(kf[1]) < 15), default=0)
+                k = max((n + 1 for n, kf in enumerate(kfs) if len(kf[1]) < self.ENOUGH), default=0)
                 del kfs[:k]
                 if len(kfs) < 21:
                     return None
