@@ -1,10 +1,13 @@
 """What the time, pose and scoring primitives accept, and what they refuse aloud. Every expected number is counted by hand, or taken from SciPy."""
 import numpy as np
 import pytest
+from scipy.stats import mannwhitneyu
 
+from slamfoundry import compare
 from slamfoundry.core import time as tm
 from slamfoundry.core.frames import StaleDataError, TransformBuffer, interpolate_poses
 from slamfoundry.core.types import Measurement, Trajectory
+from slamfoundry.evaluation import eval as ev
 
 TOP = 2**63 - 1
 
@@ -15,6 +18,51 @@ def line(n=1200, step=0.05, **names):
     T[:, 0, 3] = 10 * step * np.arange(n)
     T[:, 1, 3] = np.sin(step * np.arange(n))
     return Trajectory(np.rint(np.arange(n) * step * 1e9).astype(np.int64), T, **names)
+
+
+# ---------- compare ----------
+
+def test_a_sparse_run_is_said_to_be_scored_at_other_moments():
+    """60 s at 20 Hz are 1200 samples. One pose per second is 60 of them, and a pose in every second: coverage in time is 100 %."""
+    ref = line()
+    dense, sparse = ref, ref[::20]
+    e, share, why = compare.score(ref, sparse)
+    assert len(sparse) == 60 and share == 1 and not why and e < 1e-9
+    r = compare.compare({"s": [dense]}, {"s": [sparse]}, {"s": ref})
+    assert any("1200" in n and "60" in n and "same moments" in n for n in r.notes), r.notes
+    for other in (dense, ref[::2]):                                             # as many, and half as many: nothing to say
+        assert not any("same moments" in n for n in compare.compare({"s": [dense]}, {"s": [other]}, {"s": ref}).notes)
+
+
+def test_two_names_for_the_moving_frame_are_said():
+    ref, cam, lidar = line(child="cam0"), line(child="cam0"), line(child="velo")
+    with pytest.warns(UserWarning, match="cam0.*velo"):
+        compare.score(ref, lidar)
+    r = compare.compare({"s": [cam]}, {"s": [lidar]}, {"s": ref})
+    said = [n for n in r.notes if "frame" in n]
+    assert len(said) == 1 and said[0].startswith("B, s") and "velo" in said[0] and "cam0" in said[0]
+
+
+def test_a_name_that_no_file_gave_is_not_checked():
+    """"world" and "body" are what a reader writes when the file names no frame."""
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        compare.score(line(), line(child="velo"))
+        compare.score(line(child="cam0"), line(), align="none")
+
+
+def test_an_error_of_zero_is_an_error():
+    a, b = [0.0] * 5, [1.0, 2.0, 3.0, 4.0, 5.0]
+    r = compare.judge({"s": a}, {"s": b})
+    assert r.answer == "A" and r.p == pytest.approx(mannwhitneyu(a, b, method="exact").pvalue) == pytest.approx(2 / 252)
+    assert np.isnan(r.ratio) and "0" in r.why and "nan" not in str(r)
+    r = compare.judge({"s": a}, {"s": a})
+    assert r.answer == "cannot tell" and r.p == 1 and r.ratio == 1
+    r = compare.judge({f"s{k}": [0.0] for k in range(6)}, {f"s{k}": [k + 1.0] for k in range(6)})         # one run each, signed ranks
+    assert r.answer == "A" and r.p == pytest.approx(2 / 64)
+    r = compare.judge({"zero": [0.0] * 5, "s": [1.0] * 5}, {"zero": [1.0] * 5, "s": [2.0] * 5})
+    assert r.ratio == pytest.approx(0.5) and "the difference in per cent is from the others" in r.why      # the one sequence that has a ratio
 
 
 # ---------- a trajectory and a buffer keep what they checked ----------
@@ -50,6 +98,13 @@ def test_shift_up_to_the_ends_and_seconds_from_there():
     assert tm.shift(np.array([TOP - 1]), 1)[0] == TOP and tm.shift(-TOP, -1) == -TOP - 1
     with pytest.raises(OverflowError):
         tm.to_sec(np.array([TOP]), -1)
+
+
+def test_an_offset_that_carries_a_trajectory_out_of_int64_is_refused():
+    T = np.tile(np.eye(4), (2, 1, 1))
+    end = Trajectory(np.array([TOP - 10**9, TOP - 5 * 10**8]), T)
+    with pytest.raises(OverflowError):
+        ev.associate(end, end, 0.01, 2.0)
 
 
 def test_what_is_no_integer_nanosecond_is_refused():
@@ -112,6 +167,30 @@ def test_latest_stamp_of_two_trees():
 
 
 # ---------- options and short inputs ----------
+
+def test_kitti_score_of_a_path_shorter_than_every_segment():
+    T = line(20).T                                                   # 9.5 m along x and a little across
+    with pytest.raises(ValueError, match="100 m"):
+        ev.kitti_score(T, T)
+    assert ev.kitti_segment_errors(T, T).shape == (0, 4)
+
+
+def test_a_frame_gap_below_one_is_refused():
+    T = line(10).T
+    for delta in (0, -1):
+        with pytest.raises(ValueError, match="delta"):
+            ev.rpe(T, T, delta)
+
+
+def test_unknown_options_are_refused():
+    T = line(10).T
+    for mode in ("SE3", "sim(3)", "", None):
+        with pytest.raises(ValueError, match="se3"):
+            ev.align(T, T, mode)
+    tf = TransformBuffer()
+    tf.set_static("body", "cam", np.eye(4))
+    with pytest.raises(ValueError, match="hold"):
+        tf.lookup("body", "cam", extrapolate="clamp")
 
 
 def test_times_of_points_need_an_integer_stamp():

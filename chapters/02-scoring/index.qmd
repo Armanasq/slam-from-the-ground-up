@@ -281,6 +281,8 @@ def ate(T_ref, T_est):
 def rpe(T_ref, T_est, delta=1):
     """Relative pose error over a fixed frame gap: E_i = (Q_i^-1 Q_{i+d})^-1 (P_i^-1 P_{i+d}).
     Returns translation errors (m) and rotation errors (rad). Independent of any global alignment."""
+    if not delta >= 1:
+        raise ValueError(f"rpe: delta is a gap of at least one frame, got {delta}")
     dQ = inv_T(T_ref[:-delta]) @ T_ref[delta:]
     dP = inv_T(T_est[:-delta]) @ T_est[delta:]
     E = inv_T(dQ) @ dP

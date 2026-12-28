@@ -66,7 +66,7 @@ def test_a_run_that_may_fail_shows_less():
 
 
 def test_bad_errors():
-    for bad in ({"s": [1.0, np.nan]}, {"s": [0.0]}, {"s": [-1.0]}, {"s": []}, {"other": [1.0]}, {}):
+    for bad in ({"s": [1.0, np.nan]}, {"s": [-1.0]}, {"s": []}, {"other": [1.0]}, {}):
         with pytest.raises(ValueError):
             compare.judge({"s": [1.0]}, bad)
 
