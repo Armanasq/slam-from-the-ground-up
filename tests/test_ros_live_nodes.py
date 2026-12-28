@@ -27,7 +27,7 @@ T0 = 10**18                                                             # ns
 
 
 def load(monkeypatch, name, base=object):
-    for part in ("rclpy", "rclpy.executors", "rclpy.node", "rclpy.qos", "diagnostic_msgs", "diagnostic_msgs.msg", "geometry_msgs", "geometry_msgs.msg",
+    for part in ("rclpy", "rclpy.executors", "rclpy.node", "rclpy.qos", "rclpy.qos_event", "diagnostic_msgs", "diagnostic_msgs.msg", "geometry_msgs", "geometry_msgs.msg",
                  "nav_msgs", "nav_msgs.msg", "sensor_msgs", "sensor_msgs.msg", "tf2_ros"):
         monkeypatch.setitem(sys.modules, part, MagicMock(Node=base))
     monkeypatch.syspath_prepend(str(ROS2))
@@ -569,6 +569,27 @@ def test_what_still_waits_when_time_is_up_is_said(monkeypatch, still_scans, tmp_
     node.close()
     line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("counts: "))
     assert not node.thread.is_alive() and f"waiting {node.core.waiting()}" in line
+
+
+def test_the_subscriptions_are_bounded_and_losses_are_counted(monkeypatch):
+    """With keep 40: 40 images of a side and 4000 IMU samples may wait in ROS, not everything. What the middleware says it lost is counted and warned."""
+    module = load(monkeypatch, "stereo_inertial_node", Node)
+    live = sys.modules["live_node"]
+    nodes_of_ros(monkeypatch, live)
+    monkeypatch.setattr(module, "kalibr", Msg(cameras=lambda path: CAMS, imu=lambda path: Msg(noise={})))
+    monkeypatch.setattr(Node, "params", {"cameras": "chain.yaml", "imu_noise": "imu.yaml"})
+    monkeypatch.setattr(live, "QoSProfile", Msg)
+    monkeypatch.setattr(live, "SubscriptionEventCallbacks", Msg)
+    subs = {}
+    monkeypatch.setattr(Node, "create_subscription", lambda self, kind, topic, callback, qos, event_callbacks: subs.update({topic: (qos, event_callbacks)}))
+    node = module.StereoInertialNode()
+    assert {k: q.depth for k, (q, _) in subs.items()} == {"imu": 4000, "left": 40, "right": 40}
+    assert all(q.history == live.HistoryPolicy.KEEP_LAST for q, _ in subs.values())
+    node.got("imu", imu_msg(T0, [0, 0, 0], [0, 0, 9.81]))
+    subs["left"][1].message_lost(Msg(total_count_change=3, total_count=3))
+    node.tick()
+    assert node.core.count["lost_left"] == 3 and "lost_left 3" in node.out["/diagnostics"].sent[-1].status[0].message
+    node.close()
 
 
 def test_help_starts_nothing_and_a_second_interrupt_does_not_cut_the_end_off(monkeypatch, capsys):

@@ -2,13 +2,19 @@
 and what goes out. Not a node by itself.
 
 The callbacks only decode a message and queue it; one thread works through the queue. So a node that is slower than its sensors keeps reading them, and
-what it cannot work on stays in a queue of its own, of `keep` frames: the oldest is left out when another comes, and counted. The subscriptions keep
-everything until the node takes it, so ROS does not overwrite what waits without saying so. A message that was lost before it reached the node
-(transport, a driver) shows as a step of its topic's stamps above 1.5 times the usual one, and is counted as missing.
+what it cannot work on stays in a queue of its own, of `keep` frames: the oldest is left out when another comes, and counted.
+The subscriptions hold a bounded history of what the node has not taken yet (KEEP_LAST): `keep` messages of a topic with frames, 10 at least, and 100
+times as many of the IMU, whose rate is that much higher at most. So memory stays bounded however fast the messages come, and what the history cannot
+hold, ROS writes over. A message that never reached the node, written over or lost on the way, shows as a step of its topic's stamps above 1.5 times
+the usual one, and is counted as missing. The middleware's own event of lost messages is counted too, as lost: in ROS 2 Humble, Fast DDS raised it
+for what the publisher had written over before it was sent (110 of 110) and for some of what a best effort subscription did not get, never for what
+the subscription itself had written over, and Cyclone DDS not at all. Those losses show in the stamps as well, so the two are not to be added.
+What cannot be seen: messages lost before the first that reached the node or after the last one, and losses of half the messages or more, which look
+like a slower topic. Humble gives a subscription no sequence numbers that would show them.
 /diagnostics carries every count and `waiting`, the frames that wait behind the one just done. It is a WARN when more than half of `keep` wait, a
 node that falls behind says so before it leaves anything out, and whenever one of these counts has grown:
-    missing_T    messages of topic T that the stamps say never arrived. It is a lower bound: a message before the first that arrived or after the
-                 last one cannot be seen, and losses of half the messages or more look like a slower topic
+    missing_T    messages of topic T that the stamps say never arrived: a lower bound, see above
+    lost_T       messages of T that the middleware says it lost
     refused_T    messages of T that cannot be used: no stamp, not after the one before, or not decodable. Each is also an ERROR of its own
     dropped_*    frames or IMU samples left out because the queue was full
     others       said where they are counted
@@ -43,6 +49,7 @@ from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos_event import SubscriptionEventCallbacks, UnsupportedEventTypeError
 from tf2_ros import TransformBroadcaster
 
 from slamfoundry import odometry
@@ -50,7 +57,7 @@ from slamfoundry.core.time import NS
 from slamfoundry.io import bag, tum
 from slamfoundry.pose import R_to_quat
 
-TROUBLE = "missing_", "refused_", "dropped_", "failed", "lonely", "no_imu", "not_at_rest", "imu_gaps", "before_imu", "clock_", "left_"   # counts that are a WARN
+TROUBLE = "missing_", "lost_", "refused_", "dropped_", "failed", "lonely", "no_imu", "not_at_rest", "imu_gaps", "before_imu", "clock_", "left_"   # counts that are a WARN
 JUMP = NS                              # ns: a stamp this far behind, with the next going on from it, is a clock that has jumped back
 HURRY = 3.0                            # s for what waits after ros2 launch has lost patience: its SIGTERM, and 5 s later its SIGKILL
 IMU_KEEP = 20000                                                       # IMU samples that may wait: 100 s at 200 Hz
@@ -80,7 +87,7 @@ class Core:
         self.run_number, self.piece, self.next_piece = 1, 0, 0          # which start of the estimator this is, and its pieces in /diagnostics
         self.count.update(dict.fromkeys(("failed", "clock_jumps", "left_waiting", *counts), 0))     # every key from the start: two threads read this dict
         for k in topics:
-            self.count.update({f"received_{k}": 0, f"missing_{k}": 0, f"refused_{k}": 0})
+            self.count.update({f"received_{k}": 0, f"missing_{k}": 0, f"lost_{k}": 0, f"refused_{k}": 0})
 
     def add(self, kind, msg):
         """One message of topic kind. ValueError or KeyError if it cannot be used; nothing but the count of refused ones has changed then.
@@ -177,9 +184,10 @@ class LiveNode(Node):
         self.until = float("inf")                                      # when close gives up on what waits: see hurry
         reliability = ReliabilityPolicy.RELIABLE if p["reliable"] else ReliabilityPolicy.BEST_EFFORT
         for kind, (message, most) in topics.items():
-            # KEEP_ALL: with a history of fixed depth ROS overwrites what waits and does not say so. Played 40 times too fast, a depth of 5 lost
-            # 88 of 93 clouds before the node saw the first, and no stamp could show it. So everything is taken, and `keep` decides what is left out
-            self.listen(kind, message, QoSProfile(history=HistoryPolicy.KEEP_ALL, reliability=reliability), most)
+            # not KEEP_ALL: fed 1.2 MB clouds for 60 s as fast as they would go, the node then held 620 MB and was still growing, the DDS history
+            # alone allowing 5000 of them
+            depth = max(self.core.keep, 10) * (100 if kind == "imu" else 1)
+            self.listen(kind, message, QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=depth, reliability=reliability), most)
         self.create_timer(1.0, self.tick)
         self._ticked = 0, 0
         self.thread = threading.Thread(target=self.run, daemon=True)
@@ -198,7 +206,14 @@ class LiveNode(Node):
                     return
                 msg = more[0]
             self.got(kind, msg)
-        sub = self.create_subscription(message, kind, callback, qos)
+
+        def lost(event):
+            with self.ready:
+                self.core.count[f"lost_{kind}"] += event.total_count_change
+        try:
+            sub = self.create_subscription(message, kind, callback, qos, event_callbacks=SubscriptionEventCallbacks(message_lost=lost))
+        except UnsupportedEventTypeError:                               # a middleware without the event
+            sub = self.create_subscription(message, kind, callback, qos)
 
     def got(self, kind, msg):
         with self.ready:
