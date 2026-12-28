@@ -100,7 +100,7 @@ def run_klt_cuda(seq="V2_01_easy", n=100):
     def job():
         return vio.klt_tracks(((x, *im) for x, im in zip(t, ims)), off)
     a, b, x, y = race_cuda(job)
-    same = len(x) == len(y) > 0 and all(p[0] == q[0] and all(np.array_equal(u, v) for u, v in zip(p[1:], q[1:])) for p, q in zip(x, y))
+    same = len(x) == len(y) > 0 and all(np.asarray(u).tobytes() == np.asarray(v).tobytes() for p, q in zip(x, y) for u, v in zip(p, q))
     return row("klt_cuda", f"job: vio.klt_tracks, {n} pairs of {seq}", 1.5, a, b, same)
 
 
