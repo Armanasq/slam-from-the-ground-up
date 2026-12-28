@@ -642,6 +642,25 @@ def test_the_loop_search_leaves_out_only_the_own_piece(two_rooms, monkeypatch):
     assert sorted(asked) == [c for c in range(12) if c != 2]                     # 2 is culled
 
 
+@pytest.mark.filterwarnings("error")
+def test_a_loop_makes_two_pieces_one(two_rooms, tmp_path):
+    """The loop says where the last keyframe of the second piece lies in the first. The whole piece moves there, and from then on, in the file
+    too, there is one piece and one world. A later loss makes a second one again."""
+    s, see, path, other, move = two_rooms
+    k, there = len(s.kfT) - 1, make_T(lie.exp_so3(np.r_[0, 0.7, 0]), [3.0, 1.0, -2.0])          # where path[9] of the second room is in the first
+    s.loops.clear()                                                                       # the one entered by hand contradicts nothing here
+    s.close(k, 5, system.inv_T(there), 60)
+    s.save(tmp_path / "m.npz")
+    for m in (s, system.KeyframeSLAM.load(tmp_path / "m.npz")):
+        assert not m.kf_pieces().any() and set(m.pieces()) == {-1, 0}
+        T = m.trajectory()                                                                # a warning would be an error here
+        assert np.abs(T[:12] - path[:12]).max() < 1e-6
+        assert np.abs(T[14:] - there @ system.inv_T(path[9]) @ np.array(path[:10])).max() < 1e-6
+    for T in [DARK] * 2 + path[:2]:
+        s.step(see(T, _room(seed=2)[0]), None)
+    assert s.pieces()[-5:].tolist() == [0, -1, -1, k + 1, k + 1]
+
+
 def test_maps_saved_before_the_pieces_had_names_still_load(two_rooms, tmp_path):
     s = two_rooms[0]
     s.save(tmp_path / "m.npz")
