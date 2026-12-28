@@ -40,6 +40,14 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.StereoInertial` marks its states `lost` when nothing was tracked for 0.5 s, and starts a new piece after 5 s. It counts tracks and nothing else: corners tracked on noise, or on something that moves with the body, pass for sight. Up to
   0.5 m of error is there before 5 s are over (V1_01). A new piece has its own origin and yaw, and nothing joins it to the one before; `odometry.stereo_inertial` and
   `slamfoundry odometry` give out the piece with the most keyframes and name the times of the rest in their notes
+- `sensors.imu.imu_faults`, which `vio.StereoInertial` runs on every sample, names a reading at the end of the range, an axis stuck for 10 samples, a gap and a step of
+  more than 5 rad/s or 40 m/s² between two samples. It reports nothing on five EuRoC flights and TUM-VI rooms 1 to 3, but the margin is small: on MH_01 the
+  accelerometer itself steps by up to 35.9 m/s² and reads up to 60.1. A smaller step passes, and so does a smooth excursion: the 55 m/s² that sends `lio.LIO` off
+  (below) changes by at most 7.3 m/s² between two samples and is inside the ADIS16448's 18 g, so it is found only with an `acc_range` under its 46.5 m/s² on one
+  axis, a limit of the car and not of the sensor. Data without noise is reported as stuck, and a stuck axis whose driver adds dither is not. No fault of a real
+  sensor was among the recordings: the faults it was tried on were put in by hand. `StereoInertial` leaves out the one sample of a jump or a full-scale reading and only
+  says the rest: a gyroscope axis stuck for 1 s at one of five places of EuRoC V2_01 sent it 278 m off, where the clean run has 45 mm, and a stuck accelerometer axis
+  at another place 0.22 m. A real jolt over 40 m/s² loses its first sample too
 - `vio.StereoInertial` measures the row offset once, on the first pair that has a stereo match. If that pair shows little, a wrong offset stays, and shows as the warning that few tracks have a stereo match
 - `vio.init_at_rest` cannot separate a tilt from the accelerometer's bias across gravity: 0.4 to 0.9 deg at the start of three EuRoC flights,
   up to 1.6 deg at a later rest. Its check allows 1 deg and fails on V1_01 with 2.7 deg,

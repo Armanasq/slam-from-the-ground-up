@@ -2,6 +2,7 @@
 white noise and a random walk (IEEE Std 952 via Hou 2004), a hand-computed Allan variance, scipy's rotations, and
 closed-form motions."""
 import numpy as np
+import pytest
 from scipy.spatial.transform import Rotation
 from slamfoundry import imu
 
@@ -110,3 +111,41 @@ def test_strapdown_is_second_order_against_closed_form():
         assert e[0] < 2 * dt ** 2 and e[1] < 20 * dt ** 2 and e[2] < 20 * dt ** 2, (dt, e)
         errs.append(e)
     assert all(a / b > 3.0 for a, b in zip(*errs)), errs                   # halving dt quarters the error
+
+
+def test_imu_faults_names_each_fault_once_with_its_time():
+    """By hand, 200 Hz: noise of a flying sensor, then one fault of each kind, with ADIS16448's ranges of 1000 deg/s and 18 g."""
+    rng = np.random.default_rng(3)
+    t = np.arange(1000) / 200
+    gyro = rng.normal(0, 2.4e-3, (1000, 3))
+    acc = rng.normal(0, 0.028, (1000, 3)) + [0, 0, 9.81]
+    ranges = np.radians(1000), 18 * 9.81
+    assert imu.imu_faults(t, gyro, acc, *ranges) == []
+    acc[100, 0] = 18 * 9.81                                     # full scale; the step there and back is not a second report
+    gyro[200:400, 1] = gyro[200, 1]                             # held for 1 s
+    acc[500, 2] += 55                                           # one sample
+    gyro[600, 0] -= 10
+    acc[700:, 1] += 45                                          # a step that stays
+    keep = np.r_[0:800, 810:1000]                               # 10 samples are missing
+    got = imu.imu_faults(t[keep], gyro[keep], acc[keep], *ranges)
+    assert [(f.kind, f.sensor, f.axis, f.t) for f in got] == [("range", "acc", "x", 0.5), ("stuck", "gyro", "y", 1.0), ("jump", "acc", "z", 2.5),
+                                                              ("jump", "gyro", "x", 3.0), ("jump", "acc", "y", 3.5), ("gap", None, None, t[799])]
+    assert np.isclose(got[-1].value, 0.055) and str(got[0]).startswith("acc x reads 176.6 m/s^2, the end of its range, from 0.500000 s")
+    assert [f.kind for f in imu.imu_faults(t, gyro, acc)][0] == "jump"          # without ranges, full scale is only a jump
+    later = np.r_[0:100, 110:200]                                                 # across a gap the two samples are no neighbours
+    step = acc[:200] + np.outer(np.arange(200) >= 110, [0, 0, 45.0])
+    assert [f.kind for f in imu.imu_faults(t[later], gyro[later], step[later])] == ["gap"]
+
+
+def test_imu_faults_one_by_one_finds_gaps_before_the_spacing_is_known():
+    t = np.r_[np.arange(10), np.arange(15, 70)] / 200          # 5 samples missing early on
+    check = imu.ImuCheck()
+    got = [f for k in range(len(t)) for f in check.step(t[k], [1e-6 * k] * 3, [0, 0, 9.81 + 1e-6 * k])]
+    assert [f.kind for f in got if f.kind == "gap"] == ["gap"] and got[-1].t == t[9]
+
+
+@pytest.mark.parametrize("t, acc, says", [([0, 0.005, 0.005], np.zeros((3, 3)), "do not increase"), ([0, 0.005, 0.01], np.full((3, 3), np.nan), "NaN"),
+                                          ([0, 0.005], np.zeros((3, 3)), "are needed")])
+def test_imu_faults_refuses_what_is_not_a_recording(t, acc, says):
+    with pytest.raises(ValueError, match=says):
+        imu.imu_faults(t, np.zeros((3, 3)), acc)

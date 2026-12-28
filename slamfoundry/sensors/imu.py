@@ -5,7 +5,11 @@ Measurement model, as in the SLAM Handbook eqs. 11.1 and 11.2 [@carlone2026handb
     w_m = w_B + b_g + n_g                       angular rate of the body in the body frame, rad/s
 with g_W = (0, 0, -GRAVITY) in a z-up world frame. Arrays of samples have shape (..., n, 3) so that several
 windows can be integrated at once.
+
+imu_faults and ImuCheck name what is wrong with the samples themselves: outside the sensor's range, a stuck axis, a gap, a jump.
 """
+import math
+from typing import NamedTuple
 import numpy as np
 
 GRAVITY = 9.81                                   # m/s^2; the course uses one value everywhere
@@ -48,6 +52,99 @@ def adev_rel_error(n, m):
     """Relative standard deviation of an Allan-deviation estimate from n samples in clusters of m samples,
     1 / sqrt(2 (n/m - 1)) (IEEE Std 952, as given by Hou 2004, eq. 4.66)."""
     return 1.0 / np.sqrt(2.0 * (np.asarray(n, float) / m - 1.0))
+
+
+# ---------- faults of the samples themselves ----------
+
+class ImuFault(NamedTuple):
+    t: float                # s: the first sample that is wrong; for a gap the last sample before it
+    kind: str               # "range", "stuck", "gap" or "jump"
+    sensor: str             # "gyro" or "acc", None for a gap
+    axis: str               # "x", "y" or "z", None for a gap
+    value: float            # rad/s or m/s^2: the reading, for a jump the step; for a gap its length in s
+
+    def __str__(self):
+        if self.kind == "gap":
+            return f"gap of {self.value:.3f} s after {self.t:.6f} s"
+        unit = "rad/s" if self.sensor == "gyro" else "m/s^2"
+        what = {"range": f"reads {self.value:.4g} {unit}, the end of its range", "jump": f"jumps by {self.value:.4g} {unit} between two samples",
+                "stuck": f"is stuck at {self.value:.6g} {unit}, {ImuCheck.STUCK} samples or more"}[self.kind]
+        return f"{self.sensor} {self.axis} {what}, from {self.t:.6f} s"
+
+
+class ImuCheck:
+    """What is wrong with IMU samples that come one by one: step returns the ImuFaults that this sample shows, each once, when it begins.
+
+    range  a reading at 99.9 % of gyro_range (rad/s) or acc_range (m/s^2) or beyond. Both are the sensor's, from its data sheet or its
+           settings; without one, nothing is said about that sensor's range
+    stuck  an axis gives the same number STUCK samples in a row. A working MEMS sensor is never that still: its noise is larger than
+           its last digit. Simulated data without noise is, and so is a driver that reads faster than the sensor measures
+    gap    more than GAP sample spacings without a sample. dt is that spacing (s); without it, the median of the first 50, and the gaps among
+           those are reported with the fiftieth
+    jump   a step between two neighbouring samples by more than JUMP, (rad/s, m/s^2), on one axis. A smaller jump is not seen, and a
+           hard collision can make a larger one
+
+    Stamps must increase and the numbers be finite: imu_faults and vio.StereoInertial see to that. Only the samples are looked at: a wrong
+    scale, a bias, turned axes or a wrong clock are not found."""
+
+    STUCK, GAP, JUMP = 10, 2.5, (5.0, 40.0)
+
+    def __init__(self, gyro_range=None, acc_range=None, dt=None):
+        self.limit = [math.inf if r is None else 0.999 * r for r in (gyro_range, acc_range)]
+        self.dt, self._first = dt, []                     # (stamp before, spacing) until dt is known
+        self._t, self._x = None, None
+        self._same, self._since = [1] * 6, [0.0] * 6      # per axis: how many samples gave this number, and from when
+        self._out, self._jumped = [False] * 6, [False] * 6
+
+    def step(self, t, gyro, acc):
+        """One sample: t in s, gyro (3,) in rad/s, acc (3,) in m/s^2."""
+        t, x, prev, found = float(t), [*map(float, gyro), *map(float, acc)], self._x, []
+        if prev is not None:
+            found += self._spacing(self._t, t - self._t)
+        gap = prev is not None and self.dt is not None and t - self._t > self.GAP * self.dt
+        for i, v in enumerate(x):
+            s, axis = i // 3, "xyz"[i % 3]
+            sensor = ("gyro", "acc")[s]
+            out = abs(v) >= self.limit[s]
+            if out and not self._out[i]:
+                found.append(ImuFault(t, "range", sensor, axis, v))
+            if prev is None or v != prev[i]:
+                self._same[i], self._since[i] = 1, t
+            else:
+                self._same[i] += 1
+                if self._same[i] == self.STUCK:
+                    found.append(ImuFault(self._since[i], "stuck", sensor, axis, v))
+            jumped = prev is not None and not gap and abs(v - prev[i]) > self.JUMP[s]
+            if jumped and not (self._jumped[i] or out or self._out[i]):        # one report for the way there and back
+                found.append(ImuFault(t, "jump", sensor, axis, v - prev[i]))
+            self._out[i], self._jumped[i] = out, jumped
+        self._t, self._x = t, x
+        return found
+
+    def _spacing(self, before, d):
+        if self.dt is not None:
+            return [ImuFault(before, "gap", None, None, d)] if d > self.GAP * self.dt else []
+        self._first.append((before, d))
+        if len(self._first) < 49:
+            return []
+        self.dt, first = float(np.median([d for _, d in self._first])), self._first
+        self._first = None
+        return [f for b, d in first for f in self._spacing(b, d)]
+
+
+def imu_faults(t, gyro, acc, gyro_range=None, acc_range=None):
+    """Every fault in a recording: t (n,) in s, gyro (n, 3) in rad/s, acc (n, 3) in m/s^2. A list of ImuFault, empty when nothing is wrong;
+    what is looked for, and what the ranges are, is in ImuCheck. ValueError for stamps that do not increase and for a NaN."""
+    t, gyro, acc = (np.asarray(x, float) for x in (t, gyro, acc))
+    if t.ndim != 1 or gyro.shape != (len(t), 3) or acc.shape != (len(t), 3):
+        raise ValueError(f"t (n,), gyro (n, 3) and acc (n, 3) are needed, not {t.shape}, {gyro.shape} and {acc.shape}")
+    if not (np.isfinite(t).all() and np.isfinite(gyro).all() and np.isfinite(acc).all()):
+        raise ValueError("the IMU log holds a NaN or an infinite value")
+    d = np.diff(t)
+    if not (d > 0).all():
+        raise ValueError("the stamps of the IMU do not increase")
+    check = ImuCheck(gyro_range, acc_range, float(np.median(d)) if len(d) else None)
+    return [f for sample in zip(t.tolist(), gyro.tolist(), acc.tolist()) for f in check.step(*sample)]
 
 
 # ---------- strapdown integration ----------
