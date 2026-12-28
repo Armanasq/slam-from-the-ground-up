@@ -208,6 +208,13 @@ def cloud(fields, step, height, width, row, data, big=False):
                data=np.frombuffer(data, np.uint8), is_bigendian=big)
 
 
+def test_a_recording_that_is_not_there_is_named():
+    with pytest.raises(FileNotFoundError, match="^no/such.mcap does not exist$"):
+        list(bag.read("no/such.mcap", "/points"))
+    with pytest.raises(FileNotFoundError, match="^no/such.mcap does not exist$"):
+        bag.topics("no/such.mcap")
+
+
 def test_points_by_hand():
     """Two rows of two points: x as float32, two values of uint8, one byte of nothing, and three bytes of padding behind each row."""
     b = b"".join(struct.pack("<fBBx", x, y, z) + (b"\xff" * 3 if k % 2 else b"") for k, (x, y, z) in enumerate([(1.5, 1, 2), (2.5, 3, 4), (3.5, 5, 6), (4.5, 7, 8)]))

@@ -231,7 +231,7 @@ The same rule, 2026-12-28, on four of the slower cores of the machine, medians o
 
 One thread against the code before, whole job, medians of 30 runs in turns: 1.01 times the time for the depth images, 1.00 for `tsdf.build`, 1.01 for `maps.build` and 1.02 for `ba.solve`, where 1.03 was allowed. Shorter runs of `ba.solve` gave 1.01 to 1.04.
 
-- The bits are those of the code before (commit d6dc9f8), with one thread and with any number. No sum is added in another order: each camera, point, voxel or range of voxel keys is added up by one thread, in the order that one thread takes
+- The bits are those of the code before (the course's commit d6dc9f8), with one thread and with any number. No sum is added in another order: each camera, point, voxel or range of voxel keys is added up by one thread, in the order that one thread takes
 - Divided are: the normals, blocks, voxels and beams of `tsdf.cpp`; the rays and the tiles of `maps.cpp`; the residuals, normal equations and Schur complement of `ba.cpp`
 - The four cores should be free. With other jobs on them `maps.build` once gained nothing (0.91) and `ba.solve`, which has many short parallel stretches, was slower with four threads than with one (0.66 times at the worst)
 - With several threads `ba.solve` allocates scratch arrays at every step. Telling glibc to keep freed memory did not change its gain (1.41 and 1.42)

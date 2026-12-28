@@ -48,7 +48,7 @@ class Settings(NamedTuple):
     found_ratio: float = 0.25   # map point culling: found / visible
     sweep: tuple = ()           # extra theta values solved (not applied) at every loop, for the chapter's figure
     descriptor_policy: str = "representative"  # map-point descriptor: "representative" (ORB-SLAM3, set at keyframes)
-    #                               or "newest" (before a9a7953: tracking overwrites it; chapter 12's policy)
+    #                               or "newest" (tracking overwrites it; the policy of chapter 12)
     keep_velocity: bool = False # after a loss or a relocalisation, predict on with the last tracked motion instead of standing still
     eg_depth: float | None = None  # metres that weigh one radian there; None: the map's median depth, 1: identity (ORB-SLAM3)
     loop_agree: float = 0.1     # two verifications of one loop agree within this share of the median depth; np.inf: not compared,

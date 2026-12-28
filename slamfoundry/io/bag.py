@@ -132,6 +132,8 @@ def _open(path):
         from rosbags.typesys import Stores, get_typestore
     except ImportError as e:
         raise ImportError(f"to read bags slamfoundry needs the package rosbags, its extra `bags`: pip install 'rosbags==0.11.11' ({e})") from e
+    if not Path(path).exists():
+        raise FileNotFoundError(f"{path} does not exist")
     return AnyReader([Path(path)], default_typestore=get_typestore(Stores.ROS2_HUMBLE))          # for bags without definitions: ROS 2 before Iron, in .db3
 
 
