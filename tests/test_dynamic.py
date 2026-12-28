@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import cv2
 import pytest
-from slamfoundry import dynamic as dy, maps
+from slamfoundry import dynamic as dy, maps, vo
 from slamfoundry.pose import make_T, rotvec_to_R
 
 K = dy.K_FR3
@@ -144,3 +144,16 @@ def test_difference_needs_three_beams_for_absence():
     assert list(D["disappeared"]) == [k[1]] and list(D["unconfirmed_A"]) == [k[0]]
     D = dy.difference(A, B)
     assert sorted(D["disappeared"]) == sorted(k)
+
+
+def test_matches_equal_those_with_a_mask_of_all_pairs():
+    rng = np.random.default_rng(9)
+    p0 = rng.uniform(0, [640, 480], (400, 2)).round()
+    d0 = rng.integers(0, 256, (400, 32), dtype=np.uint8)
+    k = rng.permutation(400)[:300]
+    p1, d1 = p0[k] + rng.normal(0, 30, (300, 2)).round(), d0[k] ^ (rng.integers(0, 256, (300, 32)) & rng.integers(0, 256, (300, 32)) & 73).astype(np.uint8)
+    p1[0], d1[0] = p0[k[0]] + [36, 48], d0[k[0]]                             # exactly 60 pixels away: outside
+    i0, i1 = dy.match_frames(p0, d0, p1, d1)
+    j1, j0 = vo.match(d1, d0, (np.hypot(*(p1[:, None] - p0[None]).transpose(2, 0, 1)) < 60).astype(np.uint8))
+    assert np.array_equal(i0, j0) and np.array_equal(i1, j1) and 0 not in i1
+    assert 100 < len(i0) < 300 and (k[i1] == i0).mean() > 0.9

@@ -13,7 +13,7 @@ Conventions (chapters 01, 20; Li and Mourikis 2014, pdf p. 3):
   offset. slamfoundry.imu.strapdown, slamfoundry.preint and slamfoundry.vio use the same centred hold (since 2026-12-20).
 """
 import numpy as np
-from ..core.lie_single import exp_so3, log_so3, hat
+from ..core.lie_single import _A, exp_so3, log_so3, hat, vee
 from . import vio
 
 
@@ -34,8 +34,16 @@ from ..core.lie import hat as hat_batch          # noqa: E402,F401
 
 
 def log_batch(R):
-    # slamfoundry 1's loop over lie.log_so3, kept: core.lie.log_so3 on the stack rounds differently (core/lie_single.py).
-    return np.array([log_so3(r) for r in R])
+    # lie_single.log_so3 of every matrix, bit for bit: core.lie.log_so3 on the stack rounds differently (core/lie_single.py). The norm there is a
+    # dot product of BLAS, and matmul uses the same for 1 x 3 times 3 x 1. Its last bit depends on whether a vector starts at a multiple of 16
+    # bytes, as a single one always does, so each row is given 32 bytes.
+    w = np.zeros((len(R), 4))[:, :3]
+    w[:] = vee(R - np.swapaxes(R, 1, 2)) / 2
+    s, c = np.sqrt((w[:, None] @ w[:, :, None])[:, 0, 0]), (np.trace(R, axis1=1, axis2=2) - 1) / 2
+    out = w / _A(np.arctan2(s, c))[:, None]
+    for k in np.flatnonzero(~(c >= 0)):                                    # beyond 90 degrees
+        out[k] = log_so3(R[k])
+    return out
 
 
 def gyro_delta(t_imu, gyro, ta, tb, bg):

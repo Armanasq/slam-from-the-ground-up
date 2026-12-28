@@ -32,6 +32,30 @@ def test_majority_is_bitwise_median():
     assert np.array_equal(place._majority(D), want)
 
 
+def test_words_by_walking_down_the_tree():
+    """A bit count per child, from the root to a leaf, for more descriptors than transform takes at a time and a tree with leaves at two depths."""
+    D = np.repeat(rng.integers(0, 256, (300, 32), dtype=np.uint8), 5, 0) ^ (rng.integers(0, 256, (1500, 32)) & rng.integers(0, 256, (1500, 32)) & 17).astype(np.uint8)
+    v = place.Vocabulary(D, k=5, L=4, rng=np.random.default_rng(1))
+    depth = set()
+    for q, w in zip(D, v.transform(D), strict=True):
+        node = steps = 0
+        while len(v.children[node]):
+            node = min(v.children[node], key=lambda c: np.unpackbits(q ^ v.centres[c]).sum())           # the first one wins a tie, as argmin
+            steps += 1
+        assert v.word[node] == w
+        depth.add(steps)
+    assert len(depth) > 1
+
+
+def test_a_node_with_fewer_children_than_others():
+    """The root has two children, one of them three. The descriptor equals the centre of the last node, which is no child of the root."""
+    v = place.Vocabulary.__new__(place.Vocabulary)
+    v.L, v.word = 2, np.array([-1, -1, 0, 1, 2, 3])
+    v.children = [np.array(c, int) for c in ([1, 2], [3, 4, 5], [], [], [], [])]
+    v.centres = np.array([[0], [15], [240], [1], [3], [255]], np.uint8).repeat(32, 1)
+    assert v.transform(np.array([[255], [240], [0], [3]], np.uint8).repeat(32, 1)).tolist() == [3, 0, 1, 2]
+
+
 def test_vocabulary_words_cover_training_and_idf():
     D = rng.integers(0, 256, (3000, 32), dtype=np.uint8)
     v = place.Vocabulary(D, k=4, L=3, rng=np.random.default_rng(0))

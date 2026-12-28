@@ -656,6 +656,52 @@ def run_tsdf(seq="sitting_static", first=0, scan=2300, n=4):
     return row("tsdf", "job: integrate_scan, 4 scans", 1.5, a, b, all(map(np.array_equal, x, y))) and ok
 
 
+def run_direct(seq="00", first=1000, n=20):
+    """Stereo images of KITTI. The answers that are not ours are in tests/test_native_direct.py (OpenCV's Scharr, SciPy's interpolation,
+    differences) and the ground truth here: a drift of at most 2 % of the way."""
+    import cv2
+    from slamfoundry import camera, direct
+    d, cal = datasets.kitti_dir(seq), datasets.kitti_calib(seq)
+    K, b = cal["P0"][:, :3], camera.stereo_from_P(cal["P0"], cal["P1"])[1]
+    im = [[cv2.imread(str(d / f"image_{c}" / f"{k:06d}.png"), 0) for c in (0, 1)] for k in range(first, first + n)]
+    I1, I2, z = im[0][0].astype(float), im[1][0].astype(float), direct.stereo_depth(*im[0], K[0, 0], b)
+    u = direct.select_points(I1, z)
+    u, z = (u[0][:, None] + direct.PATTERN).reshape(-1, 2), np.repeat(u[1], 8)
+    X, T = direct.backproject(u, z, K), np.linalg.inv(datasets.kitti_poses(seq)[first + 1]) @ datasets.kitti_poses(seq)[first]
+    kernel = _native.load("direct")
+    a, b_, (ref, J), y = race(lambda: (kernel.reference if _native.load("direct") else direct._reference)(I1, u, X, K), 15)
+    good = row("direct", f"reference, {len(X)} pixels", 5, a, b_, np.abs(ref - y[0]).max() < 1e-12 * 255 and (np.abs(J - y[1]) <= 1e-12 * np.abs(y[1]).max(0)).all())
+    a, b_, x, y = race(lambda: (kernel.step if _native.load("direct") else direct._step)(I2, ref, J, X, K, T, 0.01, 0.3, 10.0), 40)
+    s = np.sqrt(np.r_[np.diag(y[3]), y[2]])
+    same = x[0] == y[0] and abs(x[1] / y[1] - 1) < 1e-12 and (np.abs(x[3] - y[3]) <= 1e-12 * np.outer(s[:8], s[:8])).all() and (np.abs(x[4] - y[4]) <= 1e-12 * s[:8] * s[8]).all()
+    good &= row("direct", "one Gauss-Newton step of them", 5, a, b_, same)
+    P = [direct.pyramid(l, 4) for l, _ in im[:2]]
+    pts = direct.select_points(I1, direct.stereo_depth(*im[0], K[0, 0], b))
+    a, b_, x, y = race(lambda: direct.align_se3(None, None, *pts, K, pyr1=P[0], pyr2=P[1])[0])
+    good &= row("direct", "job: align_se3, points and pyramids given", 1.5, a, b_, np.abs(x - y).max() < 1e-6)
+    a, b_, x, y = race(lambda: direct.direct_vo(im, K, b)[0], 3)
+    good &= row("direct", f"job: direct_vo, {n} frames", 1.5, a / n, b_ / n, np.abs(x - y).max() < 1e-6)
+    G = datasets.kitti_poses(seq)[first:first + n]
+    G, way = np.linalg.inv(G[0]) @ G, np.linalg.norm(np.diff(G[:, :3, 3], axis=0), axis=1).sum()
+    drift = np.linalg.norm(x[-1, :3, 3] - G[-1, :3, 3]) / way
+    print(f"direct    poses differ by {np.abs(x - y).max():.0e}; drift {100 * drift:.2f} % of {way:.1f} m  {'PASS' if drift < 0.02 else 'FAIL'}")
+    return good and drift < 0.02
+
+
+def run_place(seq="00", n=1000):
+    """The scores of all pairs of images, as chapter 15 makes them. The kernel is the whole job. Ten scores against DBoW2's formula."""
+    import cv2
+    from slamfoundry import place
+    orb = cv2.ORB_create(1000)
+    D = [orb.detectAndCompute(cv2.imread(str(datasets.kitti_dir(seq) / "image_0" / f"{k:06d}.png"), 0), None)[1] for k in range(n)]
+    voc = place.Vocabulary(np.concatenate(D[::20]), 10, 4)
+    V = np.array([place.bow(voc.transform(d), voc.idf) for d in D], np.float32)
+    a, b, x, y = race(lambda: place.similarity_matrix(V), 3)
+    ij = np.random.default_rng(0).integers(0, n, (10, 2))
+    assert max(abs(x[i, j] - place.l1_score(*V[[i, j]].astype(float))) for i, j in ij) < 1e-5
+    return row("place", f"similarity_matrix, {n} images, {voc.W} words", 5, a, b, x.tobytes() == y.tobytes())
+
+
 def _same_matches(x, y):
     return all(np.array_equal(p[0], q[0]) and np.array_equal(p[1], q[1]) and p[2].keys() == q[2].keys()
                and all(np.array_equal(p[2][k], q[2][k]) for k in q[2]) for p, q in zip(x, y, strict=True))
@@ -948,7 +994,7 @@ def run_graph(path=None, max_iter=100):
 
 RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
         "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration, "graph": run_graph,
-        "tsdf": run_tsdf, "tree": run_tree}
+        "tsdf": run_tsdf, "tree": run_tree, "direct": run_direct, "place": run_place}
 CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cuda": run_maps_cuda,
         "ba_cuda": run_ba_cuda, "registration_cuda": run_registration_cuda, "tsdf_cuda": run_tsdf_cuda}
 
