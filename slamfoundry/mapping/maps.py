@@ -23,8 +23,11 @@ _GPU_FROM = 5000          # points in the first scan, per metre of voxel size, f
 
 
 def pack(ijk):
-    """(N, 3) integer voxel indices to int64 keys. Valid for |index| < 2^20."""
+    """(N, 3) integer voxel indices to int64 keys. An index needs 21 bits: one outside [-2^20, 2^20) would share the key of another voxel, so it
+    raises ValueError, as the kernels do. NaN and infinite indices are among them."""
     ijk = np.asarray(ijk, np.int64) + _OFF
+    if np.bitwise_or.reduce(ijk, axis=None) >> _BITS:
+        raise ValueError("a voxel index is not below 2^20: the voxels are too small for this scene")
     return (ijk[:, 0] << 2 * _BITS) | (ijk[:, 1] << _BITS) | ijk[:, 2]
 
 

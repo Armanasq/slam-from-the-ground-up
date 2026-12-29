@@ -6984,7 +6984,8 @@ Also here, from elsewhere in slamfoundry: `inv_T` (core.pose)
 
 ~~~~text
 pack(ijk)
-    (N, 3) integer voxel indices to int64 keys. Valid for |index| < 2^20.
+    (N, 3) integer voxel indices to int64 keys. An index needs 21 bits: one outside [-2^20, 2^20) would share the key of another voxel, so it
+    raises ValueError, as the kernels do. NaN and infinite indices are among them.
 ~~~~
 
 ### `maps.unpack`
