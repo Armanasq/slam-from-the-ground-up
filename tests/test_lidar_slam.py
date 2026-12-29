@@ -132,6 +132,11 @@ def test_a_map_inside_a_larger_one_is_not_covering_it():
     P = scan(town(rng), pose(0, -40, 0), rng)[::2]
     whole, part = registration.Cloud(P), registration.Cloud(P[P[:, 0] > 10])
     assert lidar_slam._cover(part, whole, np.eye(4), 0.5) < 0.7
+    for src, tgt in ((part, whole), (whole, part)):               # with a least share: the same verdict, and the same share where it passes
+        full = lidar_slam._cover(src, tgt, np.eye(4), 0.5)
+        for least in (0.1, 0.5, 0.9, 0.999):
+            got = lidar_slam._cover(src, tgt, np.eye(4), 0.5, least)
+            assert got == full if full >= least else got < least, (full, least, got)
 
 
 @pytest.mark.parametrize("sectors, along", [(0, 0), (15, 1)])
@@ -201,6 +206,28 @@ def test_asking_for_poses_during_a_drive_changes_nothing_later():
         slam.solve()
         tried.append(slam.refused)
     assert tried[0] and tried[1] == tried[0]
+
+
+def test_a_kept_cloud_is_that_of_its_keyframe_as_the_drive_stands():
+    """Clouds asked for during a drive and after a solve that moved the keyframes: each equals one made anew. The local map of a recent keyframe grows while the
+    drive goes on, so a kept one of it must not be given again."""
+    rng = np.random.default_rng(3)
+    world = town(rng)[::5]
+    T = np.array(block()[:30])
+    slam = lidar_slam.LidarSLAM(odometry=Given(T))
+    seen = 0
+    for n, t in enumerate(T):
+        slam.step(scan(world, t, rng))
+        if n % 3 == 2:
+            for k in (0, len(slam.key) // 2, len(slam.key) - 1):
+                for voxel in (0.5, 1.0):
+                    assert slam._cloud(k, voxel).P.tobytes() == slam._local(k, voxel).tobytes(), (n, k, voxel)
+                    seen += 1
+    before = slam._cloud(5, 1.0).P.tobytes()
+    slam.solved = (), np.array([T[k] @ lie.exp_se3([1.0, 0, 0, 0, 0, 0.1]) for k in slam.key]), np.zeros(0), 0.0, 0      # as if a solve had moved them
+    slam.done = len(slam.key)
+    assert np.abs(slam.trajectory() - T).max() > 0.5
+    assert slam._cloud(5, 1.0).P.tobytes() == before == slam._local(5, 1.0).tobytes() and seen > 40
 
 
 def test_keyframes_without_a_loop_are_carried_on_as_the_solver_would(rounds):

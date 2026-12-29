@@ -91,13 +91,17 @@ def _pack(name, x, a):
     raise TypeError(f"LidarSLAM.save cannot store odometry.{name[4:]}, a {type(x).__name__}")
 
 
-def _cover(src, tgt, T, near):
+def _cover(src, tgt, T, near, least=0.0):
     """Share of the standing surfaces of each map with a point of the other within `near`, the smaller of the two. The road is
-    left out: any road covers any other."""
+    left out: any road covers any other. Where the share of src is under `least`, that of tgt is not found, since the smaller one is under it
+    too, and the share of src is returned."""
     P, up = transform(T, src.P), np.abs(src.N @ T[2, :3]) < 0.7
     d, _ = tgt.tree.query(P[up], 1, distance_upper_bound=near)
+    share = np.isfinite(d).mean() if len(d) else 0.0
+    if share < least:
+        return share
     e, _ = registration.Tree(P).query(tgt.P[np.abs(tgt.N[:, 2]) < 0.7], 1, distance_upper_bound=near)
-    return min(np.isfinite(d).mean(), np.isfinite(e).mean()) if len(d) and len(e) else 0.0
+    return min(share, np.isfinite(e).mean()) if len(e) else 0.0
 
 
 class LidarSLAM:
@@ -269,7 +273,7 @@ class LidarSLAM:
         if not len(old):
             return
         near = old[np.argsort(np.linalg.norm(np.array(self.ring)[old] - self.ring[j], axis=1), kind="stable")[:50]]
-        d, shift = place.sc_distance(self.contexts[j], np.array(self.contexts)[near], cfg.min_sectors)
+        d, shift = place.sc_distance(self.contexts[j], np.array([self.contexts[i] for i in near]), cfg.min_sectors)
         src, tried = None, []
         for c in np.argsort(d, kind="stable"):
             i = int(near[c])
@@ -294,11 +298,11 @@ class LidarSLAM:
         tgt = self._cloud(i, 2 * cfg.voxel)                                   # a coarse map turns most wrong places away
         for d in cfg.max_dist[:-1]:
             T, _ = registration.register(src, tgt, T, max_dist=d, max_iter=30, tol=1e-3)
-        if _cover(src, tgt, T, 2 * cfg.voxel) < cfg.min_overlap:
+        if _cover(src, tgt, T, 2 * cfg.voxel, cfg.min_overlap) < cfg.min_overlap:
             return "the coarse maps do not cover each other"
         tgt = self._cloud(i, cfg.voxel)
         T, info = registration.register(src, tgt, T, max_dist=cfg.max_dist[-1])
-        overlap = _cover(src, tgt, T, cfg.voxel)
+        overlap = _cover(src, tgt, T, cfg.voxel, cfg.min_overlap)
         if overlap < cfg.min_overlap:
             return "the maps do not cover each other"
         at = transform(T, src.P)
