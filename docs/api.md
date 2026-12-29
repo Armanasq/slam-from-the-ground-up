@@ -5038,6 +5038,23 @@ schur_solve(U, V, W, ci, pj, gc, gp, free)
     the reduced matrix is not positive definite.
 ~~~~
 
+### `ba.schur_pattern`
+
+~~~~text
+schur_pattern(ci, pj, C, P)
+    The blocks of S that are not zero, upper triangle: block row i holds the cameras cols[ptr[i] : ptr[i + 1]], ascending,
+    i and every j > i that sees a point that camera i sees. Returns ptr (C + 1,), cols (K,).
+~~~~
+
+### `ba.schur_blocks`
+
+~~~~text
+schur_blocks(U, Vi, W, ci, pj, gc, gp, ptr, cols)
+    reduced_camera_matrix and the right-hand side with S kept as the blocks of schur_pattern: blocks (K, c, c), block k
+    of row i being S[i, cols[k]], and rhs (C c,) = -g_c + H_cp H_pp^-1 g_p. Vi (P, 3, 3) is H_pp^-1. Every block that the
+    observations fill must be in the pattern, and every diagonal one.
+~~~~
+
 ### `ba.full_hessian`
 
 ~~~~text
@@ -5056,7 +5073,7 @@ free_mask(n_cams, cdim, fixed=())
 ### `ba.solve`
 
 ~~~~text
-solve(prob, s, kernel=L2, fixed=(), method='lm', max_iter=100, tau=0.001, update='nielsen', scaling='marquardt', g_tol=1e-10, dx_tol=1e-10, keep_steps=False)
+solve(prob, s, kernel=L2, fixed=(), method='lm', max_iter=100, tau=0.001, update='nielsen', scaling='marquardt', g_tol=1e-10, dx_tol=1e-10, keep_steps=False, sparse=None)
     Levenberg-Marquardt (or Gauss-Newton, method='gn') with the points eliminated by the Schur complement.
     The iteration is slamfoundry.opt.solve's, step for step: D = diag(H) ('marquardt') or I ('levenberg'), mu_0 = tau
     (marquardt) or tau max diag(H), gain ratio eq-gain, Nielsen's update, the same stopping tests. Only the linear
@@ -5064,6 +5081,11 @@ solve(prob, s, kernel=L2, fixed=(), method='lm', max_iter=100, tau=0.001, update
     accepted steps (dc, dp, D, mu) are kept (key "steps"), for the gauge identity of eq-ba-gauge-step. When the iterations run out,
     converged stays False without a last look: the look costs a linearisation, which local_ba would pay at every
     keyframe.
+
+    sparse: the reduced camera matrix is kept dense, (C cdim)^2 numbers, or as its non-zero blocks, factorised by a sparse
+    Cholesky. None lets the measured rule of docs/native-kernels.md choose, which keeps it dense for few cameras and where
+    most cameras share points; True or False forces one. The two find the same minimum with other rounding. Block-sparse
+    runs on the processor.
 ~~~~
 
 ### `ba.FullProblem`

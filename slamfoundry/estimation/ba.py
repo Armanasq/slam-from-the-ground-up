@@ -200,6 +200,86 @@ def schur_solve(U, V, W, ci, pj, gc, gp, free):
     return dc, dp.ravel()
 
 
+# ---------------------------------------------------------------- the same reduced matrix, block-sparse
+
+def schur_pattern(ci, pj, C, P):
+    """The blocks of S that are not zero, upper triangle: block row i holds the cameras cols[ptr[i] : ptr[i + 1]], ascending,
+    i and every j > i that sees a point that camera i sees. Returns ptr (C + 1,), cols (K,)."""
+    seen = sp.csr_matrix((np.ones(len(ci)), (pj, ci)), shape=(P, C))
+    A = sp.triu(seen.T @ seen + sp.identity(C), format="csr")               # sums of counts: nothing cancels
+    A.sort_indices()
+    return A.indptr.astype(np.int64), A.indices.astype(np.int64)
+
+
+def schur_blocks(U, Vi, W, ci, pj, gc, gp, ptr, cols):
+    """reduced_camera_matrix and the right-hand side with S kept as the blocks of schur_pattern: blocks (K, c, c), block k
+    of row i being S[i, cols[k]], and rhs (C c,) = -g_c + H_cp H_pp^-1 g_p. Vi (P, 3, 3) is H_pp^-1. Every block that the
+    observations fill must be in the pattern, and every diagonal one."""
+    kernels = _native.load("ba")
+    if kernels is not None:
+        return kernels.schur_blocks(U, Vi, W, ci, pj, gc, gp, ptr, cols)
+    C, c, P = len(U), U.shape[1], len(Vi)
+    E = _E(W, ci, pj, C, P)
+    Y = E @ sp.bsr_matrix((Vi, np.arange(P), np.arange(P + 1)), shape=(3 * P, 3 * P))
+    B = (sp.bsr_matrix((U, np.arange(C), np.arange(C + 1)), shape=(C * c, C * c)) - Y @ E.T).tobsr((c, c))
+    i = np.repeat(np.arange(C), np.diff(B.indptr))
+    up = i <= B.indices
+    keys = np.repeat(np.arange(C), np.diff(ptr)) * C + cols
+    want = i[up] * C + B.indices[up]
+    at = np.searchsorted(keys, want)
+    if not (np.isin(want, keys).all() and np.isin(np.arange(C) * (C + 1), keys).all()):
+        raise ValueError("a block that is needed is not in the pattern")
+    blocks = np.zeros((len(cols), c, c))
+    blocks[at] = B.data[up]
+    return blocks, -gc.ravel() + Y @ gp.ravel()
+
+
+class _Reduced:
+    """S of one problem kept block-sparse: its pattern, order and symbolic factorisation, found once for all steps."""
+
+    def __init__(self, ci, pj, C, P, c, pattern=None):
+        self.ci, self.pj, self.C, self.P = ci, pj, C, P
+        self.ptr, self.cols = schur_pattern(ci, pj, C, P) if pattern is None else pattern
+        i, a, K = np.repeat(np.arange(C), np.diff(self.ptr)), np.arange(c), len(self.cols)
+        rows = np.broadcast_to(i[:, None, None] * c + a[:, None], (K, c, c)).ravel()
+        cols = np.broadcast_to(self.cols[:, None, None] * c + a, (K, c, c)).ravel()
+        self.matrix = core._Sparse(rows, cols, np.repeat(np.arange(C), c))
+
+    def factor(self, U, V, W, gc, gp, free):
+        """(solve, rhs, H_pp^-1): solve(b) = S^-1 b over all camera coordinates, zero where held."""
+        kernels = _native.load("ba")
+        Vi = np.linalg.inv(V) if kernels is None else kernels.inverse(V)
+        blocks, rhs = schur_blocks(U, Vi, W, self.ci, self.pj, gc, gp, self.ptr, self.cols)
+        return self.matrix.factor(blocks, free), rhs, Vi
+
+    def step(self, U, V, W, gc, gp, free):
+        """schur_solve with S block-sparse."""
+        solve, rhs, Vi = self.factor(U, V, W, gc, gp, free)
+        dc = solve(rhs)
+        kernels = _native.load("ba")
+        if kernels is not None:
+            return dc, kernels.back_substitute(Vi, W, self.ci, self.pj, gp, dc)
+        E = _E(W, self.ci, self.pj, self.C, self.P)
+        return dc, np.einsum("pij,pj->pi", Vi, -gp - (E.T @ dc).reshape(-1, 3)).ravel()
+
+
+def _reduced(prob, C, P, sparse=None):
+    """The block-sparse form of S, or None where the dense one is to be used. sparse None: by the measured rule of
+    solve._may_pay and solve._pays; True or False: as asked."""
+    if isinstance(sparse, str):
+        raise ValueError(f"sparse is None, True or False, not {sparse!r}")
+    c = prob.cdim
+    if sparse is not None:
+        return _Reduced(prob.ci, prob.pj, C, P, c) if sparse else None
+    if not core._may_pay(C * c, 0.0):                                        # few cameras: nothing is even counted
+        return None
+    pattern = schur_pattern(prob.ci, prob.pj, C, P)
+    if not core._may_pay(C * c, (2 * len(pattern[1]) - C) / C ** 2):
+        return None
+    form = _Reduced(prob.ci, prob.pj, C, P, c, pattern)
+    return form if core._pays(form.matrix) else None
+
+
 def full_hessian(U, V, W, ci, pj):
     """H as one sparse matrix (cameras first), for the full solve that the Schur step is checked and timed against."""
     C, c, P = len(U), U.shape[1], len(V)
@@ -224,8 +304,8 @@ class _Linear:
     """What solve needs of a problem at its current state s, whose cost is F: linearise builds the normal equations and
     step solves them for one damping mu and tries the step. The arithmetic is that of the functions above."""
 
-    def __init__(self, prob, s, kernel, free, scaling):
-        self.prob, self.s, self.kernel, self.free, self.scaling = prob, s, kernel, free, scaling
+    def __init__(self, prob, s, kernel, free, scaling, reduced=None):
+        self.prob, self.s, self.kernel, self.free, self.scaling, self.reduced = prob, s, kernel, free, scaling, reduced
         self.F = cost(prob, s, kernel)
 
     def linearise(self):
@@ -252,6 +332,8 @@ class _Linear:
             for B, D in ((U, self.dU), (V, self.dV)):
                 i = np.arange(B.shape[1])
                 B[:, i, i] += mu * D
+        if self.reduced is not None:
+            return self.reduced.step(U, V, W, gc, gp, self.free)
         return schur_solve(U, V, W, self.prob.ci, self.prob.pj, gc, gp, self.free)
 
     def step(self, mu):
@@ -323,19 +405,25 @@ _CUDA_MIN = 3000
 
 
 def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, update="nielsen", scaling="marquardt",
-          g_tol=1e-10, dx_tol=1e-10, keep_steps=False):
+          g_tol=1e-10, dx_tol=1e-10, keep_steps=False, sparse=None):
     """Levenberg-Marquardt (or Gauss-Newton, method='gn') with the points eliminated by the Schur complement.
     The iteration is slamfoundry.opt.solve's, step for step: D = diag(H) ('marquardt') or I ('levenberg'), mu_0 = tau
     (marquardt) or tau max diag(H), gain ratio eq-gain, Nielsen's update, the same stopping tests. Only the linear
     solve differs. fixed: see free_mask. Returns the state and a SolveReport filled like opt.solve's; with keep_steps the
     accepted steps (dc, dp, D, mu) are kept (key "steps"), for the gauge identity of eq-ba-gauge-step. When the iterations run out,
     converged stays False without a last look: the look costs a linearisation, which local_ba would pay at every
-    keyframe."""
+    keyframe.
+
+    sparse: the reduced camera matrix is kept dense, (C cdim)^2 numbers, or as its non-zero blocks, factorised by a sparse
+    Cholesky. None lets the measured rule of docs/native-kernels.md choose, which keeps it dense for few cameras and where
+    most cameras share points; True or False forces one. The two find the same minimum with other rounding. Block-sparse
+    runs on the processor."""
     free, cuda = free_mask(len(s.T), prob.cdim, fixed), _native.cuda("ba")
-    if cuda and type(prob) is BA and prob.K is None and kernel == L2 and not keep_steps and len(prob.ci) >= _CUDA_MIN:
+    reduced = _reduced(prob, len(s.T), len(s.X), sparse)
+    if reduced is None and cuda and type(prob) is BA and prob.K is None and kernel == L2 and not keep_steps and len(prob.ci) >= _CUDA_MIN:
         at = _LinearCuda(cuda, prob, s, free, scaling)
     else:
-        at = _Linear(prob, s, kernel, free, scaling)
+        at = _Linear(prob, s, kernel, free, scaling, reduced)
     hist = SolveReport(cost=[at.F], finite=bool(np.isfinite(at.F)), held=int((~free).sum()),
                        unknowns=int(free.sum()) + 3 * len(s.X))
     hist["steps"] = [] if keep_steps else None
@@ -398,12 +486,16 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
     if not (hist["finite"] and np.isfinite(g_max)):   # after a step, or a Jacobian that holds NaN or inf
         hist.stop = "not finite"
     out = at.s
-    hist.normal_at(partial(_normal_matrix, prob, out, kernel, free), "COLAMD")   # minimum degree on A + A^T takes 9 x as long here
-    hist.factor_at(partial(_factor, prob, out, kernel, free), partial(_layout, prob, out, free))
+    if reduced is None and len(s.T) * prob.cdim < core._FROM:
+        hist.normal_at(partial(_normal_matrix, prob, out, kernel, free), "COLAMD")   # minimum degree on A + A^T takes 9 x as long here
+    else:   # points first, then the cameras: COLAMD fills 9 GB at 1000 cameras of a drive, where this takes 1.1 GB
+        place = np.arange(len(s.T) * prob.cdim) if reduced is None else reduced.matrix.place
+        hist.normal_at(partial(_normal_matrix, prob, out, kernel, free, place), "NATURAL")
+    hist.factor_at(partial(_factor, prob, out, kernel, free, sparse), partial(_layout, prob, out, free))
     return out, hist
 
 
-def _factor(prob, s, kernel, free):
+def _factor(prob, s, kernel, free, sparse=None):
     """SolveReport.weakest's factorisation at s: the points' blocks inverted and the reduced camera system factorised once, as in a
     step; solve(b) then costs two passes over the observations. b and x are over the free unknowns, cameras first."""
     U, V, W, _, _ = normal_blocks(prob, s, kernel, len(s.T), len(s.X))
@@ -416,27 +508,38 @@ def _factor(prob, s, kernel, free):
     seen = np.argsort(ci, kind="stable")                          # H_cp by blocks, row by camera: nothing to sum or convert
     E = sp.bsr_matrix((W[seen], pj[seen], np.r_[0, np.cumsum(np.bincount(ci, minlength=C))]), shape=(C * c, 3 * P))
     ET = E.T
+    reduced = _reduced(prob, C, P, sparse)
     for mu in (1e-12, 1e-8):
         Um, Vm = U + mu * D[0][:, :, None] * np.eye(c), V + mu * D[1][:, :, None] * np.eye(3)
         try:
-            if kernels is None:
-                S, _, _, Vi = reduced_camera_matrix(Um, Vm, W, ci, pj)
+            if reduced is not None:
+                back, _, Vi = reduced.factor(Um, Vm, W, np.zeros((C, c)), np.zeros((P, 3)), free)
             else:
-                Vi = kernels.inverse(Vm)
-                S = kernels.schur(Um, Vi, W, ci, pj, np.zeros((C, c)), np.zeros((P, 3)))[0]
-            S = S[np.ix_(free, free)]
-            q = 1.0 / np.sqrt(np.diag(S))
-            F = cho_factor(S * q[:, None] * q[None, :])
+                if kernels is None:
+                    S, _, _, Vi = reduced_camera_matrix(Um, Vm, W, ci, pj)
+                else:
+                    Vi = kernels.inverse(Vm)
+                    S = kernels.schur(Um, Vi, W, ci, pj, np.zeros((C, c)), np.zeros((P, 3)))[0]
+                S = S[np.ix_(free, free)]
+                q = 1.0 / np.sqrt(np.diag(S))
+                back = partial(_scaled_cho_solve, cho_factor(S * q[:, None] * q[None, :]), q, free)
         except (np.linalg.LinAlgError, ValueError):
             continue
 
         def solve(b):
             bp = b[nf:].reshape(P, 3)
-            x = np.zeros(C * c)
-            x[free] = q * cho_solve(F, q * (b[:nf] - (E @ np.einsum("pij,pj->pi", Vi, bp).ravel())[free]))
+            rhs = np.zeros(C * c)
+            rhs[free] = b[:nf] - (E @ np.einsum("pij,pj->pi", Vi, bp).ravel())[free]
+            x = back(rhs)
             return np.r_[x[free], np.einsum("pij,pj->pi", Vi, bp - (ET @ x).reshape(P, 3)).ravel()]
         return solve, np.r_[D[0].ravel()[free], D[1].ravel()], mu
     return None
+
+
+def _scaled_cho_solve(F, q, free, b):
+    x = np.zeros(len(free))
+    x[free] = q * cho_solve(F, q * b[free])
+    return x
 
 
 def _layout(prob, s, free):
@@ -453,13 +556,19 @@ def _layout(prob, s, free):
     return [("camera", i) for i in range(C)] + [("point", j) for j in range(P)], block, np.r_[cam.ravel()[free], np.full(3 * P, size)]
 
 
-def _normal_matrix(prob, s, kernel, free):
-    """H of the free unknowns at s, cameras first, built on the processor whichever path solved."""
+def _normal_matrix(prob, s, kernel, free, place=None):
+    """H of the free unknowns at s, built on the processor whichever path solved: cameras first, or with place, the order of
+    the camera coordinates in a sparse factorisation, the points first and then the cameras in that order."""
     U, V, W, _, _ = normal_blocks(prob, s, kernel, len(s.T), len(s.X))
     E = _E(W, prob.ci, prob.pj, len(U), len(V))
     U, V = (sp.bsr_matrix((B, np.arange(len(B)), np.arange(len(B) + 1))) for B in (U, V))  # full_hessian's block_diag is 100 x slower
     keep = np.r_[free, np.ones(V.shape[0], bool)]
-    return sp.bmat([[U, E], [E.T, V]], format="csr")[keep][:, keep]
+    H = sp.bmat([[U, E], [E.T, V]], format="csr")[keep][:, keep]
+    if place is None:
+        return H
+    nf = int(free.sum())
+    order = np.r_[np.arange(nf, H.shape[0]), np.argsort(place[free], kind="stable")]
+    return H[order][:, order]
 
 
 class FullProblem:

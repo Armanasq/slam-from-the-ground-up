@@ -172,12 +172,10 @@ class _Structure:
                 self.chunks.append((slice(a, b), u, pos, where[a:b] % chunk, int(where[b - 1] % chunk) + 1))
 
     def _order(self):
-        """A fill-reducing order (SuperLU's minimum degree) found once, and the CSC pattern of H in that order. The compiled
-        Cholesky factorisation keeps its symbolic step as well; SuperLU, which runs without it, repeats that on every call."""
-        d = np.where(self.rows == self.cols, 1.0 + np.bincount(self.rows, minlength=self.N)[self.rows], 1e-3)
-        A = sp.csc_matrix((d, (self.rows, self.cols)), shape=(self.N, self.N))
-        self.place = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True)).perm_c
-        P = sp.csc_matrix((np.arange(1, len(d) + 1), (self.place[self.rows], self.place[self.cols])), shape=A.shape)
+        """A fill-reducing order found once, and the CSC pattern of H in that order. The compiled Cholesky factorisation keeps
+        its symbolic step as well; SuperLU, which runs without it, repeats that on every call."""
+        self.place = _minimum_degree(self.rows, self.cols, self.N)
+        P = sp.csc_matrix((np.arange(1, len(self.rows) + 1), (self.place[self.rows], self.place[self.cols])), shape=(self.N, self.N))
         P.sort_indices()
         self.csc = P.data - 1, P.indices, P.indptr
 
@@ -237,16 +235,8 @@ class _Structure:
         kernel = _native.load("chol")
         if kernel:
             self.chol = self.chol or kernel.Cholesky(ptr, ind)
-            chol = self.chol
-            if chol.solve(Hkk[data], np.zeros(self.N)) is None:
-                raise np.linalg.LinAlgError("normal matrix is not positive definite")
-            count = chol.factorisations
-            return lambda b: chol.again(ordered(b), count)[self.place]
-        lu = splu(sp.csc_matrix((Hkk[data], ind, ptr), shape=(self.N, self.N)), permc_spec="NATURAL",
-                  diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
-        if not (lu.U.diagonal() > 0).all():
-            raise np.linalg.LinAlgError("normal matrix is not positive definite")
-        return lambda b: lu.solve(ordered(b))[self.place]
+        back = _cholesky(Hkk[data], ind, ptr, self.chol if kernel else None)
+        return lambda b: back(ordered(b))[self.place]
 
     def _schur(self, Hkk, Hke, Hee):
         """Eliminate: with H_ee = A A^T block by block and F = H_ke A^-T, the reduced matrix is S = H_kk - F F^T
@@ -281,6 +271,110 @@ class _Structure:
     def split(self, dx):
         """Stacked step -> {type: (n, dim)}."""
         return {t: dx[self.off[t]:self.off[t] + self.n[t] * d].reshape(-1, d) for t, d in self.dims.items()}
+
+
+# ---------------- one sparse matrix, factorised many times ----------------
+
+# When the reduced matrix of an elimination, n unknowns square, is kept sparse (measured, "The reduced camera matrix" in
+# docs/native-kernels.md): from _FROM unknowns on, where the factor holds at most _SHARE n^2 numbers. Without the compiled
+# factorisation the sparse form pays later, and its factor is not known beforehand: blocks then stand for it. Above
+# _DENSE_TO unknowns the dense form needs more than 4 GB and is left as soon as the sparse one is the smaller.
+_FROM, _SHARE = 600, 0.25
+_FROM_NUMPY, _SHARE_NUMPY = 1800, 0.1
+_DENSE_TO = 12000
+
+
+def _may_pay(n, fill):
+    """Whether it is worth looking for the sparse form of a reduced matrix of n unknowns, `fill` of whose blocks are not
+    zero. The factor holds at least the lower half of them, so a fuller matrix cannot pass _pays."""
+    if n > _DENSE_TO:
+        return fill <= 0.5
+    if _native.load("chol") is None:
+        return n >= _FROM_NUMPY and fill <= _SHARE_NUMPY
+    return n >= _FROM and fill <= 2 * _SHARE
+
+
+def _pays(matrix):
+    """The second half of the rule, for a _Sparse that _may_pay: its symbolic step tells the size of the factor."""
+    return matrix.chol is None or matrix.n > _DENSE_TO or matrix.chol.n_L <= _SHARE * matrix.n ** 2
+
+def _minimum_degree(rows, cols, n):
+    """The place of each of n unknowns in SuperLU's minimum-degree order of the symmetric pattern that has a number at
+    (rows, cols), each pair once, every diagonal one among them."""
+    d = np.where(rows == cols, 1.0 + np.bincount(rows, minlength=n)[rows], 1e-3)
+    A = sp.csc_matrix((d, (rows, cols)), shape=(n, n))
+    return splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True)).perm_c
+
+
+def _cholesky(data, ind, ptr, chol, lower=False):
+    """Factorise the symmetric positive definite matrix of the CSC pattern (ptr, ind) with the values data, in the order it
+    has; returns solve(b). chol: the compiled factorisation of this pattern, which reads the lower triangle and whose solve
+    holds until the next factorisation; None for SuperLU, and then lower says that only the lower triangle is given.
+    Raises LinAlgError when the matrix is not positive definite."""
+    n = len(ptr) - 1
+    if chol is not None:
+        if chol.solve(data, np.zeros(n)) is None:
+            raise np.linalg.LinAlgError("normal matrix is not positive definite")
+        count = chol.factorisations
+        return lambda b: chol.again(b, count)
+    A = sp.csc_matrix((data, ind, ptr), shape=(n, n))
+    if lower:
+        A = (A + sp.tril(A, -1).T).tocsc()
+    lu = splu(A, permc_spec="NATURAL", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
+    if not (lu.U.diagonal() > 0).all():
+        raise np.linalg.LinAlgError("normal matrix is not positive definite")
+    return lu.solve
+
+
+class _Sparse:
+    """A symmetric positive definite matrix of one pattern made of blocks, factorised many times: the reduced matrix of an
+    elimination (ba.solve, solve()) where most of its blocks are zero. rows, cols say where each value stands: every entry
+    once or as both of a symmetric pair, of which the first is read; every diagonal entry must be among them. block[i] is the
+    variable of unknown i. The variables are put in a minimum-degree order, their unknowns staying together, and the
+    symbolic step of the factorisation is done once, here."""
+
+    def __init__(self, rows, cols, block):
+        n, nv = len(block), int(block.max()) + 1
+        B = sp.csr_matrix((np.ones(len(rows)), (block[rows], block[cols])), shape=(nv, nv))
+        B = (B + B.T).tocoo()
+        order = np.argsort(_minimum_degree(B.row, B.col, nv)[block], kind="stable")
+        self.n, self.place = n, np.empty(n, int)
+        self.place[order] = np.arange(n)
+        i, j = self.place[rows], self.place[cols]
+        key, self.take = np.unique(np.minimum(i, j) * n + np.maximum(i, j), return_index=True)   # column, then row: CSC
+        self.col, self.ind = (x.astype(np.int32) for x in np.divmod(key, n))
+        self.ptr = np.r_[0, np.cumsum(np.bincount(self.col, minlength=n))].astype(np.int32)
+        self.diag = self.ptr[:-1]
+        if not np.array_equal(self.ind[self.diag], np.arange(n)):
+            raise ValueError("a diagonal entry is missing from the pattern")
+        kernel = _native.load("chol")
+        self.chol = kernel.Cholesky(self.ptr, self.ind) if kernel else None
+
+    def factor(self, values, free=None):
+        """Factorise the matrix that has `values` at (rows, cols), scaled to a unit diagonal (which changes only the
+        rounding); returns solve(b). An unknown outside free is held: its row, column and x are zero. With the compiled
+        factorisation, solve holds until the next call of factor. Raises LinAlgError when the matrix is not positive
+        definite."""
+        data = np.ravel(values)[self.take]
+        held = np.zeros(self.n, bool)
+        if free is not None:
+            held[self.place] = ~free
+            data[held[self.ind] | held[self.col]] = 0.0
+            data[self.diag[held]] = 1.0
+        d = data[self.diag]
+        if not (d > 0).all():
+            raise np.linalg.LinAlgError("reduced matrix has a non-positive diagonal")
+        q = 1.0 / np.sqrt(d)
+        data *= q[self.ind]
+        data *= q[self.col]
+        back = _cholesky(data, self.ind, self.ptr, self.chol, lower=True)
+
+        def solve(b):
+            y = np.empty(self.n)
+            y[self.place] = b
+            y[held] = 0.0
+            return (q * back(q * y))[self.place]
+        return solve
 
 
 def _free(fixed, n, d):
