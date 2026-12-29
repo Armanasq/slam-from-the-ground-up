@@ -13,7 +13,8 @@ truth_jump.py; the reference is the filter with nothing covered. Written before:
 
 Scans from elsewhere, 28 December 2026: 1, 3 and 10 scans recorded more than 150 m away in place of the covered ones, third and fourth version. Written before the run on these places, after
 trials on 80 others: the fourth recovers at least as many places as the third after every number of covered scans, and at least 36 and 32 of 40 after 1 and 3 scans from elsewhere. That
-was for ten scans refused in a row and passed, but ten cost a fast car its map (ledger). With three it FAILS at the last bar: 30 of 40 after 3 scans from elsewhere."""
+was for ten scans refused in a row and passed, but ten cost a fast car its map (ledger). With three it FAILS at the last bar: 30 of 40 after 3 scans from elsewhere. With a new map after
+three refusals, on the same places, so no new test: 35 (29 December 2026)."""
 import copy
 import multiprocessing as mp
 
