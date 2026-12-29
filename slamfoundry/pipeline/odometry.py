@@ -6,6 +6,8 @@
 
 A topic that is not named is taken from the bag if there is only one of its type. notes holds what a reader of the result should know, in words.
 The estimators are lio.Odometry and vio.StereoInertial; what they cannot do stands there and in docs/known-issues.md."""
+import contextlib
+import threading
 import warnings
 
 import numpy as np
@@ -101,6 +103,19 @@ def _longest(out, starts, ends):
     return held[best], [(what, p[0][0], p[-1][0]) for what, p in gone]
 
 
+# catch_warnings swaps state of the whole process: of two that overlap, the second to leave puts the first one's state back, and
+# warnings are then lost for good. ponytail: two recordings in one process run one after the other; per-thread capture needs Python 3.14
+_ONE_CAPTURE = threading.Lock()
+
+
+@contextlib.contextmanager
+def _said():
+    """Every warning raised inside, collected."""
+    with _ONE_CAPTURE, warnings.catch_warnings(record=True) as said:
+        warnings.simplefilter("always")
+        yield said
+
+
 def stereo_inertial(path, cameras, noise, left=None, right=None, imu=None, limit=None):
     """Poses of the IMU, T_world_imu with z up, at the keyframes. cameras: Kalibr's camchain with T_cam_imu, whose cam0 is the left camera; noise:
     Kalibr's imu.yaml. left, right, imu: topics; by default the rostopic of the two files.
@@ -113,8 +128,7 @@ def stereo_inertial(path, cameras, noise, left=None, right=None, imu=None, limit
     est, notes, wait, pairs = vio.StereoInertial(chain, vio.Noise(**sensor.noise)), [], {left: [], right: []}, []
     first, begin, last = None, None, -np.inf                                       # stamp of the first message, times of the first and the last IMU sample
     seen, used, lonely, offset = 0, 0, 0, chain["cam0"].t_d or 0.0
-    with warnings.catch_warnings(record=True) as said:
-        warnings.simplefilter("always")
+    with _said() as said:
         for m in bag.read(path, left, right, imu):
             first = m.stamp if first is None else first
             t = (m.stamp - first) / NS
