@@ -1,10 +1,13 @@
 """Chapter 08 checks. Independent answers: hand calculations on synthetic images (a ramp, a constructed FAST corner,
 a half-plane edge), bit counts by np.unpackbits, OpenCV's FAST and norm(), exact projections through a known pose,
 and a Fourier shift of known size."""
+import contextlib
+
 import cv2
 import numpy as np
+import pytest
 from scipy import ndimage
-from slamfoundry import features as ft, pose
+from slamfoundry import _native, features as ft, pose
 
 rng = np.random.default_rng(8)
 
@@ -16,6 +19,23 @@ def test_hamming_equals_bit_count_and_opencv():
     by_bits = np.unpackbits(d1[:, None, :] ^ d2[None, :, :], axis=-1).sum(-1)
     assert (D == by_bits).all()
     assert D[3, 7] == cv2.norm(d1[3], d2[7], cv2.NORM_HAMMING)
+
+
+@pytest.mark.parametrize("compiled", [True, False])
+def test_nearest_is_the_start_of_a_stable_sort_of_the_bit_counts(compiled):
+    """300 rows, more than one block of the NumPy code; one bit set or not in each byte, so most distances repeat."""
+    r = np.random.default_rng(1)
+    d1, d2 = (r.integers(0, 2, (n, 32), dtype=np.uint8) for n in (300, 70))
+    D = np.unpackbits(d1[:, None, :] ^ d2[None, :, :], axis=-1).sum(-1, dtype=np.int32)     # not the library's counts
+    with contextlib.nullcontext() if compiled else _native.off():
+        for n2 in (70, 2, 1):
+            for k in (1, 2, 3):
+                idx, dist = ft.nearest(d1, d2[:n2], k)
+                ref = np.argsort(D[:, :n2], axis=1, kind="stable")[:, :k]
+                assert np.array_equal(idx, ref) and np.array_equal(dist, np.take_along_axis(D[:, :n2], ref, 1))
+                assert idx.dtype == np.int64 and dist.dtype == np.int32
+        idx, dist = ft.nearest(d1[:0], d2)
+        assert idx.shape == dist.shape == (0, 2)
 
 
 def test_structure_tensor_of_a_ramp_by_hand():

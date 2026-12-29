@@ -3803,7 +3803,10 @@ knn(D, k=2)
 
 ~~~~text
 nearest(d1, d2, k=2)
-    knn(hamming(d1, d2), k): the k nearest descriptors of d2 for every one of d1, indices and distances (N1, k).
+    knn(hamming(d1, d2), k): the k nearest descriptors of d2 for every one of d1, indices (int64) and distances
+    (int32) of shape (N1, k). Of equal distances the lower row of d2 comes first. With fewer than k rows in d2, as many
+    columns as d2 has rows. The (N1, N2) matrix is never held: the kernels keep the two best of each row (k <= 2), and
+    the NumPy code takes 128 rows of d1 at a time.
 ~~~~
 
 ### `features.ratio_test`

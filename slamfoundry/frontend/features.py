@@ -174,13 +174,25 @@ def knn(D, k=2):
     return idx, np.take_along_axis(D, idx, 1)
 
 
+_CUDA_MIN = 128, 128 * 128     # rows of d1 and pairs of rows from which the card is faster than the CPU kernel
+
+
 def nearest(d1, d2, k=2):
-    """knn(hamming(d1, d2), k): the k nearest descriptors of d2 for every one of d1, indices and distances (N1, k)."""
-    gpu = _native.cuda("features")
-    if gpu is not None and k <= 2 <= len(d2) and d1.shape[1:] == d2.shape[1:] == (32,):
-        idx, dist = gpu.nearest(d1, d2)
-        return idx[:, :k], dist[:, :k]
-    return knn(hamming(d1, d2), k)
+    """knn(hamming(d1, d2), k): the k nearest descriptors of d2 for every one of d1, indices (int64) and distances
+    (int32) of shape (N1, k). Of equal distances the lower row of d2 comes first. With fewer than k rows in d2, as many
+    columns as d2 has rows. The (N1, N2) matrix is never held: the kernels keep the two best of each row (k <= 2), and
+    the NumPy code takes 128 rows of d1 at a time."""
+    if k in (1, 2) and len(d2) >= 2:
+        gpu = _native.cuda("features")
+        if gpu is not None and len(d1) >= _CUDA_MIN[0] and len(d1) * len(d2) >= _CUDA_MIN[1] and d1.shape[1:] == d2.shape[1:] == (32,):
+            idx, dist = gpu.nearest(d1, d2)
+            return idx[:, :k], dist[:, :k]
+        kernel = _native.load("features")
+        if kernel is not None:
+            idx, dist = kernel.nearest(d1, d2)
+            return idx[:, :k], dist[:, :k]
+    parts = [knn(hamming(d1[s:s + 128], d2), k) for s in range(0, max(len(d1), 1), 128)]
+    return tuple(np.concatenate(a) for a in zip(*parts))
 
 
 def ratio_test(dist, r=0.8):
