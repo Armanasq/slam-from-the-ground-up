@@ -584,6 +584,15 @@ def test_lost_goes_only_where_it_is_not_trusted_and_a_piece_has_its_own_frame(mo
     assert [v["state"] for v in values] == ["ok", "weak", "lost", "lost", "weak", "ok"] and [v["piece"] for v in values] == list("000112")
 
 
+def test_no_piece_number_is_used_twice_after_the_odometry_falls_back(monkeypatch):
+    """An old map taken up again brings its piece back. What starts after a clock jump has to lie above the highest piece that went out."""
+    module, node = a_node(monkeypatch)
+    for k, piece in enumerate([0, 1, 0]):
+        node.publish(node.core, result(module, k, "ok", piece))
+    assert node.core.next_piece == 2
+    node.close()
+
+
 def test_a_node_told_to_stop_does_so_at_the_first_frame_of_a_new_piece(monkeypatch):
     """A lost frame of the same piece does not stop it; the first of the next one does, lost or not, and nothing of that piece goes out."""
     module, node = a_node(monkeypatch, stop_on_new_piece=True)

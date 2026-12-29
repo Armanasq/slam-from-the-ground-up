@@ -349,7 +349,7 @@ class LiveNode(Node):
             return
         state, piece, why = r.health
         piece += core.piece
-        core.next_piece = piece + 1
+        core.next_piece = max(core.next_piece, piece + 1)          # a piece can fall back to an earlier one; no number is used twice
         for stamp, T, of in r.keyframes:
             self.keyframes.publish(self.message(stamp, T, r.child, piece=core.piece + of))
         head = self.message(r.stamp, np.eye(4), r.child).header
