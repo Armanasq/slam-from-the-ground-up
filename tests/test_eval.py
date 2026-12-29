@@ -96,6 +96,15 @@ def test_associate_compares_the_integers_of_two_trajectories():
         ev.associate(a, b.seconds(), 0.02)
 
 
+def test_associate_stamps_at_the_two_ends_of_int64():
+    lo, hi, s = -2**63, 2**63 - 1, 10**9
+    run = lambda a, b: Trajectory(np.array([a, b]), np.stack([np.eye(4)] * 2))
+    i, j = ev.associate(run(lo, hi), run(lo + 5, hi - 5), 1.0)
+    assert list(i) == [0, 1] and list(j) == [0, 1]
+    with pytest.warns(RuntimeWarning, match="one clock"):          # 2^64 ns apart, as an int64 difference 1 s
+        assert not len(ev.associate(run(lo, lo + s), run(hi - s, hi), 10.0)[0])
+
+
 def test_associate_says_when_the_clocks_or_the_units_differ():
     """Silent where nothing matches for another reason: between two samples, as in a scan over offsets, or whole numbers without tolerance."""
     t = 0.1 * np.arange(50)

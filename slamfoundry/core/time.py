@@ -10,6 +10,7 @@ resolved to microseconds; int64 nanoseconds hold +-292 years exactly, and the di
 - parse_sec(text): a decimal string of seconds ('1305031102.175304') to int64 ns, exactly, from its digits;
 - to_ns(seconds) / to_sec(ns, epoch): the conversions for numbers, where float rounding is unavoidable and stated;
 - shift(stamps, offset_ns): the time-offset model of chapter 21, t_reference = t_sensor + t_d, applied as integers;
+- apart(a, b): |b - a| of two stamps as uint64. The difference of two int64 numbers need not fit into int64;
 - int_ns(x): a stamp that someone passed in, as int64. NumPy's own casts cut a fraction off and let a large number wrap round, both
   without a word; this raises instead.
 """
@@ -63,12 +64,18 @@ def int_ns(x, what="stamps"):
     return a.astype(np.int64)                                   # Python integers beyond 64 bits are objects, and raise here
 
 
+def apart(a, b):
+    """|b - a| of int64 stamps (any shapes that broadcast), ns, as uint64: exact over all of int64, where the int64 difference wraps round from
+    2^63 ns on without a word."""
+    return np.subtract(np.maximum(a, b), np.minimum(a, b), dtype=np.int64).astype(np.uint64)         # the bits of the wrapped difference
+
+
 def check_step(stamps, stacklevel=3):
     """Warn when stamps (N,) are too close together (median) to be nanoseconds, just before they are used as such: under 10 ns, as
     whole seconds are, or under 10 us when they count from an epoch (above 1e9), as Unix milliseconds are, and microseconds above 100 Hz.
     No sensor or tracker gives poses at more than 100 kHz. What it lets through: a single stamp, and milliseconds from zero, which look
     like the small numbers of a test."""
-    step = np.median(np.diff(stamps)) if len(stamps) > 1 else np.inf
+    step = np.median(apart(stamps[1:], stamps[:-1])) if len(stamps) > 1 else np.inf
     if step < (10 if stamps[0] < NS else 10_000):
         warnings.warn(f"the stamps are {step:g} ns apart; are they in s, ms or us? slamfoundry counts int64 nanoseconds (core.time.to_ns)",
                       RuntimeWarning, stacklevel=stacklevel)

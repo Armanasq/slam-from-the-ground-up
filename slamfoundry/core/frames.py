@@ -22,7 +22,7 @@ lookup_latest(..., now, max_age_ns) refuses a "latest" transform older than max_
 import numpy as np
 from . import lie
 from .pose import rigid_fault
-from .time import int_ns
+from .time import apart, int_ns
 
 EXTRAPOLATE = ("raise", "hold", "twist")
 METHODS = ("se3", "so3xr3")
@@ -62,19 +62,20 @@ def interpolate_poses(stamps, T, query, method="se3", extrapolate="raise", max_g
     if len(stamps) == 1:
         if extrapolate == "twist" and np.any(outside):
             raise ExtrapolationError(f"{name}: one sample has no twist to extrapolate with")
-        _gap_check(np.abs(q - stamps[0]), outside, max_gap_ns, name)
+        _gap_check(apart(q, stamps[0]), outside, max_gap_ns, name)
         return np.broadcast_to(T[0], q.shape + (4, 4)).copy()
     k = np.clip(np.searchsorted(stamps, q, "right") - 1, 0, len(stamps) - 2)
     t0, t1 = stamps[k], stamps[k + 1]
-    span = t1 - t0
+    span = apart(t0, t1)                                       # uint64: the two can be further apart than int64 holds
     if max_gap_ns is not None:
-        inside_gap = (~outside) & (span > max_gap_ns) & (q != t0) & (q != t1)        # a sample's own stamp bridges nothing
+        inside_gap = (~outside) & (span > _gap(max_gap_ns)) & (q != t0) & (q != t1)  # a sample's own stamp bridges nothing
         if np.any(inside_gap):
             raise StaleDataError(f"{name}: stamp {q[inside_gap].ravel()[0]} ns falls in a "
                                  f"{span[inside_gap].ravel()[0]} ns gap > max_gap {max_gap_ns} ns")
-        dist = np.where(before, stamps[0] - q, np.where(after, q - stamps[-1], 0))
+        dist = np.where(before, apart(q, stamps[0]), np.where(after, apart(q, stamps[-1]), np.uint64(0)))
         _gap_check(dist, outside, max_gap_ns, name)
-    s = (q - t0).astype(float) / span.astype(float)           # exact integers in, one rounding out
+    since = apart(t0, q).astype(float)
+    s = np.where(q < t0, -since, since) / span.astype(float)  # exact integers in, one rounding out
     if extrapolate == "hold":
         s = np.clip(s, 0.0, 1.0)
     A, B = T[k], T[k + 1]
@@ -89,8 +90,13 @@ def interpolate_poses(stamps, T, query, method="se3", extrapolate="raise", max_g
     return np.where((s == 0)[..., None, None], A, np.where((s == 1)[..., None, None], B, out))
 
 
+def _gap(max_gap_ns):
+    """max_gap_ns as the uint64 that lengths of time are: NumPy would compare a uint64 with a signed integer as floats."""
+    return np.uint64(int(max(0, min(max_gap_ns, 2**64 - 1))))
+
+
 def _gap_check(dist, outside, max_gap_ns, name):
-    if max_gap_ns is not None and np.any(outside & (dist > max_gap_ns)):
+    if max_gap_ns is not None and np.any(outside & (dist > _gap(max_gap_ns))):
         raise StaleDataError(f"{name}: extrapolating {dist[outside].max()} ns past the data, > max_gap {max_gap_ns} ns")
 
 

@@ -4,7 +4,7 @@ Trajectories are arrays of 4x4 poses T_WB(i) (body in world) with timestamps in 
 """
 import warnings
 import numpy as np
-from ..core.time import NS, check_step, shift, to_ns
+from ..core.time import NS, apart, check_step, shift, to_ns
 from ..core.pose import inv_T, rotation_angle, umeyama        # umeyama also serves frontend.registration
 
 
@@ -22,15 +22,21 @@ def associate(t_ref, t_est, max_dt, offset=0.0):
     t_est = np.asarray(t_est) + offset
     j = np.clip(np.searchsorted(t_ref, t_est), 1, len(t_ref) - 1)
     left, right = t_ref[j - 1], t_ref[j]
-    j = np.where(np.abs(t_est - left) <= np.abs(right - t_est), j - 1, j)
-    ok = np.abs(t_ref[j] - t_est) <= max_dt
+    j = np.where(_off_by(t_est, left) <= _off_by(right, t_est), j - 1, j)
+    ok = _off_by(t_ref[j], t_est) <= max_dt
     if not ok.any():
         _question_times(t_ref, t_est, max_dt)
     i_ref, i_est = j[ok], np.nonzero(ok)[0]
-    order = np.lexsort((np.abs(t_ref[i_ref] - t_est[i_est]), i_ref))    # one estimate per reference sample: its nearest
+    order = np.lexsort((_off_by(t_ref[i_ref], t_est[i_est]), i_ref))    # one estimate per reference sample: its nearest
     _, first = np.unique(i_ref[order], return_index=True)
     keep = order[first]
     return i_ref[keep], i_est[keep]
+
+
+def _off_by(a, b):
+    """|a - b|, of integer times over all of int64 (core.time.apart)."""
+    a, b = np.asarray(a), np.asarray(b)
+    return apart(a, b) if a.dtype.kind in "iu" and b.dtype.kind in "iu" else np.abs(a - b)
 
 
 def _in_ns(ref, est, max_dt, offset):
@@ -47,7 +53,7 @@ def _question_times(t_ref, t_est, max_dt):
     compared within a fraction, such as 0.01 s. Between two samples, as in a scan over offsets, no match is an answer."""
     if not len(t_est):
         return
-    if max(t_ref[0] - t_est[-1], t_est[0] - t_ref[-1]) > max_dt:
+    if t_ref[0] > t_est[-1] and _off_by(t_ref[0], t_est[-1]) > max_dt or t_est[0] > t_ref[-1] and _off_by(t_est[0], t_ref[-1]) > max_dt:
         why = f"the reference spans {t_ref[0]:.10g} to {t_ref[-1]:.10g} and the estimate {t_est[0]:.10g} to {t_est[-1]:.10g}; is it one clock?"
     elif 0 < max_dt < 1 and np.asarray(t_ref).dtype.kind in "iu":
         why = f"the times are whole numbers and max_dt is {max_dt:g}; are they in nanoseconds and seconds?"
