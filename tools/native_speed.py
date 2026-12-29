@@ -3,12 +3,35 @@
 Run on an idle core: OPENBLAS_NUM_THREADS=1 taskset -c 2 python tools/native_speed.py [features ...]
 The two are timed in turn (best of 7), so that a change of load hits both. Bars, set before any kernel was timed: kernel
 at least 5 times faster, job at least 1.5 times. A kernel under either bar is deleted. The outputs are compared here
-too, on the same real input."""
+too, on the same real input.
+
+usage: python tools/native_speed.py --check [--store] [--only CASE ...] [--repeats N] [--plant FACTOR] [--file PATH]
+
+The check: has a kernel become slower? A fixed set of made-up inputs, no data needed, under a minute (storing: under three). Of every case the ratio of the
+kernel's CPU time to its NumPy twin's, on this machine, the two timed in turns, is compared with the ratio stored in
+tools/speed_ratios.json (--store writes it). Ratios and no milliseconds, so that the stored numbers mean something elsewhere; they still
+hang on the processor and on NumPy's build, so on another machine store them first, from a commit that is trusted. --plant 1.3 makes every
+call into a kernel 1.3 times as long, to see that the check notices.
+
+The rule: a case is over when its ratio is more than sqrt(1.3) = 1.14 times the stored one, the middle between no change and the
+slowdown to be found; a case that is over is measured twice more, and is slower if the middle one of the three is over. A ratio is the
+least of 9 kernel times over the least of 9 NumPy times, the kernel called as often as fills 5 ms. A stored ratio is the middle one of 5,
+taken in five rounds over all cases. A case has to spend most of its time inside the kernel (here 74 % or more), or a slower kernel cannot
+be seen. The check passes its own test if a planted slowdown of 1.3 is found in every case and 20 repeats without one report nothing."""
+import argparse
+import contextlib
 import copy
+import ctypes
+import json
 import os
+import platform
 import sys
 import time
 import timeit
+
+if "--check" in sys.argv:                                               # one thread on both sides: a ratio of CPU times of this thread
+    os.environ.update({v: "1" for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "SLAMFOUNDRY_THREADS")})
+    os.environ["SLAMFOUNDRY_CUDA"] = "0"
 
 import numpy as np
 
@@ -1017,6 +1040,305 @@ def run_graph(path=None, max_iter=100):
     return ok and same
 
 
+# ---------- the check against stored ratios ----------
+
+LIMIT, PAIRS, FILLS = 1.3 ** 0.5, 9, 5e-3
+STORED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "speed_ratios.json")
+
+
+def cases():
+    """{name: (kernel module, f)}: f() does the work with the kernel where one is loaded and in NumPy inside _native.off(). Inputs are
+    made here from fixed seeds, sized so that most of a call is inside the kernel."""
+    from types import SimpleNamespace
+
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    from slamfoundry import direct, factors, grid, maps, place, preint, registration, tsdf
+    from slamfoundry.core import lie as groups
+    from slamfoundry.core.pose import rotvec_to_R
+    rng = np.random.default_rng(0)
+    out = {}
+
+    st = ba.synthetic_scene(n_cams=30, n_pts=500, stereo=True)
+    q, s = st["prob"], st["init"]
+    T, Xs, seen = s.T[q.ci][:3000], s.X[q.pj][:3000], q.z[:3000]         # arrays that fit the cache: larger ones move the ratio by where they lie
+    out["ba jacobians"] = "ba", lambda: ba.pinhole_blocks(T, Xs, q.K, seen, q.b)
+    made = q.blocks(s)                                                   # residuals and Jacobians once, so that the sums are timed
+    held = SimpleNamespace(blocks=lambda s: made, cdim=q.cdim, ci=q.ci, pj=q.pj)
+    out["ba normal equations"] = "ba", lambda: ba.normal_blocks(held, s)
+    blocks = ba.normal_blocks(q, s)
+    U, V = (B + 1e-3 * np.einsum("nii->ni", B)[:, :, None] * np.eye(B.shape[1]) for B in blocks[:2])
+    free = ba.free_mask(len(U), U.shape[1], [0])
+    out["ba schur"] = "ba", lambda: ba.schur_solve(U, V, blocks[2], q.ci, q.pj, blocks[3], blocks[4], free)
+
+    import scipy.sparse as sp
+    from scipy.sparse.linalg import splu
+    n = 3000
+    band = sp.diags([rng.uniform(-1, 1, n - k) for k in (1, 2, 40)], [-1, -2, -40], (n, n))
+    A = (band + band.T + 8 * sp.identity(n)).tocsc()
+    b = rng.normal(size=n)
+
+    def factorise():                                                     # the two branches of optim.solve
+        kernel = _native.load("chol")
+        if kernel:
+            return kernel.Cholesky(A.indptr, A.indices).solve(A.data, b)
+        lu = splu(A, permc_spec="NATURAL", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
+        return lu.solve(b)
+    out["chol"] = "chol", factorise
+
+    I1 = gaussian_filter(rng.uniform(0, 255, (240, 320)), 2.0)
+    I2 = np.roll(I1, 1, 1)
+    K = np.array([[200.0, 0, 160], [0, 200.0, 120], [0, 0, 1]])
+    u = rng.uniform(8, [312, 232], (20000, 2))
+    X = direct.backproject(u, rng.uniform(3, 9, len(u)), K)
+    out["direct reference"] = "direct", lambda: (_native.load("direct").reference if _native.load("direct") else direct._reference)(I1, u, X, K)
+    ref, J = direct._reference(I1, u, X, K)
+    out["direct step"] = "direct", lambda: (_native.load("direct").step if _native.load("direct") else direct._step)(
+        I2, ref, J, X, K, np.eye(4), 0.0, 0.0, 10.0)
+
+    d1, d2 = rng.integers(0, 256, (2, 800, 32), np.uint8)
+    out["features hamming"] = "features", lambda: features.hamming(d1, d2)
+
+    m = 20000
+    Xi, Xj, Z = (lie.exp_se3(rng.normal(0, 0.5, (m, 6))) for _ in range(3))
+    factor = factors.Between(groups.SE3, "x", np.arange(m), np.arange(m), Z, factors.Noise.sigmas(np.ones(6)))
+    out["graph between"] = "graph", lambda: factor.error(Xi, Xj)
+
+    hit = np.ones((200, 200), bool)
+    hit[rng.integers(8, 192, 300), rng.integers(8, 192, 300)] = False
+    L = np.maximum(-(distance_transform_edt(hit) * 0.1) ** 2 / 0.08, -4.5).astype(np.float32)
+    cells = rng.integers(10, 190, (15, 300, 2))
+    out["grid search"] = "grid", lambda: grid._two_level(L, cells, 12, 4)
+
+    world = rng.uniform(-15, 15, (30000, 3))
+    for a, (axis, at) in enumerate(((0, 9.0), (1, -8.0), (2, -1.7))):
+        world[a * 8000:(a + 1) * 8000, axis] = at
+    scan = world[::6] + rng.normal(0, 0.02, (5000, 3))
+
+    def update():
+        m = lio.LocalMap()
+        m.add(world, np.zeros(3))
+        return m._grid() or m.tree
+    out["lidar map update"] = "lidar", update
+    there = lio.LocalMap()
+    with _native.off():
+        there.add(world, np.zeros(3))
+    start = np.eye(4)
+    start[:3, 3] = 0.2, -0.1, 0.05
+
+    def scan_to_map():
+        m = lio.LocalMap()                                               # a new one each time: the grid keeps what it found
+        m.P, m._index = there.P, {}
+        return lio.scan_to_map(scan, m, start, max_iter=5)
+    out["lidar scan to map"] = "lidar", scan_to_map
+
+    ends = rng.normal(0, 8, (20000, 3))
+    out["maps beams"] = "maps", lambda: maps.scan_update(np.zeros(3), ends, 0.4)
+
+    cam = vio.default_cam()
+    R, t = lie.exp_so3(rng.normal(0, 0.05, (400, 3))), rng.normal(0, 0.4, (400, 3))
+    point = np.array([6.0, 0.5, -0.4])
+    z = np.array([vio.project(cam, Ri, ti, point[None])[0][0] for Ri, ti in zip(R, t)]) + rng.normal(0, 1, (400, 3))
+    out["msckf triangulate"] = "msckf", lambda: vio.triangulate(cam, R, t, z, point + 0.3)
+
+    V_ = (rng.random((600, 3000)) ** 3 * (rng.random((600, 3000)) < 0.05)).astype(np.float32)
+    V_ /= V_.sum(1, keepdims=True)
+    out["place similarity"] = "place", lambda: place.similarity_matrix(V_)
+
+    gyro, acc = rng.normal(0, 0.5, (401, 3)), rng.normal([0, 0, 9.8], 1.0, (401, 3))
+    out["preint"] = "preint", lambda: preint.preintegrate(gyro, acc, 0.005, np.zeros(3), np.zeros(3), noise=(1.7e-4, 2.0e-3))
+
+    P = rng.uniform(-10, 10, (20000, 3))
+    mu, _, j = rng.uniform(-10, 10, (400, 3)), rng.integers(0, len(P), 30000), rng.integers(0, 400, 30000)
+    B = rng.normal(size=(400, 3, 3))
+    info = B @ B.transpose(0, 2, 1) + 0.1 * np.eye(3)
+    near = mu[j] + rng.normal(size=(30000, 3))
+
+    def ndt():                                                           # the two branches of registration.ndt_step
+        kernel = _native.load("registration")
+        if kernel:
+            return kernel.ndt(near, mu, info, np.arange(30000), j)
+        d = near - mu[j]
+        w = np.exp(-np.einsum("ni,nij,nj->n", d, info[j], d) / 2)
+        return registration.information_step(near, mu[j], info[j], w)
+    out["registration ndt"] = "registration", ndt
+
+    tree = registration.Tree(P)
+    queries = P[::2] + rng.normal(0, 0.1, (10000, 3))
+    def searched(f):                                                     # the tree keeps candidates of the last call of the same size:
+        def anew():                                                      # a call of one point before, so that this one searches the tree
+            tree.query(P[:1], 1)
+            return f()
+        return anew
+    near5 = lambda: tree.query(queries, 5, distance_upper_bound=2.0)
+    out["tree query"] = "tree", searched(near5)
+    out["tree query again"] = "tree", near5                              # the same points once more, answered from the candidates
+    out["tree covariances"] = "tree", searched(lambda: registration.local_covariances(P, 20, tree))
+
+    depth = 2.0 + 0.3 * np.sin(np.arange(640) / 40) + rng.normal(0, 0.005, (480, 640))
+    pinhole = np.array([[525.0, 0, 320], [0, 525.0, 240], [0, 0, 1]])
+    out["tsdf planes"] = "tsdf", lambda: tsdf.tangent_planes(depth[::2, ::2], np.diag([0.5, 0.5, 1.0]) @ pinhole)
+    pose = np.eye(4)
+    pose[:3, :3], pose[:3, 3] = rotvec_to_R([0.1, -0.2, 0.05]), (0.3, 0, 0)
+
+    half = depth[::4, ::4]                                               # the two loops of TSDF.integrate_depth
+    four = 131.25, 131.25, 80.0, 60.0
+    size, used = tsdf.N * 0.04, half > 0
+    out["tsdf touched"] = "tsdf", lambda: tsdf._touched(half, used, pose, four, 0.12, size)
+    voxels = tsdf.TSDF(0.04, 0.12)
+    blocks_ = tsdf._touched(half, used, pose, four, 0.12, size)
+    at = voxels._places(blocks_)
+    normals, q_, weight = np.tile([0.0, 0.0, 1.0], (*half.shape, 1)), half.copy(), np.ones(half.shape)
+    out["tsdf fuse"] = "tsdf", lambda: tsdf._fuse(voxels.d, voxels.w, at, blocks_, voxels.v, voxels.trunc, pose, four, half, normals, q_, weight)
+
+    sim = vio.simulate(2.4, seed=3)
+    w = vio.Window(sim.cam, vio.Noise(), n_win=100, iters=0)
+    for i_, (k, ids, obs) in enumerate(sim.frames[:8]):
+        x = vio.sim_state(sim, k)
+        pim = vio.imu_between(sim.t, sim.gyro, sim.acc, sim.t[sim.frames[i_ - 1][0]], sim.t[k], x.bg, x.ba, vio.Noise()) if i_ else None
+        w.add(sim.t[k], ids, obs, pim, x)
+        if not i_:
+            w.set_prior([1e-3] * 6 + [0.05] * 3 + [5e-3] * 3 + [0.05] * 3)
+    exact, plain = vio._imu_jac_exact, vio._imu_jac
+
+    flat = vio._Flat(w, _native.load("window")) if _native.load("window") else None   # as optimize(): once, then reduced again and again
+
+    def reduce():
+        if _native.load("window"):
+            return flat._reduced()
+        vio._imu_jac = exact                                             # the closed form, which the kernel computes
+        try:
+            return w._reduced()
+        finally:
+            vio._imu_jac = plain
+    out["window reduce"] = "window", reduce
+    return out
+
+
+class Planted:
+    """A kernel module, or an object that one made, in which every call takes `factor` times as long."""
+
+    def __init__(self, target, factor):
+        self._target, self._factor = target, factor
+
+    def __getattr__(self, name):
+        x = getattr(self._target, name)
+        if not callable(x):
+            return x
+
+        def slow(*args, **kw):
+            args = [a._target if isinstance(a, Planted) else a for a in args]
+            kw = {k: a._target if isinstance(a, Planted) else a for k, a in kw.items()}
+            t = time.thread_time()
+            out = x(*args, **kw)
+            now = time.thread_time()
+            end = now + (self._factor - 1) * (now - t)
+            while time.thread_time() < end:
+                pass
+            return self._wrap(out)
+        return slow
+
+    def _wrap(self, out):
+        if isinstance(out, tuple):
+            return tuple(map(self._wrap, out))
+        return Planted(out, self._factor) if type(out).__module__.startswith("slamfoundry._native") else out
+
+
+def calls_to_fill(f):
+    """How often f has to be called to take FILLS of CPU time."""
+    n = 1
+    while True:
+        t = time.thread_time()
+        for _ in range(n):
+            f()
+        took = time.thread_time() - t
+        if took >= FILLS:
+            return n
+        n = max(n + 1, int(n * 1.2 * FILLS / max(took, FILLS / 100)))
+
+
+def ratio(f, calls):
+    """Least CPU time of the kernel over that of its twin, PAIRS of them in turns. calls: (of f with the kernel, without) in each timing."""
+    best = [np.inf, np.inf]
+    for _ in range(PAIRS):
+        for side, n in enumerate(calls):
+            with _native.off() if side else contextlib.nullcontext():
+                t = time.thread_time()
+                for _ in range(n):
+                    f()
+                best[side] = min(best[side], (time.thread_time() - t) / n)
+    return best[0] / best[1]
+
+
+def check(argv):
+    """See the module's docstring. Returns the process's exit code."""
+    p = argparse.ArgumentParser(prog="native_speed.py --check")
+    p.add_argument("--check", action="store_true")
+    p.add_argument("--store", action="store_true")
+    p.add_argument("--only", nargs="+")
+    p.add_argument("--repeats", type=int, default=1)
+    p.add_argument("--plant", type=float)
+    p.add_argument("--file", default=STORED)
+    a = p.parse_args(argv)
+    libc = ctypes.CDLL(None)                                             # glibc gives big arrays back and faults them in anew, or not, by
+    if hasattr(libc, "mallopt"):                                         # what ran before: fixed here, so that a ratio does not hang on it
+        libc.mallopt(-3, 32 << 20), libc.mallopt(-1, 1 << 30)            # M_MMAP_THRESHOLD, M_TRIM_THRESHOLD
+    if a.plant:                                                          # before the cases are made: what they hold comes from it, and
+        for m in _native.CPU:                                            # their arrays lie as in a run without
+            if _native.load(m):
+                _native._loaded[m] = Planted(_native.load(m), a.plant)
+    every = cases()
+    unknown = set(a.only or ()) - set(every)
+    if unknown:
+        p.error(f"no case {sorted(unknown)}; there are {sorted(every)}")
+    chosen = {k: v for k, v in every.items() if not a.only or k in a.only}
+    missing = sorted({m for m, _ in chosen.values() if _native.load(m) is None})
+    if missing:
+        sys.exit(f"not built or switched off: {missing}; run python setup.py build_ext --inplace")
+    with open("/proc/cpuinfo") if os.path.exists("/proc/cpuinfo") else contextlib.nullcontext([]) as info:
+        cpu = next((line.split(":", 1)[1].strip() for line in info if line.startswith("model name")), platform.processor())
+    made = {"cpu": cpu, "numpy": np.__version__}
+    calls = {}
+    for name, (_, f) in chosen.items():
+        f()
+        with _native.off():
+            f()
+            slow = calls_to_fill(f)
+        calls[name] = calls_to_fill(f), slow
+    if a.store:
+        stored = json.loads(open(a.file).read()) if a.only and os.path.exists(a.file) else {"cases": {}}
+        got = {name: [] for name in chosen}
+        for _ in range(5):                               # in rounds, so that the five of a case lie apart in time, not in one bad spell
+            for name, (_, f) in chosen.items():
+                got[name].append(ratio(f, calls[name]))
+        for name in chosen:
+            stored["cases"][name] = float(np.median(got[name]))
+            print(f"{name:22s} kernel/NumPy {stored['cases'][name]:.5f}  (of five {min(got[name]):.5f} to {max(got[name]):.5f})", flush=True)
+        with open(a.file, "w") as f_:
+            json.dump({**made, "cases": dict(sorted(stored["cases"].items()))}, f_, indent=1)
+            f_.write("\n")
+        return 0
+    with open(a.file) as f_:
+        stored = json.load(f_)
+    if (stored["cpu"], stored["numpy"]) != (made["cpu"], made["numpy"]):
+        print(f"the stored ratios are of {stored['cpu']}, NumPy {stored['numpy']}; this is {made['cpu']}, NumPy {made['numpy']}: "
+              "a difference may be the machine's. Store them here first, from a trusted commit")
+    slower = []
+    for turn in range(a.repeats):
+        for name, (_, f) in chosen.items():
+            got = [ratio(f, calls[name]) / stored["cases"][name]]
+            if got[0] > LIMIT:
+                got += [ratio(f, calls[name]) / stored["cases"][name] for _ in range(2)]
+            change = float(np.median(got))
+            if change > LIMIT:
+                slower.append(name)
+            print(f"{name:22s} {change:5.2f} of the stored ratio  {'SLOWER' if change > LIMIT else 'ok'}"
+                  + (f"  (first {got[0]:.2f}, then {got[1]:.2f} and {got[2]:.2f})" if len(got) > 1 else "")
+                  + (f"  repeat {turn + 1}" if a.repeats > 1 else ""), flush=True)
+    print(f"{len(slower)} of {len(chosen) * a.repeats} measurements slower than {LIMIT:.2f} times the stored ratio"
+          + (f": {sorted(set(slower))}" if slower else ""))
+    return 1 if slower else 0
+
+
 RUNS = {"features": run_features, "ba": run_ba, "msckf": run_msckf, "lidar": run_lidar, "window": run_window,
         "preint": run_preint, "maps": run_maps, "grid": run_grid, "registration": run_registration, "graph": run_graph,
         "tsdf": run_tsdf, "tree": run_tree, "direct": run_direct, "place": run_place}
@@ -1025,6 +1347,8 @@ CUDA = {"features_cuda": run_features_cuda, "grid_cuda": run_grid_cuda, "maps_cu
         "klt_cuda": run_klt_cuda}
 
 if __name__ == "__main__":
+    if "--check" in sys.argv:
+        sys.exit(check(sys.argv[1:]))
     names = sys.argv[1:] or list(RUNS)          # the CUDA ones only by name
     missing = [n for n in (*names, *(["chol"] if "graph" in names else [])) if _native.load(n) is None]
     if missing:
