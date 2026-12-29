@@ -268,6 +268,6 @@ measured (status recorded in results.json); M3 itself stays FAIL on V2_02 and op
 - The chapter's V2_01 run is the first of those six: stereo only 158.1 -> 225.1 mm, loose filter 160.8 -> 250.6. Up to keyframe 1050 of 1140 it is 98.5 -> 86.2 mm; the loss is in the landing. V2_02: stereo only
   206.1 -> 165.7, loose 218.4 -> 177.1. The window with an IMU is the same to the printed digit (it starts from a stereo window of 21 keyframes, which moved by less than that)
 - Smoke (V2_01, 30 s): I2, W1 and W1r fail as before, and now F1 too (ratio 2.4 -> 1.8: the scale error of the windows with little acceleration fell from 0.146 to 0.111). The full run passes F1 (2.2 -> 2.4)
-- Full run: no other verdict changes, I2 and W1r fail as before. Times are from a loaded machine (load above 30) and are not comparable with the earlier ones
+- Full run: no other verdict changes, I2 and W1r fail as before. Times: the first run had its 24 processes on 5 cores (1111 and 685 ms per keyframe); a second one on 31 cores gave 145 and 126 ms, and every other value the same
 - `window_damping.py` (an IMU window) was rerun for two of its six sets, the 64 flights of seeds 900 on with either damping: pose and velocity NEES, position error and stuck solves equal the stored values to the
   printed digits. The other four were not rerun; their stored values stand

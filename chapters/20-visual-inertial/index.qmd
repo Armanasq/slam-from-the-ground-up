@@ -505,7 +505,7 @@ window is lower on {{< var ch20.w1r_nbetter >}} of {{< var ch20.w1r_n >}} seeds,
 [{{< var ch20.w1r_lo_mm >}}, {{< var ch20.w1r_hi_mm >}}] mm reaches above zero, so W1r fails: the window is not shown
 to be lower. Zero lies well inside the interval, so it is not shown to be higher either. Before the fixes of 20 December 2026 the
 interval was wider and mostly below zero (`ledger.md`). In this Python the window costs {{< var ch20.w_win_ms >}} ms per keyframe against
-{{< var ch20.w_msckf_ms >}} ms for the filter, both timed on a machine that was busy with other work, so read them against each other.
+{{< var ch20.w_msckf_ms >}} ms for the filter, one thread each, with about twenty other runs beside them on the machine.
 
 ## Observability: four directions, and what linearisation does to them {#sec-vio-obs}
 
