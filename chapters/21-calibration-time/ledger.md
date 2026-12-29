@@ -187,3 +187,9 @@ calib.py changed only in its module docstring):
   51.6/67.1/101.8 -> 50.0/65.3/99.5, offset 46.4/60.8/113.6/239.7 -> 44.9/58.5/105.7/208.8, -10 ms 83.6 -> 82.4. No sentence of the text is contradicted
 - `stamps.py`: smoke and full run pass their known answers (equal on the grid, and equal to this lab's 45.0 and 58.6 mm at the true times). Integrating from sample to sample costs 277 to 295 mm (272 to 290 before)
 - The times come from a loaded machine and are not comparable
+
+## 2026-12-29 rerun after the stereo-only window changed
+
+- The camera rotations come from chapter 20's stereo-only window, which now keeps the landmarks its newest keyframe sees. Full run: no verdict changes, V1 and M2 fail as before
+- Moved: the rotation residual 0.35 -> 0.30 mrad per interval, R_BC against `sensor.yaml` 0.10 -> 0.04 deg, t_d on V2_01 -0.02 -> 0.02 ms, F1's rise in the top 5 % 1.66 -> 1.82 mrad. The window's ATE and the injections are unchanged
+- Two sentences corrected. "About two and a half standard deviations" did not match the stored values before this change either (0.10 over 0.029 deg), and the spread over 20 s windows is two to three times, not about two

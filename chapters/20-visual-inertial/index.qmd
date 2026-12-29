@@ -298,7 +298,7 @@ position and yaw almost unknown, and after 20 s the old window claimed hundreds 
 where none had been measured. In the lab the first keyframe is known to 1 mm and 10 mrad, which covers most of that false knowledge, so the errors move by millimetres:
 the ledger lists them before and after.
 
-In the course window, the landmarks that the
+With an IMU, the landmarks that the
 oldest keyframe sees leave the window with all their observations, so their information lives in $H_0'$ and nowhere
 else; `tests/test_vio.py::test_marginalisation_keeps_exactly_the_batch_information` checks that the window's
 information after marginalisation equals the Schur complement of the batch before it. Until 20 December 2026 a track
@@ -306,6 +306,15 @@ that the remaining keyframes still saw was re-created as a new landmark, so its 
 once inside $H_0'$ and once as factors. That shortcut had been kept because deleting those observations left new
 keyframes with too few points (ledger entry D3); with the corrected IMU integration that loss did not recur. Dropping
 instead of marginalising removed the prior's pose block and made the system singular (D3).
+
+The stereo-only window, which starts the IMU estimators and feeds the loosely coupled filter, cannot do the same. It has
+no IMU factor, so landmarks are all that joins one keyframe to the next, and marginalising every landmark of the oldest
+keyframe leaves the following ones with none in common with those before. On V2_01 at rest the prior then held almost
+nothing about where the window was or which way it faced, and rounding set both. Since 29 December 2026 this window
+marginalises only the landmarks that the newest keyframe no longer sees, and drops what the oldest keyframe saw of the
+others, which stay in the window. No image measures a rigid motion of the whole window, so a prior on the oldest
+keyframe holds those six directions. With an IMU the same rule made the ATE larger, so that window keeps the rule
+above (`docs/known-issues.md`).
 
 ```{.python filename="slamfoundry/estimation/_vio_window.py"}
         Hmm, Hmr, Hrr = Hcc[:15, :15], Hcc[:15, 15:], Hcc[15:, 15:]
@@ -496,7 +505,7 @@ window is lower on {{< var ch20.w1r_nbetter >}} of {{< var ch20.w1r_n >}} seeds,
 [{{< var ch20.w1r_lo_mm >}}, {{< var ch20.w1r_hi_mm >}}] mm reaches above zero, so W1r fails: the window is not shown
 to be lower. Zero lies well inside the interval, so it is not shown to be higher either. Before the fixes of 20 December 2026 the
 interval was wider and mostly below zero (`ledger.md`). In this Python the window costs {{< var ch20.w_win_ms >}} ms per keyframe against
-{{< var ch20.w_msckf_ms >}} ms for the filter.
+{{< var ch20.w_msckf_ms >}} ms for the filter, both timed on a machine that was busy with other work, so read them against each other.
 
 ## Observability: four directions, and what linearisation does to them {#sec-vio-obs}
 
@@ -602,10 +611,12 @@ tests looked for the cause; their values now read: starting the window at EuRoC'
 {{< var ch20.v202_tight_gtba_mm >}} mm, the window ends with its $y$ bias {{< var ch20.v202_ba_dy_end >}} m/s² from
 EuRoC's estimate (V2_01: {{< var ch20.v201_ba_dy_end >}} m/s²), and a 20-keyframe window gives
 {{< var ch20.v202_tight20_mm >}} mm. The miss went with those fixes; the two have not been
-run separately on the full flights, so the share of each is not known. The stereo-only window changed with them too: it
-now reaches {{< var ch20.v202_vision_mm >}} mm on V2_02 with an RMS
-tilt of {{< var ch20.v202_vision_tilt_deg >}}°, and the loosely coupled filter, which trusts those poses, does no
-better.
+run separately on the full flights, so the share of each is not known. The stereo-only window changed with them too, and
+again on 29 December 2026 (@sec-vio-window). It now reaches {{< var ch20.v202_vision_mm >}} mm on V2_02 with an RMS tilt
+of {{< var ch20.v202_vision_tilt_deg >}}° and {{< var ch20.v201_vision_mm >}} mm on V2_01, and the loosely coupled filter,
+which trusts those poses, does no better on either. On this one V2_01 run the second change made the stereo-only column
+worse, and the loose filter's with it. The loss comes in the last seconds, the landing, where stereo loses the scene with
+either version; up to there the new window is a little better (`ledger.md`).
 
 The reference itself was the wrong protocol. ORB-SLAM3 closed a loop on V2_02 in every run, which this window
 cannot do, and five runs put the ratio anywhere between 2.8 and 6.1. On 20 December 2026 I retired M3, kept
