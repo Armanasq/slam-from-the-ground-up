@@ -98,6 +98,8 @@ Rule 4 has one exception, for the sliding window. Its IMU Jacobian is a central 
 
 The published numbers of the chapters come from the NumPy code. Chapter scripts keep running on it: `chapters/_common.py` switches the kernels off.
 
+A kernel that passed these rules can become slower later. `python tools/native_speed.py --check` times a fixed set of made-up inputs, the kernel and its NumPy twin in turns, and compares the ratio of the two times with the one in `tools/speed_ratios.json`. A case whose ratio is more than 1.14 times the stored one is reported, the middle between no change and a slowdown of 1.3 times. Stored ratios hang on the processor and on NumPy's build: on another machine store them first (`--store`), from a commit that is trusted. On a machine with other work on it a ratio also moves by itself, by about as much as the limit in a few cases, and differently from one moment to the next: a case is reported only if it is over the limit in three readings taken at different moments.
+
 ## Kernels
 
 | File | Replaces | State |
