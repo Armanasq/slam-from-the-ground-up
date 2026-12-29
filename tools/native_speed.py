@@ -14,10 +14,14 @@ hang on the processor and on NumPy's build, so on another machine store them fir
 call into a kernel 1.3 times as long, to see that the check notices.
 
 The rule: a case is over when its ratio is more than sqrt(1.3) = 1.14 times the stored one, the middle between no change and the
-slowdown to be found; a case that is over is measured twice more, and is slower if the middle one of the three is over. A ratio is the
-least of 9 kernel times over the least of 9 NumPy times, the kernel called as often as fills 5 ms. A stored ratio is the middle one of 5,
-taken in five rounds over all cases. A case has to spend most of its time inside the kernel (here 74 % or more), or a slower kernel cannot
-be seen. The check passes its own test if a planted slowdown of 1.3 is found in every case and 20 repeats without one report nothing."""
+slowdown to be found. A case that is over is measured again after the other cases, and if still over a third time, each at least 10 s after
+its reading before; it is reported as slower only if all three are over. A ratio moves between moments on a machine with other work, so the
+three are not taken in one. A ratio is the least of 9 kernel times over the least of 9 NumPy times, the kernel called as often as fills
+5 ms. A stored ratio is the middle one of 5, taken in five rounds over all cases. A case has to spend most of its time inside the kernel
+(three quarters or more), or a slower kernel cannot be seen.
+
+The check passes its own test if a planted slowdown of 1.3 is found in every case and 20 repeats without one report nothing, which takes
+about a quarter of an hour: python tools/native_speed.py --check --repeats 20"""
 import argparse
 import contextlib
 import copy
@@ -1042,7 +1046,7 @@ def run_graph(path=None, max_iter=100):
 
 # ---------- the check against stored ratios ----------
 
-LIMIT, PAIRS, FILLS = 1.3 ** 0.5, 9, 5e-3
+LIMIT, PAIRS, FILLS, APART = 1.3 ** 0.5, 9, 5e-3, 10.0
 STORED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "speed_ratios.json")
 
 
@@ -1269,6 +1273,20 @@ def ratio(f, calls):
     return best[0] / best[1]
 
 
+def judge(names, read, sleep=time.sleep, now=time.monotonic):
+    """({name: its readings}, the names that are slower). read(name) measures one case once: its ratio over the stored one. All are read,
+    those over the limit again, those still over a third time, each at least APART seconds after the reading before of that case."""
+    got, at, due = {n: [] for n in names}, {}, list(names)
+    for _ in range(3):
+        for n in due:
+            if n in at:
+                sleep(max(0.0, at[n] + APART - now()))
+            got[n].append(read(n))
+            at[n] = now()
+        due = [n for n in due if got[n][-1] > LIMIT]
+    return got, due
+
+
 def check(argv):
     """See the module's docstring. Returns the process's exit code."""
     p = argparse.ArgumentParser(prog="native_speed.py --check")
@@ -1324,15 +1342,11 @@ def check(argv):
               "a difference may be the machine's. Store them here first, from a trusted commit")
     slower = []
     for turn in range(a.repeats):
-        for name, (_, f) in chosen.items():
-            got = [ratio(f, calls[name]) / stored["cases"][name]]
-            if got[0] > LIMIT:
-                got += [ratio(f, calls[name]) / stored["cases"][name] for _ in range(2)]
-            change = float(np.median(got))
-            if change > LIMIT:
-                slower.append(name)
-            print(f"{name:22s} {change:5.2f} of the stored ratio  {'SLOWER' if change > LIMIT else 'ok'}"
-                  + (f"  (first {got[0]:.2f}, then {got[1]:.2f} and {got[2]:.2f})" if len(got) > 1 else "")
+        got, over = judge(chosen, lambda name: ratio(chosen[name][1], calls[name]) / stored["cases"][name])
+        slower += over
+        for name, readings in got.items():
+            print(f"{name:22s} {min(readings):5.2f} of the stored ratio  {'SLOWER' if name in over else 'ok'}"
+                  + (f"  (readings {', '.join(f'{x:.2f}' for x in readings)})" if len(readings) > 1 else "")
                   + (f"  repeat {turn + 1}" if a.repeats > 1 else ""), flush=True)
     print(f"{len(slower)} of {len(chosen) * a.repeats} measurements slower than {LIMIT:.2f} times the stored ratio"
           + (f": {sorted(set(slower))}" if slower else ""))
