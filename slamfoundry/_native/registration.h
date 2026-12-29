@@ -1,4 +1,4 @@
-// The terms of one pair in a Gauss-Newton step of NDT or GICP, for registration.cpp and registration_cuda.cu. registration.rs repeats them.
+// The terms of one pair in a Gauss-Newton step of NDT or GICP, for core/sums.h and registration_cuda.cu. registration.rs repeats them.
 #pragma once
 #include <math.h>
 #ifdef __CUDACC__
