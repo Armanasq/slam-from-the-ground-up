@@ -184,12 +184,13 @@ Held-out data for the final check of each kernel, not used while writing it: BAL
 
 ## From C++
 
-Nine kernels can be used without Python. Their work is in headers under `slamfoundry/_native/core/`, over pointers and sizes, and the `.cpp` file beside each binds it:
+Ten kernels can be used without Python. Their work is in headers under `slamfoundry/_native/core/`, over pointers and sizes, and the `.cpp` file beside each binds it:
 
 | Header | Gives | Bound by |
 |---|---|---|
 | `core/kdtree.h` | nearest neighbours, the pairs of a point-to-plane step, covariances of neighbourhoods, eigenvectors of 3 x 3 matrices | `tree.cpp` |
 | `core/sums.h` | H and g of a step of NDT or GICP | `registration.cpp` |
+| `core/features.h` | Hamming distances between binary descriptors, and the two nearest of each; needs GCC or Clang | `features.cpp` |
 | `core/preint.h` | the preintegration of one IMU interval, with bias derivatives and covariance | `preint.cpp` |
 | `core/place.h` | the scores of all pairs of images from their word weights | `place.cpp` |
 | `core/grid.h` | the two-level search of correlative scan matching | `grid.cpp` |
