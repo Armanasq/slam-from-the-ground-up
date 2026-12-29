@@ -6,7 +6,7 @@ import numpy as np
 import networkx as nx
 import gtsam
 from scipy.stats import chi2
-from slamfoundry import graph, opt, robust
+from slamfoundry import graph, opt, robust, solve
 
 rng = np.random.default_rng(14)
 
@@ -161,3 +161,24 @@ def test_pcm_odometry_share_goes_from_none_to_all():
     loops = lambda s: [(i, j, G.inv(X[i]) @ X[j], s * np.diag([0.1, 0.1, 0.02]) ** 2) for i, j in ((2, 20), (6, 27))]
     w = [robust.pcm_consistency(G, X, S, loops(s), share=True)[1][0, 1] for s in (1e-12, 1.0, 1e12)]
     assert abs(w[0] - 1) < 1e-8 and 0.05 < w[1] < 0.95 and abs(w[2]) < 1e-8
+
+
+def test_gnc_with_the_pose_graph_solver_drops_the_same_loop_and_ends_at_the_same_poses():
+    X, fac = small_graph()
+    wrong = graph.inv_se2(X[8]) @ X[28] @ graph.exp_se2(np.array([4.0, -3.0, 1.0]))
+    fac += [(8, 28, wrong, np.diag([10.0, 10.0, 30.0]))]
+    pg = graph.PoseGraph(graph.SE2, len(X), fac, fixed=[0])
+    loop = np.array([j != i + 1 for i, j, *_ in fac])
+    X0 = graph.odometry_chain(graph.SE2, len(X), fac)
+    X0 = X[0] @ graph.inv_se2(X0[0]) @ X0
+    calls = []
+    def counted(*args, **kw):
+        calls.append(1)
+        return solve.pose_graph(*args, **kw)
+    A, wa, _ = robust.gnc(pg, X0, loop, chi2.ppf(0.99, 3))
+    B, wb, rep = robust.gnc(pg, X0, loop, chi2.ppf(0.99, 3), solver=counted)
+    assert len(calls) > 1 and rep.converged                       # reweighted at least once, by the given solver
+    assert wa[-1] == 0 and np.array_equal(wa, wb) and np.abs(A - B).max() < 1e-6
+    C, h = opt.solve(pg, X0)                                      # without a kernel the wrong loop bends both alike
+    D, g = solve.pose_graph(pg, X0)
+    assert np.abs(C - D).max() < 1e-6 and abs(h.cost[-1] - g.cost[-1]) < 1e-9 * h.cost[-1] and g.dof == h.dof

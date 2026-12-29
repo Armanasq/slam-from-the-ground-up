@@ -3299,7 +3299,7 @@ gnc_mu0(r2, c2, loss)
 ### `robust.gnc`
 
 ~~~~text
-gnc(prob, X0, loop, c2, loss='tls', warm=True, mu_step=1.4, max_outer=100, rel_cost_tol=1e-05, weights_tol=0.0001, keep=False, **solve_kw)
+gnc(prob, X0, loop, c2, loss='tls', warm=True, mu_step=1.4, max_outer=100, rel_cost_tol=1e-05, weights_tol=0.0001, keep=False, solver=None, **solve_kw)
     Graduated non-convexity with the outlier process of `loss` on the loop closures, odometry known inliers.
     The loop and its stopping rules are those of GTSAM 4.2's GncOptimizer (GncOptimizer.h, optimize()): a first
     least-squares solve, mu from the residuals, then per outer iteration a weight update, a weighted least-squares solve,
@@ -3310,6 +3310,8 @@ gnc(prob, X0, loop, c2, loss='tls', warm=True, mu_step=1.4, max_outer=100, rel_c
     Returns (X, weights, SolveReport) with mu, cost, number of weights at 1 (key "inliers") and, with keep, X and w per
     outer iteration. Its stop is the rule above that ended the loop ("cost", "weights", "mu"), "max_iter", or what the last
     inner solve could not do ("singular", "not finite", "max_iter"); converged asks both loops.
+    solver: what does the weighted least-squares solves, None for opt.solve, or solve.pose_graph on a pose graph, which is
+    several times faster on a large one and ends at the same minimum with other rounding. solve_kw goes to it.
 ~~~~
 
 ### `robust.Switchable`
@@ -3493,6 +3495,18 @@ from_pose_graph(g, kernel=L2)
     A graph.PoseGraph or opt.PoseGraph as a Problem with one variable type "x" (values {"x": X}): the same
     factors, noise, holds and Jacobian choice, one kernel on the relative-pose factors. opt.solve(g, X) keeps slamfoundry
     1's numbers; solve(from_pose_graph(g), {"x": X}) finds the same minimum with other rounding.
+~~~~
+
+### `solve.pose_graph`
+
+~~~~text
+pose_graph(g, X, kernel=L2, **kw)
+    solve on a graph.PoseGraph or opt.PoseGraph, called as opt.solve is: poses X (n, k, k) in, (X, SolveReport) out, `kernel`
+    on the relative-pose factors; other arguments are solve's. For a caller of opt.solve, or of robust.gnc (solver=pose_graph),
+    that wants the compiled assembly and factorisation: the same minimum, several times sooner, other rounding. Where a graph
+    is held weakly, as a long one by a single loop, the gradient reaches its rounding while the poses are still micrometres
+    off. opt.solve's other arguments (method, update, scaling, keep_path) are not here. The report is solve's: dof is None
+    under a kernel.
 ~~~~
 
 ## `slamfoundry.direct`
