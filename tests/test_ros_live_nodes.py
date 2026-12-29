@@ -17,6 +17,7 @@ from scipy.spatial.transform import Rotation as Rot
 
 from slamfoundry import odometry, vio
 from slamfoundry.io import tum
+from slamfoundry.core.types import Health
 from slamfoundry.types import Measurement
 from test_odometry import CLOUD, IMAGE, IMU, bag
 from test_stereo_inertial import CAMS, fly
@@ -27,7 +28,7 @@ T0 = 10**18                                                             # ns
 
 
 def load(monkeypatch, name, base=object):
-    for part in ("rclpy", "rclpy.executors", "rclpy.node", "rclpy.qos", "rclpy.qos_event", "diagnostic_msgs", "diagnostic_msgs.msg", "geometry_msgs", "geometry_msgs.msg",
+    for part in ("rclpy", "rclpy.executors", "rclpy.node", "rclpy.qos", "rclpy.qos_event", "rclpy.utilities", "diagnostic_msgs", "diagnostic_msgs.msg", "geometry_msgs", "geometry_msgs.msg",
                  "nav_msgs", "nav_msgs.msg", "sensor_msgs", "sensor_msgs.msg", "tf2_ros"):
         monkeypatch.setitem(sys.modules, part, MagicMock(Node=base))
     monkeypatch.syspath_prepend(str(ROS2))
@@ -108,7 +109,7 @@ def test_the_stereo_node_gives_the_poses_of_the_command(monkeypatch, flight):
     live = [r for r in out if r.T is not None]
     assert live[0].stamp == T0 + 10**9 and live[-1].stamp == T0 + 4 * 10**9 and out[-1].health.state == "ok"
     # what has left the window is in the file as it went out
-    for stamp, T in [k for r in out for k in r.keyframes]:
+    for stamp, T, _ in [k for r in out for k in r.keyframes]:
         assert np.array_equal(T, traj.T[list(traj.stamps).index(stamp)])
 
 
@@ -541,6 +542,159 @@ def test_a_camera_that_stops_is_reported_within_a_second(monkeypatch):
     reports = [m.status[0] for m in node.out["/diagnostics"].sent]
     node.close()
     assert [r.level for r in reports] == [Level.WARN] and "no partner" in reports[0].message and reports[0].message.startswith("1 frames wait")
+
+
+# ---------------------------------------------------------------- only what the estimator stands behind
+
+def a_node(monkeypatch, name="lidar_odometry_node", module=None, **params):
+    """(module, node) with publishers that keep what they are given, /tf among them. module: one loaded with Node as its base, if it is to be
+    changed first."""
+    module = module or load(monkeypatch, name, Node)
+    live = sys.modules["live_node"]
+    nodes_of_ros(monkeypatch, live)
+    tf = Publisher()
+    monkeypatch.setattr(live, "TransformBroadcaster", lambda node: Msg(sendTransform=tf.publish))
+    monkeypatch.setattr(live, "TransformStamped", lambda header, child_frame_id: Msg(header=header, child_frame_id=child_frame_id,
+                                                                                  transform=Msg(translation=Msg(), rotation=None)))
+    monkeypatch.setattr(Node, "params", params)
+    node = getattr(module, {"lidar_odometry_node": "LidarOdometry", "stereo_inertial_node": "StereoInertialNode"}[name])()
+    node.out["/tf"] = tf
+    return module, node
+
+
+def sent(node, topic):
+    """[(stamp ns, frame)] of what went out on topic."""
+    return [(m.header.stamp.sec * 10**9 + m.header.stamp.nanosec, m.header.frame_id) for m in node.out[topic].sent]
+
+
+def result(node_module, k, state, piece=0, T=np.eye(4)):
+    return sys.modules["live_node"].Result(T0 + k, T, "lidar", Health(state, piece, "" if state == "ok" else "a reason"))
+
+
+def test_lost_goes_only_where_it_is_not_trusted_and_a_piece_has_its_own_frame(monkeypatch):
+    """By hand: six frames, ok, weak, lost, then the same of a new piece."""
+    module, node = a_node(monkeypatch)
+    for k, (state, piece) in enumerate([("ok", 0), ("weak", 0), ("lost", 0), ("lost", 1), ("weak", 1), ("ok", 2)]):
+        node.publish(node.core, result(module, k, state, piece))
+    node.close()
+    want = [(T0, "odom"), (T0 + 1, "odom"), (T0 + 4, "odom_2"), (T0 + 5, "odom_3")]
+    assert sent(node, "odometry") == want == sent(node, "/tf")
+    assert sent(node, "odometry_untrusted") == [(T0 + k, f) for k, f in enumerate(["odom"] * 3 + ["odom_2"] * 2 + ["odom_3"])]
+    values = [{v.key: v.value for v in m.status[0].values} for m in node.out["/diagnostics"].sent]
+    assert [v["state"] for v in values] == ["ok", "weak", "lost", "lost", "weak", "ok"] and [v["piece"] for v in values] == list("000112")
+
+
+def test_a_node_told_to_stop_does_so_at_the_first_frame_of_a_new_piece(monkeypatch):
+    """A lost frame of the same piece does not stop it; the first of the next one does, lost or not, and nothing of that piece goes out."""
+    module, node = a_node(monkeypatch, stop_on_new_piece=True)
+    live = sys.modules["live_node"]
+    stopped = MagicMock()
+    monkeypatch.setattr(live, "try_shutdown", stopped)
+    for k, (state, piece) in enumerate([("ok", 0), ("lost", 0), ("ok", 0)]):
+        node.publish(node.core, result(module, k, state, piece))
+    assert not stopped.called and node.until == float("inf")
+    node.publish(node.core, result(module, 3, "lost", 1, None))
+    assert stopped.call_count == 1 and node.until == 0 and sent(node, "odometry") == [(T0, "odom"), (T0 + 2, "odom")]
+    last = node.out["/diagnostics"].sent[-1].status[0]
+    assert last.level == Level.ERROR and "new piece" in last.message and "a reason" in last.message
+    node.close()
+
+
+def blocked_and_elsewhere(scans):
+    """45 scans of the room, of which 15 to 17 see nothing of the map (a shell 30 m around the sensor) and those from 28 on are another place: 7 of 10
+    of their points moved 30 m along x. So the estimator says lost, and then begins a new piece."""
+    rng, out = np.random.default_rng(2), []
+    for k, (stamp, msg) in enumerate(scans[:45]):
+        d = np.frombuffer(msg.data, [(c, "f4") for c in "xyz"])
+        P = np.stack([d[c] for c in "xyz"], 1).astype(float)
+        if 15 <= k < 18:
+            x = rng.standard_normal(P.shape)
+            P = 30 * x / np.linalg.norm(x, axis=1)[:, None]
+        elif k >= 28:
+            P[rng.random(len(P)) < 0.7] += [30, 0, 0]
+        out.append((stamp, cloud_msg(stamp, P)))
+    return out
+
+
+def within_the_motion(stamps, frames, positions):
+    """No step of the positions (of the LiDAR, at stamps in ns) between two messages in one frame is longer than the sensor can have gone: its top
+    speed on the path times the time between them, and 5 cm for the estimator."""
+    R, p = path(np.arange(0, SECONDS, 1e-3))
+    top = np.linalg.norm(np.diff(p + R @ T_IL[:3, 3], axis=0), axis=1).max() / 1e-3
+    for k in range(1, len(stamps)):
+        if frames[k] == frames[k - 1]:
+            step = np.linalg.norm(np.subtract(positions[k], positions[k - 1]))
+            assert step < top * (stamps[k] - stamps[k - 1]) / 1e9 + 0.05, ((stamps[k] - T0) / 1e9, step)
+
+
+def test_blocked_scans_and_another_place_in_a_run_of_the_lidar_node(monkeypatch, still_scans):
+    """No pose of a blocked scan and none that health calls lost on odometry or /tf; all on odometry_untrusted; every piece in its own frame; no step
+    within a frame longer than the motion allows; and no twist in the first message after a silence, which it would take from the correction."""
+    module, node = a_node(monkeypatch)
+    scans = blocked_and_elsewhere(still_scans[1])
+    core, health = node.core, {}
+    for _, msg in scans:
+        core.add("points", msg)
+        r = core.work(core.take())
+        health[r.stamp] = r.health
+        node.publish(core, r)
+    node.close()
+    stamps = [s for s, _ in scans]
+    out = node.out["odometry"].sent
+    at, frames_ = [s for s, _ in sent(node, "odometry")], [f for _, f in sent(node, "odometry")]
+    lost = {s for s, h in health.items() if h.state == "lost"}
+    assert set(stamps[15:18]) <= lost and not set(at) & lost and sent(node, "/tf") == sent(node, "odometry")
+    assert [s for s, _ in sent(node, "odometry_untrusted")] == stamps
+    assert frames_ == [f"odom_{health[s].piece + 1}" if health[s].piece else "odom" for s in at]
+    assert len(set(frames_)) >= 2 and at[-1] == stamps[-1]
+    within_the_motion(at, frames_, [[m.pose.pose.position.x, m.pose.pose.position.y, m.pose.pose.position.z] for m in out])
+    unknown = sys.modules["live_node"].UNKNOWN.ravel()
+    after = [k for k in range(1, len(out) - 1) if stamps.index(at[k]) - stamps.index(at[k - 1]) > 1]
+    assert after
+    for k in after:
+        assert np.array_equal(out[k].twist.covariance, unknown) and out[k].twist.twist.linear.x == 0
+        assert not np.array_equal(out[k + 1].twist.covariance, unknown)
+
+
+def test_an_estimator_without_a_pose_has_none_sent(monkeypatch, still_scans):
+    """An estimator may refuse a scan to start from: it then has no pose and says lost, and the node sends no pose and keeps no stamp."""
+    node = load(monkeypatch, "lidar_odometry_node")
+    core = node.Scans()
+    core.add("points", still_scans[1][0][1])
+    monkeypatch.setattr(node.lio.Odometry, "step", lambda self, *a, **kw: None)
+    r = core.work(core.take())
+    assert r.T is None and r.health.state == "lost" and not core.stamps and core.trajectory() is None and not core.count["poses"]
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_the_stereo_node_over_a_covered_lens(monkeypatch):
+    """test_stereo_inertial's flight with the cameras dark from 3 to 9 s, and a piece given up after 1 s of that instead of 5, so that keyframes of
+    good times are still in the window then. No odometry of a lost state and none of the dark time after it was said; no keyframe of it; the
+    keyframes of each piece in the frame that its odometry had."""
+    module = load(monkeypatch, "stereo_inertial_node", Node)
+    monkeypatch.setattr(module, "kalibr", Msg(cameras=lambda path: CAMS, imu=lambda path: Msg(noise={})))
+    _, node = a_node(monkeypatch, "stereo_inertial_node", module, cameras="chain.yaml", imu_noise="imu.yaml", keep=1000)
+    (t, gyro, acc), images = fly(-5.0, 14.0)
+    ns = lambda s: T0 + int(round(float(s) * 1e9))
+    flight = [("imu", ns(s), np.r_[w, a]) for s, w, a in zip(t, gyro, acc)]
+    flight += [(side, ns(s), 0 * pair[i] if 3 <= s < 9 else pair[i]) for s, *pair in images for i, side in enumerate(("left", "right"))]
+    core, lost = node.core, set()
+    core.est.GIVE_UP = 1.0
+    for kind, msg in messages(sorted(flight, key=lambda m: m[1])):
+        core.add(kind, msg)
+        for r in work(core):
+            if r is not None:
+                lost |= {r.stamp} if r.health.state == "lost" and r.T is not None else set()   # before a start there is no pose
+                node.publish(core, r)
+    node.close()
+    sec = lambda s: (s - T0) / 1e9
+    odo, keys, raw = (sent(node, k) for k in ("odometry", "keyframes", "odometry_untrusted"))
+    assert not {s for s, _ in odo} & lost and not [s for s, _ in odo if 3.7 < sec(s) < 9]
+    assert [s for s, _ in raw if 3.7 < sec(s) < 4] and {s for s, _ in odo} < {s for s, _ in raw}
+    assert {f for s, f in odo if sec(s) < 9} == {"odom"} and {f for s, f in odo if sec(s) >= 9} == {"odom_2"}
+    assert not [sec(s) for s, _ in keys if 3.7 < sec(s) < 9] and {f for s, f in keys if sec(s) < 4} == {"odom"}
+    assert {f for s, f in keys if sec(s) >= 9} == {"odom_2"} and not {s for s, _ in keys} & lost
+    assert len(core.est.pieces) == 2 and len(keys) > 40
 
 
 # ---------------------------------------------------------------- the clock jumps back

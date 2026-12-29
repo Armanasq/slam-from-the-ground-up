@@ -23,7 +23,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages.find = {include = ["slamfoundry*"], namespaces = false}
-package-data = {slamfoundry = ["py.typed", "*.pyi"]}     # for editors and type checkers: tools/make_api.py
+package-data = {slamfoundry = ["py.typed", "*.pyi", "_native/*.h", "_native/core/*.h"]}     # *.pyi for editors (tools/make_api.py), headers for C++
 
 [tool.cibuildwheel]                                     # wheels for Linux with the C++ kernels (.github/workflows/wheels.yml)
 build = "cp3{10,11,12,13,14}-manylinux_x86_64"

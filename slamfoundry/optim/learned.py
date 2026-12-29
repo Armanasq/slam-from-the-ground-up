@@ -7,6 +7,7 @@ unrolled autograd through the iterations, the implicit function theorem at x*, a
 All functions are float64 torch and work on one small problem; r(x, z) returns the residual vector.
 """
 from ..core._lazy import module as _lazy_module
+from ..core.types import one_of
 torch = _lazy_module("torch")         # optional dependency: imported at first use
 
 
@@ -28,6 +29,7 @@ def implicit_grad(res, x_star, z, w, dU_dx, hessian="exact"):
     The stationarity condition g(x*, z, w) = 0 with g = J^T W r gives dx*/dtheta = -H^-1 dg/dtheta, so
     dU/dtheta = -q^T dg/dtheta with H^T q = dU/dx. hessian='exact' uses H = dg/dx (autograd), which includes the
     term sum_i w_i r_i d2r_i/dx2; hessian='gn' uses J^T W J, which drops it and is exact only at zero residual."""
+    one_of("hessian", hessian, ("exact", "gn"))
     x = x_star.detach().clone().requires_grad_(True)
     z = z.detach().clone().requires_grad_(True)
     w = w.detach().clone().requires_grad_(True)

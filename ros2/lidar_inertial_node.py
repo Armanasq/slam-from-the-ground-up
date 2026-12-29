@@ -17,7 +17,8 @@ A scan is read as lidar_odometry_node.py reads it (range filter, choice of the v
 middle of the sweep and corrected for the motion with that of the step before, as `slamfoundry odometry` corrects it. The IMU does not correct the
 sweep. A scan waits for the IMU to reach its stamp; every sample is held until the next.
 
-Published, one of each per scan:
+Published, one of each per scan; odometry and /tf are silent while the state is lost, odometry_untrusted goes on, and a new piece has a frame of its
+own (live_node.py):
     odometry       nav_msgs/Odometry: T_odom_imu, the pose of the IMU (not of the LiDAR), with z up and the origin at the start; the twist in the
                    IMU's frame. The covariances are the filter's own (lio.LIO.odometry). No real recording has judged them, and those of the two other
                    nodes' estimators were many times too small before they were inflated: take them for too small too. No twist before the second scan
@@ -30,7 +31,8 @@ With trajectory:=out.txt the poses are written when the node is stopped (Ctrl-C)
 
 Parameters: imu_noise, T_imu_lidar; keep (scans that may wait, 20: 2 s at 10 Hz); voxel (m, 0 to choose it
 from the first scan), nearest and farthest (m, 0.5 and 100); imu_range ([gyro rad/s, acc m/s^2], [0.0, 0.0] to check nothing); odom_frame (odom);
-tf (true); deskew (true; false if the driver corrects the scans but leaves their times in); reliable (true); trajectory (no file).
+tf (true); deskew (true; false if the driver corrects the scans but leaves their times in); reliable (true); stop_on_new_piece (false);
+trajectory (no file).
 
 After the clock jumps back (a bag played again) the filter starts anew and again asks for a second of rest: see live_node.py.
 

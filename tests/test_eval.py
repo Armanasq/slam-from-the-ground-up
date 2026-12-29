@@ -53,6 +53,61 @@ def test_associate_with_offset():
     assert len(ev.associate(t_ref, t_est, max_dt=0.003)[0]) < 200   # without the offset, matches are wrong ones
 
 
+def _best_by_hand(t_ref, t_est, max_dt, free, lost):
+    """(most pairs, least sum of |dt|) over every way of pairing the estimates `lost` with the reference times `free`."""
+    def go(k, used):
+        if k == len(lost):
+            return 0, 0
+        out = [go(k + 1, used)]
+        for r in free:
+            if r not in used and abs(t_ref[r] - t_est[lost[k]]) <= max_dt:
+                n, d = go(k + 1, used | {r})
+                out.append((n + 1, d - abs(int(t_ref[r] - t_est[lost[k]]))))
+        return max(out)
+    return go(0, frozenset())
+
+
+@pytest.mark.filterwarnings("ignore:no pair of times matches")
+def test_associate_gives_an_estimate_that_loses_its_nearest_another_time():
+    """By hand: the estimates at 4 and 5 both have the reference at 0 nearest, and the one at 5 can have the one at 10, which nobody else wants.
+    Then every way of pairing the losers, on small made-up times where many compete."""
+    i, j = ev.associate(np.array([0.0, 10.0]), np.array([4.0, 5.0]), 6.0)
+    assert i.tolist() == [0, 1] and j.tolist() == [0, 1]
+    draw = np.random.default_rng(12)
+    gained = 0
+    for _ in range(600):
+        t_ref = np.unique(draw.integers(0, 40, draw.integers(2, 8)))
+        t_est = np.sort(draw.integers(0, 40, draw.integers(1, 8)))
+        max_dt = int(draw.integers(0, 25))
+        if len(t_ref) < 2:
+            continue
+        i, j = ev.associate(t_ref, t_est, max_dt)
+        assert len(set(i)) == len(i) == len(set(j)) == len(j) and (np.diff(i) > 0).all()
+        assert (np.abs(t_ref[i] - t_est[j]) <= max_dt).all()
+        near = np.abs(t_ref[None] - t_est[:, None]).argmin(1)                    # of equals the first
+        ok = np.flatnonzero(np.abs(t_ref[near] - t_est) <= max_dt)
+        first = {}                                                               # the nearest rule, as it was
+        for k in sorted(ok, key=lambda k: (abs(t_ref[near[k]] - t_est[k]), k)):
+            first.setdefault(int(near[k]), int(k))
+        pairs = dict(zip(i.tolist(), j.tolist()))
+        assert all(pairs[r] == k for r, k in first.items())
+        free = [r for r in range(len(t_ref)) if r not in {int(near[k]) for k in ok}]
+        lost = [k for k in ok if k not in first.values()]
+        added = {r: k for r, k in pairs.items() if r not in first}
+        assert set(added) <= set(free) and set(added.values()) <= set(lost)
+        assert (len(added), -sum(abs(int(t_ref[r] - t_est[k])) for r, k in added.items())) == _best_by_hand(t_ref, t_est, max_dt, free, lost)
+        gained += bool(added)
+    assert gained > 50
+
+
+def test_associate_does_not_move_a_whole_run_for_one_pose_too_many():
+    """The estimate's stamps are 30 ms late and max_dt is above the reference's step of 50 ms: the last two compete for the last reference time.
+    One pair more could be had by giving every estimate the time before its nearest."""
+    t_ref = 50 * np.arange(100)
+    i, j = ev.associate(t_ref, t_ref + 30, 50)
+    assert i.tolist() == list(range(1, 100)) and j.tolist() == list(range(99))
+
+
 def _noisy_traj(n=500):
     T = np.tile(np.eye(4), (n, 1, 1))
     for k in range(1, n):
@@ -94,6 +149,15 @@ def test_associate_compares_the_integers_of_two_trajectories():
     assert len(ev.associate(a, b, 0.0, offset=-0.02)[0]) == 200
     with pytest.raises(TypeError, match="two trajectories or two arrays"):
         ev.associate(a, b.seconds(), 0.02)
+
+
+def test_associate_stamps_at_the_two_ends_of_int64():
+    lo, hi, s = -2**63, 2**63 - 1, 10**9
+    run = lambda a, b: Trajectory(np.array([a, b]), np.stack([np.eye(4)] * 2))
+    i, j = ev.associate(run(lo, hi), run(lo + 5, hi - 5), 1.0)
+    assert list(i) == [0, 1] and list(j) == [0, 1]
+    with pytest.warns(RuntimeWarning, match="one clock"):          # 2^64 ns apart, as an int64 difference 1 s
+        assert not len(ev.associate(run(lo, lo + s), run(hi - s, hi), 10.0)[0])
 
 
 def test_associate_says_when_the_clocks_or_the_units_differ():

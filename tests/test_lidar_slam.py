@@ -1,8 +1,9 @@
 """Tests of slamfoundry.lidar_slam in a made-up town whose path is known: two rounds of a block, the second one with drift."""
 import numpy as np
 import pytest
-from slamfoundry import lidar_slam, lie, maps, registration, tsdf
+from slamfoundry import lidar_slam, lie, maps, opt, registration, tsdf
 from slamfoundry.pose import inv_T, make_T, transform
+from slamfoundry.types import Health
 
 CFG = lidar_slam.Settings()
 
@@ -378,3 +379,70 @@ def test_the_route_breaks_where_the_odometry_slipped_and_not_where_it_was_only_f
     assert slam._breaks().tolist() == [0, 0, 0, 0, 1, 2, 2]
     del slam.odometry.slipped                                      # an odometry of one's own without that list
     assert slam._breaks().tolist() == [0, 0, 1, 2, 3, 4, 4]
+
+
+# ---------------------------------------------------------------- a solve is applied only if it may be
+
+@pytest.fixture
+def unsolved(rounds, monkeypatch):
+    """The two rounds with their loops, to be solved as if never asked; put back afterwards."""
+    slam = rounds[2]
+    if not slam.loops:
+        slam.solve()                                            # searches the last keyframes
+    keep = slam.loops, slam.solved, getattr(slam, "rejected", [])
+    slam.solved, slam.rejected = None, []
+    monkeypatch.setattr(slam.odometry, "health", lambda: Health("ok"), raising=False)
+    yield slam
+    slam.loops, slam.solved, slam.rejected = keep
+
+
+def test_a_lone_wrong_loop_is_not_applied(rounds, unsolved, monkeypatch, tmp_path):
+    # exact odometry. GNC keeps a lone loop that is 5 m off, since the odometry can take any correction and leave the loop satisfied
+    slam, T, l = unsolved, rounds[0], unsolved.loops[len(unsolved.loops) // 2]
+    monkeypatch.setattr(slam.odometry, "poses", list(T))
+    slam.loops = [l]
+    assert slam.solve()[1].all() and not slam.rejected
+    slam.loops, slam.solved = [l._replace(T=l.T @ lie.exp_se3([0, 5.0, 0, 0, 0, 0]))], None
+    X, w = slam.solve()
+    assert np.array_equal(X, T[slam.key]) and not w.any()
+    (j, i, why), = slam.rejected
+    assert (j, i) == (l.j, l.i) and "times what its noise allows" in why
+    assert why in str(slam) and why in slam.health().why and "0 dropped" in str(slam)
+    h = vars(slam.odometry).pop("health")                       # save() stores numbers only
+    slam.save(tmp_path / "s.npz")
+    slam.odometry.health = h
+    assert lidar_slam.LidarSLAM.load(tmp_path / "s.npz", Given(T)).rejected == slam.rejected
+
+
+@pytest.mark.parametrize("fault", ["raises", "nan", "singular"])
+def test_a_failed_solve_leaves_what_was_applied(unsolved, monkeypatch, fault):
+    slam, good = unsolved, unsolved.loops
+    slam.loops = good[:-1]
+    X, w = (a.copy() for a in slam.solve())
+    assert w.all() and not slam.rejected
+    real = opt.solve
+
+    def broken(prob, x, **kw):
+        if fault == "raises":
+            raise RuntimeError("injected")
+        Y, h = real(prob, x, **kw)
+        if fault == "nan":
+            Y = Y.copy()
+            Y[-1, 0, 3] = np.nan
+        else:
+            h["stop"], h["converged"] = "singular", False
+        return Y, h
+
+    monkeypatch.setattr(opt, "solve", broken)
+    slam.loops = good
+    if fault == "raises":
+        with pytest.warns(RuntimeWarning, match="injected"):
+            Y, v = slam.solve()
+    else:
+        Y, v = slam.solve()
+    assert np.array_equal(Y, X) and np.array_equal(v, np.r_[w, 0.0])
+    assert [r[:2] for r in slam.rejected] == [(good[-1].j, good[-1].i)]
+    assert {"raises": "injected", "nan": "not finite", "singular": "singular"}[fault] in slam.rejected[0][2]
+    monkeypatch.undo()
+    slam.loops = good[:]                                        # asked again unchanged: nothing is solved, nothing moves
+    assert np.array_equal(slam.solve()[0], X) and len(slam.rejected) == 1

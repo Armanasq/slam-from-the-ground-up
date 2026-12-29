@@ -163,6 +163,34 @@ class PoseGraph:
         return out
 
 
+# ---------------- may the result of a solve be applied ----------------
+
+RIGID = 1e-6          # |R^T R - I| up to here is rounding (a pose composed a million times stays below 1e-9)
+
+
+def refusal(X, report, loops=(), edges=(), correction=()):
+    """Why the poses X (n, k, k) that a pose-graph solve returned may not be applied to a map, "" when they may. report: the
+    solve's opt.SolveReport. loops, edges and correction are discrepancies divided by what their noise allows, so a value
+    above 1 refuses: loops, of the loop closures being added, at X; edges, of every other edge, at X; correction, of what
+    the loop changes against what the odometry can have drifted. The caller has the noise model and makes these numbers.
+    The conditions, in this order, the first that fails is named: finite; rotations rigid; cost not above that of the
+    start; the solve arrived (report.converged) or only ran out of iterations; loops; edges; correction."""
+    if not (np.isfinite(X).all() and np.isfinite(report.cost).all()):
+        return "the solve gave numbers that are not finite"
+    R = X[:, :-1, :-1]
+    if len(R) and not (np.abs(np.swapaxes(R, 1, 2) @ R - np.eye(R.shape[1])).max() <= RIGID and (np.linalg.det(R) > 0).all()):
+        return "a rotation of the solve is not rigid"
+    if report.cost and report.cost[-1] > report.cost[0]:
+        return "the solve ended at a higher cost than it started from"
+    if report.stop in ("singular", "not finite") or not (report.converged or report.stop == "max_iter"):
+        return f"the solve stopped without arriving ({report.stop})"
+    for u, what in ((loops, "the loop itself is not satisfied"), (edges, "another edge of the graph is bent"),
+                    (correction, "the correction is more than the odometry can have drifted")):
+        if len(u) and not np.max(u) <= 1:                        # NaN refuses
+            return f"{what}: {np.max(u):.3g} times what its noise allows"
+    return ""
+
+
 # ---------------- the g2o format ----------------
 
 def read_g2o(path, rot_info="log"):

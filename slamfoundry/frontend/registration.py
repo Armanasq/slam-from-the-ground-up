@@ -11,6 +11,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from .. import _native
 from ..core.pose import hat, inv_T, make_T, rotation_angle, rotvec_to_R, transform, umeyama
+from ..core.types import one_of
 
 
 # ---------- clouds ----------
@@ -195,6 +196,7 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
     pairs that cannot fix a pose, such as those of a perfect floor: T is T0 itself) and weakest, from weakest_direction about the scan's
     middle: in a corridor every point is an inlier and the pose still slides along it.
     Point-to-point has no H here, so weakest is None."""
+    one_of("method", method, ("point_to_point", "point_to_plane", "gicp", "ndt"))
     T = np.eye(4) if T0 is None else T0.copy()
     H, n, it, stopped = None, 0, 0, "max_iter"
     card = _on_card(src, tgt, method, max_dist)
@@ -239,7 +241,7 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
                 elif method == "point_to_plane":
                     xi, H = point_to_plane_step(P[i], tgt.P[j], tgt.N[j])
                     T = apply_update(xi, T)
-                elif method == "gicp":
+                else:                                                    # gicp
                     R = T[:3, :3]
                     kernel = _native.load("registration")
                     sums = kernel and kernel.gicp(P, src.C, R, tgt.P, tgt.C, i, j)
@@ -249,8 +251,6 @@ def register(src, tgt, T0=None, method="point_to_plane", max_dist=2.0, max_iter=
                         M = np.linalg.inv(tgt.C[j] + R @ src.C[i] @ R.T)   # eq-gicp
                         xi, H = information_step(P[i], tgt.P[j], M)
                     T = apply_update(xi, T)
-                else:
-                    raise ValueError(method)
             if np.linalg.norm(xi[:3]) < tol and np.linalg.norm(xi[3:]) < tol:
                 stopped = "tol"
                 break

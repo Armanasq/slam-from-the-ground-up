@@ -1,9 +1,11 @@
 """slamfoundry.ba against independent answers: central differences, the dense full solve, slamfoundry.opt.solve, the
 synthetic ground truth and the gauge's known null space."""
+import contextlib
+
 import numpy as np
 import pytest
 
-from slamfoundry import ba, lie, opt
+from slamfoundry import _native, ba, lie, opt, solve
 
 
 def numdiff(f, x0, steps):
@@ -128,3 +130,130 @@ def test_a_pixel_that_is_no_number_is_named_as_such(method):
     sc["prob"].z[5, 0] = np.nan
     s, h = ba.solve(sc["prob"], sc["init"], fixed=[0], method=method)
     assert not h["finite"] and not h["converged"] and not h["singular"] and np.array_equal(s.X, sc["init"].X)
+
+
+def passing_cameras(stereo=True, n=30, **kw):
+    """A synthetic scene in which each point is seen by 4 cameras in a row, and a few also by the first and the last two:
+    a short drive with one loop."""
+    sc = ba.synthetic_scene(n_cams=n, n_pts=600, stereo=stereo, **kw)
+    p = sc["prob"]
+    first = p.pj % (n - 3)
+    loop = (p.pj % 41 == 0) & ((p.ci < 2) | (p.ci >= n - 2))
+    keep = ((p.ci >= first) & (p.ci < first + 4)) | loop
+    return ba.BA(p.ci[keep], p.pj[keep], p.z[keep], p.s[keep], p.K, p.b), sc["init"]
+
+
+@pytest.mark.parametrize("native", [True, False])
+@pytest.mark.parametrize("kernel", [opt.L2, opt.huber(2.0)], ids=lambda k: k.name)
+def test_the_block_sparse_solve_reaches_the_dense_minimum(native, kernel):
+    p, s = passing_cameras(outliers=0.02 if kernel != opt.L2 else 0.0)
+    held = [0, 1]
+    with contextlib.nullcontext() if native else _native.off():
+        a, ha = ba.solve(p, s, kernel, fixed=held, sparse=False)
+        b, hb = ba.solve(p, s, kernel, fixed=held, sparse=True)
+        wa, wb = ha.weakest, hb.weakest
+    assert ha.converged and hb.converged and ha.status == hb.status
+    assert abs(hb.cost[-1] / ha.cost[-1] - 1) <= 1e-9 and np.allclose(a.T, b.T, atol=1e-6) and np.allclose(a.X, b.X, atol=1e-5)
+    assert np.array_equal(b.T[held], s.T[held] @ np.eye(4))
+    assert abs(wb.sigma / wa.sigma - 1) <= 1e-6
+
+
+def test_the_block_sparse_solve_says_that_a_free_gauge_is_singular():
+    p, s = passing_cameras()
+    for sparse in (False, True):
+        out, h = ba.solve(p, s, sparse=sparse)
+        assert h.status == "singular" and h.weakest.unseen >= 6
+    assert ba.solve(p, s, fixed=ba.gauge_fix(p, s), sparse=True)[1].status != "singular"
+
+
+def test_the_rule_takes_the_sparse_form_only_where_it_pays(monkeypatch):
+    p, s = passing_cameras(n=60)
+    C, P = len(s.T), len(s.X)
+    assert ba._reduced(p, C, P) is None                                       # few cameras
+    monkeypatch.setattr(solve, "_FROM", 1)
+    monkeypatch.setattr(solve, "_FROM_NUMPY", 1)
+    assert ba._reduced(p, C, P) is not None
+    assert ba._reduced(p, C, P, sparse=False) is None
+    monkeypatch.setattr(solve, "_SHARE", 0.01)                                # fuller than the rule allows
+    assert ba._reduced(p, C, P) is None
+    full = ba.synthetic_scene(n_cams=8, n_pts=50, stereo=True)["prob"]        # every camera sees every point
+    assert ba._reduced(full, 8, 50) is None and ba._reduced(full, 8, 50, sparse=True) is not None
+    with pytest.raises(ValueError, match="None, True or False"):
+        ba.solve(p, s, sparse="dense")
+
+
+@pytest.mark.skipif(_native.load("chol") is None, reason="without the compiled factorisation its factor is not known beforehand")
+def test_the_rule_asks_for_the_size_of_the_factor(monkeypatch):
+    """Cameras that share points at random: few blocks of S are filled, and much more of its factor."""
+    rng = np.random.default_rng(0)
+    pj = np.repeat(np.arange(200), 3)
+    ci = np.concatenate([rng.choice(100, 3, replace=False) for _ in range(200)])
+    p = ba.BA(ci, pj, np.zeros((600, 2)))
+    monkeypatch.setattr(solve, "_FROM", 1)
+    form = ba._reduced(p, 100, 200, sparse=True)
+    fill, share = (2 * len(form.cols) - 100) / 100 ** 2, form.matrix.chol.n_L / form.matrix.n ** 2
+    assert fill < 0.25 < share                                                # passes the count of blocks, not of the factor
+    monkeypatch.setattr(solve, "_SHARE", 0.25)
+    assert ba._reduced(p, 100, 200) is None
+    monkeypatch.setattr(solve, "_SHARE", 1.0)
+    assert ba._reduced(p, 100, 200) is not None
+
+
+# ---------------------------------------------------------------- S not formed: conjugate gradients
+
+@pytest.mark.parametrize("native", [True, False])
+@pytest.mark.parametrize("kernel", [opt.L2, opt.huber(2.0)], ids=lambda k: k.name)
+def test_conjugate_gradients_reach_the_dense_minimum(native, kernel):
+    p, s = passing_cameras(outliers=0.02 if kernel != opt.L2 else 0.0)
+    held = [0, 1]
+    with contextlib.nullcontext() if native else _native.off():
+        a, ha = ba.solve(p, s, kernel, fixed=held, sparse=False)
+        b, hb = ba.solve(p, s, kernel, fixed=held, pcg=True)
+    assert ha.converged and hb.converged
+    assert abs(hb.cost[-1] / ha.cost[-1] - 1) <= 1e-9 and np.allclose(a.T, b.T, atol=1e-6) and np.allclose(a.X, b.X, atol=1e-5)
+    assert np.array_equal(b.T[held], s.T[held] @ np.eye(4))
+    assert hb.weakest is None and hb.status == hb.stop                        # no S, no factorisation of H
+
+
+@pytest.mark.parametrize("cdim", [6, 9])
+def test_conjugate_gradients_solve_the_reduced_system(cdim):
+    """One damped system against the dense solve: blocks of 6 and of 9, a held camera, a held coordinate, a camera without
+    observations."""
+    rng = np.random.default_rng(0)
+    C, P = 7, 40
+    ci, pj = rng.integers(0, C - 1, 200), rng.integers(0, P, 200)             # the last camera sees nothing
+    Jc, Jp = rng.standard_normal((200, 2, cdim)), rng.standard_normal((200, 2, 3))
+    U, V = np.tile(0.5 * np.eye(cdim), (C, 1, 1)), np.tile(0.5 * np.eye(3), (P, 1, 1))
+    np.add.at(U, ci, Jc.swapaxes(1, 2) @ Jc)
+    np.add.at(V, pj, Jp.swapaxes(1, 2) @ Jp)
+    W, gc, gp = Jc.swapaxes(1, 2) @ Jp, rng.standard_normal((C, cdim)), rng.standard_normal((P, 3))
+    free = ba.free_mask(C, cdim, [2])
+    free[3 * cdim + 1] = False                                                # one coordinate of a camera too
+    want = ba.schur_solve(U, V, W, ci, pj, gc, gp, free)
+    form = ba._Iterative(ci, pj, C, P)
+    form.eta = 1e-12
+    got = form.step(U, V, W, gc, gp, free)
+    assert all(np.abs(g - w).max() <= 1e-9 * np.abs(w).max() for g, w in zip(got, want))
+    assert not got[0][~free].any()
+    form.eta, form.most = 1e-8, 1
+    with pytest.raises(np.linalg.LinAlgError, match="tolerance"):
+        form.step(U, V, W, gc, gp, free)
+    with pytest.raises(np.linalg.LinAlgError, match="positive definite"):
+        form.step(-U, V, W, gc, gp, free)
+
+
+def test_the_rule_takes_conjugate_gradients_only_where_s_cannot_be_kept(monkeypatch):
+    sc = ba.synthetic_scene(n_cams=8, n_pts=50, stereo=True)                   # every camera sees every point
+    p, s = sc["prob"], sc["init"]
+    monkeypatch.setattr(solve, "_FROM", 1)
+    monkeypatch.setattr(solve, "_FROM_NUMPY", 1)
+    assert ba._reduced(p, 8, 50) is None
+    monkeypatch.setattr(solve, "_DENSE_TO", 47)                                # 48 camera unknowns do not fit
+    assert isinstance(ba._reduced(p, 8, 50), ba._Iterative)
+    assert ba._reduced(p, 8, 50, pcg=False) is None
+    assert not isinstance(ba._reduced(p, 8, 50, sparse=True), ba._Iterative)
+    assert ba.solve(p, s, fixed=ba.gauge_fix(p, s))[1].weakest is None
+    with pytest.raises(ValueError, match="leave sparse"):
+        ba.solve(p, s, sparse=True, pcg=True)
+    with pytest.raises(ValueError, match="pcg is None"):
+        ba.solve(p, s, pcg="yes")

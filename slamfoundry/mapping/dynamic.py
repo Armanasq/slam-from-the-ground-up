@@ -17,6 +17,7 @@ from scipy.stats import chi2 as _chi2
 from ..frontend import vo
 from . import maps
 from ..core.pose import inv_T, quat_to_R
+from ..core.types import one_of
 
 # TUM file formats page, "Intrinsic Camera Calibration of the Kinect": Freiburg 3 RGB, images already undistorted
 K_FR3 = np.array([[535.4, 0.0, 320.1], [0.0, 539.2, 247.6], [0.0, 0.0, 1.0]])
@@ -196,6 +197,7 @@ def rgbd_vo(frames, K, n=1000, n_local=30, rule=("ratio", 0.7), reject=None, alp
     Returns T_WC (N, 4, 4) and statistics: per-frame inlier counts, keyframe and lost flags, the pixels of each frame's
     tracking inliers ('inl_px'), the tested pairs of each frame ('tests': u0, z0, s0, u1, s1, d2, ok; 'mc' only), the
     number of map points removed, and every map point with the frame and pixel that created it."""
+    one_of("reject", reject, (None, "mask", "mc"))
     cv2.setRNGSeed(int(seed))
     M = vo.LocalMap(n_local)
     alive, nflag = np.zeros(0, bool), np.zeros(0, int)

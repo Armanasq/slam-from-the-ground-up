@@ -57,9 +57,19 @@ def kitti_vertical_correction(P, deg=0.205):
 
 
 def voxel_keys(P, size):
-    """One int64 per voxel of edge `size`: 21 bits per axis, enough for +-1e6 voxels."""
-    ijk = np.floor(P / size).astype(np.int64) + (1 << 20)
-    return (ijk[:, 0] << 42) | (ijk[:, 1] << 21) | ijk[:, 2]
+    """One int64 for each point of P (N, 3), the same for two points exactly when they lie in one voxel of edge `size`. While every point is
+    within 2^20 voxels of the origin on every axis, it holds the voxel's three indices, 21 bits each, and keys of two calls can be compared.
+    Further out (map coordinates: a northing of 5000 km is 10^7 voxels of 0.5 m) it numbers the voxels within these points only."""
+    ijk = np.floor(P / size).astype(np.int64)
+    ijk += 1 << 20
+    if not np.bitwise_or.reduce(ijk, axis=None) >> 21:         # every index fits its 21 bits: one pass that says so
+        return (ijk[:, 0] << 42) | (ijk[:, 1] << 21) | ijk[:, 2]
+    low = ijk.min(0)
+    x, y, z = (int(h) - int(l) + 1 for l, h in zip(low, ijk.max(0)))
+    if x * y * z < 2 ** 63:                                    # one number per voxel of the points' box, as in registration.voxel_downsample
+        ijk -= low
+        return (ijk[:, 0] * y + ijk[:, 1]) * z + ijk[:, 2]
+    return np.unique(ijk, axis=0, return_inverse=True)[1].ravel()
 
 
 def keep_first_per_voxel(P, size, n=1, keys=None):

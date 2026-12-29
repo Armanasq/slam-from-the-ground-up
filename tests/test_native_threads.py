@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import pytest
 
-from slamfoundry import _native, registration as rg
+from slamfoundry import _native, ba, registration as rg
 
 needs_registration = pytest.mark.skipif(_native.load("tree") is None or _native.load("registration") is None,
                                         reason="the kernels are not built or switched off")
@@ -155,6 +155,7 @@ def ba_answers():
         U2, W2, g2 = U[:, :cdim, :cdim] + 1e3 * np.eye(cdim), W[:, :cdim], gc[:, :cdim]
         Vi = k.inverse(V + 1e3 * np.eye(3))
         out += k.schur(U2, Vi, W2, ci, pj, g2, gp)
+        out += k.schur_blocks(U2, Vi, W2, ci, pj, g2, gp, *ba.schur_pattern(ci, pj, C, P))
     return b"".join(x.tobytes() for x in (*out, U, V, W, gc, gp))
 
 

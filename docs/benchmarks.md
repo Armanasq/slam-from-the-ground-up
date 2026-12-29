@@ -72,12 +72,12 @@ both scored from the same scan on.
 - KITTI 00 is development data of SLAMFoundry and a tuning sequence of most LiDAR odometry, and its reference is too long in the first frames
 
 
-| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict | p | these runs would show |
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict, on this recording | p | these runs would show |
 |---|---|---|---|---|---|---|---|---|
 | kitti_00 | ATE, cm | 4533 of 4537 | 365.8 (363.6 to 375.4) | 395.4 (383.5 to 408.9) | 99.9 % / 100.0 % | ours better | 0.008 | 4 % or more |
 | kitti_00 | KITTI translation, % | 4533 of 4537 | 1.00 (0.98 to 1.01) | 0.91 (0.89 to 0.92) | 99.9 % / 100.0 % | **ours worse** | 0.008 | 3 % or more |
 
-| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict | p | these runs would show |
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict, on this recording | p | these runs would show |
 |---|---|---|---|---|---|---|---|---|
 | corrected: kitti_00 | ATE, cm | 4537 of 4537 | 323.7 (314.6 to 324.7) | 338.3 (336.0 to 350.0) | 100.0 % / 100.0 % | ours better | 0.008 | 4 % or more |
 | corrected: kitti_00 | KITTI translation, % | 4537 of 4537 | 0.52 | 0.53 (0.52 to 0.54) | 100.0 % / 100.0 % | ours better | 0.032 | 2 % or more |
@@ -107,24 +107,24 @@ pose of; 5 draws of ours. ORB-SLAM3 was stored for KITTI 00 and the V2 flights o
 - inertial, no loops, keyframes: V2_01_easy 12 runs, load 3 to 52; V2_02_medium 12 runs, load 4 to 73
 
 
-| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict | p | these runs would show |
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict, on this recording | p | these runs would show |
 |---|---|---|---|---|---|---|---|---|
 | stereo: V2_01_easy | ATE, cm | 2172 of 2280 | 4.2 (2.5 to 5.5) | 5.7 (3.2 to 7.0) | 95.3 % / 95.3 % | cannot tell | 0.095 | 50 % or more |
 | stereo: V2_02_medium | ATE, cm | 2341 of 2348 | 11.5 (4.7 to 21.8) | 6.4 (4.2 to 12.1) | 99.8 % / 100.0 % | cannot tell | 0.421 | 69 % or more |
 | stereo: kitti_00 | ATE, cm | 4541 of 4541 | 154.1 (148.8 to 164.8) | 118.6 (116.3 to 123.0) | 100.0 % / 100.0 % | **ours worse** | 0.036 | 10 % or more |
 | stereo: kitti_00 | KITTI translation, % | 4541 of 4541 | 0.85 (0.83 to 0.87) | 0.68 (0.66 to 0.69) | 100.0 % / 100.0 % | **ours worse** | 0.036 | 7 % or more |
 
-| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict | p | these runs would show |
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict, on this recording | p | these runs would show |
 |---|---|---|---|---|---|---|---|---|
 | inertial, no loops: V2_01_easy | ATE, cm | 2194 of 2280 | 4.4 (4.1 to 4.6) | 3.6 (3.2 to 3.9) | 99.1 % / 96.2 % | **ours worse** | 0.000 | 11 % or more |
 | inertial, no loops: V2_02_medium | ATE, cm | 2276 of 2348 | 4.6 (3.6 to 5.3) | 2.2 (1.8 to 2.5) | 99.1 % / 96.9 % | **ours worse** | 0.000 | 17 % or more |
 
-| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict | p | these runs would show |
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict, on this recording | p | these runs would show |
 |---|---|---|---|---|---|---|---|---|
 | inertial, loops: V2_01_easy | ATE, cm | 2194 of 2280 | 4.4 (4.1 to 4.6) | 3.7 (2.8 to 4.0) | 99.1 % / 96.2 % | **ours worse** | 0.001 | 16 % or more |
 | inertial, loops: V2_02_medium | ATE, cm | 2276 of 2348 | 4.6 (3.6 to 5.3) | 1.4 (1.2 to 4.4) | 99.1 % / 96.9 % | **ours worse** | 0.001 | 42 % or more |
 
-| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict | p | these runs would show |
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict, on this recording | p | these runs would show |
 |---|---|---|---|---|---|---|---|---|
 | inertial, no loops, keyframes: V2_01_easy | ATE, cm | 1097 of 1140 | 4.4 (4.0 to 4.5) | 3.6 (3.2 to 3.9) | 100.0 % / 96.2 % | **ours worse** | 0.000 | 11 % or more |
 | inertial, no loops, keyframes: V2_02_medium | ATE, cm | 1138 of 1174 | 4.4 (3.3 to 5.1) | 2.2 (1.8 to 2.5) | 100.0 % / 96.9 % | **ours worse** | 0.000 | 18 % or more |
@@ -196,6 +196,8 @@ next        these runs cannot show any difference; about 50 sequences with one r
 - Every sequence of this record was used while the library was written (`registry.csv` says where), so none of its errors is evidence of how the
   pipelines do on new data
 - A difference between two entries is not a verdict: `slamfoundry compare` says what the runs can tell
+- A verdict in the tables of the sections "Against ..." is on one recording. The runs behind it are draws of that recording, not independent
+  recordings: "ours better" there says nothing about another one
 - The first 1000 frames of KITTI 00 come back to no place, so `LidarSLAM` closes no loop there
 - The rotation errors after an alignment of positions mean little where the path is short or straight
 - Two of the references have known faults (`known-issues.md`): the ground truth of KITTI 00 is too long in its first frames, and the orientation

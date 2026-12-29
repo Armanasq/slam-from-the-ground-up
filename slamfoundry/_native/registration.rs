@@ -1,4 +1,4 @@
-// The inner loop of registration.cpp in Rust, line by line the same arithmetic; that file says what it computes and checks the input.
+// The inner loop of core/sums.h in Rust, line by line the same arithmetic; that file says what it computes and checks the indices.
 #![allow(non_snake_case)]
 use std::slice::from_raw_parts as sl;
 #[no_mangle] pub unsafe extern "C" fn registration_sums(ndt: i32, n: i64, P: *const f64, Mu: *const f64, A: *const f64, C: *const f64, R: *const f64,
