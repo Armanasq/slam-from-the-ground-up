@@ -1,6 +1,7 @@
 """Compiled kernels (C++17, pybind11), each the twin of a NumPy function that stays the reference and the fallback.
 
-A kernel is used when it has been built and is switched on. Off: SLAMFOUNDRY_NATIVE=0 in the environment, or `with off():`.
+A kernel is used when it has been built and is switched on. Off: SLAMFOUNDRY_NATIVE=0 in the environment, or `with off():`, which counts for
+the thread (and the asyncio task) that is inside it and for no other: another thread, one started inside the block too, still takes the kernels.
 Rules for adding one (docs/native-kernels.md): the same inputs give the same outputs as the NumPy twin
 (exactly, or to 1e-12 for sums of floats), it is at least 5 times faster on real input, and tests/test_native.py checks
 the first of these. A kernel checks shapes and index ranges before it touches memory, and raises ValueError.
@@ -14,6 +15,7 @@ difference is a RuntimeWarning; under auto the processor then does the work.
 SLAMFOUNDRY_THREADS=n lets the kernels of the k-d tree, of registration, of the distance and occupancy maps and of bundle adjustment use
 n threads (threads.h), 1 by default. The results are the same bits with any number."""
 import contextlib
+import contextvars
 import importlib
 import os
 import warnings
@@ -27,6 +29,7 @@ HOW = ("Build them with `python setup.py build_ext --inplace` in the repository 
 
 _on = os.environ.get("SLAMFOUNDRY_NATIVE", "1") != "0"
 _cuda = {"1": True, "auto": "auto"}.get(os.environ.get("SLAMFOUNDRY_CUDA"), False)
+_off = contextvars.ContextVar("slamfoundry._native.off", default=False)      # inside off(); one value per thread
 _loaded = {}
 _answers = None                  # whether a card answers, asked once
 _equal = {}                      # kernel: whether it gave OpenCV's results
@@ -35,7 +38,7 @@ _equal = {}                      # kernel: whether it gave OpenCV's results
 def load(name):
     """The compiled module `name`, or None when it is switched off or was not built. Call it where the kernel is used,
     not at import, so that `off` works."""
-    if not _on:
+    if not _on or _off.get():
         return None
     if name not in _loaded:
         try:
@@ -63,7 +66,7 @@ def card():
 def cuda(name):
     """The CUDA module of kernel `name`, or None when it was not asked for, or under SLAMFOUNDRY_CUDA=auto when it cannot be had. Asked for with
     SLAMFOUNDRY_CUDA=1 and not built is an error: the processor would do the work, and nobody would notice."""
-    if not (_cuda and _on):
+    if not (_cuda and _on) or _off.get():
         return None
     try:
         kernel = load(f"{name}_cuda")
@@ -126,10 +129,10 @@ def _same_as_opencv(name, kernel):
 
 @contextlib.contextmanager
 def off():
-    """Run the NumPy code inside this block."""
-    global _on
-    was, _on = _on, False
+    """Run the NumPy code inside this block, in this thread or asyncio task. Threads started inside it, those of a ThreadPoolExecutor included,
+    start with the kernels on; to hand the block's setting to one, run its function in contextvars.copy_context()."""
+    token = _off.set(True)
     try:
         yield
     finally:
-        _on = was
+        _off.reset(token)
