@@ -4630,11 +4630,21 @@ project_world(Xw, T_cw, K)
 ### `vo.track`
 
 ~~~~text
-track(Xw, Dw, pts, desc, oct_, K, shape, T_pred, radius=15.0, thr=2.0)
+track(Xw, Dw, pts, desc, oct_, K, shape, T_pred, radius=15.0, thr=2.0, rematch=False)
     Track one frame against the local map (eq-vo-track): project the map with the predicted pose, match each
     projected point to the keypoints within radius pixels, PnP + RANSAC, then the robust Gauss-Newton refinement.
     If fewer than 30 points match by projection, match against the whole local map instead (no prior).
-    Returns T_CW (or None), map indices and keypoint indices of the inliers, and the number of candidate matches.
+    rematch: the prediction chose which pairs could be found at all. From the refined pose, match the map again by
+    projection and refine on the pairs within 8 px; match once more only while that raised the inliers by over a half (at
+    most three matchings after the first). Of all these results and the one without rematch, the pose with the most
+    inliers is returned, the later of two with as many: a matching from a better pose can lose pairs to the ratio test,
+    where the window now holds two keypoints that look alike. Without rematch, a prediction off by more than radius loses
+    every point it moves that far, and RANSAC agrees on what is left, which may be a wrong pose (EuRoC V2_02: 49 inliers,
+    0.22 m off). A first pose of None stays None.
+    Returns T_CW (or None), map indices and keypoint indices of the inliers, and the number of candidate matches of the
+    first matching. With rematch also a fifth value: the number of inliers that the one matching from the prediction gave
+    (0 when T_CW is None), which is what need_keyframe is to count then: matching again wins back the points that the
+    prediction missed, and a rule that sees only the final count makes its keyframes later.
 ~~~~
 
 ### `vo.need_keyframe`
@@ -7611,7 +7621,7 @@ Also here, from elsewhere in slamfoundry: `Health` (core.types), `inv_T` (core.p
 ~~~~text
 Settings
     is a NamedTuple
-    fields: window: int = 10; iters: int = 5; rule: tuple = ('ratio', 0.7); n: int = 2000; n_local: int = 30; loops: bool = True; cull: bool = True; reloc: bool = True; theta: float = 100; theta_conn: int = 15; theta_score: int = 30; n_cand: int = 3; min_inliers: int = 50; n_consistent: int = 3; cooldown: int = 10; eg_iters: int = 20; th_depth: float = 35.0; cull_ratio: float = 0.9; cull_obs: int = 3; found_ratio: float = 0.25; sweep: tuple = (); descriptor_policy: str = 'representative'; keep_velocity: bool = False; eg_depth: float | None = None; loop_agree: float = 0.1; grace: int = 5; min_seed: int = 100
+    fields: window: int = 10; iters: int = 5; rule: tuple = ('ratio', 0.7); n: int = 2000; n_local: int = 30; loops: bool = True; cull: bool = True; reloc: bool = True; theta: float = 100; theta_conn: int = 15; theta_score: int = 30; n_cand: int = 3; min_inliers: int = 50; n_consistent: int = 3; cooldown: int = 10; eg_iters: int = 20; th_depth: float = 35.0; cull_ratio: float = 0.9; cull_obs: int = 3; found_ratio: float = 0.25; sweep: tuple = (); descriptor_policy: str = 'representative'; keep_velocity: bool = False; eg_depth: float | None = None; loop_agree: float = 0.1; grace: int = 5; min_seed: int = 100; rematch: bool = False
     Every number the system uses, with its source. ORB-SLAM's numbers are cited in the chapter.
 ~~~~
 

@@ -222,28 +222,63 @@ def project_world(Xw, T_cw, K):
     return u, Xc[:, 2]
 
 
-def track(Xw, Dw, pts, desc, oct_, K, shape, T_pred, radius=15.0, thr=2.0):
+def _match_projected(Xw, Dw, pts, desc, K, shape, T_cw, radius):
+    """The map points that T_cw puts in the image, each matched to a keypoint within radius pixels: map and keypoint indices."""
+    u, z = project_world(Xw, T_cw, K)
+    vis = np.flatnonzero((z > 0.1) & (u[:, 0] >= 0) & (u[:, 0] < shape[1]) & (u[:, 1] >= 0) & (u[:, 1] < shape[0]))
+    if not len(vis):
+        return vis, vis
+    a, i_k = _match_near(u[vis], Dw[vis], pts, desc, radius)
+    return vis[a], i_k
+
+
+def track(Xw, Dw, pts, desc, oct_, K, shape, T_pred, radius=15.0, thr=2.0, rematch=False):
     """Track one frame against the local map (eq-vo-track): project the map with the predicted pose, match each
     projected point to the keypoints within radius pixels, PnP + RANSAC, then the robust Gauss-Newton refinement.
     If fewer than 30 points match by projection, match against the whole local map instead (no prior).
-    Returns T_CW (or None), map indices and keypoint indices of the inliers, and the number of candidate matches."""
+    rematch: the prediction chose which pairs could be found at all. From the refined pose, match the map again by
+    projection and refine on the pairs within 8 px; match once more only while that raised the inliers by over a half (at
+    most three matchings after the first). Of all these results and the one without rematch, the pose with the most
+    inliers is returned, the later of two with as many: a matching from a better pose can lose pairs to the ratio test,
+    where the window now holds two keypoints that look alike. Without rematch, a prediction off by more than radius loses
+    every point it moves that far, and RANSAC agrees on what is left, which may be a wrong pose (EuRoC V2_02: 49 inliers,
+    0.22 m off). A first pose of None stays None.
+    Returns T_CW (or None), map indices and keypoint indices of the inliers, and the number of candidate matches of the
+    first matching. With rematch also a fifth value: the number of inliers that the one matching from the prediction gave
+    (0 when T_CW is None), which is what need_keyframe is to count then: matching again wins back the points that the
+    prediction missed, and a rule that sees only the final count makes its keyframes later."""
     i_m, i_k = np.zeros(0, int), np.zeros(0, int)
     if T_pred is not None:
-        u, z = project_world(Xw, T_pred, K)
-        vis = np.flatnonzero((z > 0.1) & (u[:, 0] >= 0) & (u[:, 0] < shape[1]) & (u[:, 1] >= 0) & (u[:, 1] < shape[0]))
-        if len(vis):
-            a, i_k = _match_near(u[vis], Dw[vis], pts, desc, radius)
-            i_m = vis[a]
+        i_m, i_k = _match_projected(Xw, Dw, pts, desc, K, shape, T_pred, radius)
     if len(i_m) < 30:
         i_m, i_k = match(Dw, desc, None, max_dist=50, ratio=0.8)
     T, inl = pnp_ransac(Xw[i_m], pts[i_k], K, thr)
     if T is None:
-        return None, i_m[:0], i_k[:0], len(i_m)
+        return (None, i_m[:0], i_k[:0], len(i_m), 0) if rematch else (None, i_m[:0], i_k[:0], len(i_m))
     sig = 1.2 ** oct_
+
+    def error(a, b, T):
+        return np.linalg.norm(PnP(Xw[a], pts[b], K, sig[b]).residual(T), axis=1)
+    n_m = len(i_m)
     T, _ = refine_pose(T, Xw[i_m[inl]], pts[i_k[inl]], K, sig[i_k[inl]])
-    _, e_all = refine_pose(T, Xw[i_m], pts[i_k], K, sig[i_k], iters=0)
-    keep = e_all < thr
-    return T, i_m[keep], i_k[keep], len(i_m)
+    keep = error(i_m, i_k, T) < thr
+    best = T, i_m[keep], i_k[keep]
+    if not rematch:
+        return (*best, n_m)
+    n_one, n = len(best[1]), inl.sum()
+    for _ in range(3):
+        i_m, i_k = _match_projected(Xw, Dw, pts, desc, K, shape, T, radius)
+        use = error(i_m, i_k, T) < 8.0
+        if use.sum() < 6:
+            break
+        T, _ = refine_pose(T, Xw[i_m[use]], pts[i_k[use]], K, sig[i_k[use]], iters=3)
+        keep = error(i_m, i_k, T) < thr
+        if keep.sum() >= len(best[1]):                        # never fewer inliers than what there was before
+            best = T, i_m[keep], i_k[keep]
+        before, n = n, keep.sum()
+        if n <= 1.5 * before:                                  # not much new was found: the first matching had most
+            break
+    return (*best, n_m, n_one)
 
 
 # ---------------------------------------------------------------- keyframes and the map
