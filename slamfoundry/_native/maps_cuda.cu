@@ -14,6 +14,7 @@
 #include <thrust/scan.h>
 #include <thrust/transform_scan.h>
 namespace py = pybind11;
+using maps::MAX_WORDS, maps::Odds, maps::OFF, maps::sorted_voxels, maps::Tile, maps::Use;
 using Points = arrays::Cast<double>;
 using Word = unsigned long long;                             // the type that atomicOr takes; one bit per voxel of a tile
 

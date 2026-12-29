@@ -1,14 +1,14 @@
 // Exact nearest neighbours of points in three dimensions and what a registration takes from them, without Python: tree.cpp binds
 // these for slamfoundry.frontend.registration. A registration asks for the same points again and again, moved by a little, so from
 // the second call on some candidates are kept for each query, with a distance bound that proves the answer unchanged (the idea is
-// that of lidar.cpp). The search itself is in ../tree.h, the rotations for eigenvectors in ../eig3.h.
+// that of lidar.cpp). The search itself is in tree.h, the rotations for eigenvectors in eig3.h.
 // Arrays are dense and row by row: points (n, 3), matrices (n, 3, 3), indices into the points of the tree. Any unit of length; the
 // bound and the distances are in that unit. A bad argument throws std::invalid_argument. A team (../threads.h) is made by one
 // thread at a time and gives the same bits with any number of threads. Build with -ffp-contract=off for the bits of Python.
 #pragma once
-#include "../eig3.h"
 #include "../threads.h"
-#include "../tree.h"
+#include "eig3.h"
+#include "tree.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>

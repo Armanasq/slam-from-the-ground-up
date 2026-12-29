@@ -4,8 +4,8 @@
 // double precision in the order of the C++ code, a voxel is changed by one thread per measurement, and sums over beams are made by one
 // thread in the order of the points, so the results are equal bit for bit.
 #include "arrays.h"
+#include "core/tsdf.h"
 #include "cuda.h"
-#include "tsdf.h"
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <thrust/copy.h>
@@ -17,6 +17,7 @@
 #include <thrust/transform_reduce.h>
 #include <thrust/transform_scan.h>
 namespace py = pybind11;
+using maps::OFF, maps::Use, tsdf::N, tsdf::pack, tsdf::walk;
 using Dense = arrays::Cast<double>;
 using Index = arrays::Cast<int64_t>;
 using Store = arrays::Cast<float>;
