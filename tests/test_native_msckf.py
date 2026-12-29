@@ -181,3 +181,11 @@ def test_wrong_shapes_and_columns_are_refused():
     for i, x in ((0, np.eye(4)), (1, np.zeros(2)), (8, np.zeros(14)), (9, np.eye(14)), (9, np.zeros((15, 21))), (9, v)):
         with pytest.raises(ValueError):
             K.propagate(*good[:i], x, *good[i + 1:])
+
+
+@pytest.mark.parametrize("n", [2**31, 2**63 - 1])
+def test_a_state_too_large_is_refused_before_a_size_is_computed_from_it(n):
+    """8 n bytes per row of Hx: beyond 2**60 columns that no longer fits the integer that pybind11 computes the strides in."""
+    none = np.zeros((0, 3))
+    with pytest.raises(ValueError, match="msckf: n"):
+        K.rows(np.eye(3), 0.1, np.eye(4), np.zeros((0, 3, 3)), none, np.zeros((0, 3, 3)), none, none, np.ones(3), 1.0, np.zeros(0, np.int64), n)
