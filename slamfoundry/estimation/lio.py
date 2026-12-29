@@ -496,7 +496,8 @@ class Odometry(_ScanToMap):
     (scan_to_map's keep), and the pose there is the prediction: right in a tunnel without an end, where nothing else is known. Off by default, because a direction
     with little support is not always unmeasured: with LOAM's planar points on KITTI 00, holding made the drift worse (docs/known-issues.md).
     When nothing could be registered, the pose is the prediction and the scan stays out of the map. A scan whose share is below min_share stays out too if it
-    has fallen by a fifth since the last scan that went in, or lies a fifth below min(largest share in the map, min_share) (_trusted). The scan after one that stayed out is matched coarse to fine, and the step to it is not taken for the speed. When `patience` (3)
+    has fallen by a fifth since the last scan that went in, or lies a fifth below min(largest share in the map, min_share) (_trusted). The scan after
+    one that stayed out is matched coarse to fine, and the step to it is not taken for the speed. When `patience` (3)
     such scans in a row have stayed out, the next one begins a new map and a new piece: all poses from there on may sit in the wrong place, however well
     they match each other. The old map is not mixed with the new one. It is taken up again, with its piece, if a scan matches it before any has matched
     the new one, and is dropped then.

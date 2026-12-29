@@ -5919,8 +5919,9 @@ Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deske
     hold_weak: along a weak direction the registration can follow the noise. With True such a scan is registered once more with steps along the other directions only
     (scan_to_map's keep), and the pose there is the prediction: right in a tunnel without an end, where nothing else is known. Off by default, because a direction
     with little support is not always unmeasured: with LOAM's planar points on KITTI 00, holding made the drift worse (docs/known-issues.md).
-    When nothing could be registered, the pose is the prediction and the scan stays out of the map. A scan whose share is below min_share and has fallen by a
-    fifth stays out too. The scan after one that stayed out is matched coarse to fine, and the step to it is not taken for the speed. When `patience` (3)
+    When nothing could be registered, the pose is the prediction and the scan stays out of the map. A scan whose share is below min_share stays out too if it
+    has fallen by a fifth since the last scan that went in, or lies a fifth below min(largest share in the map, min_share) (_trusted). The scan after
+    one that stayed out is matched coarse to fine, and the step to it is not taken for the speed. When `patience` (3)
     such scans in a row have stayed out, the next one begins a new map and a new piece: all poses from there on may sit in the wrong place, however well
     they match each other. The old map is not mixed with the new one. It is taken up again, with its piece, if a scan matches it before any has matched
     the new one, and is dropped then.
@@ -6063,8 +6064,8 @@ LIO(g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_di
       P: scan (N, 3) in the LiDAR's frame; gyro, acc (n, 3): IMU samples since the previous scan; dt: how long each is held, s, one number or
       n of them. They have to add up to the time between the scans. With no sample (n = 0) nothing says how the sensor moved, and no time is given to
       step from which a speed could predict it: the scan is not used, state and map stay, and health() says lost. Until a scan with MIN_POINTS
-      registration points or more has come, no map is started: the IMU moves the state, None is returned and nothing is appended. An input that is not finite raises ValueError, and whatever raises leaves the filter and
-      its map as they were.
+      registration points or more has come, no map is started: the IMU moves the state, None is returned and nothing is appended. An input that is not
+      finite raises ValueError, and whatever raises leaves the filter and its map as they were.
 ~~~~
 
 ### `lio.synthetic_imu`
