@@ -58,6 +58,8 @@ class Settings(NamedTuple):
     min_seed: int = 100         # ... with a frame that has at least this many stereo points
     drift: tuple = (0.05, 0.05)  # the most the odometry drifts per metre of way, m and deg, when a loop's correction is judged
     #                              (loop_refusal): 7 and 20 times ORB-SLAM2's 0.70 % and 0.0025 deg/m on KITTI 00 (Table I)
+    rematch: bool = False       # tracking matches the map again from the pose it found and refines there (vo.track); off: one matching, from
+    #                             the prediction. On, the keyframe rule still counts what that one matching found, in n_inl and in n_ref
 
 
 # ---------------------------------------------------------------- covisibility and the spanning tree
@@ -469,6 +471,7 @@ class KeyframeSLAM:
         gap, self.k_last = k - self.k_last, k
         pts, desc, oc = vo.orb_features(imL, cfg.n)
         lost, reloc, moved, used, n_inl = False, False, False, np.zeros(len(pts), bool), 0
+        one = []                                    # with rematch: the inliers of the one matching from the prediction
         im_g, ik = np.zeros(0, int), np.zeros(0, int)
         if self.i > 0:
             loc = self._local()
@@ -476,7 +479,7 @@ class KeyframeSLAM:
                 loc = loc[self.alive[loc]]
             v = self.v if gap == self.v_gap else lie.exp_se3(gap / self.v_gap * lie.log_se3(self.v))
             T_pred = v @ self.T_cw
-            T, im, ik, _ = vo.track(M.X[loc], M.D[loc], pts, desc, oc, K, imL.shape, T_pred)
+            T, im, ik, _, *one = vo.track(M.X[loc], M.D[loc], pts, desc, oc, K, imL.shape, T_pred, **({"rematch": True} if cfg.rematch else {}))
             if T is None or len(im) < 30:
                 r = self.relocalise(pts, desc, oc) if cfg.reloc else None
                 if r is None:
@@ -501,12 +504,13 @@ class KeyframeSLAM:
                 self.v, self.v_gap = np.eye(4), gap
             self.T_cw = T
             self.since += 1
-            if self.n_ref is None and not lost:
-                self.n_ref = n_inl
+        n_rule = one[0] if one and not reloc else n_inl                  # what the keyframe rule counts
+        if self.i > 0 and self.n_ref is None and not lost:
+            self.n_ref = n_rule
         if lost:
             kf = not cfg.reloc or self._can_seed(pts, desc, imL, imR)
         else:
-            kf = self.i == 0 or reloc or vo.need_keyframe(cfg.rule, n_inl, self.n_ref, self.since)
+            kf = self.i == 0 or reloc or vo.need_keyframe(cfg.rule, n_rule, self.n_ref, self.since)
         if self.log and lost and kf and cfg.reloc:
             self.log(f"frame {self.i}: lost, a new piece of map starts at keyframe {len(self.kfT)}")
         self.timing["track"] += time.time() - t0

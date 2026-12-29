@@ -41,6 +41,47 @@ def test_pnp_ransac_finds_the_pose():
     assert np.linalg.norm(Th[:3, 3] - T[:3, 3]) < 1e-3 and inl[60:].all() and inl[:60].mean() < 0.1
 
 
+def rematch_case():
+    """A made-up frame of exact pixels, tracked from a prediction 0.6 m to the side: the search window of 15 px then holds only the
+    points beyond 29 m. (translation error in m, rotation error in deg, share of the points in view that are inliers), without and
+    with rematch; with rematch also the count of the one matching, as a share of the points in view."""
+    rng, X, T, u = world()
+    D = rng.integers(0, 256, (len(X), 32), dtype=np.uint8)
+    shape = (370, 1226)
+    seen = (u[:, 0] >= 0) & (u[:, 0] < shape[1]) & (u[:, 1] >= 0) & (u[:, 1] < shape[0])
+    T_pred = pose.make_T(np.eye(3), np.array([0.6, 0, 0])) @ T
+    out = []
+    for rematch in (False, True):
+        Th, im, _, _, *one = vo.track(X, D, u[seen], D[seen], np.zeros(seen.sum(), int), K, shape, T_pred, rematch=rematch)
+        out.append((np.linalg.norm(Th[:3, 3] - T[:3, 3]), np.degrees(pose.rotation_angle(Th[:3, :3].T @ T[:3, :3])), len(im) / seen.sum(),
+                    *(n / seen.sum() for n in one)))
+    return out
+
+
+def test_rematch_finds_the_points_the_prediction_missed():
+    without, with_ = rematch_case()
+    assert without[2] < 0.75                                             # the case: most near points are outside the window
+    assert with_[2] > 0.99 and with_[0] < 0.002 and with_[1] < 0.02
+    assert with_[3] == without[2]                                        # the fifth value: what one matching found, for the keyframe rule
+
+
+def test_rematch_keeps_the_better_of_the_two_poses():
+    """Two points of three have a twin keypoint 10 px to the left, with the same descriptor. From a prediction that shows the points
+    8 px to the right the twins are outside the window and tracking works; a matching from the true pose sees both and, by the ratio
+    test, neither, and keeps only the third without a twin. Matching again must then not cost the inliers that were there."""
+    rng, X, T, u = world()
+    D = rng.integers(0, 256, (len(X), 32), dtype=np.uint8)
+    shape = (370, 1226)
+    seen = (u[:, 0] >= 20) & (u[:, 0] < shape[1] - 20) & (u[:, 1] >= 0) & (u[:, 1] < shape[0])
+    two = np.arange(seen.sum()) % 3 > 0
+    pts, desc = np.r_[u[seen], u[seen][two] - [10, 0]], np.r_[D[seen], D[seen][two]]
+    T_pred = pose.make_T(lie.exp_so3(np.array([0, 8 / K[0, 0], 0])), np.zeros(3)) @ T
+    got = [vo.track(X, D, pts, desc, np.zeros(len(pts), int), K, shape, T_pred, rematch=m) for m in (False, True)]
+    plain, again = (len(g[1]) for g in got)
+    assert plain > 0.9 * seen.sum() and again >= plain, (plain, again, int(seen.sum()))
+    assert np.abs(got[1][0] - T).max() < 1e-6
+
+
 def test_need_keyframe_rules():
     assert vo.need_keyframe("every", 500, 500, 1)
     assert not vo.need_keyframe(("ratio", 0.7), 351, 500, 5) and vo.need_keyframe(("ratio", 0.7), 349, 500, 5)

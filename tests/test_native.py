@@ -81,6 +81,27 @@ def test_hamming_equals_numpy(w, n, m):
     assert got.dtype == ref.dtype and got.shape == ref.shape and np.array_equal(got, ref)
 
 
+@pytest.mark.parametrize("w, n, m", [(32, 0, 5), (32, 1, 2), (32, 300, 301), (1, 65, 9), (61, 40, 700)])
+def test_nearest_two_equal_numpy_with_ties(w, n, m):
+    k = built("features")
+    rng = np.random.default_rng(w * 1000 + n + m)
+    a, b = (rng.integers(0, 2, (r, w), np.uint8) for r in (n, m))                     # one bit a byte, so many ties
+    for x, y in ((a, b), (np.asfortranarray(a), b[:, ::-1][:, ::-1]), (a, np.repeat(b[:1], m, 0))):
+        got = k.nearest(x, y)
+        with _native.off():
+            ref = features.knn(features.hamming(x, y), 2)
+        assert all(np.array_equal(p, q) and p.dtype == q.dtype and p.shape == q.shape for p, q in zip(got, ref))
+
+
+def test_nearest_two_refuse_what_they_cannot_compare():
+    k, d = built("features"), np.zeros((4, 32), np.uint8)
+    for bad in ((d[0], d), (d, d[0]), (d[:, :8], d), (d, d[:1]), (d, d[:0])):
+        with pytest.raises(ValueError):
+            k.nearest(*bad)
+    with pytest.raises(TypeError):
+        k.nearest(d.astype(int), d)
+
+
 def test_hamming_refuses_what_it_cannot_compare():
     k = built("features")
     with pytest.raises(ValueError):

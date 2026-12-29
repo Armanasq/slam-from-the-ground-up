@@ -61,6 +61,8 @@ def row(name, what, bar, t_nat, t_np, equal):
 
 
 def run_features():
+    """hamming and nearest against NumPy, and nearest against the code it replaces (the matrix from the kernel, a partial sort in NumPy).
+    The job matches two images both ways: that code needed one matrix, nearest goes through all pairs twice."""
     import cv2
     ims = [cv2.imread(str(datasets.kitti_dir("00") / "image_0" / f"{k:06d}.png"), 0) for k in (0, 1)]
     d1, d2 = (cv2.ORB_create(2000).detectAndCompute(im, None)[1] for im in ims)
@@ -68,13 +70,28 @@ def run_features():
     ref = np.array([[m.distance for m in r] for r in cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(d1, d2, k=1)])[:, 0]
     assert np.array_equal(x.min(1), ref), "the nearest distances differ from OpenCV's"
     ok = row("features", f"hamming, {len(d1)} x {len(d2)} ORB, KITTI 00", 5, a, b, np.array_equal(x, y))
+    a, b, x, y = race(lambda: features.nearest(d1, d2))
+    ok &= row("features", "nearest, the two of every row", 5, a, b, all(map(np.array_equal, x, y)))
+
+    def against(new, old):                              # both compiled, in turns, best processor time of 7
+        t, out = np.zeros((7, 2)), [None, None]
+        for r in range(7):
+            for k, f in enumerate((new, old)):
+                t0 = time.process_time(); out[k] = f(); t[r, k] = time.process_time() - t0
+        return *t.min(0), *out
+
+    a, b, x, y = against(lambda: features.nearest(d1, d2), lambda: features.knn(features.hamming(d1, d2)))
+    ok &= row("features", "nearest against hamming kernel and knn", 1.5, a, b, all(map(np.array_equal, x, y)))
 
     def job():
-        D = features.hamming(d1, d2)
-        i12, dist = features.knn(D)
-        i21, _ = features.knn(D.T, 1)
+        (i12, dist), (i21, _) = features.nearest(d1, d2), features.nearest(d2, d1, 1)
         return i12[features.ratio_test(dist) & features.mutual(i12[:, 0], i21[:, 0]), 0]
-    a, b, x, y = race(job)
+
+    def matrix_job():
+        D = features.hamming(d1, d2)
+        (i12, dist), (i21, _) = features.knn(D), features.knn(D.T, 1)
+        return i12[features.ratio_test(dist) & features.mutual(i12[:, 0], i21[:, 0]), 0]
+    a, b, x, y = against(job, matrix_job)
     return row("features", "job: match two images (ratio, mutual)", 1.5, a, b, np.array_equal(x, y)) and ok
 
 
@@ -90,7 +107,7 @@ def race_cuda(f, n=7):
 
 
 def run_features_cuda():
-    """Two images, matched both ways. features.hamming alone is less than any CPU code for this has to do."""
+    """Two images, matched both ways: the card against the CPU kernel of features.nearest."""
     import cv2
     ims = [cv2.imread(str(datasets.kitti_dir("00") / "image_0" / f"{k:06d}.png"), 0) for k in (0, 1)]
     d1, d2 = (cv2.ORB_create(2000).detectAndCompute(im, None)[1] for im in ims)
@@ -101,8 +118,6 @@ def run_features_cuda():
     a, b, x, y = race_cuda(job)
     ref = np.array([[m.distance for m in r] for r in cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(d1, d2, k=2)])
     assert np.array_equal(x[1], ref), "the two nearest distances differ from OpenCV's"
-    t = min(race(lambda: features.hamming(d1, d2), 5)[0] for _ in range(2))
-    print(f"cuda      features.hamming alone, once, in C++: {1e3 * t:.2f} ms")
     return row("cuda", "job: match two images (ratio, mutual)", 1.5, a, b, all(np.array_equal(p, q) for p, q in zip(x, y)))
 
 

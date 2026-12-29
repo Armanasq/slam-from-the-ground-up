@@ -76,6 +76,8 @@ def seeds(name):
     elif name == "features":
         add("hamming", [rng.integers(0, 256, (4, 32), np.uint8), rng.integers(0, 256, (3, 32), np.uint8)])
         add("hamming@9", [rng.integers(0, 256, (4, 9), np.uint8), rng.integers(0, 256, (3, 9), np.uint8)])
+        add("nearest", [rng.integers(0, 256, (4, 32), np.uint8), rng.integers(0, 256, (3, 32), np.uint8)])
+        add("nearest@9", [rng.integers(0, 256, (4, 9), np.uint8), rng.integers(0, 256, (3, 9), np.uint8)])
     elif name == "graph":
         add("between", [poses(3), poses(3), poses(3), True, True])
         add("between@2d", [np.tile(I3, (3, 1, 1)), np.tile(I3, (3, 1, 1)), np.tile(I3, (3, 1, 1)), True, True])

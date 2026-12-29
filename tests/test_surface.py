@@ -33,11 +33,12 @@ ADDED = {
     "lio.LIO": ", min_share=0.49, T_IMU_LIDAR=None, imu_range=None, src_central=False, Q_dt=None",                                               # 2026-12-25, 2026-12-28, 2026-12-29
     "lio.Odometry": ", min_share=0.49, covariance=False, hold_weak=False, src_central=False",        # 2026-12-25, 2026-12-29
     "system.Settings": ", descriptor_policy: str = 'representative', keep_velocity: bool = False, eg_depth: float | None = None, loop_agree: float = 0.1, "
-                       "grace: int = 5, min_seed: int = 100, drift: tuple = (0.05, 0.05)",   # 2026-12-29 (drift); 2026-12-28 (after a loss); 2026-12-22 (B0r), 2026-12-23 (ch 17)
+                       "grace: int = 5, min_seed: int = 100, drift: tuple = (0.05, 0.05), rematch: bool = False",   # 2026-12-29 (drift, rematch); 2026-12-28 (after a loss); 2026-12-22 (B0r), 2026-12-23 (ch 17)
     "system.pose_graph": ", depth=1.0",                                      # 2026-12-25, metres that weigh one radian
     "system.correct_loop": ", depth=1.0",
-    "system.KeyframeSLAM": ", descriptor_policy='representative', keep_velocity=False, eg_depth=None, loop_agree=0.1, grace=5, min_seed=100, drift=(0.05, 0.05)",
-    "system.run": ", descriptor_policy='representative', keep_velocity=False, eg_depth=None, loop_agree=0.1, grace=5, min_seed=100, drift=(0.05, 0.05)",
+    "system.KeyframeSLAM": ", descriptor_policy='representative', keep_velocity=False, eg_depth=None, loop_agree=0.1, grace=5, min_seed=100, drift=(0.05, 0.05), rematch=False",
+    "system.run": ", descriptor_policy='representative', keep_velocity=False, eg_depth=None, loop_agree=0.1, grace=5, min_seed=100, drift=(0.05, 0.05), rematch=False",
+    "vo.track": ", rematch=False",                                            # 2026-12-29, match again from the pose found
     "graph.read_g2o": ", rot_info='log'",                                    # 2026-12-22, g2o's own convention
     "vio.run_loose": ", cov=False",                                          # 2026-12-25, the covariance of every pose
     "vio.Window": ", fej=None",                                              # 2026-12-28, first estimates: on with an IMU, off without

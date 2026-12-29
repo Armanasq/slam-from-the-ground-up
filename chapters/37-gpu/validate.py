@@ -51,6 +51,7 @@ import numpy as np
 from slamfoundry import _native, ba, datasets, features, grid, maps, vo
 
 assert all(_native.cuda(k) and _native.load(k) for k in ("features", "grid", "maps", "ba")), "build the kernels: python setup.py build_ext --inplace"
+features._CUDA_MIN = 0, 0          # this chapter measures the card at every size; by default the library leaves small matching to the processor
 R = Results(__file__)
 
 # the reader's own files, built in a folder of their own
