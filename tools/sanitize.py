@@ -50,6 +50,9 @@ SPLIT = {"tests/test_two_at_once.py": ("lio", "registrations and not lio", "not 
 # Not run under ThreadSanitizer: KISS-ICP is another project's binary with no kernel of ours in it. It gets a report from its own threads with
 # only NumPy loaded beside it; ThreadSanitizer cannot see how the TBB inside it orders them, so the report is neither confirmed nor refuted
 TSAN_LEFT_OUT = "tests/test_stress.py::test_kiss_icp_on_the_walk",
+# Not run under either: the sanitizers of GCC 11 do not guard their own locks over a fork, so a child of a process that has had a thread can block
+# for good, about 1 fork in 200 in plain Python with no kernel loaded
+FORK_LEFT_OUT = "tests/test_lidar_slam.py::test_a_fork_with_searches_waiting",
 
 # pytest shows the standard error of failed tests only, so every report has to go to a file. With AddressSanitizer loaded too, UBSan's own file
 # can be set from inside the process only. Its log_path in UBSAN_OPTIONS is applied to AddressSanitizer's file at UBSan's first report, so it
@@ -251,7 +254,7 @@ def main(files):
     jobs = {}                                                                                            # on memory leaves no room for tsan
     for f in files:                                                          # both builds from one queue, so that no core waits for the other
         for kind, out in trees.items():
-            left_out = [x for name in TSAN_LEFT_OUT if kind == "tsan" for x in ("--deselect", name)]
+            left_out = [x for name in FORK_LEFT_OUT + (TSAN_LEFT_OUT if kind == "tsan" else ()) for x in ("--deselect", name)]
             for only in SPLIT.get(f, (None,)) if f in mine[kind] else ():
                 args = ["-m", "pytest", "-q", "-p", "no:cacheprovider", f, *left_out, *(["-k", only] if only else [])]
                 jobs[pool.submit(timed, kind, out, args)] = kind, f, only

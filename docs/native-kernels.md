@@ -416,6 +416,28 @@ One thread against the code before, whole job, medians of 30 runs in turns: 1.01
 
 `grid.match` got no threads. The search is 31 % of the job, and the parts of it that could run side by side, the bound tables and the two coarse passes, are 22 %: at most 1.2 times on four cores, under the bar of 1.3. The blocks of the search are opened one after the other, because each may rule out the next. For loop closures, with a window of 8 m, those parts are 41 % of the job and the ceiling is 1.45 times. That was not tried.
 
+### The loop search of `LidarSLAM`
+
+On KITTI 00 the loop search takes most of the time of `LidarSLAM`. In a profile with one thread, with the odometry taken from a file (load 17), it was 289 s of the 297 s of CPU time of `step()` and `solve()`: registration 203 s, the clouds of the local maps 68 s. 1857 of the 1996 candidates were refused; the 1671 refused after the coarse registration took 74 % of the search. With the same bits the search itself can gain about 1.23 times at most, so `LidarSLAM(background=True)` moves it to a thread of its own instead.
+
+Whole job on the clock, from reading the first scan to the trajectory, with `lio.Odometry`, on seven hardware threads of four fast cores (load 2 to 4), two or three runs of each form in turns (median times, the longest step and the largest peak of the runs). 4 threads means `SLAMFOUNDRY_THREADS=4`; the card is an RTX 4090 of a laptop:
+
+| Form | Whole job | Gain | `step()` median, 99 %, longest (ms) | Peak memory (MB) |
+|---|---|---|---|---|
+| one thread, before `background` | 141 s | 1 | 8, 233, 339 | 550 |
+| 4 threads, before `background` | 103 s | 1.37 | 9, 132, 196 | 563 |
+| `background=True` | 102 s | 1.39 | 8, 171, 293 | 605 |
+| `background=True`, 4 threads | 61 s | 2.34 | 9, 71, 151 | 627 |
+| card (`SLAMFOUNDRY_CUDA=1`) | 99 s | 1.43 | 9, 117, 258 | 621 |
+| `background=True`, card, 4 threads | 45 s | 3.14 | 8, 24, 109 | 664 |
+| `lio.Odometry` alone | 38 s | | 7, 14, 26 | 147 |
+
+- Loops, transforms, covariances, weights and trajectory are the same bits in every form without the card, also with random delays put into the two threads. With the card they are the same with and without `background`, the same loops as without the card, and poses within 3e-12 m
+- At 10 scans a second the 99 % of `step()` was 29 ms with `background=True` and 28 ms for `lio.Odometry` alone, the queue never held more than 2 keyframes, and the job used 160 s of CPU time in 454 s
+- Faster than that, the queue of 32 keyframes fills and `step()` waits: the thread does not make a search cheaper
+- Registering the candidates of one search side by side was tried: 135 s with and without it on four cores with 4 threads (load 12 to 14), so it is not there
+- A first test of each candidate with a quarter of the points would have saved more than half of the time of the candidates, but the threshold chosen on the first half of the drive lost 3 loops of the second half, so there is none
+
 ## Sanitizers
 
 `python tools/sanitize.py` (Linux, GCC) builds every C++ kernel with AddressSanitizer and UndefinedBehaviorSanitizer, and again with ThreadSanitizer, into a scratch copy of the library, and runs the tests that call kernels against each build, the second with `SLAMFOUNDRY_THREADS=4`. A clean line counts only after each sanitizer has reported a planted fault, the race one in every kernel with threads. Every function of every kernel is called with bad input under the first build and from two Python threads at once under the second. The build here leaves out `-fwrapv`, which `setup.py` gets from CPython's compiler flags, so a signed overflow is reported as C++ has it, undefined, although the kernels as built by `setup.py` wrap. The first run, on 2026-12-29, reported three signed overflows on malformed input, two in `tsdf.cpp` and one in `msckf.cpp` inside pybind11; after their repair neither sanitizer reports anything in the 15 kernels. On a machine that had other work it took 754 s on 5 cores and 1209 s on 4.

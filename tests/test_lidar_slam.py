@@ -1,4 +1,13 @@
 """Tests of slamfoundry.lidar_slam in a made-up town whose path is known: two rounds of a block, the second one with drift."""
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import warnings
+
 import numpy as np
 import pytest
 from slamfoundry import lidar_slam, lie, maps, registration, solve, tsdf
@@ -132,6 +141,11 @@ def test_a_map_inside_a_larger_one_is_not_covering_it():
     P = scan(town(rng), pose(0, -40, 0), rng)[::2]
     whole, part = registration.Cloud(P), registration.Cloud(P[P[:, 0] > 10])
     assert lidar_slam._cover(part, whole, np.eye(4), 0.5) < 0.7
+    for src, tgt in ((part, whole), (whole, part)):               # with a least share: the same verdict, and the same share where it passes
+        full = lidar_slam._cover(src, tgt, np.eye(4), 0.5)
+        for least in (0.1, 0.5, 0.9, 0.999):
+            got = lidar_slam._cover(src, tgt, np.eye(4), 0.5, least)
+            assert got == full if full >= least else got < least, (full, least, got)
 
 
 @pytest.mark.parametrize("sectors, along", [(0, 0), (15, 1)])
@@ -201,6 +215,28 @@ def test_asking_for_poses_during_a_drive_changes_nothing_later():
         slam.solve()
         tried.append(slam.refused)
     assert tried[0] and tried[1] == tried[0]
+
+
+def test_a_kept_cloud_is_that_of_its_keyframe_as_the_drive_stands():
+    """Clouds asked for during a drive and after a solve that moved the keyframes: each equals one made anew. The local map of a recent keyframe grows while the
+    drive goes on, so a kept one of it must not be given again."""
+    rng = np.random.default_rng(3)
+    world = town(rng)[::5]
+    T = np.array(block()[:30])
+    slam = lidar_slam.LidarSLAM(odometry=Given(T))
+    seen = 0
+    for n, t in enumerate(T):
+        slam.step(scan(world, t, rng))
+        if n % 3 == 2:
+            for k in (0, len(slam.key) // 2, len(slam.key) - 1):
+                for voxel in (0.5, 1.0):
+                    assert slam._cloud(k, voxel).P.tobytes() == slam._local(k, voxel).tobytes(), (n, k, voxel)
+                    seen += 1
+    before = slam._cloud(5, 1.0).P.tobytes()
+    slam.solved = (), np.array([T[k] @ lie.exp_se3([1.0, 0, 0, 0, 0, 0.1]) for k in slam.key]), np.zeros(0), 0.0, 0      # as if a solve had moved them
+    slam.done = len(slam.key)
+    assert np.abs(slam.trajectory() - T).max() > 0.5
+    assert slam._cloud(5, 1.0).P.tobytes() == before == slam._local(5, 1.0).tobytes() and seen > 40
 
 
 def test_keyframes_without_a_loop_are_carried_on_as_the_solver_would(rounds):
@@ -446,3 +482,157 @@ def test_a_failed_solve_leaves_what_was_applied(unsolved, monkeypatch, fault):
     monkeypatch.undo()
     slam.loops = good[:]                                        # asked again unchanged: nothing is solved, nothing moves
     assert np.array_equal(slam.solve()[0], X) and len(slam.rejected) == 1
+
+
+# ---------------------------------------------------------------- loops searched by a thread of their own
+
+
+def _found(slam):
+    return [(l.i, l.j, l.T.tobytes(), l.cov.tobytes()) for l in slam.loops], slam.refused
+
+
+def _slow(slam, seed):
+    """Every search of slam starts late by up to 60 ms, at random."""
+    rng, search = np.random.default_rng(seed), slam._search
+
+    def late(j):
+        time.sleep(float(rng.choice([0.0, 0.005, 0.06])))
+        search(j)
+
+    slam._search = late
+
+
+@pytest.mark.parametrize("seed, ask", [(0, False), (1, True)])
+def test_a_background_search_gives_the_same_bits(rounds, seed, ask, monkeypatch, tmp_path):
+    """The two rounds again, searched by a thread of its own that is late at random, with a queue of 2 that fills and 4 threads in the kernels; with
+    `ask`, poses in mid-drive and a save and load there. Known answer: what one thread gave."""
+    T, odo, one = rounds
+    rng = np.random.default_rng(3)                                  # the draws of the fixture
+    world = town(rng)
+    scans = [scan(world, t, rng) for t in T]
+    one.solve()
+    monkeypatch.setenv("SLAMFOUNDRY_THREADS", "4")
+    monkeypatch.setattr(lidar_slam, "QUEUE", 2)
+    slam = lidar_slam.LidarSLAM(one.cfg, Given(odo), background=True)
+    _slow(slam, seed)
+    deepest = 0
+    for n, P in enumerate(scans):
+        slam.step(P)
+        deepest = max(deepest, len(slam._queue))
+        if ask and n == len(scans) - 25:                            # in the second round, between two keyframes of the search
+            slam.solve()
+            slam.save(tmp_path / "s.npz")
+            slam = lidar_slam.LidarSLAM.load(tmp_path / "s.npz", slam.odometry, background=True)
+            _slow(slam, seed + 1)
+    assert slam.trajectory().tobytes() == one.trajectory().tobytes() and _found(slam) == _found(one) and len(slam.loops) >= 5
+    assert deepest == 2                                             # the queue filled
+
+
+def _quick(register, **kw):
+    """A drive with something to search, whose registrations are `register`: (the LidarSLAM, its scans)."""
+    rng = np.random.default_rng(3)
+    world = town(rng)[::5]
+    T = np.array(block() + block()[:30])
+    slam = lidar_slam.LidarSLAM(lidar_slam.Settings(gap=250.0), Given(T), **kw)
+    slam._register = register
+    return slam, [scan(world, t, rng) for t in T]
+
+
+def test_an_error_of_a_background_search_is_raised_once_and_its_warnings_are_seen():
+    failed = []
+
+    def register(i, j, src, shift, context):
+        warnings.warn("from the search", UserWarning)
+        if not failed:
+            failed.append(j)
+            raise FloatingPointError("injected")
+        return "not tried"
+
+    slam, scans = _quick(register, background=True)
+    with pytest.warns(UserWarning, match="from the search"):
+        with pytest.raises(FloatingPointError, match="injected") as e:
+            for P in scans:
+                slam.step(P)
+            slam.wait()
+        steps = len(slam.way)
+        slam.wait()                                             # once
+        for P in scans[steps:]:
+            slam.step(P)
+        slam.wait()
+    assert "register" in "".join(traceback.format_tb(e.value.__traceback__))        # where it was raised, in the other thread
+    assert not slam.loops and slam.refused and failed[0] not in [r[0] for r in slam.refused] and len(slam.way) == len(scans)
+
+
+def test_without_a_search_of_its_own_no_thread_is_made():
+    slam, scans = _quick(lambda *a: "not tried")
+    for P in scans:
+        slam.step(P)
+    slam.wait()
+    assert slam.refused and slam._worker is None
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="no fork here")
+def test_a_fork_with_searches_waiting():
+    """The queue is finished before the fork, so both processes have the whole result and go on; a child that waited for a thread it does not have would
+    be ended by the alarm."""
+    slam, scans = _quick(lambda i, j, src, shift, context: time.sleep(0.05) or "not tried", background=True)
+    for P in scans[:-5]:
+        slam.step(P)
+    assert slam._queue
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)         # newer Pythons warn at any fork of a process with threads
+        pid = os.fork()
+    if pid == 0:
+        ok = False
+        try:
+            signal.alarm(120)
+            for P in scans[-5:]:
+                slam.step(P)
+            slam.wait()
+            ok = bool(slam.refused)
+        finally:
+            os._exit(0 if ok else 1)
+    assert os.waitpid(pid, 0)[1] == 0
+    for P in scans[-5:]:
+        slam.step(P)
+    slam.wait()
+    assert slam.refused
+
+
+def test_the_interpreter_ends_with_searches_waiting():
+    """An atexit function then finds every search done, none failed."""
+    code = """
+import atexit, time, numpy as np, test_lidar_slam as t
+slam, scans = t._quick(lambda *a: time.sleep(0.05) or "not tried", background=True)
+for P in scans:
+    slam.step(P)
+assert slam._queue
+atexit.register(lambda: (slam.wait(), print("searched", len(slam.refused))))
+print("end of the script", flush=True)
+"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join([here, os.path.dirname(here), os.environ.get("PYTHONPATH", "")]))
+    r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0 and not r.stderr and r.stdout.startswith("end of the script\nsearched ") and int(r.stdout.split()[-1]) > 40, r
+
+
+def test_a_late_search_sees_the_keyframes_of_the_step_that_asked_for_it(monkeypatch):
+    """At every 2 m the sensor turns by 90 deg on the spot, which makes a keyframe with the same way. A search is asked for when the way reaches `reach`
+    beyond its keyframe; the turned keyframe that follows is within reach too, and is not of that search. Every search is held back to the end of the drive."""
+    world = town(np.random.default_rng(3))[::5]
+    T = np.array([pose(x, -40.0, yaw) for x in np.arange(-40.0, 41.0, 2.0) for yaw in (0.0, np.pi / 2)])
+    monkeypatch.setattr(lidar_slam, "QUEUE", len(T))
+    drives, go = [], threading.Event()
+    for background in (False, True):
+        slam = lidar_slam.LidarSLAM(lidar_slam.Settings(gap=20.0, spacing=0.0, max_context=1.0), Given(T), background=background)
+        slam._register = lambda i, j, src, shift, context: f"not tried, {len(src.P)} points"          # the size of j's local map
+        if background:
+            search = slam._search
+            slam._search = lambda j: go.wait(120) and search(j)
+        rng = np.random.default_rng(4)
+        for t in T:
+            slam.step(scan(world, t, rng))
+        go.set()
+        slam.wait()
+        drives.append(slam.refused)
+    assert drives[0] and drives[1] == drives[0]
