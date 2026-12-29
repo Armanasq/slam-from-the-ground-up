@@ -318,7 +318,7 @@ returns $t_d$ = {{< var ch21.c1_td_ms >}} ms with a standard deviation of {{< va
 an IMU sample, when each gyro sample was held over the interval after its stamp (@sec-calib-disagree). Moving the IMU
 stamps back by 2.5 ms now gives {{< var ch21.c1_mid_td_ms >}} ms (post hoc): the estimate follows the half sample in
 either direction. Chapter 20's preintegration uses the same centred hold since 20 December 2026. The
-rotation is {{< var ch21.c2_deg >}}° from the `sensor.yaml` rotation (check C2), about two and a half of the
+rotation is {{< var ch21.c2_deg >}}° from the `sensor.yaml` rotation (check C2), about one and a half of the
 standard deviations reported below for its weakest direction. The residual level is
 {{< var ch21.c_sigma_mrad >}} mrad per 0.1 s interval, almost all of it from the vision rotations; the gyro's white noise over 0.1 s is about 0.05 mrad. Shifting the stamps
 by −17, 3, 10 and 25 ms moves the estimate by the injected amounts to within {{< var ch21.c3_max_ms >}} ms (check C3).
@@ -380,8 +380,8 @@ An online calibrator sees the data a window at a time, so the lab runs the same 
 windows of {{< var ch21.win_s >}} s every 5 s. The standard deviation of $t_d$ stays between
 {{< var ch21.win_sd_td_min >}} and {{< var ch21.win_sd_td_max >}} ms, and 10 ms exceeds three of them in
 {{< var ch21.win_frac_td10 >}} % of the windows. The weakest direction of $R_{BC}$ ranges from
-{{< var ch21.win_rot_worst_min >}}° to {{< var ch21.win_rot_worst_max >}}°, a factor of about two between the best
-and the worst stretch, the same spread as for $t_d$. V2_01 turns about more than one axis in every 20 s of it, so no
+{{< var ch21.win_rot_worst_min >}}° to {{< var ch21.win_rot_worst_max >}}°, between two and three times from the best
+stretch to the worst, about the same spread as for $t_d$. V2_01 turns about more than one axis in every 20 s of it, so no
 window here comes close to the one-axis case of @tbl-calib-obs; a hover or a pure yaw turn would. On the whole flight the weakest direction is determined to
 {{< var ch21.c_sd_rot_worst_deg >}}° and the strongest to {{< var ch21.c_sd_rot_best_deg >}}° (one standard deviation
 each, as reported by the solve). Those are the extrinsic rotation errors V2_01 can resolve from rotations; the next

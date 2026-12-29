@@ -257,3 +257,17 @@ measured (status recorded in results.json); M3 itself stays FAIL on V2_02 and op
   the ATE moves by -2.7 to +2.8 mm (`tools/window_flights.py`)
 - `window_damping.py` was not run again and names `fej=False`: it compares two dampings of the window of its day. The times of this run come from a loaded machine and are not comparable
 - Text: the shown marginalisation, the paragraph on first estimates, and a sentence on W1r ("almost all above zero") that the interval did not support
+
+## 2026-12-29 the stereo-only window keeps the landmarks its newest keyframe sees
+
+- Marginalising every landmark of the oldest keyframe left the window without an IMU with no landmark in common between old and new keyframes: on V2_01 at rest the prior's information on the global pose fell from
+  2e3 to 8e-9 by keyframe 20, the same in 60-digit arithmetic, so it was not rounding. Now only the landmarks the newest keyframe no longer sees are marginalised, and a prior on the oldest keyframe holds the gauge.
+  The window with an IMU is unchanged (the same rule made its ATE 1.37 times as large on five flights, `docs/known-issues.md`)
+- A limit set before the run failed and stays failed: ATE on V2_01, six tracking runs, at most 1.05 times the old one; it was 1.107 (99.7 -> 110.4 mm). The other four flights improved: V1_01 828 -> 389, MH_01 97 -> 84,
+  MH_03 295 -> 143, V2_02 366 -> 173 mm
+- The chapter's V2_01 run is the first of those six: stereo only 158.1 -> 225.1 mm, loose filter 160.8 -> 250.6. Up to keyframe 1050 of 1140 it is 98.5 -> 86.2 mm; the loss is in the landing. V2_02: stereo only
+  206.1 -> 165.7, loose 218.4 -> 177.1. The window with an IMU is the same to the printed digit (it starts from a stereo window of 21 keyframes, which moved by less than that)
+- Smoke (V2_01, 30 s): I2, W1 and W1r fail as before, and now F1 too (ratio 2.4 -> 1.8: the scale error of the windows with little acceleration fell from 0.146 to 0.111). The full run passes F1 (2.2 -> 2.4)
+- Full run: no other verdict changes, I2 and W1r fail as before. Times are from a loaded machine (load above 30) and are not comparable with the earlier ones
+- `window_damping.py` (an IMU window) was rerun for two of its six sets, the 64 flights of seeds 900 on with either damping: pose and velocity NEES, position error and stuck solves equal the stored values to the
+  printed digits. The other four were not rerun; their stored values stand

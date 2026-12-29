@@ -68,6 +68,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   99 % bound, and one of six had one while the window was worse on V2_01 (chapter 34, `gate_cause.py`). Steps are added as independent, and the window's drift over 75 keyframes is up to 2.1 times that
 - `vio.Window(imu=False)` keeps `fej=False` unless told otherwise. Over six tracking runs each, first estimates are better on V1_01 (0.83 to 0.61 m) and MH_03 (0.30 to 0.13 m) and make no difference that is seen on V2_01,
   MH_01 and V2_02
+- `vio.Window` with an IMU marginalises every landmark of its oldest keyframe. Keeping those the newest keyframe sees, as the stereo-only window does, was tried on 29 December 2026 and is worse: ATE 1.37 times as large over five EuRoC
+  flights in `run_window` (12 runs each) and 1.40 times in `StereoInertial` (4 runs each), with the yaw NEES further from 1 and the position NEES closer. Why is not known
+- `vio.StereoInertial` on EuRoC (six runs each), where its ATE comes from: on MH_01 (105 mm) the path is 1.8 % short, and a fit that may scale leaves 73 mm; on MH_03 (180 mm) scale does not matter (180 mm), and with the reference's
+  translation from image to image and the estimate's orientation 79 mm remain, so most of it is in the translation steps. On neither do a few bad seconds carry it (the worst 1 % of them hold 6 to 7 % of the squared step error)
 - Chapters 10, 12 and 29: a tracked point keeps its latest descriptor. For odometry this is no loss that one run per dataset shows: chapter 16's
   system without loops has an ATE of 8.74 m with it and 7.04 m with a representative descriptor on KITTI 00, and 0.049 and 0.064 m on EuRoC V2_01.
   It costs matches when the camera comes back to a place, which these odometries never use; `slamfoundry.system` keeps the representative one
