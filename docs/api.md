@@ -5709,6 +5709,14 @@ keep_first_per_voxel(P, size, n=1, keys=None)
     The first n points (in array order) of every voxel, original coordinates kept (KISS-ICP, Sec. III-B).
 ~~~~
 
+### `lio.keep_central_per_voxel`
+
+~~~~text
+keep_central_per_voxel(P, size)
+    Indices, in array order, of one point per voxel of edge `size`: the one nearest the voxel's centre (of two equally near, the first). Which point
+    it is does not hang on the order of the array, as keep_first_per_voxel's does.
+~~~~
+
 ### `lio.LocalMap`
 
 ~~~~text
@@ -5802,7 +5810,7 @@ registration_covariance(src, T, lmap, max_dist)
 ### `lio.Odometry`
 
 ~~~~text
-Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0, lmap=None, window=None, min_share=0.49, covariance=False)
+Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0, lmap=None, window=None, min_share=0.49, covariance=False, src_central=False)
     Scan-to-map LiDAR odometry: constant-velocity prediction, optional de-skew, registration, map update.
     window=1 turns it into scan-to-scan (the map holds only the previous scan).
     The voxel sizes, m, are those of a street. In rooms take 0.25 for both, or too few points are left and the poses jitter.
@@ -5816,6 +5824,11 @@ Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deske
     A map that nothing ever matched and that holds less than such a scan is thrown away and begins again with it: the first scan was blocked.
     The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and less) with the settings below; other
     sensors and settings need their own.
+    Of the points in a voxel of voxel_src the registration takes the first in array order, or with src_central=True the one nearest the voxel's centre.
+    KITTI's files run from the top beam down, so there the first is the highest beam's, and with it the rotation drifts more: on frames 2270 to
+    4540 of KITTI 00, run from scan 2270, src_central=True lowers KITTI's translation error from 0.97 to 0.83 % (KISS-ICP: 0.78) and leaves the ATE.
+    It also lets the share of a scan rise by some 2 points, that of a scan from elsewhere too: one of 150 reached 0.50, above min_share. Only KITTI's
+    HDL-64 was looked at.
     covariance=True: gather cov and step_cov for pose_covariance and twist; the poses do not change by it. A step's covariance is that of its
     registration (registration_covariance), a metre along a weak direction, UNSEEN where nothing was registered. It takes the matches for independent
     and the map for exact, so COV_SCALE inflates it: on KITTI 00 (HDL-64, streets) the mean NEES per degree of freedom of the motion over 50 and 100
@@ -5910,11 +5923,12 @@ p2pl_rows(Pw, Ps, R, lmap, max_dist, k=5)
 ### `lio.LIO`
 
 ~~~~text
-LIO(g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None, imu_range=None)
+LIO(g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None, imu_range=None, src_central=False)
     LiDAR-inertial odometry after FAST-LIO2: IMU propagation between scans (eq-lio-prop) and the iterated update
     eq-iekf against the same local map as Odometry. T_IMU_LIDAR maps the LiDAR's points into the IMU's frame; none means that the two are one.
     State, poses and map are the IMU's: the world is its frame at the first scan, gravity g is given there, and the LiDAR's pose is poses[k] @ T_IMU_LIDAR.
     A wrong one is not noticed. sigma: standard deviation of one point-to-plane residual (m).
+    src_central: as in Odometry; no run with an IMU has judged it.
     share, weak and lost are Odometry's. A low share keeps no scan out of the map here: the IMU puts it in its place, and after a gap it shows new ground.
     A scan changes the state only along what it holds. Along what is weak, and in everything if fewer than six points match, the pose rests on the IMU and P
     grows as it should; there the state is good for as long as the IMU is (chapter 26, sec-lidar-lost).

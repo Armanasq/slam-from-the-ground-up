@@ -153,6 +153,7 @@ def seeds(name):
     elif name == "lidar":
         P = rng.uniform(-2, 2, (60, 3))
         add("keep_first", [P, 0.5])
+        add("keep_central", [P, 0.5])
         add("voxel_means", [P, 0.5])
         add("update", [P[:40], P[40:], 0.5, 4.0, O, 9.0])
         grid = lambda: k.update(P, np.zeros((0, 3)), 0.5, 4.0, O, 9.0)[1]
