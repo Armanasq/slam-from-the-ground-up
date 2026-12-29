@@ -11,7 +11,8 @@
 The odometry is lio.Odometry and never hears of a loop, so a wrong one cannot throw it off its track. Every `keyframe` metres a scan is kept.
 Its Scan Context (place) proposes earlier keyframes. The scans around both are joined into local maps, as KISS-SLAM does
 [@guadagnino2025kissslam], and registered. A loop counts if the two maps cover each other. How well it is known is taken
-from the registration's Hessian: between two parallel walls a loop says nothing about the way along them, and says so.
+from the registration's Hessian: between two parallel walls a loop says nothing about the way along them, and says so (a direction that
+lio.weak_directions names counts for nothing in a loop).
 The graph holds the odometry between keyframes and the loops, and is solved when a trajectory is asked for, by graduated
 non-convexity (robust.gnc), which drops loops that the others contradict.
 
@@ -31,7 +32,7 @@ import numpy as np
 from scipy.stats import chi2
 
 from ..core import lie_single as lie
-from ..core.pose import inv_T, transform
+from ..core.pose import hat, inv_T, transform
 from ..estimation import lio
 from ..frontend import place, registration
 from ..optim import graph, opt, robust
@@ -187,10 +188,11 @@ class LidarSLAM:
                 raise ValueError(f"{path} is not a saved LidarSLAM, or cannot be read: {e}") from e
         return slam
 
-    def step(self, P):
-        """One scan. Returns its pose by odometry; the corrected ones come from trajectory()."""
+    def step(self, P, t=None):
+        """One scan. Returns its pose by odometry; the corrected ones come from trajectory(). t: when it was taken, passed on to the odometry
+        (lio.Odometry.step), which then allows for scans that are missing."""
         P = np.asarray(P, float)
-        T = self.odometry.step(P)
+        T = self.odometry.step(P) if t is None else self.odometry.step(P, t=t)
         poses = self.odometry.poses
         self.way.append(self.way[-1] + np.linalg.norm(T[:3, 3] - poses[-2][:3, 3]) if self.way else 0.0)
         if len(P) and (not self.key or self.way[-1] - self.way[self.key[-1]] >= self.cfg.keyframe or
@@ -291,8 +293,15 @@ class LidarSLAM:
         at = transform(T, src.P)
         a, b = registration.associate(at, tgt.tree, cfg.max_dist[-1])
         r = np.einsum("ni,ni->n", at[a] - tgt.P[b], tgt.N[b])
-        left = np.mean(r**2) * len(r) / cfg.surfaces * np.linalg.pinv(info["H"], hermitian=True)       # in the axes of i; an axis nobody holds gets
-        w, V = np.linalg.eigh(info["H"])                                                               # a variance of 100 m^2 or rad^2 instead
+        H, B = info["H"], np.eye(6)
+        B[:3, 3:] = hat(T[:3, 3])                                  # weak_directions wants H for a step about the sensor, H is about the origin of i
+        weak, keep = lio.weak_directions(B.T @ H @ B, at[a], T[:3, 3], tgt, cfg.max_dist[-1])
+        if len(weak):                                              # what lio.weak_directions says the scans do not hold counts for nothing
+            back = np.linalg.inv(B)
+            H = back.T @ keep.T @ B.T @ H @ B @ keep @ back
+        rcond = 1e-9 if len(weak) else 1e-15
+        left = np.mean(r**2) * len(r) / cfg.surfaces * np.linalg.pinv(H, rcond=rcond, hermitian=True)  # in the axes of i; an axis nobody holds gets
+        w, V = np.linalg.eigh(H)                                                                       # a variance of 100 m^2 or rad^2 instead
         left += V[:, w < 1e-9 * w[-1]] @ V[:, w < 1e-9 * w[-1]].T * 100
         A = lie.Ad_se3(inv_T(T))
         return Loop(i, j, T, A @ left @ A.T + np.diag(np.repeat(np.square(cfg.loop_sigma), 3)), float(overlap), context)

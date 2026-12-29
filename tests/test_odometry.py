@@ -55,6 +55,15 @@ def test_points_with_a_time_are_put_where_they_were(monkeypatch):
     assert good < 0.02 and error(traj) > 2 * good
 
 
+def test_the_odometry_is_told_when_each_scan_was_taken(monkeypatch):
+    """The middle of each sweep, in ns: the stamp of the message and half the 20 ms of the made-up sweep, roughly."""
+    told, step = [], odometry.lio.Odometry.step
+    monkeypatch.setattr(odometry.lio.Odometry, "step", lambda self, P, s=None, src=None, t=None: told.append(t) or step(self, P, s, src, t))
+    bag(monkeypatch, {"/points": CLOUD}, scans(3, True))
+    traj, _ = odometry.lidar("x")
+    assert told == list(traj.stamps)
+
+
 def test_scans_that_are_corrected_already_can_be_left_as_they_are(monkeypatch, tmp_path):
     """Their times are then not looked at: poses and stamps are those of the same clouds without a time."""
     timed = scans(5, True)

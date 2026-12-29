@@ -469,7 +469,9 @@ it. That is a property of the geometry and shows in the eigenvalues of $H$. `reg
 a turn or both. Every point moves with it. How much of this motion do the planes see? A point that slides along its wall counts nothing, and one that moves straight at it counts in full. In a corridor
 without an end the answer for the way along it should be zero, and it is not: the noise of the points tilts the fitted planes, and with 2 cm of noise they seem to see
 up to 2 % of it. On KITTI 00 no direction falls below 10 %. Below 4 %, or below ten points, a direction goes into the list `weak` of that scan, and the scan counts as
-`lost`. The price is that an end wall with only a few points is not believed either.
+`lost`. The price is that an end wall with only a few points is not believed either. `Odometry(hold_weak=True)` then registers the scan once more, with
+steps along the other directions only, so that along a weak one the pose stays at the prediction. It is off unless asked for: a direction with little support is
+not always unmeasured.
 
 `lio.LIO`, the version with an IMU, keeps the same `share` and `lost`. A scan that matches nothing stays out of its map too, and there the pose has
 something better to rest on than the last speed: the IMU carries it, and its covariance grows until a scan matches again. In a corridor the same holds for the one
