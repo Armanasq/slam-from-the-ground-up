@@ -34,8 +34,9 @@ def test_a_sparse_run_is_said_to_be_scored_at_other_moments():
     assert len(sparse) == 60 and share == 1 and not why and e < 1e-9
     r = compare.compare({"s": [dense]}, {"s": [sparse]}, {"s": ref})
     assert any("1200" in n and "60" in n and "same moments" in n for n in r.notes), r.notes
-    for other in (dense, ref[::2]):                                             # as many, and half as many: nothing to say
-        assert not any("same moments" in n for n in compare.compare({"s": [dense]}, {"s": [other]}, {"s": ref}).notes)
+    nearly = ref[np.flatnonzero(np.arange(1200) % 20)]                          # one pose in twenty missing
+    for other, said in ((dense, False), (nearly, False), (ref[::2], True)):     # as many, nearly as many, half as many
+        assert any("same moments" in n for n in compare.compare({"s": [dense]}, {"s": [other]}, {"s": ref}).notes) == said
 
 
 def test_two_names_for_the_moving_frame_are_said():
