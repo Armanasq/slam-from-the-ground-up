@@ -59,16 +59,16 @@ Library at commit 75bc93b, run on 2026-12-29. Median of the runs, and in bracket
 
 ## Against KISS-ICP
 
-Commit 75bc93b, 2026-12-29.
+Commit 1570010, 2026-12-29.
 
 `lio.Odometry` against KISS-ICP 1.3.0, KITTI 00, all 4541 scans, 5 draws each (draw d starts at scan d),
 both scored from the same scan on.
 
-- Matched: scans, one thread, no loop closing, no sweep correction (KITTI's scans come corrected for motion), no vertical-angle
-  correction of the scans on either side, range (nothing lies beyond KISS-ICP's 100 m), poses as given out
+- Matched: scans, one thread, no loop closing, no sweep correction (KITTI's scans come corrected for motion), range (nothing
+  lies beyond KISS-ICP's 100 m), poses as given out. First table: the scans as they are. Second: the vertical angle of KITTI's
+  beams corrected by 0.205 deg on both sides, which KISS-ICP's own KITTI reader does (ours by `lio.kitti_vertical_correction`)
 - Not matched: each has its own defaults (KISS-ICP's map voxel is 1 m with 20 points, ours 0.5 m with 2; its threshold adapts,
-  ours is fixed). KISS-ICP's own KITTI reader corrects the scans' vertical angle, which lowers its error; not done in this table.
-  With it KISS-ICP's translation error (draw 0) is lower: 0.53 % instead of its 0.91 % here
+  ours is fixed)
 - KITTI 00 is development data of SLAMFoundry and a tuning sequence of most LiDAR odometry, and its reference is too long in the first frames
 
 
@@ -76,6 +76,11 @@ both scored from the same scan on.
 |---|---|---|---|---|---|---|---|---|
 | kitti_00 | ATE, cm | 4533 of 4537 | 365.8 (363.6 to 375.4) | 395.4 (383.5 to 408.9) | 99.9 % / 100.0 % | ours better | 0.008 | 4 % or more |
 | kitti_00 | KITTI translation, % | 4533 of 4537 | 1.00 (0.98 to 1.01) | 0.91 (0.89 to 0.92) | 99.9 % / 100.0 % | **ours worse** | 0.008 | 3 % or more |
+
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict | p | these runs would show |
+|---|---|---|---|---|---|---|---|---|
+| corrected: kitti_00 | ATE, cm | 4537 of 4537 | 323.7 (314.6 to 324.7) | 338.3 (336.0 to 350.0) | 100.0 % / 100.0 % | ours better | 0.008 | 4 % or more |
+| corrected: kitti_00 | KITTI translation, % | 4537 of 4537 | 0.52 | 0.53 (0.52 to 0.54) | 100.0 % / 100.0 % | ours better | 0.032 | 2 % or more |
 
 ## Against ORB-SLAM3
 
