@@ -284,3 +284,10 @@ def test_the_command_writes_json(folder, capsys):
     doc = json.loads((folder / "v.json").read_text())
     assert doc["answer"] == "A" and doc["names"] == ["good", "poor"] and 0 < doc["p"] <= 0.05 and len(doc["errors"][0]["one"]) == 5
     assert len(doc["runs"]) == 20 and doc["runs"][0]["system"] == "good" and doc["runs"][0]["losses"]["count"] == 0
+
+
+def test_from_one_sequence_it_does_not_say_how_many_are_needed():
+    """One ratio has no spread, so there is no number to give. It once said that more than 50 would be needed, and six alike give a verdict."""
+    one = str(compare.judge({"a": [1.0]}, {"a": [1.5]}))
+    assert "cannot be told" in one and "more than" not in one and "six sequences" in one
+    assert compare.judge({s: [1.0] for s in "abcdef"}, {s: [1.5] for s in "abcdef"}).answer == "A"

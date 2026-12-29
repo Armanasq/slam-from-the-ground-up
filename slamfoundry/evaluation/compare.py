@@ -85,7 +85,10 @@ class Verdict:
         if self.answer == "cannot tell":
             unit = "sequences with one run each" if self.single else "runs per system and sequence"
             found = f"these runs would show a difference of {100 * (1 - 1 / self.detectable):.0f} % four times in five" if np.isfinite(self.detectable) else "these runs cannot show any difference"
+            alone = self.single and np.isfinite(_log_ratio(*(np.concatenate(list(X.values())) for X in self.errors))).sum() < 2
             out.append(f"next        {found}" + (f"; about {self.needed} {unit} would show the one found" if self.needed else
+                                                "; how many sequences would show the one found cannot be told, as fewer than two have a ratio and so nothing is known of how ratios spread; "
+                                                "one run each needs six sequences at least" if alone else
                                                 "; more runs of a system that repeats itself add nothing, other sequences would" if self.copies and not self.single else
                                                 f"; the one found would take more than {MOST} {unit}" if np.isfinite(self.ratio) and self.ratio != 1 else ""))
         return "\n".join(out)
