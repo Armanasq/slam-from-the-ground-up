@@ -8,18 +8,20 @@ Written for Humble.
 The two files are Kalibr's, as for `slamfoundry odometry`. Each message is taken as that command takes it (slamfoundry/pipeline/odometry.py): images of
 equal stamps (1 ms) are a pair, a pair waits for the IMU to reach it, and the estimator gets the samples up to there.
 
-Published:
+Published; odometry and /tf are silent while the state is lost, and a new piece has a frame of its own (live_node.py):
     odometry       nav_msgs/Odometry, one per image pair from the start on: the newest state, T_odom_imu with z up, at the time of the image on
                    the IMU's clock. It is the IMU's motion on top of the last keyframe, and is not corrected later. With the twist in the IMU's frame.
                    The pose's covariance has gathered since the start of the piece; it is the window's, inflated by vio.StereoInertial.COV_SCALE, which
                    is large and comes from three flights of one drone. The twist's is inflated by the same and nothing has judged it
-    keyframes      nav_msgs/Odometry, a keyframe when it leaves the window, about 2 s late: its pose does not change any more. No
-                   twist and no covariance (1e6)
+    odometry_untrusted   the same, every pair's, the IMU's alone too
+    keyframes      nav_msgs/Odometry, a keyframe when it leaves the window, about 2 s late: its pose does not change any more. None of a lost time;
+                   each in the frame of its piece. No twist and no covariance (1e6)
     /tf            odom_frame -> the frame of the IMU, with each odometry. tf:=false if something else gives that frame a parent
     /diagnostics   state (ok, weak, lost), piece and why of types.Health, and the counts that live_node.py explains. Here also: pairs, given to the
                    estimator; lonely, images without a partner; dropped_pairs, pairs left out because `keep` of them were waiting; imu_gaps, pairs left
                    out because more than half of the IMU before them was missing; before_imu, pairs older than the first IMU sample
-A new piece (after 5 s without tracks) is a world of its own: the pose jumps, and only piece in /diagnostics says so.
+A new piece (after 5 s without tracks) is a world of its own, in the next frame. After a shorter loss the same frame goes on, with what the IMU
+drifted meanwhile.
 
 With trajectory:=out.txt the keyframes are written when the node is stopped (Ctrl-C), in the TUM format: the file that `slamfoundry odometry` writes
 for a bag of the same messages, if none was lost or left out. The command takes the time of the bag's first message as zero, the node the earlier of
@@ -27,7 +29,8 @@ the first IMU sample and the first pair; where those differ, the two differ by r
 
 Parameters: cameras, imu_noise (files); keep (pairs that may wait, 40: 2 s at 20 Hz, for ROS alone held the IMU back up to 1.5 s from a subscriber
 on one machine); imu_range ([gyro rad/s, acc m/s^2], the full scale of the sensor; [0.0, 0.0] to check
-nothing); odom_frame (odom); tf (true); reliable (true: a driver that publishes best effort needs false); trajectory (no file).
+nothing); odom_frame (odom); tf (true); reliable (true: a driver that publishes best effort needs false); stop_on_new_piece (false);
+trajectory (no file).
 
 After the clock jumps back (a bag played again) the estimator starts anew, in a new world, and has to find a start again: see live_node.py.
 
@@ -58,6 +61,7 @@ class Stereo(live_node.Core):
         self.imu, self.sides, self.pairs = deque(), {"left": deque(), "right": deque()}, deque()
         self.first, self.begin, self.fed = None, None, -np.inf         # stamp of time zero; times of the first and the last sample given to est
         self.done, self.seen = 0, 0                                    # keyframes of est.window.out that have gone out; pairs with a state
+        self.dark = set()                                              # times of the states that were lost, as the window has them
 
     def read(self, kind, msg, stamp):
         if kind == "imu":
@@ -131,10 +135,15 @@ class Stereo(live_node.Core):
             self.count["imu_gaps"] += 1
             x, more = None, (str(e),)
         self.seen += x is not None
+        health = self.est.health()
+        if x is not None and health.state == "lost":
+            self.dark.add(t + self.offset)
         new, self.done = self.est.window.out[self.done:], len(self.est.window.out)
-        keyframes = tuple((self.first + int(np.rint(k * NS)), _T(state)) for k, state in new)
+        # what leaves the window is of the newest piece that has started: health names the one to come when a piece has just been given up
+        piece = len(self.est.pieces) - 1
+        keyframes = tuple((self.first + int(np.rint(k * NS)), _T(state), piece) for k, state in new if k not in self.dark)
         cov, twist, twist_cov = (None, None, None) if x is None else self.est.odometry()
-        return live_node.Result(stamp, None if x is None else _T(x), self.frames["imu"], self.est.health(), {"with_state": self.seen},
+        return live_node.Result(stamp, None if x is None else _T(x), self.frames["imu"], health, {"with_state": self.seen},
                                 keyframes, (*said, *more), cov, twist, twist_cov)
 
     def trajectory(self):
