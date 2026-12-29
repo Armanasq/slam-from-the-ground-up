@@ -3753,7 +3753,10 @@ knn(D, k=2)
 
 ~~~~text
 nearest(d1, d2, k=2)
-    knn(hamming(d1, d2), k): the k nearest descriptors of d2 for every one of d1, indices and distances (N1, k).
+    knn(hamming(d1, d2), k): the k nearest descriptors of d2 for every one of d1, indices (int64) and distances
+    (int32) of shape (N1, k). Of equal distances the lower row of d2 comes first. With fewer than k rows in d2, as many
+    columns as d2 has rows. The (N1, N2) matrix is never held: the kernels keep the two best of each row (k <= 2), and
+    the NumPy code takes 128 rows of d1 at a time.
 ~~~~
 
 ### `features.ratio_test`
@@ -6241,7 +6244,7 @@ Window(cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0,
 
   .joint_covariance()
       Covariance (30, 30) of the errors of the two newest keyframes, the older first, each as in covariance. It needs two keyframes. With the compiled
-      kernel where there is one: the same to 1e-8 of the deviations on a window of EuRoC V2_01, in 2 ms instead of 30.
+      kernel where it is asked for (SLAMFOUNDRY_WINDOW_KERNEL=1): the same to 1e-8 of the deviations on a window of EuRoC V2_01, in 2 ms instead of 30.
 
   .flush()
       The keyframes still in the window, appended to the output at the end of a run.

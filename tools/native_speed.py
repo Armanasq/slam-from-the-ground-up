@@ -9,6 +9,7 @@ import os
 import sys
 import time
 import timeit
+from unittest import mock
 
 import numpy as np
 
@@ -34,6 +35,8 @@ def row(name, what, bar, t_nat, t_np, equal):
 
 
 def run_features():
+    """hamming and nearest against NumPy, and nearest against the code it replaces (the matrix from the kernel, a partial sort in NumPy).
+    The job matches two images both ways: that code needed one matrix, nearest goes through all pairs twice."""
     import cv2
     ims = [cv2.imread(str(datasets.kitti_dir("00") / "image_0" / f"{k:06d}.png"), 0) for k in (0, 1)]
     d1, d2 = (cv2.ORB_create(2000).detectAndCompute(im, None)[1] for im in ims)
@@ -41,13 +44,28 @@ def run_features():
     ref = np.array([[m.distance for m in r] for r in cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(d1, d2, k=1)])[:, 0]
     assert np.array_equal(x.min(1), ref), "the nearest distances differ from OpenCV's"
     ok = row("features", f"hamming, {len(d1)} x {len(d2)} ORB, KITTI 00", 5, a, b, np.array_equal(x, y))
+    a, b, x, y = race(lambda: features.nearest(d1, d2))
+    ok &= row("features", "nearest, the two of every row", 5, a, b, all(map(np.array_equal, x, y)))
+
+    def against(new, old):                              # both compiled, in turns, best processor time of 7
+        t, out = np.zeros((7, 2)), [None, None]
+        for r in range(7):
+            for k, f in enumerate((new, old)):
+                t0 = time.process_time(); out[k] = f(); t[r, k] = time.process_time() - t0
+        return *t.min(0), *out
+
+    a, b, x, y = against(lambda: features.nearest(d1, d2), lambda: features.knn(features.hamming(d1, d2)))
+    ok &= row("features", "nearest against hamming kernel and knn", 1.5, a, b, all(map(np.array_equal, x, y)))
 
     def job():
-        D = features.hamming(d1, d2)
-        i12, dist = features.knn(D)
-        i21, _ = features.knn(D.T, 1)
+        (i12, dist), (i21, _) = features.nearest(d1, d2), features.nearest(d2, d1, 1)
         return i12[features.ratio_test(dist) & features.mutual(i12[:, 0], i21[:, 0]), 0]
-    a, b, x, y = race(job)
+
+    def matrix_job():
+        D = features.hamming(d1, d2)
+        (i12, dist), (i21, _) = features.knn(D), features.knn(D.T, 1)
+        return i12[features.ratio_test(dist) & features.mutual(i12[:, 0], i21[:, 0]), 0]
+    a, b, x, y = against(job, matrix_job)
     return row("features", "job: match two images (ratio, mutual)", 1.5, a, b, np.array_equal(x, y)) and ok
 
 
@@ -63,7 +81,7 @@ def race_cuda(f, n=7):
 
 
 def run_features_cuda():
-    """Two images, matched both ways. features.hamming alone is less than any CPU code for this has to do."""
+    """Two images, matched both ways: the card against the CPU kernel of features.nearest."""
     import cv2
     ims = [cv2.imread(str(datasets.kitti_dir("00") / "image_0" / f"{k:06d}.png"), 0) for k in (0, 1)]
     d1, d2 = (cv2.ORB_create(2000).detectAndCompute(im, None)[1] for im in ims)
@@ -74,8 +92,6 @@ def run_features_cuda():
     a, b, x, y = race_cuda(job)
     ref = np.array([[m.distance for m in r] for r in cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(d1, d2, k=2)])
     assert np.array_equal(x[1], ref), "the two nearest distances differ from OpenCV's"
-    t = min(race(lambda: features.hamming(d1, d2), 5)[0] for _ in range(2))
-    print(f"cuda      features.hamming alone, once, in C++: {1e3 * t:.2f} ms")
     return row("cuda", "job: match two images (ratio, mutual)", 1.5, a, b, all(np.array_equal(p, q) for p, q in zip(x, y)))
 
 
@@ -480,7 +496,8 @@ def run_lidar(first=0, n=60, every=6):
 def run_window():
     """One full window of EuRoC V2_01 before its solve, and the run over the first 200 keyframes. The NumPy side of the
     first two rows has the closed-form IMU Jacobian (what the kernel computes, and the faster one); the job has the
-    central difference, as published. The bar on the job's result is 1 % of its error (plan, rule 4)."""
+    central difference, as published. The bar on the job's result is 1 % of its error (plan, rule 4). This kernel is
+    experimental and off unless asked for (docs/native-kernels.md), so the job asks for it."""
     from slamfoundry import vio
     from slamfoundry_pipelines import X0_SD, _euroc, ate
     tr, cam, x0, imu, ref = _euroc(400)
@@ -505,7 +522,8 @@ def run_window():
     finally:
         vio._imu_jac = cd
     ref = ref[:len(tr)]
-    a, b, x, y = race(lambda: np.array([s.p for s in vio.run_window(tr, cam, x0, imu=imu, prior_sig=X0_SD)[1]]), 3)
+    with mock.patch.dict(os.environ, SLAMFOUNDRY_WINDOW_KERNEL="1"):
+        a, b, x, y = race(lambda: np.array([s.p for s in vio.run_window(tr, cam, x0, imu=imu, prior_sig=X0_SD)[1]]), 3)
     e, move = ate(y, ref), np.linalg.norm(x - y, axis=1).max()
     print(f"          error {1e3 * ate(x, ref):.4f} mm with the kernel, {1e3 * e:.4f} mm without; largest move {1e3 * move:.1e} mm")
     return row("window", f"job: run_window, {len(tr)} keyframes", 1.5, a, b, move < 0.01 * e) and ok
@@ -536,7 +554,8 @@ def _preint_by_definition(w, a, dt, bg, ba, sig, h=1e-5):
 
 def run_preint(n=400, seq="V2_01_easy"):
     """Every interval that the sliding window preintegrates in the first n frames of a EuRoC sequence, and that run. In
-    the NumPy side of the job only this kernel is off, so that the window's own kernel does not count for this one."""
+    the NumPy side of the job only this kernel is off, so that the window's own kernel does not count for this one.
+    The bar is on the run as it is by default, with the window in NumPy; the line after it asks for the window kernel."""
     from slamfoundry import preint
     from slamfoundry_pipelines import X0_SD, _euroc, ate
     tr, cam, x0, imu, ref = _euroc(n, seq)
@@ -575,18 +594,30 @@ def run_preint(n=400, seq="V2_01_easy"):
         print(f"preint    largest relative difference{what}: {e:.1e}")
         ok &= row("preint", f"{len(calls)} intervals{what}", 5, a, b, e <= 1e-12)
 
-    kernel, t_nat, t_np = _native.load("preint"), [], []
-    for _ in range(3):
-        t = time.perf_counter(); x = job(); t_nat.append(time.perf_counter() - t)
-        _native._loaded["preint"] = None
-        try:
-            t = time.perf_counter(); y = job(); t_np.append(time.perf_counter() - t)
-        finally:
-            _native._loaded["preint"] = kernel
+    kernel = _native.load("preint")
+
+    def timed():
+        """Best of 3 of the run with and without this kernel, alternating, and the two trajectories."""
+        t_nat, t_np = [], []
+        for _ in range(3):
+            t = time.perf_counter(); x = job(); t_nat.append(time.perf_counter() - t)
+            _native._loaded["preint"] = None
+            try:
+                t = time.perf_counter(); y = job(); t_np.append(time.perf_counter() - t)
+            finally:
+                _native._loaded["preint"] = kernel
+        return min(t_nat), min(t_np), x, y
+
+    t_nat, t_np, x, y = timed()
     move = np.linalg.norm(x - y, axis=1).max()
     print(f"preint    error {1e3 * ate(x, ref):.4f} mm with the kernel, {1e3 * ate(y, ref):.4f} mm without; largest move "
           f"{move:.1e} m (at most 1e-6)")
-    return row("preint", f"job: run_window, {len(tr)} keyframes", 1.5, min(t_nat), min(t_np), move <= 1e-6) and ok
+    ok = row("preint", f"job: run_window, {len(tr)} keyframes", 1.5, t_nat, t_np, move <= 1e-6) and ok
+    with mock.patch.dict(os.environ, SLAMFOUNDRY_WINDOW_KERNEL="1"):
+        t_nat, t_np, x, y = timed()
+    print(f"preint    with the window kernel asked for: {t_nat:.2f} s against {t_np:.2f} s, {t_np / t_nat:.2f} times; "
+          f"largest move {np.linalg.norm(x - y, axis=1).max():.1e} m")
+    return ok
 
 
 def _kitti_map(first, n):

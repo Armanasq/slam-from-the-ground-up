@@ -1,5 +1,6 @@
 """The sliding window of slamfoundry.vio: Window, its arrays for the compiled kernel, and run_window. A part of slamfoundry.vio."""
 import copy
+import os
 from functools import partial
 
 import numpy as np
@@ -16,6 +17,12 @@ BEHIND = 1e3        # whitened error charged for a point less than 0.1 m in fron
 
 
 # ---------------------------------------------------------------- sliding window (eq-window-cost)
+
+
+def _kernel():
+    """The compiled window (slamfoundry/_native/window.cpp) when SLAMFOUNDRY_WINDOW_KERNEL=1 asks for it and it is there, else None. It is experimental: it
+    failed its rule on EuRoC, so the window runs in NumPy (docs/native-kernels.md, "The window kernel")."""
+    return _native.load("window") if os.environ.get("SLAMFOUNDRY_WINDOW_KERNEL") == "1" else None
 
 
 def _inv3(H):
@@ -324,7 +331,7 @@ class Window:
         """Levenberg-Marquardt on the window with the landmarks eliminated by the Schur complement (eq-ba-schur). The
         damping goes on the landmarks too: with it on the states alone, one landmark whose full step overshoots makes
         every try fail, and the whole window stays where it is (tools/window_fej.py)."""
-        kernel = _native.load("window")
+        kernel = _kernel()
         w = self if kernel is None else _Flat(self, kernel)
         lam = 1e-4
         self.report = rep = SolveReport(converged=None)
@@ -387,7 +394,7 @@ class Window:
             newest = set(self.obs[-1][0].tolist())
             keys0 = [kk for kk in keys0 if kk not in newest]
         at = self._first() if self.fej else None
-        kernel = _native.load("window")
+        kernel = _kernel()
         Hcc = np.zeros((15 * n, 15 * n)); gc = np.zeros(15 * n)
         if kernel is not None:
             Hcc, gc, *_ = kernel.reduce(*_Flat(self, kernel, keys0, 1).args(), x_jac=None if at is None else _pack(at))
@@ -443,8 +450,8 @@ class Window:
 
     def joint_covariance(self):
         """Covariance (30, 30) of the errors of the two newest keyframes, the older first, each as in covariance. It needs two keyframes. With the compiled
-        kernel where there is one: the same to 1e-8 of the deviations on a window of EuRoC V2_01, in 2 ms instead of 30."""
-        kernel = _native.load("window")
+        kernel where it is asked for (SLAMFOUNDRY_WINDOW_KERNEL=1): the same to 1e-8 of the deviations on a window of EuRoC V2_01, in 2 ms instead of 30."""
+        kernel = _kernel()
         H = self._information() if kernel is None else _Flat(self, kernel)._reduced()[0]
         return cho_solve(cho_factor(H), np.eye(len(H))[:, -30:])[-30:]
 

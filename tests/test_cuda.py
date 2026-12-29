@@ -20,6 +20,7 @@ def usable(name):
 @pytest.fixture
 def cuda(monkeypatch):
     monkeypatch.setattr(_native, "_cuda", True)
+    monkeypatch.setattr(features, "_CUDA_MIN", (0, 0))        # or small inputs would be left to the processor
 
 
 needs = lambda name: pytest.mark.skipif(not usable(name), reason=f"{name}_cuda is not built, or there is no card")
@@ -41,6 +42,17 @@ def test_nearest_equals_the_cpu(cuda, n, m):
         for k in (1, 2, 3):
             got, ref = features.nearest(x, y, k), features.knn(features.hamming(a, b), k)
             assert all(np.array_equal(p, q) and p.dtype == q.dtype for p, q in zip(got, ref))
+
+
+@needs("features")
+def test_small_matching_stays_on_the_processor(monkeypatch):
+    real, calls = _native.load("features_cuda"), []
+    spy = type("Spy", (), {"nearest": staticmethod(lambda a, b: calls.append((len(a), len(b))) or real.nearest(a, b))})
+    monkeypatch.setattr(_native, "cuda", lambda name: spy)
+    d = np.zeros((200, 32), np.uint8)
+    for n, m in ((127, 200), (128, 127), (128, 128), (200, 100)):
+        features.nearest(d[:n], d[:m])
+    assert calls == [(128, 128), (200, 100)]
 
 
 @needs("features")

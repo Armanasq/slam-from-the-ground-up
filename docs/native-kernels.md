@@ -52,6 +52,8 @@ The jobs that this table leaves out follow in "Every other job".
 | `assoc`: EKF, joint compatibility, FastSLAM (ekf, jcbb, fastslam) | 0.6, 1.6 and 1.2 ms per step | under 1 s | 85 to 92 % | LAPACK 8 to 15 % | |
 | `fusion.solve`, GNSS and odometry (fusion) | 0.1 ms per pose | 0.5 s | next to nothing | GTSAM, which cProfile charges to `solve` | |
 
+The row of `vio.StereoInertial` was measured with the window kernel on. It is off since 2026-12-29, and the row's time and shares are no longer what the job does ("The window kernel").
+
 What follows from it:
 
 - Two jobs were worth a kernel, by the time saved in a real use and a highest gain over 1.5: `direct` (271 ms per frame before, half of it ours) and `similarity_matrix` (27 s before). Both passed the bars and are in the table of kernels
@@ -90,7 +92,7 @@ New data: KITTI 07, EuRoC MH_01, TUM walking_halfsphere, the graphs manhattan an
 5. A kernel checks shapes and index ranges before it touches memory, reads no array that is not aligned for its type (every argument is one of the types of `arrays.h`, which have such an array copied; an array that the kernel changes in place is refused), releases the interpreter lock, uses no fused multiply-add, and gives the same bits with any number of threads, so a result does not depend on the machine. More than one thread only on request, see "Threads inside a kernel"
 6. The stack is chosen for each task on its own, by the rule in "Which language". No new run-time dependency for a user who does not build the kernel
 
-Rule 2 was narrowed on 2026-12-24 after the MSCKF kernel had failed it: 8 of 7857 landmarks on V2_01 differed by up to 8e-9. These are tracks of wrong matches, most of them triangulated tens to hundreds of kilometres away, and the gate rejects all of them. Where a last-bit change of the input moves NumPy's own answer by more than 1e-12, the kernel may differ by at most 10 times that movement. Everywhere else 1e-12 stays, and so does rule 4 (`landmarks_over` in `tools/native_speed.py`). On the same day this was extended to the gradient b of the sliding window.
+Rule 2 was narrowed on 2026-12-24 after the MSCKF kernel had failed it: 8 of 7857 landmarks on V2_01 differed by up to 8e-9. These are tracks of wrong matches, most of them triangulated tens to hundreds of kilometres away, and the gate rejects all of them. Where a last-bit change of the input moves NumPy's own answer by more than 1e-12, the kernel may differ by at most 10 times that movement. Everywhere else 1e-12 stays, and so does rule 4 (`landmarks_over` in `tools/native_speed.py`). On the same day this was extended to the gradient b of the sliding window. One change of the input is one random draw, which decides nothing near a limit; "The window kernel" has the form with 200 draws.
 
 Rule 4 was widened on 2026-12-28 for exact ties, after GICP on depth images had failed it. Depth is stored in steps, and of 7000 thinned points about 100 have two candidates for their 20th neighbour at the same distance. SciPy takes either, depending on its leaf size: on seven pairs of images its own pose moved by 5e-6 to 2e-4 when only the leaf size changed, and the kernel's lay 1e-5 to 2e-4 from it. Where SciPy moves its own answer by more than 1e-6 this way, the kernel may differ by at most 10 times as much. Everywhere else 1e-6 stays.
 
@@ -98,15 +100,73 @@ Rule 4 has one exception, for the sliding window. Its IMU Jacobian is a central 
 
 The published numbers of the chapters come from the NumPy code. Chapter scripts keep running on it: `chapters/_common.py` switches the kernels off.
 
+## Four modes
+
+Every kernel is in one of these, and the reference is the fourth.
+
+- **Reference**: the NumPy code, and SciPy, SuperLU or OpenCV where a kernel replaces their compiled code. `SLAMFOUNDRY_NATIVE=0` runs it. Every kernel is checked against it, and the chapters' published numbers come from it
+- **Deterministic**: the same bits as the reference
+- **Bounded**: sums of floating point differ from the reference in the last bits, within the bound given. What is decided with them (which step is taken, which measurement passes its gate, which neighbour is used) came out the same in the kernel's checks, except where its row says otherwise. Most checks compare a fixed number of iterations: a solver run until it stops was compared for `ba.cpp` only
+- **Experimental**: a check that it has to pass failed, or was not run. Off unless asked for
+
+A kernel of either middle kind gives the same bits from run to run and with any number of threads.
+
+| Kernel | Mode | What differs from the reference |
+|---|---|---|
+| `features.cpp`, `features_cuda.cu` | deterministic | nothing |
+| `place.cpp` | deterministic | nothing |
+| `maps.cpp`, `maps_cuda.cu` | deterministic | nothing |
+| `grid.cpp`, `grid_cuda.cu` | deterministic | nothing |
+| `tsdf.cpp`, `tsdf_cuda.cu` | deterministic | nothing |
+| `orb_cuda.cu`, `klt_cuda.cu` | deterministic, against OpenCV | nothing with OpenCV 4.10 on a processor with AVX2 and FMA; elsewhere a `RuntimeWarning` says so |
+| `lidar.cpp` | bounded | neighbours, voxel filter and map are the same bits; the normal equations within 1e-12. Poses equal bit for bit on KITTI 00 |
+| `registration.cpp`, `registration.rs`, `registration_cuda.cu` | bounded | sums within 1e-12, poses within 1e-15 |
+| `tree.cpp` | bounded | distances are the same bits; of equal ones the lower index, where SciPy's choice hangs on its leaf size. Eigenvectors within 1e-15 and possibly of the other sign. With such ties, GICP on depth images ended up to 2e-4 m elsewhere |
+| `ba.cpp`, `ba_cuda.cu` | bounded | sums within 1e-12, costs of 10 iterations within 1e-9. `ba.cpp` run until `ba.solve` stops (BAL 21-11315 and 16-22106, L2 and Huber) takes other last steps in three of the four cases, up to 3 factorisations and 1 accepted step, where the gain of a step is lost in rounding. Costs are then up to 2.3e-6 apart, and on 16-22106 with Huber 2 of 83718 observations end on the other side of 1 px. The CUDA module was not compared that way |
+| `msckf.cpp` | bounded | 1e-12, but landmarks of wrong matches by up to 10 times what a last-bit change moves NumPy; the gate rejects them |
+| `preint.cpp` | bounded | 1.6e-15 |
+| `graph.cpp` | bounded | 8e-16 |
+| `chol.cpp` | bounded | another factorisation than SuperLU's; a solved pose graph within 1e-6 m |
+| `direct.cpp` | bounded | 3e-14 |
+| `window.cpp` | experimental | failed its rule on five flights of EuRoC ("The window kernel"). Off unless `SLAMFOUNDRY_WINDOW_KERNEL=1` |
+
+## Which instructions a processor gets
+
+Nothing is chosen in Python. Where a function exists twice, GCC's `target_clones` makes both copies and the dynamic loader picks one when the module is loaded. All copies give the same bits.
+
+| Code | x86-64 with AVX2 | x86-64 without AVX2 | ARM, or another processor |
+|---|---|---|---|
+| elimination of a front, `chol.cpp` (GCC only) | AVX2 copy | baseline copy | one copy |
+| eigenvectors of 3 x 3 matrices, `eig3.h` under `tree.cpp` (Linux) | AVX2 copy | baseline copy | one copy |
+| Hamming distances, `features.cpp` (GCC only) | POPCNT copy | POPCNT copy, or bit counting in software where POPCNT is missing too | one copy |
+| every other CPU kernel, the Rust loop included | one copy, the compiler's x86-64 baseline (SSE2) | the same | one copy, the compiler's baseline |
+| CUDA kernels | built for the cards of the machine, or for those named in `SLAMFOUNDRY_CUDA_ARCH` | | |
+
+No kernel has NEON code of its own, and none has been built or tested on ARM.
+
+## Fused multiply-add: measured, and left off
+
+A fused multiply-add rounds once where two operations round twice, so allowing it changes last bits and, with `-mfma`, ties a module to processors that have it. Measured on 29 December 2026 on `ba.cpp` (BAL 21-11315 and 16-22106, `ba.solve` to its end, L2 and Huber) and `msckf.cpp` (V2_01, 300 keyframes), in three builds: as shipped, with `-mavx2 -mfma` alone, and with `-ffp-contract=fast` as well. The second makes no fused instruction and gave the bits of the first in every case, so the third against the second is what fusing does. Thread time, sides in turns, load 22 to 27.
+
+| | Speed gained | Largest difference | Decisions that changed |
+|---|---|---|---|
+| normal equations of `ba` | 1.01 to 1.05 times | 4.9e-13 of sqrt(H_ii H_jj) | |
+| `ba.solve`, 21-11315 | 1.10 and 1.13 times | cost 3e-12, cameras and points 2.4e-5 | none |
+| `ba.solve`, 16-22106 | 1.14 (L2) and 0.99 (Huber) | cost 2.3e-6, cameras and points 4.4e-3 | L2: 24 factorisations for 27. Huber: 29 accepted steps for 28, and 2 of 83718 observations end on the other side of 1 px |
+| triangulation of `msckf` | 1.01 times | landmarks 2.5e-14 | none |
+| `run_msckf` | 1.01 times | positions 1.5e-13 m | none: the gate offered and took the same tracks in all 300 images |
+
+The shipped kernel against NumPy moves by as much near the minimum (see its row above), so the changed decisions are what any change of the last bits does there, not a fault of fusing. The gain is at most 1.14 times for a job, under the 1.5 that a kernel has to reach, and `-mfma` ties a module to processors that have the instruction. Rule 5 stays.
+
 ## Kernels
 
 | File | Replaces | State |
 |---|---|---|
-| `features.cpp` | `features.hamming` | 487 to 5.0 ms on 2000 x 2000 ORB descriptors (97 times), equal bit for bit. The nearest two are now found by a partial sort in NumPy, 179 to 15 ms with the same result; matching two images 759 to 47 ms, of which the kernel and the partial sort each remove a large part |
+| `features.cpp` | `features.hamming` and `features.nearest` | `hamming`: 487 to 5.0 ms on 2000 x 2000 ORB descriptors (97 times), equal bit for bit. `nearest`, the two nearest of every descriptor, goes through the pairs once and holds one row of distances. Before it, the whole matrix came from `hamming` and a partial sort in NumPy took the two: matching two images both ways is 5.3 times faster now on KITTI 00 and 5.6 times on EuRoC V1_01, one `nearest` on KITTI 00 with 2000 descriptors 4.5 to 6 times faster than the matrix and sort it replaces and 54 to 87 times faster than NumPy; on KITTI 07 and TUM walking_static, not used while writing it, at least 3.3 times the replaced code, 49 times NumPy and 3.2 times for the job. Same indices and distances bit for bit, ties included. See "Matching without the matrix" |
 | `ba.cpp` | `ba.normal_blocks` and the elimination in `ba.schur_solve` | on BAL 21-11315, normal equations 45.9 to 4.4 ms (10 times), Schur solve 107 to 11.2 ms (9.5 times), 10 iterations of `ba.solve` 1785 to 459 ms (3.9 times); on the held-out 49-7776 9.7, 8.4 and 4.1 times. At most 3.5e-13 from NumPy, relative to the diagonal; the final cost does not move by more than 1.1e-12. The Jacobians followed: 10 times for BAL, 21 for stereo, and 10 iterations now take 245 ms against 1856 in NumPy (7.6 times). Their residuals alone, without Jacobians, are only 4.7 to 5.4 times faster, at the bar; they are a mode of the same function |
-| `window.cpp` | linearisation, landmark elimination and cost in `vio.Window` | on V2_01, linearisation 11.7 times, cost 30 times, `run_window` about 5 times over 600 keyframes; the error is 0.0427 m either way and positions move by at most 2.1e-9 m. On the held-out V1_03 it FAILS rule 2, see below |
+| `window.cpp` | linearisation, landmark elimination and cost in `vio.Window` | on V2_01, linearisation 11.7 times, cost 30 times, `run_window` about 5 times over 600 keyframes; the error is 0.0427 m either way and positions move by at most 2.1e-9 m. It failed its rule and runs only with `SLAMFOUNDRY_WINDOW_KERNEL=1` ("The window kernel") |
 | `msckf.cpp` | triangulation, feature rows and propagation in `vio.Filter` | on V2_01, 1169 triangulations 1941 to 11 ms (176 times), feature rows 23 times, propagation 7 times, the filter 4.4 times; on the held-out V1_03 the filter 5.5 times with the same error, 0.050 m |
-| `preint.cpp` | the loop of `preint.preintegrate` for one interval with noise | on V2_01 about 200 times (80 with a bias walk), and `run_window` 9.3 to 4.6 ms per keyframe with the window kernel on; on the held-out V1_03 207 times. At most 1.6e-15 from NumPy. At rest its covariance equals one summed by hand to 7e-16 |
+| `preint.cpp` | the loop of `preint.preintegrate` for one interval with noise | on V2_01 about 200 times (80 with a bias walk), and `run_window` 9.3 to 4.6 ms per keyframe with the window kernel on (1.75 times on 29 December). With the window in NumPy, its default since then, the run FAILS the bar of the whole job: 1.0 times. The kernel is still used, for the 7 ms that one interval takes without it; on the held-out V1_03 207 times. At most 1.6e-15 from NumPy. At rest its covariance equals one summed by hand to 7e-16 |
 | `lidar.cpp` | nearest neighbours, the voxel filter, map upkeep and the normal equations in `lio` | on KITTI 00, map update 5.9 times, registration 6.2 times, odometry 4.3 times; on the held-out scans 1000 to 1149 77.7 to 16.0 ms per scan. Poses are equal bit for bit. The shell search alone was 2.7 to 3.1 times faster and missed the bar; keeping nine candidates per point between iterations, with a distance bound that proves the answer unchanged, passed it. On 2026-12-28 `keep_first_per_voxel` followed for one point per voxel, on scans of KITTI 00 6.5 times faster than NumPy on a fast core and 5.1 on a slow one: an earlier attempt that sorted into columns gave 3 times, a hash table that branches at every point 4.3. The same table gives `registration.voxel_downsample`, 6.5 and 5.1 times at 0.5 m, 7.7 and 5.9 at 1 m, equal bit for bit. The map update now copies the columns of the map before it where it can (2.3 times faster than building them anew as before), and the candidates of a point stay sorted between two steps. `Odometry.step` over the scans 0 to 299: 22.2 to 11.3 ms, 1.91 times in the median of four rounds, every pose, share and map point equal bit for bit |
 | `maps.cpp` | `maps.scan_update`, the rays of an occupancy map | on KITTI 00 with voxels of 0.2 m 9 times, `maps.build` 2.8 times; on the held-out scans 8.6 and 2.6 times. Equal bit for bit. The NumPy code was rewritten first and is itself about 3 times faster than before |
 | `grid.cpp` | the two-level search of `grid.correlate` | consecutive scans 8 times, `grid.match` 3.5 times; on the held-out scans 6.2 to 7.7 and 2.9 to 3.2 times, the lower values on a busy machine. The loop closures of chapter 25 6 and 4 times. Equal bit for bit. See "Limits of the search kernel" |
@@ -192,6 +252,32 @@ A whole scan of KITTI 00, thinned to 0.5 m, made into a cloud and registered, in
 | the same with the steps in CUDA | 34 and 34 ms | 47 and 36 ms |
 
 The third row is NumPy: `voxel_downsample` sorted rows of three numbers and took 77 to 85 ms for a scan at 0.25 m. Sorting one number per voxel takes 11 to 14 ms and gives the same bits. It is on for everybody, kernels or not.
+
+## Matching without the matrix
+
+`features.nearest` asks for two numbers per descriptor and used to build N x M for them. The kernel computes one row of distances, takes its two smallest, and goes on. The NumPy code, the fallback, does the same with 128 rows at a time.
+
+Peak memory of one call above what the process held before it, each in its own process, KITTI 00 descriptors:
+
+| | 5000 x 5000 | 20000 x 20000 |
+|---|---|---|
+| the whole matrix from `hamming`, then `knn` | 477 MiB | 7.5 GiB |
+| NumPy code, 128 rows at a time | 103 MiB | not run |
+| 128 rows at a time, `hamming` kernel and `knn` | 12 MiB | 49 MiB |
+| `nearest`, the kernel | 0.1 MiB | 0.5 MiB |
+
+The third row needs no new kernel, so memory alone would not have justified one. Time does: thread time, medians, sides in turns, load about 40.
+
+| one `nearest` | 500 x 500 | 2000 x 2000 | 5000 x 5000 | 20000 x 20000 |
+|---|---|---|---|---|
+| `nearest` | 0.93 ms | 12 ms | 80 ms | 1.2 s |
+| 128 rows at a time, `hamming` kernel and `knn` | 2.3 | 43 | 314 | 4.9 s |
+| the whole matrix, `hamming` kernel and `knn` | 2.7 | 79 | 3.5 s | 54 s |
+| OpenCV's `batchDistance` with K = 2 | 3.7 | 57 | 374 | 4.6 s |
+
+The job of two images matched both ways goes through all pairs twice with `nearest`, where the matrix served both directions, and is 3.2 to 5.6 times faster all the same. One pass for both directions could save up to half of it and was not written.
+
+Other places build a whole matrix before they take a minimum. None was changed: `vo.epipolar_mask` (N1 x N2, 20 MB with its distances at 2000 features, the mask that OpenCV's matcher reads in `mono_vo`), `opt.kitti_pose_graph` (keyframes x keyframes x 3, 5 MB on KITTI 00) and the objects x places of `semantic.scene_graph`.
 
 ## Threads inside a kernel
 
@@ -314,7 +400,7 @@ Rules, on top of the ones for every kernel:
 
 | File | Replaces | State |
 |---|---|---|
-| `features_cuda.cu` | `features.nearest`, the two nearest of all descriptors | two KITTI images matched both ways, 81 to 0.84 ms on a busy machine (96 times). `features.hamming` alone, which any CPU code needs once, took 10 ms there, so better CPU code could not bring this under about 12 times. Equal to the CPU code, and the distances to OpenCV's. Faster than the CPU from 50 descriptors on, the smallest size tried; the first call takes 0.2 s |
+| `features_cuda.cu` | `features.nearest`, the two nearest of all descriptors | against `features.cpp`, two images matched both ways, wall clock, load 25: KITTI 00 with 2000 descriptors 15 to 0.65 ms (24 times), EuRoC V1_01 22 times, 500 descriptors 5 times, 5000 62 times, 20000 230 times. Equal bit for bit. Used from 128 descriptors in the first image and 16384 pairs on: at 50 x 50 the processor is 2.5 times faster, at 128 x 128 the card 1.3 times. The first call takes 0.2 s. No pipeline of the library calls `nearest`, they match with OpenCV |
 | `grid_cuda.cu` | the whole of `grid.match` but the last fit | against the C++ search, on a busy machine: consecutive scans 16.4 to 0.9 ms per match (18 times), the loop closures of chapter 25 33 to 1.4 ms (23 times); on the held-out scans 28 times. Pose, covariance and search counts equal bit for bit. It wins at every size tried. A match with a point on the edge of a cell to the last bits is left to the CPU; that has not happened on real scans |
 | `maps_cuda.cu` | the whole of `maps.build` but the range filter and the change of frame | against the new C++ tiles, 10 scans of KITTI 00: voxels of 0.2 m 129 to 37 ms (3.4 times), of 0.4 m 2.6 times, of 0.8 m 1.2 to 1.5 times, which is under the bar on most runs; held out, 30 scans from 1000: 4.3, 3.8 and 1.2 times. Keys and log-odds equal bit for bit. Used from 5000 points per metre of voxel size in the first scan. A map over 2 GB goes on on the CPU |
 | `ba_cuda.cu` | the whole of `ba.solve` for BAL problems with the L2 kernel, but the Cholesky factorisation | 10 iterations, against the C++ kernels: BAL 21-11315 125 to 16 ms (7.6 times), held out 49-7776 140 to 35 ms (4.0 times). Sums within 7.4e-13 of NumPy's, a step within 3e-12 of GTSAM's, the same bits in two runs. Everything is in double. Used from 3000 observations; with 50 to 100 cameras and few points it gains 1.1 to 1.5 times. The first call takes 0.15 to 0.25 s, so one short solve in a new process does not gain |
@@ -408,11 +494,31 @@ The calls to the card take 1.3 to 2.1 ms of that; the rest is the filter and Pyt
   with the calls timed the longest took 52 ms, and a second process that kept the card busy did not bring the stall back, so its cause is not known
 - Another version of OpenCV, or a processor without FMA, may round differently; `tests/test_cuda_klt.py` compares with the OpenCV that is installed
 
-## The window kernel on held-out data
+## The window kernel
 
-On V1_03 the gradient b of the reduced system differs from NumPy by more than 1e-12 in 12 of 599 windows, by at most 3.8e-9; the matrix and the cost pass in every window, and the trajectory moves by at most 2.5e-9 m with the same error, 0.0423 m. Cause, by test on the 12 windows: a last-bit change of the landmarks moves NumPy's own b by between 0.8 and 20 times as much as the kernel differs. Near the optimum b is a small sum of large terms, and the worst window holds a landmark block with condition number 1e8.
+`window.cpp` linearises, eliminates the landmarks, evaluates the cost and builds the marginalisation of `vio.Window`. It is experimental: it failed its rule, and it runs only with `SLAMFOUNDRY_WINDOW_KERNEL=1`.
 
-The extended rule clears 11 of the 12. In the last one the kernel differs by 1.1e-12 and NumPy moves by 9.1e-13, just under the limit, so that window stays a FAIL. The kernel is in the library all the same; `SLAMFOUNDRY_NATIVE=0` gives the NumPy code, and published numbers do not use the kernel.
+**The first run, on the held-out V1_03.** The gradient b of the reduced system differed from NumPy by more than 1e-12 in 12 of 599 windows, by at most 3.8e-9; the matrix and the cost passed in every window, and the trajectory moved by at most 2.5e-9 m with the same error, 0.0423 m. A last-bit change of the landmarks moved NumPy's own b by 0.8 to 20 times as much as the kernel differed: near the optimum b is a small sum of large terms. The rule of then cleared 11 of the 12 windows. The last one differed by 1.1e-12 where NumPy moved by 9.1e-13, under the limit, so it stayed a FAIL.
+
+**What that could not resolve.** Both the movement and the verdict came from one random change, one draw. Over 59 windows of V2_01 with 200 draws each, one draw of b lay between 0.64 and 1.5 times its window's median (5 to 95 %), and as far out as 0.16 and 3.5 times; for the cost between 0.11 and 2.5 times. Where the median is near 1e-12, a draw is above it or below it by chance. So 1.1e-12 against 9.1e-13 decided nothing, either way.
+
+**The rule since 2026-12-29**, written and hashed before its first run. The kernel is given every window that NumPy's `run_window` linearises, evaluates or marginalises, on all of V1_01, V2_01, V2_02, MH_01 and MH_03 (flights the kernels were developed on, not held out). A difference up to 1e-12 passes. Otherwise NumPy runs 200 times on the same window, each time with every coordinate of every landmark one unit in the last place up or down at random; M is the median movement, and the kernel passes if M is over 1e-12 and it differs by at most 10 M. The verdict has to hold at both ends of the 95 % interval of M. And with the kernel no position of a run may move by more than 1 % of NumPy's error. A kernel that fails anywhere is off by default.
+
+**It FAILS**, on all five flights.
+
+| Flight | Keyframes | Windows linearised | b over 1e-12 | cost over 1e-12 | FAILS | Largest difference that failed | Largest move of a position | ATE, with and without |
+|---|---|---|---|---|---|---|---|---|
+| V1_01 | 1456 | 6046 | 385 | 10 | 9 | 7.8e-12 | 3.1e-9 m | 45.08 mm |
+| V2_01 | 1140 | 4699 | 371 | 5 | 9 | 1.9e-12 | 2.1e-9 m | 44.78 mm |
+| V2_02 | 1174 | 4822 | 121 | 8 | 15 | 9.0e-12 | 1.6e-9 m | 43.89 mm |
+| MH_01 | 1841 | 7467 | 385 | 11 | 22 | 9.7e-12 | 1.9e-8 m | 108.10 mm |
+| MH_03 | 1350 | 5479 | 234 | 23 | 33 | 8.9e-8 | 2.4e-8 m | 192.54 mm |
+
+The matrix S and the sums of the marginalisation passed everywhere, and so did every trajectory. Of the 88 FAILS, 31 differ by more than 10 times M, 48 by less but where M is under 1e-12, and 9 pass at M and not at both ends of its interval.
+
+The largest one, on MH_03 (b, 8.9e-8 where M is 5.6e-13), was traced. Without the IMU factors the two agree to 1e-22 on that window, and the landmarks' parts of b agree to 1e-14: the difference is in the IMU factors. There one unit in the last place of the positions of the states alone moves NumPy's own b by 9e-5 of its largest entry, and of the gyroscope biases by 7e-4. The rule moves the landmarks only, so it cannot see how far the reference itself is from fixed there. The rule stays as it was written: one that moves the states too would be a new rule, to be fixed before a new run.
+
+**What turning it off costs.** On 29 December 2026, V2_01, medians of 3 runs in turns, other kernels on, load 26 to 40: `run_window` 156 ms per keyframe for 16 (10 times), `StereoInertial` 107 ms of processor time per image for 38 (2.8 times; 112 against 38 ms of wall time, so with the window in NumPy the 50 ms between two images of that camera are not met on that machine under that load). The ATE is the same to the printed digit, 39.91 mm over 600 keyframes and 34.15 mm over 1200 images. `Window.joint_covariance` takes 30 ms instead of 2. Chapters' numbers never used it. The record of `StereoInertial` in `docs/benchmarks.md` was made with it on, and has not been rerun: per window the kernel moved positions by nanometres on the five flights, but a live run has thresholds, where a last bit can decide. The times on this page and in `docs/architecture.md` that were measured with it say so.
 
 ## A test that asked for more than arithmetic gives
 
