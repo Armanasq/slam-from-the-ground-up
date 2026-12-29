@@ -334,7 +334,7 @@ inline Mesh surface(const float *D, const float *G, int64_t n_places, const int6
         int64_t rank[8];
         float least = INFINITY;
         for (int c = 0; c < 8; ++c) {
-            const int64_t want = key[b] + (int64_t(c >> 2) << 42 | int64_t(c >> 1 & 1) << 21 | (c & 1));
+            const int64_t want = int64_t(uint64_t(key[b]) + (uint64_t(c >> 2) << 42 | uint64_t(c >> 1 & 1) << 21 | (c & 1)));   // any key may come
             while (next[c] < n && key[next[c]] < want) ++next[c];
             rank[c] = next[c] < n && key[next[c]] == want ? next[c] : -1;
             const int lo[3] = {c & 4 ? N : 0, c & 2 ? N : 0, c & 1 ? N : 0}, k[3] = {c & 4 ? 1 : N, c & 2 ? 1 : N, c & 1 ? 1 : N};

@@ -77,7 +77,7 @@ static void fuse(Store &D, Store &G, const Index &at, const Index &blocks, doubl
         double A[3][3][tsdf::N];                                                // axis of the block, camera axis, voxel
         for (int a = 0; a < 3; ++a)
             for (int i = 0; i < tsdf::N; ++i) {
-                const double x = (double(blocks.data()[3 * b + a] * tsdf::N + i) + 0.5) * v - T[4 * a + 3];
+                const double x = (double(blocks.data()[3 * b + a]) * tsdf::N + i + 0.5) * v - T[4 * a + 3];
                 for (int c = 0; c < 3; ++c) A[a][c][i] = x * T[4 * a + c];
             }
         float *d = dist + at.data()[b] * tsdf::N * tsdf::N * tsdf::N, *g = total + at.data()[b] * tsdf::N * tsdf::N * tsdf::N;
