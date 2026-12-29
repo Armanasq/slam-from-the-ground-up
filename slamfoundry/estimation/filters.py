@@ -6,6 +6,7 @@ Attitude: R_WB maps body to world; the error is local, R_true = R_est Exp(dtheta
 """
 import numpy as np
 from ..core.pose import hat, rotvec_to_R, R_to_rotvec
+from ..core.types import one_of
 
 
 # ---------- linear-Gaussian ----------
@@ -19,6 +20,7 @@ def kf_predict(x, P, F, Q, u=None):
 def kf_update(x, P, z, H, R, form="joseph"):
     """eq-kf-gain, eq-kf-update. form='joseph' (eq-joseph) or 'short' ((I - K H) P).
     Computes in the dtype of P, so float32 inputs show float32 round-off."""
+    one_of("form", form, ("joseph", "short"))
     S = H @ P @ H.T + R
     K = np.linalg.solve(S, H @ P).T                     # P H^T S^-1, using the symmetry of P and S
     x = x + K @ (z - H @ x)

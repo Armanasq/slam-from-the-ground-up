@@ -21,6 +21,7 @@ from scipy.linalg import cho_factor, cho_solve, eigh_tridiagonal
 from scipy.sparse.linalg import splu
 from ..core import lie_single as lie
 from ..core.pose import inv_T
+from ..core.types import one_of
 
 
 # ---------------- robust kernels ----------------
@@ -340,6 +341,9 @@ def solve(prob, x, method="lm", kernel=L2, max_iter=100, tau=1e-3, update="niels
     far above it when a measurement is wrong), and with keep_path the estimate after every iteration (key "x"). converged is
     at_minimum's verdict, not the size of the last damped step (it was until 2026-12-22), and it is asked for as well
     when the iterations run out."""
+    one_of("method", method, ("lm", "gn"))
+    one_of("update", update, ("nielsen", "marquardt"))
+    one_of("scaling", scaling, ("marquardt", "levenberg"))
     r = prob.residual(x)
     cost = _cost(r, kernel)
     hist = SolveReport(cost=[cost], finite=bool(np.isfinite(cost)))

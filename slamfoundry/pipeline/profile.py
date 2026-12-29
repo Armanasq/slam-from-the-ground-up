@@ -11,6 +11,7 @@ from contextlib import contextmanager
 import numpy as np
 
 from . import system
+from ..core.types import one_of
 
 
 # ---------------------------------------------------------------- stage timing
@@ -138,12 +139,16 @@ def timer_overhead(clock=time.perf_counter, n=100_000):
 
 # ---------------------------------------------------------------- a frame queue, modelled
 
+POLICIES = ("drop_oldest", "drop_newest")      # of a full queue: what goes
+
+
 def simulate_queue(arrive, service, depth=None, policy="drop_oldest"):
     """One consumer taking items from a queue in arrival order. arrive: arrival times (s), non-decreasing; service:
     the time each item takes once started. depth: items that may wait besides the one being served (None:
     unbounded). An item that arrives to a full queue either pushes out the oldest waiting item ('drop_oldest', ROS 2's
     keep-last history) or is discarded itself ('drop_newest'). Returns (start, finish, dropped); start and finish are
     NaN for dropped items. eq-rt-drop gives the count for constant service times."""
+    one_of("policy", policy, POLICIES)
     arrive, service = np.asarray(arrive, float), np.asarray(service, float)
     n = len(arrive)
     start, finish, dropped = np.full(n, np.nan), np.full(n, np.nan), np.zeros(n, bool)
@@ -263,6 +268,7 @@ def run_realtime(slam, load, n, stamps, depth=1, policy="drop_oldest", prof=None
     dropped since the last one; its output still has one pose per tracked frame and nothing that marks a gap. Returns a dict: sent (time each
     frame was put on the queue, all n), seq (frame indices tracked, in order), dropped (the producer's own list),
     start, finish (per tracked frame, s from the start) and the wall time."""
+    one_of("policy", policy, POLICIES)
     cv = threading.Condition()
     waiting, dropped, sent, done = deque(), [], np.full(n, np.nan), [False]
     t0 = time.perf_counter() + 0.2

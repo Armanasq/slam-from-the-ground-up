@@ -135,6 +135,7 @@ and by default it uses the Joseph form of the covariance update, for the reason 
 def kf_update(x, P, z, H, R, form="joseph"):
     """eq-kf-gain, eq-kf-update. form='joseph' (eq-joseph) or 'short' ((I - K H) P).
     Computes in the dtype of P, so float32 inputs show float32 round-off."""
+    one_of("form", form, ("joseph", "short"))
     S = H @ P @ H.T + R
     K = np.linalg.solve(S, H @ P).T                     # P H^T S^-1, using the symmetry of P and S
     x = x + K @ (z - H @ x)

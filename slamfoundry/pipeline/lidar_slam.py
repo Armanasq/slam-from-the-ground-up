@@ -26,6 +26,7 @@ stays; a single loop across a lost step has nothing that could contradict it. A 
 as a good one. A scan between two keyframes keeps its odometry to the one before it, lost or not."""
 import json
 import os
+import warnings
 from typing import NamedTuple
 
 import numpy as np
@@ -69,6 +70,7 @@ class Loop(NamedTuple):
     context: float
 
 
+REFUSE_P = 0.999                  # the chi2 quantile above which solve() does not apply what a graph with loops gave: of right ones, 1 in 1000
 FORMAT = 1                        # of the file LidarSLAM.save writes; raise it when its arrays change their meaning
 
 
@@ -109,6 +111,7 @@ class LidarSLAM:
         self.done = 0                                              # keyframes searched for a loop
         self._ahead = None                                         # what to forget when solve() had to search before the maps were complete
         self.solved = None                                         # (the loops solved with, poses, weights, chi2, dof)
+        self.rejected = []                                         # (j, i, why): loops that solve() did not apply
 
     def save(self, path):
         """Writes everything that step(), solve() and trajectory() use to one .npz file, numbers only and no pickle, under exactly this
@@ -123,7 +126,7 @@ class LidarSLAM:
                  loop_fit=np.array([(l.overlap, l.context) for l in loops]).reshape(-1, 2),
                  refused_ij=np.array([r[:2] for r in self.refused], int).reshape(-1, 2), refused=np.array([r[2] for r in self.refused], str))
         meta = dict(format=FORMAT, settings=self.cfg._asdict(), searched=self.searched, done=self.done, ahead=self._ahead, odometry={},
-                    solved=None, lmap=None)
+                    solved=None, lmap=None, rejected=self.rejected)
         if self.solved is not None:
             used, X, w, cost, dof = self.solved
             a.update(solved_ij=np.array([u[:2] for u in used], int).reshape(-1, 2), solved_X=X, solved_w=w,
@@ -176,6 +179,7 @@ class LidarSLAM:
                               zip(a["loop_ij"], a["loop_T"], a["loop_cov"], a["loop_fit"], strict=True)]
                 slam.refused = [(int(j), int(i), str(why)) for (j, i), why in zip(a["refused_ij"], a["refused"], strict=True)]
                 slam.searched, slam.done = meta["searched"], meta["done"]
+                slam.rejected = [(int(j), int(i), str(why)) for j, i, why in meta.get("rejected", [])]
                 slam._ahead = meta["ahead"] and tuple(meta["ahead"])
                 if meta["solved"] is not None:
                     used = tuple((int(i), int(j), T.tobytes(), C.tobytes()) for (i, j), T, C in
@@ -214,8 +218,12 @@ class LidarSLAM:
 
     def health(self):
         """types.Health of the last scan, that of the odometry. Its pieces are those of the odometry: trajectory() joins them where a loop reaches across. An odometry
-        of your own needs a health() for it."""
-        return self.odometry.health()
+        of your own needs a health() for it. why also says when the last solve did not apply a loop."""
+        h = self.odometry.health()
+        if not self.rejected:
+            return h
+        refused = f"{len(self.rejected)} loops were refused by the last solve, the latest: {self.rejected[-1][2]}"
+        return h._replace(why="; ".join(filter(None, [h.why, refused])))
 
     def _breaks(self):
         """For each keyframe the number of steps up to it that the odometry did not hold: those into a scan that slipped and out of it, because the
@@ -307,13 +315,16 @@ class LidarSLAM:
         return Loop(i, j, T, A @ left @ A.T + np.diag(np.repeat(np.square(cfg.loop_sigma), 3)), float(overlap), context)
 
     def solve(self):
-        """Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped. Solved anew when the loops have changed;
-        keyframes that came without a loop hang on the last solve by their odometry, which is where the solver would put them.
+        """Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped or refused. Solved anew when the loops have
+        changed; keyframes that came without a loop hang on the last solve by their odometry, which is where the solver would put them.
         The newest keyframes are searched with the part of their maps that is there, and searched again when the drive goes on, so
         that asking changes nothing later.
 
         The loops are chosen with an odometry `doubt` times worse than odo_sigma, and the poses come from odo_sigma itself. An odometry
-        that drifts more than it is said to would otherwise outvote right loops, all of them at once."""
+        that drifts more than it is said to would otherwise outvote right loops, all of them at once.
+
+        A solve is applied only if _corrected lets it (graph.refusal). If not, what was applied before stays, the new loops are tried on top
+        of it one at a time, and those that do not pass are dropped with their reason in `rejected`, str() and health()."""
         if self.done < len(self.key):                              # the last keyframes have no scans after them
             self._ahead = self.done, self.searched, len(self.loops), len(self.refused)
             while self.done < len(self.key):
@@ -321,28 +332,70 @@ class LidarSLAM:
                 self.done += 1
         used = tuple((l.i, l.j, l.T.tobytes(), l.cov.tobytes()) for l in self.loops)
         if self.solved is None or self.solved[0] != used:
-            X = np.array([self.odometry.poses[k] for k in self.key])
+            X0 = np.array([self.odometry.poses[k] for k in self.key])
             way = np.array([self.way[k] for k in self.key])
             sigma, breaks = np.repeat(self.cfg.odo_sigma, 3), self._breaks()
-            chain = [(k, k + 1, inv_T(X[k]) @ X[k + 1], sigma * np.sqrt(max(way[k + 1] - way[k], 0.1)) if breaks[k + 1] == breaks[k]
-                      else np.repeat((max(way[k + 1] - way[k], self.cfg.keyframe), 1.0), 3)) for k in range(len(X) - 1)]   # lost: as long as the way, 1 rad
-            loops = [(l.i, l.j, l.T, Noise.cov(l.cov)) for l in self.loops]
-            m = len(chain)
-            w, cost, dof = np.ones(len(self.loops)), 0.0, 0
-            if self.loops:
-                edges = [(i, j, T, Noise.sigmas(self.cfg.doubt * s)) for i, j, T, s in chain] + loops
-                X, w, _ = robust.gnc(graph.PoseGraph(lie.SE3, len(X), edges, fixed=[0]), X, np.arange(len(edges)) >= m, chi2.ppf(0.99, 6))
-                w = (w[m:] > 0.5).astype(float)
-                kept = [(i, j, T, Noise.sigmas(s)) for i, j, T, s in chain] + [e for e, keep in zip(loops, w) if keep]
-                X, h = opt.solve(graph.PoseGraph(lie.SE3, len(X), kept, fixed=[0]), X)
-                cost, dof = 2 * h["cost"][-1], h["dof"]
-            self.solved = used, X, w, cost, dof
+            chain = [(k, k + 1, inv_T(X0[k]) @ X0[k + 1], sigma * np.sqrt(max(way[k + 1] - way[k], 0.1)) if breaks[k + 1] == breaks[k]
+                      else np.repeat((max(way[k + 1] - way[k], self.cfg.keyframe), 1.0), 3)) for k in range(len(X0) - 1)]   # lost: as long as the way, 1 rad
+            X, w, cost, dof, why = self._corrected(X0, chain, self.loops)
+            rejected = []
+            if why:
+                # ponytail: one solve per new loop, on this path only; a search over halves if that ever takes too long
+                old, before = (self.solved[0], self.solved[2]) if self.solved else ((), ())
+                weight = {u[:2]: v for u, v in zip(old, before)}
+                good = [n for n, l in enumerate(self.loops) if weight.get((l.i, l.j), 0) > 0]
+                X, cost, dof = (self.solved[1], *self.solved[3:]) if self.solved else (X0, 0.0, 0)
+                w = np.zeros(len(self.loops))
+                w[good] = 1.0
+                judged = {u[:2] for u in old}
+                rejected = [r for r in self.rejected if (r[1], r[0]) in judged]
+                for n, l in enumerate(self.loops):
+                    if (l.i, l.j) in judged:
+                        continue
+                    Y, v, c, d, why = self._corrected(X0, chain, [self.loops[m] for m in good + [n]])
+                    if why:
+                        rejected.append((l.j, l.i, why))
+                        continue
+                    good.append(n)
+                    X, cost, dof = Y, c, d
+                    w[:] = 0.0
+                    w[good] = v
+            self.solved, self.rejected = (used, X, w, cost, dof), rejected
         X = self.solved[1]
         if len(X) < len(self.key):                                 # no new loop: nothing before them can move
             new, last = self.key[len(X):], self.odometry.poses[self.key[len(X) - 1]]
             X = np.concatenate([X, X[-1] @ inv_T(last) @ np.array([self.odometry.poses[k] for k in new])])
             self.solved = used, X, *self.solved[2:]
         return self.solved[1], self.solved[2]
+
+    def _corrected(self, X0, chain, loops):
+        """The graph of the odometry `chain` and `loops`, solved from X0: (poses, weights of the loops, chi2, dof, why not to apply it).
+        Writes nothing. Not applied: what graph.refusal refuses, with these limits, all at the chi2 quantile REFUSE_P. Each kept loop:
+        its own covariance. Each odometry step, and the whole graph (the correction: what the loops ask of the odometry, with 6 degrees
+        of freedom for each), under the odometry `doubt` times worse than odo_sigma, the noise the loops are chosen with."""
+        X, w, cost, dof = X0, np.ones(len(loops)), 0.0, 0
+        if not loops:
+            return X, w, cost, dof, ""
+        try:
+            m = len(chain)
+            edges = [(i, j, T, Noise.sigmas(self.cfg.doubt * s)) for i, j, T, s in chain] + [(l.i, l.j, l.T, Noise.cov(l.cov)) for l in loops]
+            pg = graph.PoseGraph(lie.SE3, len(X0), edges, fixed=[0])
+            Y, w, chosen = robust.gnc(pg, X0, np.arange(len(edges)) >= m, chi2.ppf(0.99, 6))
+            w = (w[m:] > 0.5).astype(float)
+            used = np.r_[np.ones(m, bool), w > 0]
+            total = np.sum(pg.residual(Y)[used] ** 2)
+            kept = [(i, j, T, Noise.sigmas(s)) for i, j, T, s in chain] + [e for e, keep in zip(edges[m:], w) if keep]
+            last = graph.PoseGraph(lie.SE3, len(X0), kept, fixed=[0])
+            X, h = opt.solve(last, Y)
+            cost, dof = 2 * h["cost"][-1], h["dof"]
+            limit = chi2.ppf(REFUSE_P, 6)
+            why = f"the choice of the loops failed ({chosen.stop})" if chosen.stop in ("singular", "not finite") else graph.refusal(
+                X, h, np.sum(last.residual(X)[m:] ** 2, 1) / limit, np.sum(pg.residual(X)[:m] ** 2, 1) / limit,
+                [total / chi2.ppf(REFUSE_P, 6 * w.sum())] if w.any() else [])
+        except Exception as e:                                     # nothing has been written
+            why = f"{type(e).__name__}: {e}"
+            warnings.warn(f"a solve of the pose graph failed and was not applied: {why}", RuntimeWarning, stacklevel=3)
+        return X, w, cost, dof, why
 
     def trajectory(self):
         """The corrected pose of every scan (n, 4, 4). A scan between two keyframes keeps its odometry to the one before it."""
@@ -356,7 +409,8 @@ class LidarSLAM:
     def __str__(self):
         _, w = self.solve() if self.key else (None, np.zeros(0))
         lines = [f"{len(self.way)} scans, {self.way[-1] if self.way else 0:.0f} m, {len(self.key)} keyframes, {np.sum(self.odometry.lost):.0f} scans lost",
-                 f"{int(w.sum())} loops kept, {int((w == 0).sum())} dropped because the others contradict them"]
+                 f"{int(w.sum())} loops kept, {int((w == 0).sum()) - len(self.rejected)} dropped because the others contradict them"]
+        lines += [f"the loop of keyframes {j} and {i} was refused: {why}" for j, i, why in self.rejected]
         if w.sum():
             cost, dof = self.solved[3:]
             lines.append(f"chi2 {cost:.0f}, expected about {dof}")

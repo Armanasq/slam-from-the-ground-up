@@ -10,6 +10,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.stats import chi2 as _chi2
 from . import graph, opt
+from ..core.types import one_of
 
 
 # ---------------- kernels ----------------
@@ -44,10 +45,13 @@ def chi2(prob, X):
 
 # ---------------- graduated non-convexity ----------------
 
+LOSSES = ("tls", "gm")          # truncated least squares, Geman-McClure
+
 def gnc_weights(r2, mu, c2, loss):
     """Closed-form weight update of GNC [@yang2020gnc, pdf p. 4, eqs. 12 and 14], r2 and c2 in chi2 units.
     GM: w = (mu c2 / (r2 + mu c2))^2. # eq-robust-gnc-gm
     TLS: w = 1 below mu/(mu+1) c2, 0 above (mu+1)/mu c2, sqrt(c2 mu (mu+1) / r2) - mu between. # eq-robust-gnc-tls"""
+    one_of("loss", loss, LOSSES)
     r2 = np.asarray(r2, float)
     if loss == "gm":
         return (mu * c2 / (r2 + mu * c2)) ** 2
@@ -58,6 +62,7 @@ def gnc_weights(r2, mu, c2, loss):
 def gnc_mu0(r2, c2, loss):
     """Starting control parameter, Yang et al.'s Remark 5 as GTSAM 4.2 computes it over all factors: GM 2 max(r2)/c2;
     TLS the smallest c2 / (2 r2 - c2) over r2 > c2/2, at least 1e-6, and -1 (nothing to do) when no r2 exceeds c2/2."""
+    one_of("loss", loss, LOSSES)
     if loss == "gm":
         return float(np.max(2 * r2 / c2))
     big = r2 > c2 / 2
@@ -78,6 +83,7 @@ def gnc(prob, X0, loop, c2, loss="tls", warm=True, mu_step=1.4, max_outer=100, r
     Returns (X, weights, SolveReport) with mu, cost, number of weights at 1 (key "inliers") and, with keep, X and w per
     outer iteration. Its stop is the rule above that ended the loop ("cost", "weights", "mu"), "max_iter", or what the last
     inner solve could not do ("singular", "not finite", "max_iter"); converged asks both loops."""
+    one_of("loss", loss, LOSSES)
     solve_kw = {"method": "lm", "max_iter": 100, **solve_kw}
     w = np.ones(len(loop))
     X, last = opt.solve(prob, X0, kernel=fixed(w), **solve_kw)
@@ -266,6 +272,7 @@ def inject(G, Xref, n_out, policy, rng, info_pool, group=20, min_gap=50):
     'group': groups of `group` successive closures (i + k, j + k) that all claim the stretch from j lies on the stretch
     from i, Z = Xref_{i+k}^-1 Xref_i Xref_j^-1 Xref_{j+k} times the loop noise: consistent with each other and with the
     odometry [@sunderhauf2012switchable, pdf p. 3, policy c]."""
+    one_of("policy", policy, ("random", "group"))
     n, d = len(Xref), G.dim
     out = []
     while len(out) < n_out:
