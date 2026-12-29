@@ -154,11 +154,16 @@ def test_the_results_are_the_drive(data):
 def test_a_shared_buffer_is_seen(data, monkeypatch):
     """The comparison has to fail on a library that keeps one scratch array for all callers: planted here around the odometry's step."""
     scratch, step = np.empty((200_000, 3)), lio.Odometry.step
+    lock, both = threading.Lock(), threading.Barrier(2, timeout=600)
 
     def shared(self, P, *a, **k):
-        scratch[:len(P)] = P
-        time.sleep(0.005)                          # the other side gets its turn
-        return step(self, scratch[:len(P)], *a, **k)
+        with lock:
+            scratch[:len(P)] = P
+        both.wait()                                # both have written, so one of the two now reads the other's points
+        try:
+            return step(self, scratch[:len(P)], *a, **k)
+        finally:
+            both.wait()                            # nobody writes while the other still reads
     alone = [said(odometry(data, side)) for side in (0, 1)]
     monkeypatch.setattr(lio.Odometry, "step", shared)
     got, _ = together(jobs_of(data, "lio and lio"))

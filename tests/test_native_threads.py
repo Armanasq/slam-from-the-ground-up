@@ -3,12 +3,14 @@ after a fork. The answers themselves are checked in test_native_tree.py, test_na
 import os
 import subprocess
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
 
 from slamfoundry import _native, registration as rg
+from test_native_bad_input import said, seeds
 
 needs_registration = pytest.mark.skipif(_native.load("tree") is None or _native.load("registration") is None,
                                         reason="the kernels are not built or switched off")
@@ -199,3 +201,43 @@ def test_the_chunks_hand_a_refusal_on(n, monkeypatch):
     end[15000, 1] = np.nan
     with pytest.raises(ValueError, match="not finite"):
         k.beams(P - 0.3, end, P, P, P, np.ones(len(P)), 0.2, 0.5)
+
+
+# ---------- every function of every kernel, from two Python threads ----------
+
+def own(args):
+    return [a.copy() if isinstance(a, np.ndarray) else a for a in args]
+
+
+def at_once(f, times=50):
+    """f() `times` times in each of two threads that start together."""
+    gate = threading.Barrier(2)
+
+    def run(_):
+        gate.wait()
+        return [f() for _ in range(times)]
+    with ThreadPoolExecutor(2) as pool:
+        return [x for r in pool.map(run, range(2)) for x in r]
+
+
+@pytest.mark.parametrize("name", _native.CPU)
+def test_every_function_from_two_threads_at_once(name):
+    """Each thread on its own object and arrays gets the bits of one caller, also what the call wrote into an argument. Then both on one
+    object: an answer, or the refusal of an object in use. The inputs are small, so the bits seldom show a buffer that two callers share: it is
+    tools/sanitize.py, where this is the test in which ThreadSanitizer meets every kernel, that reports one."""
+    if _native.load(name) is None:
+        pytest.skip(f"the kernel {name} is not built")
+    for function, make, args in seeds(name):
+        def fresh():
+            mine = own(args)
+            return said((make()(*mine), mine))
+        alone = fresh()
+        assert all(x == alone for x in at_once(fresh)), function
+        shared = make()
+
+        def on_one_object():
+            try:
+                shared(*own(args))
+            except RuntimeError as e:
+                assert "in use" in str(e), (function, e)
+        at_once(on_one_object)
