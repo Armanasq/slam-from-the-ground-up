@@ -170,7 +170,7 @@ def test_a_stopped_solve_is_refused():
 
 @pytest.mark.parametrize("call", [1, 2])                # join corrects twice: the best hit first, then all of them
 @pytest.mark.parametrize("fault", [raises, "nan"])
-def test_a_join_that_fails_half_way_changes_nothing(drive, monkeypatch, call, fault):
+def test_a_join_that_fails_half_way_changes_nothing(drive, monkeypatch, call, fault):      # noqa: F811
     s, see, path = drive
     o = _second_map(s, see, _room()[0], make_T(lie.exp_so3(np.r_[0.02, 0.05, -0.03]), [0.4, -0.2, 0.3]), path[:8])
     real, n = system.correct_loop, []
