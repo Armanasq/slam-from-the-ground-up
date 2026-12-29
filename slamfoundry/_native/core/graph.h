@@ -104,6 +104,9 @@ inline void between3(const double *zi, const double *xi, const double *xj, bool 
     }
 }
 
+#ifdef __GNUC__
+__attribute__((noinline))   // inlined, GCC packs it, and then the time of between2 depends on where the arrays lie
+#endif
 inline void mul3(const double *x, const double *y, double *z) {
     for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) z[3 * i + j] = x[3 * i] * y[j] + x[3 * i + 1] * y[3 + j] + x[3 * i + 2] * y[6 + j];
 }
