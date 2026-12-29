@@ -42,7 +42,7 @@ def right(A, B):
 def as_before(od, way):
     """Ways 0 to 2 are the library before 28 December 2026: every scan that could be registered went into the map, whatever its share."""
     if way < 3:
-        od._belongs = lambda share, good=None: share > 0
+        od._belongs = lambda share, *_: share > 0
 
 
 def with_imu(scans, p, path):

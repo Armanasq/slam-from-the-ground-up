@@ -368,10 +368,12 @@ class _ScanToMap:
     """What Odometry and LIO have in common: the map, and the judgement of every scan. Three questions are asked of each, apart from one another:
     is the registration usable (_usable; its share is 0 if not), is the pose to be trusted (_trusted), may the scan change the map (_belongs). A scan
     whose pose is not trusted never enters the map that judged it. Until a map has a first scan (with MIN_POINTS registration points or more) there
-    is no pose: step returns None, nothing is appended to the lists, and health() says why. After `patience` usable scans in a row were refused, the next one begins a new map and a
-    new piece; the old map is set aside, not mixed, and is taken up again if a scan matches it before any has matched the new one."""
+    is no pose: step returns None, nothing is appended to the lists, and health() says why. After `patience` usable scans in a row were refused, the
+    next one begins a new map and a new piece; the old map is set aside, not mixed, and is taken up again if a scan matches it before any has matched
+    the new one."""
     window, patience = None, 3                                       # patience: usable scans in a row that may be refused before the map begins anew
     src_central = False
+    NEAR = 0.8                                                       # "within a fifth" (_trusted)
     MIN_POINTS = 6                                                   # fewer matches, or registration points in a first scan, say nothing about a pose
 
     def _source(self, merge):
@@ -385,23 +387,27 @@ class _ScanToMap:
         self._nothing = False                                        # the last scan had too few points to start a map
         self.fresh = not len(self.lmap.P)                            # nothing but that scan is in the map, and nothing has matched it yet
         self.good, self.refused = 0.0, 0                             # share of the last scan that went into the map; usable scans refused since
+        self.best = 0.0                                              # the largest share of a scan that is in the map
+        self.reached = False                                         # some scan after a first one had a share of min_share or more
         self.piece, self.pieces_begun = 0, 0                         # the piece of the present map, and the highest number given to one
-        self._aside = None                                           # (map, piece, good) set aside, while nothing has matched the new one
+        self._aside = None                                           # (map, piece, good, best) set aside, while nothing has matched the new one
 
     def _usable(self, finite, matched, weak):
         """Is the registration usable: its result finite, MIN_POINTS matches or more, and at most 3 weak directions. A single plane, a floor or one
         wall, holds 3 of the 6 (a tunnel 5); what holds fewer has measured less than a plane, and its pose can be metres off with a high share."""
         return bool(finite) and matched >= self.MIN_POINTS and len(weak) <= 3
 
-    def _trusted(self, share, good=None):
-        """Is the pose to be trusted: share at least min_share, or within a fifth of that of the last scan that went into the map (good). The second is
-        for a sensor for which the limit is too strict: all its shares are low and none falls. A map that nothing has matched yet asks for min_share."""
-        good = self.good if good is None else good
-        return share >= self.min_share or share >= 0.8 * good > 0
+    def _trusted(self, share, good=None, best=None):
+        """Is the pose to be trusted: share at least min_share, or within a fifth of that of the last scan that went into the map (good) and no more
+        than a fifth below min(best, min_share), best being the largest share of a scan in the map. The second is for a sensor for which the limit is
+        too strict: all its shares are low and none falls. The floor stops the limit from following shares that fall a little at every scan. A map
+        that nothing has matched yet asks for min_share."""
+        good, best = self.good if good is None else good, self.best if best is None else best
+        return share >= self.min_share or good > 0 and share >= self.NEAR * max(good, min(best, self.min_share))
 
-    def _belongs(self, share, good=None):
+    def _belongs(self, share, good=None, best=None):
         """May the scan change the map: only one whose registration is usable (share above 0) and whose pose is trusted."""
-        return share > 0 and self._trusted(share, good)
+        return share > 0 and self._trusted(share, good, best)
 
     @staticmethod
     def _blank(lmap):
@@ -416,29 +422,32 @@ class _ScanToMap:
         which is taken up again.
         Whatever can fail is done before anything of the odometry changes."""
         k, lmap, piece, good, fresh, aside = len(self.poses), self.lmap, self.piece, self.good, self.fresh, self._aside
-        start, refused, begun = self.start, self.refused, self.pieces_begun
+        start, refused, begun, best, reached = self.start, self.refused, self.pieces_begun, self.best, self.reached
         if back:
-            (lmap, piece, good), fresh, aside = aside, False, None
+            (lmap, piece, good, best), fresh, aside = aside, False, None
         starts = k == start
         if starts and not share:
             self._nothing = True
             return None
-        slipped = not self._trusted(share, good)
+        slipped = not self._trusted(share, good, best)
+        reached = reached or not starts and share >= self.min_share
         how, blocked = None, False                                   # how the points go in: "add", "replace" (all that the map holds) or "new" (map)
-        if starts or self._belongs(share, good):
+        if starts or self._belongs(share, good, best):
             how, good, refused = "replace" if self.window == 1 else "add", 0.0 if starts else share, 0
+            best = good if starts or self.window == 1 else max(best, share)
             if not starts:
                 fresh, aside = False, None
         elif fresh and not share and len(merge) > len(lmap.P):       # nothing ever matched the scan that the map began with, and it holds less
-            how, blocked, start, good, refused, begun = "replace", True, k, 0.0, 0, begun + 1
+            how, blocked, start, good, best, refused, begun = "replace", True, k, 0.0, 0.0, 0, begun + 1
             piece = begun
         elif share:
             refused += 1
             if refused > self.patience:                              # the robot is elsewhere, or the map is wrong: a new one, not a mixed one
-                old, strict = (lmap, piece, good), fresh and aside is None     # strict: nothing has matched this map either
-                aside = aside or old                                 # of two new maps that nothing matched, the older map is the one to keep
-                how, start, fresh, good, refused, begun = "new", k, True, share if strict else 0.0, 0, begun + 1     # strict: the limit is not
-                piece = begun                                        # for this sensor, and from here the shares are judged against one another
+                aside = aside or (lmap, piece, good, best)           # of two new maps that nothing matched, the older map is the one to keep
+                how, start, fresh, refused, begun = "new", k, True, 0, begun + 1
+                piece = begun
+                good = best = 0.0 if reached else share              # no share has ever reached min_share: the limit is not for this sensor,
+                                                                     # and in the new map the shares are judged against one another
         if how:
             into = lmap if how == "add" else self._blank(lmap)
             into.add(transform(T, merge), T[:3, 3])
@@ -450,6 +459,7 @@ class _ScanToMap:
             self.lost[self.start] = True
         self.lmap, self.piece, self.good, self.fresh, self._aside = lmap, piece, good, fresh, aside
         self.start, self.refused, self.pieces_begun, self._nothing = start, refused, begun, False
+        self.best, self.reached = best, reached
         self.slipped.append(slipped)
         self.share.append(share)
         self.weak.append(weak if share else np.eye(6))
@@ -485,8 +495,8 @@ class Odometry(_ScanToMap):
     hold_weak: along a weak direction the registration can follow the noise. With True such a scan is registered once more with steps along the other directions only
     (scan_to_map's keep), and the pose there is the prediction: right in a tunnel without an end, where nothing else is known. Off by default, because a direction
     with little support is not always unmeasured: with LOAM's planar points on KITTI 00, holding made the drift worse (docs/known-issues.md).
-    When nothing could be registered, the pose is the prediction and the scan stays out of the map. A scan whose share is below min_share and has fallen by a
-    fifth stays out too. The scan after one that stayed out is matched coarse to fine, and the step to it is not taken for the speed. When `patience` (3)
+    When nothing could be registered, the pose is the prediction and the scan stays out of the map. A scan whose share is below min_share stays out too if it
+    has fallen by a fifth since the last scan that went in, or lies a fifth below min(largest share in the map, min_share) (_trusted). The scan after one that stayed out is matched coarse to fine, and the step to it is not taken for the speed. When `patience` (3)
     such scans in a row have stayed out, the next one begins a new map and a new piece: all poses from there on may sit in the wrong place, however well
     they match each other. The old map is not mixed with the new one. It is taken up again, with its piece, if a scan matches it before any has matched
     the new one, and is dropped then.
@@ -810,8 +820,8 @@ class LIO(_ScanToMap):
         """P: scan (N, 3) in the LiDAR's frame; gyro, acc (n, 3): IMU samples since the previous scan; dt: how long each is held, s, one number or
         n of them. They have to add up to the time between the scans. With no sample (n = 0) nothing says how the sensor moved, and no time is given to
         step from which a speed could predict it: the scan is not used, state and map stay, and health() says lost. Until a scan with MIN_POINTS
-        registration points or more has come, no map is started: the IMU moves the state, None is returned and nothing is appended. An input that is not finite raises ValueError, and whatever raises leaves the filter and
-        its map as they were."""
+        registration points or more has come, no map is started: the IMU moves the state, None is returned and nothing is appended. An input that is not
+        finite raises ValueError, and whatever raises leaves the filter and its map as they were."""
         P = _points(P)
         if self.T_IMU_LIDAR is not None:
             P = transform(self.T_IMU_LIDAR, P)

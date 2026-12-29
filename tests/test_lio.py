@@ -794,6 +794,30 @@ def test_after_patience_a_new_map_begins_and_the_old_one_is_not_mixed_into_it():
         assert od.health() == ("ok", 1, "") and set(map(tuple, before)).isdisjoint(map(tuple, od.lmap.P))
 
 
+@pytest.mark.parametrize("imu", [False, True])
+def test_shares_that_fall_a_little_at_every_scan_do_not_take_the_limit_with_them(imu):
+    """The sensor at rest in a room, and of every scan 3 % more than of the last is clutter that never matches itself. Each scan is within a fifth of the
+    one before. Known answer: none goes into the map with a share a fifth below min_share."""
+    rng = np.random.default_rng(0)
+
+    def scan(part):
+        clutter = rng.uniform(-1, 1, (int(6000 * part), 3)) * [30, 30, 10]
+        return np.vstack([room(6000 - len(clutter), int(rng.integers(1 << 30))), clutter])
+
+    od = lio.LIO([0, 0, -9.81], np.diag([1e-6] * 3 + [1e-4] * 3 + [1e-12] * 6), np.diag([1e-8] * 6 + [1e-4] * 3 + [1e-8] * 6), voxel_src=0.5,
+                 voxel_merge=0.25) if imu else lio.Odometry(voxel_src=0.5, voxel_merge=0.25)
+    step = (lambda P: od.step(P, np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1)), 0.01)) if imu else od.step
+    step(scan(0))
+    step(scan(0))
+    entered = []
+    for i in range(1, 31):
+        before, piece = od.lmap.P.copy(), od.piece
+        step(scan(min(0.03 * i, 1)))
+        if od.piece == piece and not np.array_equal(before, od.lmap.P):
+            entered.append(od.share[-1])
+    assert len(entered) > 3 and min(entered) >= 0.8 * od.min_share, np.round(entered, 2)
+
+
 def test_a_limit_that_no_scan_reaches_begins_the_map_anew_only_once():
     od = lio.Odometry(min_share=1.01)
     for i in range(12):
@@ -864,7 +888,7 @@ def test_a_scan_that_holds_less_than_a_plane_is_not_used():
 
 def _snapshot(f):
     return [np.array(v) for v in (*f.x, f.P, f.lmap.P, f.poses, f.share, f.lost, f.slipped, f.weak, f.iters)] + [
-        (len(f.states), f.good, f.refused, f.start, f.piece, f.fresh, f._t, len(f.imu_faults), f._hid, f.Q_dt, f._rate is None)]
+        (len(f.states), f.good, f.best, f.reached, f.refused, f.start, f.piece, f.fresh, f._t, len(f.imu_faults), f._hid, f.Q_dt, f._rate is None)]
 
 
 def _same(a, b):

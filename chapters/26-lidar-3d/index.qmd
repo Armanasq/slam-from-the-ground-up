@@ -401,7 +401,8 @@ would fall behind the robot, and every later scan would match worse. Letting it 
 elsewhere the odometry was back on its path at only {{< var ch26.bs_far_kept_1 >}} of {{< var ch26.bs_n >}} places, because the scan put its points into the map and the next ones matched them.
 
 So two things have to come together. The share is below the limit, and it has fallen by a fifth since the last scan that went into the map. Where the limit is too strict for a sensor, the shares are
-low all the time and do not fall. And after three refused scans in a row the next one begins a new map and a new piece. The old map is set aside, not
+low all the time and do not fall. A rule that only looks at the last scan has a hole: shares that fall a little at every scan take it with them, and the map
+fills with what does not belong. So there is a floor too, a fifth below the limit, or below the best share in the map where that is lower. And after three refused scans in a row the next one begins a new map and a new piece. The old map is set aside, not
 mixed with it, and is taken up again if a scan matches it before any has matched the new one. A longer patience, tried when the map still took what came
 after it, lost more than it saved: a fast car sees so much new ground that its shares fall too, and a map that does not follow is soon useless. With this rule the odometry is back at
 {{< var ch26.bs_far_out_1 >}} places after one scan from elsewhere, and after three in a row at {{< var ch26.bs_far_out_3 >}} where it was {{< var ch26.bs_far_kept_3 >}}. The pose of a refused scan is still the
