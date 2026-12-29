@@ -7828,6 +7828,7 @@ Sim3Graph(n, factors, fixed=())
 Is system A better than system B? A table of medians always names a winner; this module also says when the runs do not.
 
     r = compare(A, B, refs)               A, B: {sequence: [run, ...]}, a run being types.Trajectory or None; refs: {sequence: Trajectory}
+    r = compare(A, B, refs, error="ate_deg")    on another error of score.score, see ERRORS; the default is the ATE of positions
     r = judge(errors_A, errors_B)         the same from numbers you have: {sequence: [error, ...]}, np.inf for a failed run
     print(r)
 
@@ -7855,6 +7856,9 @@ A run is scored at the moments it has a pose of, so two runs of unequal density 
 verdict where the numbers of scored poses of a sequence's runs differ by more than a tenth; it does not interpolate, and it does not see two
 runs with as many poses at different moments.
 
+One error at a time. The verdict is on the error asked for and on nothing else: the default, the ATE of positions, is the same for a run with
+right positions and every attitude wrong. Where the attitudes of a run are far from the reference's (score.turned_text), the verdict says so.
+
 What it cannot do. It takes the runs it counts as independent and made alike: the same machine, the same load, the same settings. It
 does not know which sensor a trajectory is of: a run of the camera scored against a reference of the IMU carries the distance between
 the two as error. Files name no frame, so nothing is checked there; names that a caller's Trajectory objects give are compared.
@@ -7864,13 +7868,15 @@ With a registry, a CSV file of what each sequence was used for (read_registry), 
 development.
 ~~~~
 
-Constants: `LEVEL = 0.05`, `POWER = 0.8`, `SIMS = 2000`, `SEEN = 0.02`, `AGREE = 0.005`, `MOST = 50`, `UNEVEN = 1.1`, `USES = ('development', 'held-out')`
+Constants: `LEVEL = 0.05`, `POWER = 0.8`, `SIMS = 2000`, `SEEN = 0.02`, `AGREE = 0.005`, `MOST = 50`, `UNEVEN = 1.1`, `USES = ('development', 'held-out')`, `ERRORS = {'ate_m': 'ATE translation, m: positions after the alignm...`
+
+Also here, from elsewhere in slamfoundry: `turned_text` (evaluation.score)
 
 ### `compare.Verdict`
 
 ~~~~text
 Verdict
-    fields: answer: str; p: float; ratio: float; detectable: float; needed: int = None; why: str = ''; names: tuple = ('A', 'B'); single: bool = False; errors: tuple = (); notes: list = field(default_factory=list); copies: bool = False; uneven: bool = False
+    fields: answer: str; p: float; ratio: float; detectable: float; needed: int = None; why: str = ''; names: tuple = ('A', 'B'); single: bool = False; errors: tuple = (); notes: list = field(default_factory=list); copies: bool = False; uneven: bool = False; what: str = ''; turned: tuple = ()
     answer: 'A', 'B' or 'cannot tell', with names in `names`. ratio: error of A over that of B, medians per sequence, geometric mean over the sequences where
     both are finite. detectable: the ratio (above 1) these runs would have shown four times in five; needed: runs per system and sequence, or
     sequences with one run each, that would show the ratio found, None if more than MOST.
@@ -7904,8 +7910,8 @@ judge(A, B, names=('A', 'B'), registry=None)
 ### `compare.score`
 
 ~~~~text
-score(ref, run, align='se3', max_dt=0.01, clock=0.0, cover=0.9)
-    (error, share of the reference covered, what is wrong or ''). The error is the ATE's RMSE, np.inf for a run that is None, has fewer than
+score(ref, run, align='se3', max_dt=0.01, clock=0.0, cover=0.9, error='ate_m')
+    (error, share of the reference covered, what is wrong or ''). The error is the ATE's RMSE, or another of ERRORS; np.inf for a run that is None, has fewer than
     three poses on the reference's clock, or covers less than `cover` of its seconds: a run that stops early would otherwise look good.
     The share is of seconds that hold a pose, not of samples: a reference at 200 Hz and a run at 20 Hz can cover all of it, and so can a run
     with one pose a second, whose error is then from those moments only. Two trajectories that name different moving frames are scored, with a
@@ -7923,8 +7929,9 @@ late(ref, runs)
 ### `compare.compare`
 
 ~~~~text
-compare(A, B, refs, names=('A', 'B'), align='se3', max_dt=0.01, cover=0.9, clock=0.0, registry=None)
+compare(A, B, refs, names=('A', 'B'), align='se3', max_dt=0.01, cover=0.9, clock=0.0, registry=None, error='ate_m')
     The verdict on trajectories: A and B {sequence: [Trajectory or None, ...]}, refs {sequence: Trajectory}. align as in eval.align.
+    error: the one error the verdict is about, a name of ERRORS. It names what is compared and nothing else is in the verdict.
     clock: by how much the reference's clock may be wrong, s. All runs are scored again with it early and late by that much, and a verdict that does
     not survive both is withdrawn. So is one that does not survive the clock that the runs of both systems give the reference.
     Whole poses are paired and none is interpolated: an offset below half the time between two poses changes no score, and its error stays in all.
@@ -8374,6 +8381,9 @@ over time. A comparison of two systems over repeated runs is slamfoundry.compare
 Two more questions, asked on their own: `losses(ref, est)`, how often the estimate was lost and how long it took to come back,
 and `offsets(ref, est)`, how the error depends on a time offset between the two (--losses and --offset of the command).
 
+The alignment fits positions, and ATE translation, the KITTI translation error aside, says nothing of attitudes: a median attitude error
+above 30 deg is warned of, as of a wrong body frame.
+
 The errors are those of the matched poses, and an estimate with fewer poses is judged at fewer moments. So the report says how many of the
 reference's poses in the covered seconds have one, and warns when the estimate's poses lie far apart, or are missing here and there at its own
 step: taking the bad poses out of a file lowers its errors and must not pass unseen.
@@ -8386,9 +8396,16 @@ two differ by up to 5e-6 m in the relative error: the rotations there have 7 dig
 rotation is used here. With the same rotations they agree to 1e-12.
 ~~~~
 
-Constants: `STATS = ('rmse', 'mean', 'median', 'std', 'min', 'max')`, `ERRORS = {'ate_m': 'ATE translation m', 'ate_deg': 'ATE rotation d...`, `FULL = 90`, `SPARSE = 5`, `APART = 0.25`, `HOLES = 0.05`
+Constants: `STATS = ('rmse', 'mean', 'median', 'std', 'min', 'max')`, `ERRORS = {'ate_m': 'ATE translation m', 'ate_deg': 'ATE rotation d...`, `FULL = 90`, `SPARSE = 5`, `APART = 0.25`, `HOLES = 0.05`, `TURNED = 30`
 
 Also here, from elsewhere in slamfoundry: `inv_T` (core.pose), `project_to_SO3` (core.pose), `rigid_fault` (core.pose), `rotation_angle` (core.pose)
+
+### `score.turned_text`
+
+~~~~text
+turned_text(median_deg)
+    What to say of a median attitude error, or "" when there is nothing to say.
+~~~~
 
 ### `score.kitti_file`
 
@@ -8414,8 +8431,8 @@ Score
     cover: per cent of the reference's seconds that hold a matched pose, as compare counts them. gap: (length, from, to) of the
     longest stretch without one, s after the reference's first pose. kitti: (per cent, deg per 100 m), None where the path is
     not long enough. in_cover: the reference's poses in the seconds that hold a matched one, of which `matched` have an estimate. warnings: what
-    _thin says of the estimate's density, empty without stamps. x, T_ref, T_est, e: time (or frame), matched poses, the estimate aligned,
-    position errors, for a figure.
+    to say of the estimate's density (with stamps) and of attitudes that are far off (turned_text). x, T_ref, T_est, e: time (or frame),
+    matched poses, the estimate aligned, position errors, for a figure.
 ~~~~
 
 ### `score.score`

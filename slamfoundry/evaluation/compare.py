@@ -1,6 +1,7 @@
 """Is system A better than system B? A table of medians always names a winner; this module also says when the runs do not.
 
     r = compare(A, B, refs)               A, B: {sequence: [run, ...]}, a run being types.Trajectory or None; refs: {sequence: Trajectory}
+    r = compare(A, B, refs, error="ate_deg")    on another error of score.score, see ERRORS; the default is the ATE of positions
     r = judge(errors_A, errors_B)         the same from numbers you have: {sequence: [error, ...]}, np.inf for a failed run
     print(r)
 
@@ -28,6 +29,9 @@ A run is scored at the moments it has a pose of, so two runs of unequal density 
 verdict where the numbers of scored poses of a sequence's runs differ by more than a tenth; it does not interpolate, and it does not see two
 runs with as many poses at different moments.
 
+One error at a time. The verdict is on the error asked for and on nothing else: the default, the ATE of positions, is the same for a run with
+right positions and every attitude wrong. Where the attitudes of a run are far from the reference's (score.turned_text), the verdict says so.
+
 What it cannot do. It takes the runs it counts as independent and made alike: the same machine, the same load, the same settings. It
 does not know which sensor a trajectory is of: a run of the camera scored against a reference of the IMU carries the distance between
 the two as error. Files name no frame, so nothing is checked there; names that a caller's Trajectory objects give are compared.
@@ -43,6 +47,7 @@ import numpy as np
 from scipy.stats import rankdata
 
 from . import eval as ev, reference
+from .score import turned_text
 
 LEVEL, POWER = 0.05, 0.8              # of a false verdict; of finding a difference of the detectable size
 SIMS = 2000                          # simulated comparisons behind each statement about power
@@ -51,6 +56,10 @@ AGREE = 0.005                        # s; clocks found from two good systems dif
 MOST = 50                            # runs or sequences beyond this are not recommended, the difference is called too small
 UNEVEN = 1.1                         # scored runs of a sequence whose numbers of poses differ by more than this factor are flagged
 USES = "development", "held-out"     # of a sequence in a registry
+ERRORS = {"ate_m": "ATE translation, m: positions after the alignment, attitudes are not in it",   # the errors compare can be asked for,
+          "ate_deg": "ATE rotation, deg: attitudes after the alignment of the positions",            # each as score.score computes it
+          "rpe_m": "RPE translation over 1 frame, m", "rpe_deg": "RPE rotation over 1 frame, deg",
+          "kitti_percent": "KITTI translation error, %", "kitti_deg": "KITTI rotation error, deg per 100 m"}
 
 
 @dataclass
@@ -70,11 +79,15 @@ class Verdict:
     notes: list = field(default_factory=list)
     copies: bool = False             # some runs were copies and counted as one
     uneven: bool = False             # the runs of some sequence were not scored at as many moments
+    what: str = ""                   # the error compared, a name of ERRORS; "" for numbers given to judge
+    turned: tuple = ()               # the systems that have a run with attitudes far from the reference's
 
     def __str__(self):
         a, b = self.names
         A, B = self.errors
         out = [f"{a} against {b}, {len(A)} sequence{'s' * (len(A) > 1)}"]
+        if self.what:
+            out.append(f"compared    {ERRORS[self.what]}")
         for s in A:
             row = [f"{np.median(x):.4g} ({np.isfinite(x).sum()} of {len(x)} runs)" for x in (np.asarray(A[s], float), np.asarray(B[s], float))]
             out.append(f"  {s:20s} {a} {row[0]:28s} {b} {row[1]}")
@@ -86,7 +99,8 @@ class Verdict:
             finite = any(np.isfinite(np.median(A[s]) + np.median(B[s])) for s in A)
             out.append(f"difference  {'no ratio to a median error of 0' if finite else 'no sequence has a finite median for both'}, p = {self.p:.2g}")
         out.append(f"verdict     {'CANNOT TELL' if self.answer == 'cannot tell' else {'A': a, 'B': b}[self.answer] + ' is better on these data'}" +
-                   (", from runs that are not scored at the same moments (see the notes)" if self.uneven else ""))
+                   (", from runs that are not scored at the same moments (see the notes)" if self.uneven else "") +
+                   (f"; attitudes of {' and '.join(self.turned)} are far off (see the notes)" if self.turned else ""))
         if self.why:
             out.append(f"why         {self.why}")
         if self.answer == "cannot tell":
@@ -329,32 +343,58 @@ def _named(ref, run, align):
     return "; ".join(said)
 
 
-def score(ref, run, align="se3", max_dt=0.01, clock=0.0, cover=0.9):
-    """(error, share of the reference covered, what is wrong or ''). The error is the ATE's RMSE, np.inf for a run that is None, has fewer than
+def score(ref, run, align="se3", max_dt=0.01, clock=0.0, cover=0.9, error="ate_m"):
+    """(error, share of the reference covered, what is wrong or ''). The error is the ATE's RMSE, or another of ERRORS; np.inf for a run that is None, has fewer than
     three poses on the reference's clock, or covers less than `cover` of its seconds: a run that stops early would otherwise look good.
     The share is of seconds that hold a pose, not of samples: a reference at 200 Hz and a run at 20 Hz can cover all of it, and so can a run
     with one pose a second, whose error is then from those moments only. Two trajectories that name different moving frames are scored, with a
     warning. clock: seconds added to the run's stamps."""
     if run is not None and (said := _named(ref, run, align)):
         warnings.warn(said, UserWarning, stacklevel=2)
-    return _score(ref, run, align, max_dt, clock, cover)[:3]
+    return _score(ref, run, align, max_dt, clock, cover, error)[:3]
 
 
-def _score(ref, run, align, max_dt, clock, cover):
-    """score, and the number of pairs the error is from."""
+def _turned(T_ref, T_est):
+    """The angle between the attitudes of paired poses, deg."""
+    R = np.swapaxes(T_ref[:, :3, :3], 1, 2) @ T_est[:, :3, :3]
+    s = np.linalg.norm([R[:, 2, 1] - R[:, 1, 2], R[:, 0, 2] - R[:, 2, 0], R[:, 1, 0] - R[:, 0, 1]], axis=0) / 2
+    return np.degrees(np.arctan2(s, (np.trace(R, axis1=1, axis2=2) - 1) / 2))
+
+
+def _error(error, T_ref, T_est):
+    """The error `error` of paired poses, the estimate already aligned."""
+    rms = lambda e: float(np.sqrt((e ** 2).mean()))
+    if error == "ate_m":
+        return ev.ate(T_ref, T_est)[1]
+    if error == "ate_deg":
+        return rms(_turned(T_ref, T_est))
+    if error.startswith("rpe"):
+        move, turn = ev.rpe(T_ref, T_est)
+        return rms(move) if error == "rpe_m" else rms(np.degrees(turn))
+    rows = ev.kitti_segment_errors(T_ref, T_est)
+    if not len(rows):
+        raise ValueError(f"{error}: the reference's matched path is {ev.path_length(T_ref)[-1]:.1f} m, the shortest segment is longer than 100 m")
+    return float(100 * rows[:, 2].mean() if error == "kitti_percent" else 100 * np.degrees(rows[:, 3].mean()))
+
+
+def _score(ref, run, align, max_dt, clock, cover, error="ate_m"):
+    """score, the number of pairs the error is from, and the median angle between the attitudes, deg."""
+    if error not in ERRORS:
+        raise ValueError(f"error {error!r} is none of {', '.join(ERRORS)}")
     if run is None:
-        return np.inf, 0.0, "no trajectory", 0
+        return np.inf, 0.0, "no trajectory", 0, np.nan
     t, s = _seconds(ref, run)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)                                        # of clocks that do not meet: said below
         i, j = ev.associate(t, s, max_dt, clock)
     if len(i) < 3:
-        return np.inf, 0.0, f"{len(i)} poses within {1e3 * max_dt:g} ms of the reference, whose stamps begin {t[0] - s[0]:.3f} s after the run's", len(i)
+        why = f"{len(i)} poses within {1e3 * max_dt:g} ms of the reference, whose stamps begin {t[0] - s[0]:.3f} s after the run's"
+        return np.inf, 0.0, why, len(i), np.nan
     share = len(np.unique(t[i] // 1)) / len(np.unique(t // 1))
-    e = ev.ate(ref.T[i], ev.align(ref.T[i], run.T[j], align)[0])[1]
-    if share >= cover:
-        return e, share, "", len(i)
-    return np.inf, share, f"covers {100 * share:.1f} % of the reference, {100 * cover:.0f} % are asked for", len(i)
+    if share < cover:
+        return np.inf, share, f"covers {100 * share:.1f} % of the reference, {100 * cover:.0f} % are asked for", len(i), np.nan
+    Q = ev.align(ref.T[i], run.T[j], align)[0]
+    return _error(error, ref.T[i], Q), share, "", len(i), float(np.median(_turned(ref.T[i], Q)))
 
 
 def _seconds(ref, run):
@@ -401,8 +441,9 @@ def _same(runs):
         all(np.array_equal(r.stamps, runs[0].stamps) and np.array_equal(r.T, runs[0].T) for r in runs[1:])
 
 
-def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, clock=0.0, registry=None):
+def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, clock=0.0, registry=None, error="ate_m"):
     """The verdict on trajectories: A and B {sequence: [Trajectory or None, ...]}, refs {sequence: Trajectory}. align as in eval.align.
+    error: the one error the verdict is about, a name of ERRORS. It names what is compared and nothing else is in the verdict.
     clock: by how much the reference's clock may be wrong, s. All runs are scored again with it early and late by that much, and a verdict that does
     not survive both is withdrawn. So is one that does not survive the clock that the runs of both systems give the reference.
     Whole poses are paired and none is interpolated: an offset below half the time between two poses changes no score, and its error stays in all.
@@ -411,7 +452,7 @@ def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, c
     if missing:
         raise ValueError(f"no reference for {missing}")
     A, B = ({s: X.get(s) or [None] for s in {**A, **B}} for X in (A, B))
-    notes, low, pairs = [], 1.0, {}
+    notes, low, pairs, angles = [], 1.0, {}, {}
     same = {s: (_same(A[s]), _same(B[s])) for s in A}
     copied = [(name, X, s) for i, (name, X) in enumerate(zip(names, (A, B))) for s in X
               if same[s][i] or same[s][1 - i] and len(X[s]) > 1 and all(r is None for r in X[s])]
@@ -427,13 +468,14 @@ def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, c
         for name, X in zip(names, (A, B)):
             out.append({})
             for s, runs in X.items():
-                got = [_score(refs[s], r, align, max_dt, shift + off.get(s, 0.0), cover) for r in runs]
-                out[-1][s] = [max(e, 1e-12) for e, _, _, _ in got]
+                got = [_score(refs[s], r, align, max_dt, shift + off.get(s, 0.0), cover, error) for r in runs]
+                out[-1][s] = [max(g[0], 1e-12) for g in got]
                 if say:
-                    notes.extend(f"{name}, {s}, run {k + 1} counts as failed: {why}" for k, (_, _, why, _) in enumerate(got) if why)
-                    low = min([low, *(c for e, c, _, _ in got if np.isfinite(e))])
+                    notes.extend(f"{name}, {s}, run {k + 1} counts as failed: {g[2]}" for k, g in enumerate(got) if g[2])
+                    low = min([low, *(g[1] for g in got if np.isfinite(g[0]))])
+                    angles.setdefault((name, s), max((g[4] for g in got if np.isfinite(g[0])), default=np.nan))
                     notes.extend(f"{name}, {s}: {x}" for x in dict.fromkeys(_named(refs[s], r, align) for r in runs if r is not None) if x)
-                    pairs.setdefault(s, []).append([n for e, _, _, n in got if np.isfinite(e)])
+                    pairs.setdefault(s, []).append([g[3] for g in got if np.isfinite(g[0])])
         return out
     r = judge(*errors(0.0, True), names)
     if copied:
@@ -445,6 +487,9 @@ def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, c
             said = [f"{name} on {min(x)}" + (f" to {max(x)}" if max(x) > min(x) else "") for name, x in zip(names, (a, b)) if x]
             notes.append(f"{s}: unequal density: {' and '.join(said)} poses of a run are scored, so the errors are not taken at the same moments")
     off, said = _clocks(refs, A, B, names)
+    far = {k: turned_text(a) for k, a in angles.items() if turned_text(a)}
+    notes.extend(f"{name}, {s}: {text}" for (name, s), text in far.items())
+    r.what, r.turned = error, tuple(dict.fromkeys(name for name, _ in far))
     r.notes = notes + [f"every other run covers at least {100 * low:.0f} % of its reference", *said, "positions of the reference not checked" + (f", its clock taken as right to {1e3 * clock:g} ms" if clock else "")] + r.notes
     if off:
         q = judge(*errors(0.0, off=off), names)

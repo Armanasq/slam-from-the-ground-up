@@ -9,6 +9,9 @@ over time. A comparison of two systems over repeated runs is slamfoundry.compare
 Two more questions, asked on their own: `losses(ref, est)`, how often the estimate was lost and how long it took to come back,
 and `offsets(ref, est)`, how the error depends on a time offset between the two (--losses and --offset of the command).
 
+The alignment fits positions, and ATE translation, the KITTI translation error aside, says nothing of attitudes: a median attitude error
+above 30 deg is warned of, as of a wrong body frame.
+
 The errors are those of the matched poses, and an estimate with fewer poses is judged at fewer moments. So the report says how many of the
 reference's poses in the covered seconds have one, and warns when the estimate's poses lie far apart, or are missing here and there at its own
 step: taking the bad poses out of a file lowers its errors and must not pass unseen.
@@ -36,6 +39,16 @@ ERRORS = {"ate_m": "ATE translation m", "ate_deg": "ATE rotation deg", "rpe_m": 
 FULL = 90                          # per cent of the reference below which the errors are said to be of a part only, as compare's --cover
 SPARSE, APART = 5, 0.25            # an estimate is sparse when its step is above this many of the reference's and above this many seconds
 HOLES = 0.05                       # share of the poses that its own step calls for, missing between its first and last, that is said
+TURNED = 30                        # deg: a median attitude error above this is said, for the position errors do not show it
+
+
+def turned_text(median_deg):
+    """What to say of a median attitude error, or "" when there is nothing to say."""
+    if not median_deg > TURNED:
+        return ""
+    return (f"the attitudes are {median_deg:.0f} deg from the reference's in the median, which the position errors do not show: are both of "
+            "the same body frame, and of the body in the world rather than the reverse? (On a straight path an alignment leaves the roll "
+            "about it free.)")
 
 
 def _thin(t, s):
@@ -99,8 +112,8 @@ class Score:
     cover: per cent of the reference's seconds that hold a matched pose, as compare counts them. gap: (length, from, to) of the
     longest stretch without one, s after the reference's first pose. kitti: (per cent, deg per 100 m), None where the path is
     not long enough. in_cover: the reference's poses in the seconds that hold a matched one, of which `matched` have an estimate. warnings: what
-    _thin says of the estimate's density, empty without stamps. x, T_ref, T_est, e: time (or frame), matched poses, the estimate aligned,
-    position errors, for a figure."""
+    to say of the estimate's density (with stamps) and of attitudes that are far off (turned_text). x, T_ref, T_est, e: time (or frame),
+    matched poses, the estimate aligned, position errors, for a figure."""
     matched: int
     of: tuple                       # poses of the estimate, of the reference
     cover: float
@@ -195,6 +208,8 @@ def score(ref, est, align="se3", delta=1, metres=False, max_diff=0.01):
         r.reference = _judged(t, T, s, P)
         r.in_cover = int(np.isin(t // 1, t[i] // 1).sum())
         r.warnings = _thin(t, s)
+    if turned_text(r.errors["ate_deg"]["median"]):
+        r.warnings.append(turned_text(r.errors["ate_deg"]["median"]))
     return r
 
 
