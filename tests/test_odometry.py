@@ -55,6 +55,15 @@ def test_points_with_a_time_are_put_where_they_were(monkeypatch):
     assert good < 0.02 and error(traj) > 2 * good
 
 
+def test_a_first_scan_without_points_has_no_pose(monkeypatch):
+    """No map can start from it: the trajectory begins with the second scan, at the identity, and a note says so."""
+    messages = scans(4, False, turning=False)
+    messages[0] = Measurement("/points", messages[0].stamp, "lidar", messages[0].data[:0])
+    bag(monkeypatch, {"/points": CLOUD}, messages)
+    traj, notes = odometry.lidar("x")
+    assert list(traj.stamps) == [m.stamp for m in messages[1:]] and np.array_equal(traj.T[0], np.eye(4)) and any("no pose" in n for n in notes)
+
+
 def test_the_odometry_is_told_when_each_scan_was_taken(monkeypatch):
     """The middle of each sweep, in ns: the stamp of the message and half the 20 ms of the made-up sweep, roughly."""
     told, step = [], odometry.lio.Odometry.step

@@ -306,6 +306,18 @@ def test_the_lidar_inertial_node_follows_a_known_path(monkeypatch, still_scans):
     assert off(wrong)[0] > 5 * dp
 
 
+def test_a_first_scan_with_three_points_gives_no_pose(monkeypatch, still_scans):
+    """The first scan after the rest has three points: no map starts from it, the node says lost and gives no pose, and it goes on with the next."""
+    node = load(monkeypatch, "lidar_inertial_node")
+    imu, scans = still_scans
+    scans = list(scans)
+    scans[10] = (scans[10][0], cloud_msg(T0 + 10**9, np.eye(3) * 2))
+    core = inertial(node)
+    out = [r for r in feed(core, merged(imu, scans)) if r]
+    assert out[0].T is None and out[0].health.state == "lost" and "too few points" in out[0].health.why
+    assert len(core.trajectory()[0].T) == len(out) - 1 == 82 and out[1].health.state == "ok" and off(core)[0] < 0.03
+
+
 def test_sweeps_with_a_time_per_point_are_put_where_they_were(monkeypatch, still_scans):
     """The LiDAR moves while it sweeps. With the times the poses are within 4 cm of the path, and further off without them."""
     node = load(monkeypatch, "lidar_inertial_node")

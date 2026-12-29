@@ -303,6 +303,13 @@ def test_an_empty_first_scan_makes_no_keyframe():
     assert not slam.key and slam.trajectory().shape == (0, 4, 4)
 
 
+def test_a_first_scan_without_points_has_no_pose():
+    """lio.Odometry starts no map from it: nothing is counted, and the next scan is scan 0."""
+    slam = lidar_slam.LidarSLAM()
+    assert slam.step(np.zeros((0, 3))) is None and not slam.way and slam.health().state == "lost"
+    assert np.array_equal(slam.step(town(np.random.default_rng(0))[::20]), np.eye(4)) and slam.key == [0] and len(slam.trajectory()) == 1
+
+
 def _same(a, b):
     assert a.way == b.way and a.key == b.key and a.refused == b.refused and a.done == b.done and a.searched == b.searched
     assert [(l.i, l.j, l.T.tobytes(), l.cov.tobytes()) for l in a.loops] == [(l.i, l.j, l.T.tobytes(), l.cov.tobytes()) for l in b.loops]

@@ -38,6 +38,12 @@ def right(A, B):
     return np.linalg.norm(D[:3, 3]) <= 0.5 and np.degrees(np.linalg.norm(log_so3(D[:3, :3]))) <= 1
 
 
+def as_before(od, way):
+    """Ways 0 to 2 are the library before 28 December 2026: every scan that could be registered went into the map, whatever its share."""
+    if way < 3:
+        od._belongs = lambda share, good=None: share > 0
+
+
 def with_imu(scans, p, path):
     """The rows of place() for lio.LIO; the last number is the distance (m) of the last blind pose from the reference."""
     g = TR[:3, :3].T @ (G0[p, :3, :3].T @ np.array([0, 9.81, 0]))
@@ -82,7 +88,8 @@ def place(p):
         best = lio.scan_to_map(thin(scans[first], blind), blind.lmap, od.poses[first])[1]["share"]
         for way in range(len(WAYS)):
             o = copy.deepcopy(blind)
-            o.blind, o.patience = o.blind and way > 0, 3 if way == 3 else 0
+            o.blind = o.blind and way > 0
+            as_before(o, way)
             for i in range(first, last + 1):
                 o.step(scans[i])
                 if K and i == first and way == 1:
@@ -94,7 +101,7 @@ def place(p):
     for K in ELSEWHERE:
         for way in (2, 3):
             o = copy.deepcopy(warm)
-            o.patience = 3 if way == 3 else 0
+            as_before(o, way)
             for P in [scan(j) for j in far[:K]] + scans[WARM + K:WARM + K + AFTER]:
                 o.step(P)
             rows.append((-K, way, right(od.poses[WARM + K + AFTER - 1], o.poses[-1]), o.share[WARM + K], 0.0))
