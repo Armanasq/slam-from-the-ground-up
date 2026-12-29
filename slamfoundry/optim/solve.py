@@ -27,6 +27,8 @@ class Problem:
     {type: (n, dim) bool mask} to hold single tangent coordinates (the scale of a monocular map). eliminate names a
     type that no factor touches twice (points, inverse depths); it is solved by the Schur complement."""
 
+    by_block = False              # without elimination: order the variables as blocks, not their scalars one by one (pose_graph)
+
     def __init__(self, manifolds, factors, fixed=None, eliminate=None):
         self.manifolds, self.factors = dict(manifolds), list(factors)
         self.fixed, self.eliminate = fixed or {}, eliminate
@@ -87,7 +89,7 @@ class _Structure:
         if self.elim:
             self._elim_blocks(prob.factors)
         else:
-            self._order()
+            self._order(prob.by_block)
 
     def __getstate__(self):
         return {**self.__dict__, "chol": None, "form": None}              # compiled, rebuilt at the next step
@@ -171,10 +173,18 @@ class _Structure:
                 u, pos = np.unique(self.kr[a:b], return_inverse=True)
                 self.chunks.append((slice(a, b), u, pos, where[a:b] % chunk, int(where[b - 1] % chunk) + 1))
 
-    def _order(self):
+    def _order(self, by_block):
         """A fill-reducing order found once, and the CSC pattern of H in that order. The compiled Cholesky factorisation keeps
-        its symbolic step as well; SuperLU, which runs without it, repeats that on every call."""
-        self.place = _minimum_degree(self.rows, self.cols, self.N)
+        its symbolic step as well; SuperLU, which runs without it, repeats that on every call. by_block: order the graph of the
+        variables, which is d times smaller than that of their scalars and needs as little memory to order."""
+        if by_block:
+            sizes = np.concatenate([np.full(self.n[t], self.dims[t]) for t in self.kept])
+            nv, var = len(sizes), np.repeat(np.arange(len(sizes)), sizes)          # the variable of every scalar
+            pairs = np.unique(var[self.rows] * nv + var[self.cols])
+            self.place = np.empty(self.N, int)
+            self.place[np.argsort(_minimum_degree(*np.divmod(pairs, nv), nv)[var], kind="stable")] = np.arange(self.N)
+        else:
+            self.place = _minimum_degree(self.rows, self.cols, self.N)
         P = sp.csc_matrix((np.arange(1, len(self.rows) + 1), (self.place[self.rows], self.place[self.cols])), shape=(self.N, self.N))
         P.sort_indices()
         self.csc = P.data - 1, P.indices, P.indptr
@@ -349,7 +359,8 @@ def _minimum_degree(rows, cols, n):
     (rows, cols), each pair once, every diagonal one among them."""
     d = np.where(rows == cols, 1.0 + np.bincount(rows, minlength=n)[rows], 1e-3)
     A = sp.csc_matrix((d, (rows, cols)), shape=(n, n))
-    return splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True)).perm_c
+    return splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0,
+                options=dict(SymmetricMode=True)).perm_c.copy()                    # as a view it keeps the factor alive
 
 
 def _cholesky(data, ind, ptr, chol, lower=False):
@@ -667,3 +678,18 @@ def from_pose_graph(g, kernel=L2):
     if g.priors:
         fs.append(fa.Prior(G, "x", col(g.priors, 0), col(g.priors, 1), fa.Noise(col(g.priors, 2))))
     return Problem({"x": G}, fs, {"x": np.setdiff1d(np.arange(g.n), g.free)})
+
+
+def pose_graph(g, X, kernel=L2, **kw):
+    """solve on a graph.PoseGraph or opt.PoseGraph, called as opt.solve is: poses X (n, k, k) in, (X, SolveReport) out, `kernel`
+    on the relative-pose factors; other arguments are solve's. For a caller of opt.solve, or of robust.gnc (solver=pose_graph),
+    that wants the compiled assembly and factorisation: the same minimum, several times sooner, other rounding. Where a graph
+    is held weakly, as a long one by a single loop, the gradient reaches its rounding while the poses are still micrometres
+    off. opt.solve's other arguments (method, update, scaling, keep_path) are not here. The report is solve's: dof is None
+    under a kernel."""
+    prob = from_pose_graph(g, kernel)
+    prob.by_block = True
+    values, rep = solve(prob, {"x": X}, rank=False, **kw)
+    if kernel is L2 and hasattr(g, "question_noise"):                         # opt.solve's warning about an L that is no whitener
+        g.question_noise(values["x"], rep.chi2, rep.dof)
+    return values["x"], rep
