@@ -95,5 +95,5 @@ PYBIND11_MODULE(tree, mod) {
         .def("query", &query, py::arg("Q"), py::arg("k"), py::arg("distance_upper_bound"))
         .def("pairs", &pairs, py::arg("Q"), py::arg("shift"), py::arg("N"), py::arg("distance_upper_bound"))
         .def("covariances", &covariances, py::arg("k"))
-        .def("view", [](const Tree &tree) { return py::capsule(&tree.t, VIEW); });       // for registration_cuda.cu, which holds the tree meanwhile
+        .def("view", [](const Tree &tree) { return py::capsule(&tree.t, kdtree::VIEW); });       // for registration_cuda.cu, which holds the tree meanwhile
 }

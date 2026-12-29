@@ -1,4 +1,4 @@
-// The terms of one pair in a Gauss-Newton step of NDT or GICP, for core/sums.h and registration_cuda.cu. registration.rs repeats them.
+// The terms of one pair in a Gauss-Newton step of NDT or GICP, for sums.h and registration_cuda.cu. ../registration.rs repeats them.
 #pragma once
 #include <math.h>
 #ifdef __CUDACC__
@@ -6,6 +6,8 @@
 #else
 #define PAIR_HD
 #endif
+
+namespace registration {
 
 // Adds the pair of point p and mean u to h, the upper triangle of H, and b, the gradient. ndt: a is the information of the mean, weighted by
 // exp(-m/2). Otherwise GICP: a and c are covariances, and the information is (a + R c R^T)^-1; false if that has no inverse.
@@ -44,3 +46,5 @@ inline void unpack(const double *h, const double *b, double *H, double *g) {
   for (int r = 0, k = 0; r < 6; r++) for (int d = r; d < 6; d++, k++) H[6*r+d] = H[6*d+r] = h[k];
   for (int r = 0; r < 6; r++) g[r] = b[r];
 }
+
+}  // namespace registration

@@ -1,19 +1,21 @@
 // The sums of one Gauss-Newton step of NDT or GICP over pairs of points, without Python: registration.cpp binds them for
-// slamfoundry.frontend.registration. The terms of one pair are in ../registration.h. registration.rs repeats the loop, and
+// slamfoundry.frontend.registration. The terms of one pair are in registration.h. ../registration.rs repeats the loop, and
 // setup.py links it in place of the C++ one for Python where rustc is found (RUST_LOOP); the bits are the same.
 // Arrays are dense and row by row. A bad index throws std::invalid_argument. A team (../threads.h) is made by one thread at a time
 // and gives the same bits with any number of threads. Build with -ffp-contract=off for the bits of Python.
 #pragma once
-#include "../registration.h"
 #include "../threads.h"
+#include "registration.h"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
 #include <vector>
 
+namespace registration {
+
 // Pairs (i, j): residual p_i - mu_j with information M. ndt: M = A_j, weighted by exp(-m/2). Otherwise GICP: M = (A_j + R C_i R^T)^-1.
 // H (6 x 6) and g (6) in the order (translation, rotation), with the Jacobian [I, -hat(p)]. Returns 1 if a matrix has no inverse.
-#ifdef RUST_LOOP
+#ifdef RUST_LOOP                    // registration.rs: its symbol has no namespace, this declaration names it from inside one
 extern "C" int registration_sums(int ndt, int64_t n, const double *P, const double *Mu, const double *A, const double *C, const double *R,
                                  const int64_t *I, const int64_t *J, double *H, double *g, int64_t n_p, int64_t n_mu);
 #else
@@ -26,8 +28,6 @@ inline int registration_sums(int ndt, int64_t n, const double *P, const double *
   return 0;
 }
 #endif
-
-namespace registration {
 
 inline void check_indices(const int64_t *p, int64_t n, int64_t bound, const char *what) {
     for (int64_t k = 0; k < n; ++k)

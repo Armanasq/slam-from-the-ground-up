@@ -1,4 +1,4 @@
-// The search of tree.cpp and registration_cuda.cu: the k nearest points of a k-d tree, exactly, in doubles. The processor and the
+// The search of kdtree.h and registration_cuda.cu: the k nearest points of a k-d tree, exactly, in doubles. The processor and the
 // graphics card run the same lines, so they give the same neighbours.
 #pragma once
 #include <cstdint>
@@ -7,6 +7,8 @@
 #else
 #define TREE_HD
 #endif
+
+namespace kdtree {
 
 struct Point { double x[3]; int64_t id; };
 struct Near { double d2; Point p; };
@@ -70,3 +72,5 @@ TREE_HD inline int nearest(const View &t, const double *q, int k, double ub, Nea
     }
     return best.found;
 }
+
+}  // namespace kdtree

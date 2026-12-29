@@ -123,10 +123,27 @@ def test_a_changed_header_builds_the_kernel_again(tmp_path):
         assert python(at, "-c", load, path=os.environ["PATH"]).stdout.strip() == number
 
 
+@pytest.mark.skipif(not shutil.which((sysconfig.get_config_var("CXX") or "c++").split()[0]), reason="no C++ compiler")
+def test_the_headers_for_cpp_need_no_python_and_leave_names_free(tmp_path):
+    """core/*.h, into two files of one program that uses the plain names itself: nothing of Python is read, no name is taken and
+    nothing is defined twice."""
+    native = ROOT / "slamfoundry" / "_native"
+    names = "Point Near Node View VIEW Best nearest dist2 add_pair unpack registration_sums"
+    text = "".join(f"namespace {n} {{}}\n" for n in names.split())
+    text += "".join(f'#include "core/{p.name}"\n' for p in sorted((native / "core").glob("*.h")))
+    (tmp_path / "a.cpp").write_text(text + "int main() {}\n")
+    (tmp_path / "b.cpp").write_text(text)
+    cxx = [*(sysconfig.get_config_var("CXX") or "c++").split()[:1], "-std=c++17", "-pthread", f"-I{native}"]
+    r = subprocess.run([*cxx, "a.cpp", "b.cpp", "-o", "both"], cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    read = subprocess.run([*cxx, "-M", "a.cpp"], cwd=tmp_path, capture_output=True, text=True, check=True).stdout
+    assert "pybind11" not in read and "Python.h" not in read
+
+
 def test_no_cloned_function_is_static():
     """ld 2.38 with -s (LDFLAGS=-s, or setup.py for a kernel with a Rust loop) leaves the pointer of a static function with
     target_clones unfilled, and the kernel crashes on its first call."""
     clone = r"^(?:\w*CLONES\b|__attribute__\(\(target_clones\(.*)\s*(?:#endif\s+)?static\b"
-    sources = [p for p in (ROOT / "slamfoundry" / "_native").iterdir() if p.suffix in (".cpp", ".h")]
+    sources = [p for p in (ROOT / "slamfoundry" / "_native").rglob("*") if p.suffix in (".cpp", ".h")]
     bad = sorted(p.name for p in sources if re.search(clone, p.read_text(), re.M))
     assert bad == []
