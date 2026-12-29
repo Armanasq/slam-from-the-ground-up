@@ -105,7 +105,7 @@ A kernel that passed these rules can become slower later. `python tools/native_s
 | File | Replaces | State |
 |---|---|---|
 | `features.cpp` | `features.hamming` | 487 to 5.0 ms on 2000 x 2000 ORB descriptors (97 times), equal bit for bit. The nearest two are now found by a partial sort in NumPy, 179 to 15 ms with the same result; matching two images 759 to 47 ms, of which the kernel and the partial sort each remove a large part |
-| `ba.cpp` | `ba.normal_blocks` and the elimination in `ba.schur_solve` | on BAL 21-11315, normal equations 45.9 to 4.4 ms (10 times), Schur solve 107 to 11.2 ms (9.5 times), 10 iterations of `ba.solve` 1785 to 459 ms (3.9 times); on the held-out 49-7776 9.7, 8.4 and 4.1 times. At most 3.5e-13 from NumPy, relative to the diagonal; the final cost does not move by more than 1.1e-12. The Jacobians followed: 10 times for BAL, 21 for stereo, and 10 iterations now take 245 ms against 1856 in NumPy (7.6 times). Their residuals alone, without Jacobians, are only 4.7 to 5.4 times faster, at the bar; they are a mode of the same function |
+| `ba.cpp` | `ba.normal_blocks` and the elimination in `ba.schur_solve` | on BAL 21-11315, normal equations 45.9 to 4.4 ms (10 times), Schur solve 107 to 11.2 ms (9.5 times), 10 iterations of `ba.solve` 1785 to 459 ms (3.9 times); on the held-out 49-7776 9.7, 8.4 and 4.1 times. At most 3.5e-13 from NumPy, relative to the diagonal; the final cost does not move by more than 1.1e-12. The Jacobians followed: 10 times for BAL, 21 for stereo, and 10 iterations now take 245 ms against 1856 in NumPy (7.6 times). Their residuals alone, without Jacobians, are only 4.7 to 5.4 times faster, at the bar; they are a mode of the same function. `schur_blocks` builds S block-sparse, see "The reduced camera matrix" |
 | `window.cpp` | linearisation, landmark elimination and cost in `vio.Window` | on V2_01, linearisation 11.7 times, cost 30 times, `run_window` about 5 times over 600 keyframes; the error is 0.0427 m either way and positions move by at most 2.1e-9 m. On the held-out V1_03 it FAILS rule 2, see below |
 | `msckf.cpp` | triangulation, feature rows and propagation in `vio.Filter` | on V2_01, 1169 triangulations 1941 to 11 ms (176 times), feature rows 23 times, propagation 7 times, the filter 4.4 times; on the held-out V1_03 the filter 5.5 times with the same error, 0.050 m |
 | `preint.cpp` | the loop of `preint.preintegrate` for one interval with noise | on V2_01 about 200 times (80 with a bias walk), and `run_window` 9.3 to 4.6 ms per keyframe with the window kernel on; on the held-out V1_03 207 times. At most 1.6e-15 from NumPy. At rest its covariance equals one summed by hand to 7e-16 |
@@ -121,6 +121,27 @@ A kernel that passed these rules can become slower later. `python tools/native_s
 | `place.cpp` | `place.similarity_matrix`, the scores of all pairs of images | 4541 images of KITTI 00 29 to 1.8 s (16 times), 1000 images 12 to 13 times; 1000 of the held-out KITTI 07 13.7 times. Equal bit for bit. Only for single precision, which is what chapter 15 uses |
 
 Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149, TUM fr3 walking_static for `tsdf`; for its mesh and its CUDA kernel TUM fr3 walking_halfsphere and KITTI 00 scans 3700 to 3749; KITTI 07 for `direct` and `place`.
+
+## From C++
+
+Three kernels can be used without Python. Their work is in headers under `slamfoundry/_native/core/`, over pointers and sizes, and the `.cpp` file beside each binds it:
+
+| Header | Gives | Bound by |
+|---|---|---|
+| `core/kdtree.h` | nearest neighbours, the pairs of a point-to-plane step, covariances of neighbourhoods, eigenvectors of 3 x 3 matrices | `tree.cpp` |
+| `core/sums.h` | H and g of a step of NDT or GICP | `registration.cpp` |
+| `core/preint.h` | the preintegration of one IMU interval, with bias derivatives and covariance | `preint.cpp` |
+
+Add `slamfoundry/_native` to the include path (the headers are in the source package and in the installed one), compile as C++17 with `-ffp-contract=off` and link with the thread library. A bad argument throws `std::invalid_argument`; what has no answer, a matrix without an inverse or eigenvectors that do not converge, is a `false`. Threads come from the `threads::Team` that is passed in, which reads `SLAMFOUNDRY_THREADS`. These are C++ headers: there is no C interface and no promise that a signature stays. The other kernels are not split this way yet.
+
+[`examples/cpp`](../examples/cpp) aligns a scan to a cloud and preintegrates an IMU interval, built by CMake alone:
+
+```bash
+cmake -S examples/cpp -B build/example && cmake --build build/example
+build/example/align_and_integrate target.txt source.txt imu.txt 0.005
+```
+
+`tests/test_cpp_example.py` holds every number it prints to the bits of the kernels called from Python. The same held on two scans of KITTI 00 with 200 intervals of EuRoC MH_01. The pose of `registration.register` is not the same bits, as NumPy multiplies and solves with BLAS and LAPACK; on those scans the two differ by 6e-17.
 
 ## The graph solver
 
@@ -161,6 +182,56 @@ The rule for a change was written before the runs: no higher final cost, at most
 | w20000, cost after 300 steps | 52522 | 10973 |
 
 w20000 does not converge with either from the odometry of its 20000 poses, which is far from the answer. From `certify.chordal_start` it converges in 42 steps, to a cost of 221. The same start shows that w10000 has a local minimum: from the poses of its file `solve` converges at 148.1, from the chordal start at 144.9. Converged means a minimum, not the lowest one. On the other six graphs both starts lead to the same cost.
+
+## The reduced camera matrix
+
+Bundle adjustment eliminates the points and is left with the reduced matrix S of the cameras, (C c)^2 numbers for C cameras of c = 6 or 9. Two cameras have a block in S only where they see a common point. `ba.solve` keeps S dense or as its non-zero blocks (`ba.schur_blocks`), factorised by `chol.cpp` in a minimum-degree order of the cameras whose symbolic step is done once. `sparse=True` or `False` forces one form. Which jobs have many cameras: none of the library's own (the local adjustment of `KeyframeSLAM` holds at most some 50), a global adjustment of a map does (1450 keyframes on KITTI 00).
+
+The problems: the map of a `KeyframeSLAM` run over KITTI 00 (real); the three files of BAL; a made-up drive on a grid of streets that comes back to streets it has seen (360 observations per camera, tracks calibrated to the KITTI map, which has 2.1 % of its blocks filled at 1450 cameras and no block between cameras far apart in time, because a loop does not merge points; the drive with merged points has twice as many neighbours per camera); and cameras all round one object. One step (build S, factorise, solve), one core, 2026-12-29, on a loaded machine, processor time:
+
+| Problem | Cameras | Blocks of S filled | Numbers in the factor / (C c)^2 | Sparse | Dense | Dense / sparse |
+|---|---|---|---|---|---|---|
+| BAL 16-22106, 21-11315, 49-7776 | 16 to 49 | 84 to 100 % | about 100 % | 64, 29, 41 ms | 69, 26, 41 ms | 1.1, 0.9, 1.0 |
+| drive | 50 | 55 % | 44 % | 13 ms | 20 ms | 1.5 |
+| drive | 100 | 29 % | 21 % | 35 ms | 53 ms | 1.5 |
+| drive | 300 | 11 % | 7 % | 96 ms | 430 ms | 4.5 |
+| drive | 1000 | 3.7 % | 3.2 % | 356 ms | 7.0 s | 20 |
+| KITTI 00, first 100 keyframes | 100 | 26 % | 23 % | 21 ms | 35 ms | 1.7 |
+| KITTI 00, first 500 | 500 | 6.2 % | 6 % | 121 ms | 2.8 s | 23 |
+| KITTI 00, all | 1450 | 2.2 % | 2 % | 403 ms | not run | |
+| one object, all cameras see all points | 100 | 100 % | 100 % | 212 ms | 161 ms | 0.76 |
+| one object | 500 | 100 % | 100 % | 22.6 s | 13.8 s | 0.61 |
+
+What decides is the size of the factor, not the share of filled blocks: with 3 points per camera pair drawn at random, 400 cameras fill 26 % of the blocks and 94 % of the factor, and sparse is 0.59 times as fast. Made-up covisibility in bands and at random (70 to 400 cameras) gave: at 25 % or less in the factor sparse is 1.07 to 2.3 times faster, from 38 % on it is slower (0.58 to 0.83). The rule (`solve._may_pay`, `solve._pays`):
+
+- sparse from 600 unknowns (100 cameras of 6), where the factor holds at most 25 % of (C c)^2 numbers. The symbolic step tells that before anything is factorised
+- where S is assembled by SciPy (`ba.solve` without the compiled kernels, and `solve.solve`), from 1800 unknowns where at most 10 % of the blocks are filled, and with `chol.cpp` still at most 25 % in the factor. `ba.solve` in NumPy: sparse was 0.74 to 0.80 times as fast at 600 and 900 unknowns, 1.0 at 1800, 2.0 at 3000
+- above 12000 unknowns, where the dense form needs more than 4 GB, sparse whenever at most half of the blocks are filled
+
+Below 600 unknowns nothing is counted: every job the library had before runs as it did, bit for bit.
+
+`solve.solve` eliminates in the same way (the points of `ba.to_core`, or any variable type named `eliminate`), with blocks of the kept variables of any sizes and the same factorisation. One step on the drive, dense against sparse: 100 cameras 128 against 158 ms, 300 cameras 0.62 against 0.52 s, 500 cameras 2.0 against 1.0 s, 1000 cameras 10.7 against 3.4 s. A third of the sparse step is SciPy's product F F^T; a kernel for it is not written. Eight accepted steps at 1000 cameras took 200 s dense and 63 s sparse and reached the same cost to 13 digits.
+
+Whole solves of the drive, one core: 1000 cameras, 114 208 points, 360 000 observations, 37 s and 0.42 GB sparse against 631 s and 1.4 GB dense, the same final cost to 13 digits. 5000 cameras, 545 000 points, 1.8 million observations: 100 iterations (not converged by then) in 530 s with a peak of 1.8 GB; `status`, which looks for directions that nothing measures, 80 s more and a peak of 5.1 GB. Memory of S at 5000 cameras by hand: dense (30 000)^2 x 8 B = 7.2 GB for one copy, and the dense solve holds about four (16 GB a copy with BAL's 9 per camera); sparse 110 007 blocks x 288 B = 32 MB, their places 78 MB, the factor 60 MB.
+
+Where most cameras see the same points, S is full and neither form fits 5000 of them in 8 GB. `ba.solve` can leave S unformed (`pcg=True`, `ba._Iterative`): conjugate gradients on S, its products taken through the points, preconditioned by the diagonal block of each camera, each step to a tenth of its first residual. Whole solves on one core, the direct form against it, 2000 points round one object and 360 of them for each camera:
+
+| Problem | Direct | Conjugate gradients | Final cost |
+|---|---|---|---|
+| one object, 100 cameras | 2.4 s | 4.0 s | same to 1e-9 |
+| one object, 500 cameras | 243 s, 0.51 GB | 22 s, 0.25 GB | same to 1e-9 |
+| one object, 1000 cameras | 72 s and 1.4 GB for one step | 59 s, 0.41 GB for the whole solve | |
+| one object, 5000 cameras | does not fit (7.2 GB a copy of S) | 381 s, converged, peak 1.5 GB (that of making the problem) | |
+| drive, 100 cameras | 2.4 s | 37 s | same to 1e-9 |
+| BAL 16-22106 | 5.5 s | 35 s | same to 1e-9 |
+
+It wins only where S is full and large. On a drive a step needs about 70 products at 50 cameras and 150 at 100 (the chain of cameras converges slowly) and on BAL problems nothing is saved. Its preconditioned residual says little about real photo collections, whose points tie the cameras far less evenly than here and for which no large problem was at hand. So `ba.solve` takes it on its own only where S cannot be kept: above 12000 camera unknowns with a block-sparse form that does not pay. `status` cannot then test for directions that nothing measures, and there is no `weakest`. A preconditioner of the blocks of 32 cameras in a row was tried: it needed 3 to 11 times fewer products on the drive and still lost to the factorisation at every size there (514 against 35 s at 500 cameras), and where conjugate gradients win the plain one already needs at most 26 products a step, so it is not in the library. `solve.solve` has no such form. Two thirds of the time at 500 cameras is building the diagonal blocks in NumPy; a kernel for them is not written.
+
+The factorisation against SuiteSparse CHOLMOD on the same scaled matrices (a baseline only; its supernodal part is under the GPL), one thread, OpenBLAS told the right processor: factor of the KITTI 00 map 48 against 79 ms, of the drive with 500 cameras 23 against 36 ms, with 1000 38 against 56 ms; the solutions differ by at most 3e-12. CHOLMOD stores 1.4 times fewer numbers and substitutes faster.
+
+The kernel `schur_blocks` on the KITTI 00 map with 100, 500 and 1450 cameras: 11.2 to 11.8 times faster than its NumPy twin, the whole step 9.4 to 10 times, at most 4.4e-15 apart relative to the diagonal. It is the loop of `schur`; its off-diagonal blocks are those of the dense S bit for bit.
+
+The GPU builds a dense S. Ten iterations on the drive with BAL cameras, wall clock, against the sparse form on one core: 30 cameras 0.04 against 0.36 s, 50 cameras 0.25 against 0.66 s, 70 cameras 0.46 against 0.88 s, 100 cameras 1.28 against 1.22 s, 200 cameras 7.6 against 1.9 s, 300 cameras 14.4 against 5.4 s. So the GPU is worth having below about 100 cameras, and where S stays dense. From there on a drive is solved on the processor, also with `SLAMFOUNDRY_CUDA=1`.
 
 ## The search of a registration
 
@@ -319,7 +390,7 @@ Rules, on top of the ones for every kernel:
 | `features_cuda.cu` | `features.nearest`, the two nearest of all descriptors | two KITTI images matched both ways, 81 to 0.84 ms on a busy machine (96 times). `features.hamming` alone, which any CPU code needs once, took 10 ms there, so better CPU code could not bring this under about 12 times. Equal to the CPU code, and the distances to OpenCV's. Faster than the CPU from 50 descriptors on, the smallest size tried; the first call takes 0.2 s |
 | `grid_cuda.cu` | the whole of `grid.match` but the last fit | against the C++ search, on a busy machine: consecutive scans 16.4 to 0.9 ms per match (18 times), the loop closures of chapter 25 33 to 1.4 ms (23 times); on the held-out scans 28 times. Pose, covariance and search counts equal bit for bit. It wins at every size tried. A match with a point on the edge of a cell to the last bits is left to the CPU; that has not happened on real scans |
 | `maps_cuda.cu` | the whole of `maps.build` but the range filter and the change of frame | against the new C++ tiles, 10 scans of KITTI 00: voxels of 0.2 m 129 to 37 ms (3.4 times), of 0.4 m 2.6 times, of 0.8 m 1.2 to 1.5 times, which is under the bar on most runs; held out, 30 scans from 1000: 4.3, 3.8 and 1.2 times. Keys and log-odds equal bit for bit. Used from 5000 points per metre of voxel size in the first scan. A map over 2 GB goes on on the CPU |
-| `ba_cuda.cu` | the whole of `ba.solve` for BAL problems with the L2 kernel, but the Cholesky factorisation | 10 iterations, against the C++ kernels: BAL 21-11315 125 to 16 ms (7.6 times), held out 49-7776 140 to 35 ms (4.0 times). Sums within 7.4e-13 of NumPy's, a step within 3e-12 of GTSAM's, the same bits in two runs. Everything is in double. Used from 3000 observations; with 50 to 100 cameras and few points it gains 1.1 to 1.5 times. The first call takes 0.15 to 0.25 s, so one short solve in a new process does not gain |
+| `ba_cuda.cu` | the whole of `ba.solve` for BAL problems with the L2 kernel, but the Cholesky factorisation | 10 iterations, against the C++ kernels: BAL 21-11315 125 to 16 ms (7.6 times), held out 49-7776 140 to 35 ms (4.0 times). Sums within 7.4e-13 of NumPy's, a step within 3e-12 of GTSAM's, the same bits in two runs. Everything is in double. Used from 3000 observations where S stays dense; with 50 to 100 cameras and few points it gains 1.1 to 1.5 times. The first call takes 0.15 to 0.25 s, so one short solve in a new process does not gain |
 | `tsdf_cuda.cu` | the whole of `integrate_depth` and `integrate_scan`, but the norms and rotations of a scan's points | against the C++ kernels, voxels of 1 cm and one reading of all voxels at the end: 68 images of TUM fr3 3.6 to 0.23 s (15 times), along "z" 2.2 to 0.23 s (9.5 times); 50 scans of KITTI 00 at 0.2 m 2.6 to 0.61 s (4.2 times); held out 8.0, 4.3 and 3.8 times. Equal bit for bit. See "The distance map on the GPU" |
 | `orb_cuda.cu` | the whole of `vo.orb_features` but the choice of the best corners, their angles and `grid_select` | against OpenCV on one core of a busy machine, one image at a time: KITTI 00 43 to 4.6 ms (8.8 to 9.4 times), EuRoC MH_01 9.2 to 9.8 times; held out 8.3 and 9.3 times. `KeyframeSLAM.step` 1.9 to 2.2 times, held out 1.7 to 1.8 times. Keypoints, order and descriptors equal bit for bit, and so is the saved map. It wins at every size that can hold a keypoint, 1.2 to 1.3 times at 64 x 64 pixels; an image without a corner is up to 0.1 ms slower below 100 x 100. The first call takes 0.3 s. See "ORB on the GPU" |
 | `klt_cuda.cu` | the image work of `vio.StereoTracker` and `vio.StereoInertial`: rectification, pyramid, Lucas-Kanade both ways, Shi-Tomasi corners. An image is sent once and stays | against OpenCV on one core of a busy machine, EuRoC V2_01: `StereoInertial` 3.5 times by wall clock, held out 2.2 times on MH_01 and 3.7 times on V2_02. Pixels, corners, tracks and flags equal bit for bit, and so are all states of the flight. It wins at every size tried, `StereoTracker.step` 1.3 times at 47 x 30 pixels with 20 corners, 7 times at 752 x 480 with 150. The first image takes 0.1 s, a process 310 MB on the card. See "The tracker on the GPU" |

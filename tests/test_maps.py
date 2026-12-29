@@ -1,8 +1,10 @@
 """slamfoundry.maps against answers that do not come from its own code: hand-built rays, brute-force sampling of the
 segment, OctoMap's printed parameters, Open3D's VoxelGrid, and a hand-counted octree."""
+import contextlib
+
 import numpy as np
 import pytest
-from slamfoundry import maps
+from slamfoundry import _native, maps
 
 
 def test_pack_roundtrip():
@@ -130,5 +132,17 @@ def test_build_equals_the_plain_loop(dtype):
     rows.integrate(hit, free)
     want.integrate(hit, free)
     assert np.array_equal(rows.arrays()[0], want.keys) and np.array_equal(rows.arrays()[1], want.l)
-    with pytest.raises(ValueError, match="too small"):           # what pack gives beyond 2^20
-        rows.integrate(maps.pack([[2 ** 20, 0, 0]]), hit[:0])
+    with pytest.raises(ValueError, match="too small"):           # the key of an index of 2^20, which pack refuses to make
+        rows.integrate(np.array([-1 << 63]), hit[:0])
+
+
+def test_a_voxel_too_far_for_its_key_is_refused_with_and_without_kernels():
+    edge = (1 << 20) - 1                                          # by hand: y = 2^21 more than p's would land on the key of its neighbour in x
+    p, q = np.array([[1, 0, 0]]), np.array([[0, 1 << 21, 0]])
+    assert maps.pack([[edge, edge, edge], [-edge - 1, 0, 0]]).min() >= 0 and len(maps.pack(np.zeros((0, 3), int))) == 0
+    with pytest.raises(ValueError, match="too small"):
+        maps.pack(np.vstack([p, q]))
+    far = np.array([[1.0, 0.5, 0.5], [0.5, (1 << 21) + 0.5, 0.5]])
+    for ctx in (contextlib.nullcontext, _native.off):
+        with ctx(), pytest.raises(ValueError, match="too small"):
+            maps.scan_update(np.zeros(3), far, 1.0)

@@ -108,6 +108,21 @@ def test_a_rust_library_that_does_not_link_leaves_the_cpp_loop(tmp_path):
     assert subprocess.run([sys.executable, "-c", load], capture_output=True, text=True).stdout.strip() == "False"
 
 
+@pytest.mark.skipif(not shutil.which((sysconfig.get_config_var("CXX") or "c++").split()[0]), reason="no C++ compiler")
+def test_a_changed_header_builds_the_kernel_again(tmp_path):
+    at = project(tmp_path, toy__cpp='#include "core/number.h"\n#include <pybind11/pybind11.h>\nPYBIND11_MODULE(toy, m) { m.attr("number") = NUMBER; }\n')
+    header = at / "slamfoundry" / "_native" / "core" / "number.h"
+    header.parent.mkdir()
+    load = "import glob, importlib.util as u; s = u.spec_from_file_location('toy', glob.glob('slamfoundry/_native/toy*.so')[0]); " \
+           "m = u.module_from_spec(s); s.loader.exec_module(m); print(m.number)"
+    for number in ("1", "2"):
+        header.write_text(f"#define NUMBER {number}\n")
+        os.utime(header, (os.path.getmtime(header) + int(number),) * 2)          # newer than a module built within this second
+        r = python(at, "setup.py", "build_ext", "--inplace", path=os.environ["PATH"])
+        assert r.returncode == 0, r.stderr
+        assert python(at, "-c", load, path=os.environ["PATH"]).stdout.strip() == number
+
+
 def test_no_cloned_function_is_static():
     """ld 2.38 with -s (LDFLAGS=-s, or setup.py for a kernel with a Rust loop) leaves the pointer of a static function with
     target_clones unfilled, and the kernel crashes on its first call."""

@@ -111,6 +111,9 @@ def compare_files(argv):
     p.add_argument("--systems", nargs=2, metavar=("A", "B"), help="which two, if runs/ holds more")
     p.add_argument("--file", default="f_traj.txt", help="name of the trajectory in a run's folder (default %(default)s, ORB-SLAM3's)")
     p.add_argument("--align", default="se3", choices=("se3", "sim3", "yaw", "none"), help="sim3 for one camera without scale, yaw where gravity is known (default %(default)s)")
+    p.add_argument("--error", default="ate_m", choices=("ate_m", "ate_deg", "rpe_m", "rpe_deg", "kitti_percent", "kitti_deg"),
+                   help="the one error the verdict is about: positions (ate_m, the default), attitudes (ate_deg), the motion over one frame (rpe_m, rpe_deg) "
+                        "or KITTI's drift (kitti_percent, kitti_deg)")
     p.add_argument("--max-dt", type=float, default=0.01, help="poses this close in time are a pair, s (default %(default)s)")
     p.add_argument("--cover", type=float, default=0.9, help="a run that covers less of the reference counts as failed (default %(default)s)")
     p.add_argument("--ref-clock", type=float, default=0.0, help="how far the reference's clock may be off, s: a verdict has to survive it")
@@ -145,7 +148,7 @@ def compare_files(argv):
             p.error(f"no {seq}.txt or {seq}.csv in {a.ref}")
         refs[seq] = read(f)
     try:
-        r = compare.compare(*X, refs, tuple(names), a.align, a.max_dt, a.cover, a.ref_clock, a.registry)
+        r = compare.compare(*X, refs, tuple(names), a.align, a.max_dt, a.cover, a.ref_clock, a.registry, a.error)
     except (ValueError, OSError) as e:
         p.error(str(e))
     r.notes = notes + r.notes

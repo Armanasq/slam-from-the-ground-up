@@ -5,6 +5,7 @@ The bounds, fixed before the first run: an array of 100 MB kept shows as 100 +- 
 bound, tools/map_memory.py); a sleep of 50 ms has a median of 50 +- 2 ms; the ATE of the made-up estimate, a ripple of 1 cm
 in z on an arc, equals the one worked out here from the two formulas to 1e-9 m, and evo's to 1e-6 m."""
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -17,6 +18,7 @@ import benchmark as b                                                    # noqa:
 
 from slamfoundry import compare                                          # noqa: E402
 from slamfoundry.core.types import Trajectory                            # noqa: E402
+from slamfoundry.io import tum                                           # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -109,7 +111,9 @@ def test_the_median_and_range_of_draws():
 def test_the_page_is_made_from_the_record():
     import benchmark_page
     record = json.loads((ROOT / "docs" / "benchmarks.json").read_text())
-    assert (ROOT / "docs" / "benchmarks.md").read_text() == benchmark_page.page(record)
+    page = benchmark_page.page(record)
+    assert (ROOT / "docs" / "benchmarks.md").read_text() == page
+    assert "| verdict, on this recording |" in page and "| verdict |" not in page      # each row there is one sequence
 
 
 def test_two_systems_are_scored_on_the_frames_both_have():
@@ -135,6 +139,57 @@ def test_a_verdict_row_says_whose_errors_are_larger():
     flipped = compare.judge({"s": [1.0, 1.1, 1.2, 1.3, 1.4]}, {"s": [2.0, 2.1, 2.2, 2.3, 2.4]})
     assert other.verdict_row("s", "ATE, cm", 7, 9, flipped, ([1.0], [1.0]))[6] == "ours better"
     assert other.verdict_row("s", "ATE, cm", 7, 9, compare.judge(flipped.errors[1], flipped.errors[0]), ([1.0], [1.0]))[6] == "**ours worse**"
+
+
+def test_a_stored_trajectory_is_used_only_when_it_was_made_as_asked(tmp_path, monkeypatch):
+    import compare_others as other
+    library = {"commit": "a", "uncommitted": False}
+    monkeypatch.setattr(b, "version", lambda: dict(library))
+    monkeypatch.setattr(other, "ALL", 20)                                # the made-up system has as many frames as are asked for
+    est = tmp_path / "plant_null_est.txt"
+
+    def made():
+        before = est.stat().st_mtime_ns if est.exists() else None
+        other.run_ours(tmp_path, 1, [("plant", "null", 0)])
+        return est.stat().st_mtime_ns != before
+
+    assert made() and not made()
+    library["commit"] = "b"                                              # another commit
+    assert made() and not made()
+    monkeypatch.setenv("SLAMFOUNDRY_NATIVE", "0")                        # other kernels
+    assert made() and not made()
+    monkeypatch.setattr(other, "ALL", 30)                                # another length
+    assert made() and not made()
+    (tmp_path / "plant_null.stamp.json").unlink()                        # nothing says what it was made of
+    assert made()
+    library["uncommitted"] = True                                        # changes have no name
+    assert made() and made()
+
+    calls = []                                                           # KISS-ICP's side goes by the same rule
+
+    def fake(cmd, **_):
+        calls.append(cmd)
+        tum.write_trajectory(f"{cmd[-1]}.txt", Trajectory(np.arange(2, dtype=np.int64) * 100_000_000, np.tile(np.eye(4), (2, 1, 1))))
+        Path(f"{cmd[-1]}.json").write_text("{}")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(b, "data", lambda *_: "the same")
+    monkeypatch.setattr(other.subprocess, "run", fake)
+    for commit, total in (("c", 1), ("c", 1), ("d", 2)):
+        library.update(commit=commit, uncommitted=False)
+        other.run_kiss(tmp_path, 0, 200, system="lio")
+        assert len(calls) == total
+
+
+def test_a_stamp_changes_with_the_files_of_the_data(tmp_path, monkeypatch):
+    monkeypatch.setenv("SLAM_EUROC", str(tmp_path))
+    f = tmp_path / "V2_01_easy" / "mav0" / "imu0" / "data.csv"
+    f.parent.mkdir(parents=True)
+    f.write_text("1\n")
+    first = b.data("stereo_inertial", "V2_01_easy")
+    assert b.data("stereo_inertial", "V2_01_easy") == first
+    f.write_text("1\n2\n")
+    assert b.data("stereo_inertial", "V2_01_easy") != first
 
 
 @pytest.mark.parametrize("path", sorted(ROOT.glob("docs/benchmarks.json")))

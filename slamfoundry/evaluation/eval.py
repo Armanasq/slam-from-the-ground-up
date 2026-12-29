@@ -3,17 +3,20 @@
 Trajectories are arrays of 4x4 poses T_WB(i) (body in world) with timestamps in seconds.
 """
 import warnings
+from bisect import bisect_left
 import numpy as np
-from ..core.time import NS, check_step, shift, to_ns
+from ..core.time import NS, apart, check_step, shift, to_ns
 from ..core.pose import inv_T, rotation_angle, umeyama        # umeyama also serves frontend.registration
 
 
 # ---------- association ----------
 
 def associate(t_ref, t_est, max_dt, offset=0.0):
-    """Match each estimate time (shifted by offset) to the nearest reference time within max_dt.
-    Each reference time is used at most once, by the estimate nearest to it. Returns index arrays (i_ref, i_est), in
-    increasing time.
+    """Pair estimate times (shifted by offset) with reference times that are at most max_dt away, each used at most once. Every estimate takes its
+    nearest reference time. Of several with the same nearest one, the closest keeps it (of equals the first), and the others are paired with
+    reference times that are nobody's nearest: as many of them as can be, and of those pairings the least sum of |dt|. An estimate that has its
+    nearest time is never moved off it, even where that would make room for one pair more: one pose too many at the end of a run could then move
+    every pair of the run by one. Returns index arrays (i_ref, i_est), in increasing time.
     Both inputs must be sorted. The nearest-neighbour rule follows the TUM benchmark tools [@sturm2012benchmark].
     max_dt and offset have the unit of the times. Two types.Trajectory objects can be given instead: their integer stamps are
     compared, and max_dt and offset are in seconds. Warns when nothing matches because of the clocks or the units."""
@@ -22,15 +25,61 @@ def associate(t_ref, t_est, max_dt, offset=0.0):
     t_est = np.asarray(t_est) + offset
     j = np.clip(np.searchsorted(t_ref, t_est), 1, len(t_ref) - 1)
     left, right = t_ref[j - 1], t_ref[j]
-    j = np.where(np.abs(t_est - left) <= np.abs(right - t_est), j - 1, j)
-    ok = np.abs(t_ref[j] - t_est) <= max_dt
+    j = np.where(_off_by(t_est, left) <= _off_by(right, t_est), j - 1, j)
+    ok = _off_by(t_ref[j], t_est) <= max_dt
     if not ok.any():
         _question_times(t_ref, t_est, max_dt)
     i_ref, i_est = j[ok], np.nonzero(ok)[0]
-    order = np.lexsort((np.abs(t_ref[i_ref] - t_est[i_est]), i_ref))    # one estimate per reference sample: its nearest
+    order = np.lexsort((_off_by(t_ref[i_ref], t_est[i_est]), i_ref))    # one estimate per reference sample: its nearest
     _, first = np.unique(i_ref[order], return_index=True)
     keep = order[first]
+    if len(keep) < len(i_est):                                  # estimates lost their nearest to a closer one
+        free = np.delete(np.arange(len(t_ref)), i_ref)
+        lost = np.delete(i_est, keep)
+        lost = lost[np.argsort(t_est[lost], kind="stable")]
+        a, b = _most_pairs(np.asarray(t_ref)[free], t_est[lost], max_dt)
+        i_ref, i_est = np.r_[i_ref[keep], free[a]], np.r_[i_est[keep], lost[b]]
+        order = np.argsort(i_ref)
+        return i_ref[order], i_est[order]
     return i_ref[keep], i_est[keep]
+
+
+def _most_pairs(t_ref, t_est, max_dt):
+    """(i_ref, i_est): the one-to-one pairing of sorted times at most max_dt apart with the most pairs, then the least sum of |dt|. On a line two
+    pairs that cross are no shorter than the two uncrossed, so one pass over the estimates, with the best pairing that ends at each reference
+    time or before, finds it. Its work is the number of (estimate, reference within max_dt) candidates."""
+    ref, est, max_dt = np.asarray(t_ref).tolist(), np.asarray(t_est).tolist(), np.asarray(max_dt).item()      # Python numbers: exact
+    # a state: ((pairs, -sum of |dt|), chain of them); F[r]: the best with reference times up to r
+    best = empty = ((0, 0), None)
+    F, last = {}, -1
+    upto = lambda r: best if r >= last else F.get(r, empty)
+    for k, t in enumerate(est):
+        lo = hi = bisect_left(ref, t)
+        while lo and t - ref[lo - 1] <= max_dt:
+            lo -= 1
+        while hi < len(ref) and ref[hi] - t <= max_dt:
+            hi += 1
+        if lo == hi:
+            continue
+        new = {lo - 1: upto(lo - 1)}
+        run = new[lo - 1]
+        for r in range(lo, hi):
+            (n, dt), chain = upto(r - 1)
+            paired = (n + 1, dt - abs(t - ref[r])), (r, k, chain)
+            run = new[r] = max(run, upto(r), paired, key=lambda state: state[0])    # of equals the earlier estimate and reference
+        F, best, last = new, run, hi - 1
+    pairs, chain = [], best[1]
+    while chain:
+        pairs.append(chain[:2])
+        chain = chain[2]
+    out = np.array(pairs[::-1], np.intp).reshape(-1, 2)
+    return out[:, 0], out[:, 1]
+
+
+def _off_by(a, b):
+    """|a - b|, of integer times over all of int64 (core.time.apart)."""
+    a, b = np.asarray(a), np.asarray(b)
+    return apart(a, b) if a.dtype.kind in "iu" and b.dtype.kind in "iu" else np.abs(a - b)
 
 
 def _in_ns(ref, est, max_dt, offset):
@@ -47,7 +96,7 @@ def _question_times(t_ref, t_est, max_dt):
     compared within a fraction, such as 0.01 s. Between two samples, as in a scan over offsets, no match is an answer."""
     if not len(t_est):
         return
-    if max(t_ref[0] - t_est[-1], t_est[0] - t_ref[-1]) > max_dt:
+    if t_ref[0] > t_est[-1] and _off_by(t_ref[0], t_est[-1]) > max_dt or t_est[0] > t_ref[-1] and _off_by(t_est[0], t_ref[-1]) > max_dt:
         why = f"the reference spans {t_ref[0]:.10g} to {t_ref[-1]:.10g} and the estimate {t_est[0]:.10g} to {t_est[-1]:.10g}; is it one clock?"
     elif 0 < max_dt < 1 and np.asarray(t_ref).dtype.kind in "iu":
         why = f"the times are whole numbers and max_dt is {max_dt:g}; are they in nanoseconds and seconds?"

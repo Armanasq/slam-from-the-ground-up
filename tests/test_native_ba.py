@@ -365,3 +365,52 @@ def test_a_stereo_residual_is_the_same_with_and_without_jacobians():
     a[0][1], a[1][1] = np.eye(4), [a[4], 2.0, 0.0]
     for r, r_only in zip(both(lambda: ba.pinhole_blocks(*a)[0]), both(lambda: ba.pinhole_blocks(*a, jac=False))):
         assert np.array_equal(r, r_only, equal_nan=True) and np.isnan(r[1, 2]) and r[0, 2] == 0
+
+
+@pytest.mark.parametrize("c, d", CASES)
+def test_the_blocks_of_a_sparse_s_are_those_of_the_dense_one(c, d):
+    p, C, P = random_problem(c, d, C=12, P=40, m=90, seed=1)
+    U, V, W, gc, gp = ba.normal_blocks(p, None, opt.L2, C, P)
+    U, V = damped(U, V)
+    Vi = np.linalg.inv(V)
+    ptr, cols = ba.schur_pattern(p.ci, p.pj, C, P)
+    rows = np.repeat(np.arange(C), np.diff(ptr))
+    assert len(cols) < C * (C + 1) // 2                                       # some cameras share no point
+    (blocks, rhs), (blocks0, rhs0) = both(lambda: ba.schur_blocks(U, Vi, W, p.ci, p.pj, gc, gp, ptr, cols))
+    S, b = kernel.schur(U, Vi, W, p.ci, p.pj, gc, gp)
+    S = S.reshape(C, c, C, c).swapaxes(1, 2)
+    off, up = rows < cols, np.triu_indices(c)
+    assert np.array_equal(blocks[off], S[rows[off], cols[off]]) and np.array_equal(rhs, b)     # the same loop: the same bits
+    for k in np.flatnonzero(~off):                                            # of a diagonal block cho_factor reads the upper half
+        assert np.array_equal(blocks[k][up], S[rows[k], rows[k]][up])
+    out = np.ones((C, C), bool)
+    out[rows, cols] = False
+    assert not S[np.triu(out)].any()                                          # nothing of S is outside the pattern
+    q = np.sqrt(np.einsum("nii->ni", U))
+    assert (np.abs(blocks - blocks0) <= 1e-12 * q[rows][:, :, None] * q[cols][:, None]).all()
+    assert (np.abs(rhs - rhs0) <= 1e-12 * q.ravel() * np.linalg.norm(p.out[0])).all()
+
+
+@pytest.mark.parametrize("threads", ["1", "4"])
+def test_a_pattern_that_misses_a_block_is_refused(threads, monkeypatch):
+    monkeypatch.setenv("SLAMFOUNDRY_THREADS", threads)
+    p, C, P = random_problem(C=12, P=40, m=90, seed=1)
+    U, V, W, gc, gp = ba.normal_blocks(p, None, opt.L2, C, P)
+    U, V = damped(U, V)
+    Vi = np.linalg.inv(V)
+    ptr, cols = ba.schur_pattern(p.ci, p.pj, C, P)
+    rows = np.repeat(np.arange(C), np.diff(ptr))
+    for k in (np.flatnonzero(rows < cols)[0], np.flatnonzero(rows == cols)[3]):
+        less = ptr - (np.arange(C + 1) > rows[k]), np.delete(cols, k)
+        for native in (True, False):
+            with pytest.raises(ValueError, match="not in the pattern"):
+                if native:
+                    ba.schur_blocks(U, Vi, W, p.ci, p.pj, gc, gp, *less)
+                else:
+                    with _native.off():
+                        ba.schur_blocks(U, Vi, W, p.ci, p.pj, gc, gp, *less)
+    for bad in (ptr[:-1], ptr + 1, ptr[::-1]):
+        with pytest.raises(ValueError):
+            kernel.schur_blocks(U, Vi, W, p.ci, p.pj, gc, gp, bad, cols)
+    with pytest.raises((ValueError, TypeError)):
+        kernel.schur_blocks(U, Vi, W, p.ci, p.pj, gc, gp, ptr.astype(float), cols)
