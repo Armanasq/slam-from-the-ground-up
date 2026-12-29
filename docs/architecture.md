@@ -70,7 +70,6 @@ each, at a load of 12 to 15 with one thread and 18 to 38 with four:
 | `vio.run_window`, per keyframe | 9.1 ms | 20.8 ms |
 | `vio.run_msckf`, per keyframe | 12.0 ms | 131 ms |
 
-`run_window` was measured with its compiled kernel on, which was the default then and is off now (`docs/native-kernels.md`, "The window kernel").
 The known answers of the three jobs agreed to the printed digits; the last digits of a result change with the number of threads. Two other measurements
 of the same day, at loads up to 75, gave 4 threads 1.0 to 1.1 times the time of one for the calibration, 1.0 to 4.5 times for the window and 7 to 19
 times for the MSCKF. The spread is wide, and an idle machine was not measured: there the threads may cost less.

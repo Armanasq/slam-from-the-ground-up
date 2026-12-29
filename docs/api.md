@@ -6323,7 +6323,7 @@ Window(cam, noise=Noise(), n_win=10, imu=True, huber=1.5, iters=4, min_disp=3.0,
 
   .joint_covariance()
       Covariance (30, 30) of the errors of the two newest keyframes, the older first, each as in covariance. It needs two keyframes. With the compiled
-      kernel where it is asked for (SLAMFOUNDRY_WINDOW_KERNEL=1): the same to 1e-8 of the deviations on a window of EuRoC V2_01, in 2 ms instead of 30.
+      kernel where there is one: the same to 1e-8 of the deviations on a window of EuRoC V2_01, in 2 ms instead of 30.
 
   .flush()
       The keyframes still in the window, appended to the output at the end of a run.

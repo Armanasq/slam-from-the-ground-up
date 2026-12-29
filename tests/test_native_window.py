@@ -12,18 +12,6 @@ if _native.load("window") is None:
                 allow_module_level=True)
 
 
-@pytest.fixture(autouse=True)
-def asked_for(monkeypatch):
-    monkeypatch.setenv("SLAMFOUNDRY_WINDOW_KERNEL", "1")            # off by default, and these tests are about it
-
-
-def test_the_window_uses_the_kernel_only_when_asked(monkeypatch):
-    assert vio._vio_window._kernel() is _native.load("window")
-    for value in (None, "0"):
-        monkeypatch.delenv("SLAMFOUNDRY_WINDOW_KERNEL", raising=False) if value is None else monkeypatch.setenv("SLAMFOUNDRY_WINDOW_KERNEL", value)
-        assert vio._vio_window._kernel() is None
-
-
 def rel(a, b):
     return np.abs(a - b).max() / np.abs(b).max()
 

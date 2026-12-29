@@ -32,7 +32,6 @@ import platform
 import sys
 import time
 import timeit
-from unittest import mock
 
 if "--check" in sys.argv:                                               # one thread on both sides: a ratio of CPU times of this thread
     os.environ.update({v: "1" for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "SLAMFOUNDRY_THREADS")})
@@ -523,8 +522,7 @@ def run_lidar(first=0, n=60, every=6):
 def run_window():
     """One full window of EuRoC V2_01 before its solve, and the run over the first 200 keyframes. The NumPy side of the
     first two rows has the closed-form IMU Jacobian (what the kernel computes, and the faster one); the job has the
-    central difference, as published. The bar on the job's result is 1 % of its error (plan, rule 4). This kernel is
-    experimental and off unless asked for (docs/native-kernels.md), so the job asks for it."""
+    central difference, as published. The bar on the job's result is 1 % of its error (plan, rule 4)."""
     from slamfoundry import vio
     from slamfoundry_pipelines import X0_SD, _euroc, ate
     tr, cam, x0, imu, ref = _euroc(400)
@@ -549,8 +547,7 @@ def run_window():
     finally:
         vio._imu_jac = cd
     ref = ref[:len(tr)]
-    with mock.patch.dict(os.environ, SLAMFOUNDRY_WINDOW_KERNEL="1"):
-        a, b, x, y = race(lambda: np.array([s.p for s in vio.run_window(tr, cam, x0, imu=imu, prior_sig=X0_SD)[1]]), 3)
+    a, b, x, y = race(lambda: np.array([s.p for s in vio.run_window(tr, cam, x0, imu=imu, prior_sig=X0_SD)[1]]), 3)
     e, move = ate(y, ref), np.linalg.norm(x - y, axis=1).max()
     print(f"          error {1e3 * ate(x, ref):.4f} mm with the kernel, {1e3 * e:.4f} mm without; largest move {1e3 * move:.1e} mm")
     return row("window", f"job: run_window, {len(tr)} keyframes", 1.5, a, b, move < 0.01 * e) and ok
@@ -581,8 +578,7 @@ def _preint_by_definition(w, a, dt, bg, ba, sig, h=1e-5):
 
 def run_preint(n=400, seq="V2_01_easy"):
     """Every interval that the sliding window preintegrates in the first n frames of a EuRoC sequence, and that run. In
-    the NumPy side of the job only this kernel is off, so that the window's own kernel does not count for this one.
-    The bar is on the run as it is by default, with the window in NumPy; the line after it asks for the window kernel."""
+    the NumPy side of the job only this kernel is off, so that the window's own kernel does not count for this one."""
     from slamfoundry import preint
     from slamfoundry_pipelines import X0_SD, _euroc, ate
     tr, cam, x0, imu, ref = _euroc(n, seq)
@@ -621,30 +617,18 @@ def run_preint(n=400, seq="V2_01_easy"):
         print(f"preint    largest relative difference{what}: {e:.1e}")
         ok &= row("preint", f"{len(calls)} intervals{what}", 5, a, b, e <= 1e-12)
 
-    kernel = _native.load("preint")
-
-    def timed():
-        """Best of 3 of the run with and without this kernel, alternating, and the two trajectories."""
-        t_nat, t_np = [], []
-        for _ in range(3):
-            t = time.perf_counter(); x = job(); t_nat.append(time.perf_counter() - t)
-            _native._loaded["preint"] = None
-            try:
-                t = time.perf_counter(); y = job(); t_np.append(time.perf_counter() - t)
-            finally:
-                _native._loaded["preint"] = kernel
-        return min(t_nat), min(t_np), x, y
-
-    t_nat, t_np, x, y = timed()
+    kernel, t_nat, t_np = _native.load("preint"), [], []
+    for _ in range(3):
+        t = time.perf_counter(); x = job(); t_nat.append(time.perf_counter() - t)
+        _native._loaded["preint"] = None
+        try:
+            t = time.perf_counter(); y = job(); t_np.append(time.perf_counter() - t)
+        finally:
+            _native._loaded["preint"] = kernel
     move = np.linalg.norm(x - y, axis=1).max()
     print(f"preint    error {1e3 * ate(x, ref):.4f} mm with the kernel, {1e3 * ate(y, ref):.4f} mm without; largest move "
           f"{move:.1e} m (at most 1e-6)")
-    ok = row("preint", f"job: run_window, {len(tr)} keyframes", 1.5, t_nat, t_np, move <= 1e-6) and ok
-    with mock.patch.dict(os.environ, SLAMFOUNDRY_WINDOW_KERNEL="1"):
-        t_nat, t_np, x, y = timed()
-    print(f"preint    with the window kernel asked for: {t_nat:.2f} s against {t_np:.2f} s, {t_np / t_nat:.2f} times; "
-          f"largest move {np.linalg.norm(x - y, axis=1).max():.1e} m")
-    return ok
+    return row("preint", f"job: run_window, {len(tr)} keyframes", 1.5, min(t_nat), min(t_np), move <= 1e-6) and ok
 
 
 def _kitti_map(first, n):
