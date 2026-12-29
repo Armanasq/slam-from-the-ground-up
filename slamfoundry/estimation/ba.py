@@ -263,21 +263,83 @@ class _Reduced:
         return dc, np.einsum("pij,pj->pi", Vi, -gp - (E.T @ dc).reshape(-1, 3)).ravel()
 
 
-def _reduced(prob, C, P, sparse=None):
-    """The block-sparse form of S, or None where the dense one is to be used. sparse None: by the measured rule of
-    solve._may_pay and solve._pays; True or False: as asked."""
-    if isinstance(sparse, str):
-        raise ValueError(f"sparse is None, True or False, not {sparse!r}")
+class _Iterative(_Reduced):
+    """S never formed: conjugate gradients on it, its products taken through the points (S v = U v - H_cp H_pp^-1 H_pc v),
+    preconditioned by the diagonal block of S of each camera (Agarwal, Snavely, Seitz, Szeliski, "Bundle adjustment in
+    the large", ECCV 2010). CG starts at 0 and ends when the preconditioned residual is eta times the first, so a step is
+    inexact and Levenberg-Marquardt judges it by its gain ratio as any other."""
+
+    def __init__(self, ci, pj, C, P):
+        self.ci, self.pj, self.C, self.P = ci, pj, C, P
+        self.order = np.argsort(ci, kind="stable")                             # the observations camera by camera
+        self.first = np.r_[0, np.cumsum(np.bincount(ci, minlength=C))]
+        self.eta, self.most = 0.1, 500
+
+    def factor(self, U, V, W, gc, gp, free):
+        """As _Reduced.factor: (solve, rhs, H_pp^-1), solve(b) being S^-1 b to the tolerance eta. Raises LinAlgError when
+        S is seen not to be positive definite, and when a tolerance below 0.1 is not reached in `most` steps."""
+        C, P, c = self.C, self.P, U.shape[1]
+        kernels = _native.load("ba")
+        Vi = np.linalg.inv(V) if kernels is None else kernels.inverse(V)
+        pt, Wc = self.pj[self.order], W[self.order]
+        E = sp.bsr_matrix((Wc, pt, self.first), shape=(C * c, 3 * P))          # H_cp
+        ET = E.T
+        def points(y):
+            return np.einsum("pij,pj->pi", Vi, y.reshape(P, 3)).ravel()
+        seen = np.diff(self.first) > 0
+        D, Y = U.copy(), Wc @ Vi[pt]
+        for a in range(c):                                                     # the diagonal blocks of S, a row at a time
+            D[seen, a] -= np.add.reduceat(np.einsum("nk,nbk->nb", Y[:, a], Wc), self.first[:-1][seen])
+        held = ~free.reshape(C, c)
+        D[held[:, :, None] | held[:, None, :]] = 0.0
+        D += np.eye(c) * held[:, :, None]
+        Li = np.linalg.inv(np.linalg.cholesky(D))
+        M = np.swapaxes(Li, 1, 2) @ Li
+
+        def solve(b):
+            r = np.where(free, b, 0.0)
+            x, z = np.zeros(C * c), np.einsum("cij,cj->ci", M, r.reshape(C, c)).ravel()
+            p, rz, n = z, r @ z, 0
+            end = self.eta ** 2 * rz
+            while rz > end and n < self.most:
+                q = np.einsum("cij,cj->ci", U, p.reshape(C, c)).ravel() - E @ points(ET @ p)
+                q[~free] = 0.0
+                curve = p @ q
+                if not curve > 0:
+                    raise np.linalg.LinAlgError("reduced camera matrix is not positive definite")
+                x += rz / curve * p
+                r -= rz / curve * q
+                z = np.einsum("cij,cj->ci", M, r.reshape(C, c)).ravel()
+                rz, old = r @ z, rz
+                p, n = z + rz / old * p, n + 1
+            if not np.isfinite(rz) or (self.eta < 0.1 and rz > end):
+                raise np.linalg.LinAlgError("conjugate gradients did not reach their tolerance")
+            return x
+        return solve, -gc.ravel() + E @ points(gp.ravel()), Vi
+
+
+def _reduced(prob, C, P, sparse=None, pcg=None):
+    """The form of S to use: None for the dense one, _Reduced for its blocks, _Iterative where it is not formed. sparse,
+    pcg None: by the measured rule of solve._may_pay and solve._pays, then conjugate gradients where the dense form would
+    need more than 4 GB and the block-sparse one does not pay. True or False: as asked."""
+    for name, value in (("sparse", sparse), ("pcg", pcg)):
+        if isinstance(value, str):
+            raise ValueError(f"{name} is None, True or False, not {value!r}")
+    if pcg is not None and pcg:
+        if sparse is not None:
+            raise ValueError("with pcg no S is formed: leave sparse at None")
+        return _Iterative(prob.ci, prob.pj, C, P)
     c = prob.cdim
     if sparse is not None:
         return _Reduced(prob.ci, prob.pj, C, P, c) if sparse else None
     if not core._may_pay(C * c, 0.0):                                        # few cameras: nothing is even counted
         return None
     pattern = schur_pattern(prob.ci, prob.pj, C, P)
-    if not core._may_pay(C * c, (2 * len(pattern[1]) - C) / C ** 2):
-        return None
-    form = _Reduced(prob.ci, prob.pj, C, P, c, pattern)
-    return form if core._pays(form.matrix) else None
+    if core._may_pay(C * c, (2 * len(pattern[1]) - C) / C ** 2):
+        form = _Reduced(prob.ci, prob.pj, C, P, c, pattern)
+        if core._pays(form.matrix):
+            return form
+    return _Iterative(prob.ci, prob.pj, C, P) if pcg is None and C * c > core._DENSE_TO else None
 
 
 def full_hessian(U, V, W, ci, pj):
@@ -349,6 +411,8 @@ class _Linear:
         self.s, self.F = self.s_new, self.F_new
 
     def arrived(self, g_tol, dx_tol):
+        if isinstance(self.reduced, _Iterative):              # a loose step is short and would pass for having arrived
+            self.reduced.eta, self.reduced.most = 1e-8, 5000
         def undamped(mu):
             dc, dp = self.solve(mu)
             return np.r_[dc[self.free], dp]
@@ -405,7 +469,7 @@ _CUDA_MIN = 3000
 
 
 def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, update="nielsen", scaling="marquardt",
-          g_tol=1e-10, dx_tol=1e-10, keep_steps=False, sparse=None):
+          g_tol=1e-10, dx_tol=1e-10, keep_steps=False, sparse=None, pcg=None):
     """Levenberg-Marquardt (or Gauss-Newton, method='gn') with the points eliminated by the Schur complement.
     The iteration is slamfoundry.opt.solve's, step for step: D = diag(H) ('marquardt') or I ('levenberg'), mu_0 = tau
     (marquardt) or tau max diag(H), gain ratio eq-gain, Nielsen's update, the same stopping tests. Only the linear
@@ -417,9 +481,14 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
     sparse: the reduced camera matrix is kept dense, (C cdim)^2 numbers, or as its non-zero blocks, factorised by a sparse
     Cholesky. None lets the measured rule of docs/native-kernels.md choose, which keeps it dense for few cameras and where
     most cameras share points; True or False forces one. The two find the same minimum with other rounding. Block-sparse
-    runs on the processor."""
+    runs on the processor.
+
+    pcg: S is not formed; each step is solved by preconditioned conjugate gradients to a tenth of its first residual
+    (_Iterative), and the iterations end at the same minimum. None takes it only where S cannot be kept: above 12000
+    camera unknowns with a block-sparse form that does not pay. True or False forces it on or off. Then status cannot
+    test for directions that nothing measures (it is the word of stop) and weakest is None."""
     free, cuda = free_mask(len(s.T), prob.cdim, fixed), _native.cuda("ba")
-    reduced = _reduced(prob, len(s.T), len(s.X), sparse)
+    reduced = _reduced(prob, len(s.T), len(s.X), sparse, pcg)
     if reduced is None and cuda and type(prob) is BA and prob.K is None and kernel == L2 and not keep_steps and len(prob.ci) >= _CUDA_MIN:
         at = _LinearCuda(cuda, prob, s, free, scaling)
     else:
@@ -486,16 +555,18 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
     if not (hist["finite"] and np.isfinite(g_max)):   # after a step, or a Jacobian that holds NaN or inf
         hist.stop = "not finite"
     out = at.s
+    if isinstance(reduced, _Iterative):                  # no S, and a factorisation of H would fill as S does
+        return out, hist
     if reduced is None and len(s.T) * prob.cdim < core._FROM:
         hist.normal_at(partial(_normal_matrix, prob, out, kernel, free), "COLAMD")   # minimum degree on A + A^T takes 9 x as long here
     else:   # points first, then the cameras: COLAMD fills 9 GB at 1000 cameras of a drive, where this takes 1.1 GB
         place = np.arange(len(s.T) * prob.cdim) if reduced is None else reduced.matrix.place
         hist.normal_at(partial(_normal_matrix, prob, out, kernel, free, place), "NATURAL")
-    hist.factor_at(partial(_factor, prob, out, kernel, free, sparse), partial(_layout, prob, out, free))
+    hist.factor_at(partial(_factor, prob, out, kernel, free, sparse, pcg), partial(_layout, prob, out, free))
     return out, hist
 
 
-def _factor(prob, s, kernel, free, sparse=None):
+def _factor(prob, s, kernel, free, sparse=None, pcg=None):
     """SolveReport.weakest's factorisation at s: the points' blocks inverted and the reduced camera system factorised once, as in a
     step; solve(b) then costs two passes over the observations. b and x are over the free unknowns, cameras first."""
     U, V, W, _, _ = normal_blocks(prob, s, kernel, len(s.T), len(s.X))
@@ -508,7 +579,7 @@ def _factor(prob, s, kernel, free, sparse=None):
     seen = np.argsort(ci, kind="stable")                          # H_cp by blocks, row by camera: nothing to sum or convert
     E = sp.bsr_matrix((W[seen], pj[seen], np.r_[0, np.cumsum(np.bincount(ci, minlength=C))]), shape=(C * c, 3 * P))
     ET = E.T
-    reduced = _reduced(prob, C, P, sparse)
+    reduced = _reduced(prob, C, P, sparse, pcg)
     for mu in (1e-12, 1e-8):
         Um, Vm = U + mu * D[0][:, :, None] * np.eye(c), V + mu * D[1][:, :, None] * np.eye(3)
         try:

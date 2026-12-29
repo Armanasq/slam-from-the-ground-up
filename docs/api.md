@@ -5075,7 +5075,7 @@ free_mask(n_cams, cdim, fixed=())
 ### `ba.solve`
 
 ~~~~text
-solve(prob, s, kernel=L2, fixed=(), method='lm', max_iter=100, tau=0.001, update='nielsen', scaling='marquardt', g_tol=1e-10, dx_tol=1e-10, keep_steps=False, sparse=None)
+solve(prob, s, kernel=L2, fixed=(), method='lm', max_iter=100, tau=0.001, update='nielsen', scaling='marquardt', g_tol=1e-10, dx_tol=1e-10, keep_steps=False, sparse=None, pcg=None)
     Levenberg-Marquardt (or Gauss-Newton, method='gn') with the points eliminated by the Schur complement.
     The iteration is slamfoundry.opt.solve's, step for step: D = diag(H) ('marquardt') or I ('levenberg'), mu_0 = tau
     (marquardt) or tau max diag(H), gain ratio eq-gain, Nielsen's update, the same stopping tests. Only the linear
@@ -5088,6 +5088,11 @@ solve(prob, s, kernel=L2, fixed=(), method='lm', max_iter=100, tau=0.001, update
     Cholesky. None lets the measured rule of docs/native-kernels.md choose, which keeps it dense for few cameras and where
     most cameras share points; True or False forces one. The two find the same minimum with other rounding. Block-sparse
     runs on the processor.
+
+    pcg: S is not formed; each step is solved by preconditioned conjugate gradients to a tenth of its first residual
+    (_Iterative), and the iterations end at the same minimum. None takes it only where S cannot be kept: above 12000
+    camera unknowns with a block-sparse form that does not pay. True or False forces it on or off. Then status cannot
+    test for directions that nothing measures (it is the word of stop) and weakest is None.
 ~~~~
 
 ### `ba.FullProblem`

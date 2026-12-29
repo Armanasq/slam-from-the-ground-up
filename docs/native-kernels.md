@@ -191,7 +191,18 @@ Below 600 unknowns nothing is counted: every job the library had before runs as 
 
 Whole solves of the drive, one core: 1000 cameras, 114 208 points, 360 000 observations, 37 s and 0.42 GB sparse against 631 s and 1.4 GB dense, the same final cost to 13 digits. 5000 cameras, 545 000 points, 1.8 million observations: 100 iterations (not converged by then) in 530 s with a peak of 1.8 GB; `status`, which looks for directions that nothing measures, 80 s more and a peak of 5.1 GB. Memory of S at 5000 cameras by hand: dense (30 000)^2 x 8 B = 7.2 GB for one copy, and the dense solve holds about four (16 GB a copy with BAL's 9 per camera); sparse 110 007 blocks x 288 B = 32 MB, their places 78 MB, the factor 60 MB.
 
-Where most cameras see the same points, no form fits 5000 of them in 8 GB: S is full. That needs a method that never forms S, which is not in the library.
+Where most cameras see the same points, S is full and neither form fits 5000 of them in 8 GB. `ba.solve` can leave S unformed (`pcg=True`, `ba._Iterative`): conjugate gradients on S, its products taken through the points, preconditioned by the diagonal block of each camera, each step to a tenth of its first residual. Whole solves on one core, the direct form against it, 2000 points round one object and 360 of them for each camera:
+
+| Problem | Direct | Conjugate gradients | Final cost |
+|---|---|---|---|
+| one object, 100 cameras | 2.4 s | 4.0 s | same to 1e-9 |
+| one object, 500 cameras | 243 s, 0.51 GB | 22 s, 0.25 GB | same to 1e-9 |
+| one object, 1000 cameras | 72 s and 1.4 GB for one step | 59 s, 0.41 GB for the whole solve | |
+| one object, 5000 cameras | does not fit (7.2 GB a copy of S) | 381 s, converged, peak 1.5 GB (that of making the problem) | |
+| drive, 100 cameras | 2.4 s | 37 s | same to 1e-9 |
+| BAL 16-22106 | 5.5 s | 35 s | same to 1e-9 |
+
+It wins only where S is full and large. On a drive a step needs about 70 products at 50 cameras and 150 at 100 (the chain of cameras converges slowly) and on BAL problems nothing is saved. Its preconditioned residual says little about real photo collections, whose points tie the cameras far less evenly than here and for which no large problem was at hand. So `ba.solve` takes it on its own only where S cannot be kept: above 12000 camera unknowns with a block-sparse form that does not pay. `status` cannot then test for directions that nothing measures, and there is no `weakest`. A preconditioner of the blocks of 32 cameras in a row was tried: it needed 3 to 11 times fewer products on the drive and still lost to the factorisation at every size there (514 against 35 s at 500 cameras), and where conjugate gradients win the plain one already needs at most 26 products a step, so it is not in the library. `solve.solve` has no such form. Two thirds of the time at 500 cameras is building the diagonal blocks in NumPy; a kernel for them is not written.
 
 The factorisation against SuiteSparse CHOLMOD on the same scaled matrices (a baseline only; its supernodal part is under the GPL), one thread, OpenBLAS told the right processor: factor of the KITTI 00 map 48 against 79 ms, of the drive with 500 cameras 23 against 36 ms, with 1000 38 against 56 ms; the solutions differ by at most 3e-12. CHOLMOD stores 1.4 times fewer numbers and substitutes faster.
 

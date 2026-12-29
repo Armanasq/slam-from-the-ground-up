@@ -323,7 +323,7 @@ class _Structure:
 # docs/native-kernels.md): from _FROM unknowns on, where the factor holds at most _SHARE n^2 numbers. That is for the kernels
 # of ba.solve. Where S is assembled by SciPy (solve(), and ba.solve without compiled kernels) the sparse form pays later, from
 # _FROM_NUMPY on where at most _SHARE_NUMPY of the blocks are filled. Above _DENSE_TO unknowns the dense form needs more
-# than 4 GB and is left as soon as the sparse one is the smaller.
+# than 4 GB and is left as soon as the sparse one is the smaller; where that does not pay, ba.solve leaves S unformed.
 _FROM, _SHARE = 600, 0.25
 _FROM_NUMPY, _SHARE_NUMPY = 1800, 0.1
 _DENSE_TO = 12000
