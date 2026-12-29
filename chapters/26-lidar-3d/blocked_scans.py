@@ -13,7 +13,8 @@ truth_jump.py; the reference is the filter with nothing covered. Written before:
 
 Scans from elsewhere, 28 December 2026: 1, 3 and 10 scans recorded more than 150 m away in place of the covered ones, third and fourth version. Written before the run on these places, after
 trials on 80 others: the fourth recovers at least as many places as the third after every number of covered scans, and at least 36 and 32 of 40 after 1 and 3 scans from elsewhere. That
-was for ten scans refused in a row and passed, but ten cost a fast car its map (ledger). With three it FAILS at the last bar: 30 of 40 after 3 scans from elsewhere."""
+was for ten scans refused in a row and passed, but ten cost a fast car its map (ledger). With three it FAILS at the last bar: 30 of 40 after 3 scans from elsewhere. With a new map after
+three refusals, on the same places, so no new test: 35 (29 December 2026)."""
 import copy
 import multiprocessing as mp
 
@@ -36,6 +37,12 @@ def covered(seed):
 def right(A, B):
     D = inv_T(A) @ B
     return np.linalg.norm(D[:3, 3]) <= 0.5 and np.degrees(np.linalg.norm(log_so3(D[:3, :3]))) <= 1
+
+
+def as_before(od, way):
+    """Ways 0 to 2 are the library before 28 December 2026: every scan that could be registered went into the map, whatever its share."""
+    if way < 3:
+        od._belongs = lambda share, *_: share > 0
 
 
 def with_imu(scans, p, path):
@@ -82,7 +89,8 @@ def place(p):
         best = lio.scan_to_map(thin(scans[first], blind), blind.lmap, od.poses[first])[1]["share"]
         for way in range(len(WAYS)):
             o = copy.deepcopy(blind)
-            o.blind, o.patience = o.blind and way > 0, 3 if way == 3 else 0
+            o.blind = o.blind and way > 0
+            as_before(o, way)
             for i in range(first, last + 1):
                 o.step(scans[i])
                 if K and i == first and way == 1:
@@ -94,7 +102,7 @@ def place(p):
     for K in ELSEWHERE:
         for way in (2, 3):
             o = copy.deepcopy(warm)
-            o.patience = 3 if way == 3 else 0
+            as_before(o, way)
             for P in [scan(j) for j in far[:K]] + scans[WARM + K:WARM + K + AFTER]:
                 o.step(P)
             rows.append((-K, way, right(od.poses[WARM + K + AFTER - 1], o.poses[-1]), o.share[WARM + K], 0.0))

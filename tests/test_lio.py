@@ -292,15 +292,14 @@ def test_odometry_says_which_scans_it_could_not_register():
 @pytest.mark.parametrize("first", ["blocked", "empty"])
 def test_odometry_starts_over_when_its_first_scan_was_useless(first):
     """The first scan shows nothing of the room, then the sensor moves 1.3 m per scan. Known answer: between scan 1, the first good one,
-    and scan 6 it moves 6.5 m. The map has to begin again with scan 1, and the first two scans are marked: one saw nothing, the
-    other had nothing to match."""
+    and scan 6 it moves 6.5 m, and the map begins with scan 1. A blocked scan 0 makes a map that scan 1 throws away, and both are marked: one saw
+    nothing, the other had nothing to match. An empty scan 0 starts nothing and has no pose, and scan 1 is a first scan like any other."""
     d = np.random.default_rng(0).normal(size=(4000, 3))
     od = lio.Odometry()
     od.step(0.5 * d / np.linalg.norm(d, axis=1)[:, None] if first == "blocked" else np.zeros((0, 3)))
-    for i in range(1, 7):
-        od.step(room(20000, i) - [1.3 * i, 0, 0])
-    assert np.abs(od.poses[6][:3, 3] - od.poses[1][:3, 3] - [6.5, 0, 0]).max() < 0.02
-    assert [i for i, x in enumerate(od.lost) if x] == [0, 1]
+    T = [od.step(room(20000, i) - [1.3 * i, 0, 0]) for i in range(1, 7)]
+    assert np.abs(T[5][:3, 3] - T[0][:3, 3] - [6.5, 0, 0]).max() < 0.02
+    assert [i for i, x in enumerate(od.lost) if x] == ([0, 1] if first == "blocked" else []) and len(od.poses) == (7 if first == "blocked" else 6)
 
 
 def test_the_share_counts_the_points_that_match():
@@ -605,7 +604,7 @@ def test_lio_finds_the_speed_it_was_not_told():
 
 def test_a_scan_from_elsewhere_stays_out_of_the_map_until_the_map_is_the_wrong_one():
     """Another room with the same floor: longer and wider by 1.6, seen from off its middle. Some of its floor matches, its walls do not. Known answer: the map stays to the last bit
-    and the next scan of the first room is at the origin. After three such scans in a row the robot must be in the other room, and the fourth goes into the map."""
+    and the next scan of the first room is at the origin. After three such scans in a row the robot must be in the other room, and the fourth begins its map."""
     od = lio.Odometry()
     for i in range(3):
         od.step(room(20000, i))
@@ -623,7 +622,7 @@ def test_a_scan_from_elsewhere_stays_out_of_the_map_until_the_map_is_the_wrong_o
         assert np.array_equal(od.lmap.P, before), i
     for i in range(3):
         od.step(other(20 + i))
-    assert all(od.lost[5:9]) and not od.lost[-1] and len(od.lmap.P) > len(before)
+    assert all(od.lost[5:9]) and not od.lost[-1] and od.piece == 1 and set(map(tuple, before)).isdisjoint(map(tuple, od.lmap.P))
 
 
 def test_slipped_is_a_share_that_has_fallen_not_one_that_is_only_low_or_weak():
@@ -640,21 +639,18 @@ def test_slipped_is_a_share_that_has_fallen_not_one_that_is_only_low_or_weak():
 
 
 def test_health_says_what_the_lists_say_and_counts_the_places_that_nothing_measured():
-    """The same shares, limit 0.49, and three scans in a row that may stay out of the map. The fourth is let in, and piece 1 begins. With an IMU, patience
-    0, the scan is let in at once and stays in its piece."""
+    """The same shares, limit 0.49, and three scans in a row that may stay out of the map. The fourth begins a new map, piece 1, and the last scan matches it."""
     P, none, along = np.random.default_rng(0).uniform(-5, 5, (50, 3)), np.zeros((0, 6)), np.eye(6)[:1]
-    for patience, pieces in ((3, [0, 0, 0, 0, 0, 0, 0, 1, 1]), (0, [0] * 9)):
-        judge = lio._ScanToMap()
-        judge._begin(None, 0.49)
-        judge.patience = patience
-        assert judge.health() == ("lost", 0, "no scan yet")
-        said = []
-        for share, weak in ((1.0, none), (0.60, none), (0.60, along), (0.0, none), (0.2, none), (0.2, none), (0.2, none), (0.2, none), (0.6, none)):
-            judge._finish(np.eye(4), P, share, weak)
-            said.append(judge.health())
-        assert [h.state for h in said] == ["ok", "ok", "weak", "lost", "lost", "lost", "lost", "lost", "ok"] and [h.piece for h in said] == pieces
-        assert (said[2].why, said[3].why, said[4].why, said[8].why) == ("the scan does not hold 1 of the 6 directions of the pose", "the scan could not be registered",
-                                                                        "20% of the scan match the map, 49% are asked", "")
+    judge = lio._ScanToMap()
+    judge._begin(None, 0.49)
+    assert judge.health() == ("lost", 0, "no scan yet")
+    said = []
+    for share, weak in ((1.0, none), (0.60, none), (0.60, along), (0.0, none), (0.2, none), (0.2, none), (0.2, none), (0.2, none), (0.6, none)):
+        judge._finish(np.eye(4), P, share, weak)
+        said.append(judge.health())
+    assert [h.state for h in said] == ["ok", "ok", "weak", "lost", "lost", "lost", "lost", "lost", "ok"] and [h.piece for h in said] == [0, 0, 0, 0, 0, 0, 0, 1, 1]
+    assert (said[2].why, said[3].why, said[4].why, said[8].why) == ("the scan does not hold 1 of the 6 directions of the pose", "the scan could not be registered",
+                                                                    "20% of the scan match the map, 49% are asked", "")
 
 
 def test_the_prediction_covers_the_time_since_the_scan_before():
@@ -750,3 +746,238 @@ def test_a_wall_to_one_side_says_nothing_of_where_along_it_the_sensor_is():
     T, _ = lio.scan_to_map(src, m, T0, keep=keep)
     assert len(weak) == 3 and abs(T[0, 3]) < 0.005 and abs(T[2, 3]) < 0.005 and abs(T[1, 3]) < 0.01
     assert np.degrees(np.linalg.norm(lie.log_so3(T[:3, :3]))) < 0.1
+
+
+# ---------- the judgement of a scan, the start, the IMU ----------
+
+def _elsewhere(seed):
+    """Another room with the same floor: longer and wider by 1.6, seen from off its middle."""
+    return room(20000, seed) * [1.6, 1.6, 1] + [1.5, 0.7, 0]
+
+
+def _both():
+    """An Odometry and a LIO at rest, each with its step."""
+    od, f = lio.Odometry(), _filter([0, 0, 0])
+    w, a = np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1))
+    return (od, od.step), (f, lambda P: f.step(P, w, a, 0.01))
+
+
+def test_a_lost_scan_never_enters_the_map_that_judged_it():
+    """A map of one scan, then a scan of which 3 % lie in that room and the rest in a room 45 m away. Known answer: the scan is lost and the map stays to the
+    last bit. The next scan is all of the far room: nothing matches and it holds more than the map, so the map begins anew with it, a new piece, lost."""
+    far = np.random.default_rng(1).uniform(-1, 1, (20000, 3))
+    far[np.arange(20000), np.arange(20000) % 3] = np.sign(far[np.arange(20000), np.arange(20000) % 3])
+    far = far * [9, 11, 6] + [45, 0, 0]
+    for od, step in _both():
+        step(room(3000, 0))
+        before = od.lmap.P.copy()
+        step(np.vstack([room(200, 1), far[:6000]]))
+        assert od.share[-1] < 0.49 and od.lost[-1] and np.array_equal(od.lmap.P, before)
+        step(far[6000:])
+        assert od.health().state == "lost" and od.piece == 1 and np.linalg.norm(od.lmap.P, axis=1).min() > 30
+
+
+def test_after_patience_a_new_map_begins_and_the_old_one_is_not_mixed_into_it():
+    """Three scans of a room, then scans from another place. Three are refused and the map stays; the fourth begins a new map that holds its points and none
+    of the old ones, and the state is lost until the fifth has matched it."""
+    for od, step in _both():
+        for i in range(3):
+            step(room(20000, i))
+        m, before = od.lmap, od.lmap.P.copy()
+        for i in range(3):
+            step(_elsewhere(10 + i))
+            assert od.piece == 0 and np.array_equal(od.lmap.P, before) and od.health().state == "lost", i
+        step(_elsewhere(13))
+        assert od.piece == 1 and od.health().state == "lost" and od.health().piece == 1
+        assert np.array_equal(m.P, before) and set(map(tuple, before)).isdisjoint(map(tuple, od.lmap.P))
+        step(_elsewhere(14))
+        assert od.health() == ("ok", 1, "") and set(map(tuple, before)).isdisjoint(map(tuple, od.lmap.P))
+
+
+@pytest.mark.parametrize("imu", [False, True])
+def test_shares_that_fall_a_little_at_every_scan_do_not_take_the_limit_with_them(imu):
+    """The sensor at rest in a room, and of every scan 3 % more than of the last is clutter that never matches itself. Each scan is within a fifth of the
+    one before. Known answer: none goes into the map with a share a fifth below min_share."""
+    rng = np.random.default_rng(0)
+
+    def scan(part):
+        clutter = rng.uniform(-1, 1, (int(6000 * part), 3)) * [30, 30, 10]
+        return np.vstack([room(6000 - len(clutter), int(rng.integers(1 << 30))), clutter])
+
+    od = lio.LIO([0, 0, -9.81], np.diag([1e-6] * 3 + [1e-4] * 3 + [1e-12] * 6), np.diag([1e-8] * 6 + [1e-4] * 3 + [1e-8] * 6), voxel_src=0.5,
+                 voxel_merge=0.25) if imu else lio.Odometry(voxel_src=0.5, voxel_merge=0.25)
+    step = (lambda P: od.step(P, np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1)), 0.01)) if imu else od.step
+    step(scan(0))
+    step(scan(0))
+    entered = []
+    for i in range(1, 31):
+        before, piece = od.lmap.P.copy(), od.piece
+        step(scan(min(0.03 * i, 1)))
+        if od.piece == piece and not np.array_equal(before, od.lmap.P):
+            entered.append(od.share[-1])
+    assert len(entered) > 3 and min(entered) >= 0.8 * od.min_share, np.round(entered, 2)
+
+
+def test_a_limit_that_no_scan_reaches_begins_the_map_anew_only_once():
+    od = lio.Odometry(min_share=1.01)
+    for i in range(12):
+        od.step(room(20000, i))
+    assert od.piece == 1 and not any(od.slipped[5:]) and all(od.lost)
+
+
+def test_the_map_that_was_set_aside_is_taken_up_again():
+    """The new map has been matched by nothing yet, and the robot is back in the first room: that scan finds the old map, with its piece, its points and the
+    pose at the origin. Once the new map has been matched the old one is gone."""
+    for od, step in _both():
+        for i in range(3):
+            step(room(20000, i))
+        before = od.lmap.P.copy()
+        for i in range(4):
+            step(_elsewhere(10 + i))
+        assert od.piece == 1
+        T = step(room(20000, 5))
+        assert od.piece == 0 and od.health().state == "ok" and np.abs(T[:3, 3]).max() < 0.02
+        assert set(map(tuple, before)) <= set(map(tuple, od.lmap.P))
+        for i in range(5):
+            step(_elsewhere(20 + i))
+        assert od.piece == 2                              # a number is not given twice
+        step(room(20000, 6))                              # the floors are alike, so it may pass as weak, but the first room's map is gone
+        assert od.piece == 2 and od.health().state != "ok" and set(map(tuple, before)).isdisjoint(map(tuple, od.lmap.P))
+
+
+@pytest.mark.parametrize("n", [0, 3])
+def test_a_first_scan_with_too_few_points_starts_nothing(n):
+    """Known answer: no pose, no map, nothing in any list, lost with the reason; the next scan starts the map at the origin and the one after matches it."""
+    for od, step in _both():
+        assert step(room(n, 0)) is None
+        assert od.health().state == "lost" and "too few points" in od.health().why and len(od.lmap.P) == 0
+        assert od.poses == od.share == od.lost == od.slipped == od.weak == []
+        for i in (1, 2):
+            T = step(room(20000, i))
+            assert od.health().state == "ok" and od.piece == 0 and np.abs(T[:3, 3]).max() < 0.02
+        assert od.lost == [False, False] and len(od.poses) == 2
+
+
+def test_lio_runs_on_its_imu_before_the_map_has_begun():
+    """By hand: at 1 m/s along x, an empty first scan, then 0.1 s of IMU and the first scan that has points. The map starts where the IMU says, 0.1 m on."""
+    f, w, a = _filter([1, 0, 0]), np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1))
+    assert f.step(np.zeros((0, 3))) is None
+    T = f.step(room(20000, 0), w, a, 0.01)
+    assert np.allclose(T[:3, 3], [0.1, 0, 0], atol=1e-9) and len(f.states) == 1 and f.iters == []
+
+
+def test_a_scan_that_holds_less_than_a_plane_is_not_used():
+    """A room, then three scans of a shell 0.7 m around the sensor. The first matches nothing; the wide search after it can lay the shell against a wall,
+    metres away, where most of its points match and 4 or more directions are held by nothing. Known answer: none of them is used (share 0, the pose stays
+    the prediction at the origin, the map stays to the last bit), and the next room scan is ok at the origin. A floor alone holds 3 directions and is used."""
+    od = lio.Odometry(voxel_src=0.5, voxel_merge=0.5)
+    for i in range(3):
+        od.step(room(20000, i))
+    before = od.lmap.P.copy()
+    for i in range(3):
+        T = od.step(_shell(i) * 1.4)
+        assert od.share[-1] == 0 and len(od.weak[-1]) == 6 and od.health().state == "lost" and np.abs(T[:3, 3]).max() < 0.02, (i, T[:3, 3])
+    assert np.array_equal(od.lmap.P, before)
+    T = od.step(room(20000, 5))
+    assert od.health().state == "ok" and np.abs(T[:3, 3]).max() < 0.02
+    floor = room(20000, 6)
+    floor = floor[floor[:, 2] < -1.9]
+    od.step(floor)
+    assert od.share[-1] > 0.8 and len(od.weak[-1]) == 3 and od.health().state == "weak"
+
+
+def _snapshot(f):
+    return [np.array(v) for v in (*f.x, f.P, f.lmap.P, f.poses, f.share, f.lost, f.slipped, f.weak, f.iters)] + [
+        (len(f.states), f.good, f.best, f.reached, f.refused, f.start, f.piece, f.fresh, f._t, len(f.imu_faults), f._hid, f.Q_dt, f._rate is None)]
+
+
+def _same(a, b):
+    return all(np.array_equal(u, v) if isinstance(u, np.ndarray) else u == v for u, v in zip(a, b))
+
+
+@pytest.mark.parametrize("where", ["imu_propagate", "p2pl_rows", "iekf_update", "weak_directions", "add"])
+def test_lio_is_left_as_it_was_by_a_failure_in_the_middle_of_a_step(where, monkeypatch):
+    f = _filter([0, 0, 0])
+    f = lio.LIO(f.g, f.Q, f.P, imu_range=(10.0, 50.0))
+    rng = np.random.default_rng(0)
+    w, a = 1e-6 * rng.standard_normal((3, 10, 3)), [0, 0, 9.81] + 1e-6 * rng.standard_normal((3, 10, 3))
+    f.step(room(20000, 0))
+    f.step(room(20000, 1), w[0], a[0], 0.01)
+    before, watch = _snapshot(f), (f._watch.blind(), len(f._watch.__dict__))
+
+    def fail(*args, **kw):
+        raise RuntimeError("injected")
+    with monkeypatch.context() as m:
+        m.setattr(*((lio.LocalMap, "add") if where == "add" else (lio, where)), fail)
+        with pytest.raises(RuntimeError, match="injected"):
+            f.step(room(20000, 2), w[1], a[1], 0.01)
+    assert _same(before, _snapshot(f)) and watch == (f._watch.blind(), len(f._watch.__dict__))
+    T = f.step(room(20000, 2), w[1], a[1], 0.01)                     # and it goes on as one that never failed
+    g = lio.LIO(f.g, f.Q, np.diag([1e-8] * 6 + [1e-4] * 3 + [1e-8] * 6), imu_range=(10.0, 50.0))
+    g.step(room(20000, 0))
+    for i in (1, 2):
+        U = g.step(room(20000, i), w[i - 1], a[i - 1], 0.01)
+    assert np.array_equal(T, U) and np.array_equal(f.P, g.P)
+
+
+@pytest.mark.parametrize("bad", ["scan", "gyro", "acc", "dt inf", "dt nan", "overflow", "shape"])
+def test_lio_checks_its_input_before_anything_changes(bad):
+    f, w, a = _filter([0, 0, 0]), np.zeros((2, 3)), np.tile([0, 0, 9.81], (2, 1))
+    f.step(room(20000, 0))
+    f.step(room(20000, 1), w, a, 0.05)
+    before = _snapshot(f)
+    P, gyro, acc, dt = room(20000, 2), w.copy(), a.copy(), [0.05, 0.05]
+    if bad == "scan":
+        P[5, 1] = np.nan
+    elif bad in ("gyro", "acc"):
+        (gyro if bad == "gyro" else acc)[1, 0] = np.inf
+    elif bad.startswith("dt"):
+        dt[1] = np.inf if bad == "dt inf" else np.nan
+    elif bad == "overflow":
+        acc[0, 0] = 1e308
+    else:
+        gyro = w[:, :2]
+    with np.errstate(all="ignore"), pytest.raises(ValueError):
+        f.step(P, gyro, acc, dt)
+    assert _same(before, _snapshot(f))
+
+
+def test_lio_without_an_imu_sample_says_so_and_does_not_move():
+    f, w, a = _filter([1, 0, 0]), np.zeros((10, 3)), np.tile([0, 0, 9.81], (10, 1))
+    f.step(room(20000, 0))
+    f.step(room(20000, 1) - [0.1, 0, 0], w, a, 0.01)
+    x, P, m = f.x, f.P.copy(), f.lmap.P.copy()
+    f.step(room(20000, 2) - [0.2, 0, 0], np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0))
+    h = f.health()
+    assert h.state == "lost" and "no IMU sample" in h.why and f.lost[-1] and f.share[-1] == 0
+    assert all(np.array_equal(u, v) for u, v in zip(f.x, x)) and np.array_equal(f.P, P) and np.array_equal(f.lmap.P, m) and len(f.poses) == 3
+
+
+@pytest.mark.parametrize("dt", [0.01, 0.02, 0.1])
+def test_lio_noise_over_a_second_does_not_depend_on_the_rate(dt):
+    """Nothing matches, so P is the IMU's alone. By hand, with densities s: after T s the biases have the variance s_w^2 T, and without gyro noise the
+    velocity has s_a^2 T (and what the walk of the accelerometer bias adds, here none). Q is made for samples of 0.005 s."""
+    g, d0 = [0, 0, -9.81], 0.005
+    walk, white = np.zeros((12, 12)), np.zeros((12, 12))
+    walk[6:9, 6:9], walk[9:, 9:], white[3:6, 3:6] = np.eye(3) * 0.03**2 * d0, np.eye(3) * 0.02**2 * d0, np.eye(3) * 0.1**2 / d0
+    n = round(1 / dt)
+    for Q, at, want in ((walk, [9, 12], [0.03**2, 0.02**2]), (white, [6, 8], [0.1**2, 0.1**2])):
+        f = lio.LIO(g, Q, np.zeros((15, 15)) + 1e-12 * np.eye(15), Q_dt=d0)
+        f.step(room(20000, 0))
+        f.step(_shell(0), np.zeros((n, 3)), np.tile([0, 0, 9.81], (n, 1)), dt)
+        assert np.allclose(f.P[at, at], want, rtol=1e-4)
+
+
+def test_lio_keeps_the_interval_of_its_first_samples():
+    """Without Q_dt, Q is for the median dt of the first batch and stays so: 1 s of the walk after that grows as much at 10 Hz as at 100 Hz."""
+    Q, grown = np.zeros((12, 12)), []
+    Q[6:9, 6:9] = np.eye(3) * 1e-4
+    f = lio.LIO([0, 0, -9.81], Q, 1e-12 * np.eye(15))
+    f.step(room(20000, 0))
+    for n, dt in ((100, 0.01), (10, 0.1)):
+        s = f.P[9, 9]
+        f.step(_shell(0), np.zeros((n, 3)), np.tile([0, 0, 9.81], (n, 1)), dt)
+        grown.append(f.P[9, 9] - s)
+    assert f.Q_dt == 0.01 and np.allclose(grown, 1e-4 * 100, rtol=1e-9)
+    with pytest.raises(ValueError, match="Q_dt"):
+        lio.LIO([0, 0, -9.81], Q, np.eye(15), Q_dt=0.0)

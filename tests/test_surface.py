@@ -30,7 +30,7 @@ def test_surface_size_is_the_design_count():
 ADDED = {
     "solve.solve": ", sparse=None",                                          # 2026-12-29, as ba.solve
     "ba.solve": ", sparse=None, pcg=None",                                   # 2026-12-29, the reduced camera matrix dense, block-sparse or not formed
-    "lio.LIO": ", min_share=0.49, T_IMU_LIDAR=None, imu_range=None, src_central=False",                                                 # 2026-12-25, 2026-12-28, 2026-12-29
+    "lio.LIO": ", min_share=0.49, T_IMU_LIDAR=None, imu_range=None, src_central=False, Q_dt=None",                                               # 2026-12-25, 2026-12-28, 2026-12-29
     "lio.Odometry": ", min_share=0.49, covariance=False, hold_weak=False, src_central=False",        # 2026-12-25, 2026-12-29
     "system.Settings": ", descriptor_policy: str = 'representative', keep_velocity: bool = False, eg_depth: float | None = None, loop_agree: float = 0.1, "
                        "grace: int = 5, min_seed: int = 100, drift: tuple = (0.05, 0.05), rematch: bool = False",   # 2026-12-29 (drift, rematch); 2026-12-28 (after a loss); 2026-12-22 (B0r), 2026-12-23 (ch 17)

@@ -5919,12 +5919,18 @@ Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deske
     hold_weak: along a weak direction the registration can follow the noise. With True such a scan is registered once more with steps along the other directions only
     (scan_to_map's keep), and the pose there is the prediction: right in a tunnel without an end, where nothing else is known. Off by default, because a direction
     with little support is not always unmeasured: with LOAM's planar points on KITTI 00, holding made the drift worse (docs/known-issues.md).
-    When nothing could be registered, the pose is the prediction and the scan stays out of the map. A scan whose share is below min_share and has fallen by a
-    fifth stays out too, for up to `patience` (3) scans in a row. The scan after one that stayed out is matched coarse to fine, and the step to it is not taken for the speed.
-    When these are over the map takes the next one, and all poses from there on may sit in the wrong place, however well they match each other.
-    A map that nothing ever matched and that holds less than such a scan is thrown away and begins again with it: the first scan was blocked.
+    When nothing could be registered, the pose is the prediction and the scan stays out of the map. A scan whose share is below min_share stays out too if it
+    has fallen by a fifth since the last scan that went in, or lies a fifth below min(largest share in the map, min_share) (_trusted). The scan after
+    one that stayed out is matched coarse to fine, and the step to it is not taken for the speed. When `patience` (3)
+    such scans in a row have stayed out, the next one begins a new map and a new piece: all poses from there on may sit in the wrong place, however well
+    they match each other. The old map is not mixed with the new one. It is taken up again, with its piece, if a scan matches it before any has matched
+    the new one, and is dropped then.
+    A map that nothing ever matched and that holds less than a scan of which nothing matches is thrown away and begins again with it: the first scan was
+    blocked. A registration with more than 3 weak directions is not used: share 0, the pose is the prediction, and the scan stays out of the map.
+    Until a scan with MIN_POINTS (6) registration points or more has come, step returns None and nothing is appended.
     The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and less) with the settings below; other
-    sensors and settings need their own.
+    sensors and settings need their own. Where no share reaches min_share from the start, the map begins anew once, and the shares are judged against one
+    another from there on: every pose is still lost.
     Of the points in a voxel of voxel_src the registration takes the first in array order, or with src_central=True the one nearest the voxel's centre.
     KITTI's files run from the top beam down, so there the first is the highest beam's, and with it the rotation drifts more: on frames 2270 to
     4540 of KITTI 00, run from scan 2270, src_central=True lowers KITTI's translation error from 0.97 to 0.83 % (KISS-ICP: 0.78) and leaves the ATE.
@@ -5938,14 +5944,15 @@ Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deske
     trajectory has errors of its own. KITTI's poses are too coarse on these lengths to judge it. No other sensor was looked at.
 
   .health()
-      types.Health of the last scan. The piece rises where a map that nothing had matched is thrown away, and in Odometry where a scan that slipped is
-      let into the map after `patience` others: what follows may sit in the wrong place. With an IMU a scan that matches badly stays in its piece.
+      types.Health of the last scan. The piece rises where the map begins anew: after `patience` scans that were refused, or where a map that nothing had
+      matched is thrown away. What follows may sit in the wrong place. It falls back where the map that was set aside is taken up again.
 
   .step(P, s=None, src=None, t=None)
       P: one scan (N, 3) in the sensor frame; s: sweep fraction of each point (needed only to de-skew); src:
       registration points chosen elsewhere (LOAM-style features) instead of the voxel subsample. t: when the scan was
       taken, in any unit, since only ratios of differences are used; it has to be later than the one before. With t,
       s counts in intervals from the scan before to this one. A motion is scaled only between scans that both had a time.
+      Returns the pose T_WS, or None while no scan has started a map (then health() says why and nothing is appended).
 
   .pose_covariance(k=-1)
       Covariance (6, 6) of pose k in the order and frames of nav_msgs/Odometry: position, then rotation about the axes of the odometry's frame. It
@@ -6027,22 +6034,26 @@ p2pl_rows(Pw, Ps, R, lmap, max_dist, k=5)
 ### `lio.LIO`
 
 ~~~~text
-LIO(g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None, imu_range=None, src_central=False)
+LIO(g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None, imu_range=None, src_central=False, Q_dt=None)
     LiDAR-inertial odometry after FAST-LIO2: IMU propagation between scans (eq-lio-prop) and the iterated update
     eq-iekf against the same local map as Odometry. T_IMU_LIDAR maps the LiDAR's points into the IMU's frame; none means that the two are one.
     State, poses and map are the IMU's: the world is its frame at the first scan, gravity g is given there, and the LiDAR's pose is poses[k] @ T_IMU_LIDAR.
     A wrong one is not noticed. sigma: standard deviation of one point-to-plane residual (m).
     src_central: as in Odometry; no run with an IMU has judged it.
-    share, weak and lost are Odometry's. A low share keeps no scan out of the map here: the IMU puts it in its place, and after a gap it shows new ground.
-    A scan changes the state only along what it holds. Along what is weak, and in everything if fewer than six points match, the pose rests on the IMU and P
+    share, weak, lost and slipped are Odometry's, and so is the judgement of what goes into the map and of when the map begins anew; the pose of a new
+    piece is the filter's. A scan changes the state only along what it holds. Along what is weak, and in everything if fewer than six points match, the pose rests on the IMU and P
     grows as it should; there the state is good for as long as the IMU is (chapter 26, sec-lidar-lost).
+    Q (12, 12): the variances of one IMU sample, gyro noise, accel noise, gyro walk, accel walk, for a sample held Q_dt s. None: Q is for the median dt
+    of the first scan's samples, and stays so. A sample held longer or shorter gets less or more white noise and more or less walk, so that over T s both add
+    up to the same whatever the rate.
     imu_range: (gyro in rad/s, acc in m/s^2), what the sensor can measure or, if that is less, what the vehicle can do. With it every sample is
     checked (sensors.imu.ImuCheck). At the end of the range and at a jump the last good sample is held on, and while an axis is stuck or out of range
     that sensor gets the noise ImuCheck.BLIND, so that the scans decide. imu_faults lists what was found, with the time since the first scan.
     Without it nothing is checked. An IMU made up without noise counts as stuck.
 
   .health()
-      As of Odometry, and weak too when the IMU had a stuck axis or one out of range since the scan before (with imu_range only).
+      As of Odometry; lost when the last scan came without an IMU sample, and weak too when the IMU had a stuck axis or one out of range since the
+      scan before (with imu_range only).
 
   .odometry()
       (covariance (6, 6) of the newest pose, twist (6,), its covariance (6, 6)) as nav_msgs/Odometry has them: the pose's in the world, the twist,
@@ -6051,7 +6062,10 @@ LIO(g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_di
 
   .step(P, gyro=None, acc=None, dt=None)
       P: scan (N, 3) in the LiDAR's frame; gyro, acc (n, 3): IMU samples since the previous scan; dt: how long each is held, s, one number or
-      n of them. They have to add up to the time between the scans. Q holds for the median dt; for a longer sample the white noise falls and the walk grows.
+      n of them. They have to add up to the time between the scans. With no sample (n = 0) nothing says how the sensor moved, and no time is given to
+      step from which a speed could predict it: the scan is not used, state and map stay, and health() says lost. Until a scan with MIN_POINTS
+      registration points or more has come, no map is started: the IMU moves the state, None is returned and nothing is appended. An input that is not
+      finite raises ValueError, and whatever raises leaves the filter and its map as they were.
 ~~~~
 
 ### `lio.synthetic_imu`
@@ -7469,7 +7483,8 @@ LidarSLAM(cfg=Settings(), odometry=None)
 
   .step(P, t=None)
       One scan. Returns its pose by odometry; the corrected ones come from trajectory(). t: when it was taken, passed on to the odometry
-      (lio.Odometry.step), which then allows for scans that are missing.
+      (lio.Odometry.step), which then allows for scans that are missing. None where the odometry has no pose yet (a first scan with too few points):
+      that scan is not counted, and trajectory() has no pose for it.
 
   .health()
       types.Health of the last scan, that of the odometry. Its pieces are those of the odometry: trajectory() joins them where a loop reaches across. An odometry

@@ -67,7 +67,11 @@ def lidar(path, topic=None, voxel=None, nearest=0.5, farthest=100.0, limit=None,
             est = lio.Odometry(voxel_src=voxel, voxel_merge=min(0.5, voxel), deskew=1.0 if timed else 0.0)
         if s is not None:                                               # lio counts a sweep in intervals between scans, its middle at 0.5
             s = 0.5 + s / (stamp - stamps[-1] if stamps else NS)
-        poses.append(est.step(P, s, t=stamp))
+        T = est.step(P, s, t=stamp)
+        if T is None:                                                   # no map yet: a first scan with too few points has no pose
+            notes.append(f"the scan at {stamp / NS:.3f} s has no pose: {est.health().why}")
+            continue
+        poses.append(T)
         stamps.append(stamp)
     if not poses:
         raise ValueError(f"{path}: {topic} holds no scan")

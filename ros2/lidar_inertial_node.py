@@ -102,7 +102,7 @@ class Inertial(live_node.Core):
         self.noise, self.voxel, self.nearest, self.farthest, self.ranges = noise, voxel, nearest, farthest, imu_range
         self.rest = int(rest * NS)
         self.imu, self.scans, self.timed = deque(), deque(), None if deskew else False
-        self.est, self.usual, self.stamps = None, None, []
+        self.est, self.usual, self.last, self.stamps = None, None, None, []       # last: the stamp of the last scan the filter took
 
     def read(self, kind, msg, stamp):
         if kind == "imu":
@@ -131,7 +131,7 @@ class Inertial(live_node.Core):
         if not self.scans or not self.imu or self.imu[-1][0] < self.scans[0][0]:
             return None
         stamp, P, s = self.scans.popleft()
-        start = self.stamps[-1] if self.stamps else stamp - self.rest
+        start = self.last if self.last is not None else stamp - self.rest
         while len(self.imu) > 1 and self.imu[1][0] <= start:            # one sample at or before the start stays
             self.imu.popleft()
         samples = []
@@ -159,13 +159,13 @@ class Inertial(live_node.Core):
             Q = np.diag(np.repeat([white_discrete(n.g, dt), white_discrete(n.a, dt), walk_discrete(n.bg, dt), walk_discrete(n.ba, dt)], 3) ** 2)
             voxel = self.voxel or live_node.voxel_size(P)
             self.est = lio.LIO([0, 0, -g], Q, np.diag(np.square(vio.START_SIG)), voxel_src=voxel, voxel_merge=min(0.5, voxel),
-                               T_IMU_LIDAR=self.T_IL, imu_range=self.ranges)
+                               T_IMU_LIDAR=self.T_IL, imu_range=self.ranges, Q_dt=dt)
             self.est.x = (R, np.zeros(3), np.zeros(3), bg, np.zeros(3))
             said = (f"started after a rest: voxel size {voxel} m, gravity {g:.3f} m/s^2; " +
                     ("scans are corrected for the motion during a sweep" if s is not None else "scans are used as they are"),)
             step = lambda: self.est.step(P)
         else:
-            gyro, acc, dt, gap = held(t, x, self.stamps[-1], stamp, self.usual)
+            gyro, acc, dt, gap = held(t, x, self.last, stamp, self.usual)
             if gap:
                 self.count["imu_gaps"] += 1
                 said = (f"IMU gap of {gap:.3f} s before the scan at {stamp / NS:.3f} s, bridged by interpolation",)
@@ -173,7 +173,11 @@ class Inertial(live_node.Core):
                 motion = inv_T(self.T_IL) @ inv_T(self.est.poses[-2]) @ self.est.poses[-1] @ self.T_IL
                 P = lio.deskew_cv(P, 0.5 + s / (self.stamps[-1] - self.stamps[-2]), motion)
             step = lambda: self.est.step(P, gyro, acc, dt)
+        n = len(self.est.poses)
         T, more = live_node.warned(step)
+        self.last = stamp
+        if len(self.est.poses) == n:                                    # nothing could be started from this scan
+            return live_node.Result(stamp, None, self.frames["imu"], self.est.health(), said=(*said, *more))
         self.stamps.append(stamp)
         self.count["poses"] += 1
         share, weak, health = self.est.share[-1], self.est.weak[-1], self.est.health()

@@ -307,6 +307,18 @@ def test_the_lidar_inertial_node_follows_a_known_path(monkeypatch, still_scans):
     assert off(wrong)[0] > 5 * dp
 
 
+def test_a_first_scan_with_three_points_gives_no_pose(monkeypatch, still_scans):
+    """The first scan after the rest has three points: no map starts from it, the node says lost and gives no pose, and it goes on with the next."""
+    node = load(monkeypatch, "lidar_inertial_node")
+    imu, scans = still_scans
+    scans = list(scans)
+    scans[10] = (scans[10][0], cloud_msg(T0 + 10**9, np.eye(3) * 2))
+    core = inertial(node)
+    out = [r for r in feed(core, merged(imu, scans)) if r]
+    assert out[0].T is None and out[0].health.state == "lost" and "too few points" in out[0].health.why
+    assert len(core.trajectory()[0].T) == len(out) - 1 == 82 and out[1].health.state == "ok" and off(core)[0] < 0.03
+
+
 def test_sweeps_with_a_time_per_point_are_put_where_they_were(monkeypatch, still_scans):
     """The LiDAR moves while it sweeps. With the times the poses are within 4 cm of the path, and further off without them."""
     node = load(monkeypatch, "lidar_inertial_node")
@@ -570,6 +582,15 @@ def test_lost_goes_only_where_it_is_not_trusted_and_a_piece_has_its_own_frame(mo
     assert sent(node, "odometry_untrusted") == [(T0 + k, f) for k, f in enumerate(["odom"] * 3 + ["odom_2"] * 2 + ["odom_3"])]
     values = [{v.key: v.value for v in m.status[0].values} for m in node.out["/diagnostics"].sent]
     assert [v["state"] for v in values] == ["ok", "weak", "lost", "lost", "weak", "ok"] and [v["piece"] for v in values] == list("000112")
+
+
+def test_no_piece_number_is_used_twice_after_the_odometry_falls_back(monkeypatch):
+    """An old map taken up again brings its piece back. What starts after a clock jump has to lie above the highest piece that went out."""
+    module, node = a_node(monkeypatch)
+    for k, piece in enumerate([0, 1, 0]):
+        node.publish(node.core, result(module, k, "ok", piece))
+    assert node.core.next_piece == 2
+    node.close()
 
 
 def test_a_node_told_to_stop_does_so_at_the_first_frame_of_a_new_piece(monkeypatch):
