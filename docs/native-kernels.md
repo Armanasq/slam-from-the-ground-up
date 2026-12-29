@@ -206,7 +206,7 @@ Eleven kernels can be used without Python. Their work is in headers under `slamf
 
 Each header keeps its names in a namespace. Add `slamfoundry/_native` to the include path (the headers are in the source package and in the installed one), compile as C++17 with `-ffp-contract=off` and link with the thread library. A bad argument throws `std::invalid_argument`; what has no answer, a matrix without an inverse or eigenvectors that do not converge, is a `false`. Threads come from the `threads::Team` that is passed in (`threads.h`, one folder above `core/`), which reads `SLAMFOUNDRY_THREADS`. These are C++ headers: there is no C interface and no promise that a signature stays. The other kernels are not split this way yet.
 
-`core/lidar.h` and `core/msckf.h` check none of their sizes and pointers.
+`core/lidar.h` and `core/msckf.h` check none of their sizes and pointers. `chol.cpp` stays whole: with its class moved into a header, its factorisation and solve ran the same instructions, but `again` took 8 % and the symbolic step 3 % longer, and starting both on a 64-byte line did not remove that.
 
 [`examples/cpp`](../examples/cpp) aligns a scan to a cloud and preintegrates an IMU interval, built by CMake alone:
 
