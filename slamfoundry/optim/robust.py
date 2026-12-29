@@ -72,7 +72,7 @@ def gnc_mu0(r2, c2, loss):
 
 
 def gnc(prob, X0, loop, c2, loss="tls", warm=True, mu_step=1.4, max_outer=100, rel_cost_tol=1e-5, weights_tol=1e-4,
-        keep=False, **solve_kw):
+        keep=False, solver=None, **solve_kw):
     """Graduated non-convexity with the outlier process of `loss` on the loop closures, odometry known inliers.
     The loop and its stopping rules are those of GTSAM 4.2's GncOptimizer (GncOptimizer.h, optimize()): a first
     least-squares solve, mu from the residuals, then per outer iteration a weight update, a weighted least-squares solve,
@@ -82,11 +82,13 @@ def gnc(prob, X0, loop, c2, loss="tls", warm=True, mu_step=1.4, max_outer=100, r
     [@yang2020gnc, pdf pp. 3 to 4]. warm=False follows GTSAM 4.2: mu from the residuals at X0 and every solve from X0.
     Returns (X, weights, SolveReport) with mu, cost, number of weights at 1 (key "inliers") and, with keep, X and w per
     outer iteration. Its stop is the rule above that ended the loop ("cost", "weights", "mu"), "max_iter", or what the last
-    inner solve could not do ("singular", "not finite", "max_iter"); converged asks both loops."""
+    inner solve could not do ("singular", "not finite", "max_iter"); converged asks both loops.
+    solver: what does the weighted least-squares solves, None for opt.solve, or solve.pose_graph on a pose graph, which is
+    several times faster on a large one and ends at the same minimum with other rounding. solve_kw goes to it."""
     one_of("loss", loss, LOSSES)
-    solve_kw = {"method": "lm", "max_iter": 100, **solve_kw}
+    solver, solve_kw = solver or opt.solve, {"max_iter": 100, **solve_kw}
     w = np.ones(len(loop))
-    X, last = opt.solve(prob, X0, kernel=fixed(w), **solve_kw)
+    X, last = solver(prob, X0, kernel=fixed(w), **solve_kw)
     mu = gnc_mu0(chi2(prob, X if warm else X0), c2, loss)
     prev = 0.5 * float(np.sum(w * chi2(prob, X)))
     hist = opt.SolveReport()
@@ -97,7 +99,7 @@ def gnc(prob, X0, loop, c2, loss="tls", warm=True, mu_step=1.4, max_outer=100, r
     stop = "max_iter"
     for _ in range(max_outer):
         w = np.where(loop, gnc_weights(chi2(prob, X), mu, c2, loss), 1.0)
-        X, last = opt.solve(prob, X if warm else X0, kernel=fixed(w), **solve_kw)
+        X, last = solver(prob, X if warm else X0, kernel=fixed(w), **solve_kw)
         cost = 0.5 * float(np.sum(w * chi2(prob, X)))
         hist["mu"].append(mu); hist["cost"].append(cost); hist["inliers"].append(int(np.sum(w[loop] > 0.5)))
         if keep:

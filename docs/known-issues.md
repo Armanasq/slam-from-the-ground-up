@@ -70,6 +70,16 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   MH_01 and V2_02
 - `vio.Window` with an IMU marginalises every landmark of its oldest keyframe. Keeping those the newest keyframe sees, as the stereo-only window does, was tried on 29 December 2026 and is worse: ATE 1.37 times as large over five EuRoC
   flights in `run_window` (12 runs each) and 1.40 times in `StereoInertial` (4 runs each), with the yaw NEES further from 1 and the position NEES closer. Why is not known
+- No square-root form is used by `vio.Window`, `vio.Filter` or `lio.LIO`, and in double precision none is needed (compared on 29 December 2026). Against 60-digit arithmetic on EuRoC V1_01, V2_01,
+  V2_02, MH_01 and MH_03 and on made-up rest, straight line and pure rotation, the window's prior and step are within 2e-8 (the step in units of its sigma) and its sigmas within 3e-5, the MSCKF's step
+  and sigmas within 1e-10, and the LiDAR-inertial filter's, on made-up scenes only, within 2e-12, with no rank decided differently. The 60 digits ran over all of V1_01, V2_01 and the made-up motion
+  and over parts of the other flights, and the window was compared at every 25th marginalisation (every 10th made-up). One window failed, for lack of information and not of digits: stereo-only on
+  V2_01, at marginalisation 1075 at the landing, the newest keyframe shares two landmarks with the others. `covariance` still returns finite sigmas there, up to 6000 (rad or m), which mean nothing;
+  `report.weakest` says weak. Single precision was tried on double Jacobians rounded to float32, not in a float32 estimator. With an IMU today's formulas fail on every run, while a QR form stays
+  within 0.2 % of a sigma in the step and 0.03 % in the sigmas. Stereo-only, today's formulas are off by more than 1 % at some windows of six of the eight runs from rounding alone; the sigmas of the
+  QR form are within 5e-6 of those of the same rules in double (the window above apart), but single precision's rank cuts and the lack of the landmark ridge move them by up to 73 %, and other cuts
+  were not tried. The window takes about a fifth of the time of `vio.StereoInertial` (MH_01, V2_01), so single precision could save at most about a tenth of that time, and the roughly doubled
+  arithmetic of QR would take that back (counted, not measured)
 - `vio.StereoInertial` on EuRoC (six runs each), where its ATE comes from: on MH_01 (105 mm) the path is 1.8 % short, and a fit that may scale leaves 73 mm; on MH_03 (180 mm) scale does not matter (180 mm), and with the reference's
   translation from image to image and the estimate's orientation 79 mm remain, so most of it is in the translation steps. On neither do a few bad seconds carry it (the worst 1 % of them hold 6 to 7 % of the squared step error)
 - Chapters 10, 12 and 29: a tracked point keeps its latest descriptor. For odometry this is no loss that one run per dataset shows: chapter 16's
@@ -249,5 +259,4 @@ The library checks what it is given where a wrong value can be told from a right
   than half of its poses where the drive is hard, pass without a word. `slamfoundry score` prints how many poses were matched and does not judge the number
 - Input of the wrong kind to a compiled kernel that is called directly, past the Python function above it. The kernels take strings of numbers, drop
   imaginary parts, and some cut a list of floats given as indices to integers (`ba.normal_blocks(ci=[0.7, 0.2])`, `chol`). About 12,500 malformed calls to
-  the C++ kernels ended without a memory error under AddressSanitizer; of the CUDA kernels only that of the tracker got such calls, 439, and without the sanitizer. An array of `float64` that does not begin at a multiple of 8 bytes is
-  read as it lies, which x86 allows and other processors may not
+  the C++ kernels ended without a memory error under AddressSanitizer; of the CUDA kernels only that of the tracker got such calls, 439, and without the sanitizer.

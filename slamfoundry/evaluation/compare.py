@@ -389,9 +389,11 @@ def _score(ref, run, align, max_dt, clock, cover, error="ate_m"):
     if run is None:
         return np.inf, 0.0, "no trajectory", 0, np.nan
     t, s = _seconds(ref, run)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)                                        # of clocks that do not meet: said below
+    quiet = ev._quiet.set(True)                                                                # of clocks that do not meet: said below
+    try:
         i, j = ev.associate(t, s, max_dt, clock)
+    finally:
+        ev._quiet.reset(quiet)
     if len(i) < 3:
         why = f"{len(i)} poses within {1e3 * max_dt:g} ms of the reference, whose stamps begin {t[0] - s[0]:.3f} s after the run's"
         return np.inf, 0.0, why, len(i), np.nan

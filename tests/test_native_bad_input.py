@@ -1,7 +1,8 @@
 """Every function of every C++ kernel, and of the CUDA kernel of the tracker, given wrong shapes and types, NaN, empty, strided, unaligned and
 read-only arrays and wild numbers. It may refuse with a Python exception and it may answer, but it may not end the process or hang. One process
 per kernel, so that a crash is a failed test that names its input. The criterion is the one of docs/native-kernels.md, rule 5: shapes and index ranges are checked before memory is touched.
-A build with -fsanitize=address,undefined sees reads that do not crash: as a script, `python tests/test_native_bad_input.py <kernel> [first case]`."""
+A build with -fsanitize=address,undefined sees reads that do not crash: tools/sanitize.py makes one and runs this file against it.
+One kernel as a script: `python tests/test_native_bad_input.py <kernel> [first case]`."""
 import inspect
 import itertools
 import os
@@ -351,7 +352,8 @@ def child(name, first):
             continue
         print(f"case {n} {name}.{function}: {what}", flush=True)
         if hasattr(signal, "setitimer"):                       # its default action ends the process: a loop without end is a finding too.
-            signal.setitimer(signal.ITIMER_PROF, 60)           # Processor time, for a busy machine: 10 s of work took over a minute there
+            signal.setitimer(signal.ITIMER_PROF, 600 if "libasan" in os.environ.get("LD_PRELOAD", "") else 60)   # processor time, for a busy machine;
+                                                       # under AddressSanitizer the slowest calls, 7 s without it, take 90 s
         call = make()
         try:
             call(*bad)
