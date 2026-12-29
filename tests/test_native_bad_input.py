@@ -54,6 +54,8 @@ def seeds(name):
         add("bal_normal", [T, X, c, r(size=(5, 2)), np.ones(5), ci, pj])
         add("inverse", [spd])
         add("schur", [np.tile(np.eye(6), (2, 1, 1)), spd, r(size=(5, 6, 3)), ci, pj, r(size=(2, 6)), r(size=(3, 3))])
+        add("schur_blocks", [np.tile(np.eye(6), (2, 1, 1)), spd, r(size=(5, 6, 3)), ci, pj, r(size=(2, 6)), r(size=(3, 3)),
+                             np.array([0, 2, 3]), np.array([0, 1, 1])])
         add("back_substitute", [spd, r(size=(5, 6, 3)), ci, pj, r(size=(3, 3)), r(size=12)])
     elif name == "chol":
         indptr, indices = np.array([0, 2, 4, 5], np.int32), np.array([0, 1, 1, 2, 2], np.int32)

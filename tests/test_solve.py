@@ -1,9 +1,12 @@
 """slamfoundry.solve, design rows 2.2 (development graphs) and 2.3. Known answers: nullities derived by hand from the
 symmetries of each problem, a dense solve of the same normal equations, opt.solve and ba.solve (slamfoundry 1, another
 path to the same minimum), the noise-free truth, and the scipy solution of a linear problem."""
+import contextlib
+import pickle
+
 import numpy as np
 import pytest
-from slamfoundry import ba, factors as fa, opt, solve
+from slamfoundry import _native, ba, factors as fa, opt, solve
 from slamfoundry.core import lie as cl
 from slamfoundry.graph import SE2, PoseGraph
 
@@ -323,3 +326,69 @@ def test_a_jacobian_that_is_not_finite_ends_the_solve_with_a_report(where):
     assert rep.stop == "not finite" and not rep.converged and rep.nullity is None and rep.chi2 is None
     assert rep.accepted == (where == "later") and np.array_equal(x["x"], b)
     assert "factor 1, Range: the Jacobian of its key 0 (x) is not finite in 1 of 1 measurements, first 0" in rep.failures[-1][1]
+
+
+# ---------------- the reduced matrix as its non-zero blocks ----------------
+
+def passing(bal, between=False):
+    """A problem with points eliminated in which each point is seen by 4 of 24 cameras in a row. Stereo: kept variables
+    T (6); BAL: T (6) and c (3), blocks of two sizes. between: also factors from each camera to the one 12 further on, which
+    put blocks into S where no point is shared."""
+    sc = ba.synthetic_scene(n_cams=24, n_pts=300, stereo=True, seed=3)
+    p, s = sc["prob"], sc["init"]
+    first = p.pj % 21
+    keep = (p.ci >= first) & (p.ci < first + 4)
+    prob = ba.BA(p.ci[keep], p.pj[keep], p.z[keep], p.s[keep], p.K, p.b)
+    if bal:
+        flip = np.diag([1.0, -1, -1, 1])
+        T, c = flip @ s.T, np.tile([p.K[0, 0], 0.0, 0.0], (24, 1))
+        truth = flip @ sc["truth"].T
+        z = ba.bal_blocks(truth[prob.ci], sc["truth"].X[prob.pj], c[prob.ci], np.zeros(2), jac=False)
+        rng = np.random.default_rng(0)
+        prob = ba.BA(prob.ci, prob.pj, z + rng.normal(0, 1, z.shape))
+        s = ba.State(T, s.X, c)
+    core, values = ba.to_core(prob, s, fixed=ba.gauge_fix(prob, s, scale=bal))
+    if between:
+        i = np.arange(12)
+        T = values["T"]
+        f = fa.Between(cl.SE3, "T", i, i + 12, cl.SE3.inv(T[i]) @ T[i + 12], fa.Noise.sigmas(np.full(6, 0.1)))
+        core = solve.Problem(core.manifolds, [*core.factors, f], core.fixed, eliminate="X")
+    return core, values
+
+
+@pytest.mark.parametrize("native", [True, False])
+@pytest.mark.parametrize("bal, between", [(False, False), (True, False), (False, True)])
+def test_the_block_sparse_elimination_reaches_the_dense_minimum(native, bal, between):
+    prob, v = passing(bal, between)
+    with contextlib.nullcontext() if native else _native.off():
+        a, ha = solve.solve(prob, v, sparse=False, rank=False)
+        assert not prob.structure(v).form
+        b, hb = solve.solve(prob, v, sparse=True, rank=False)
+        matrix = prob.structure(v).form[2]
+        x = np.random.default_rng(1).standard_normal(matrix.n)
+        st = prob.structure(v)
+        H = st.assemble(prob, b)
+        D = st.gradient_and_scale(H)[1]
+        rhs = np.random.default_rng(2).standard_normal(len(D))
+        step = st.factor(H, 1e-3, D)(rhs)
+        st.choose(False)
+        assert np.abs(step - st.factor(H, 1e-3, D)(rhs)).max() <= 1e-9 * np.abs(step).max()   # one linear system
+    assert ha.converged and hb.converged and abs(hb.cost[-1] / ha.cost[-1] - 1) <= 1e-9
+    assert all(np.allclose(a[k], b[k], atol=1e-5) for k in a)
+    assert matrix.n == st.N and len(matrix.ind) < matrix.n * (matrix.n + 1) // 2         # blocks of S are left out
+
+
+def test_the_rule_is_the_same_for_the_factor_graph(monkeypatch):
+    prob, v = passing(False)
+    st = prob.structure(v)
+    st.choose()
+    assert st.form is False                                                     # 24 cameras: nothing to gain
+    monkeypatch.setattr(solve, "_FROM", 1)
+    monkeypatch.setattr(solve, "_FROM_NUMPY", 1)
+    monkeypatch.setattr(solve, "_SHARE_NUMPY", 0.5)
+    monkeypatch.setattr(solve, "_SHARE", 0.5)
+    st.choose()
+    assert st.form
+    assert pickle.loads(pickle.dumps(st)).form is None                          # compiled: decided again when needed
+    with pytest.raises(ValueError, match="None, True or False"):
+        solve.solve(prob, v, sparse="dense")
