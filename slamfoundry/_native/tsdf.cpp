@@ -169,7 +169,7 @@ static void fuse(Store &D, Store &G, const Index &at, const Index &blocks, doubl
         double A[3][3][N];                                                // axis of the block, camera axis, voxel
         for (int a = 0; a < 3; ++a)
             for (int i = 0; i < N; ++i) {
-                const double x = (double(blocks.data()[3 * b + a] * N + i) + 0.5) * v - T[4 * a + 3];
+                const double x = (double(blocks.data()[3 * b + a]) * N + i + 0.5) * v - T[4 * a + 3];
                 for (int c = 0; c < 3; ++c) A[a][c][i] = x * T[4 * a + c];
             }
         float *d = dist + at.data()[b] * N * N * N, *g = total + at.data()[b] * N * N * N;
@@ -374,7 +374,7 @@ static py::tuple surface(const Floats &D, const Floats &G, const Index &at, cons
             int64_t rank[8];
             float least = INFINITY;
             for (int c = 0; c < 8; ++c) {
-                const int64_t want = key[b] + (int64_t(c >> 2) << 42 | int64_t(c >> 1 & 1) << 21 | (c & 1));
+                const int64_t want = int64_t(uint64_t(key[b]) + (uint64_t(c >> 2) << 42 | uint64_t(c >> 1 & 1) << 21 | (c & 1)));       // any key may come
                 while (next[c] < n && key[next[c]] < want) ++next[c];
                 rank[c] = next[c] < n && key[next[c]] == want ? next[c] : -1;
                 const int lo[3] = {c & 4 ? N : 0, c & 2 ? N : 0, c & 1 ? N : 0}, k[3] = {c & 4 ? 1 : N, c & 2 ? 1 : N, c & 1 ? 1 : N};
