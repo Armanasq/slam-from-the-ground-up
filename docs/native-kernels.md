@@ -257,9 +257,26 @@ One thread against the code before, whole job, medians of 30 runs in turns: 1.01
 - On one core the functions for several threads take longer than those for one, before any thread is started: on BAL 21-11315, 13.3 ms against 8.7 for the residuals and normal equations and 20.5 against 16.3 for the Schur complement (2026-12-29, load 40 to 60). Scratch arrays kept between steps end most of the page faults and leave the time as it was. The cause is not known. The wait at the end of a stretch is small beside it, 0.5 ms on average for the longest ones, of 9 ms
 - One thread and several threads have separate functions. In one large function GCC stopped inlining, and one thread was up to 11 % slower
 - Not divided: the back-substitution (6 % of `ba.solve`), the inverses of the point blocks, the Jacobians and normal equations of pinhole and stereo bundle adjustment (their Schur complement is divided), and the mesh of a distance map
-- ThreadSanitizer reports nothing on the four jobs, the tests of these kernels and their malformed input, and it does report a race planted in the rays of `maps.cpp`. Two malformed calls of `tsdf.touched` could not be checked: under the sanitizer they exceed the 60 s of processor time that the test allows
+- ThreadSanitizer reports nothing on the four jobs, the tests of these kernels and their malformed input, and it does report a race planted in the rays of `maps.cpp`. Two malformed calls of `tsdf.touched` take more than 60 s of processor time under a sanitizer; under AddressSanitizer they are run to their end, see "Sanitizers"
 
 `grid.match` got no threads. The search is 31 % of the job, and the parts of it that could run side by side, the bound tables and the two coarse passes, are 22 %: at most 1.2 times on four cores, under the bar of 1.3. The blocks of the search are opened one after the other, because each may rule out the next. For loop closures, with a window of 8 m, those parts are 41 % of the job and the ceiling is 1.45 times. That was not tried.
+
+## Sanitizers
+
+`python tools/sanitize.py` (Linux, GCC) builds every C++ kernel with AddressSanitizer and UndefinedBehaviorSanitizer, and again with ThreadSanitizer, into a scratch copy of the library, and runs the tests that call kernels against each build, the second with `SLAMFOUNDRY_THREADS=4`. A clean line counts only after each sanitizer has reported a planted fault, the race one in every kernel with threads. Every function of every kernel is called with bad input under the first build and from two Python threads at once under the second. The build here leaves out `-fwrapv`, which `setup.py` gets from CPython's compiler flags, so a signed overflow is reported as C++ has it, undefined, although the kernels as built by `setup.py` wrap. The first run, on 2026-12-29, reported three signed overflows on malformed input, two in `tsdf.cpp` and one in `msckf.cpp` inside pybind11; after their repair neither sanitizer reports anything in the 15 kernels. On a machine that had other work it took 754 s on 5 cores and 1209 s on 4.
+
+Not covered:
+
+- the CUDA kernels
+- the Rust loop of `registration.rs`, which `setup.py` takes where rustc is found: the builds here have the C++ loop in its place
+- most races with code that ThreadSanitizer did not compile (NumPy, OpenCV, BLAS, the interpreter): of such code it sees the calls into libc, `memcpy` for one, not its own loads and stores. No kernel uses OpenMP, which GCC's ThreadSanitizer would not follow
+- a race between two chunks that did not run at the same time in any test
+- the AVX2 and POPCNT versions of functions that have them, under ThreadSanitizer: GCC 11 cannot load them there
+- the code as `setup.py` compiles it: here it is `-O1` without forced inlining, not `-O3`
+- leaks
+- bad input under ThreadSanitizer: the two threads get good input only
+- KISS-ICP under ThreadSanitizer: it reports a race between KISS-ICP's own threads with only NumPy loaded beside it. It cannot see how the TBB inside that binary orders them, so the report is neither confirmed nor refuted, and `test_kiss_icp_on_the_walk` is left out of that pass
+- the tests left out for time or because they build their own code: `test_covariance`, `test_first_estimates`, `test_lidar_slam`, `test_solve`, `test_system`, `test_system_history`, `test_stereo_inertial`, `test_ros_live_nodes`, `test_cpp_example`
 
 ## A second copy of a loop for the processor at hand
 

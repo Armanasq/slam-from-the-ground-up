@@ -245,5 +245,4 @@ The library checks what it is given where a wrong value can be told from a right
   than half of its poses where the drive is hard, pass without a word. `slamfoundry score` prints how many poses were matched and does not judge the number
 - Input of the wrong kind to a compiled kernel that is called directly, past the Python function above it. The kernels take strings of numbers, drop
   imaginary parts, and some cut a list of floats given as indices to integers (`ba.normal_blocks(ci=[0.7, 0.2])`, `chol`). About 12,500 malformed calls to
-  the C++ kernels ended without a memory error under AddressSanitizer; of the CUDA kernels only that of the tracker got such calls, 439, and without the sanitizer. An array of `float64` that does not begin at a multiple of 8 bytes is
-  read as it lies, which x86 allows and other processors may not
+  the C++ kernels ended without a memory error under AddressSanitizer; of the CUDA kernels only that of the tracker got such calls, 439, and without the sanitizer.
