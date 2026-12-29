@@ -50,6 +50,29 @@ def test_keep_first_per_voxel_brute_force():
         assert np.array_equal(lio.keep_first_per_voxel(P, 0.7, n), keep)
 
 
+def _first_of(P, size, n=1):
+    seen, keep = {}, []
+    for i, p in enumerate(P):
+        key = tuple(int(np.floor(c / size)) for c in p)
+        seen[key] = seen.get(key, 0) + 1
+        if seen[key] <= n:
+            keep.append(i)
+    return keep
+
+
+def test_voxels_far_from_the_origin_do_not_collide():
+    """21 bits per axis end 2^20 voxels from the origin, and map coordinates lie further out. By hand: at 1 m the point 2^21 m north fell into
+    the voxel of the point 1 m east of the origin."""
+    assert list(lio.keep_first_per_voxel(np.array([[1.5, 0.5, 0.5], [0.5, 2097152.5, 0.5]]), 1.0)) == [0, 1]
+    utm = rng.uniform(-3, 3, (3000, 3)) + [500_000.0, 5_000_000.0, 100.0]               # easting, northing, height: 10^7 voxels of 0.5 m
+    wide = np.r_[utm[:50], -utm[:50] * 1000, utm[:50]]                                  # a box of more voxels than int64 counts
+    edge = np.array([[-1048576.0, 0, 0], [1048575.0, 0, 0], [1048576.0, 0, 0], [-1048577.0, 0, 0], [0, 1048576.0, 0], [0, 0, 1048576.0]])
+    for P, size in ((utm, 0.5), (wide, 0.5), (edge, 1.0), (np.zeros((0, 3)), 0.5)):
+        for n in (1, 3):
+            assert list(lio.keep_first_per_voxel(P, size, n)) == _first_of(P, size, n)
+    assert len(_first_of(utm, 0.5)) > 100 and list(lio.keep_central_per_voxel(edge, 1.0)) == [0, 1, 2, 3, 4, 5]
+
+
 def test_keep_central_per_voxel_brute_force_in_any_order():
     """One point per voxel, the one nearest its centre: the same points whatever order they come in (no two are equally near here), which the first
     point in array order is not. Odometry and LIO take their registration points so with src_central."""
