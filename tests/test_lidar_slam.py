@@ -153,6 +153,24 @@ def test_a_loop_between_two_walls_says_nothing_along_them(sectors, along):
     assert s[along] > 5 * s[1 - along] and s[1 - along] < 0.2, s
 
 
+def test_a_noisy_corridor_gives_a_loop_no_say_along_it():
+    """Two walls and a road without an end, 2 cm of noise. The noise tilts the normals, so that the Hessian seems to hold the way along the walls to a few cm. Known
+    answer: it is not held at all, and across the walls it is."""
+    rng = np.random.default_rng(3)
+    n = 6000
+    x, side = rng.uniform(-40, 40, (2, n)), rng.choice([-5.0, 5.0], (2, n))
+    walls = [np.c_[x[k], side[k], rng.uniform(-1.7, 4, n)] for k in (0, 1)]
+    road = [np.c_[rng.uniform(-40, 40, n), rng.uniform(-5, 5, n), np.full(n, -1.7)] for _ in (0, 1)]
+    scans = [np.r_[w, r] + rng.normal(0, 0.02, (2 * n, 3)) for w, r in zip(walls, road)]
+    slam = lidar_slam.LidarSLAM(odometry=Given(np.array([np.eye(4)] * 2)))
+    for P in scans:
+        slam.step(P)
+    slam.key, slam.scans, slam.way = [0, 1], scans, [0.0, 100.0]
+    loop = slam._register(0, 1, registration.Cloud(slam._local(1, 1.0)), 0, 0.0)
+    s = np.sqrt(np.diag(loop.cov))
+    assert s[0] > 5 and s[1] < 0.1, s
+
+
 def test_a_loop_the_others_contradict_is_dropped(rounds):
     T, odo, slam = rounds
     good = list(slam.loops)

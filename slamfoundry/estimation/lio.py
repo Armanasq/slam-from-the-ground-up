@@ -241,12 +241,17 @@ def _p2pl_normal_equations_numpy(P, Q, c, o):
     return J.T @ (w[:, None] * J), J.T @ (w * r), len(r)
 
 
-def scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=1e-4, kernel=None):
+def scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=1e-4, kernel=None, keep=None):
     """Register scan points src (sensor frame) to the local map from the guess T0 = T_WS: each point is matched to
     the plane through its k nearest map points, kept if all k lie within max_dist, and weighted by eq-gm with scale
     max_dist / 3. Returns T_WS and a dict: iterations, inliers, H (the Hessian), share (inliers over scan points) and
     stopped: "tol", "max_iter" (ordinary on real scans, a fifth to a third of them) or "too_few_pairs", where the matches
-    cannot fix a pose and T_WS is T0 itself, share 0."""
+    cannot fix a pose and T_WS is T0 itself, share 0.
+    keep: the projection that weak_directions gives, for the directions that the scan does not hold. Every step is then the least-squares step among those that are
+    orthogonal to the weak directions in (rho, phi) about the sensor, a metre and a radian alike, so that the pose stays at T0 there (a constrained step, as in
+    X-ICP, Tuna et al. 2024; the idea is Zhang, Kaess and Singh 2016). The H that is returned is zero along the weak directions: nothing there was measured."""
+    if keep is not None:
+        free = np.linalg.svd(np.eye(6) - keep)[0][:, 6 - round(np.trace(keep)):]     # orthogonal to every weak direction: what a step may be
     T, H, n, it, stopped = T0.copy(), None, 0, 0, "max_iter"
     c, grid = kernel or max_dist / 3, lmap._grid()
     for it in range(1, max_iter + 1):
@@ -269,7 +274,7 @@ def scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=1e-4, kernel=
             stopped = "too_few_pairs"
             break
         try:
-            xi = -np.linalg.solve(H, g)                               # eq-p2pl-w
+            xi = -np.linalg.solve(H, g) if keep is None else -free @ np.linalg.solve(free.T @ H @ free, free.T @ g)       # eq-p2pl-w
         except np.linalg.LinAlgError:                                 # a perfect floor and nothing else
             stopped = "too_few_pairs"
             break
@@ -279,6 +284,8 @@ def scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=1e-4, kernel=
             break
     if stopped == "too_few_pairs":                                    # the last step threw the scan off the map: forget it
         T, H, n = T0.copy(), None, 0
+    if keep is not None and H is not None:
+        H = keep.T @ H @ keep
     return T, {"iterations": it, "inliers": n, "H": H, "share": n / max(len(src), 1), "stopped": stopped}
 
 
@@ -288,8 +295,12 @@ def weak_directions(H, P, o, lmap, max_dist, least=10.0, part=0.04):
     A direction is weak if they see less than `least` points' worth, or less than `part` of the matched points: noise tilts the normals, so that a corridor
     without an end seems to hold the way along it, with up to 2 % of its points at 2 cm of noise. At 5 cm it can be 7 %, and the corridor is taken for held. On
     KITTI 00 every direction has 10 % and 63 points or more. An end wall with less than `part` of the points is not used.
+    lmap: a LocalMap, or anything else with the tree of the points, as a registration.Cloud.
     Returns the weak directions (k, 6), scaled to move the points by 1 m (rms), and the projection (6, 6) of (rho, phi) onto the others."""
-    q = P[np.isfinite((lmap._grid() or lmap.tree).query(P, 5, distance_upper_bound=max_dist)[0][:, -1])] - o
+    grid = getattr(lmap, "_grid", None)
+    q = P[np.isfinite(((grid and grid()) or lmap.tree).query(P, 5, distance_upper_bound=max_dist)[0][:, -1])] - o
+    if not len(q):                                                   # no point near a surface: nothing is held
+        return np.eye(6), np.zeros((6, 6))
     A, C = np.eye(6), q.T @ q / len(q)                               # (rho, phi) A (rho, phi)^T: the mean square motion of the points
     A[3:, :3] = hat(q.mean(0))
     A[:3, 3:], A[3:, 3:] = A[3:, :3].T, np.trace(C) * np.eye(3) - C
@@ -363,9 +374,12 @@ class Odometry(_ScanToMap):
     took, so that scans that are missing do not slow it down; without them the scans are taken to be evenly spaced.
     The voxel sizes, m, are those of a street. In rooms take 0.25 for both, or too few points are left and the poses jitter.
     Three lists judge every scan. share: the matched fraction. weak: the directions of the pose that the scan does not hold (weak_directions), all six if
-    it could not be registered; in a corridor the way along it. lost: whether share fell below min_share or anything is weak. A lost scan's pose is not
-    to be trusted, or not along what is weak. A fourth list, slipped, is the part of lost that may have moved everything after it: the share is below min_share and has
+    it could not be registered; in a corridor the way along it. lost: whether share fell below min_share or anything is weak. A lost scan's pose is not to be
+    trusted, or not along what is weak. A fourth list, slipped, is the part of lost that may have moved everything after it: the share is below min_share and has
     fallen by a fifth, or nothing matched. lidar_slam holds the odometry loosely there.
+    hold_weak: along a weak direction the registration can follow the noise. With True such a scan is registered once more with steps along the other directions only
+    (scan_to_map's keep), and the pose there is the prediction: right in a tunnel without an end, where nothing else is known. Off by default, because a direction
+    with little support is not always unmeasured: with LOAM's planar points on KITTI 00, holding made the drift worse (docs/known-issues.md).
     When nothing could be registered, the pose is the prediction and the scan stays out of the map. A scan whose share is below min_share and has fallen by a
     fifth stays out too, for up to `patience` (3) scans in a row. The scan after one that stayed out is matched coarse to fine, and the step to it is not taken for the speed.
     When these are over the map takes the next one, and all poses from there on may sit in the wrong place, however well they match each other.
@@ -374,17 +388,18 @@ class Odometry(_ScanToMap):
     sensors and settings need their own."""
 
     def __init__(self, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0,
-                 lmap=None, window=None, min_share=0.49):
+                 lmap=None, window=None, min_share=0.49, hold_weak=False):
         self.voxel_src, self.voxel_merge = voxel_src, voxel_merge
+        self.hold_weak = hold_weak
         self.max_dist, self.first_max_dist, self.deskew = max_dist, first_max_dist, deskew
         self.window, self.patience, self.delta, self.iters = window, 3, np.eye(4), []
         self.last_t, self.span = None, None                          # time of the last scan, and how long the motion delta took
         self._begin(lmap, min_share)
         self.blind = False                                           # whether the last scan stayed out of the map
 
-    def _register(self, src, T, dists):
+    def _register(self, src, T, dists, keep=None):
         for d in dists:
-            T, info = scan_to_map(src, self.lmap, T, d)
+            T, info = scan_to_map(src, self.lmap, T, d, keep=keep)
         return T, info
 
     def step(self, P, s=None, src=None, t=None):
@@ -408,11 +423,16 @@ class Odometry(_ScanToMap):
             T0 = self.poses[-1] @ motion                             # eq-cv-predict
             md = self.first_max_dist if len(self.poses) == self.start + 1 else self.max_dist
             wide = 5 * md, 2 * md, md                                # coarse to fine
-            T, info = self._register(src, T0, wide if self.blind else (md,))     # a prediction made blind may be metres off
+            dists = wide if self.blind else (md,)                    # a prediction made blind may be metres off
+            T, info = self._register(src, T0, dists)
             if not self.blind and info["share"] < 0.9 * self.share[-1]:
                 again = self._register(src, T0, wide)                # a first motion or the start of a turn, which the prediction did not know of
                 if again[1]["share"] > info["share"] + 0.02:
-                    T, info = again
+                    T, info, dists = *again, wide
+            if info["stopped"] != "too_few_pairs":
+                weak, keep = weak_directions(info["H"], transform(T, src), T[:3, 3], self.lmap, md)
+                if len(weak) and self.hold_weak:                     # once more: along what the scan does not hold, the prediction stands
+                    T, info = self._register(src, T0, dists, keep)
             self.iters.append(info["iterations"])
             share, registered = info["share"], info["stopped"] != "too_few_pairs"
             last = self.delta
@@ -424,8 +444,6 @@ class Odometry(_ScanToMap):
             self.blind = not belongs
             if self.delta is not last:                               # a motion was measured: from the scan before to this one
                 self.span = gap
-            if registered:
-                weak, _ = weak_directions(info["H"], transform(T, src), T[:3, 3], self.lmap, md)
         self._finish(T, merge, share, weak)
         self.last_t = t
         self.blind = self.blind and self.start < len(self.poses) - 1  # a map that begins with this scan has it in its place

@@ -651,3 +651,58 @@ def test_evenly_spaced_times_change_nothing_and_a_time_that_does_not_increase_is
             b.step(room(20000, 4), t=t)
     assert len(b.poses) == 4 and b.last_t == 10**18 + 3 * 10**8
     assert np.array_equal(a.step(room(20000, 4)), b.step(room(20000, 4), t=10**18 + 4 * 10**8))
+
+
+def _tube(seed):
+    """Two walls y = -2 and 2, a floor and a ceiling, all without an end, 2 cm of noise: nothing holds x."""
+    r = np.random.default_rng(seed)
+    P = r.uniform([-25, -2, -2], [25, 2, 2], (30000, 3))
+    k = np.arange(len(P)) % 4
+    P[k == 0, 1], P[k == 1, 1], P[k == 2, 2], P[k == 3, 2] = -2, 2, -2, 2
+    return P + r.normal(0, 0.02, P.shape)
+
+
+@pytest.mark.parametrize("speed", [0.0, 0.3])
+def test_odometry_keeps_its_prediction_along_what_the_scan_does_not_hold(speed):
+    """A tunnel without an end, the speed measured before (set by hand). Known answer: the sensor is at speed x i along x, and nothing but the prediction can say
+    so. A full Gauss-Newton step follows the noise there, 0.17 m after five scans at rest."""
+    od, plain = lio.Odometry(hold_weak=True), lio.Odometry()
+    for o in (od, plain):
+        o.step(_tube(0))
+        o.delta = pose.make_T(np.eye(3), [speed, 0, 0])
+    for i in range(1, 6):
+        T = od.step(_tube(i))
+        plain.step(_tube(i))
+        assert len(od.weak[-1]) == 1 and od.lost[-1] and abs(T[0, 3] - speed * i) < 0.005 and np.abs(T[1:3, 3]).max() < 0.01, (i, T[:3, 3])
+    assert len(plain.weak[-1]) == 1 and abs(plain.poses[-1][0, 3] - speed * 5) > 0.05       # off unless asked for: the direction is named, and the full step taken
+
+
+def test_a_registration_along_the_seen_directions_stays_where_it_started_in_the_others():
+    """From a guess 0.2 m off along the tunnel and 0.1 m across: across it comes back, along it stays. The Hessian says that nothing was measured along."""
+    m = lio.LocalMap()
+    m.add(_tube(0), np.zeros(3))
+    src = _tube(1)[::21]                             # every fourth point lies on the same side: 21 and 4 have no common factor
+    T0 = pose.make_T(np.eye(3), [0.2, 0.1, 0.0])
+    _, full = lio.scan_to_map(src, m, T0)
+    weak, keep = lio.weak_directions(full["H"], pose.transform(T0, src), T0[:3, 3], m, 1.0)
+    T, info = lio.scan_to_map(src, m, T0, keep=keep)
+    assert len(weak) == 1 and abs(T[0, 3] - 0.2) < 0.003 and np.abs(T[1:3, 3]).max() < 0.01
+    w = np.linalg.eigvalsh(info["H"])
+    assert w[0] < 1e-9 * w[-1] and w[1] > 1e-6 * w[-1]
+    weak, keep = lio.weak_directions(full["H"], src + 500, T0[:3, 3], m, 1.0)        # no point near the map: nothing is held, and the pose is the guess
+    assert len(weak) == 6 and np.array_equal(lio.scan_to_map(src, m, T0, keep=keep)[0], T0)
+
+
+def test_a_wall_to_one_side_says_nothing_of_where_along_it_the_sensor_is():
+    """A room, then a scan that shows only the wall 10 m to the left, from a guess that is turned by 1 deg and 0.1 m off towards the wall. Known answer: the wall gives
+    the turn and the distance back, and the place along it and the height stay those of the guess. A turn about the wall's middle would move them by 0.17 m."""
+    m = lio.LocalMap()
+    m.add(room(40000, 0), np.zeros(3))
+    W = room(40000, 1)
+    src = W[(np.abs(W[:, 1] - 10) < 0.05) & (np.abs(W[:, 0]) < 9) & (W[:, 2] > -1.5)]
+    T0 = pose.make_T(pose.rotvec_to_R([0, 0, np.radians(1)]), [0.0, 0.1, 0.0])
+    _, full = lio.scan_to_map(src, m, T0)
+    weak, keep = lio.weak_directions(full["H"], pose.transform(T0, src), T0[:3, 3], m, 1.0)
+    T, _ = lio.scan_to_map(src, m, T0, keep=keep)
+    assert len(weak) == 3 and abs(T[0, 3]) < 0.005 and abs(T[2, 3]) < 0.005 and abs(T[1, 3]) < 0.01
+    assert np.degrees(np.linalg.norm(lie.log_so3(T[:3, :3]))) < 0.1

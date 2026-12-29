@@ -5697,12 +5697,15 @@ scan_to_map_step(P, lmap, max_dist, o, k=5, kernel=None)
 ### `lio.scan_to_map`
 
 ~~~~text
-scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=0.0001, kernel=None)
+scan_to_map(src, lmap, T0, max_dist=1.0, k=5, max_iter=50, tol=0.0001, kernel=None, keep=None)
     Register scan points src (sensor frame) to the local map from the guess T0 = T_WS: each point is matched to
     the plane through its k nearest map points, kept if all k lie within max_dist, and weighted by eq-gm with scale
     max_dist / 3. Returns T_WS and a dict: iterations, inliers, H (the Hessian), share (inliers over scan points) and
     stopped: "tol", "max_iter" (ordinary on real scans, a fifth to a third of them) or "too_few_pairs", where the matches
     cannot fix a pose and T_WS is T0 itself, share 0.
+    keep: the projection that weak_directions gives, for the directions that the scan does not hold. Every step is then the least-squares step among those that are
+    orthogonal to the weak directions in (rho, phi) about the sensor, a metre and a radian alike, so that the pose stays at T0 there (a constrained step, as in
+    X-ICP, Tuna et al. 2024; the idea is Zhang, Kaess and Singh 2016). The H that is returned is zero along the weak directions: nothing there was measured.
 ~~~~
 
 ### `lio.weak_directions`
@@ -5714,22 +5717,26 @@ weak_directions(H, P, o, lmap, max_dist, least=10.0, part=0.04)
     A direction is weak if they see less than `least` points' worth, or less than `part` of the matched points: noise tilts the normals, so that a corridor
     without an end seems to hold the way along it, with up to 2 % of its points at 2 cm of noise. At 5 cm it can be 7 %, and the corridor is taken for held. On
     KITTI 00 every direction has 10 % and 63 points or more. An end wall with less than `part` of the points is not used.
+    lmap: a LocalMap, or anything else with the tree of the points, as a registration.Cloud.
     Returns the weak directions (k, 6), scaled to move the points by 1 m (rms), and the projection (6, 6) of (rho, phi) onto the others.
 ~~~~
 
 ### `lio.Odometry`
 
 ~~~~text
-Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0, lmap=None, window=None, min_share=0.49)
+Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0, lmap=None, window=None, min_share=0.49, hold_weak=False)
     Scan-to-map LiDAR odometry: constant-velocity prediction, optional de-skew, registration, map update.
     window=1 turns it into scan-to-scan (the map holds only the previous scan).
     The prediction is the last motion that was measured. With the times of the scans it is scaled on SE(3) by the time since the scan before over the time that the motion
     took, so that scans that are missing do not slow it down; without them the scans are taken to be evenly spaced.
     The voxel sizes, m, are those of a street. In rooms take 0.25 for both, or too few points are left and the poses jitter.
     Three lists judge every scan. share: the matched fraction. weak: the directions of the pose that the scan does not hold (weak_directions), all six if
-    it could not be registered; in a corridor the way along it. lost: whether share fell below min_share or anything is weak. A lost scan's pose is not
-    to be trusted, or not along what is weak. A fourth list, slipped, is the part of lost that may have moved everything after it: the share is below min_share and has
+    it could not be registered; in a corridor the way along it. lost: whether share fell below min_share or anything is weak. A lost scan's pose is not to be
+    trusted, or not along what is weak. A fourth list, slipped, is the part of lost that may have moved everything after it: the share is below min_share and has
     fallen by a fifth, or nothing matched. lidar_slam holds the odometry loosely there.
+    hold_weak: along a weak direction the registration can follow the noise. With True such a scan is registered once more with steps along the other directions only
+    (scan_to_map's keep), and the pose there is the prediction: right in a tunnel without an end, where nothing else is known. Off by default, because a direction
+    with little support is not always unmeasured: with LOAM's planar points on KITTI 00, holding made the drift worse (docs/known-issues.md).
     When nothing could be registered, the pose is the prediction and the scan stays out of the map. A scan whose share is below min_share and has fallen by a
     fifth stays out too, for up to `patience` (3) scans in a row. The scan after one that stayed out is matched coarse to fine, and the step to it is not taken for the speed.
     When these are over the map takes the next one, and all poses from there on may sit in the wrong place, however well they match each other.
@@ -7176,7 +7183,8 @@ SLAM with a LiDAR alone: odometry, loop closures between local maps, and a pose 
 The odometry is lio.Odometry and never hears of a loop, so a wrong one cannot throw it off its track. Every `keyframe` metres a scan is kept.
 Its Scan Context (place) proposes earlier keyframes. The scans around both are joined into local maps, as KISS-SLAM does
 [@guadagnino2025kissslam], and registered. A loop counts if the two maps cover each other. How well it is known is taken
-from the registration's Hessian: between two parallel walls a loop says nothing about the way along them, and says so.
+from the registration's Hessian: between two parallel walls a loop says nothing about the way along them, and says so (a direction that
+lio.weak_directions names counts for nothing in a loop).
 The graph holds the odometry between keyframes and the loops, and is solved when a trajectory is asked for, by graduated
 non-convexity (robust.gnc), which drops loops that the others contradict.
 
@@ -7192,7 +7200,7 @@ as a good one. A scan between two keyframes keeps its odometry to the one before
 
 Constants: `FORMAT = 1`
 
-Also here, from elsewhere in slamfoundry: `Noise` (optim.factors), `inv_T` (core.pose), `transform` (core.pose)
+Also here, from elsewhere in slamfoundry: `Noise` (optim.factors), `hat` (core.pose), `inv_T` (core.pose), `transform` (core.pose)
 
 ### `lidar_slam.Settings`
 
