@@ -133,6 +133,8 @@ def test_the_headers_for_cpp_need_no_python_and_leave_names_free(tmp_path):
     names += " N pack walk tangent_planes touched beams surface Mesh Edges Sum Sums Beams OFF Odds Use Tile Box Tiles cast count"
     names += " word distances nearest_two"                                                              # features.h
     names += " GRAVITY mul tmul mulv tmulv poly Coef coef norm3 log3 imu_factor BEHIND Window idx XS PS"               # window.h
+    names += " Size to_camera chain bal_observation inverse bal_blocks pinhole_blocks with_camera_size accumulate"      # ba.h
+    names += " normal_blocks bal_residual group bal_normal inverses by_point eliminate schur block_of schur_blocks back_substitute"
     text = "".join(f"namespace {n} {{}}\n" for n in names.split())
     text += "".join(f'#include "core/{p.name}"\n' for p in sorted((native / "core").glob("*.h")))
     (tmp_path / "a.cpp").write_text(text + "int main() {}\n")

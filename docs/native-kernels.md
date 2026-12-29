@@ -184,7 +184,7 @@ Held-out data for the final check of each kernel, not used while writing it: BAL
 
 ## From C++
 
-Eleven kernels can be used without Python. Their work is in headers under `slamfoundry/_native/core/`, over pointers and sizes, and the `.cpp` file beside each binds it:
+Twelve kernels can be used without Python. Their work is in headers under `slamfoundry/_native/core/`, over pointers and sizes, and the `.cpp` file beside each binds it:
 
 | Header | Gives | Bound by |
 |---|---|---|
@@ -192,6 +192,7 @@ Eleven kernels can be used without Python. Their work is in headers under `slamf
 | `core/sums.h` | H and g of a step of NDT or GICP | `registration.cpp` |
 | `core/features.h` | Hamming distances between binary descriptors, and the two nearest of each; needs GCC or Clang | `features.cpp` |
 | `core/window.h` | the linearisation of the sliding window with the landmarks eliminated, and its cost, both without the prior | `window.cpp` |
+| `core/ba.h` | residuals and Jacobians of the BAL and pinhole cameras, the normal equations, the elimination of the points and its back-substitution | `ba.cpp`, and `ba_cuda.cu` takes one observation and one point block |
 | `core/preint.h` | the preintegration of one IMU interval, with bias derivatives and covariance | `preint.cpp` |
 | `core/place.h` | the scores of all pairs of images from their word weights | `place.cpp` |
 | `core/grid.h` | the two-level search of correlative scan matching | `grid.cpp` |
