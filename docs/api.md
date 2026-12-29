@@ -7851,6 +7851,10 @@ nothing to tell a crash that repeats itself from three crashes. judge and p_valu
 of one run repeated (errors are rounded, counts are whole): each counts, and judge notes where all of a system's are equal. One run
 against ten that vary is a weak test (p is at least 2/11); that the ten all lie above one number is another test, not made here.
 
+A run is scored at the moments it has a pose of, so two runs of unequal density are judged at different moments. compare flags that in the
+verdict where the numbers of scored poses of a sequence's runs differ by more than a tenth; it does not interpolate, and it does not see two
+runs with as many poses at different moments.
+
 What it cannot do. It takes the runs it counts as independent and made alike: the same machine, the same load, the same settings. It
 does not know which sensor a trajectory is of: a run of the camera scored against a reference of the IMU carries the distance between
 the two as error. Files name no frame, so nothing is checked there; names that a caller's Trajectory objects give are compared.
@@ -7860,13 +7864,13 @@ With a registry, a CSV file of what each sequence was used for (read_registry), 
 development.
 ~~~~
 
-Constants: `LEVEL = 0.05`, `POWER = 0.8`, `SIMS = 2000`, `SEEN = 0.02`, `AGREE = 0.005`, `MOST = 50`, `USES = ('development', 'held-out')`
+Constants: `LEVEL = 0.05`, `POWER = 0.8`, `SIMS = 2000`, `SEEN = 0.02`, `AGREE = 0.005`, `MOST = 50`, `UNEVEN = 1.1`, `USES = ('development', 'held-out')`
 
 ### `compare.Verdict`
 
 ~~~~text
 Verdict
-    fields: answer: str; p: float; ratio: float; detectable: float; needed: int = None; why: str = ''; names: tuple = ('A', 'B'); single: bool = False; errors: tuple = (); notes: list = field(default_factory=list); copies: bool = False
+    fields: answer: str; p: float; ratio: float; detectable: float; needed: int = None; why: str = ''; names: tuple = ('A', 'B'); single: bool = False; errors: tuple = (); notes: list = field(default_factory=list); copies: bool = False; uneven: bool = False
     answer: 'A', 'B' or 'cannot tell', with names in `names`. ratio: error of A over that of B, medians per sequence, geometric mean over the sequences where
     both are finite. detectable: the ratio (above 1) these runs would have shown four times in five; needed: runs per system and sequence, or
     sequences with one run each, that would show the ratio found, None if more than MOST.
@@ -8370,6 +8374,10 @@ over time. A comparison of two systems over repeated runs is slamfoundry.compare
 Two more questions, asked on their own: `losses(ref, est)`, how often the estimate was lost and how long it took to come back,
 and `offsets(ref, est)`, how the error depends on a time offset between the two (--losses and --offset of the command).
 
+The errors are those of the matched poses, and an estimate with fewer poses is judged at fewer moments. So the report says how many of the
+reference's poses in the covered seconds have one, and warns when the estimate's poses lie far apart, or are missing here and there at its own
+step: taking the bad poses out of a file lowers its errors and must not pass unseen.
+
 The numbers are those of eval.py. Errors are in metres and degrees, std is that of the population. The relative error over d
 frames is taken from every pose i to pose i + d of the matched ones. Over L metres, the partner of i is the pose whose distance
 along the reference's path is nearest to L further, and pairs more than a tenth of L off are left out. Both are what evo does
@@ -8378,7 +8386,7 @@ two differ by up to 5e-6 m in the relative error: the rotations there have 7 dig
 rotation is used here. With the same rotations they agree to 1e-12.
 ~~~~
 
-Constants: `STATS = ('rmse', 'mean', 'median', 'std', 'min', 'max')`, `ERRORS = {'ate_m': 'ATE translation m', 'ate_deg': 'ATE rotation d...`, `FULL = 90`
+Constants: `STATS = ('rmse', 'mean', 'median', 'std', 'min', 'max')`, `ERRORS = {'ate_m': 'ATE translation m', 'ate_deg': 'ATE rotation d...`, `FULL = 90`, `SPARSE = 5`, `APART = 0.25`, `HOLES = 0.05`
 
 Also here, from elsewhere in slamfoundry: `inv_T` (core.pose), `project_to_SO3` (core.pose), `rigid_fault` (core.pose), `rotation_angle` (core.pose)
 
@@ -8401,11 +8409,13 @@ pairs(T_ref, delta, metres)
 
 ~~~~text
 Score
-    fields: matched: int; of: tuple; cover: float; gap: tuple; scale: float; length: float; errors: dict; rpe_pairs: int; delta: str; align: str; kitti: tuple = None; segments: int = 0; reference: str = ''; timed: bool = True; name: str = 'estimate'; x: np.ndarray = field(default=None, repr=False); ref: np.ndarray = field(default=None, repr=False); ref_x: np.ndarray = field(default=None, repr=False); T_ref: np.ndarray = field(default=None, repr=False); T_est: np.ndarray = field(default=None, repr=False); e: np.ndarray = field(default=None, repr=False)
+    fields: matched: int; of: tuple; cover: float; gap: tuple; scale: float; length: float; errors: dict; rpe_pairs: int; delta: str; align: str; kitti: tuple = None; segments: int = 0; reference: str = ''; timed: bool = True; name: str = 'estimate'; x: np.ndarray = field(default=None, repr=False); ref: np.ndarray = field(default=None, repr=False); ref_x: np.ndarray = field(default=None, repr=False); T_ref: np.ndarray = field(default=None, repr=False); T_est: np.ndarray = field(default=None, repr=False); e: np.ndarray = field(default=None, repr=False); in_cover: int = 0; warnings: list = field(default_factory=list)
     errors: {"ate_m": {"rmse": .., ...}, "ate_deg", "rpe_m", "rpe_deg"}, the last two missing if no pair is delta apart.
     cover: per cent of the reference's seconds that hold a matched pose, as compare counts them. gap: (length, from, to) of the
     longest stretch without one, s after the reference's first pose. kitti: (per cent, deg per 100 m), None where the path is
-    not long enough. x, T_ref, T_est, e: time (or frame), matched poses, the estimate aligned, position errors, for a figure.
+    not long enough. in_cover: the reference's poses in the seconds that hold a matched one, of which `matched` have an estimate. warnings: what
+    _thin says of the estimate's density, empty without stamps. x, T_ref, T_est, e: time (or frame), matched poses, the estimate aligned,
+    position errors, for a figure.
 ~~~~
 
 ### `score.score`

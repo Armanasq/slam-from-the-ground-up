@@ -291,3 +291,17 @@ def test_from_one_sequence_it_does_not_say_how_many_are_needed():
     one = str(compare.judge({"a": [1.0]}, {"a": [1.5]}))
     assert "cannot be told" in one and "more than" not in one and "six sequences" in one
     assert compare.judge({s: [1.0] for s in "abcdef"}, {s: [1.5] for s in "abcdef"}).answer == "A"
+
+
+def test_runs_of_unequal_density_are_flagged_in_the_verdict():
+    """One system's runs hold every other pose: the errors of the two are not of the same moments, and the verdict says so."""
+    ref = {"s": path()}
+    A = {"s": [path(0.004 * (1 + 0.05 * k), k) for k in range(5)]}
+    B = {"s": [path(0.02 * (1 + 0.05 * k), 20 + k) for k in range(5)]}
+    r = compare.compare(A, B, ref, ("near", "far"))
+    assert r.answer == "A" and not r.uneven and "same moments" not in str(r)
+    half = compare.compare({"s": [x[::2] for x in A["s"]]}, B, ref, ("near", "far"))
+    assert half.answer == "A" and half.uneven and "not scored at the same moments" in str(half)
+    assert any(n.startswith("s: unequal density: near on 600 and far on 1200") for n in half.notes)
+    one = compare.compare({"s": [*A["s"][:4], A["s"][4][::2]]}, B, ref, ("near", "far"))      # one run of five is enough
+    assert one.uneven and any("near on 600 to 1200" in n for n in one.notes)

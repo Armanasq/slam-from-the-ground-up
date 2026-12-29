@@ -24,6 +24,10 @@ nothing to tell a crash that repeats itself from three crashes. judge and p_valu
 of one run repeated (errors are rounded, counts are whole): each counts, and judge notes where all of a system's are equal. One run
 against ten that vary is a weak test (p is at least 2/11); that the ten all lie above one number is another test, not made here.
 
+A run is scored at the moments it has a pose of, so two runs of unequal density are judged at different moments. compare flags that in the
+verdict where the numbers of scored poses of a sequence's runs differ by more than a tenth; it does not interpolate, and it does not see two
+runs with as many poses at different moments.
+
 What it cannot do. It takes the runs it counts as independent and made alike: the same machine, the same load, the same settings. It
 does not know which sensor a trajectory is of: a run of the camera scored against a reference of the IMU carries the distance between
 the two as error. Files name no frame, so nothing is checked there; names that a caller's Trajectory objects give are compared.
@@ -45,6 +49,7 @@ SIMS = 2000                          # simulated comparisons behind each stateme
 SEEN = 0.02                          # s; a run by which only larger errors of the reference's clock would show does not count
 AGREE = 0.005                        # s; clocks found from two good systems differ by up to 2.3 ms (EuRoC V2_03), smaller offsets are not reported
 MOST = 50                            # runs or sequences beyond this are not recommended, the difference is called too small
+UNEVEN = 1.1                         # scored runs of a sequence whose numbers of poses differ by more than this factor are flagged
 USES = "development", "held-out"     # of a sequence in a registry
 
 
@@ -64,6 +69,7 @@ class Verdict:
     errors: tuple = ()
     notes: list = field(default_factory=list)
     copies: bool = False             # some runs were copies and counted as one
+    uneven: bool = False             # the runs of some sequence were not scored at as many moments
 
     def __str__(self):
         a, b = self.names
@@ -79,7 +85,8 @@ class Verdict:
         else:
             finite = any(np.isfinite(np.median(A[s]) + np.median(B[s])) for s in A)
             out.append(f"difference  {'no ratio to a median error of 0' if finite else 'no sequence has a finite median for both'}, p = {self.p:.2g}")
-        out.append(f"verdict     {'CANNOT TELL' if self.answer == 'cannot tell' else {'A': a, 'B': b}[self.answer] + ' is better on these data'}")
+        out.append(f"verdict     {'CANNOT TELL' if self.answer == 'cannot tell' else {'A': a, 'B': b}[self.answer] + ' is better on these data'}" +
+                   (", from runs that are not scored at the same moments (see the notes)" if self.uneven else ""))
         if self.why:
             out.append(f"why         {self.why}")
         if self.answer == "cannot tell":
@@ -433,8 +440,10 @@ def compare(A, B, refs, names=("A", "B"), align="se3", max_dt=0.01, cover=0.9, c
         r.copies = True
         r.needed = r.needed if r.single else None
     for s, (a, b) in pairs.items():
-        if a and b and max(np.median(a), np.median(b)) > 2 * min(np.median(a), np.median(b)):
-            notes.append(f"{s}: {names[0]} is scored on {np.median(a):.0f} poses of a run and {names[1]} on {np.median(b):.0f}: the two errors are not taken at the same moments")
+        if a + b and max(a + b) > UNEVEN * min(a + b):
+            r.uneven = True
+            said = [f"{name} on {min(x)}" + (f" to {max(x)}" if max(x) > min(x) else "") for name, x in zip(names, (a, b)) if x]
+            notes.append(f"{s}: unequal density: {' and '.join(said)} poses of a run are scored, so the errors are not taken at the same moments")
     off, said = _clocks(refs, A, B, names)
     r.notes = notes + [f"every other run covers at least {100 * low:.0f} % of its reference", *said, "positions of the reference not checked" + (f", its clock taken as right to {1e3 * clock:g} ms" if clock else "")] + r.notes
     if off:
