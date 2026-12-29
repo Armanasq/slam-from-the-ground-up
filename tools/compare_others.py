@@ -11,8 +11,9 @@ kiss      lio.Odometry and KISS-ICP (pip install kiss-icp) on the whole of KITTI
 orbslam3  the stored trajectories of $SLAM_EXTRA/orbslam3_runs (chapters 16, 20 and 35 say how they were made) against KeyframeSLAM and
           StereoInertial: KITTI 00, EuRoC V2_01 and V2_02. ORB-SLAM3 was not run on V1_01, MH_01 or MH_03.
 graphs    solve.solve against GTSAM's Levenberg-Marquardt (batch) and iSAM2 (one update per pose) on $SLAM_EXTRA/g2o.
---traj DIR: the folder of `benchmark.py --keep DIR` (the EuRoC runs in it are used) and where missing runs are made; files that are there
-are not made again, so give a new folder after a change of the library.
+--traj DIR: the folder of `benchmark.py --keep DIR` (the EuRoC runs in it are used) and where missing runs are made. A file that is there
+is used only if the {stem}.stamp.json beside it says it was made of what is asked (benchmark.stamp; KISS-ICP's runs also its version and
+this file) and the library has no changes; else it is made again.
 
 The smoke tests, --smoke, fixed before the first run. All: every error equals evo's, computed from the same trajectories, to 1e-6 m.
 kiss: 200 scans; no point of them lies at 0 m or beyond 100 m, and the two corrections of the vertical angle agree to 1e-9 m on them. The
@@ -45,7 +46,7 @@ from slamfoundry.core.pose import inv_T                                  # noqa:
 from slamfoundry.core.types import Trajectory                            # noqa: E402
 from slamfoundry.io import euroc, kitti, tum                             # noqa: E402
 
-DRAWS, ALL = 5, 10**6                                                    # ALL: more frames than any recording
+DRAWS, ALL = 5, b.ALL                                                    # ALL: more frames than any recording
 SAME = 1_000_000                                                         # ns: two systems' stamps of one image
 G2O = "intel", "manhattan", "parking-garage", "sphere2500"
 PAPER = {"st": 0.041, "si": 0.032}                                       # ORB-SLAM3 on V2_01, m
@@ -78,12 +79,12 @@ def record_section(key, section, write):
 # ---------- trajectories: ours, theirs, and the frames both have ----------
 
 def run_ours(traj, jobs, todo):
-    """todo: (pipeline, sequence, draw). Makes the trajectory files that are not there, KITTI 00 whole."""
+    """todo: (pipeline, sequence, draw). Makes the trajectory files that are not there as asked (b.made), KITTI 00 whole."""
     def one(w):
         pipeline, sequence, draw = w
         folder = traj / "full" if sequence.startswith("kitti") else traj
-        stem = f"{pipeline}_{sequence}" + (f"_d{draw}" if draw else "")
-        if (folder / f"{stem}_est.txt").exists():
+        stem = b.stem_name(pipeline, sequence, draw)
+        if b.made(folder / stem, b.stamp(pipeline, sequence, ALL, draw)):
             return
         folder.mkdir(parents=True, exist_ok=True)
         r = b.spawn(pipeline, sequence, ALL, folder, draw)
@@ -95,8 +96,7 @@ def run_ours(traj, jobs, todo):
 
 def ours(traj, pipeline, sequence, draw, part="est"):
     folder = traj / "full" if sequence.startswith("kitti") else traj
-    stem = f"{pipeline}_{sequence}" + (f"_d{draw}" if draw else "")
-    f = folder / f"{stem}_{part}.txt"
+    f = folder / f"{b.stem_name(pipeline, sequence, draw)}_{part}.txt"
     return tum.read_trajectory(f, child="cam0" if sequence.startswith("kitti") and pipeline != "lio" else
                                "velo" if pipeline == "lio" else "body") if f.exists() else None
 
@@ -217,11 +217,18 @@ def _kiss_correction(P):
 
 def run_kiss(folder, draw, n, corrected=False, system="kiss"):
     out = folder / (f"{system}_d{draw}_{n}" + ("_corrected" if corrected else ""))
-    if not Path(f"{out}.json").exists():
+    also = {"system": system, "corrected": corrected, "compare_others": b.digest(__file__)}
+    if system == "kiss":
+        from importlib.metadata import version
+        also["kiss_icp"] = version("kiss-icp")
+    of = b.stamp("lio", "kitti_00", n, draw, **also)
+    if not (b.made(out, of, ".txt") and Path(f"{out}.json").exists()):
         folder.mkdir(parents=True, exist_ok=True)
+        Path(f"{out}.stamp.json").unlink(missing_ok=True)
         cmd = [sys.executable, str(Path(__file__).resolve()), "one-kiss", str(draw), str(n), str(int(corrected)), system, str(out)]
         p = subprocess.run(cmd, env={**os.environ, **b.ONE_THREAD, "PYTHONPATH": str(ROOT)}, capture_output=True, text=True)
         check(p.returncode == 0, f"{system} draw {draw}: exit {p.returncode} {p.stderr.strip()[-300:]}")
+        Path(f"{out}.stamp.json").write_text(json.dumps(of))
     return tum.read_trajectory(f"{out}.txt", child="velo"), json.loads(Path(f"{out}.json").read_text())
 
 
@@ -234,9 +241,9 @@ def kiss(a):
     folder.mkdir(parents=True, exist_ok=True)
 
     def mine(d):
-        stem = folder / ("lio_kitti_00" + (f"_d{d}" if d else ""))
-        if not Path(f"{stem}_est.txt").exists():
-            r = b.spawn("lio", "kitti_00", n, folder, d)
+        stem, frames = folder / b.stem_name("lio", "kitti_00", d), n if a.smoke else ALL
+        if not b.made(stem, b.stamp("lio", "kitti_00", frames, d)):
+            r = b.spawn("lio", "kitti_00", frames, folder, d)
             check(r["status"] == "ok" and not r["score_error"], f"lio draw {d}: {r.get('error') or r.get('score_error') or 'ok'}")
         return tum.read_trajectory(f"{stem}_est.txt", child="velo")
 
