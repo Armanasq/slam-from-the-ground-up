@@ -3408,7 +3408,7 @@ Problem(manifolds, factors, fixed=None, eliminate=None)
 ### `solve.solve`
 
 ~~~~text
-solve(prob, values, max_iter=100, tau=0.001, g_tol=1e-10, dx_tol=1e-10, f_tol=0.0, rank=True)
+solve(prob, values, max_iter=100, tau=0.001, g_tol=1e-10, dx_tol=1e-10, f_tol=0.0, rank=True, sparse=None)
     Minimise prob from values; returns (values, SolveReport); read its status first. # eq-gn-step
     Each step solves (H + mu D) dx = -g with D = diag(H) (Marquardt) and mu_0 = tau. The gain ratio r is the fall of the cost
     over the fall that the model promised. After an accepted step mu falls to a tenth if r > 3/4 and to a third if r > 1/4.
@@ -3424,6 +3424,8 @@ solve(prob, values, max_iter=100, tau=0.001, g_tol=1e-10, dx_tol=1e-10, f_tol=0.
     cost by at most f_tol of it (0 runs to rounding; bundle adjustment, whose valley is flat, wants 1e-12). rank=False skips the rank test, which can cost more than the solve.
     None of these is a claim of success: heavy damping also makes dx small. `converged` is decided afterwards, on a
     fresh linearisation at the answer (opt.at_minimum).
+    sparse: with prob.eliminate, the reduced matrix of the kept variables is dense or its non-zero blocks, factorised by a
+    sparse Cholesky. None lets the measured rule of docs/native-kernels.md choose; True or False forces one.
 ~~~~
 
 ### `solve.jacobian`

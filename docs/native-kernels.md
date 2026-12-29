@@ -182,10 +182,12 @@ The problems: the map of a `KeyframeSLAM` run over KITTI 00 (real); the three fi
 What decides is the size of the factor, not the share of filled blocks: with 3 points per camera pair drawn at random, 400 cameras fill 26 % of the blocks and 94 % of the factor, and sparse is 0.59 times as fast. Made-up covisibility in bands and at random (70 to 400 cameras) gave: at 25 % or less in the factor sparse is 1.07 to 2.3 times faster, from 38 % on it is slower (0.58 to 0.83). The rule (`solve._may_pay`, `solve._pays`):
 
 - sparse from 600 unknowns (100 cameras of 6), where the factor holds at most 25 % of (C c)^2 numbers. The symbolic step tells that before anything is factorised
-- without the compiled kernels, from 1800 unknowns where at most 10 % of the blocks are filled: the NumPy assembly is 10 times slower than the kernel, and SuperLU's factor is not known beforehand. Sparse was 0.74 to 0.80 times as fast at 600 and 900 unknowns, 1.0 at 1800, 2.0 at 3000
+- where S is assembled by SciPy (`ba.solve` without the compiled kernels, and `solve.solve`), from 1800 unknowns where at most 10 % of the blocks are filled, and with `chol.cpp` still at most 25 % in the factor. `ba.solve` in NumPy: sparse was 0.74 to 0.80 times as fast at 600 and 900 unknowns, 1.0 at 1800, 2.0 at 3000
 - above 12000 unknowns, where the dense form needs more than 4 GB, sparse whenever at most half of the blocks are filled
 
 Below 600 unknowns nothing is counted: every job the library had before runs as it did, bit for bit.
+
+`solve.solve` eliminates in the same way (the points of `ba.to_core`, or any variable type named `eliminate`), with blocks of the kept variables of any sizes and the same factorisation. One step on the drive, dense against sparse: 100 cameras 128 against 158 ms, 300 cameras 0.62 against 0.52 s, 500 cameras 2.0 against 1.0 s, 1000 cameras 10.7 against 3.4 s. A third of the sparse step is SciPy's product F F^T; a kernel for it is not written. Eight accepted steps at 1000 cameras took 200 s dense and 63 s sparse and reached the same cost to 13 digits.
 
 Whole solves of the drive, one core: 1000 cameras, 114 208 points, 360 000 observations, 37 s and 0.42 GB sparse against 631 s and 1.4 GB dense, the same final cost to 13 digits. 5000 cameras, 545 000 points, 1.8 million observations: 100 iterations (not converged by then) in 530 s with a peak of 1.8 GB; `status`, which looks for directions that nothing measures, 80 s more and a peak of 5.1 GB. Memory of S at 5000 cameras by hand: dense (30 000)^2 x 8 B = 7.2 GB for one copy, and the dense solve holds about four (16 GB a copy with BAL's 9 per camera); sparse 110 007 blocks x 288 B = 32 MB, their places 78 MB, the factor 60 MB.
 

@@ -75,7 +75,7 @@ class _Structure:
     e x e block per eliminated variable."""
 
     def __init__(self, prob, n):
-        self.n, self.elim, self.chol = n, prob.eliminate, None
+        self.n, self.elim, self.chol, self.form = n, prob.eliminate, None, None
         self.dims = {t: fa.dim(M) for t, M in prob.manifolds.items()}
         self.kept = [t for t in prob.manifolds if t != self.elim]
         self.free = {t: _free(prob.fixed.get(t, ()), n[t], self.dims[t]) for t in n}
@@ -90,7 +90,7 @@ class _Structure:
             self._order()
 
     def __getstate__(self):
-        return {**self.__dict__, "chol": None}                            # compiled, rebuilt at the next step
+        return {**self.__dict__, "chol": None, "form": None}              # compiled, rebuilt at the next step
 
     def _start(self, key):
         t, i = key
@@ -179,6 +179,36 @@ class _Structure:
         P.sort_indices()
         self.csc = P.data - 1, P.indices, P.indptr
 
+    # ---------------- the form of the reduced matrix ----------------
+
+    def choose(self, sparse=None):
+        """self.form: how the reduced matrix S of an elimination is kept, False for dense or (keys, where H_kk goes, _Sparse,
+        the pattern of F by rows) for its non-zero blocks, one block for each pair of kept variables that a factor or an eliminated variable joins.
+        sparse None: by the rule of _may_pay and _pays; True or False: as asked."""
+        if isinstance(sparse, str):
+            raise ValueError(f"sparse is None, True or False, not {sparse!r}")
+        self.form = False
+        if not self.elim or (sparse is not None and not sparse) or (sparse is None and not _may_pay(self.N, 0.0, False)):
+            return
+        sizes = np.concatenate([np.full(self.n[t], self.dims[t]) for t in self.kept])
+        nv, var = len(sizes), np.repeat(np.arange(len(sizes)), sizes)           # the variable of every kept scalar
+        meet = sp.csr_matrix((np.ones(len(self.kr)), (var[self.kr], self.kp)), shape=(nv, self.n[self.elim]))
+        own = sp.csr_matrix((np.ones(len(self.rows)), (var[self.rows], var[self.cols])), shape=(nv, nv))
+        G = (meet @ meet.T + own).tocoo()                                       # sums of counts: nothing cancels
+        if sparse is None and not _may_pay(self.N, (sizes[G.row] * sizes[G.col]).sum() / self.N ** 2, False):
+            return
+        E = sp.csr_matrix((np.ones(self.N), (np.arange(self.N), var)), shape=(self.N, nv))
+        full = (E @ G.tocsr() @ E.T).tocsr()
+        full.sort_indices()
+        rows = np.repeat(np.arange(self.N), np.diff(full.indptr))
+        matrix = _Sparse(rows, full.indices, var)
+        if sparse is None and not _pays(matrix):
+            return
+        keys, e = rows * self.N + full.indices, self.dims[self.elim]
+        F = sp.csr_matrix((np.arange(1, len(self.kr) * e + 1), (np.repeat(self.kr, e), (self.kp[:, None] * e + np.arange(e)).ravel())),
+                          shape=(self.N, self.n[self.elim] * e))                # its numbers: where each of F's goes
+        self.form = keys, np.searchsorted(keys, self.rows * self.N + self.cols), matrix, F
+
     # ---------------- every iteration ----------------
 
     def assemble(self, prob, values):
@@ -242,11 +272,32 @@ class _Structure:
         """Eliminate: with H_ee = A A^T block by block and F = H_ke A^-T, the reduced matrix is S = H_kk - F F^T
         and the right-hand side b_k - F A^-1 b_e; then x_e = A^-T (A^-1 b_e - F^T x_k). # eq-ba-schur
         S is scaled to a unit diagonal before its Cholesky factorisation, which changes only the rounding: a focal
-        length and a rotation differ by orders of magnitude.
-        ponytail: S is dense, so kept unknowns beyond about 5000 need a sparse S."""
+        length and a rotation differ by orders of magnitude. S is dense or block-sparse, see choose."""
+        if self.form is None:
+            self.choose()
         n, e = len(Hee), Hee.shape[1]
         Ai = np.linalg.inv(np.linalg.cholesky(Hee))                        # A^-1
         F = np.einsum("ri,rji->rj", Hke, Ai[self.kp])
+        cameras = self._sparse_factor(Hkk, F) if self.form else self._dense_factor(Hkk, F, e)
+
+        def solve(b):
+            y = np.einsum("pij,pj->pi", Ai, b[self.N:].reshape(n, e))
+            rhs = b[:self.N] - np.bincount(self.kr, np.sum(F * y[self.kp], 1), self.N)
+            xk = cameras(rhs)
+            Ft = np.stack([np.bincount(self.kp, F[:, k] * xk[self.kr], n) for k in range(e)], 1)
+            return np.r_[xk, np.einsum("pji,pj->pi", Ai, y - Ft).ravel()]
+        return solve
+
+    def _sparse_factor(self, Hkk, F):
+        """solve(rhs) = S^-1 rhs with S = H_kk - F F^T at the pattern of choose."""
+        keys, own, matrix, at = self.form
+        Fs = sp.csr_matrix((F.ravel()[at.data - 1], at.indices, at.indptr), shape=at.shape)
+        FF = (Fs @ Fs.T).tocoo()
+        S = -np.bincount(np.searchsorted(keys, FF.row.astype(np.int64) * self.N + FF.col), FF.data, len(keys))
+        S[own] += Hkk
+        return matrix.factor(S)
+
+    def _dense_factor(self, Hkk, F, e):
         S = np.zeros((self.N, self.N))
         S[self.rows, self.cols] = Hkk
         for sl, u, pos, col, width in self.chunks:
@@ -259,14 +310,7 @@ class _Structure:
             raise np.linalg.LinAlgError("reduced matrix has a non-positive diagonal")
         q = 1.0 / np.sqrt(d)
         c = cho_factor(S * q[:, None] * q, lower=True)
-
-        def solve(b):
-            y = np.einsum("pij,pj->pi", Ai, b[self.N:].reshape(n, e))
-            rhs = b[:self.N] - np.bincount(self.kr, np.sum(F * y[self.kp], 1), self.N)
-            xk = q * cho_solve(c, q * rhs)
-            Ft = np.stack([np.bincount(self.kp, F[:, k] * xk[self.kr], n) for k in range(e)], 1)
-            return np.r_[xk, np.einsum("pji,pj->pi", Ai, y - Ft).ravel()]
-        return solve
+        return lambda rhs: q * cho_solve(c, q * rhs)
 
     def split(self, dx):
         """Stacked step -> {type: (n, dim)}."""
@@ -276,20 +320,22 @@ class _Structure:
 # ---------------- one sparse matrix, factorised many times ----------------
 
 # When the reduced matrix of an elimination, n unknowns square, is kept sparse (measured, "The reduced camera matrix" in
-# docs/native-kernels.md): from _FROM unknowns on, where the factor holds at most _SHARE n^2 numbers. Without the compiled
-# factorisation the sparse form pays later, and its factor is not known beforehand: blocks then stand for it. Above
-# _DENSE_TO unknowns the dense form needs more than 4 GB and is left as soon as the sparse one is the smaller.
+# docs/native-kernels.md): from _FROM unknowns on, where the factor holds at most _SHARE n^2 numbers. That is for the kernels
+# of ba.solve. Where S is assembled by SciPy (solve(), and ba.solve without compiled kernels) the sparse form pays later, from
+# _FROM_NUMPY on where at most _SHARE_NUMPY of the blocks are filled. Above _DENSE_TO unknowns the dense form needs more
+# than 4 GB and is left as soon as the sparse one is the smaller.
 _FROM, _SHARE = 600, 0.25
 _FROM_NUMPY, _SHARE_NUMPY = 1800, 0.1
 _DENSE_TO = 12000
 
 
-def _may_pay(n, fill):
+def _may_pay(n, fill, compiled=True):
     """Whether it is worth looking for the sparse form of a reduced matrix of n unknowns, `fill` of whose blocks are not
-    zero. The factor holds at least the lower half of them, so a fuller matrix cannot pass _pays."""
+    zero; compiled: whether kernels assemble it, where they are built. The factor holds at least the lower half of the
+    blocks, so a fuller matrix cannot pass _pays."""
     if n > _DENSE_TO:
         return fill <= 0.5
-    if _native.load("chol") is None:
+    if not compiled or _native.load("chol") is None:
         return n >= _FROM_NUMPY and fill <= _SHARE_NUMPY
     return n >= _FROM and fill <= 2 * _SHARE
 
@@ -389,7 +435,7 @@ def _free(fixed, n, d):
 
 # ---------------- Levenberg-Marquardt ----------------
 
-def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol=0.0, rank=True):
+def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol=0.0, rank=True, sparse=None):
     """Minimise prob from values; returns (values, SolveReport); read its status first. # eq-gn-step
     Each step solves (H + mu D) dx = -g with D = diag(H) (Marquardt) and mu_0 = tau. The gain ratio r is the fall of the cost
     over the fall that the model promised. After an accepted step mu falls to a tenth if r > 3/4 and to a third if r > 1/4.
@@ -404,8 +450,11 @@ def solve(prob, values, max_iter=100, tau=1e-3, g_tol=1e-10, dx_tol=1e-10, f_tol
     Stops when max |g_i| / sqrt(H_ii) <= g_tol, |dx| <= dx_tol (its units are mixed), or an accepted step lowers the
     cost by at most f_tol of it (0 runs to rounding; bundle adjustment, whose valley is flat, wants 1e-12). rank=False skips the rank test, which can cost more than the solve.
     None of these is a claim of success: heavy damping also makes dx small. `converged` is decided afterwards, on a
-    fresh linearisation at the answer (opt.at_minimum)."""
+    fresh linearisation at the answer (opt.at_minimum).
+    sparse: with prob.eliminate, the reduced matrix of the kept variables is dense or its non-zero blocks, factorised by a
+    sparse Cholesky. None lets the measured rule of docs/native-kernels.md choose; True or False forces one."""
     st = prob.structure(values)
+    st.choose(sparse)
     rep = SolveReport(held=int(sum((~m).sum() for m in st.free.values())))
     rep.unknowns = sum(m.size for m in st.free.values()) - rep.held
     rho = prob.block_costs(values)
