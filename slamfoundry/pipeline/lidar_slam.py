@@ -24,8 +24,6 @@ wait; step() then waits too, so none is dropped. An error of a search is raised 
 then does nothing else; that keyframe is not searched again and the map is left as it was. A process that forks, or ends, first finishes the searches.
 It does not make the searches cheaper: where the drive runs faster than they do, step() still waits for them.
 
-With SLAMFOUNDRY_THREADS above 1 the candidates of a search are registered at the same time, and the same one wins, with the same bits.
-
 Where the odometry has slipped (`odometry.slipped`, or `lost` if it has no such list), no local map reaches across that step, and the graph holds it so
 loosely that loops between before and after put the two parts together. A direction that a scan does not hold (`odometry.weak`) is not looked at here. A scan without points makes no keyframe.
 A sensor that does not see all round needs `Settings(min_sectors=10)`: Scan Contexts are then compared over the sectors that both have, and a
@@ -37,7 +35,6 @@ as a good one. A scan between two keyframes keeps its odometry to the one before
 import collections
 import json
 import os
-import threading
 import warnings
 import weakref
 from concurrent.futures import ThreadPoolExecutor
@@ -52,29 +49,6 @@ from ..estimation import lio
 from ..frontend import place, registration
 from ..optim import graph, robust, solve
 from ..optim.factors import Noise
-
-
-def _together(f, items, threads):
-    """f of each item, computed by `threads` threads, then given in the order of the items; an error where its item is reached. Threads of their own:
-    a ThreadPoolExecutor takes no work once the interpreter is ending, and queued searches still run then."""
-    out = [None] * len(items)
-
-    def work(first):
-        for n in range(first, len(items), threads):
-            try:
-                out[n] = f(items[n]), None
-            except BaseException as e:
-                out[n] = None, e
-
-    started = [threading.Thread(target=work, args=(k,)) for k in range(threads)]
-    for t in started:
-        t.start()
-    for t in started:
-        t.join()
-    for value, error in out:
-        if error is not None:
-            raise error
-        yield value
 
 
 class Settings(NamedTuple):
@@ -111,7 +85,6 @@ REFUSE_P = 0.999                  # the chi2 quantile above which solve() does n
 FORMAT = 1                        # of the file LidarSLAM.save writes; raise it when its arrays change their meaning
 QUEUE = 32                        # keyframes that may wait for a background search, 64 m of way with the Settings of a street
 
-_CLOUDS = threading.Lock()        # of the kept clouds, which the candidates of a search share when several threads register them
 _BACKGROUND = weakref.WeakSet()   # the LidarSLAMs that have a thread of their own
 
 
@@ -126,12 +99,6 @@ def _before_fork():
 
 if hasattr(os, "register_at_fork"):
     os.register_at_fork(before=_before_fork)
-
-
-def _threads():
-    """SLAMFOUNDRY_THREADS, read as the kernels read it."""
-    s = os.environ.get("SLAMFOUNDRY_THREADS", "").strip()
-    return min(64, max(1, int(s))) if s.isdigit() else 1
 
 
 def _pack(name, x, a):
@@ -356,14 +323,12 @@ class LidarSLAM:
         """The local map of keyframe k as a registration.Cloud. The same earlier keyframes are tried again and again, so the last 32
         clouds are kept, about 100 MB. A map changes only while keyframes still come within its reach, and then it is made anew."""
         name = k, voxel, int(self._near(k)[-1])
-        with _CLOUDS:
-            cloud = self._clouds.pop(name, None)
+        cloud = self._clouds.pop(name, None)
         if cloud is None:
             cloud = registration.Cloud(self._local(k, voxel))
-        with _CLOUDS:
-            self._clouds[name] = cloud                             # the newest at the end
-            if len(self._clouds) > 32:
-                del self._clouds[next(iter(self._clouds))]
+        self._clouds[name] = cloud                                 # the newest at the end
+        if len(self._clouds) > 32:
+            del self._clouds[next(iter(self._clouds))]
         return cloud
 
     def _local(self, k, voxel):
@@ -384,25 +349,17 @@ class LidarSLAM:
             return
         near = old[np.argsort(np.linalg.norm(np.array(self.ring[:len(way)])[old] - self.ring[j], axis=1), kind="stable")[:50]]
         d, shift = place.sc_distance(self.contexts[j], np.array([self.contexts[i] for i in near]), cfg.min_sectors)
-        tried = []                                                 # (keyframe, shift, distance), in the order in which one of them wins
+        src, tried = None, []
         for c in np.argsort(d, kind="stable"):
             i = int(near[c])
             if len(tried) == cfg.candidates or d[c] > cfg.max_context:
                 break
-            if any(abs(way[i] - way[t]) < cfg.reach for t, *_ in tried):         # its neighbour, tried already
+            if any(abs(way[i] - way[t]) < cfg.reach for t in tried):             # its neighbour, tried already
                 continue
-            tried.append((i, int(shift[c]), float(d[c])))
-        if not tried:
-            return
-        src, err = self._cloud(j, 2 * cfg.voxel), np.geterr()
-
-        def register(candidate):
-            with np.errstate(**err):                               # a new thread has NumPy's default
-                return self._register(candidate[0], j, src, *candidate[1:])
-
-        threads = min(_threads(), len(tried))
-        results = _together(register, tried, threads) if threads > 1 else map(register, tried)       # map: none after the one that wins
-        for (i, *_), found in zip(tried, results):
+            tried.append(i)
+            if src is None:
+                src = self._cloud(j, 2 * cfg.voxel)
+            found = self._register(i, j, src, int(shift[c]), float(d[c]))
             if isinstance(found, Loop):
                 self.loops.append(found)
                 return

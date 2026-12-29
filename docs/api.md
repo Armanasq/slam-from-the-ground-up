@@ -7443,8 +7443,6 @@ wait; step() then waits too, so none is dropped. An error of a search is raised 
 then does nothing else; that keyframe is not searched again and the map is left as it was. A process that forks, or ends, first finishes the searches.
 It does not make the searches cheaper: where the drive runs faster than they do, step() still waits for them.
 
-With SLAMFOUNDRY_THREADS above 1 the candidates of a search are registered at the same time, and the same one wins, with the same bits.
-
 Where the odometry has slipped (`odometry.slipped`, or `lost` if it has no such list), no local map reaches across that step, and the graph holds it so
 loosely that loops between before and after put the two parts together. A direction that a scan does not hold (`odometry.weak`) is not looked at here. A scan without points makes no keyframe.
 A sensor that does not see all round needs `Settings(min_sectors=10)`: Scan Contexts are then compared over the sectors that both have, and a

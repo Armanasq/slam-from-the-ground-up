@@ -484,7 +484,7 @@ def test_a_failed_solve_leaves_what_was_applied(unsolved, monkeypatch, fault):
     assert np.array_equal(slam.solve()[0], X) and len(slam.rejected) == 1
 
 
-# ---------------------------------------------------------------- loops searched by a thread of their own, candidates by several
+# ---------------------------------------------------------------- loops searched by a thread of their own
 
 
 def _found(slam):
@@ -503,9 +503,9 @@ def _slow(slam, seed):
 
 
 @pytest.mark.parametrize("seed, ask", [(0, False), (1, True)])
-def test_a_background_search_and_several_threads_give_the_same_bits(rounds, seed, ask, monkeypatch, tmp_path):
-    """The two rounds again, searched by a thread of its own that is late at random, with a queue of 2 that fills, the candidates of a search by 4
-    threads; with `ask`, poses in mid-drive and a save and load there. Known answer: what one thread gave."""
+def test_a_background_search_gives_the_same_bits(rounds, seed, ask, monkeypatch, tmp_path):
+    """The two rounds again, searched by a thread of its own that is late at random, with a queue of 2 that fills and 4 threads in the kernels; with
+    `ask`, poses in mid-drive and a save and load there. Known answer: what one thread gave."""
     T, odo, one = rounds
     rng = np.random.default_rng(3)                                  # the draws of the fixture
     world = town(rng)
@@ -525,7 +525,7 @@ def test_a_background_search_and_several_threads_give_the_same_bits(rounds, seed
             slam = lidar_slam.LidarSLAM.load(tmp_path / "s.npz", slam.odometry, background=True)
             _slow(slam, seed + 1)
     assert slam.trajectory().tobytes() == one.trajectory().tobytes() and _found(slam) == _found(one) and len(slam.loops) >= 5
-    assert deepest == 2 and max(sum(r[0] == j for r in slam.refused) for j, *_ in slam.refused) > 1      # the queue filled; several candidates
+    assert deepest == 2                                             # the queue filled
 
 
 def _quick(register, **kw):
@@ -599,8 +599,7 @@ def test_a_fork_with_searches_waiting():
     assert slam.refused
 
 
-@pytest.mark.parametrize("threads", ["1", "4"])
-def test_the_interpreter_ends_with_searches_waiting(threads):
+def test_the_interpreter_ends_with_searches_waiting():
     """An atexit function then finds every search done, none failed."""
     code = """
 import atexit, time, numpy as np, test_lidar_slam as t
@@ -612,7 +611,7 @@ atexit.register(lambda: (slam.wait(), print("searched", len(slam.refused))))
 print("end of the script", flush=True)
 """
     here = os.path.dirname(os.path.abspath(__file__))
-    env = dict(os.environ, PYTHONPATH=os.pathsep.join([here, os.path.dirname(here), os.environ.get("PYTHONPATH", "")]), SLAMFOUNDRY_THREADS=threads)
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join([here, os.path.dirname(here), os.environ.get("PYTHONPATH", "")]))
     r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0 and not r.stderr and r.stdout.startswith("end of the script\nsearched ") and int(r.stdout.split()[-1]) > 40, r
 
@@ -637,19 +636,3 @@ def test_a_late_search_sees_the_keyframes_of_the_step_that_asked_for_it(monkeypa
         slam.wait()
         drives.append(slam.refused)
     assert drives[0] and drives[1] == drives[0]
-
-
-def test_the_first_candidate_wins_however_long_it_takes(monkeypatch):
-    """Every candidate is a loop, and the best by Scan Context takes the longest. With 4 threads it is still the one that is kept."""
-    def register(i, j, src, shift, context):
-        time.sleep(max(0.0, 0.05 - 0.1 * context))
-        return lidar_slam.Loop(i, j, np.eye(4), np.eye(6), 1.0, context)
-
-    won = []
-    for threads in ("1", "4"):
-        monkeypatch.setenv("SLAMFOUNDRY_THREADS", threads)
-        slam, scans = _quick(register)
-        for P in scans:
-            slam.step(P)
-        won.append([(l.i, l.j) for l in slam.loops])
-    assert won[0] and won[1] == won[0]
