@@ -154,6 +154,42 @@ def _d(**bytes_):
 FIVE = [_d(b0=0x30, b17=0xC0), _d(), _d(b0=0x01), _d(b0=0x03), _d(b0=0x0F)]
 
 
+def test_rematch_setting_reaches_the_tracker(monkeypatch):
+    poses, said = _motion(3), []
+    for on in (False, True):
+        s, _ = _scripted(monkeypatch, poses)
+        s.cfg = s.cfg._replace(rematch=on)
+        track = system.vo.track
+        monkeypatch.setattr(system.vo, "track", lambda *a, track=track, **k: said.append(k) or track(*a))
+        for k in range(3):
+            s.step(IM, IM, k)
+    assert said == [{}] * 2 + [{"rematch": True}] * 2
+
+
+def test_keyframe_rule_counts_the_one_matching_with_rematch(monkeypatch):
+    """Tracking ends with 150 inliers in every frame; one matching from the prediction found `one` of them. The rule, inliers under 0.7
+    of those of the first frame after the keyframe, is to see `one` in both places: keyframes at 65 (under 0.7 of 100) and at 62
+    (under 0.7 of 90). Counting the final 150 gives no keyframe, and a reference of 150 gives one at once."""
+    real, one = system.vo.need_keyframe, [None, 100, 75, 65, 90, 66, 62]
+    poses = _motion(len(one))
+    s, _ = _scripted(monkeypatch, poses)
+    s.cfg = s.cfg._replace(rematch=True)
+    i = np.arange(150) % 40
+    made = system.KeyframeSLAM._new_keyframe
+
+    def make(self, *a):                                                   # as the real one: a new keyframe has no reference yet
+        made(self, *a)
+        self.n_ref, self.since = None, 0
+
+    monkeypatch.setattr(system.KeyframeSLAM, "_new_keyframe", make)
+    monkeypatch.setattr(system.vo, "need_keyframe", real)
+    monkeypatch.setattr(system.vo, "track", lambda *a, rematch: (poses[s.k_last].copy(), i, i, None, one[s.k_last]))
+    for k in range(len(one)):
+        s.step(IM, IM, k)
+    assert [bool(x) for x in s.st["keyframe"]] == [True, False, False, True, False, False, True]
+    assert s.st["inliers"][1:] == [150] * 6                              # the count given out stays the final one
+
+
 def test_distinctive_by_hand():
     D = np.array(FIVE + [_d(), _d(b0=0xFF)] + [_d(b3=7)])        # point 0: five rows; point 4: two; point 9: one
     grp = np.array([0] * 5 + [4, 4] + [9])
