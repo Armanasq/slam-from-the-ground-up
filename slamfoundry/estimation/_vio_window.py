@@ -12,7 +12,7 @@ from ..sensors import preint as pre
 from ._vio_sim import Noise, State, project
 from ._vio_imu import (_Pim, _exp, _imu_jac, _imu_jac_exact, _log, _whiten, check_input, imu_between, imu_residual)
 
-BEHIND = 1e3        # whitened error charged for a point less than 0.1 m in front of the camera; the same in window.cpp
+BEHIND = 1e3        # whitened error charged for a point less than 0.1 m in front of the camera; the same in core/window.h
 
 
 # ---------------------------------------------------------------- sliding window (eq-window-cost)
@@ -455,7 +455,7 @@ class Window:
 
 
 def _pack(X):
-    """States as rows of 21 numbers (R, p, v, b_g, b_a), the layout of slamfoundry/_native/window.cpp."""
+    """States as rows of 21 numbers (R, p, v, b_g, b_a), the layout of slamfoundry/_native/core/window.h."""
     return np.array([np.concatenate([x.R.ravel(), x.p, x.v, x.bg, x.ba]) for x in X])
 
 

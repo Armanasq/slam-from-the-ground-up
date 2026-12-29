@@ -10,6 +10,7 @@
 #include <vector>
 
 constexpr int CHUNK = 64, THREADS = 128;
+using ba::bal_observation, ba::inverse;
 
 // A list of terms in groups (the observations of each camera, the pairs of each block): chunk q holds the terms
 // chunk[q] .. chunk[q + 1] - 1, and group g the chunks group[g] .. group[g + 1] - 1.
@@ -82,7 +83,7 @@ __global__ void sum_points(const Data d) {                                 // on
     for (int i = 0; i < 3; ++i) d.gp[3 * p + i] = g[i];
 }
 
-HD inline void larger(double &m, double v) { if (v > m || v != v) m = v; }  // the maximum, and NaN if there is one
+BA_HD inline void larger(double &m, double v) { if (v > m || v != v) m = v; }  // the maximum, and NaN if there is one
 
 __global__ void largest_of_points(const Data d) {                          // one per chunk of points: |gp|, diag V
     EACH(q, (d.P + CHUNK - 1) / CHUNK);
@@ -103,7 +104,7 @@ __global__ void fold(const Cut cut, int width, const double *part, double *out) 
 
 // ---------------------------------------------------------------- the reduced system
 
-HD inline double damping(const double *v, int x, double mu, bool scaled) { return scaled ? mu * v[4 * x] : mu; }
+BA_HD inline double damping(const double *v, int x, double mu, bool scaled) { return scaled ? mu * v[4 * x] : mu; }
 
 __global__ void invert(const Data d, double mu, bool scaled) {             // one per point: (V + mu D)^-1
     EACH(p, d.P);

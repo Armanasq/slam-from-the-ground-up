@@ -184,12 +184,15 @@ Held-out data for the final check of each kernel, not used while writing it: BAL
 
 ## From C++
 
-Eleven kernels can be used without Python. Their work is in headers under `slamfoundry/_native/core/`, over pointers and sizes, and the `.cpp` file beside each binds it:
+Fourteen of the fifteen C++ kernels can be used without Python. Their work is in headers under `slamfoundry/_native/core/`, over pointers and sizes, and the `.cpp` file beside each binds it:
 
 | Header | Gives | Bound by |
 |---|---|---|
 | `core/kdtree.h` | nearest neighbours, the pairs of a point-to-plane step, covariances of neighbourhoods, eigenvectors of 3 x 3 matrices | `tree.cpp` |
 | `core/sums.h` | H and g of a step of NDT or GICP | `registration.cpp` |
+| `core/features.h` | Hamming distances between binary descriptors, and the two nearest of each; needs GCC or Clang | `features.cpp` |
+| `core/window.h` | the linearisation of the sliding window with the landmarks eliminated, and its cost, both without the prior | `window.cpp` |
+| `core/ba.h` | residuals and Jacobians of the BAL and pinhole cameras, the normal equations, the elimination of the points and its back-substitution | `ba.cpp`, and `ba_cuda.cu` takes one observation and one point block |
 | `core/preint.h` | the preintegration of one IMU interval, with bias derivatives and covariance | `preint.cpp` |
 | `core/place.h` | the scores of all pairs of images from their word weights | `place.cpp` |
 | `core/grid.h` | the two-level search of correlative scan matching | `grid.cpp` |
@@ -204,9 +207,9 @@ Eleven kernels can be used without Python. Their work is in headers under `slamf
 | `core/eig3.h` | eigenvalues and eigenvectors of symmetric 3 x 3 matrices, several at a time | through `core/kdtree.h` |
 | `core/registration.h` | the terms of one pair of a step of NDT or GICP, on the processor and the card | `registration_cuda.cu`, and `core/sums.h` |
 
-Each header keeps its names in a namespace. Add `slamfoundry/_native` to the include path (the headers are in the source package and in the installed one), compile as C++17 with `-ffp-contract=off` and link with the thread library. A bad argument throws `std::invalid_argument`; what has no answer, a matrix without an inverse or eigenvectors that do not converge, is a `false`. Threads come from the `threads::Team` that is passed in (`threads.h`, one folder above `core/`), which reads `SLAMFOUNDRY_THREADS`. These are C++ headers: there is no C interface and no promise that a signature stays. The other kernels are not split this way yet.
+Each header keeps its names in a namespace. Add `slamfoundry/_native` to the include path (the headers are in the source package and in the installed one), compile as C++17 with `-ffp-contract=off` and link with the thread library. Where a header checks an argument, a bad one throws `std::invalid_argument`; what has no answer, a matrix without an inverse or eigenvectors that do not converge, is a `false`. Threads come from the `threads::Team` that is passed in (`threads.h`, one folder above `core/`), which reads `SLAMFOUNDRY_THREADS`. These are C++ headers: there is no C interface and no promise that a signature stays. The other kernels are not split this way yet.
 
-`core/lidar.h` and `core/msckf.h` check none of their sizes and pointers. `chol.cpp` stays whole: with its class moved into a header, its factorisation and solve ran the same instructions, but `again` took 8 % and the symbolic step 3 % longer, and starting both on a 64-byte line did not remove that.
+`core/lidar.h`, `core/msckf.h`, `core/features.h` and `core/window.h` check none of their sizes and pointers, and `core/ba.h` only the pattern of its blocks: the bindings do that. `chol.cpp` stays whole: with its class moved into a header, its factorisation and solve ran the same instructions, but `again` took 8 % and the symbolic step 3 % longer, and starting both on a 64-byte line did not remove that.
 
 [`examples/cpp`](../examples/cpp) aligns a scan to a cloud and preintegrates an IMU interval, built by CMake alone:
 
