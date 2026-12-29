@@ -122,7 +122,7 @@ Held-out data for the final check of each kernel, not used while writing it: BAL
 
 ## From C++
 
-Seven kernels can be used without Python. Their work is in headers under `slamfoundry/_native/core/`, over pointers and sizes, and the `.cpp` file beside each binds it:
+Nine kernels can be used without Python. Their work is in headers under `slamfoundry/_native/core/`, over pointers and sizes, and the `.cpp` file beside each binds it:
 
 | Header | Gives | Bound by |
 |---|---|---|
@@ -133,6 +133,9 @@ Seven kernels can be used without Python. Their work is in headers under `slamfo
 | `core/grid.h` | the two-level search of correlative scan matching | `grid.cpp` |
 | `core/graph.h` | residuals and Jacobians of measured relative poses on SE(2) and SE(3) | `graph.cpp` |
 | `core/direct.h` | reference values, Jacobians and the sums of a step of sparse direct alignment; needs GCC or Clang | `direct.cpp` |
+| `core/tsdf.h` | the normals of a depth image, the blocks that it touches, the voxels of the beams of a scan, and the mesh (adding a depth image to the map is in `tsdf.cpp`); needs GCC or Clang | `tsdf.cpp`, and `tsdf_cuda.cu` takes the walk of a segment |
+| `core/maps.h` | the voxels that a scan hits and crosses, and the occupancy map built from scans; needs GCC or Clang | `maps.cpp` |
+| `core/tiles.h` | the tiles in which that map is kept | through `core/maps.h`, and `maps_cuda.cu` |
 | `core/tree.h` | the search of a built k-d tree, the same lines on the processor and the card | `registration_cuda.cu`, and `core/kdtree.h` |
 | `core/eig3.h` | eigenvalues and eigenvectors of symmetric 3 x 3 matrices, several at a time | through `core/kdtree.h` |
 | `core/registration.h` | the terms of one pair of a step of NDT or GICP, on the processor and the card | `registration_cuda.cu`, and `core/sums.h` |
