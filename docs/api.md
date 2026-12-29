@@ -96,7 +96,7 @@ lookup_latest(..., now, max_age_ns) refuses a "latest" transform older than max_
 
 Constants: `EXTRAPOLATE = ('raise', 'hold', 'twist')`, `METHODS = ('se3', 'so3xr3')`
 
-Also here, from elsewhere in slamfoundry: `int_ns` (core.time), `rigid_fault` (core.pose)
+Also here, from elsewhere in slamfoundry: `apart` (core.time), `int_ns` (core.time), `rigid_fault` (core.pose)
 
 ### `core.frames.ExtrapolationError`
 
@@ -1240,6 +1240,7 @@ resolved to microseconds; int64 nanoseconds hold +-292 years exactly, and the di
 - parse_sec(text): a decimal string of seconds ('1305031102.175304') to int64 ns, exactly, from its digits;
 - to_ns(seconds) / to_sec(ns, epoch): the conversions for numbers, where float rounding is unavoidable and stated;
 - shift(stamps, offset_ns): the time-offset model of chapter 21, t_reference = t_sensor + t_d, applied as integers;
+- apart(a, b): |b - a| of two stamps as uint64. The difference of two int64 numbers need not fit into int64;
 - int_ns(x): a stamp that someone passed in, as int64. NumPy's own casts cut a fraction off and let a large number wrap round, both
   without a word; this raises instead.
 ~~~~
@@ -1279,6 +1280,14 @@ int_ns(x, what='stamps')
     one does not fit.
 ~~~~
 
+### `core.time.apart`
+
+~~~~text
+apart(a, b)
+    |b - a| of int64 stamps (any shapes that broadcast), ns, as uint64: exact over all of int64, where the int64 difference wraps round from
+    2^63 ns on without a word.
+~~~~
+
 ### `core.time.check_step`
 
 ~~~~text
@@ -1313,7 +1322,7 @@ The data types that slamfoundry's readers and estimators share.
   the time the event happened on the sensor's own clock, before any offset correction.
 - Trajectory: poses T_frame_child (4x4, mapping child coordinates to `frame`) at strictly increasing int64 stamps,
   with interpolation through slamfoundry.core.frames (geodesic by default, no extrapolation unless asked). It keeps its own
-  read-only copies of both, so what was checked stays (136 bytes per pose).
+  copies of both, which NumPy will not make writeable again, so what was checked stays (136 bytes per pose).
 - Health: what an estimator says about its last pose, returned by its health().
 ~~~~
 
@@ -1324,6 +1333,13 @@ Also here, from elsewhere in slamfoundry: `check_step` (core.time), `int_ns` (co
 ~~~~text
 Measurement
     fields: sensor_id: str; stamp: int; frame: str; data: Any
+~~~~
+
+### `types.one_of`
+
+~~~~text
+one_of(name, value, words)
+    ValueError unless value is one of words: an option given as a word is never taken for another one.
 ~~~~
 
 ### `types.Health`
@@ -2729,7 +2745,7 @@ problem object for opt.solve. Elimination is analysed at the level of poses (blo
 n Python ints used as bit sets, adj[k] having bit m set when poses k and m share a factor.
 ~~~~
 
-Constants: `SE2 = lie.Group('SE(2)', 3, exp_se2, log_se2, Ad_se2, inv_se2, ...`
+Constants: `SE2 = lie.Group('SE(2)', 3, exp_se2, log_se2, Ad_se2, inv_se2, ...`, `RIGID = 1e-06`
 
 Also here, from elsewhere in slamfoundry: `Ad_se2` (core.lie), `Noise` (optim.factors), `R_to_quat` (core.pose), `exp_se2` (core.lie), `inv_T` (core.pose), `inv_se2` (core.lie), `jr_se2` (core.lie), `log_se2` (core.lie), `quat_to_R` (core.pose)
 
@@ -2769,6 +2785,18 @@ PoseGraph(G, n, factors, priors=(), fixed=(), exact=True)
       Warns when chi2 is over 100 times its degrees of freedom or, beyond chance, under a hundredth of them: the stated deviations
       are then wrong by 10 or more, and the covariance with them. A wrong measurement does this, and so does a covariance or an information in
       the place of the whitener L. Simulated data without noise, residuals below 1e-5 m and rad, are let through.
+~~~~
+
+### `graph.refusal`
+
+~~~~text
+refusal(X, report, loops=(), edges=(), correction=())
+    Why the poses X (n, k, k) that a pose-graph solve returned may not be applied to a map, "" when they may. report: the
+    solve's opt.SolveReport. loops, edges and correction are discrepancies divided by what their noise allows, so a value
+    above 1 refuses: loops, of the loop closures being added, at X; edges, of every other edge, at X; correction, of what
+    the loop changes against what the odometry can have drifted. The caller has the noise model and makes these numbers.
+    The conditions, in this order, the first that fails is named: finite; rotations rigid; cost not above that of the
+    start; the solve arrived (report.converged) or only ran out of iterations; loops; edges; correction.
 ~~~~
 
 ### `graph.read_g2o`
@@ -2912,6 +2940,8 @@ All functions are float64 torch and work on one small problem; r(x, z) returns t
 
 Constants: `torch = _lazy_module('torch')`
 
+Also here, from elsewhere in slamfoundry: `one_of` (core.types)
+
 ### `learned.gn_solve`
 
 ~~~~text
@@ -2968,7 +2998,7 @@ Conventions (those of slamfoundry.lie, chapter 03):
 
 Constants: `L2 = Kernel('L2', lambda u: 0.5 * u ** 2, lambda u: np.ones_li...`
 
-Also here, from elsewhere in slamfoundry: `inv_T` (core.pose)
+Also here, from elsewhere in slamfoundry: `inv_T` (core.pose), `one_of` (core.types)
 
 ### `opt.Kernel`
 
@@ -3209,6 +3239,10 @@ Here chi2 = u^2. Odometry factors (j = i + 1) are trusted; every method below ac
 what switchable constraints, DCS, GNC with known inliers and PCM all assume (the odometry backbone).
 ~~~~
 
+Constants: `LOSSES = ('tls', 'gm')`
+
+Also here, from elsewhere in slamfoundry: `one_of` (core.types)
+
 ### `robust.dcs_scale`
 
 ~~~~text
@@ -3408,7 +3442,7 @@ Problem(manifolds, factors, fixed=None, eliminate=None)
 ### `solve.solve`
 
 ~~~~text
-solve(prob, values, max_iter=100, tau=0.001, g_tol=1e-10, dx_tol=1e-10, f_tol=0.0, rank=True)
+solve(prob, values, max_iter=100, tau=0.001, g_tol=1e-10, dx_tol=1e-10, f_tol=0.0, rank=True, sparse=None)
     Minimise prob from values; returns (values, SolveReport); read its status first. # eq-gn-step
     Each step solves (H + mu D) dx = -g with D = diag(H) (Marquardt) and mu_0 = tau. The gain ratio r is the fall of the cost
     over the fall that the model promised. After an accepted step mu falls to a tenth if r > 3/4 and to a third if r > 1/4.
@@ -3424,6 +3458,8 @@ solve(prob, values, max_iter=100, tau=0.001, g_tol=1e-10, dx_tol=1e-10, f_tol=0.
     cost by at most f_tol of it (0 runs to rounding; bundle adjustment, whose valley is flat, wants 1e-12). rank=False skips the rank test, which can cost more than the solve.
     None of these is a claim of success: heavy damping also makes dx small. `converged` is decided afterwards, on a
     fresh linearisation at the answer (opt.at_minimum).
+    sparse: with prob.eliminate, the reduced matrix of the kept variables is dense or its non-zero blocks, factorised by a
+    sparse Cholesky. None lets the measured rule of docs/native-kernels.md choose; True or False forces one.
 ~~~~
 
 ### `solve.jacobian`
@@ -3479,7 +3515,7 @@ theta) as slamfoundry.lie. Grey levels are floats on the 0 to 255 scale. Nothing
 
 Constants: `cv2 = _lazy_module('cv2')`, `PATTERN = np.array([(0, -2), (-1, -1), (1, -1), (-2, 0), (0, 0), (2...`
 
-Also here, from elsewhere in slamfoundry: `bilinear` (frontend.features), `exp_se3` (core.lie_single), `inv_T` (core.pose), `project` (sensors.camera), `project_jacobian` (sensors.camera), `scharr` (frontend.features), `sgbm_disparity` (sensors.camera)
+Also here, from elsewhere in slamfoundry: `bilinear` (frontend.features), `exp_se3` (core.lie_single), `inv_T` (core.pose), `one_of` (core.types), `project` (sensors.camera), `project_jacobian` (sensors.camera), `scharr` (frontend.features), `sgbm_disparity` (sensors.camera)
 
 ### `direct.pyramid`
 
@@ -4148,7 +4184,7 @@ the SE(3) exponential, so Gauss-Newton converges to the same point; it avoids ne
 
 Constants: `METHODS = ('point_to_point', 'point_to_plane', 'gicp', 'ndt')`
 
-Also here, from elsewhere in slamfoundry: `hat` (core.pose), `inv_T` (core.pose), `make_T` (core.pose), `rotation_angle` (core.pose), `rotvec_to_R` (core.pose), `transform` (core.pose), `umeyama` (core.pose)
+Also here, from elsewhere in slamfoundry: `hat` (core.pose), `inv_T` (core.pose), `make_T` (core.pose), `one_of` (core.types), `rotation_angle` (core.pose), `rotvec_to_R` (core.pose), `transform` (core.pose), `umeyama` (core.pose)
 
 ### `registration.voxel_downsample`
 
@@ -4549,7 +4585,7 @@ and the keyframe that created them. Nothing here reads ground truth.
 
 Constants: `cv2 = _lazy_module('cv2', on_load=lambda m: m.setNumThreads(1))`
 
-Also here, from elsewhere in slamfoundry: `fundamental` (frontend.features), `grid_select` (frontend.features), `huber` (optim.opt), `inv_T` (core.pose), `make_T` (core.pose), `solve` (optim.opt)
+Also here, from elsewhere in slamfoundry: `fundamental` (frontend.features), `grid_select` (frontend.features), `huber` (optim.opt), `inv_T` (core.pose), `make_T` (core.pose), `one_of` (core.types), `solve` (optim.opt)
 
 ### `vo.orb_features`
 
@@ -4963,7 +4999,7 @@ Conventions (chapters 03, 05, 07, 10):
 - The cost is sum_k rho(|r_k|) with the kernels of slamfoundry.opt; all rows of one observation share one IRLS weight.
 ~~~~
 
-Also here, from elsewhere in slamfoundry: `L2` (optim.opt), `SolveReport` (optim.opt), `at_minimum` (optim.opt), `extent` (optim.opt), `huber` (optim.opt), `inv_T` (core.pose), `project` (sensors.camera), `project_jacobian` (sensors.camera)
+Also here, from elsewhere in slamfoundry: `L2` (optim.opt), `SolveReport` (optim.opt), `at_minimum` (optim.opt), `extent` (optim.opt), `huber` (optim.opt), `inv_T` (core.pose), `one_of` (core.types), `project` (sensors.camera), `project_jacobian` (sensors.camera)
 
 ### `ba.State`
 
@@ -5041,6 +5077,23 @@ schur_solve(U, V, W, ci, pj, gc, gp, free)
     the reduced matrix is not positive definite.
 ~~~~
 
+### `ba.schur_pattern`
+
+~~~~text
+schur_pattern(ci, pj, C, P)
+    The blocks of S that are not zero, upper triangle: block row i holds the cameras cols[ptr[i] : ptr[i + 1]], ascending,
+    i and every j > i that sees a point that camera i sees. Returns ptr (C + 1,), cols (K,).
+~~~~
+
+### `ba.schur_blocks`
+
+~~~~text
+schur_blocks(U, Vi, W, ci, pj, gc, gp, ptr, cols)
+    reduced_camera_matrix and the right-hand side with S kept as the blocks of schur_pattern: blocks (K, c, c), block k
+    of row i being S[i, cols[k]], and rhs (C c,) = -g_c + H_cp H_pp^-1 g_p. Vi (P, 3, 3) is H_pp^-1. Every block that the
+    observations fill must be in the pattern, and every diagonal one.
+~~~~
+
 ### `ba.full_hessian`
 
 ~~~~text
@@ -5059,7 +5112,7 @@ free_mask(n_cams, cdim, fixed=())
 ### `ba.solve`
 
 ~~~~text
-solve(prob, s, kernel=L2, fixed=(), method='lm', max_iter=100, tau=0.001, update='nielsen', scaling='marquardt', g_tol=1e-10, dx_tol=1e-10, keep_steps=False)
+solve(prob, s, kernel=L2, fixed=(), method='lm', max_iter=100, tau=0.001, update='nielsen', scaling='marquardt', g_tol=1e-10, dx_tol=1e-10, keep_steps=False, sparse=None, pcg=None)
     Levenberg-Marquardt (or Gauss-Newton, method='gn') with the points eliminated by the Schur complement.
     The iteration is slamfoundry.opt.solve's, step for step: D = diag(H) ('marquardt') or I ('levenberg'), mu_0 = tau
     (marquardt) or tau max diag(H), gain ratio eq-gain, Nielsen's update, the same stopping tests. Only the linear
@@ -5067,6 +5120,16 @@ solve(prob, s, kernel=L2, fixed=(), method='lm', max_iter=100, tau=0.001, update
     accepted steps (dc, dp, D, mu) are kept (key "steps"), for the gauge identity of eq-ba-gauge-step. When the iterations run out,
     converged stays False without a last look: the look costs a linearisation, which local_ba would pay at every
     keyframe.
+
+    sparse: the reduced camera matrix is kept dense, (C cdim)^2 numbers, or as its non-zero blocks, factorised by a sparse
+    Cholesky. None lets the measured rule of docs/native-kernels.md choose, which keeps it dense for few cameras and where
+    most cameras share points; True or False forces one. The two find the same minimum with other rounding. Block-sparse
+    runs on the processor.
+
+    pcg: S is not formed; each step is solved by preconditioned conjugate gradients to a tenth of its first residual
+    (_Iterative), and the iterations end at the same minimum. None takes it only where S cannot be kept: above 12000
+    camera unknowns with a block-sparse form that does not pay. True or False forces it on or off. Then status cannot
+    test for directions that nothing measures (it is the word of stop) and weakest is None.
 ~~~~
 
 ### `ba.FullProblem`
@@ -5340,7 +5403,7 @@ Notation follows Barfoot [@barfoot2026state]: Q is process noise, R is measureme
 Attitude: R_WB maps body to world; the error is local, R_true = R_est Exp(dtheta), as in Sola [@sola2017quaternion].
 ~~~~
 
-Also here, from elsewhere in slamfoundry: `R_to_rotvec` (core.pose), `hat` (core.pose), `rotvec_to_R` (core.pose)
+Also here, from elsewhere in slamfoundry: `R_to_rotvec` (core.pose), `hat` (core.pose), `one_of` (core.types), `rotvec_to_R` (core.pose)
 
 ### `filters.kf_predict`
 
@@ -5702,7 +5765,9 @@ kitti_vertical_correction(P, deg=0.205)
 
 ~~~~text
 voxel_keys(P, size)
-    One int64 per voxel of edge `size`: 21 bits per axis, enough for +-1e6 voxels.
+    One int64 for each point of P (N, 3), the same for two points exactly when they lie in one voxel of edge `size`. While every point is
+    within 2^20 voxels of the origin on every axis, it holds the voxel's three indices, 21 bits each, and keys of two calls can be compared.
+    Further out (map coordinates: a northing of 5000 km is 10^7 voxels of 0.5 m) it numbers the voxels within these points only.
 ~~~~
 
 ### `lio.keep_first_per_voxel`
@@ -6512,7 +6577,7 @@ ponytail: the TUM reader belongs in slamfoundry.datasets; it lives here because 
 
 Constants: `cv2 = _lazy_module('cv2')`, `K_FR3 = np.array([[535.4, 0.0, 320.1], [0.0, 539.2, 247.6], [0.0,...`, `DEPTH_SCALE = 5000.0`, `DEPTH_C = 0.0028`
 
-Also here, from elsewhere in slamfoundry: `inv_T` (core.pose), `quat_to_R` (core.pose)
+Also here, from elsewhere in slamfoundry: `inv_T` (core.pose), `one_of` (core.types), `quat_to_R` (core.pose)
 
 ### `dynamic.tum_dir`
 
@@ -6699,6 +6764,8 @@ A 2D pose is (x, y, theta). se2(x, y, theta) maps scan coordinates into the map:
 Grid cell (i, j) covers [x0 + i r, x0 + (i + 1) r) x [y0 + j r, y0 + (j + 1) r); its index is floor((p - origin) / r).
 The occupancy update reuses chapter 28's beam traversal (maps.scan_update) in the plane z = 0, and its constants.
 ~~~~
+
+Also here, from elsewhere in slamfoundry: `one_of` (core.types)
 
 ### `grid.ring_index`
 
@@ -6949,7 +7016,8 @@ Also here, from elsewhere in slamfoundry: `inv_T` (core.pose)
 
 ~~~~text
 pack(ijk)
-    (N, 3) integer voxel indices to int64 keys. Valid for |index| < 2^20.
+    (N, 3) integer voxel indices to int64 keys. An index needs 21 bits: one outside [-2^20, 2^20) would share the key of another voxel, so it
+    raises ValueError, as the kernels do. NaN and infinite indices are among them.
 ~~~~
 
 ### `maps.unpack`
@@ -7339,7 +7407,7 @@ stays; a single loop across a lost step has nothing that could contradict it. A 
 as a good one. A scan between two keyframes keeps its odometry to the one before it, lost or not.
 ~~~~
 
-Constants: `FORMAT = 1`
+Constants: `REFUSE_P = 0.999`, `FORMAT = 1`
 
 Also here, from elsewhere in slamfoundry: `Noise` (optim.factors), `hat` (core.pose), `inv_T` (core.pose), `transform` (core.pose)
 
@@ -7381,16 +7449,19 @@ LidarSLAM(cfg=Settings(), odometry=None)
 
   .health()
       types.Health of the last scan, that of the odometry. Its pieces are those of the odometry: trajectory() joins them where a loop reaches across. An odometry
-      of your own needs a health() for it.
+      of your own needs a health() for it. why also says when the last solve did not apply a loop.
 
   .solve()
-      Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped. Solved anew when the loops have changed;
-      keyframes that came without a loop hang on the last solve by their odometry, which is where the solver would put them.
+      Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped or refused. Solved anew when the loops have
+      changed; keyframes that came without a loop hang on the last solve by their odometry, which is where the solver would put them.
       The newest keyframes are searched with the part of their maps that is there, and searched again when the drive goes on, so
       that asking changes nothing later.
 
       The loops are chosen with an odometry `doubt` times worse than odo_sigma, and the poses come from odo_sigma itself. An odometry
       that drifts more than it is said to would otherwise outvote right loops, all of them at once.
+
+      A solve is applied only if _corrected lets it (graph.refusal). If not, what was applied before stays, the new loops are tried on top
+      of it one at a time, and those that do not pass are dropped with their reason in `rejected`, str() and health().
 
   .trajectory()
       The corrected pose of every scan (n, 4, 4). A scan between two keyframes keeps its odometry to the one before it.
@@ -7455,7 +7526,9 @@ Nothing here changes what chapter 16's system computes. The profiler wraps funct
 and unwrap() restores them; TwoThreadModel only decides which keyframes local mapping would have refused.
 ~~~~
 
-Constants: `STAGES = ('features', 'track', 'relocalise', 'stereo', 'covisibili...`
+Constants: `STAGES = ('features', 'track', 'relocalise', 'stereo', 'covisibili...`, `POLICIES = ('drop_oldest', 'drop_newest')`
+
+Also here, from elsewhere in slamfoundry: `one_of` (core.types)
 
 ### `profile.Profiler`
 
@@ -7607,14 +7680,14 @@ Nothing here reads ground truth.
 
 Constants: `FORMAT = 1`
 
-Also here, from elsewhere in slamfoundry: `Health` (core.types), `inv_T` (core.pose)
+Also here, from elsewhere in slamfoundry: `Health` (core.types), `inv_T` (core.pose), `rotation_angle` (core.pose)
 
 ### `system.Settings`
 
 ~~~~text
 Settings
     is a NamedTuple
-    fields: window: int = 10; iters: int = 5; rule: tuple = ('ratio', 0.7); n: int = 2000; n_local: int = 30; loops: bool = True; cull: bool = True; reloc: bool = True; theta: float = 100; theta_conn: int = 15; theta_score: int = 30; n_cand: int = 3; min_inliers: int = 50; n_consistent: int = 3; cooldown: int = 10; eg_iters: int = 20; th_depth: float = 35.0; cull_ratio: float = 0.9; cull_obs: int = 3; found_ratio: float = 0.25; sweep: tuple = (); descriptor_policy: str = 'representative'; keep_velocity: bool = False; eg_depth: float | None = None; loop_agree: float = 0.1; grace: int = 5; min_seed: int = 100
+    fields: window: int = 10; iters: int = 5; rule: tuple = ('ratio', 0.7); n: int = 2000; n_local: int = 30; loops: bool = True; cull: bool = True; reloc: bool = True; theta: float = 100; theta_conn: int = 15; theta_score: int = 30; n_cand: int = 3; min_inliers: int = 50; n_consistent: int = 3; cooldown: int = 10; eg_iters: int = 20; th_depth: float = 35.0; cull_ratio: float = 0.9; cull_obs: int = 3; found_ratio: float = 0.25; sweep: tuple = (); descriptor_policy: str = 'representative'; keep_velocity: bool = False; eg_depth: float | None = None; loop_agree: float = 0.1; grace: int = 5; min_seed: int = 100; drift: tuple = (0.05, 0.05)
     Every number the system uses, with its source. ORB-SLAM's numbers are cited in the chapter.
 ~~~~
 
@@ -7661,6 +7734,25 @@ correct_loop(Twc, Twc_meas, edges, loops, loop_kf, neighbours, T_k_new, k, iters
     1641-1695, monocular; a 25-keyframe covisibility window for stereo, lines 1217 and 1310-1330). The loop keyframe
     is held, and one keyframe in every part of the graph not connected to it. depth: see pose_graph. Returns the solved
     poses and the LM history.
+~~~~
+
+### `system.loop_refusal`
+
+~~~~text
+loop_refusal(Twc, X, report, edges, loops, linked, depth, loop_agree=0.1, drift=(0.05, 0.05))
+    Why the poses X that correct_loop made from Twc may not be applied, "" when they may (graph.refusal). edges: the
+    (i, j) pairs that Twc measured; loops: (i, j, Z), the new one last. linked: the odometry reaches from one end of the new
+    loop to the other. depth: median depth of the scene, m.
+
+    The noise model. A relative pose measured once is known to loop_agree of the depth, and to loop_agree rad: two
+    verifications of one loop may differ by that much (Settings.loop_agree). A stretch of odometry adds drift[0] m and
+    drift[1] deg for every metre of way between its two keyframes, the way being that along the keyframes. So an essential
+    edge is allowed both, with its own way. pose_graph gives every edge the same information, a loop like any other, so the
+    new loop is allowed what an essential edge of the median way is; an earlier loop that, or what it was off by before this
+    solve if that is more. The change of the pose of one end of the new loop against the other, the correction, is allowed
+    both with the way round; where nothing links the two ends (two pieces, two maps, frames lost on the way) there is no way
+    round and it is not judged. loop_agree = inf: no noise model, only graph.refusal's conditions on the numbers.
+    What passes although wrong: an error smaller than the drift of a long way round.
 ~~~~
 
 ### `system.redundant_keyframe`
@@ -7749,6 +7841,9 @@ KeyframeSLAM(K, b, voc, cfg=Settings(), max_depth=None, row_offset=None, log=Non
   .close(k, l, T_cw_new, n_inl)
       Correct the loop between the current keyframe k and the loop keyframe l, with k's pose T_CW measured against
       l's map. Moves keyframes (essential graph) and map points (with their creating keyframe).
+      All or nothing: everything is computed first and applied only if loop_refusal lets it. Returns "" when it did, else
+      why not; then the map is as it was, the loop is dropped, and events, log and health() say why. A failure while
+      computing is such a refusal too, with a warning.
 
   .join(other)
       Put another map, of the same camera and vocabulary, into this one. Every keyframe of `other` is looked up in this map as
@@ -7758,6 +7853,8 @@ KeyframeSLAM(K, b, voc, cfg=Settings(), max_depth=None, row_offset=None, log=Non
       The frames and keyframes of `other` are appended, as if its run had followed this one, and the next step() goes on from its last
       frame. The world is this map's. Points that both maps have are not merged. A piece of `other` that is not found stays a piece of
       its own. `other` is not changed.
+      All or nothing: a correction that close() refuses, or a failure on the way, leaves this map as it was, returns 0 and
+      is recorded in events, log and health().
 
   .save(path)
       Write the map to one .npz file: numbers only, no pickle, under exactly this name. It holds everything step(), localise() and
@@ -7820,6 +7917,7 @@ Sim3Graph(n, factors, fixed=())
 Is system A better than system B? A table of medians always names a winner; this module also says when the runs do not.
 
     r = compare(A, B, refs)               A, B: {sequence: [run, ...]}, a run being types.Trajectory or None; refs: {sequence: Trajectory}
+    r = compare(A, B, refs, error="ate_deg")    on another error of score.score, see ERRORS; the default is the ATE of positions
     r = judge(errors_A, errors_B)         the same from numbers you have: {sequence: [error, ...]}, np.inf for a failed run
     print(r)
 
@@ -7832,6 +7930,9 @@ averaged over the sequences: a failed run needs no number then, it ranks last, a
 With one run per system and sequence there is nothing to shuffle within a sequence. The ratios of the errors are ranked across sequences and
 their signs flipped (Wilcoxon's signed ranks); the claim is then about sequences like these, no longer about these ones.
 
+With runs of one sequence only, the answer is about that recording: its runs are draws of it, not independent recordings, and the
+verdict says "on this recording".
+
 Two consequences are arithmetic: three runs each on one sequence never give p below 0.10, and one run each needs six sequences.
 
 What counts as a run. A run is evidence by being independent of the others, and a system that gives the same output every time has
@@ -7843,6 +7944,13 @@ nothing to tell a crash that repeats itself from three crashes. judge and p_valu
 of one run repeated (errors are rounded, counts are whole): each counts, and judge notes where all of a system's are equal. One run
 against ten that vary is a weak test (p is at least 2/11); that the ten all lie above one number is another test, not made here.
 
+A run is scored at the moments it has a pose of, so two runs of unequal density are judged at different moments. compare flags that in the
+verdict where the numbers of scored poses of a sequence's runs differ by more than a tenth; it does not interpolate, and it does not see two
+runs with as many poses at different moments.
+
+One error at a time. The verdict is on the error asked for and on nothing else: the default, the ATE of positions, is the same for a run with
+right positions and every attitude wrong. Where the attitudes of a run are far from the reference's (score.turned_text), the verdict says so.
+
 What it cannot do. It takes the runs it counts as independent and made alike: the same machine, the same load, the same settings. It
 does not know which sensor a trajectory is of: a run of the camera scored against a reference of the IMU carries the distance between
 the two as error. Files name no frame, so nothing is checked there; names that a caller's Trajectory objects give are compared.
@@ -7852,13 +7960,15 @@ With a registry, a CSV file of what each sequence was used for (read_registry), 
 development.
 ~~~~
 
-Constants: `LEVEL = 0.05`, `POWER = 0.8`, `SIMS = 2000`, `SEEN = 0.02`, `AGREE = 0.005`, `MOST = 50`, `USES = ('development', 'held-out')`
+Constants: `LEVEL = 0.05`, `POWER = 0.8`, `SIMS = 2000`, `SEEN = 0.02`, `AGREE = 0.005`, `MOST = 50`, `UNEVEN = 1.1`, `USES = ('development', 'held-out')`, `ERRORS = {'ate_m': 'ATE translation, m: positions after the alignm...`
+
+Also here, from elsewhere in slamfoundry: `turned_text` (evaluation.score)
 
 ### `compare.Verdict`
 
 ~~~~text
 Verdict
-    fields: answer: str; p: float; ratio: float; detectable: float; needed: int = None; why: str = ''; names: tuple = ('A', 'B'); single: bool = False; errors: tuple = (); notes: list = field(default_factory=list); copies: bool = False
+    fields: answer: str; p: float; ratio: float; detectable: float; needed: int = None; why: str = ''; names: tuple = ('A', 'B'); single: bool = False; errors: tuple = (); notes: list = field(default_factory=list); copies: bool = False; uneven: bool = False; what: str = ''; turned: tuple = ()
     answer: 'A', 'B' or 'cannot tell', with names in `names`. ratio: error of A over that of B, medians per sequence, geometric mean over the sequences where
     both are finite. detectable: the ratio (above 1) these runs would have shown four times in five; needed: runs per system and sequence, or
     sequences with one run each, that would show the ratio found, None if more than MOST.
@@ -7892,8 +8002,8 @@ judge(A, B, names=('A', 'B'), registry=None)
 ### `compare.score`
 
 ~~~~text
-score(ref, run, align='se3', max_dt=0.01, clock=0.0, cover=0.9)
-    (error, share of the reference covered, what is wrong or ''). The error is the ATE's RMSE, np.inf for a run that is None, has fewer than
+score(ref, run, align='se3', max_dt=0.01, clock=0.0, cover=0.9, error='ate_m')
+    (error, share of the reference covered, what is wrong or ''). The error is the ATE's RMSE, or another of ERRORS; np.inf for a run that is None, has fewer than
     three poses on the reference's clock, or covers less than `cover` of its seconds: a run that stops early would otherwise look good.
     The share is of seconds that hold a pose, not of samples: a reference at 200 Hz and a run at 20 Hz can cover all of it, and so can a run
     with one pose a second, whose error is then from those moments only. Two trajectories that name different moving frames are scored, with a
@@ -7911,8 +8021,9 @@ late(ref, runs)
 ### `compare.compare`
 
 ~~~~text
-compare(A, B, refs, names=('A', 'B'), align='se3', max_dt=0.01, cover=0.9, clock=0.0, registry=None)
+compare(A, B, refs, names=('A', 'B'), align='se3', max_dt=0.01, cover=0.9, clock=0.0, registry=None, error='ate_m')
     The verdict on trajectories: A and B {sequence: [Trajectory or None, ...]}, refs {sequence: Trajectory}. align as in eval.align.
+    error: the one error the verdict is about, a name of ERRORS. It names what is compared and nothing else is in the verdict.
     clock: by how much the reference's clock may be wrong, s. All runs are scored again with it early and late by that much, and a verdict that does
     not survive both is withdrawn. So is one that does not survive the clock that the runs of both systems give the reference.
     Whole poses are paired and none is interpolated: an offset below half the time between two poses changes no score, and its error stays in all.
@@ -7935,15 +8046,17 @@ Trajectories are arrays of 4x4 poses T_WB(i) (body in world) with timestamps in 
 
 Constants: `MODES = ('se3', 'sim3', 'yaw', 'none')`
 
-Also here, from elsewhere in slamfoundry: `NS` (core.time), `check_step` (core.time), `inv_T` (core.pose), `rotation_angle` (core.pose), `shift` (core.time), `to_ns` (core.time), `umeyama` (core.pose)
+Also here, from elsewhere in slamfoundry: `NS` (core.time), `apart` (core.time), `check_step` (core.time), `inv_T` (core.pose), `rotation_angle` (core.pose), `shift` (core.time), `to_ns` (core.time), `umeyama` (core.pose)
 
 ### `eval.associate`
 
 ~~~~text
 associate(t_ref, t_est, max_dt, offset=0.0)
-    Match each estimate time (shifted by offset) to the nearest reference time within max_dt.
-    Each reference time is used at most once, by the estimate nearest to it. Returns index arrays (i_ref, i_est), in
-    increasing time.
+    Pair estimate times (shifted by offset) with reference times that are at most max_dt away, each used at most once. Every estimate takes its
+    nearest reference time. Of several with the same nearest one, the closest keeps it (of equals the first), and the others are paired with
+    reference times that are nobody's nearest: as many of them as can be, and of those pairings the least sum of |dt|. An estimate that has its
+    nearest time is never moved off it, even where that would make room for one pair more: one pose too many at the end of a run could then move
+    every pair of the run by one. Returns index arrays (i_ref, i_est), in increasing time.
     Both inputs must be sorted. The nearest-neighbour rule follows the TUM benchmark tools [@sturm2012benchmark].
     max_dt and offset have the unit of the times. Two types.Trajectory objects can be given instead: their integer stamps are
     compared, and max_dt and offset are in seconds. Warns when nothing matches because of the clocks or the units.
@@ -8360,6 +8473,13 @@ over time. A comparison of two systems over repeated runs is slamfoundry.compare
 Two more questions, asked on their own: `losses(ref, est)`, how often the estimate was lost and how long it took to come back,
 and `offsets(ref, est)`, how the error depends on a time offset between the two (--losses and --offset of the command).
 
+The alignment fits positions, and ATE translation, the KITTI translation error aside, says nothing of attitudes: a median attitude error
+above 30 deg is warned of, as of a wrong body frame.
+
+The errors are those of the matched poses, and an estimate with fewer poses is judged at fewer moments. So the report says how many of the
+reference's poses in the covered seconds have one, and warns when the estimate's poses lie far apart, or are missing here and there at its own
+step: taking the bad poses out of a file lowers its errors and must not pass unseen.
+
 The numbers are those of eval.py. Errors are in metres and degrees, std is that of the population. The relative error over d
 frames is taken from every pose i to pose i + d of the matched ones. Over L metres, the partner of i is the pose whose distance
 along the reference's path is nearest to L further, and pairs more than a tenth of L off are left out. Both are what evo does
@@ -8368,9 +8488,16 @@ two differ by up to 5e-6 m in the relative error: the rotations there have 7 dig
 rotation is used here. With the same rotations they agree to 1e-12.
 ~~~~
 
-Constants: `STATS = ('rmse', 'mean', 'median', 'std', 'min', 'max')`, `ERRORS = {'ate_m': 'ATE translation m', 'ate_deg': 'ATE rotation d...`, `FULL = 90`
+Constants: `STATS = ('rmse', 'mean', 'median', 'std', 'min', 'max')`, `ERRORS = {'ate_m': 'ATE translation m', 'ate_deg': 'ATE rotation d...`, `FULL = 90`, `SPARSE = 5`, `APART = 0.25`, `HOLES = 0.05`, `TURNED = 30`
 
 Also here, from elsewhere in slamfoundry: `inv_T` (core.pose), `project_to_SO3` (core.pose), `rigid_fault` (core.pose), `rotation_angle` (core.pose)
+
+### `score.turned_text`
+
+~~~~text
+turned_text(median_deg)
+    What to say of a median attitude error, or "" when there is nothing to say.
+~~~~
 
 ### `score.kitti_file`
 
@@ -8391,11 +8518,13 @@ pairs(T_ref, delta, metres)
 
 ~~~~text
 Score
-    fields: matched: int; of: tuple; cover: float; gap: tuple; scale: float; length: float; errors: dict; rpe_pairs: int; delta: str; align: str; kitti: tuple = None; segments: int = 0; reference: str = ''; timed: bool = True; name: str = 'estimate'; x: np.ndarray = field(default=None, repr=False); ref: np.ndarray = field(default=None, repr=False); ref_x: np.ndarray = field(default=None, repr=False); T_ref: np.ndarray = field(default=None, repr=False); T_est: np.ndarray = field(default=None, repr=False); e: np.ndarray = field(default=None, repr=False)
+    fields: matched: int; of: tuple; cover: float; gap: tuple; scale: float; length: float; errors: dict; rpe_pairs: int; delta: str; align: str; kitti: tuple = None; segments: int = 0; reference: str = ''; timed: bool = True; name: str = 'estimate'; x: np.ndarray = field(default=None, repr=False); ref: np.ndarray = field(default=None, repr=False); ref_x: np.ndarray = field(default=None, repr=False); T_ref: np.ndarray = field(default=None, repr=False); T_est: np.ndarray = field(default=None, repr=False); e: np.ndarray = field(default=None, repr=False); in_cover: int = 0; warnings: list = field(default_factory=list)
     errors: {"ate_m": {"rmse": .., ...}, "ate_deg", "rpe_m", "rpe_deg"}, the last two missing if no pair is delta apart.
     cover: per cent of the reference's seconds that hold a matched pose, as compare counts them. gap: (length, from, to) of the
     longest stretch without one, s after the reference's first pose. kitti: (per cent, deg per 100 m), None where the path is
-    not long enough. x, T_ref, T_est, e: time (or frame), matched poses, the estimate aligned, position errors, for a figure.
+    not long enough. in_cover: the reference's poses in the seconds that hold a matched one, of which `matched` have an estimate. warnings: what
+    to say of the estimate's density (with stamps) and of attitudes that are far off (turned_text). x, T_ref, T_est, e: time (or frame),
+    matched poses, the estimate aligned, position errors, for a figure.
 ~~~~
 
 ### `score.score`

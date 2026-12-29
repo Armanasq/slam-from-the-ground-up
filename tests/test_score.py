@@ -42,6 +42,34 @@ def test_five_poses_by_hand():
     assert r.rpe_pairs == 4 and r.matched == 5 and r.cover == 100 and r.gap == (1, 0, 1) and r.kitti is None
 
 
+def thinned():
+    """100 s of a reference at 10 Hz and an estimate of it that is 3 m off at nine poses of ten and right at the tenth."""
+    n = 1001
+    t = np.arange(n) * 10**8
+    p = np.outer(0.1 * np.arange(n), [1, 0, 0]) + np.outer(np.sin(0.01 * np.arange(n)), [0, 5, 0])
+    q = p.copy()
+    q[np.arange(n) % 10 != 0, 2] += 3 * np.where(np.arange(n) % 2, 1, -1)[np.arange(n) % 10 != 0]
+    return Trajectory(t, poses(p)), Trajectory(t, poses(q))
+
+
+def test_taking_the_bad_poses_out_is_said():
+    ref, est = thinned()
+    whole = score.score(ref, est)
+    assert whole.in_cover == 1001 == whole.matched and whole.warnings == [] and "1001 of the reference's 1001 poses" in str(whole)
+    good = score.score(ref, est[::10])
+    assert good.errors["ate_m"]["rmse"] < 1e-9 and good.cover == 100 and (good.matched, good.in_cover) == (101, 1001)
+    assert "101 of the reference's 1001 poses" in str(good) and "a pose every 1 s and the reference one every 0.1 s" in str(good)
+    # half of the poses gone here and there, the step left as it was: said against the estimate's own step
+    keep = np.sort(np.random.default_rng(0).choice(1001, 600, replace=False))
+    holes = score.score(ref, est[keep])
+    assert len(holes.warnings) == 1 and "% of the poses that the estimate's own step of 0.1 s calls for" in holes.warnings[0]
+    said = int(holes.warnings[0].split()[0])
+    assert 36 <= said <= 41                                               # 401 of 1001 are gone
+    # what is not said: a camera at 20 Hz against a reference at 200 Hz, and a few poses in a hundred that are missing
+    fast = Trajectory(np.arange(2000) * 5 * 10**6, poses(np.outer(np.arange(2000.0), [1e-2, 0, 0]) + np.outer(np.sin(np.arange(2000) / 100), [0, 1, 0])))
+    assert score.score(fast, fast[::10]).warnings == [] and score.score(ref, est[np.arange(1001) % 40 != 7]).warnings == []
+
+
 def test_delta_in_metres_and_frames():
     r = score.score(*five(), align="none", delta=2, metres=True)              # pairs (0,2), (1,3), (2,4): 0.5, 0, 0.5 m
     assert r.rpe_pairs == 3 and r.errors["rpe_m"]["rmse"] == pytest.approx(np.sqrt(0.5 / 3))

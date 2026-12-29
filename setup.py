@@ -78,7 +78,7 @@ class Build(build_ext):
             raise CompileError(f"nvcc could not build {ext.name}")
 
 
-headers = [str(p) for p in (*HERE.glob("*.h"), *HERE.glob("*.rs"))]
+headers = [str(p) for p in (*HERE.rglob("*.h"), *HERE.glob("*.rs"))]   # a changed header builds its kernels again
 ext = [Pybind11Extension(f"slamfoundry._native.{p.stem}", [str(p)], cxx_std=17, optional=True, depends=headers,
                          extra_compile_args=["-O3", "-ffp-contract=off"]) for p in sorted(HERE.glob("*.cpp"))]
 if shutil.which("nvcc"):

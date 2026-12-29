@@ -24,7 +24,11 @@ def test_associate_against_brute_force():
             if abs(te[k] - tr[r]) <= 0.2 and (r not in want or abs(te[k] - tr[r]) < abs(te[want[r]] - tr[r])):
                 want[r] = k
         i, j = ev.associate(tr, te, 0.2)
-        assert dict(zip(i.tolist(), j.tolist())) == want
+        got = dict(zip(i.tolist(), j.tolist()))
+        assert {r: got.get(r) for r in want} == want and len(set(got.values())) == len(got)
+        for r in set(got) - set(want):                   # only an estimate that lost its nearest time to a closer one is given another
+            k = got[r]
+            assert near[k] in want and want[near[k]] != k and abs(te[k] - tr[r]) <= 0.2
 
 
 # ---- certify.langevin: the density on SO(3), volume element included ----

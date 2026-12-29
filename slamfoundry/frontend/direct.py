@@ -15,6 +15,7 @@ from .features import bilinear, scharr
 from ..core.lie_single import exp_se3
 from ..core.pose import inv_T
 from .. import _native
+from ..core.types import one_of
 
 # DSO's residual pattern: eight pixels spread over a 5 x 5 window, the bottom-right neighbour left out (DSO Fig. 4)
 PATTERN = np.array([(0, -2), (-1, -1), (1, -1), (-2, 0), (0, 0), (2, 0), (-1, 1), (0, 2)], float)
@@ -97,6 +98,7 @@ def align_affine(T, I, center, size, p0, method="ic", levels=0, iters=50, eps=1e
     Hessian computed once per level). levels > 0 runs coarse to fine on a pyramid. A level stops when the template's
     corners move less than eps pixels in a step. history (a list) receives (level, p at level 0) after each step.
     Returns p (level-0 units) and the number of iterations per level. A level that took all of `iters` has not settled."""
+    one_of("method", method, ("ic", "fa"))
     PT, PI = pyramid(T, levels), pyramid(I, levels)
     p, n_it = np.array(p0, float), []
     for L in range(levels, -1, -1):
@@ -258,6 +260,7 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
     False fixes (a, b). Returns T21, (a, b) and a dict: iterations per level, the RMS and the share of residuals
     inside the image at the end, the seconds per iteration, and lost: at the finest level fewer than 50 points were left
     in the image. A wrong minimum shows only in a large RMS."""
+    one_of("method", method, ("ic", "fc"))
     T = np.eye(4) if T21 is None else np.array(T21, float)
     a, b = map(float, ab)
     P1 = pyr1 if pyr1 is not None else pyramid(I1, levels)

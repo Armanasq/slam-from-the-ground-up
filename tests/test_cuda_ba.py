@@ -95,7 +95,7 @@ def same_path(p, s, **kw):
     return h
 
 
-@pytest.mark.parametrize("kw", [{}, dict(fixed=[0, 3]), dict(scaling="levenberg"), dict(fixed=[0, 1], update="tenfold"),
+@pytest.mark.parametrize("kw", [{}, dict(fixed=[0, 3]), dict(scaling="levenberg"), dict(fixed=[0, 1], update="marquardt"),
                                 dict(fixed=[0, 1], method="gn")], ids=str)
 def test_solve_takes_the_same_path(kw):
     p, s, _ = scene(8, 60, 800, seed=2)                                     # every point is seen by several cameras

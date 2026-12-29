@@ -15,6 +15,7 @@ from . import twoview as tv
 from .features import grid_select, fundamental, _popcount64
 from ..optim.opt import solve, huber
 from ..core.pose import inv_T, make_T
+from ..core.types import one_of
 
 
 
@@ -254,6 +255,10 @@ def need_keyframe(rule, n_inl, n_ref, since, b_over_z=np.inf):
     For a single camera b_over_z (baseline to the last keyframe over the median depth of the tracked points) must
     first reach 0.02 (eq-vo-parallax): below it a new keyframe could triangulate little. Then a frame with fewer than
     50 inliers is always a keyframe."""
+    if isinstance(rule, str):
+        one_of("rule", rule, ("every",))
+    else:
+        one_of("rule's kind", rule[0], ("ratio", "every_n"))
     if b_over_z < 0.02:
         return False
     if n_inl < 50:

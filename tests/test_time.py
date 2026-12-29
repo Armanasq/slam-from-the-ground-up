@@ -4,6 +4,7 @@ Known answers: decimal digits written by hand; the float64 grid (2^-22 s at 1.4e
 """
 import contextlib
 import os
+import warnings
 from pathlib import Path
 import numpy as np
 import pytest
@@ -102,3 +103,12 @@ def test_stamps_in_another_unit_are_noticed_when_they_become_seconds(tmp_path, s
     for use in (a.seconds, lambda: ev.associate(a, a, 0.01), lambda: tum.write_trajectory(tmp_path / "t.txt", a)):
         with pytest.warns(RuntimeWarning, match="ns apart") if wrong else contextlib.nullcontext():
             use()
+
+
+def test_how_far_apart_two_stamps_are_over_all_of_int64():
+    lo, hi = -2**63, 2**63 - 1
+    assert tm.apart(lo, hi) == tm.apart(hi, lo) == 2**64 - 1 and tm.apart(5, 5) == 0
+    assert list(tm.apart(np.array([-3, 7, lo]), np.array([4, 2, 0]))) == [7, 5, 2**63]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")                         # as an int64 difference the step is -2: "are they in s, ms or us?"
+        tm.check_step(np.array([lo + 1, hi]))
