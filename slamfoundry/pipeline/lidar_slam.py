@@ -4,6 +4,7 @@
     for scan in scans:                     # (N, 3) in the sensor's frame, m, de-skewed if the sensor moves fast
         slam.step(scan)
     T = slam.trajectory()                  # (n, 4, 4), one pose per scan, in the frame of the first
+    slam = LidarSLAM(background=True)      # the same result, the loops searched by a thread of their own: step() does not wait for them
     print(slam)                            # loops kept, and why the others were not
     slam.save("drive.npz")                 # LidarSLAM.load("drive.npz") goes on where this one stands
     vol = tsdf.build(T, scans, v=0.2, trunc=0.6)       # a map from the corrected poses (mapping.tsdf, or maps.build)
@@ -16,6 +17,15 @@ lio.weak_directions names counts for nothing in a loop).
 The graph holds the odometry between keyframes and the loops, and is solved when a trajectory is asked for, by graduated
 non-convexity (robust.gnc), which drops loops that the others contradict.
 
+With `background=True` step() runs the odometry and hands each keyframe whose local map is complete to one thread, which searches them in their order, each
+with the keyframes and the lost scans of the step that handed it over: loops, poses and covariances are the same bits as without, whatever the timing.
+solve(), trajectory(), save() and str() wait for the searches, as does wait(), after which `loops` and `refused` are complete. At most QUEUE keyframes
+wait; step() then waits too, so none is dropped. An error of a search is raised once, by the next call of step(), health(), wait() or one of these, which
+then does nothing else; that keyframe is not searched again and the map is left as it was. A process that forks, or ends, first finishes the searches.
+It does not make the searches cheaper: where the drive runs faster than they do, step() still waits for them.
+
+With SLAMFOUNDRY_THREADS above 1 the candidates of a search are registered at the same time, and the same one wins, with the same bits.
+
 Where the odometry has slipped (`odometry.slipped`, or `lost` if it has no such list), no local map reaches across that step, and the graph holds it so
 loosely that loops between before and after put the two parts together. A direction that a scan does not hold (`odometry.weak`) is not looked at here. A scan without points makes no keyframe.
 A sensor that does not see all round needs `Settings(min_sectors=10)`: Scan Contexts are then compared over the sectors that both have, and a
@@ -24,9 +34,13 @@ place is found again when it is seen about the same way. Without it a sensor of 
 What it cannot do. A place that looks the same in two parts of a building passes the overlap test, and if no other loop contradicts it, it
 stays; a single loop across a lost step has nothing that could contradict it. A wrong pose that the odometry does not report as lost is taken
 as a good one. A scan between two keyframes keeps its odometry to the one before it, lost or not."""
+import collections
 import json
 import os
+import threading
 import warnings
+import weakref
+from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
 
 import numpy as np
@@ -38,6 +52,29 @@ from ..estimation import lio
 from ..frontend import place, registration
 from ..optim import graph, robust, solve
 from ..optim.factors import Noise
+
+
+def _together(f, items, threads):
+    """f of each item, computed by `threads` threads, then given in the order of the items; an error where its item is reached. Threads of their own:
+    a ThreadPoolExecutor takes no work once the interpreter is ending, and queued searches still run then."""
+    out = [None] * len(items)
+
+    def work(first):
+        for n in range(first, len(items), threads):
+            try:
+                out[n] = f(items[n]), None
+            except BaseException as e:
+                out[n] = None, e
+
+    started = [threading.Thread(target=work, args=(k,)) for k in range(threads)]
+    for t in started:
+        t.start()
+    for t in started:
+        t.join()
+    for value, error in out:
+        if error is not None:
+            raise error
+        yield value
 
 
 class Settings(NamedTuple):
@@ -72,6 +109,29 @@ class Loop(NamedTuple):
 
 REFUSE_P = 0.999                  # the chi2 quantile above which solve() does not apply what a graph with loops gave: of right ones, 1 in 1000
 FORMAT = 1                        # of the file LidarSLAM.save writes; raise it when its arrays change their meaning
+QUEUE = 32                        # keyframes that may wait for a background search, 64 m of way with the Settings of a street
+
+_CLOUDS = threading.Lock()        # of the kept clouds, which the candidates of a search share when several threads register them
+_BACKGROUND = weakref.WeakSet()   # the LidarSLAMs that have a thread of their own
+
+
+def _before_fork():
+    """A child has the memory of the process and none of its threads: the searches are finished and the threads ended first."""
+    for slam in list(_BACKGROUND):
+        slam._reap(0)
+        slam._worker.shutdown()
+        slam._worker = None
+    _BACKGROUND.clear()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(before=_before_fork)
+
+
+def _threads():
+    """SLAMFOUNDRY_THREADS, read as the kernels read it."""
+    s = os.environ.get("SLAMFOUNDRY_THREADS", "").strip()
+    return min(64, max(1, int(s))) if s.isdigit() else 1
 
 
 def _pack(name, x, a):
@@ -105,8 +165,11 @@ def _cover(src, tgt, T, near, least=0.0):
 
 
 class LidarSLAM:
-    def __init__(self, cfg=Settings(), odometry=None):
+    def __init__(self, cfg=Settings(), odometry=None, background=False):
         self.cfg, self.odometry = cfg, odometry if odometry is not None else lio.Odometry()
+        self.background = background                               # search for loops in a thread of its own, see the module
+        self._worker, self._queue, self._error = None, collections.deque(), None
+        self._seen = None                                          # in a background search: (keyframes, _breaks()) of the step that asked for it
         self.way = []                                              # m driven at each scan
         self.key, self.scans, self.contexts, self.ring = [], [], [], []      # keyframes: number of the scan, points, descriptor, ring key
         self.loops, self.refused = [], []                          # Loop; (j, i, reason)
@@ -117,10 +180,52 @@ class LidarSLAM:
         self.solved = None                                         # (the loops solved with, poses, weights, chi2, dof)
         self.rejected = []                                         # (j, i, why): loops that solve() did not apply
 
+    def _submit(self, j):
+        """Hands keyframe j to the thread that searches, with what a search in this step would see; waits where QUEUE are waiting."""
+        if self._worker is None:
+            self._worker = ThreadPoolExecutor(1, "LidarSLAM")
+            _BACKGROUND.add(self)
+        self._reap(QUEUE - 1)
+        self._queue.append(self._worker.submit(self._behind, j, (len(self.key), self._breaks()), np.geterr()))
+
+    def _behind(self, j, seen, err):
+        """_search(j) in the thread that searches, as the step that asked for it would have run it: the keyframes of then, and its NumPy error state."""
+        self._seen = seen
+        try:
+            with np.errstate(**err):
+                self._search(j)
+        finally:
+            self._seen = None
+
+    def _reap(self, left):
+        """Waits until at most `left` searches are queued, and takes in those that are done. The first error is kept for _raise."""
+        while self._queue and (len(self._queue) > left or self._queue[0].done()):
+            e = self._queue[0].exception()                         # waits; still queued if an interrupt ends the wait
+            self._queue.popleft()
+            if e is None:
+                continue
+            if self._error is None:
+                self._error = e
+            else:
+                warnings.warn(f"another background loop search failed: {type(e).__name__}: {e}", RuntimeWarning, stacklevel=2)
+
+    def _raise(self):
+        """The error of a background search, once, with its traceback; without waiting."""
+        self._reap(len(self._queue))
+        if self._error is not None:
+            e, self._error = self._error, None
+            raise e
+
+    def wait(self):
+        """Until no background search is queued: `loops` and `refused` are then those of a LidarSLAM without one. An error of a search is raised here."""
+        self._reap(0)
+        self._raise()
+
     def save(self, path):
         """Writes everything that step(), solve() and trajectory() use to one .npz file, numbers only and no pickle, under exactly this
         name; a file already there is replaced only once the new one is complete. Of the odometry it stores the attributes without a
         leading underscore and, of its local map `lmap`, the points and settings."""
+        self.wait()
         if not self.key:
             raise ValueError("there is no keyframe yet: nothing to save")
         loops = self.loops
@@ -148,10 +253,10 @@ class LidarSLAM:
         os.replace(part, path)
 
     @classmethod
-    def load(cls, path, odometry=None):
+    def load(cls, path, odometry=None, background=False):
         """The LidarSLAM that save() wrote; step() goes on as if it had never stopped. odometry: a new one of the class that was
-        saved, lio.Odometry() by default. Loading runs no code from the file; one that cannot be read raises ValueError."""
-        slam = cls(odometry=odometry)
+        saved, lio.Odometry() by default; background as in LidarSLAM(). Loading runs no code from the file; one that cannot be read raises ValueError."""
+        slam = cls(odometry=odometry, background=background)
         odo = slam.odometry
         with open(path, "rb") as f:
             try:
@@ -200,6 +305,7 @@ class LidarSLAM:
         """One scan. Returns its pose by odometry; the corrected ones come from trajectory(). t: when it was taken, passed on to the odometry
         (lio.Odometry.step), which then allows for scans that are missing. None where the odometry has no pose yet (a first scan with too few points):
         that scan is not counted, and trajectory() has no pose for it."""
+        self._raise()
         P = np.asarray(P, float)
         T = self.odometry.step(P) if t is None else self.odometry.step(P, t=t)
         if T is None:
@@ -219,13 +325,14 @@ class LidarSLAM:
             self.contexts.append(sc)
             self.ring.append(place.ring_key(sc))
         while self.done < len(self.key) and self.way[-1] - self.way[self.key[self.done]] >= self.cfg.reach:
-            self._search(self.done)
+            (self._submit if self.background else self._search)(self.done)
             self.done += 1
         return T
 
     def health(self):
         """types.Health of the last scan, that of the odometry. Its pieces are those of the odometry: trajectory() joins them where a loop reaches across. An odometry
         of your own needs a health() for it. why also says when the last solve did not apply a loop."""
+        self._raise()
         h = self.odometry.health()
         if not self.rejected:
             return h
@@ -241,19 +348,22 @@ class LidarSLAM:
 
     def _near(self, k):
         """The keyframes within `reach` of way of keyframe k, with no lost scan in between."""
-        way, breaks = np.array([self.way[i] for i in self.key]), self._breaks()
+        nk, breaks = self._seen or (len(self.key), self._breaks())
+        way = np.array([self.way[i] for i in self.key[:nk]])
         return np.flatnonzero((np.abs(way - way[k]) <= self.cfg.reach) & (breaks == breaks[k]))
 
     def _cloud(self, k, voxel):
         """The local map of keyframe k as a registration.Cloud. The same earlier keyframes are tried again and again, so the last 32
         clouds are kept, about 100 MB. A map changes only while keyframes still come within its reach, and then it is made anew."""
         name = k, voxel, int(self._near(k)[-1])
-        cloud = self._clouds.pop(name, None)
+        with _CLOUDS:
+            cloud = self._clouds.pop(name, None)
         if cloud is None:
             cloud = registration.Cloud(self._local(k, voxel))
-        self._clouds[name] = cloud                                 # the newest at the end
-        if len(self._clouds) > 32:
-            del self._clouds[next(iter(self._clouds))]
+        with _CLOUDS:
+            self._clouds[name] = cloud                             # the newest at the end
+            if len(self._clouds) > 32:
+                del self._clouds[next(iter(self._clouds))]
         return cloud
 
     def _local(self, k, voxel):
@@ -265,26 +375,34 @@ class LidarSLAM:
         return P[lio.keep_first_per_voxel(P, voxel)]
 
     def _search(self, j):
-        cfg, way = self.cfg, np.array([self.way[i] for i in self.key])
+        cfg, way = self.cfg, np.array([self.way[i] for i in self.key[:self._seen and self._seen[0]]])
         if way[j] - self.searched < cfg.spacing:
             return
         self.searched = way[j]
         old = np.flatnonzero(way < way[j] - cfg.gap)
         if not len(old):
             return
-        near = old[np.argsort(np.linalg.norm(np.array(self.ring)[old] - self.ring[j], axis=1), kind="stable")[:50]]
+        near = old[np.argsort(np.linalg.norm(np.array(self.ring[:len(way)])[old] - self.ring[j], axis=1), kind="stable")[:50]]
         d, shift = place.sc_distance(self.contexts[j], np.array([self.contexts[i] for i in near]), cfg.min_sectors)
-        src, tried = None, []
+        tried = []                                                 # (keyframe, shift, distance), in the order in which one of them wins
         for c in np.argsort(d, kind="stable"):
             i = int(near[c])
             if len(tried) == cfg.candidates or d[c] > cfg.max_context:
                 break
-            if any(abs(way[i] - way[t]) < cfg.reach for t in tried):             # its neighbour, tried already
+            if any(abs(way[i] - way[t]) < cfg.reach for t, *_ in tried):         # its neighbour, tried already
                 continue
-            tried.append(i)
-            if src is None:
-                src = self._cloud(j, 2 * cfg.voxel)
-            found = self._register(i, j, src, int(shift[c]), float(d[c]))
+            tried.append((i, int(shift[c]), float(d[c])))
+        if not tried:
+            return
+        src, err = self._cloud(j, 2 * cfg.voxel), np.geterr()
+
+        def register(candidate):
+            with np.errstate(**err):                               # a new thread has NumPy's default
+                return self._register(candidate[0], j, src, *candidate[1:])
+
+        threads = min(_threads(), len(tried))
+        results = _together(register, tried, threads) if threads > 1 else map(register, tried)       # map: none after the one that wins
+        for (i, *_), found in zip(tried, results):
             if isinstance(found, Loop):
                 self.loops.append(found)
                 return
@@ -325,13 +443,14 @@ class LidarSLAM:
         """Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped or refused. Solved anew when the loops have
         changed; keyframes that came without a loop hang on the last solve by their odometry, which is where the solver would put them.
         The newest keyframes are searched with the part of their maps that is there, and searched again when the drive goes on, so
-        that asking changes nothing later.
+        that asking changes nothing later. Background searches are waited for first.
 
         The loops are chosen with an odometry `doubt` times worse than odo_sigma, and the poses come from odo_sigma itself. An odometry
         that drifts more than it is said to would otherwise outvote right loops, all of them at once.
 
         A solve is applied only if _corrected lets it (graph.refusal). If not, what was applied before stays, the new loops are tried on top
         of it one at a time, and those that do not pass are dropped with their reason in `rejected`, str() and health()."""
+        self.wait()
         if self.done < len(self.key):                              # the last keyframes have no scans after them
             self._ahead = self.done, self.searched, len(self.loops), len(self.refused)
             while self.done < len(self.key):

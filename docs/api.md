@@ -7423,6 +7423,7 @@ SLAM with a LiDAR alone: odometry, loop closures between local maps, and a pose 
     for scan in scans:                     # (N, 3) in the sensor's frame, m, de-skewed if the sensor moves fast
         slam.step(scan)
     T = slam.trajectory()                  # (n, 4, 4), one pose per scan, in the frame of the first
+    slam = LidarSLAM(background=True)      # the same result, the loops searched by a thread of their own: step() does not wait for them
     print(slam)                            # loops kept, and why the others were not
     slam.save("drive.npz")                 # LidarSLAM.load("drive.npz") goes on where this one stands
     vol = tsdf.build(T, scans, v=0.2, trunc=0.6)       # a map from the corrected poses (mapping.tsdf, or maps.build)
@@ -7435,6 +7436,15 @@ lio.weak_directions names counts for nothing in a loop).
 The graph holds the odometry between keyframes and the loops, and is solved when a trajectory is asked for, by graduated
 non-convexity (robust.gnc), which drops loops that the others contradict.
 
+With `background=True` step() runs the odometry and hands each keyframe whose local map is complete to one thread, which searches them in their order, each
+with the keyframes and the lost scans of the step that handed it over: loops, poses and covariances are the same bits as without, whatever the timing.
+solve(), trajectory(), save() and str() wait for the searches, as does wait(), after which `loops` and `refused` are complete. At most QUEUE keyframes
+wait; step() then waits too, so none is dropped. An error of a search is raised once, by the next call of step(), health(), wait() or one of these, which
+then does nothing else; that keyframe is not searched again and the map is left as it was. A process that forks, or ends, first finishes the searches.
+It does not make the searches cheaper: where the drive runs faster than they do, step() still waits for them.
+
+With SLAMFOUNDRY_THREADS above 1 the candidates of a search are registered at the same time, and the same one wins, with the same bits.
+
 Where the odometry has slipped (`odometry.slipped`, or `lost` if it has no such list), no local map reaches across that step, and the graph holds it so
 loosely that loops between before and after put the two parts together. A direction that a scan does not hold (`odometry.weak`) is not looked at here. A scan without points makes no keyframe.
 A sensor that does not see all round needs `Settings(min_sectors=10)`: Scan Contexts are then compared over the sectors that both have, and a
@@ -7445,7 +7455,7 @@ stays; a single loop across a lost step has nothing that could contradict it. A 
 as a good one. A scan between two keyframes keeps its odometry to the one before it, lost or not.
 ~~~~
 
-Constants: `REFUSE_P = 0.999`, `FORMAT = 1`
+Constants: `REFUSE_P = 0.999`, `FORMAT = 1`, `QUEUE = 32`
 
 Also here, from elsewhere in slamfoundry: `Noise` (optim.factors), `hat` (core.pose), `inv_T` (core.pose), `transform` (core.pose)
 
@@ -7470,16 +7480,19 @@ Loop
 ### `lidar_slam.LidarSLAM`
 
 ~~~~text
-LidarSLAM(cfg=Settings(), odometry=None)
+LidarSLAM(cfg=Settings(), odometry=None, background=False)
+
+  .wait()
+      Until no background search is queued: `loops` and `refused` are then those of a LidarSLAM without one. An error of a search is raised here.
 
   .save(path)
       Writes everything that step(), solve() and trajectory() use to one .npz file, numbers only and no pickle, under exactly this
       name; a file already there is replaced only once the new one is complete. Of the odometry it stores the attributes without a
       leading underscore and, of its local map `lmap`, the points and settings.
 
-  .load(path, odometry=None)
+  .load(path, odometry=None, background=False)
       The LidarSLAM that save() wrote; step() goes on as if it had never stopped. odometry: a new one of the class that was
-      saved, lio.Odometry() by default. Loading runs no code from the file; one that cannot be read raises ValueError.
+      saved, lio.Odometry() by default; background as in LidarSLAM(). Loading runs no code from the file; one that cannot be read raises ValueError.
 
   .step(P, t=None)
       One scan. Returns its pose by odometry; the corrected ones come from trajectory(). t: when it was taken, passed on to the odometry
@@ -7494,7 +7507,7 @@ LidarSLAM(cfg=Settings(), odometry=None)
       Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped or refused. Solved anew when the loops have
       changed; keyframes that came without a loop hang on the last solve by their odometry, which is where the solver would put them.
       The newest keyframes are searched with the part of their maps that is there, and searched again when the drive goes on, so
-      that asking changes nothing later.
+      that asking changes nothing later. Background searches are waited for first.
 
       The loops are chosen with an odometry `doubt` times worse than odo_sigma, and the poses come from odo_sigma itself. An odometry
       that drifts more than it is said to would otherwise outvote right loops, all of them at once.
