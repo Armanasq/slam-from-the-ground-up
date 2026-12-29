@@ -9,6 +9,13 @@ over time. A comparison of two systems over repeated runs is slamfoundry.compare
 Two more questions, asked on their own: `losses(ref, est)`, how often the estimate was lost and how long it took to come back,
 and `offsets(ref, est)`, how the error depends on a time offset between the two (--losses and --offset of the command).
 
+The alignment fits positions, and ATE translation, the KITTI translation error aside, says nothing of attitudes: a median attitude error
+above 30 deg is warned of, as of a wrong body frame.
+
+The errors are those of the matched poses, and an estimate with fewer poses is judged at fewer moments. So the report says how many of the
+reference's poses in the covered seconds have one, and warns when the estimate's poses lie far apart, or are missing here and there at its own
+step: taking the bad poses out of a file lowers its errors and must not pass unseen.
+
 The numbers are those of eval.py. Errors are in metres and degrees, std is that of the population. The relative error over d
 frames is taken from every pose i to pose i + d of the matched ones. Over L metres, the partner of i is the pose whose distance
 along the reference's path is nearest to L further, and pairs more than a tenth of L off are left out. Both are what evo does
@@ -30,6 +37,36 @@ from ..core.pose import inv_T, project_to_SO3, rigid_fault, rotation_angle
 STATS = "rmse", "mean", "median", "std", "min", "max"
 ERRORS = {"ate_m": "ATE translation m", "ate_deg": "ATE rotation deg", "rpe_m": "RPE translation m", "rpe_deg": "RPE rotation deg"}
 FULL = 90                          # per cent of the reference below which the errors are said to be of a part only, as compare's --cover
+SPARSE, APART = 5, 0.25            # an estimate is sparse when its step is above this many of the reference's and above this many seconds
+HOLES = 0.05                       # share of the poses that its own step calls for, missing between its first and last, that is said
+TURNED = 30                        # deg: a median attitude error above this is said, for the position errors do not show it
+
+
+def turned_text(median_deg):
+    """What to say of a median attitude error, or "" when there is nothing to say."""
+    if not median_deg > TURNED:
+        return ""
+    return (f"the attitudes are {median_deg:.0f} deg from the reference's in the median, which the position errors do not show: are both of "
+            "the same body frame, and of the body in the world rather than the reverse? (On a straight path an alignment leaves the roll "
+            "about it free.)")
+
+
+def _thin(t, s):
+    """What to say of the density of an estimate with stamps s against a reference with stamps t, both sorted, in s: a list of sentences, empty
+    for most. The estimate's own step is the lower quartile of its steps, which holes do not move until most poses are gone."""
+    s = s[(s >= t[0]) & (s <= t[-1])]
+    if len(s) < 3 or len(t) < 2:
+        return []
+    d = np.diff(s)
+    own, ref = float(np.percentile(d, 25)), float(np.median(np.diff(t)))
+    out = []
+    if own > max(SPARSE * ref, APART):
+        out.append(f"the estimate has a pose every {own:.3g} s and the reference one every {ref:.3g} s: the errors are those of these moments only")
+    missing = int(np.maximum(np.rint(d / own) - 1, 0).sum())
+    if missing > HOLES * (len(s) + missing):
+        out.append(f"{100 * missing / (len(s) + missing):.0f} % of the poses that the estimate's own step of {own:.3g} s calls for are not there: "
+                   "the errors say nothing of those moments")
+    return out
 
 
 def kitti_file(path):
@@ -74,7 +111,9 @@ class Score:
     """errors: {"ate_m": {"rmse": .., ...}, "ate_deg", "rpe_m", "rpe_deg"}, the last two missing if no pair is delta apart.
     cover: per cent of the reference's seconds that hold a matched pose, as compare counts them. gap: (length, from, to) of the
     longest stretch without one, s after the reference's first pose. kitti: (per cent, deg per 100 m), None where the path is
-    not long enough. x, T_ref, T_est, e: time (or frame), matched poses, the estimate aligned, position errors, for a figure."""
+    not long enough. in_cover: the reference's poses in the seconds that hold a matched one, of which `matched` have an estimate. warnings: what
+    to say of the estimate's density (with stamps) and of attitudes that are far off (turned_text). x, T_ref, T_est, e: time (or frame),
+    matched poses, the estimate aligned, position errors, for a figure."""
     matched: int
     of: tuple                       # poses of the estimate, of the reference
     cover: float
@@ -96,6 +135,8 @@ class Score:
     T_ref: np.ndarray = field(default=None, repr=False)
     T_est: np.ndarray = field(default=None, repr=False)
     e: np.ndarray = field(default=None, repr=False)
+    in_cover: int = 0
+    warnings: list = field(default_factory=list)
 
     def __str__(self):
         head = f"{self.name}: {self.matched} of {self.of[0]} poses matched with {self.of[1]} of the reference, align {self.align}" + \
@@ -105,8 +146,11 @@ class Score:
         else:
             covers = "no stamps: paired line by line, so time covered, gaps and the reference's clock cannot be told"
         out = [head, "  " + covers]
+        if self.timed:
+            out.append(f"  {self.matched} of the reference's {self.in_cover} poses in the covered seconds have an estimate")
         if self.timed and self.cover < FULL:
             out.append(f"  WARNING the errors below are of {self.cover:.0f} % of the reference, not of the whole run")
+        out += [f"  WARNING {w}" for w in self.warnings]
         out.append(f"  {'':19s}" + "".join(f"{s:>11s}" for s in STATS))
         for key, label in ERRORS.items():
             if key in self.errors:
@@ -162,6 +206,10 @@ def score(ref, est, align="se3", delta=1, metres=False, max_diff=0.01):
             r.kitti, r.segments = (100 * rows[:, 2].mean(), 100 * np.degrees(rows[:, 3].mean())), len(rows)
     if timed:
         r.reference = _judged(t, T, s, P)
+        r.in_cover = int(np.isin(t // 1, t[i] // 1).sum())
+        r.warnings = _thin(t, s)
+    if turned_text(r.errors["ate_deg"]["median"]):
+        r.warnings.append(turned_text(r.errors["ate_deg"]["median"]))
     return r
 
 
@@ -321,6 +369,7 @@ def rows(results):
                "longest_gap_s": r.gap[0] if r.timed else "", "align": r.align, "scale": r.scale, "rpe_delta": r.delta}
         row.update({f"{key}_{s}": r.errors[key][s] if key in r.errors else "" for key in ERRORS for s in STATS})
         row.update(kitti_percent=r.kitti[0] if r.kitti else "too short", kitti_deg_per_100m=r.kitti[1] if r.kitti else "too short", reference=r.reference, failed="")
+        row.update(reference_poses_in_cover=r.in_cover if r.timed else "", warnings="; ".join(r.warnings))
         out.append(row)
     return out
 
@@ -340,7 +389,7 @@ def table(results, path):
     if path.suffix not in (".md", ".tex"):
         raise ValueError(f"{path}: a table is .csv, .md or .tex")
     tex = path.suffix == ".tex"
-    names = [n for n in names if n in ("estimate", "matched", "cover_percent", "failed") or n.endswith("_rmse") or n.startswith("kitti")]
+    names = [n for n in names if n in ("estimate", "matched", "cover_percent", "warnings", "failed") or n.endswith("_rmse") or n.startswith("kitti")]
 
     def cell(v):
         v = f"{v:.6g}" if isinstance(v, float) else str(v)

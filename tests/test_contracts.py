@@ -1,4 +1,7 @@
 """What the time, pose and scoring primitives accept, and what they refuse aloud. Every expected number is counted by hand, or taken from SciPy."""
+import copy
+import pickle
+
 import numpy as np
 import pytest
 from scipy.stats import mannwhitneyu
@@ -31,8 +34,9 @@ def test_a_sparse_run_is_said_to_be_scored_at_other_moments():
     assert len(sparse) == 60 and share == 1 and not why and e < 1e-9
     r = compare.compare({"s": [dense]}, {"s": [sparse]}, {"s": ref})
     assert any("1200" in n and "60" in n and "same moments" in n for n in r.notes), r.notes
-    for other in (dense, ref[::2]):                                             # as many, and half as many: nothing to say
-        assert not any("same moments" in n for n in compare.compare({"s": [dense]}, {"s": [other]}, {"s": ref}).notes)
+    nearly = ref[np.flatnonzero(np.arange(1200) % 20)]                          # one pose in twenty missing
+    for other, said in ((dense, False), (nearly, False), (ref[::2], True)):     # as many, nearly as many, half as many
+        assert any("same moments" in n for n in compare.compare({"s": [dense]}, {"s": [other]}, {"s": ref}).notes) == said
 
 
 def test_two_names_for_the_moving_frame_are_said():
@@ -76,6 +80,16 @@ def test_a_trajectory_cannot_be_changed_from_outside():
     for x in (tr.stamps, tr.T, tr[1:].T):
         with pytest.raises(ValueError, match="read-only"):
             x[0] = 0
+
+
+def test_a_trajectory_cannot_be_made_writeable_again():
+    tr = Trajectory(np.arange(3, dtype=np.int64), np.tile(np.eye(4), (3, 1, 1)))
+    for t in (tr, tr[1:], copy.deepcopy(tr), pickle.loads(pickle.dumps(tr))):
+        for x in (t.stamps, t.T, t.T.base, t.T[0]):
+            if isinstance(x, np.ndarray):
+                with pytest.raises(ValueError):
+                    x.setflags(write=True)
+        assert t.T.flags.aligned and np.array_equal(t.T[0], np.eye(4)) and t.child == "body"
 
 
 def test_a_buffer_cannot_be_changed_from_outside():

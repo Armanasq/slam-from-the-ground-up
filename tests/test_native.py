@@ -17,6 +17,39 @@ def built(name):
     return _native.load(name)
 
 
+def test_off_in_two_threads_that_overlap(monkeypatch):
+    """off() of one thread is not seen by another, and two blocks that close in the order they opened leave the kernels on."""
+    import contextvars
+    import threading
+    mine = object()                                             # stands for a built module
+    monkeypatch.setitem(_native._loaded, "made_up", mine)
+    monkeypatch.setattr(_native, "_on", True)
+    first_in, second_in, seen = threading.Event(), threading.Event(), {}
+
+    def first():
+        with _native.off():
+            first_in.set()
+            second_in.wait(10)
+            seen["first"] = _native.load("made_up")
+
+    def second():
+        first_in.wait(10)
+        with _native.off():
+            second_in.set()
+            a.join(10)                                          # the first block closes while this one is open
+            seen["second, after the first closed"] = _native.load("made_up")
+
+    a, b = threading.Thread(target=first), threading.Thread(target=second)
+    a.start(), b.start(), b.join(20)
+    assert seen == {"first": None, "second, after the first closed": None} and _native.load("made_up") is mine
+    with _native.off():
+        here = contextvars.copy_context()
+        for name, run in (("new thread", lambda f: f()), ("handed the context", here.run)):
+            t = threading.Thread(target=run, args=(lambda name=name: seen.update({name: _native.load("made_up")}),))
+            t.start(), t.join(10)
+    assert seen["new thread"] is mine and seen["handed the context"] is None
+
+
 def test_off_restores_the_state_and_load_survives_a_missing_module():
     before = _native.load("features")
     with _native.off():

@@ -82,6 +82,28 @@ def test_stamps_must_be_integer_nanoseconds():
         interpolate_poses(stamps[::-1].copy(), T, stamps[1])
 
 
+def test_stamps_at_the_two_ends_of_int64():
+    """The difference of two int64 stamps need not fit into int64. By hand: x goes from 0 to 10 m over the whole range, so it is 5 at stamp 0,
+    7.5 at 2^62 and 2.5 at -2^62."""
+    lo, hi = -2**63 + 1, 2**63 - 1
+    t = np.array([lo, hi])
+    T = np.stack([np.eye(4)] * 2)
+    T[1, 0, 3] = 10
+    q = np.array([0, 2**62, -2**62, lo, hi])
+    for method in ("se3", "so3xr3"):
+        assert np.allclose(interpolate_poses(t, T, q, method)[:, 0, 3], [5, 7.5, 2.5, 0, 10], atol=1e-12)
+    with pytest.raises(StaleDataError):                        # the gap is 2^64 - 2 ns, as an int64 difference -2
+        interpolate_poses(t, T, np.array(0), max_gap_ns=10**9)
+    assert interpolate_poses(t, T, np.array(0), max_gap_ns=2**64 - 2)[0, 3] == pytest.approx(5)
+    # past one end by more than int64 holds: from two samples at the bottom to the top, 2^64 - 3 ns further
+    low = np.array([lo, lo + 1])
+    with pytest.raises(StaleDataError):
+        interpolate_poses(low, T, np.array(hi), extrapolate="hold", max_gap_ns=10**9)
+    assert interpolate_poses(low, T, np.array(hi), extrapolate="hold")[0, 3] == 10
+    with pytest.raises(StaleDataError):
+        interpolate_poses(np.array([lo]), T[:1], np.array(hi), extrapolate="hold", max_gap_ns=10**9)
+
+
 def test_stale_data():
     """A 200 ms dropout with max_gap 50 ms: a stamp inside it raises, stamps on either side do not; a 'latest' lookup
     refuses data older than max_age."""

@@ -4,7 +4,7 @@
   the time the event happened on the sensor's own clock, before any offset correction.
 - Trajectory: poses T_frame_child (4x4, mapping child coordinates to `frame`) at strictly increasing int64 stamps,
   with interpolation through slamfoundry.core.frames (geodesic by default, no extrapolation unless asked). It keeps its own
-  read-only copies of both, so what was checked stays (136 bytes per pose).
+  copies of both, which NumPy will not make writeable again, so what was checked stays (136 bytes per pose).
 - Health: what an estimator says about its last pose, returned by its health().
 """
 from dataclasses import dataclass, field
@@ -42,6 +42,11 @@ class Health(NamedTuple):
     why: str = ""           # the reason in words, empty when all is well
 
 
+def _sealed(a):
+    """A copy of a that cannot be written to: its memory is a bytes object, and then setflags(write=True) refuses, on the array and on its base."""
+    return np.frombuffer(a.tobytes(), a.dtype).reshape(a.shape)
+
+
 @dataclass(frozen=True)
 class Trajectory:
     stamps: np.ndarray      # (N,) int64 ns, strictly increasing
@@ -61,9 +66,11 @@ class Trajectory:
         fault = rigid_fault(T, 1e-6)
         if fault:
             raise ValueError(f"not rigid transforms: {fault}")
-        stamps.flags.writeable = T.flags.writeable = False
-        object.__setattr__(self, "stamps", stamps)
-        object.__setattr__(self, "T", T)
+        object.__setattr__(self, "stamps", _sealed(stamps))
+        object.__setattr__(self, "T", _sealed(T))
+
+    def __reduce__(self):                  # a pickle or a deep copy would hold writeable arrays: it is built and checked anew
+        return type(self), (self.stamps, self.T, self.frame, self.child, self.meta)
 
     def __len__(self):
         return len(self.stamps)

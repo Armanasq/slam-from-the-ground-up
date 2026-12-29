@@ -5,7 +5,9 @@ usage: python tools/benchmark.py [--out docs/benchmarks.json] [--frames N] [--on
 
 Pipelines: lio (lio.Odometry), lidar_slam, keyframe_slam, stereo_inertial (vio.StereoInertial). Data from SLAM_KITTI, SLAM_EUROC
 and SLAM_EXTRA. A run that is in the file already, of the same pipeline, sequence, length and draw, made by the same commit of the
-library and the same text of this file, is not made again; a failed one is. The errors are score.score's, the losses score.losses', on the poses that the pipeline does not
+library and the same text of this file, is not made again; a failed one is. --keep DIR holds the trajectories and, beside those of a
+run, {stem}.stamp.json: the commit, the text of this file, the kernels, the run asked for and the data's files. tools/compare_others.py
+uses a stored trajectory only where all of that is as asked and the library had no changes. The errors are score.score's, the losses score.losses', on the poses that the pipeline does not
 call lost. Which sequence was used for what is in docs/registry.csv, see docs/benchmarks.md, which tools/benchmark_page.py writes from the record.
 
 Draws. One run of a sequence is one draw from a spread, so each entry has several (5 for the camera pipelines, 1 for the LiDAR
@@ -27,6 +29,7 @@ The smoke test, --smoke, passes if all of this holds, fixed before the first run
   5. draws: draw 1 of an image differs from the image by at most 1 grey level, in 62 to 71 % of its pixels (two of three values move a pixel,
      less at 0 and 255), and is the same when asked for twice; draw 0 is the image"""
 import argparse
+import contextlib
 import datetime
 import hashlib
 import inspect
@@ -61,6 +64,8 @@ KITTI_FRAMES = 1000                                                      # of KI
 PLANTS = "null", "memory", "sleep", "crash", "warn"                              # made-up systems with known answers
 GAP, MAX_DIFF, ALIGN = 1.0, 0.01, "se3"                                  # s without a trusted pose that is a loss; s; alignment
 BUSY = 4.0                                                               # load above which a time says nothing
+ALL = 10**6                                                              # frames asked for: more than any recording has, as 0
+PARTS = "_ref.txt", "_est.txt", "_keyframes.txt", "_causal_ref.txt", "_causal_est.txt", ".stamp.json"    # the files of a stored run
 ONE_THREAD = {v: "1" for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS", "SLAMFOUNDRY_THREADS")}
 
 
@@ -303,7 +308,7 @@ def measure(pipeline, sequence, n, keep=None, draw=0):
                           "native_kernels": _native._on, "cuda": bool(_native._cuda)}}
         keyframes = extra.pop("keyframe_trajectory", None)
         r.update(extra)
-        stem = keep and Path(keep) / (f"{pipeline}_{sequence}" + (f"_d{draw}" if draw else ""))
+        stem = keep and Path(keep) / stem_name(pipeline, sequence, draw)
         score_into(r, s["ref"], s["stamps"], stamps, T, lost, s["child"], keyframes, stem)
         if given:
             c = {}
@@ -362,6 +367,48 @@ def version():
     return {"commit": git("log", "-1", "--format=%h") or "unknown", "uncommitted": bool(git("status", "--porcelain"))}
 
 
+def stem_name(pipeline, sequence, draw=0):
+    return f"{pipeline}_{sequence}" + (f"_d{draw}" if draw else "")
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]
+
+
+def data(pipeline, sequence):
+    """A digest of the names, sizes and times of the files a run reads: the recording's folder, and the vocabulary of keyframe_slam."""
+    if pipeline == "plant":
+        return None
+    kitti_ = sequence.startswith("kitti")
+    folder = datasets.kitti_dir(sequence.split("_")[1]) if kitti_ else datasets.euroc_dir(sequence)
+    files = [Path(top) / name for top, _, names in os.walk(folder, followlinks=True) for name in names]
+    if pipeline == "keyframe_slam":
+        files.append(Path(os.environ["SLAM_EXTRA"]) / "ch16_cache" / f"voc_{'euroc' if kitti_ else 'kitti'}.npz")
+    h = hashlib.sha256()
+    for f in sorted(files):
+        s = f.stat()
+        h.update(f"{os.path.relpath(f, folder)} {s.st_size} {s.st_mtime_ns}\n".encode())
+    return h.hexdigest()[:12]
+
+
+def stamp(pipeline, sequence, n, draw=0, **more):
+    """What the stored trajectory of a run is made of: the library's commit, this file, the two switches of the kernels and every
+    compiled module, the run asked for (n: frames, 0 and ALL mean all) and the data. more: what else the caller's run depends on."""
+    built = sorted(f for f in (ROOT / "slamfoundry" / "_native").iterdir() if f.suffix in (".so", ".pyd"))
+    return {"library": version(), "tool": digest(__file__), "run": [pipeline, sequence, n if 0 < n < ALL else 0, draw],
+            "kernels": {**{v: os.environ.get(v) for v in ("SLAMFOUNDRY_NATIVE", "SLAMFOUNDRY_CUDA")},
+                        **{f.name.split(".")[0]: digest(f) for f in built}},
+            "data": data(pipeline, sequence), **more}
+
+
+def made(stem, asked, file="_est.txt"):
+    """Whether the trajectory {stem}{file} is there and was made of what the stamp `asked` says. A library with changes is never
+    the same, its commit does not name them."""
+    beside = Path(f"{stem}.stamp.json")
+    return (not asked["library"]["uncommitted"] and Path(f"{stem}{file}").exists() and beside.exists()
+            and json.loads(beside.read_text()) == asked)
+
+
 def _clean(text):
     """No folder of this machine goes into the record."""
     folders = {str(ROOT): ".", **{os.environ[v]: f"${v}" for v in ("SLAM_KITTI", "SLAM_EUROC", "SLAM_EXTRA") if os.environ.get(v)},
@@ -372,7 +419,14 @@ def _clean(text):
 
 
 def spawn(pipeline, sequence, n, keep=None, draw=0):
-    """measure() in a fresh process. A process that does not end with a record is a failed run, and is recorded as one."""
+    """measure() in a fresh process. A process that does not end with a record is a failed run, and is recorded as one. keep: the folder
+    the trajectories go to; the files of this run that are there are removed first, and a run without an error gets its stamp."""
+    stem, of = keep and Path(keep) / stem_name(pipeline, sequence, draw), None
+    if stem:
+        for part in PARTS:
+            Path(f"{stem}{part}").unlink(missing_ok=True)
+        with contextlib.suppress(RuntimeError, KeyError, OSError):       # data that is not there: the run says so
+            of = stamp(pipeline, sequence, n, draw)
     with tempfile.TemporaryDirectory() as tmp:
         result = Path(tmp) / "r.json"
         cmd = [sys.executable, str(Path(__file__).resolve()), "--one", pipeline, sequence, str(n), str(result), str(draw)]
@@ -383,6 +437,8 @@ def spawn(pipeline, sequence, n, keep=None, draw=0):
             last = (p.stderr.strip().splitlines() or ["no message"])[-1]
             return {"status": "failed", "error": _clean(f"exit {p.returncode}: {last}")}
         r = {"status": "ok", **json.loads(result.read_text())}
+        if of and not r["score_error"]:
+            Path(f"{stem}.stamp.json").write_text(json.dumps(of))
         if p.stderr.strip():                                             # what C code says does not come through the warnings module
             r["stderr_tail"] = _clean("\n".join(p.stderr.strip().splitlines()[-5:]))
         return json.loads(_clean(json.dumps(r)))
@@ -424,7 +480,7 @@ def run(todo, out, n=None, jobs=1, keep=None, draws=None):
     if record.get("format") != FORMAT:
         record = {"format": FORMAT, "entries": [], "runs": []}
     now = version()
-    tool = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
+    tool = digest(__file__)
 
     def key(r):
         return r["pipeline"], r["sequence"], r["frames_asked"], r["draw"]

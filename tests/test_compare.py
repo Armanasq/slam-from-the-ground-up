@@ -5,7 +5,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 import pytest
 from scipy.stats import mannwhitneyu, wilcoxon
-from slamfoundry import __main__ as program, compare
+from slamfoundry import __main__ as program, compare, score
 from slamfoundry.core.types import Trajectory
 from slamfoundry.io import tum
 
@@ -291,3 +291,57 @@ def test_from_one_sequence_it_does_not_say_how_many_are_needed():
     one = str(compare.judge({"a": [1.0]}, {"a": [1.5]}))
     assert "cannot be told" in one and "more than" not in one and "six sequences" in one
     assert compare.judge({s: [1.0] for s in "abcdef"}, {s: [1.5] for s in "abcdef"}).answer == "A"
+
+
+def test_runs_of_unequal_density_are_flagged_in_the_verdict():
+    """One system's runs hold every other pose: the errors of the two are not of the same moments, and the verdict says so."""
+    ref = {"s": path()}
+    A = {"s": [path(0.004 * (1 + 0.05 * k), k) for k in range(5)]}
+    B = {"s": [path(0.02 * (1 + 0.05 * k), 20 + k) for k in range(5)]}
+    r = compare.compare(A, B, ref, ("near", "far"))
+    assert r.answer == "A" and not r.uneven and "same moments" not in str(r)
+    half = compare.compare({"s": [x[::2] for x in A["s"]]}, B, ref, ("near", "far"))
+    assert half.answer == "A" and half.uneven and "not scored at the same moments" in str(half)
+    assert any(n.startswith("s: unequal density: near on 600 and far on 1200") for n in half.notes)
+    one = compare.compare({"s": [*A["s"][:4], A["s"][4][::2]]}, B, ref, ("near", "far"))      # one run of five is enough
+    assert one.uneven and any("near on 600 to 1200" in n for n in one.notes)
+
+
+def attitude(run, *rotvec):
+    """run with every pose turned by rotvec in its own frame: the positions stay."""
+    T = run.T.copy()
+    T[:, :3, :3] = T[:, :3, :3] @ Rotation.from_rotvec(rotvec).as_matrix()
+    return Trajectory(run.stamps, T)
+
+
+def test_a_verdict_names_the_error_and_attitudes_that_are_wrong_do_not_pass(folder, capsys):
+    """A has the better positions and every attitude turned by 180 deg. On positions A wins and the verdict says that its attitudes are far off; asked
+    for the attitudes, B wins. By hand: B's attitudes are off by 2 deg, and the alignment
+    of its noisy positions adds under 0.02 deg."""
+    ref = {"s": path()}
+    A = {"s": [attitude(path(0.004 * (1 + 0.05 * k), k), 0, 0, np.pi) for k in range(5)]}
+    B = {"s": [attitude(path(0.02 * (1 + 0.05 * k), 20 + k), np.radians(2), 0, 0) for k in range(5)]}
+    r = compare.compare(A, B, ref, ("near", "far"))
+    assert r.answer == "A" and r.what == "ate_m" and r.turned == ("near",)
+    assert "compared    ATE translation, m" in str(r) and "attitudes of near are far off" in str(r) and any("180 deg" in n for n in r.notes)
+    r = compare.compare(A, B, ref, ("near", "far"), error="ate_deg")
+    assert r.answer == "B" and r.errors[1]["s"] == pytest.approx([2] * 5, abs=0.02) and r.errors[0]["s"] == pytest.approx([180] * 5, abs=0.02)
+    said = str(score.score(ref["s"], A["s"][0]))
+    assert "WARNING the attitudes are 180 deg" in said and "WARNING" not in str(score.score(ref["s"], B["s"][0]))
+    with pytest.raises(ValueError, match="none of ate_m"):
+        compare.compare(A, B, ref, error="ate")
+    with pytest.raises(ValueError, match="shortest segment"):                    # 30 s of this path are under 100 m
+        compare.compare(A, B, {"s": path(seconds=30)}, error="kitti_percent")
+    for e in ("ate_m", "ate_deg", "rpe_m", "rpe_deg"):                           # the numbers are score's
+        assert compare.score(ref["s"], B["s"][0], error=e)[0] == pytest.approx(score.score(ref["s"], B["s"][0]).errors[e]["rmse"], rel=1e-12)
+    assert call(folder, "--error", "rpe_m") == 0
+    assert "compared    RPE translation over 1 frame" in capsys.readouterr().out
+
+
+def test_a_verdict_from_one_sequence_says_it_is_on_that_recording():
+    worse, better = [2.0, 2.1, 2.2, 2.3, 2.4], [1.0, 1.1, 1.2, 1.3, 1.4]
+    assert "near is better on this recording" in str(compare.judge({"s": worse}, {"s": better}, ("far", "near")))
+    assert "CANNOT TELL on this recording" in str(compare.judge({"s": [1.0, 1.2, 1.4]}, {"s": [1.1, 1.3, 1.5]}))
+    two = str(compare.judge({"s": worse, "t": worse}, {"s": better, "t": better}, ("far", "near")))
+    assert "near is better on these data" in two and "recording" not in two
+

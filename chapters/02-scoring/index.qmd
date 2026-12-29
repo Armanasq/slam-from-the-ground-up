@@ -44,16 +44,19 @@ because we made them.
 An estimate and its ground truth rarely share timestamps. Sturm et al. assume equal sampling for their definitions
 and note that in practice "an additional data association and interpolation step is required"
 [@sturm2012benchmark, pdf p. 6]. `slamfoundry.eval.associate` uses the simplest rule: pair each estimate with the
-nearest ground-truth time, accept the pair if the gap is below `max_dt`, and use each ground-truth sample once. When
-two estimates claim the same ground-truth sample it keeps the earlier one, which is not always the closer one; the TUM
-tools sort all candidate pairs by gap and take the smallest first. The two rules differ only when the estimate is sampled
-faster than the reference.
+nearest ground-truth time, accept the pair if the gap is at most `max_dt`, and use each ground-truth sample once. When
+two estimates claim the same ground-truth sample, the closer one keeps it and the other takes a sample that no estimate
+has as its nearest, if one is within `max_dt`. The TUM tools sort all candidate pairs by gap and take the smallest
+first. The rules differ only when two estimates are nearest to one sample, as when the estimate is sampled faster than
+the reference.
 
 ```{.python filename="slamfoundry/evaluation/eval.py"}
 def associate(t_ref, t_est, max_dt, offset=0.0):
-    """Match each estimate time (shifted by offset) to the nearest reference time within max_dt.
-    Each reference time is used at most once, by the estimate nearest to it. Returns index arrays (i_ref, i_est), in
-    increasing time.
+    """Pair estimate times (shifted by offset) with reference times that are at most max_dt away, each used at most once. Every estimate takes its
+    nearest reference time. Of several with the same nearest one, the closest keeps it (of equals the first), and the others are paired with
+    reference times that are nobody's nearest: as many of them as can be, and of those pairings the least sum of |dt|. An estimate that has its
+    nearest time is never moved off it, even where that would make room for one pair more: one pose too many at the end of a run could then move
+    every pair of the run by one. Returns index arrays (i_ref, i_est), in increasing time.
     Both inputs must be sorted. The nearest-neighbour rule follows the TUM benchmark tools [@sturm2012benchmark].
     max_dt and offset have the unit of the times. Two types.Trajectory objects can be given instead: their integer stamps are
     compared, and max_dt and offset are in seconds. Warns when nothing matches because of the clocks or the units."""
@@ -62,14 +65,22 @@ def associate(t_ref, t_est, max_dt, offset=0.0):
     t_est = np.asarray(t_est) + offset
     j = np.clip(np.searchsorted(t_ref, t_est), 1, len(t_ref) - 1)
     left, right = t_ref[j - 1], t_ref[j]
-    j = np.where(np.abs(t_est - left) <= np.abs(right - t_est), j - 1, j)
-    ok = np.abs(t_ref[j] - t_est) <= max_dt
+    j = np.where(_off_by(t_est, left) <= _off_by(right, t_est), j - 1, j)
+    ok = _off_by(t_ref[j], t_est) <= max_dt
     if not ok.any():
         _question_times(t_ref, t_est, max_dt)
     i_ref, i_est = j[ok], np.nonzero(ok)[0]
-    order = np.lexsort((np.abs(t_ref[i_ref] - t_est[i_est]), i_ref))    # one estimate per reference sample: its nearest
+    order = np.lexsort((_off_by(t_ref[i_ref], t_est[i_est]), i_ref))    # one estimate per reference sample: its nearest
     _, first = np.unique(i_ref[order], return_index=True)
     keep = order[first]
+    if len(keep) < len(i_est):                                  # estimates lost their nearest to a closer one
+        free = np.delete(np.arange(len(t_ref)), i_ref)
+        lost = np.delete(i_est, keep)
+        lost = lost[np.argsort(t_est[lost], kind="stable")]
+        a, b = _most_pairs(np.asarray(t_ref)[free], t_est[lost], max_dt)
+        i_ref, i_est = np.r_[i_ref[keep], free[a]], np.r_[i_est[keep], lost[b]]
+        order = np.argsort(i_ref)
+        return i_ref[order], i_est[order]
     return i_ref[keep], i_est[keep]
 ```
 
@@ -77,10 +88,11 @@ The two lines at the top are for trajectories that `slamfoundry.io` has read. Th
 compared as they are. In seconds, each counted from its own first stamp, a delay between the two would disappear. When nothing
 matches, `_question_times` warns if the two spans of time lie apart or the units differ, because an empty result looks the same in either case.
 
-The last four lines matter when the estimate runs faster than the reference. Take a reference at 1.0 s and estimates at 0.96
+The last lines matter when the estimate runs faster than the reference. Take a reference at 1.0 s and estimates at 0.96
 and 1.01 s with `max_dt` 0.05 s. Both find the reference at 1.0 s, and it can be used once. The pair to keep is the one
 10 ms away. An earlier version of this function kept the first in the list, 40 ms away, and a drone at 1 m/s moves 3 cm in the
-difference.
+difference. With a second reference at 0.92 s the other estimate is not thrown away: it is 40 ms from there, and
+`_most_pairs` hands out such samples so that as many losers as possible get one.
 
 KITTI's timestamps already show why the gap matters. The KITTI paper gives the camera rate as 10 Hz
 [@geiger2012kitti, pdf p. 2], but the median spacing in `times.txt` is {{< var ch02.kitti_dt_median_s >}} s, between

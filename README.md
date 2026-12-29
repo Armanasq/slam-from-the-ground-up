@@ -235,6 +235,7 @@ A table of medians always names a winner. `slamfoundry compare` also says when t
 ```text
 $ slamfoundry compare runs/ --ref ref/
 mi against si, 3 sequences
+compared    ATE translation, m: positions after the alignment, attitudes are not in it
   V2_01_easy           mi 0.05107 (5 of 5 runs)        si 0.03744 (10 of 10 runs)
   V2_02_medium         mi 0.02013 (4 of 5 runs)        si 0.0139 (10 of 10 runs)
   V2_03_difficult      mi 0.03236 (5 of 5 runs)        si 0.03713 (10 of 10 runs)
@@ -247,6 +248,8 @@ verdict     si is better on these data
 
 - p comes from an exact test: the labels of the runs are shuffled within each sequence. It equals SciPy's exact tests where those apply
 - Runs that fail, stop early or cannot be read rank last and are named. None is dropped in silence
+- The verdict is about one error, named under the title: the ATE of positions unless `--error` asks for another. Runs whose attitudes are far off, or that are
+  scored on unequal numbers of poses, are said so next to the verdict
 - If the runs of both systems say that the clock of the reference is off, the report gives the offset, and a verdict that does not survive the right clock is withdrawn
 - If the answer is CANNOT TELL, the report says which difference these runs would have shown and about how many runs would show the one found
 - On 6000 random splits of one system's runs into two halves it named a winner in 3 %, where 5 % are allowed. Those runs come from one system on three sequences, so this is no proof for others

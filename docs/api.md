@@ -96,7 +96,7 @@ lookup_latest(..., now, max_age_ns) refuses a "latest" transform older than max_
 
 Constants: `EXTRAPOLATE = ('raise', 'hold', 'twist')`, `METHODS = ('se3', 'so3xr3')`
 
-Also here, from elsewhere in slamfoundry: `int_ns` (core.time), `rigid_fault` (core.pose)
+Also here, from elsewhere in slamfoundry: `apart` (core.time), `int_ns` (core.time), `rigid_fault` (core.pose)
 
 ### `core.frames.ExtrapolationError`
 
@@ -1240,6 +1240,7 @@ resolved to microseconds; int64 nanoseconds hold +-292 years exactly, and the di
 - parse_sec(text): a decimal string of seconds ('1305031102.175304') to int64 ns, exactly, from its digits;
 - to_ns(seconds) / to_sec(ns, epoch): the conversions for numbers, where float rounding is unavoidable and stated;
 - shift(stamps, offset_ns): the time-offset model of chapter 21, t_reference = t_sensor + t_d, applied as integers;
+- apart(a, b): |b - a| of two stamps as uint64. The difference of two int64 numbers need not fit into int64;
 - int_ns(x): a stamp that someone passed in, as int64. NumPy's own casts cut a fraction off and let a large number wrap round, both
   without a word; this raises instead.
 ~~~~
@@ -1279,6 +1280,14 @@ int_ns(x, what='stamps')
     one does not fit.
 ~~~~
 
+### `core.time.apart`
+
+~~~~text
+apart(a, b)
+    |b - a| of int64 stamps (any shapes that broadcast), ns, as uint64: exact over all of int64, where the int64 difference wraps round from
+    2^63 ns on without a word.
+~~~~
+
 ### `core.time.check_step`
 
 ~~~~text
@@ -1313,7 +1322,7 @@ The data types that slamfoundry's readers and estimators share.
   the time the event happened on the sensor's own clock, before any offset correction.
 - Trajectory: poses T_frame_child (4x4, mapping child coordinates to `frame`) at strictly increasing int64 stamps,
   with interpolation through slamfoundry.core.frames (geodesic by default, no extrapolation unless asked). It keeps its own
-  read-only copies of both, so what was checked stays (136 bytes per pose).
+  copies of both, which NumPy will not make writeable again, so what was checked stays (136 bytes per pose).
 - Health: what an estimator says about its last pose, returned by its health().
 ~~~~
 
@@ -5724,7 +5733,9 @@ kitti_vertical_correction(P, deg=0.205)
 
 ~~~~text
 voxel_keys(P, size)
-    One int64 per voxel of edge `size`: 21 bits per axis, enough for +-1e6 voxels.
+    One int64 for each point of P (N, 3), the same for two points exactly when they lie in one voxel of edge `size`. While every point is
+    within 2^20 voxels of the origin on every axis, it holds the voxel's three indices, 21 bits each, and keys of two calls can be compared.
+    Further out (map coordinates: a northing of 5000 km is 10^7 voxels of 0.5 m) it numbers the voxels within these points only.
 ~~~~
 
 ### `lio.keep_first_per_voxel`
@@ -7873,6 +7884,7 @@ Sim3Graph(n, factors, fixed=())
 Is system A better than system B? A table of medians always names a winner; this module also says when the runs do not.
 
     r = compare(A, B, refs)               A, B: {sequence: [run, ...]}, a run being types.Trajectory or None; refs: {sequence: Trajectory}
+    r = compare(A, B, refs, error="ate_deg")    on another error of score.score, see ERRORS; the default is the ATE of positions
     r = judge(errors_A, errors_B)         the same from numbers you have: {sequence: [error, ...]}, np.inf for a failed run
     print(r)
 
@@ -7885,6 +7897,9 @@ averaged over the sequences: a failed run needs no number then, it ranks last, a
 With one run per system and sequence there is nothing to shuffle within a sequence. The ratios of the errors are ranked across sequences and
 their signs flipped (Wilcoxon's signed ranks); the claim is then about sequences like these, no longer about these ones.
 
+With runs of one sequence only, the answer is about that recording: its runs are draws of it, not independent recordings, and the
+verdict says "on this recording".
+
 Two consequences are arithmetic: three runs each on one sequence never give p below 0.10, and one run each needs six sequences.
 
 What counts as a run. A run is evidence by being independent of the others, and a system that gives the same output every time has
@@ -7896,6 +7911,13 @@ nothing to tell a crash that repeats itself from three crashes. judge and p_valu
 of one run repeated (errors are rounded, counts are whole): each counts, and judge notes where all of a system's are equal. One run
 against ten that vary is a weak test (p is at least 2/11); that the ten all lie above one number is another test, not made here.
 
+A run is scored at the moments it has a pose of, so two runs of unequal density are judged at different moments. compare flags that in the
+verdict where the numbers of scored poses of a sequence's runs differ by more than a tenth; it does not interpolate, and it does not see two
+runs with as many poses at different moments.
+
+One error at a time. The verdict is on the error asked for and on nothing else: the default, the ATE of positions, is the same for a run with
+right positions and every attitude wrong. Where the attitudes of a run are far from the reference's (score.turned_text), the verdict says so.
+
 What it cannot do. It takes the runs it counts as independent and made alike: the same machine, the same load, the same settings. It
 does not know which sensor a trajectory is of: a run of the camera scored against a reference of the IMU carries the distance between
 the two as error. Files name no frame, so nothing is checked there; names that a caller's Trajectory objects give are compared.
@@ -7905,13 +7927,15 @@ With a registry, a CSV file of what each sequence was used for (read_registry), 
 development.
 ~~~~
 
-Constants: `LEVEL = 0.05`, `POWER = 0.8`, `SIMS = 2000`, `SEEN = 0.02`, `AGREE = 0.005`, `MOST = 50`, `USES = ('development', 'held-out')`
+Constants: `LEVEL = 0.05`, `POWER = 0.8`, `SIMS = 2000`, `SEEN = 0.02`, `AGREE = 0.005`, `MOST = 50`, `UNEVEN = 1.1`, `USES = ('development', 'held-out')`, `ERRORS = {'ate_m': 'ATE translation, m: positions after the alignm...`
+
+Also here, from elsewhere in slamfoundry: `turned_text` (evaluation.score)
 
 ### `compare.Verdict`
 
 ~~~~text
 Verdict
-    fields: answer: str; p: float; ratio: float; detectable: float; needed: int = None; why: str = ''; names: tuple = ('A', 'B'); single: bool = False; errors: tuple = (); notes: list = field(default_factory=list); copies: bool = False
+    fields: answer: str; p: float; ratio: float; detectable: float; needed: int = None; why: str = ''; names: tuple = ('A', 'B'); single: bool = False; errors: tuple = (); notes: list = field(default_factory=list); copies: bool = False; uneven: bool = False; what: str = ''; turned: tuple = ()
     answer: 'A', 'B' or 'cannot tell', with names in `names`. ratio: error of A over that of B, medians per sequence, geometric mean over the sequences where
     both are finite. detectable: the ratio (above 1) these runs would have shown four times in five; needed: runs per system and sequence, or
     sequences with one run each, that would show the ratio found, None if more than MOST.
@@ -7945,8 +7969,8 @@ judge(A, B, names=('A', 'B'), registry=None)
 ### `compare.score`
 
 ~~~~text
-score(ref, run, align='se3', max_dt=0.01, clock=0.0, cover=0.9)
-    (error, share of the reference covered, what is wrong or ''). The error is the ATE's RMSE, np.inf for a run that is None, has fewer than
+score(ref, run, align='se3', max_dt=0.01, clock=0.0, cover=0.9, error='ate_m')
+    (error, share of the reference covered, what is wrong or ''). The error is the ATE's RMSE, or another of ERRORS; np.inf for a run that is None, has fewer than
     three poses on the reference's clock, or covers less than `cover` of its seconds: a run that stops early would otherwise look good.
     The share is of seconds that hold a pose, not of samples: a reference at 200 Hz and a run at 20 Hz can cover all of it, and so can a run
     with one pose a second, whose error is then from those moments only. Two trajectories that name different moving frames are scored, with a
@@ -7964,8 +7988,9 @@ late(ref, runs)
 ### `compare.compare`
 
 ~~~~text
-compare(A, B, refs, names=('A', 'B'), align='se3', max_dt=0.01, cover=0.9, clock=0.0, registry=None)
+compare(A, B, refs, names=('A', 'B'), align='se3', max_dt=0.01, cover=0.9, clock=0.0, registry=None, error='ate_m')
     The verdict on trajectories: A and B {sequence: [Trajectory or None, ...]}, refs {sequence: Trajectory}. align as in eval.align.
+    error: the one error the verdict is about, a name of ERRORS. It names what is compared and nothing else is in the verdict.
     clock: by how much the reference's clock may be wrong, s. All runs are scored again with it early and late by that much, and a verdict that does
     not survive both is withdrawn. So is one that does not survive the clock that the runs of both systems give the reference.
     Whole poses are paired and none is interpolated: an offset below half the time between two poses changes no score, and its error stays in all.
@@ -7988,15 +8013,17 @@ Trajectories are arrays of 4x4 poses T_WB(i) (body in world) with timestamps in 
 
 Constants: `MODES = ('se3', 'sim3', 'yaw', 'none')`
 
-Also here, from elsewhere in slamfoundry: `NS` (core.time), `check_step` (core.time), `inv_T` (core.pose), `rotation_angle` (core.pose), `shift` (core.time), `to_ns` (core.time), `umeyama` (core.pose)
+Also here, from elsewhere in slamfoundry: `NS` (core.time), `apart` (core.time), `check_step` (core.time), `inv_T` (core.pose), `rotation_angle` (core.pose), `shift` (core.time), `to_ns` (core.time), `umeyama` (core.pose)
 
 ### `eval.associate`
 
 ~~~~text
 associate(t_ref, t_est, max_dt, offset=0.0)
-    Match each estimate time (shifted by offset) to the nearest reference time within max_dt.
-    Each reference time is used at most once, by the estimate nearest to it. Returns index arrays (i_ref, i_est), in
-    increasing time.
+    Pair estimate times (shifted by offset) with reference times that are at most max_dt away, each used at most once. Every estimate takes its
+    nearest reference time. Of several with the same nearest one, the closest keeps it (of equals the first), and the others are paired with
+    reference times that are nobody's nearest: as many of them as can be, and of those pairings the least sum of |dt|. An estimate that has its
+    nearest time is never moved off it, even where that would make room for one pair more: one pose too many at the end of a run could then move
+    every pair of the run by one. Returns index arrays (i_ref, i_est), in increasing time.
     Both inputs must be sorted. The nearest-neighbour rule follows the TUM benchmark tools [@sturm2012benchmark].
     max_dt and offset have the unit of the times. Two types.Trajectory objects can be given instead: their integer stamps are
     compared, and max_dt and offset are in seconds. Warns when nothing matches because of the clocks or the units.
@@ -8413,6 +8440,13 @@ over time. A comparison of two systems over repeated runs is slamfoundry.compare
 Two more questions, asked on their own: `losses(ref, est)`, how often the estimate was lost and how long it took to come back,
 and `offsets(ref, est)`, how the error depends on a time offset between the two (--losses and --offset of the command).
 
+The alignment fits positions, and ATE translation, the KITTI translation error aside, says nothing of attitudes: a median attitude error
+above 30 deg is warned of, as of a wrong body frame.
+
+The errors are those of the matched poses, and an estimate with fewer poses is judged at fewer moments. So the report says how many of the
+reference's poses in the covered seconds have one, and warns when the estimate's poses lie far apart, or are missing here and there at its own
+step: taking the bad poses out of a file lowers its errors and must not pass unseen.
+
 The numbers are those of eval.py. Errors are in metres and degrees, std is that of the population. The relative error over d
 frames is taken from every pose i to pose i + d of the matched ones. Over L metres, the partner of i is the pose whose distance
 along the reference's path is nearest to L further, and pairs more than a tenth of L off are left out. Both are what evo does
@@ -8421,9 +8455,16 @@ two differ by up to 5e-6 m in the relative error: the rotations there have 7 dig
 rotation is used here. With the same rotations they agree to 1e-12.
 ~~~~
 
-Constants: `STATS = ('rmse', 'mean', 'median', 'std', 'min', 'max')`, `ERRORS = {'ate_m': 'ATE translation m', 'ate_deg': 'ATE rotation d...`, `FULL = 90`
+Constants: `STATS = ('rmse', 'mean', 'median', 'std', 'min', 'max')`, `ERRORS = {'ate_m': 'ATE translation m', 'ate_deg': 'ATE rotation d...`, `FULL = 90`, `SPARSE = 5`, `APART = 0.25`, `HOLES = 0.05`, `TURNED = 30`
 
 Also here, from elsewhere in slamfoundry: `inv_T` (core.pose), `project_to_SO3` (core.pose), `rigid_fault` (core.pose), `rotation_angle` (core.pose)
+
+### `score.turned_text`
+
+~~~~text
+turned_text(median_deg)
+    What to say of a median attitude error, or "" when there is nothing to say.
+~~~~
 
 ### `score.kitti_file`
 
@@ -8444,11 +8485,13 @@ pairs(T_ref, delta, metres)
 
 ~~~~text
 Score
-    fields: matched: int; of: tuple; cover: float; gap: tuple; scale: float; length: float; errors: dict; rpe_pairs: int; delta: str; align: str; kitti: tuple = None; segments: int = 0; reference: str = ''; timed: bool = True; name: str = 'estimate'; x: np.ndarray = field(default=None, repr=False); ref: np.ndarray = field(default=None, repr=False); ref_x: np.ndarray = field(default=None, repr=False); T_ref: np.ndarray = field(default=None, repr=False); T_est: np.ndarray = field(default=None, repr=False); e: np.ndarray = field(default=None, repr=False)
+    fields: matched: int; of: tuple; cover: float; gap: tuple; scale: float; length: float; errors: dict; rpe_pairs: int; delta: str; align: str; kitti: tuple = None; segments: int = 0; reference: str = ''; timed: bool = True; name: str = 'estimate'; x: np.ndarray = field(default=None, repr=False); ref: np.ndarray = field(default=None, repr=False); ref_x: np.ndarray = field(default=None, repr=False); T_ref: np.ndarray = field(default=None, repr=False); T_est: np.ndarray = field(default=None, repr=False); e: np.ndarray = field(default=None, repr=False); in_cover: int = 0; warnings: list = field(default_factory=list)
     errors: {"ate_m": {"rmse": .., ...}, "ate_deg", "rpe_m", "rpe_deg"}, the last two missing if no pair is delta apart.
     cover: per cent of the reference's seconds that hold a matched pose, as compare counts them. gap: (length, from, to) of the
     longest stretch without one, s after the reference's first pose. kitti: (per cent, deg per 100 m), None where the path is
-    not long enough. x, T_ref, T_est, e: time (or frame), matched poses, the estimate aligned, position errors, for a figure.
+    not long enough. in_cover: the reference's poses in the seconds that hold a matched one, of which `matched` have an estimate. warnings: what
+    to say of the estimate's density (with stamps) and of attitudes that are far off (turned_text). x, T_ref, T_est, e: time (or frame),
+    matched poses, the estimate aligned, position errors, for a figure.
 ~~~~
 
 ### `score.score`
