@@ -336,3 +336,12 @@ def test_a_verdict_names_the_error_and_attitudes_that_are_wrong_do_not_pass(fold
         assert compare.score(ref["s"], B["s"][0], error=e)[0] == pytest.approx(score.score(ref["s"], B["s"][0]).errors[e]["rmse"], rel=1e-12)
     assert call(folder, "--error", "rpe_m") == 0
     assert "compared    RPE translation over 1 frame" in capsys.readouterr().out
+
+
+def test_a_verdict_from_one_sequence_says_it_is_on_that_recording():
+    worse, better = [2.0, 2.1, 2.2, 2.3, 2.4], [1.0, 1.1, 1.2, 1.3, 1.4]
+    assert "near is better on this recording" in str(compare.judge({"s": worse}, {"s": better}, ("far", "near")))
+    assert "CANNOT TELL on this recording" in str(compare.judge({"s": [1.0, 1.2, 1.4]}, {"s": [1.1, 1.3, 1.5]}))
+    two = str(compare.judge({"s": worse, "t": worse}, {"s": better, "t": better}, ("far", "near")))
+    assert "near is better on these data" in two and "recording" not in two
+

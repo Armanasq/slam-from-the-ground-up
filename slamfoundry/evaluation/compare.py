@@ -14,6 +14,9 @@ averaged over the sequences: a failed run needs no number then, it ranks last, a
 With one run per system and sequence there is nothing to shuffle within a sequence. The ratios of the errors are ranked across sequences and
 their signs flipped (Wilcoxon's signed ranks); the claim is then about sequences like these, no longer about these ones.
 
+With runs of one sequence only, the answer is about that recording: its runs are draws of it, not independent recordings, and the
+verdict says "on this recording".
+
 Two consequences are arithmetic: three runs each on one sequence never give p below 0.10, and one run each needs six sequences.
 
 What counts as a run. A run is evidence by being independent of the others, and a system that gives the same output every time has
@@ -98,7 +101,9 @@ class Verdict:
         else:
             finite = any(np.isfinite(np.median(A[s]) + np.median(B[s])) for s in A)
             out.append(f"difference  {'no ratio to a median error of 0' if finite else 'no sequence has a finite median for both'}, p = {self.p:.2g}")
-        out.append(f"verdict     {'CANNOT TELL' if self.answer == 'cannot tell' else {'A': a, 'B': b}[self.answer] + ' is better on these data'}" +
+        here = " on this recording" if len(A) == 1 else ""      # runs of one sequence are draws of it, not new recordings
+        said = "CANNOT TELL" + here if self.answer == "cannot tell" else f"{ {'A': a, 'B': b}[self.answer]} is better{here or ' on these data'}"
+        out.append(f"verdict     {said}" +
                    (", from runs that are not scored at the same moments (see the notes)" if self.uneven else "") +
                    (f"; attitudes of {' and '.join(self.turned)} are far off (see the notes)" if self.turned else ""))
         if self.why:

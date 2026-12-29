@@ -72,6 +72,8 @@ TAIL = """## One run in the record
 - Every sequence of this record was used while the library was written (`registry.csv` says where), so none of its errors is evidence of how the
   pipelines do on new data
 - A difference between two entries is not a verdict: `slamfoundry compare` says what the runs can tell
+- A verdict in the tables of the sections "Against ..." is on one recording. The runs behind it are draws of that recording, not independent
+  recordings: "ours better" there says nothing about another one
 - The first 1000 frames of KITTI 00 come back to no place, so `LidarSLAM` closes no loop there
 - The rotation errors after an alignment of positions mean little where the path is short or straight
 - Two of the references have known faults (`known-issues.md`): the ground truth of KITTI 00 is too long in its first frames, and the orientation
@@ -120,8 +122,8 @@ def page(record):
         s = record["compared"][name]
         out.append(f"## {s['title']}\n")
         out.append("".join(f"{line}\n" for line in s.get("text", [])))
-        for t in s.get("tables", []):
-            out.append(table(t["header"], t["rows"]))
+        for t in s.get("tables", []):                                    # a row is one sequence, and so is its verdict
+            out.append(table(["verdict, on this recording" if h == "verdict" else h for h in t["header"]], t["rows"]))
         if s.get("verdicts"):
             out.append("```\n" + "\n\n".join(s["verdicts"]) + "\n```\n")
     out.append(TAIL)

@@ -111,7 +111,9 @@ def test_the_median_and_range_of_draws():
 def test_the_page_is_made_from_the_record():
     import benchmark_page
     record = json.loads((ROOT / "docs" / "benchmarks.json").read_text())
-    assert (ROOT / "docs" / "benchmarks.md").read_text() == benchmark_page.page(record)
+    page = benchmark_page.page(record)
+    assert (ROOT / "docs" / "benchmarks.md").read_text() == page
+    assert "| verdict, on this recording |" in page and "| verdict |" not in page      # each row there is one sequence
 
 
 def test_two_systems_are_scored_on_the_frames_both_have():

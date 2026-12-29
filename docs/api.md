@@ -7841,6 +7841,9 @@ averaged over the sequences: a failed run needs no number then, it ranks last, a
 With one run per system and sequence there is nothing to shuffle within a sequence. The ratios of the errors are ranked across sequences and
 their signs flipped (Wilcoxon's signed ranks); the claim is then about sequences like these, no longer about these ones.
 
+With runs of one sequence only, the answer is about that recording: its runs are draws of it, not independent recordings, and the
+verdict says "on this recording".
+
 Two consequences are arithmetic: three runs each on one sequence never give p below 0.10, and one run each needs six sequences.
 
 What counts as a run. A run is evidence by being independent of the others, and a system that gives the same output every time has
