@@ -8188,9 +8188,13 @@ late, poses of another sensor's frame, a stretch where it is simply wrong. EuRoC
     against_poses(t_ref, T_ref, t, T)                clock, rotation, and stretches with wrong step lengths
 
 Both return a Report: print it, or read `faults` (what is wrong) and `unknown` (what these data cannot tell). The method is
-one regression. Over windows of 0.2 s and more, the rotation of the reference and that of the sensor differ only by the fixed
-rotation between the two frames, the clock offset, and for a gyroscope its bias and scale. A window's difference is linear in
-small errors of these, so all come from one robust least-squares fit, each with a sigma. sigma is taken from the scatter of the
+one regression. Over a window of time, the rotation of the reference and that of the sensor differ only by the fixed rotation
+between the two frames, the clock offset, and for a gyroscope its bias and scale. A window's difference is linear in small
+errors of these, so all come from one robust least-squares fit, each with a sigma. A window is 0.2 s long or two poses of the
+reference. Against poses a second fit takes windows of 1 s, shorter where fewer than 20 would fit one after the other, and is
+reported where it gives the clock less than half the sigma of the first. How much the turn rate changes within 0.2 s is little
+more than the noise of a rotation read at 10 Hz, so with an error of its own in each pose the long windows pin the clock two to
+five times better. The error of an odometry that walks grows with the window, and there they gain nothing. sigma is taken from the scatter of the
 windows and not from a stated noise (the sandwich estimate), and `shows` is the smallest error that would have been
 noticed four times in five. The rotation's sigma holds 0.1 deg more, UNSEEN: between pieces of one EuRoC flight the frame moves by that much, which the scatter within a piece cannot show.
 
@@ -8201,7 +8205,7 @@ is open. If the reference was made with the second sensor, as EuRoC's state_grou
 check says less than its sigma claims.
 ~~~~
 
-Constants: `LEVEL = 0.01 / 4`, `SURE = norm.isf(LEVEL / 2)`, `BLIND = (0.05, np.radians(5))`, `LEAST = (0.002, np.radians(1), 0.01)`, `UNSEEN = np.radians(0.1)`
+Constants: `LEVEL = 0.01 / 4`, `SURE = norm.isf(LEVEL / 2)`, `BLIND = (0.05, np.radians(5))`, `LEAST = (0.002, np.radians(1), 0.01)`, `LONG = 1.0`, `UNSEEN = np.radians(0.1)`
 
 ### `reference.Report`
 

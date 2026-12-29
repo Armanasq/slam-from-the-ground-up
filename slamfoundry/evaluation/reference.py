@@ -8,9 +8,13 @@ late, poses of another sensor's frame, a stretch where it is simply wrong. EuRoC
     against_poses(t_ref, T_ref, t, T)                clock, rotation, and stretches with wrong step lengths
 
 Both return a Report: print it, or read `faults` (what is wrong) and `unknown` (what these data cannot tell). The method is
-one regression. Over windows of 0.2 s and more, the rotation of the reference and that of the sensor differ only by the fixed
-rotation between the two frames, the clock offset, and for a gyroscope its bias and scale. A window's difference is linear in
-small errors of these, so all come from one robust least-squares fit, each with a sigma. sigma is taken from the scatter of the
+one regression. Over a window of time, the rotation of the reference and that of the sensor differ only by the fixed rotation
+between the two frames, the clock offset, and for a gyroscope its bias and scale. A window's difference is linear in small
+errors of these, so all come from one robust least-squares fit, each with a sigma. A window is 0.2 s long or two poses of the
+reference. Against poses a second fit takes windows of 1 s, shorter where fewer than 20 would fit one after the other, and is
+reported where it gives the clock less than half the sigma of the first. How much the turn rate changes within 0.2 s is little
+more than the noise of a rotation read at 10 Hz, so with an error of its own in each pose the long windows pin the clock two to
+five times better. The error of an odometry that walks grows with the window, and there they gain nothing. sigma is taken from the scatter of the
 windows and not from a stated noise (the sandwich estimate), and `shows` is the smallest error that would have been
 noticed four times in five. The rotation's sigma holds 0.1 deg more, UNSEEN: between pieces of one EuRoC flight the frame moves by that much, which the scatter within a piece cannot show.
 
@@ -32,6 +36,7 @@ BLIND = 0.05, np.radians(5)          # where shows is larger, in s and rad, the 
 LEAST = 0.002, np.radians(1), 0.01   # smaller faults (s, rad, ratio) are not reported: LiDAR odometry and KITTI's calibration differ by
                                      # up to 0.5 deg, and the scale of a small gyroscope is not known to better than a percent
 
+LONG = 1.0                           # s, the longer window against poses: a turn rate changes over about a second
 UNSEEN = np.radians(0.1)             # sigma of a frame from one stretch of a recording to another, from pieces of 20 s of four EuRoC flights
 
 
@@ -83,7 +88,7 @@ def against_gyro(t_ref, R_ref, t_imu, gyro, R_imu_ref=np.eye(3), clock=0.0, span
     reference's stamps are. The offset is searched within span seconds of 0. Both stamps count from one origin."""
     t_ref, S, t_imu, gyro = _checked(t_ref, R_ref, t_imu, gyro)
     W = _window(t_ref)
-    tau, a, rep = _start(t_ref, S, t_imu, lambda t: np.stack([np.interp(t, t_imu, g, 0, 0) for g in gyro.T], -1), W, span)
+    tau, a, _, cuts, rep = _start(t_ref, S, t_imu, lambda t: np.stack([np.interp(t, t_imu, g, 0, 0) for g in gyro.T], -1), W, W, span)
     if rep:
         return rep
     n = max(4, round(W / np.median(np.diff(t_imu))))
@@ -94,7 +99,9 @@ def against_gyro(t_ref, R_ref, t_imu, gyro, R_imu_ref=np.eye(3), clock=0.0, span
         E = Rot.from_rotvec(w)
         M = np.swapaxes(E.as_matrix(), 1, 2)
         D, bias, turn = D * E, M @ bias + np.eye(3) * (W / n), M @ turn + w[..., None]
-    rep, X, C = _fit(S, D, a, W, tau, at(a), at(a + W), [bias, -turn], _cuts(W, t_ref))
+    # windows of W only: a gyroscope's noise is summed over a window and grows with it, and so does the error of taking a bias out to first order.
+    # What two windows share of it reaches far, past a window's length
+    rep, X, C = _fit(S, D, a, W, tau, at(a), at(a + W), [bias, -turn], cuts, W / 4, 4 * cuts, len(a) / (4 * cuts))
     if rep.unknown:
         return rep
     _judge(rep, X, C, R_imu_ref, clock)
@@ -114,10 +121,17 @@ def against_poses(t_ref, T_ref, t, T, R_sensor_ref=np.eye(3), clock=0.0, span=2.
     W = max(_window(t_ref), _window(t))
     h = W / 4
     rate = lambda q: (O(np.clip(q - h, t[0], t[-1])).inv() * O(np.clip(q + h, t[0], t[-1]))).as_rotvec() / (2 * h)
-    tau, a, rep = _start(t_ref, S, t, lambda q: rate(q) * ((q > t[0] + h) & (q < t[-1] - h))[:, None], W, span)
-    if rep:
-        return rep
-    rep, X, C = _fit(S, O(a).inv() * O(a + W), a, W, tau, rate(a), rate(a + W), [], _cuts(W, t_ref))
+    best = None
+    for longest in (W, LONG):
+        tau, a, L, cuts, rep = _start(t_ref, S, t, lambda q: rate(q) * ((q > t[0] + h) & (q < t[-1] - h))[:, None], W, longest, span)
+        if rep:
+            return rep
+        # The noise of a window of poses is that of its two ends, however long it is, unless the error walks: only windows one window apart
+        # share it, and they still count half; len(a) / cuts windows are independent
+        fit = _fit(S, O(a).inv() * O(a + L), a, L, tau, rate(a), rate(a + L), [], cuts, h, 2 * cuts, len(a) / cuts, beside=longest != W)
+        if best is None or best[0].unknown or not fit[0].unknown and fit[0].clock_sigma < best[0].clock_sigma / 2:
+            best = fit
+    rep, X, C = best
     if rep.unknown:
         return rep
     X, C, wrong = _steps(rep, X, C, t_ref, T_ref[:, :3, 3], S, t, T[:, :3, 3], O, W)
@@ -146,14 +160,15 @@ def _cuts(W, t_ref):
     return int(np.clip(round(W / np.median(np.diff(t_ref))), 1, 10))
 
 
-def _start(t_ref, S, t, rate, W, span):
-    """The offset at which the turn rates agree best, to 10 ms, and the starts of the windows; or a Report that says why there are none. The rates are
-    compared as vectors, under the best rotation for each offset. Their lengths alone match at a wrong swing when the motion repeats."""
+def _start(t_ref, S, t, rate, W, longest, span):
+    """(offset, starts of the windows, their length, how many start within one, None): the offset at which the turn rates agree best, to 10 ms. Or a
+    Report in the last place that says why there are none. The rates are compared as vectors, under the best rotation for each offset. Their lengths
+    alone match at a wrong swing when the motion repeats. W: the shortest window; they are up to `longest` s long."""
     lo, hi, step, h = max(t_ref[0], t[0]) - span, min(t_ref[-1], t[-1]) + span, 0.01, W / 4       # what only one of them saw would dilute the match
     if min(t_ref[-1], t[-1]) - max(t_ref[0], t[0]) < 20 * W:
         short = min(t_ref[-1] - t_ref[0], t[-1] - t[0]) < 20 * W
         why = f"a recording is too short, {20 * W:g} s of both are needed" if short else "the stamps have too little in common"
-        return 0, None, Report(unknown=[f"{why}: the reference runs from {t_ref[0]:.3f} to {t_ref[-1]:.3f} s, the sensor from {t[0]:.3f} to {t[-1]:.3f} s"])
+        return 0, None, 0, 0, Report(unknown=[f"{why}: the reference runs from {t_ref[0]:.3f} to {t_ref[-1]:.3f} s, the sensor from {t[0]:.3f} to {t[-1]:.3f} s"])
     g = np.arange(lo, hi, step)
     q = np.clip(g, t_ref[0] + h, t_ref[-1] - h)
     a, b = (S(np.maximum(q - h, t_ref[0])).inv() * S(np.minimum(q + h, t_ref[-1]))).as_rotvec() / (2 * h) * (q == g)[:, None], rate(g)
@@ -165,71 +180,103 @@ def _start(t_ref, S, t, rate, W, span):
     size = np.linalg.norm(a) * np.linalg.norm(b)
     best = lag[np.argmax(c)]
     if not c.max() > 0.3 * size:
-        return 0, None, Report(unknown=[f"the turns of the two do not match at any offset within {span:g} s (correlation {c.max() / max(size, 1e-300):.2f}): too little motion, a larger offset, or two different recordings"])
+        return 0, None, 0, 0, Report(unknown=[f"the turns of the two do not match at any offset within {span:g} s (correlation {c.max() / max(size, 1e-300):.2f}): too little motion, a larger offset, or two different recordings"])
     if abs(best) == m:
-        return 0, None, Report(unknown=[f"the offset lies at the end of the search, {span:g} s: give a larger span"])
+        return 0, None, 0, 0, Report(unknown=[f"the offset lies at the end of the search, {span:g} s: give a larger span"])
     tau = best * step
-    a = np.arange(max(t_ref[0] - tau, t[0]) + W / 2, min(t_ref[-1] - tau, t[-1]) - 1.5 * W, W / _cuts(W, t_ref))
-    for s, shift in ((t_ref, tau), (t, 0.0)):                   # nothing is interpolated over a hole
-        for k in np.flatnonzero(np.diff(s) > max(0.03, 3 * np.median(np.diff(s)))):
-            a = a[(a + shift + 1.25 * W < s[k]) | (a + shift - W / 4 > s[k + 1])]
-    if len(a) < 20 * _cuts(W, t_ref):
-        return 0, None, Report(unknown=[f"only {len(a) / _cuts(W, t_ref):.0f} windows of {W:g} s without holes, 20 are needed"])
-    return tau, a, None
+    first, last = max(t_ref[0] - tau, t[0]), min(t_ref[-1] - tau, t[-1])
+    apart = W / _cuts(W, t_ref)                                 # from the start of one window to that of the next
+    L = max(W, min(longest, (last - first - W) / 21))               # 20 of them, one after the other, and half a short one before and after
+    while True:
+        cuts = max(1, round(L / apart))
+        a = np.arange(first + W / 2, last - cuts * apart - W / 2, apart)
+        for s, shift in ((t_ref, tau), (t, 0.0)):               # nothing is interpolated over a hole
+            for k in np.flatnonzero(np.diff(s) > max(0.03, 3 * np.median(np.diff(s)))):
+                a = a[(a + shift + cuts * apart + W / 4 < s[k]) | (a + shift - W / 4 > s[k + 1])]
+        if len(a) >= 20 * cuts:
+            return tau, a, cuts * apart, cuts, None
+        if L == W:
+            return 0, None, 0, 0, Report(unknown=[f"only {len(a) / cuts:.0f} windows of {W:g} s without holes, 20 are needed"])
+        L = max(W, L / 2)                                       # holes leave too few long ones
 
 
-def _fit(S, D, a, W, tau, w0, w1, more, cuts):
+def _fit(S, D, a, W, tau, w0, w1, more, cuts, slack, reach, free, beside=False):
     """X, the offset and the parameters of `more` such that D = X dR(a + tau) X^T over all windows. D: rotations of the sensor from a to a + W,
-    w0 and w1 its rates at both ends, S the reference's orientations, more: Jacobians (m, 3, k) of what else is unknown."""
+    w0 and w1 its rates at both ends, S the reference's orientations, more: Jacobians (m, 3, k) of what else is unknown. cuts: how many
+    windows start within one. slack: how far in s the offset may move from tau, and half the time over which a rate of the reference is taken.
+    reach and free: of _spread.
+
+    x solves sum Z^T h r = 0, r being computed from S. Z's columns of the offset and the drift are a measurement of how a window's rotation changes
+    with the offset. The rates w0 and w1 of the sensor at the window's ends give the closest one, but hold the noise that r holds: little for a
+    gyroscope, and for a rough sensor Z^T Z holds that noise squared, which is why the covariance takes how r changes from S instead (see
+    _spread), and an offset between two of the sensor's stamps comes out wrong. With beside, for the long windows against poses, Z's columns are
+    the reference's rates just before and after the window, from poses that no residual of that window is computed from. They follow the rates at
+    the ends loosely where the turning changes fast, so they serve long windows only."""
     middle, start = (a[0] + a[-1] + W) / 2, tau
     turned = lambda tau, drift=0.0: S(a + tau + drift * (a - middle)).inv() * S(a + W + tau + drift * (a + W - middle))
     U, _, Vt = np.linalg.svd(np.einsum("ni,nj->ij", D.as_rotvec(), turned(tau).as_rotvec()))
     X = Rot.from_matrix(U @ np.diag([1, 1, np.linalg.det(U @ Vt)]) @ Vt)
     Dt = np.swapaxes(D.as_matrix(), 1, 2)
-    late = (w1 - (Dt @ w0[..., None])[..., 0])[..., None]
-    J = np.concatenate([late, Dt - np.eye(3), late * (a + W / 2 - middle)[:, None, None], *more], 2)
+    since = (a + W / 2 - middle)[:, None, None]
+    change = lambda w0, w1: (w1 - (Dt @ w0[..., None])[..., 0])[..., None]          # of a window's rotation per second of offset
+    late = change(w0, w1)
+    J = np.concatenate([late, Dt - np.eye(3), late * since, *more], 2)
+    spin = lambda p, q: (S(np.clip(p, *S.times[[0, -1]])).inv() * S(np.clip(q, *S.times[[0, -1]]))).as_rotvec() / (q - p)[:, None]      # mean rate
+    gap, side = 2 * np.median(np.diff(S.times)), max(np.median(np.diff(S.times)), 2 * slack)      # a pose is not read within a sample of its stamp
     drift, rest, noise = 0.0, np.zeros(J.shape[2] - 5), None
     for it in range(50):
         r = (D.inv() * X * turned(tau, drift) * X.inv()).as_rotvec() + J[:, :, 5:] @ rest
-        if it < 10:                                             # then fixed, so that the iteration ends
+        if it < 10:                                             # then the noise and the columns are fixed, so that the iteration ends
             noise = 1.4826 * np.median(np.abs(r), 0) + 1e-12
             noise = np.maximum(noise, 1e-3 * noise.max())       # an axis without noise, as in a simulated plane, must not drown the others
+            b, c = a + tau + drift * (a - middle), a + W + tau + drift * (a + W - middle)          # the windows' ends by the reference's clock
+            slope = J.copy()                                    # how r changes with x: the offset's columns by the reference's rates at the ends
+            true = change(X.apply(spin(b - slack, b + slack)), X.apply(spin(c - slack, c + slack)))
+            slope[:, :, :1], slope[:, :, 4:5] = true, true * since
+            Z = J
+            if beside:
+                late = change(X.apply(spin(b - gap - side, b - gap)), X.apply(spin(c + gap, c + gap + side)))
+                Z = J.copy()
+                Z[:, :, :1], Z[:, :, 4:5] = late, late * since
         u = np.linalg.norm(r / noise, axis=1)
         h = np.minimum(1, 3 / np.maximum(u, 1e-12))             # Huber's weights
-        A = J / noise[:, None]
+        A, B = Z / noise[:, None], slope / noise[:, None]
         e = (A.transpose(0, 2, 1) @ (r / noise)[..., None])[..., 0] * h[:, None]                       # gradient of each window
         H = np.einsum("nia,n,nib->ab", A, h, A)
-        x = -np.linalg.pinv(H, 1e-10, hermitian=True) @ e.sum(0)
+        x = -np.linalg.pinv(np.einsum("nia,n,nib->ab", A, h, B), 1e-10) @ e.sum(0)
         tau, X, drift, rest = tau + x[0], Rot.from_rotvec(x[1:4]) * X, drift + x[4], rest + x[5:]
-        if abs(tau - start) + abs(drift) * (a[-1] + W - middle) > W / 4:     # the search is good to 10 ms, and the windows end W / 2 from the stamps' ends
+        if abs(tau - start) + abs(drift) * (a[-1] + W - middle) > slack:     # the search is good to 10 ms, and the windows end 2 slack from the stamps' ends
             return Report(unknown=[f"the fit leaves the offset at which the turns match, {start:.2f} s: too little motion, or motion that repeats"]), None, None
-        if np.abs(x).max() < 1e-10:
+        if it >= 10 and max(abs(x[0]), abs(x[4]) * (a[-1] + W - a[0])) < 1e-7:      # s; the rotation settles with them, or is open
             break
-    C = _spread(A, r / noise, 4 * cuts)
+    C = _spread(A, r / noise, reach, B, free)
     C[1:4, 1:4] = _beyond_noise(C[1:4, 1:4], H[1:4, 1:4], noise, h.sum())
     sigma = np.sqrt(np.diag(C))
     return Report(tau, sigma[0], drift, sigma[4], middle, a[-1] + W - a[0], ratio=rest[-1] if len(rest) else np.nan, ratio_sigma=sigma[-1], windows=len(a) // cuts), X, C[1:4, 1:4]
 
 
-def _spread(A, r, reach):
-    """The covariance of a Huber fit with Jacobians A (n, 3, k) and residuals r (n, 3), both in sigmas, from the scatter of the residuals. A clipped
-    residual counts in the curvature with the slope of its influence, which is 0 along itself, and not with its weight. Each residual is taken as
-    if its window had not been in the fit. Windows less than `reach` apart count as related."""
+def _spread(A, r, reach, B=None, free=None):
+    """The covariance of the x that solves sum A^T h r = 0, a Huber fit, with A (n, 3, k) and residuals r (n, 3), both in sigmas, from the scatter of the
+    residuals. B (n, 3, k) is how r changes with x, A itself if not given: a second measurement of the same, whose noise is not that of A, so that
+    A^T B holds no square of either noise and is not taken for information. A clipped residual counts in the curvature with the slope of its influence,
+    which is 0 along itself, and not with its weight. Each residual is taken as if its window had not been in the fit. Windows less than `reach`
+    apart count as related. free: how many independent windows there are, n / reach if not given."""
+    B = A if B is None else B
     u = np.maximum(np.linalg.norm(r, axis=1), 1e-12)
     h, along = np.minimum(1, 3 / u), r / u[:, None]
     slope = h[:, None, None] * (np.eye(3) - (u > 3)[:, None, None] * along[:, :, None] * along[:, None, :])
-    H = np.einsum("nia,nij,njb->ab", A, slope, A, optimize=True)
-    P = np.linalg.pinv(H, 1e-10, hermitian=True)
-    size, axes = np.linalg.eigh(H)
-    open_ = (axes[:, np.abs(size) <= 1e-10 * np.abs(size).max()] ** 2).sum(1) > 1e-6         # what pinv leaves out is not known, and not known exactly
-    own = np.einsum("nia,ab,njb,njk->nik", A, P, A, slope, optimize=True)
+    H = np.einsum("nia,nij,njb->ab", A, slope, B, optimize=True)
+    P = np.linalg.pinv(H, 1e-10)
+    _, size, axes = np.linalg.svd(H)
+    open_ = (axes[size <= 1e-10 * size.max()] ** 2).sum(0) > 1e-6         # what pinv leaves out is not known, and not known exactly
+    own = np.einsum("nia,ab,njb,njk->nik", B, P, A, slope, optimize=True)
     e = np.einsum("nia,n,nij,nj->na", A, h, np.linalg.pinv(np.eye(3) - own), r, optimize=True)
     C = e.T @ e
     for lag in range(1, min(reach, len(e))):                    # neighbours share poses, and more
         near = e[lag:].T @ e[:-lag]
         C += (1 - lag / reach) * (near + near.T)
-    free = len(e) / reach
-    return P @ C @ P * free / max(free - A.shape[2], 1) + np.diag(np.where(open_, np.inf, 0.0))
+    free = len(e) / reach if free is None else free
+    return P @ C @ P.T * free / max(free - A.shape[2], 1) + np.diag(np.where(open_, np.inf, 0.0))
 
 
 def _judge(rep, X, C, stated, clock):

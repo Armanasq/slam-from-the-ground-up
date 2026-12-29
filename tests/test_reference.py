@@ -191,12 +191,14 @@ def flat_road(seed, n=200):
 
 @pytest.mark.parametrize("seed", range(12))
 def test_a_flat_road_has_no_fault_and_a_turned_sensor_is_found(seed):
-    """The heading of the sensor comes from the steps alone, as the turns do not show it. It once came out half a turn off on half of such roads."""
+    """The heading of the sensor comes from the steps alone, as the turns do not show it. It once came out half a turn off on half of such roads.
+    The clock's false alarms, one in 400 for each of its two checks, are counted in test_reference_clock.py and not held against one road here."""
     t, T, E = flat_road(seed)
+    faults = lambda r: [f for f in r.faults if "stamps are" not in f and "clock runs" not in f]
     r = reference.against_poses(t, T, t, E)
-    assert not r.faults and abs(r.ratio - 1) < 0.02 and np.linalg.norm(r.off) < np.radians(0.5)
+    assert not faults(r) and abs(r.ratio - 1) < 0.02 and np.linalg.norm(r.off) < np.radians(0.5)
     for angle in 3, 180:
         turned = E.copy()
         turned[:, :3, :3] = E[:, :3, :3] @ Rot.from_euler("z", angle, degrees=True).as_matrix()
         r = reference.against_poses(t, T, t, turned)
-        assert len(r.faults) == 1 and "turned" in r.faults[0] and abs(np.degrees(np.linalg.norm(r.off)) - angle) < 0.5
+        assert len(faults(r)) == 1 and "turned" in faults(r)[0] and abs(np.degrees(np.linalg.norm(r.off)) - angle) < 0.5
