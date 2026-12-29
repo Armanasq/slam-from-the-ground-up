@@ -1,4 +1,7 @@
 """What the time, pose and scoring primitives accept, and what they refuse aloud. Every expected number is counted by hand, or taken from SciPy."""
+import copy
+import pickle
+
 import numpy as np
 import pytest
 from scipy.stats import mannwhitneyu
@@ -76,6 +79,16 @@ def test_a_trajectory_cannot_be_changed_from_outside():
     for x in (tr.stamps, tr.T, tr[1:].T):
         with pytest.raises(ValueError, match="read-only"):
             x[0] = 0
+
+
+def test_a_trajectory_cannot_be_made_writeable_again():
+    tr = Trajectory(np.arange(3, dtype=np.int64), np.tile(np.eye(4), (3, 1, 1)))
+    for t in (tr, tr[1:], copy.deepcopy(tr), pickle.loads(pickle.dumps(tr))):
+        for x in (t.stamps, t.T, t.T.base, t.T[0]):
+            if isinstance(x, np.ndarray):
+                with pytest.raises(ValueError):
+                    x.setflags(write=True)
+        assert t.T.flags.aligned and np.array_equal(t.T[0], np.eye(4)) and t.child == "body"
 
 
 def test_a_buffer_cannot_be_changed_from_outside():
