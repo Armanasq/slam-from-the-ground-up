@@ -131,6 +131,8 @@ def test_the_headers_for_cpp_need_no_python_and_leave_names_free(tmp_path):
     names = "Point Near Node View VIEW Best nearest dist2 add_pair unpack registration_sums"
     names += " similarity Bound Search search between between2 between3 M3 Pose3 hat norm times inverse mirror rows reference step"
     names += " N pack walk tangent_planes touched beams surface Mesh Edges Sum Sums Beams OFF Odds Use Tile Box Tiles cast count"
+    names += " Grid Plane Normal Voxels voxel_keys keep_first keep_central voxel_means plane_normal later ifloor bits_of BLOCK"
+    names += " Camera camera project solve3 gauss_newton rows propagate coef exp_and_jr put vec mat mul mul_apart transpose V3"
     text = "".join(f"namespace {n} {{}}\n" for n in names.split())
     text += "".join(f'#include "core/{p.name}"\n' for p in sorted((native / "core").glob("*.h")))
     (tmp_path / "a.cpp").write_text(text + "int main() {}\n")

@@ -184,7 +184,7 @@ Held-out data for the final check of each kernel, not used while writing it: BAL
 
 ## From C++
 
-Nine kernels can be used without Python. Their work is in headers under `slamfoundry/_native/core/`, over pointers and sizes, and the `.cpp` file beside each binds it:
+Eleven kernels can be used without Python. Their work is in headers under `slamfoundry/_native/core/`, over pointers and sizes, and the `.cpp` file beside each binds it:
 
 | Header | Gives | Bound by |
 |---|---|---|
@@ -198,11 +198,15 @@ Nine kernels can be used without Python. Their work is in headers under `slamfou
 | `core/tsdf.h` | the normals of a depth image, the blocks that it touches, the voxels of the beams of a scan, and the mesh (adding a depth image to the map is in `tsdf.cpp`); needs GCC or Clang | `tsdf.cpp`, and `tsdf_cuda.cu` takes the walk of a segment |
 | `core/maps.h` | the voxels that a scan hits and crosses, and the occupancy map built from scans; needs GCC or Clang | `maps.cpp` |
 | `core/tiles.h` | the tiles in which that map is kept | through `core/maps.h`, and `maps_cuda.cu` |
+| `core/lidar.h` | the voxel filters, and the local map of LiDAR odometry with its nearest neighbours, planes and normal equations | `lidar.cpp` |
+| `core/msckf.h` | the MSCKF's triangulation, the residuals and Jacobians of a track, and the propagation of one IMU sample | `msckf.cpp` |
 | `core/tree.h` | the search of a built k-d tree, the same lines on the processor and the card | `registration_cuda.cu`, and `core/kdtree.h` |
 | `core/eig3.h` | eigenvalues and eigenvectors of symmetric 3 x 3 matrices, several at a time | through `core/kdtree.h` |
 | `core/registration.h` | the terms of one pair of a step of NDT or GICP, on the processor and the card | `registration_cuda.cu`, and `core/sums.h` |
 
 Each header keeps its names in a namespace. Add `slamfoundry/_native` to the include path (the headers are in the source package and in the installed one), compile as C++17 with `-ffp-contract=off` and link with the thread library. A bad argument throws `std::invalid_argument`; what has no answer, a matrix without an inverse or eigenvectors that do not converge, is a `false`. Threads come from the `threads::Team` that is passed in (`threads.h`, one folder above `core/`), which reads `SLAMFOUNDRY_THREADS`. These are C++ headers: there is no C interface and no promise that a signature stays. The other kernels are not split this way yet.
+
+`core/lidar.h` and `core/msckf.h` check none of their sizes and pointers. `chol.cpp` stays whole: with its class moved into a header, its factorisation and solve ran the same instructions, but `again` took 8 % and the symbolic step 3 % longer, and starting both on a 64-byte line did not remove that.
 
 [`examples/cpp`](../examples/cpp) aligns a scan to a cloud and preintegrates an IMU interval, built by CMake alone:
 
