@@ -100,6 +100,8 @@ A sensor:
 
 A kernel: write the NumPy function first. It stays, as the reference and as the fallback. Then `_native/<name>.cpp`, its name in `CPU` in `_native/__init__.py`, and a call through
 `_native.load` inside the NumPy function. [The rules](native-kernels.md) say how equal and how much faster it has to be; under the bar it is deleted.
+For the k-d tree, the sums of a registration and preintegration the work is in headers without Python, `_native/core/`, and the `.cpp` file only checks shapes,
+makes the arrays and releases the interpreter lock ([From C++](native-kernels.md#from-c)).
 
 ## Classical and learned parts
 

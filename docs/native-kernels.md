@@ -120,6 +120,27 @@ The published numbers of the chapters come from the NumPy code. Chapter scripts 
 
 Held-out data for the final check of each kernel, not used while writing it: BAL 49-7776, EuRoC V1_03_difficult, KITTI 00 scans 1000 to 1149, TUM fr3 walking_static for `tsdf`; for its mesh and its CUDA kernel TUM fr3 walking_halfsphere and KITTI 00 scans 3700 to 3749; KITTI 07 for `direct` and `place`.
 
+## From C++
+
+Three kernels can be used without Python. Their work is in headers under `slamfoundry/_native/core/`, over pointers and sizes, and the `.cpp` file beside each binds it:
+
+| Header | Gives | Bound by |
+|---|---|---|
+| `core/kdtree.h` | nearest neighbours, the pairs of a point-to-plane step, covariances of neighbourhoods, eigenvectors of 3 x 3 matrices | `tree.cpp` |
+| `core/sums.h` | H and g of a step of NDT or GICP | `registration.cpp` |
+| `core/preint.h` | the preintegration of one IMU interval, with bias derivatives and covariance | `preint.cpp` |
+
+Add `slamfoundry/_native` to the include path (the headers are in the source package and in the installed one), compile as C++17 with `-ffp-contract=off` and link with the thread library. A bad argument throws `std::invalid_argument`; what has no answer, a matrix without an inverse or eigenvectors that do not converge, is a `false`. Threads come from the `threads::Team` that is passed in, which reads `SLAMFOUNDRY_THREADS`. These are C++ headers: there is no C interface and no promise that a signature stays. The other kernels are not split this way yet.
+
+[`examples/cpp`](../examples/cpp) aligns a scan to a cloud and preintegrates an IMU interval, built by CMake alone:
+
+```bash
+cmake -S examples/cpp -B build/example && cmake --build build/example
+build/example/align_and_integrate target.txt source.txt imu.txt 0.005
+```
+
+`tests/test_cpp_example.py` holds every number it prints to the bits of the kernels called from Python. The same held on two scans of KITTI 00 with 200 intervals of EuRoC MH_01. The pose of `registration.register` is not the same bits, as NumPy multiplies and solves with BLAS and LAPACK; on those scans the two differ by 6e-17.
+
 ## The graph solver
 
 Development graphs: intel, manhattan, parking-garage, sphere2500. Held out: the sphere of slambook2, GTSAM's w10000 and a session of RTAB-Map with 9032 poses. Times are processor times on a busy machine, best of several runs in turns.
