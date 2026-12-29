@@ -28,8 +28,8 @@ def test_surface_size_is_the_design_count():
 # Optional settings added since the freeze, last and with a default, so that every old call still means the same. Each is
 # named here with its exact text; any other change of a signature still fails.
 ADDED = {
-    "lio.LIO": ", min_share=0.49, T_IMU_LIDAR=None, imu_range=None",                                                                    # 2026-12-25, 2026-12-28
-    "lio.Odometry": ", min_share=0.49, covariance=False, hold_weak=False",                           # 2026-12-25, 2026-12-29
+    "lio.LIO": ", min_share=0.49, T_IMU_LIDAR=None, imu_range=None, src_central=False",                                                 # 2026-12-25, 2026-12-28, 2026-12-29
+    "lio.Odometry": ", min_share=0.49, covariance=False, hold_weak=False, src_central=False",        # 2026-12-25, 2026-12-29
     "system.Settings": ", descriptor_policy: str = 'representative', keep_velocity: bool = False, eg_depth: float | None = None, loop_agree: float = 0.1, "
                        "grace: int = 5, min_seed: int = 100",   # 2026-12-28 (after a loss); 2026-12-22 (B0r), 2026-12-23 (ch 17)
     "system.pose_graph": ", depth=1.0",                                      # 2026-12-25, metres that weigh one radian

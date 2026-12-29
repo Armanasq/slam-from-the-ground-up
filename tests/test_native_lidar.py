@@ -106,6 +106,14 @@ def test_the_voxel_filters_equal_numpy():
             for f in (lio.keep_first_per_voxel, registration.voxel_downsample):
                 a, b = both(lambda: f(P, size))
                 assert np.array_equal(a, b) and a.dtype == b.dtype and a.shape == b.shape
+    for P in clouds:
+        for size in (0.7, 1, np.float32(1.5)):
+            a, b = both(lambda: lio.keep_central_per_voxel(P, size))
+            assert np.array_equal(a, b) and a.dtype == b.dtype and a.shape == b.shape
+    central = _native.load("lidar").keep_central
+    assert central(np.array([[0.2, 0.5, 0.5], [0.75, 0.5, 0.5], [0.25, 0.5, 0.5], [1.5, 0.5, 0.5]]), 1.0).tolist() == [1, 3]    # by hand: 0.75 and
+    assert central(np.array([[0.25, 0.5, 0.5], [0.75, 0.5, 0.5]]), 1.0).tolist() == [0]                  # 0.25 are equally near, the first wins
+    assert central(np.array([[0, 0, 0], [0, np.nan, 0]]), 1.0) is None and central(np.ones((2, 3)), 0.0) is None
     made = _native.load("lidar").keep_first
     assert made(np.array([[0.5, 0, 0], [0.9, 0, 0], [-0.1, 0, 0], [1.0, 0, 0], [-1.0, 0, 0], [0, 0, 0]]), 1.0).tolist() == [0, 2, 3]       # by hand
     means = _native.load("lidar").voxel_means

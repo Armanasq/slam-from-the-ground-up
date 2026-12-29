@@ -50,6 +50,27 @@ def test_keep_first_per_voxel_brute_force():
         assert np.array_equal(lio.keep_first_per_voxel(P, 0.7, n), keep)
 
 
+def test_keep_central_per_voxel_brute_force_in_any_order():
+    """One point per voxel, the one nearest its centre: the same points whatever order they come in (no two are equally near here), which the first
+    point in array order is not. Odometry and LIO take their registration points so with src_central."""
+    rng = np.random.default_rng(3)
+    P = rng.uniform(-3, 3, (400, 3))
+    near = {}
+    for i, p in enumerate(P):
+        cell = tuple(np.floor(p / 0.7).astype(int))
+        d = np.sum((p - (np.array(cell) + 0.5) * 0.7) ** 2)
+        if cell not in near or d < near[cell][0]:
+            near[cell] = d, i
+    keep = np.sort([i for _, i in near.values()])
+    assert np.array_equal(lio.keep_central_per_voxel(P, 0.7), keep) and len(keep) < len(P)
+    order = rng.permutation(len(P))
+    assert np.array_equal(np.sort(order[lio.keep_central_per_voxel(P[order], 0.7)]), keep)
+    assert not np.array_equal(np.sort(order[lio.keep_first_per_voxel(P[order], 0.7)]), lio.keep_first_per_voxel(P, 0.7))
+    for make in (lambda **kw: lio.Odometry(voxel_src=0.7, **kw), lambda **kw: lio.LIO([0, 0, -9.81], np.eye(12), np.eye(15), voxel_src=0.7, **kw)):
+        assert np.array_equal(make(src_central=True)._source(P), P[keep])
+        assert np.array_equal(make()._source(P), P[lio.keep_first_per_voxel(P, 0.7)])
+
+
 def test_skew_and_deskew_are_inverse():
     P = rng.uniform(-30, 30, (2000, 3))
     s = rng.uniform(0, 1, 2000)

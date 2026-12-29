@@ -94,7 +94,16 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   (`benchmarks.md`). On V2_01 and V2_02 five runs cannot tell the two apart, and on V2_02 one grey level of image noise moves our ATE from 4.7 to 22 cm
 - `vio.StereoInertial` has more error than ORB-SLAM3 with two cameras and an IMU on V2_01 and V2_02: 4.4 against 3.6 cm and 4.6 against 2.2 cm with loop closing off there. ORB-SLAM3's
   file holds poses as corrected after the run and ours are as given out, so part of the gap may be that; how much was not measured
-- `lio.Odometry` drifts more than KISS-ICP on KITTI 00, 1.00 against 0.91 % in KITTI's translation measure, although its ATE is lower (3.66 against 3.95 m, without loop closing)
+- `lio.Odometry` drifts more than KISS-ICP on KITTI 00, 1.00 against 0.91 % in KITTI's translation measure, although its ATE is lower (3.66 against
+  3.95 m, without loop closing). That is on the scans as KITTI gives them; with the vertical angle of their beams corrected on both sides ours is at
+  0.52 and KISS-ICP at 0.53 %. The larger part of the gap is which point a voxel of the registration cloud keeps: the first in array order, in KITTI's
+  files the highest beam's. On the first half of the drive KISS-ICP, given our two thinnings, drifts in rotation as much as we do.
+  `src_central=True` takes the point nearest the voxel's centre; on frames 2270 to 4540 it gives 0.83 % against 0.97, KISS-ICP 0.78. It is off by
+  default, so that results stay as they were, and it moves the footing of the share limit: one of 150 scans from elsewhere in the city then matched
+  0.50 of its points, where `min_share` is 0.49 (by default at most 0.47 on the same scans). With the times of the scans given to `step`
+  it drifts less in all of 16 drives, 15 of them with 10 or 30 % of the scans left out, and loses fewer scans, 137 against 196. Without the times it finds its way after a gap less often, at 724 of 800 gaps of 1 to 5 scans against 748.
+  `LidarSLAM` takes it with `odometry=lio.Odometry(src_central=True)`; `odometry.lidar` does not offer it.
+  With an IMU (`lio.LIO`) no run has judged it
 - The maps of `KeyframeSLAM` and `LidarSLAM` grow with every keyframe and have no limit: the keyframes are what a loop is closed against. Over all of KITTI 00 (4541 scans, 3.7 km) `LidarSLAM` ended near 530 to
   580 MB in two runs and grew by 79 MB per 1000 scans, most of it the points of the keyframes. Over the first 2000 stereo pairs (1.5 km) `KeyframeSLAM` ended near 380 MB and grew by 106 to 111 MB per km over the
   second half; it was not run further. The odometry's map is bounded by `max_range` (70 000 to 150 000 points on this drive): over the whole drive `lio.Odometry` took 100 to 160 MB and `lio.LIO`, with an IMU made up

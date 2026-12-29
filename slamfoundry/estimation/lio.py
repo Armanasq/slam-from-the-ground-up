@@ -74,6 +74,17 @@ def keep_first_per_voxel(P, size, n=1, keys=None):
     return np.sort(order[np.arange(len(ks)) - first < n])
 
 
+def keep_central_per_voxel(P, size):
+    """Indices, in array order, of one point per voxel of edge `size`: the one nearest the voxel's centre (of two equally near, the first). Which point
+    it is does not hang on the order of the array, as keep_first_per_voxel's does."""
+    kernel = _native.load("lidar") if np.ndim(size) == 0 and P.dtype == float and P.shape[1:] == (3,) else None
+    rows = kernel and kernel.keep_central(P, size)
+    if rows is not None:
+        return rows
+    order = np.argsort(((P - (np.floor(P / size) + 0.5) * size) ** 2).sum(1), kind="stable")
+    return np.sort(order[keep_first_per_voxel(P[order], size)])
+
+
 class LocalMap:
     """Registered points in the world frame: at most `per_voxel` per voxel of edge `voxel`, the oldest kept, and only
     within `max_range` of the last sensor position. `tree` is a k-d tree over P, built when it is first asked for
@@ -336,6 +347,11 @@ def _scaled(cov, scale):
 class _ScanToMap:
     """What Odometry and LIO have in common: the map, and the judgement of every scan."""
     window, patience = None, 0                                       # patience: scans in a row that _belongs may refuse
+    src_central = False
+
+    def _source(self, merge):
+        """The registration points among the points that go into the map: one per voxel of voxel_src."""
+        return merge[(keep_central_per_voxel if self.src_central else keep_first_per_voxel)(merge, self.voxel_src)]
 
     def _begin(self, lmap, min_share):
         self.lmap = lmap if lmap is not None else LocalMap()
@@ -409,6 +425,12 @@ class Odometry(_ScanToMap):
     A map that nothing ever matched and that holds less than such a scan is thrown away and begins again with it: the first scan was blocked.
     The 0.49 lies between the scans of KITTI 00 (0.53 and more) and scans from elsewhere in the same city (0.48 and less) with the settings below; other
     sensors and settings need their own.
+    Of the points in a voxel of voxel_src the registration takes the first in array order, or with src_central=True the one nearest the voxel's centre.
+    KITTI's files run from the top beam down, so there the first is the highest beam's, and with it the rotation drifts more: on frames 2270 to
+    4540 of KITTI 00, run from scan 2270, src_central=True lowers KITTI's translation error from 0.97 to 0.83 % (KISS-ICP: 0.78) and leaves the ATE.
+    It also lets the share of a scan rise by some 2 points, that of a scan from elsewhere too: one of 150 reached 0.50, above min_share. Give
+    step the times of the scans with it: over 16 drives, 15 of them with 10 or 30 % of the scans left out, the drift is then lower in all (0.48 to 0.51 against
+    0.51 to 0.53 %) and fewer scans are lost (137 against 196), but without the times it finds its way after a gap less often. Only KITTI's HDL-64 was looked at.
     covariance=True: gather cov and step_cov for pose_covariance and twist; the poses do not change by it. A step's covariance is that of its
     registration (registration_covariance), a metre along a weak direction, UNSEEN where nothing was registered. It takes the matches for independent
     and the map for exact, so COV_SCALE inflates it: on KITTI 00 (HDL-64, streets) the mean NEES per degree of freedom of the motion over 50 and 100
@@ -418,8 +440,8 @@ class Odometry(_ScanToMap):
     COV_SCALE = 32.0, 34.0            # what pose_covariance multiplies the variances of position and rotation by
 
     def __init__(self, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0,
-                 lmap=None, window=None, min_share=0.49, covariance=False, hold_weak=False):
-        self.covariance, self.cov, self.step_cov = covariance, [], []
+                 lmap=None, window=None, min_share=0.49, covariance=False, hold_weak=False, src_central=False):
+        self.covariance, self.cov, self.step_cov, self.src_central = covariance, [], [], src_central
         self.voxel_src, self.voxel_merge = voxel_src, voxel_merge
         self.hold_weak = hold_weak
         self.max_dist, self.first_max_dist, self.deskew = max_dist, first_max_dist, deskew
@@ -446,7 +468,7 @@ class Odometry(_ScanToMap):
             P = deskew_cv(P, s, motion, alpha=self.deskew)           # eq-deskew-cv, alpha = +1 or -1
         merge = P[keep_first_per_voxel(P, self.voxel_merge)]
         if src is None:
-            src = merge[keep_first_per_voxel(merge, self.voxel_src)]
+            src = self._source(merge)
         share, weak = 1.0, np.zeros((0, 6))                          # the first scan is the map
         if not self.poses:
             T = np.eye(4)
@@ -631,6 +653,7 @@ class LIO(_ScanToMap):
     eq-iekf against the same local map as Odometry. T_IMU_LIDAR maps the LiDAR's points into the IMU's frame; none means that the two are one.
     State, poses and map are the IMU's: the world is its frame at the first scan, gravity g is given there, and the LiDAR's pose is poses[k] @ T_IMU_LIDAR.
     A wrong one is not noticed. sigma: standard deviation of one point-to-plane residual (m).
+    src_central: as in Odometry; no run with an IMU has judged it.
     share, weak and lost are Odometry's. A low share keeps no scan out of the map here: the IMU puts it in its place, and after a gap it shows new ground.
     A scan changes the state only along what it holds. Along what is weak, and in everything if fewer than six points match, the pose rests on the IMU and P
     grows as it should; there the state is good for as long as the IMU is (chapter 26, sec-lidar-lost).
@@ -640,11 +663,11 @@ class LIO(_ScanToMap):
     Without it nothing is checked. An IMU made up without noise counts as stuck."""
 
     def __init__(self, g, Q, P0, v0=np.zeros(3), sigma=0.05, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0,
-                 first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None, imu_range=None):
+                 first_max_dist=2.0, lmap=None, min_share=0.49, T_IMU_LIDAR=None, imu_range=None, src_central=False):
         fault = T_IMU_LIDAR is not None and (rigid_fault(T_IMU_LIDAR) if np.isfinite(T_IMU_LIDAR).all() else "not finite")
         if fault:
             raise ValueError(f"T_IMU_LIDAR is not a rigid transform: {fault}")
-        self.T_IMU_LIDAR = T_IMU_LIDAR
+        self.T_IMU_LIDAR, self.src_central = T_IMU_LIDAR, src_central
         self.g, self.Q, self.sigma = np.asarray(g, float), Q, sigma
         self.x = (np.eye(3), np.zeros(3), np.asarray(v0, float), np.zeros(3), np.zeros(3))
         self.P = P0.copy()
@@ -695,7 +718,7 @@ class LIO(_ScanToMap):
         if self.T_IMU_LIDAR is not None:
             P = transform(self.T_IMU_LIDAR, P)
         merge = P[keep_first_per_voxel(P, self.voxel_merge)]
-        src = merge[keep_first_per_voxel(merge, self.voxel_src)]
+        src = self._source(merge)
         n, weak, last = len(src), np.zeros((0, 6)), None                         # the first scan is the map
         if self.poses:
             n = len(gyro)

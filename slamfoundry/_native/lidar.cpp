@@ -133,6 +133,31 @@ static int64_t keep_first(const double *P, py::ssize_t N, double cell, int64_t *
     return seen.count;
 }
 
+// lio.keep_central_per_voxel: the row of the point nearest every voxel's centre (of equals the first), rows in order. Returns their number, or -1.
+static int64_t keep_central(const double *P, py::ssize_t N, double cell, int64_t *rows) {
+    Voxels<true> seen(N);
+    std::vector<double> best;                              // of each voxel in the order of coming, its smallest squared distance so far
+    uint64_t key[BLOCK];
+    for (py::ssize_t from = 0; from < N; from += BLOCK) {
+        const py::ssize_t n = std::min(N - from, BLOCK);
+        if (!voxel_keys(P + 3 * from, n, cell, key)) return -1;
+        seen.room_for(n);
+        best.resize(seen.count + n);
+        for (py::ssize_t i = 0; i < n; ++i) {
+            const double *p = P + 3 * (from + i);
+            double d = 0;
+            for (int c = 0; c < 3; ++c) {
+                const double e = p[c] - (std::floor(p[c] / cell) + 0.5) * cell;    // NumPy's operations in NumPy's order
+                d += e * e;
+            }
+            const int32_t before = seen.count, at = seen.add(key[i]);
+            if (seen.count != before || d < best[at]) best[at] = d, rows[at] = from + i;
+        }
+    }
+    std::sort(rows, rows + seen.count);
+    return seen.count;
+}
+
 // registration.voxel_downsample: the mean of the points in every voxel, in the order of the voxels' indices. The sums run in the
 // order of the points, as bincount's do. Returns false for what is left to NumPy.
 struct Sum { double x, y, z, n; };
@@ -526,6 +551,22 @@ PYBIND11_MODULE(lidar, mod) {
         {
             py::gil_scoped_release nogil;
             kept = keep_first(p, n, cell, r);
+        }
+        if (kept < 0) return py::none();
+        rows.resize({kept});
+        return rows;
+    }, py::arg("P"), py::arg("cell"));
+
+    // keep_central_per_voxel(P, cell), or None where it gives up
+    mod.def("keep_central", [](const Array &P, double cell) -> py::object {
+        const py::ssize_t n = rows_of(P, "keep_central");
+        const double *p = P.data();
+        py::array_t<int64_t> rows(n);
+        int64_t *r = rows.mutable_data();
+        int64_t kept;
+        {
+            py::gil_scoped_release nogil;
+            kept = keep_central(p, n, cell, r);
         }
         if (kept < 0) return py::none();
         rows.resize({kept});
