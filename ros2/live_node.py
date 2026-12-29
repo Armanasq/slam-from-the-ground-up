@@ -12,6 +12,16 @@ the subscription itself had written over, and Cyclone DDS not at all. Those loss
 What cannot be seen: messages lost before the first that reached the node or after the last one, and part of the losses when they are many, because
 long steps then pass for usual ones. With messages taken out of recorded stamps (KITTI, EuRoC, TUM) at random, nothing was missed up to 40 % lost,
 1 to 2 % of them at half, about 10 % at 60 % and 30 % at 70 %. Humble gives a subscription no sequence numbers that would show the rest.
+
+What goes out is what the estimator stands behind, judged from health() before anything is sent; what a navigation stack then sees:
+    ok, weak   odometry and /tf; weak with its covariance, which is large along what is not held
+    lost       both fall silent, and tf goes on answering with the last transform: whoever uses them needs a timeout. odometry_untrusted goes on
+    new piece  a frame of its own: odom_frame, then odom_frame_2, odom_frame_3, ... The old one ends with no successor and nothing joins the two, so a
+               map -> odom has to be found again. stop_on_new_piece:=true ends the node instead
+odometry_untrusted has every estimate, as odometry would, the lost ones too; keyframes leaves out those of a lost time. The first message in a new frame,
+and the first after a silence, may lie far from the last one sent. Within a frame that step is the motion during the silence and what the estimate
+drifted meanwhile. A frame's number is piece in /diagnostics plus 1.
+
 Each odometry message has the estimator's covariances in the order and frames of nav_msgs/Odometry: the pose's in the header frame, position then
 rotation about that frame's axes; the twist and its covariance in the child frame. Where nothing is estimated the diagonal is 1e6, never zero, which a
 filter would take for exact; the twist is then zero.
@@ -28,7 +38,7 @@ While frames wait and none is worked on (a sensor has stopped, say), a WARN come
 A clock that jumps back (a bag played again, a driver that starts over). A message more than 1 s behind the one before on its topic is held back. If the
 next of its topic goes on from it, still behind where the topic was, the clock has jumped: the estimator starts anew, as a new node would, and what was estimated before is worked
 through and written to the trajectory file. If not, it was a late message and is refused. Each new start writes a file of its own, out.txt, then
-out.2.txt, out.3.txt and so on, and none that is there already is written over; its pieces in /diagnostics go on counting. clock_jumps counts them,
+out.2.txt, out.3.txt and so on, and none that is there already is written over; its pieces in /diagnostics, and so the frames, go on counting. clock_jumps counts them,
 and left_waiting the frames that could not be worked on any more when the clock jumped. Old messages of other topics that arrive after the jump
 are refused. A jump back of 1 s or less, and one forward, are not noticed as jumps.
 
@@ -55,6 +65,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.qos_event import SubscriptionEventCallbacks, UnsupportedEventTypeError
+from rclpy.utilities import try_shutdown
 from tf2_ros import TransformBroadcaster
 
 from slamfoundry import odometry
@@ -76,7 +87,7 @@ class Result(NamedTuple):
     child: str
     health: object
     values: dict = {}
-    keyframes: tuple = ()                                              # (stamp, T) of poses that will not change any more
+    keyframes: tuple = ()                                              # (stamp, T, piece) of poses that will not change any more
     said: tuple = ()                                                   # warnings of the library
     cov: np.ndarray = None                                             # of the pose, (6, 6) as nav_msgs/Odometry has it; None: not estimated
     twist: np.ndarray = None                                           # (6,) linear then angular, in the child frame
@@ -190,11 +201,13 @@ class LiveNode(Node):
     def __init__(self, name, parameters, make):
         super().__init__(name)
         p = {k: self.declare_parameter(k, v).value for k, v in
-             dict(parameters, odom_frame="odom", tf=True, reliable=True, trajectory="").items()}
+             dict(parameters, odom_frame="odom", tf=True, reliable=True, trajectory="", stop_on_new_piece=False).items()}
         self.core, topics = make(p)
         self.fresh, self.cores = lambda: make(p)[0], deque([self.core])   # self.core takes what arrives, cores[0] is worked on
         self.frame, self.file = p["odom_frame"], p["trajectory"]
+        self.stops, self.sent_piece = p["stop_on_new_piece"], None     # the piece of the last message on odometry
         self.odometry = self.create_publisher(Odometry, "odometry", 10)
+        self.untrusted = self.create_publisher(Odometry, "odometry_untrusted", 10)
         self.keyframes = self.create_publisher(Odometry, "keyframes", 100)
         self.health = self.create_publisher(DiagnosticArray, "/diagnostics", 10)
         self.tf = TransformBroadcaster(self) if p["tf"] else None
@@ -311,7 +324,7 @@ class LiveNode(Node):
         except Exception as e:                                           # a full disk must not end the thread that works
             return [f"{out} is not written: {type(e).__name__}: {e}"]
 
-    def message(self, stamp, T, child, cov=None, twist=None, twist_cov=None):
+    def message(self, stamp, T, child, cov=None, twist=None, twist_cov=None, piece=0):
         out = Odometry(child_frame_id=child)
         out.pose.covariance = np.asarray(UNKNOWN if cov is None else cov, float).ravel()
         out.twist.covariance = np.asarray(UNKNOWN if twist_cov is None else twist_cov, float).ravel()
@@ -319,7 +332,7 @@ class LiveNode(Node):
             v, w = out.twist.twist.linear, out.twist.twist.angular
             v.x, v.y, v.z, w.x, w.y, w.z = map(float, twist)
         out.header.stamp.sec, out.header.stamp.nanosec = divmod(int(stamp), NS)
-        out.header.frame_id = self.frame
+        out.header.frame_id = f"{self.frame}_{piece + 1}" if piece else self.frame
         w, x, y, z = map(float, R_to_quat(T[:3, :3]))
         at, to = out.pose.pose.position, out.pose.pose.orientation
         at.x, at.y, at.z = map(float, T[:3, 3])
@@ -327,38 +340,51 @@ class LiveNode(Node):
         return out
 
     def publish(self, core, r):
-        """What one frame of core gave. Silent once ROS has been shut down."""
+        """What one frame of core gave: see the head of this file. Silent once ROS has been shut down."""
         if r is None:
             return
         for said in r.said:
             self.get_logger().warning(said)
         if not rclpy.ok():
             return
-        for stamp, T in r.keyframes:
-            self.keyframes.publish(self.message(stamp, T, r.child))
+        state, piece, why = r.health
+        piece += core.piece
+        core.next_piece = piece + 1
+        for stamp, T, of in r.keyframes:
+            self.keyframes.publish(self.message(stamp, T, r.child, piece=core.piece + of))
         head = self.message(r.stamp, np.eye(4), r.child).header
+        if self.stops and self.sent_piece not in (None, piece):
+            return self.stop(head.stamp, piece, why)
         if r.T is not None:
-            out = self.message(r.stamp, r.T, r.child, r.cov, r.twist, r.twist_cov)
-            self.odometry.publish(out)
-            if self.tf:
-                t = TransformStamped(header=out.header, child_frame_id=r.child)
-                at = out.pose.pose.position
-                t.transform.translation.x, t.transform.translation.y, t.transform.translation.z = at.x, at.y, at.z
-                t.transform.rotation = out.pose.pose.orientation
-                self.tf.sendTransform(t)
+            out = self.message(r.stamp, r.T, r.child, r.cov, r.twist, r.twist_cov, piece)
+            self.untrusted.publish(out)
+            if state != "lost":
+                self.sent_piece = piece
+                self.odometry.publish(out)
+                if self.tf:
+                    t = TransformStamped(header=out.header, child_frame_id=r.child)
+                    at = out.pose.pose.position
+                    t.transform.translation.x, t.transform.translation.y, t.transform.translation.z = at.x, at.y, at.z
+                    t.transform.rotation = out.pose.pose.orientation
+                    self.tf.sendTransform(t)
         with self.ready:
             counts, trouble, waiting = dict(self.core.count), self.core.trouble(), sum(c.waiting() for c in self.cores)
         grown = [f"{k} {v}" for k, v in trouble.items() if v > self.said.get(k, 0)]
         self.said = trouble
         if waiting > self.core.keep // 2:
             grown.append(f"falling behind: {waiting} frames wait, {self.core.keep} are kept")
-        state, piece, why = r.health
-        piece += core.piece
-        core.next_piece = piece + 1
         message = {"ok": "tracking"}.get(state, state) + (": " + ", ".join(grown) if grown else "")
         level = DiagnosticStatus.WARN if state != "ok" or grown or r.said else DiagnosticStatus.OK
         values = {"state": state, "lost": str(state == "lost").lower(), "piece": piece, "why": why} | r.values | counts | {"waiting": waiting}
         self.report(head.stamp, level, message, values)
+
+    def stop(self, stamp, piece, why):
+        """A new piece with stop_on_new_piece: say so and end the node. What waits is not worked on, and the last line counts it."""
+        said = f"a new piece begins ({why or 'no reason given'}): the node stops, as stop_on_new_piece asks"
+        self.until = 0.0
+        self.get_logger().error(said)
+        self.report(stamp, DiagnosticStatus.ERROR, said, dict(self.core.count) | {"piece": piece})
+        try_shutdown()
 
     def tick(self):
         """Once a second: frames that wait while none is worked on, and counts that have grown without a frame to carry them."""

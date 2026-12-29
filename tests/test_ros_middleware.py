@@ -2,7 +2,7 @@
 Skipped where ROS 2 is not installed. What the nodes do with a message is tested without ROS in test_ros_live_nodes.py; here: what the middleware adds.
 
 A second process (the driver below) publishes made-up recordings and writes down what comes back; then one SIGINT goes to the launch process, as one
-Ctrl-C, and the trajectory file is read. The four cases run side by side. ROS_SETUP names the setup.bash to use; else the newest under /opt/ros."""
+Ctrl-C, and the trajectory file is read. The six cases run side by side. ROS_SETUP names the setup.bash to use; else the newest under /opt/ros."""
 import json
 import os
 import shlex
@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from slamfoundry.io import tum
-from test_ros_live_nodes import T_IL, imu_of_the_path, room_scans
+from test_ros_live_nodes import T_IL, T0, blocked_and_elsewhere, imu_of_the_path, room_scans, within_the_motion
 from test_stereo_inertial import BASE, K, SIZE, T_BC, fly
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,23 +46,27 @@ spec = json.load(open(sys.argv[1]))
 data = np.load(spec["messages"])
 rclpy.init()
 node = rclpy.create_node("driver")
-heard = {"odometry": [], "cov": [], "keyframes": 0, "tf": [], "said": [], "values": {}}
+heard = {"odometry": [], "at": [], "raw": [], "states": [], "cov": [], "keyframes": 0, "tf": [], "said": [], "values": {}}
 ns = lambda h: h.stamp.sec * 10**9 + h.stamp.nanosec
 
 
 def odometry(m):
     heard["odometry"].append([ns(m.header), m.header.frame_id, m.child_frame_id])
     heard["cov"].append([min(m.pose.covariance[::7]), max(m.pose.covariance[::7])])
+    heard["at"].append([m.pose.pose.position.x, m.pose.pose.position.y, m.pose.pose.position.z])
 
 
 def diagnostics(m):
     for s in m.status:
         heard["said"].append(s.message)
         heard["values"] = {v.key: v.value for v in s.values}
+        if "state" in heard["values"]:
+            heard["states"].append([ns(m.header), heard["values"]["state"]])
 
 
 deep = QoSProfile(depth=100000)
 node.create_subscription(Odometry, "odometry", odometry, deep)
+node.create_subscription(Odometry, "odometry_untrusted", lambda m: heard["raw"].append([ns(m.header), m.header.frame_id]), deep)
 node.create_subscription(Odometry, "keyframes", lambda m: heard.__setitem__("keyframes", heard["keyframes"] + 1), deep)
 node.create_subscription(TFMessage, "/tf", lambda m: heard["tf"].extend([ns(t.header), t.header.frame_id, t.child_frame_id] for t in m.transforms), deep)
 node.create_subscription(DiagnosticArray, "/diagnostics", diagnostics, deep)
@@ -114,7 +118,9 @@ for run in range(spec["runs"]):
     for _, kind, m in out:
         publish[kind].publish(m)
         rclpy.spin_once(node, timeout_sec=0)
-    if spec["expect"]:
+    if spec["poses"]:
+        until(lambda: heard["values"].get("poses") == str(spec["poses"]), 60)
+    elif spec["expect"]:
         until(lambda: len(heard["odometry"]) >= spec["expect"] * (run + 1), 40)
     else:                                                               # a flood: until nothing new comes
         seen = [-1]
@@ -126,13 +132,13 @@ json.dump(heard, open(spec["heard"], "w"))
 '''
 
 
-def run(tmp, domain, name, node, params, data, expect, runs=1):
+def run(tmp, domain, name, node, params, data, expect, runs=1, poses=0):
     """The node under ros2 launch, the driver beside it, then one SIGINT to the launch process. Returns what was heard, the launch log and the file."""
     env = {"HOME": os.environ.get("HOME", str(tmp)), "PATH": "/usr/bin:/bin", "ROS_DOMAIN_ID": str(domain), "ROS_LOCALHOST_ONLY": "1",
            "ROS_LOG_DIR": str(tmp / "log"), "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "PYTHONUNBUFFERED": "1"}
     traj, spec, launch = tmp / f"{name}.txt", tmp / f"{name}.json", tmp / f"{name}.launch.py"
     np.savez(tmp / f"{name}.npz", **data)
-    spec.write_text(json.dumps({"messages": str(tmp / f"{name}.npz"), "heard": str(tmp / f"{name}_heard.json"), "expect": expect, "runs": runs}))
+    spec.write_text(json.dumps({"messages": str(tmp / f"{name}.npz"), "heard": str(tmp / f"{name}_heard.json"), "expect": expect, "runs": runs, "poses": poses}))
     cmd = [PYTHON, str(ROOT / "ros2" / f"{node}.py"), "--ros-args"] + [a for k, v in {**params, "trajectory": traj}.items() for a in ("-p", f"{k}:={v}")]
     launch.write_text("from launch import LaunchDescription\nfrom launch.actions import ExecuteProcess\n\n\n"
                       f"def generate_launch_description():\n    return LaunchDescription([ExecuteProcess(cmd={cmd!r}, output='screen')])\n")
@@ -194,13 +200,16 @@ def ran(tmp_path_factory):
     stereo = {"imu_stamps": at, "imu_data": np.c_[gyro, acc]}
     for side, k in ("left", 1), ("right", 2):
         stereo |= {f"{side}_stamps": 10**18 + np.rint(np.array([i[0] for i in images]) * 1e9).astype(np.int64), f"{side}_data": np.array([i[k] for i in images])}
-    base = 40 + os.getpid() % 5 * 4                                      # four domains between 40 and 60
+    blocked = clouds(blocked_and_elsewhere(room_scans()))
+    base = 40 + os.getpid() % 5 * 6                                      # six domains between 40 and 70
     cases = {
         "lidar": ("lidar_odometry_node", {"keep": 1000}, clouds(scans[:25]), 25, 2),
         "lio": ("lidar_inertial_node", {"keep": 1000, "voxel": 0.25, "imu_noise": tmp / "imu.yaml",
                                         "T_imu_lidar": [float(v) for v in np.round(T_IL, 12).ravel()]}, clouds(scans) | samples(imu, 3.9), 30, 1),
         "stereo": ("stereo_inertial_node", {"keep": 1000, "cameras": tmp / "chain.yaml", "imu_noise": tmp / "imu.yaml"}, stereo, 61, 1),
         "flood": ("lidar_odometry_node", {"keep": 5}, clouds(scans[:1] * 200) | {"points_stamps": 10**18 + np.arange(200) * 10**8}, 0, 1),
+        "blocked": ("lidar_odometry_node", {"keep": 1000}, blocked, 0, 1, 45),
+        "stop": ("lidar_odometry_node", {"keep": 1000, "stop_on_new_piece": "true"}, blocked, 0, 1),
     }
     with ThreadPoolExecutor(len(cases)) as pool:
         jobs = {name: pool.submit(run, tmp, base + k, name, *case) for k, (name, case) in enumerate(cases.items())}
@@ -223,9 +232,11 @@ def whole(traj, log):
 
 
 def test_the_lidar_node_and_its_clock_jumping_back(ran):
-    """The same 25 scans twice: odometry and /tf for each, the jump said, and two files with the same bytes, the second written at the Ctrl-C."""
+    """The same 25 scans twice: odometry and /tf for each, the jump said, and two files with the same bytes, the second written at the Ctrl-C. The
+    second run is a new start, so it has a frame of its own."""
     heard, log, traj = ran["lidar"].result()
-    frames(heard, "lidar")
+    assert [f for _, f, _ in heard["odometry"]] == ["odom"] * 25 + ["odom_2"] * 25 and {c for _, _, c in heard["odometry"]} == {"lidar"}
+    assert sorted(heard["tf"]) == sorted(heard["odometry"]) and all(0 < low and high < 1e5 for low, high in heard["cov"])
     assert len(heard["odometry"]) == 50 and any("jumped back" in s for s in heard["said"])
     c, waiting = counts(log)
     assert c["clock_jumps"] == 1 and c["poses"] == 50 and not c["missing_points"] and not c["refused_points"] and not waiting, c
@@ -254,3 +265,29 @@ def test_a_flooded_node_says_what_it_lost(ran):
     assert c["received_points"] + c["missing_points"] <= 200 and c["dropped_scans"] + c["missing_points"] > 0, c
     assert any("missing_points" in s or "dropped_scans" in s for s in heard["said"]), heard["said"][-5:]
     assert whole(traj, log) == c["poses"]
+
+
+def test_blocked_scans_reach_no_consumer_and_a_new_piece_has_its_own_frame(ran):
+    """blocked_and_elsewhere: nothing of a lost pose on odometry or /tf, and nothing of the blocked scans; odometry_untrusted has all 45; a frame per piece,
+    one after the other, and /tf with them; no step within a frame longer than the motion allows."""
+    heard, log, traj = ran["blocked"].result()
+    out = heard["odometry"]
+    stamps = [t for t, _, _ in out]
+    lost = {t for t, state in heard["states"] if state == "lost"}
+    blocked = {T0 + k * 10**8 for k in range(15, 18)}
+    assert blocked <= lost and not set(stamps) & lost and sorted(heard["tf"]) == sorted(out)
+    assert [t for t, _ in heard["raw"]] == [T0 + k * 10**8 for k in range(45)]
+    frame = [f for _, f, _ in out]
+    assert frame[0] == "odom" and len(set(frame)) >= 2 and frame == sorted(frame) and stamps[-1] == T0 + 44 * 10**8
+    within_the_motion(stamps, frame, heard["at"])
+    assert whole(traj, log) == 45
+
+
+def test_a_node_told_to_stop_at_a_new_piece_ends(ran):
+    """The same scans with stop_on_new_piece: the node says why, writes its file and ends by itself, and nothing of the new piece goes out."""
+    heard, log, traj = ran["stop"].result()
+    c, waiting = counts(log)
+    assert {f for _, f, _ in heard["odometry"]} == {"odom"} == {f for _, f in heard["raw"]} and heard["odometry"]
+    assert any("stop_on_new_piece" in s for s in heard["said"]), heard["said"][-3:]
+    assert c["poses"] < 45 and c["poses"] + waiting == c["received_points"] and whole(traj, log) == c["poses"]
+    assert "process has finished cleanly" in log, log[-2000:]
