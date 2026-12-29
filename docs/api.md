@@ -96,7 +96,7 @@ lookup_latest(..., now, max_age_ns) refuses a "latest" transform older than max_
 
 Constants: `EXTRAPOLATE = ('raise', 'hold', 'twist')`, `METHODS = ('se3', 'so3xr3')`
 
-Also here, from elsewhere in slamfoundry: `int_ns` (core.time), `rigid_fault` (core.pose)
+Also here, from elsewhere in slamfoundry: `apart` (core.time), `int_ns` (core.time), `rigid_fault` (core.pose)
 
 ### `core.frames.ExtrapolationError`
 
@@ -1240,6 +1240,7 @@ resolved to microseconds; int64 nanoseconds hold +-292 years exactly, and the di
 - parse_sec(text): a decimal string of seconds ('1305031102.175304') to int64 ns, exactly, from its digits;
 - to_ns(seconds) / to_sec(ns, epoch): the conversions for numbers, where float rounding is unavoidable and stated;
 - shift(stamps, offset_ns): the time-offset model of chapter 21, t_reference = t_sensor + t_d, applied as integers;
+- apart(a, b): |b - a| of two stamps as uint64. The difference of two int64 numbers need not fit into int64;
 - int_ns(x): a stamp that someone passed in, as int64. NumPy's own casts cut a fraction off and let a large number wrap round, both
   without a word; this raises instead.
 ~~~~
@@ -1279,6 +1280,14 @@ int_ns(x, what='stamps')
     one does not fit.
 ~~~~
 
+### `core.time.apart`
+
+~~~~text
+apart(a, b)
+    |b - a| of int64 stamps (any shapes that broadcast), ns, as uint64: exact over all of int64, where the int64 difference wraps round from
+    2^63 ns on without a word.
+~~~~
+
 ### `core.time.check_step`
 
 ~~~~text
@@ -1313,7 +1322,7 @@ The data types that slamfoundry's readers and estimators share.
   the time the event happened on the sensor's own clock, before any offset correction.
 - Trajectory: poses T_frame_child (4x4, mapping child coordinates to `frame`) at strictly increasing int64 stamps,
   with interpolation through slamfoundry.core.frames (geodesic by default, no extrapolation unless asked). It keeps its own
-  read-only copies of both, so what was checked stays (136 bytes per pose).
+  copies of both, which NumPy will not make writeable again, so what was checked stays (136 bytes per pose).
 - Health: what an estimator says about its last pose, returned by its health().
 ~~~~
 
@@ -5699,7 +5708,9 @@ kitti_vertical_correction(P, deg=0.205)
 
 ~~~~text
 voxel_keys(P, size)
-    One int64 per voxel of edge `size`: 21 bits per axis, enough for +-1e6 voxels.
+    One int64 for each point of P (N, 3), the same for two points exactly when they lie in one voxel of edge `size`. While every point is
+    within 2^20 voxels of the origin on every axis, it holds the voxel's three indices, 21 bits each, and keys of two calls can be compared.
+    Further out (map coordinates: a northing of 5000 km is 10^7 voxels of 0.5 m) it numbers the voxels within these points only.
 ~~~~
 
 ### `lio.keep_first_per_voxel`
@@ -7932,15 +7943,17 @@ Trajectories are arrays of 4x4 poses T_WB(i) (body in world) with timestamps in 
 
 Constants: `MODES = ('se3', 'sim3', 'yaw', 'none')`
 
-Also here, from elsewhere in slamfoundry: `NS` (core.time), `check_step` (core.time), `inv_T` (core.pose), `rotation_angle` (core.pose), `shift` (core.time), `to_ns` (core.time), `umeyama` (core.pose)
+Also here, from elsewhere in slamfoundry: `NS` (core.time), `apart` (core.time), `check_step` (core.time), `inv_T` (core.pose), `rotation_angle` (core.pose), `shift` (core.time), `to_ns` (core.time), `umeyama` (core.pose)
 
 ### `eval.associate`
 
 ~~~~text
 associate(t_ref, t_est, max_dt, offset=0.0)
-    Match each estimate time (shifted by offset) to the nearest reference time within max_dt.
-    Each reference time is used at most once, by the estimate nearest to it. Returns index arrays (i_ref, i_est), in
-    increasing time.
+    Pair estimate times (shifted by offset) with reference times that are at most max_dt away, each used at most once. Every estimate takes its
+    nearest reference time. Of several with the same nearest one, the closest keeps it (of equals the first), and the others are paired with
+    reference times that are nobody's nearest: as many of them as can be, and of those pairings the least sum of |dt|. An estimate that has its
+    nearest time is never moved off it, even where that would make room for one pair more: one pose too many at the end of a run could then move
+    every pair of the run by one. Returns index arrays (i_ref, i_est), in increasing time.
     Both inputs must be sorted. The nearest-neighbour rule follows the TUM benchmark tools [@sturm2012benchmark].
     max_dt and offset have the unit of the times. Two types.Trajectory objects can be given instead: their integer stamps are
     compared, and max_dt and offset are in seconds. Warns when nothing matches because of the clocks or the units.
