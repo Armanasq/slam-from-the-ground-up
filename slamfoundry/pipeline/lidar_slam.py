@@ -36,7 +36,7 @@ from ..core import lie_single as lie
 from ..core.pose import hat, inv_T, transform
 from ..estimation import lio
 from ..frontend import place, registration
-from ..optim import graph, opt, robust
+from ..optim import graph, robust, solve
 from ..optim.factors import Noise
 
 
@@ -383,13 +383,16 @@ class LidarSLAM:
             m = len(chain)
             edges = [(i, j, T, Noise.sigmas(self.cfg.doubt * s)) for i, j, T, s in chain] + [(l.i, l.j, l.T, Noise.cov(l.cov)) for l in loops]
             pg = graph.PoseGraph(lie.SE3, len(X0), edges, fixed=[0])
-            Y, w, chosen = robust.gnc(pg, X0, np.arange(len(edges)) >= m, chi2.ppf(0.99, 6))
+            # tau: the odometry's poses are a graph that was solved before and has grown (solve.solve). g_tol: the second solve weighs
+            # the odometry `doubt` times more, so a gradient that is just small enough here would not be small enough there
+            Y, w, chosen = robust.gnc(pg, X0, np.arange(len(edges)) >= m, chi2.ppf(0.99, 6), solver=solve.pose_graph, tau=1e-7,
+                                      g_tol=1e-10 / self.cfg.doubt)
             w = (w[m:] > 0.5).astype(float)
             used = np.r_[np.ones(m, bool), w > 0]
             total = np.sum(pg.residual(Y)[used] ** 2)
             kept = [(i, j, T, Noise.sigmas(s)) for i, j, T, s in chain] + [e for e, keep in zip(edges[m:], w) if keep]
             last = graph.PoseGraph(lie.SE3, len(X0), kept, fixed=[0])
-            X, h = opt.solve(last, Y)
+            X, h = solve.pose_graph(last, Y, tau=1e-7)
             cost, dof = 2 * h["cost"][-1], h["dof"]
             limit = chi2.ppf(REFUSE_P, 6)
             why = f"the choice of the loops failed ({chosen.stop})" if chosen.stop in ("singular", "not finite") else graph.refusal(

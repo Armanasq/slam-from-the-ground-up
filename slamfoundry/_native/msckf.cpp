@@ -190,7 +190,7 @@ static py::tuple rows(const Array &K, double b, const Array &T_BC, const Array &
     need(pl, {m, 3}, "pl");
     need(X_, {3}, "X");
     if (col.ndim() != 1 || col.shape(0) != m) throw py::value_error("msckf: col has the wrong shape");
-    if (n < 0) throw py::value_error("msckf: n is negative");
+    if (n < 0 || n > INT32_MAX) throw py::value_error("msckf: n is negative or too large");       // 8 n bytes per row have to fit
     const int64_t *cd = col.data();
     const double *zd = z.data(), *Rd = R.data(), *pd = p.data(), *Rld = Rl.data(), *pld = pl.data();
     py::ssize_t M = 0;

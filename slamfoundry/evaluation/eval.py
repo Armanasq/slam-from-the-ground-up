@@ -4,6 +4,7 @@ Trajectories are arrays of 4x4 poses T_WB(i) (body in world) with timestamps in 
 """
 import warnings
 from bisect import bisect_left
+from contextvars import ContextVar
 import numpy as np
 from ..core.time import NS, apart, check_step, shift, to_ns
 from ..core.pose import inv_T, rotation_angle, umeyama        # umeyama also serves frontend.registration
@@ -91,10 +92,14 @@ def _in_ns(ref, est, max_dt, offset):
     return ref.stamps, shift(est.stamps, to_ns(offset)), np.rint(max_dt * NS), 0
 
 
+# set by a caller that says itself why nothing matched; one value per thread, where the filters of warnings are the whole process's
+_quiet = ContextVar("slamfoundry.evaluation.eval._quiet", default=False)
+
+
 def _question_times(t_ref, t_est, max_dt):
     """Warn when no time matched and the reason is a wrong clock or unit: the two spans lie apart, or whole numbers, such as ns, are
     compared within a fraction, such as 0.01 s. Between two samples, as in a scan over offsets, no match is an answer."""
-    if not len(t_est):
+    if not len(t_est) or _quiet.get():
         return
     if t_ref[0] > t_est[-1] and _off_by(t_ref[0], t_est[-1]) > max_dt or t_est[0] > t_ref[-1] and _off_by(t_est[0], t_ref[-1]) > max_dt:
         why = f"the reference spans {t_ref[0]:.10g} to {t_ref[-1]:.10g} and the estimate {t_est[0]:.10g} to {t_est[-1]:.10g}; is it one clock?"

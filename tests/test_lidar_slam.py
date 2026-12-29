@@ -1,7 +1,7 @@
 """Tests of slamfoundry.lidar_slam in a made-up town whose path is known: two rounds of a block, the second one with drift."""
 import numpy as np
 import pytest
-from slamfoundry import lidar_slam, lie, maps, opt, registration, tsdf
+from slamfoundry import lidar_slam, lie, maps, registration, solve, tsdf
 from slamfoundry.pose import inv_T, make_T, transform
 from slamfoundry.types import Health
 
@@ -420,7 +420,7 @@ def test_a_failed_solve_leaves_what_was_applied(unsolved, monkeypatch, fault):
     slam.loops = good[:-1]
     X, w = (a.copy() for a in slam.solve())
     assert w.all() and not slam.rejected
-    real = opt.solve
+    real = solve.pose_graph
 
     def broken(prob, x, **kw):
         if fault == "raises":
@@ -433,7 +433,7 @@ def test_a_failed_solve_leaves_what_was_applied(unsolved, monkeypatch, fault):
             h["stop"], h["converged"] = "singular", False
         return Y, h
 
-    monkeypatch.setattr(opt, "solve", broken)
+    monkeypatch.setattr(solve, "pose_graph", broken)
     slam.loops = good
     if fault == "raises":
         with pytest.warns(RuntimeWarning, match="injected"):
