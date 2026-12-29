@@ -28,6 +28,12 @@ class Measurement:
         int_ns(self.stamp, "stamp")                            # and one that int64 holds
 
 
+def one_of(name, value, words):
+    """ValueError unless value is one of words: an option given as a word is never taken for another one."""
+    if value not in words:
+        raise ValueError(f"{name} is one of {', '.join(map(repr, words))}, not {value!r}")
+
+
 class Health(NamedTuple):
     """How far the last pose of an estimator can be trusted: health() of lio.Odometry, lio.LIO, lidar_slam.LidarSLAM, system.KeyframeSLAM and
     vio.StereoInertial. An estimator knows only what it can see: a wrong pose that fits its measurements is "ok" here."""

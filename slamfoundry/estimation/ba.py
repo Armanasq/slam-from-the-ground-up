@@ -23,6 +23,7 @@ from ..frontend import vo
 from ..sensors.camera import project, project_jacobian
 from ..optim.opt import L2, SolveReport, at_minimum, extent, huber
 from ..core.pose import inv_T
+from ..core.types import one_of
 
 
 class State(NamedTuple):
@@ -331,6 +332,9 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
     accepted steps (dc, dp, D, mu) are kept (key "steps"), for the gauge identity of eq-ba-gauge-step. When the iterations run out,
     converged stays False without a last look: the look costs a linearisation, which local_ba would pay at every
     keyframe."""
+    one_of("method", method, ("lm", "gn"))
+    one_of("update", update, ("nielsen", "marquardt"))
+    one_of("scaling", scaling, ("marquardt", "levenberg"))
     free, cuda = free_mask(len(s.T), prob.cdim, fixed), _native.cuda("ba")
     if cuda and type(prob) is BA and prob.K is None and kernel == L2 and not keep_steps and len(prob.ci) >= _CUDA_MIN:
         at = _LinearCuda(cuda, prob, s, free, scaling)

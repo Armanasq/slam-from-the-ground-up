@@ -1326,6 +1326,13 @@ Measurement
     fields: sensor_id: str; stamp: int; frame: str; data: Any
 ~~~~
 
+### `types.one_of`
+
+~~~~text
+one_of(name, value, words)
+    ValueError unless value is one of words: an option given as a word is never taken for another one.
+~~~~
+
 ### `types.Health`
 
 ~~~~text
@@ -2729,7 +2736,7 @@ problem object for opt.solve. Elimination is analysed at the level of poses (blo
 n Python ints used as bit sets, adj[k] having bit m set when poses k and m share a factor.
 ~~~~
 
-Constants: `SE2 = lie.Group('SE(2)', 3, exp_se2, log_se2, Ad_se2, inv_se2, ...`
+Constants: `SE2 = lie.Group('SE(2)', 3, exp_se2, log_se2, Ad_se2, inv_se2, ...`, `RIGID = 1e-06`
 
 Also here, from elsewhere in slamfoundry: `Ad_se2` (core.lie), `Noise` (optim.factors), `R_to_quat` (core.pose), `exp_se2` (core.lie), `inv_T` (core.pose), `inv_se2` (core.lie), `jr_se2` (core.lie), `log_se2` (core.lie), `quat_to_R` (core.pose)
 
@@ -2769,6 +2776,18 @@ PoseGraph(G, n, factors, priors=(), fixed=(), exact=True)
       Warns when chi2 is over 100 times its degrees of freedom or, beyond chance, under a hundredth of them: the stated deviations
       are then wrong by 10 or more, and the covariance with them. A wrong measurement does this, and so does a covariance or an information in
       the place of the whitener L. Simulated data without noise, residuals below 1e-5 m and rad, are let through.
+~~~~
+
+### `graph.refusal`
+
+~~~~text
+refusal(X, report, loops=(), edges=(), correction=())
+    Why the poses X (n, k, k) that a pose-graph solve returned may not be applied to a map, "" when they may. report: the
+    solve's opt.SolveReport. loops, edges and correction are discrepancies divided by what their noise allows, so a value
+    above 1 refuses: loops, of the loop closures being added, at X; edges, of every other edge, at X; correction, of what
+    the loop changes against what the odometry can have drifted. The caller has the noise model and makes these numbers.
+    The conditions, in this order, the first that fails is named: finite; rotations rigid; cost not above that of the
+    start; the solve arrived (report.converged) or only ran out of iterations; loops; edges; correction.
 ~~~~
 
 ### `graph.read_g2o`
@@ -2912,6 +2931,8 @@ All functions are float64 torch and work on one small problem; r(x, z) returns t
 
 Constants: `torch = _lazy_module('torch')`
 
+Also here, from elsewhere in slamfoundry: `one_of` (core.types)
+
 ### `learned.gn_solve`
 
 ~~~~text
@@ -2968,7 +2989,7 @@ Conventions (those of slamfoundry.lie, chapter 03):
 
 Constants: `L2 = Kernel('L2', lambda u: 0.5 * u ** 2, lambda u: np.ones_li...`
 
-Also here, from elsewhere in slamfoundry: `inv_T` (core.pose)
+Also here, from elsewhere in slamfoundry: `inv_T` (core.pose), `one_of` (core.types)
 
 ### `opt.Kernel`
 
@@ -3208,6 +3229,10 @@ residual r = Log(Z^-1 T_i^-1 T_j) whitened by L, cost 1/2 sum rho(u) with u = |L
 Here chi2 = u^2. Odometry factors (j = i + 1) are trusted; every method below acts on the loop closures only, which is
 what switchable constraints, DCS, GNC with known inliers and PCM all assume (the odometry backbone).
 ~~~~
+
+Constants: `LOSSES = ('tls', 'gm')`
+
+Also here, from elsewhere in slamfoundry: `one_of` (core.types)
 
 ### `robust.dcs_scale`
 
@@ -3479,7 +3504,7 @@ theta) as slamfoundry.lie. Grey levels are floats on the 0 to 255 scale. Nothing
 
 Constants: `cv2 = _lazy_module('cv2')`, `PATTERN = np.array([(0, -2), (-1, -1), (1, -1), (-2, 0), (0, 0), (2...`
 
-Also here, from elsewhere in slamfoundry: `bilinear` (frontend.features), `exp_se3` (core.lie_single), `inv_T` (core.pose), `project` (sensors.camera), `project_jacobian` (sensors.camera), `scharr` (frontend.features), `sgbm_disparity` (sensors.camera)
+Also here, from elsewhere in slamfoundry: `bilinear` (frontend.features), `exp_se3` (core.lie_single), `inv_T` (core.pose), `one_of` (core.types), `project` (sensors.camera), `project_jacobian` (sensors.camera), `scharr` (frontend.features), `sgbm_disparity` (sensors.camera)
 
 ### `direct.pyramid`
 
@@ -4145,7 +4170,7 @@ the SE(3) exponential, so Gauss-Newton converges to the same point; it avoids ne
 
 Constants: `METHODS = ('point_to_point', 'point_to_plane', 'gicp', 'ndt')`
 
-Also here, from elsewhere in slamfoundry: `hat` (core.pose), `inv_T` (core.pose), `make_T` (core.pose), `rotation_angle` (core.pose), `rotvec_to_R` (core.pose), `transform` (core.pose), `umeyama` (core.pose)
+Also here, from elsewhere in slamfoundry: `hat` (core.pose), `inv_T` (core.pose), `make_T` (core.pose), `one_of` (core.types), `rotation_angle` (core.pose), `rotvec_to_R` (core.pose), `transform` (core.pose), `umeyama` (core.pose)
 
 ### `registration.voxel_downsample`
 
@@ -4546,7 +4571,7 @@ and the keyframe that created them. Nothing here reads ground truth.
 
 Constants: `cv2 = _lazy_module('cv2', on_load=lambda m: m.setNumThreads(1))`
 
-Also here, from elsewhere in slamfoundry: `fundamental` (frontend.features), `grid_select` (frontend.features), `huber` (optim.opt), `inv_T` (core.pose), `make_T` (core.pose), `solve` (optim.opt)
+Also here, from elsewhere in slamfoundry: `fundamental` (frontend.features), `grid_select` (frontend.features), `huber` (optim.opt), `inv_T` (core.pose), `make_T` (core.pose), `one_of` (core.types), `solve` (optim.opt)
 
 ### `vo.orb_features`
 
@@ -4960,7 +4985,7 @@ Conventions (chapters 03, 05, 07, 10):
 - The cost is sum_k rho(|r_k|) with the kernels of slamfoundry.opt; all rows of one observation share one IRLS weight.
 ~~~~
 
-Also here, from elsewhere in slamfoundry: `L2` (optim.opt), `SolveReport` (optim.opt), `at_minimum` (optim.opt), `extent` (optim.opt), `huber` (optim.opt), `inv_T` (core.pose), `project` (sensors.camera), `project_jacobian` (sensors.camera)
+Also here, from elsewhere in slamfoundry: `L2` (optim.opt), `SolveReport` (optim.opt), `at_minimum` (optim.opt), `extent` (optim.opt), `huber` (optim.opt), `inv_T` (core.pose), `one_of` (core.types), `project` (sensors.camera), `project_jacobian` (sensors.camera)
 
 ### `ba.State`
 
@@ -5337,7 +5362,7 @@ Notation follows Barfoot [@barfoot2026state]: Q is process noise, R is measureme
 Attitude: R_WB maps body to world; the error is local, R_true = R_est Exp(dtheta), as in Sola [@sola2017quaternion].
 ~~~~
 
-Also here, from elsewhere in slamfoundry: `R_to_rotvec` (core.pose), `hat` (core.pose), `rotvec_to_R` (core.pose)
+Also here, from elsewhere in slamfoundry: `R_to_rotvec` (core.pose), `hat` (core.pose), `one_of` (core.types), `rotvec_to_R` (core.pose)
 
 ### `filters.kf_predict`
 
@@ -6509,7 +6534,7 @@ ponytail: the TUM reader belongs in slamfoundry.datasets; it lives here because 
 
 Constants: `cv2 = _lazy_module('cv2')`, `K_FR3 = np.array([[535.4, 0.0, 320.1], [0.0, 539.2, 247.6], [0.0,...`, `DEPTH_SCALE = 5000.0`, `DEPTH_C = 0.0028`
 
-Also here, from elsewhere in slamfoundry: `inv_T` (core.pose), `quat_to_R` (core.pose)
+Also here, from elsewhere in slamfoundry: `inv_T` (core.pose), `one_of` (core.types), `quat_to_R` (core.pose)
 
 ### `dynamic.tum_dir`
 
@@ -6696,6 +6721,8 @@ A 2D pose is (x, y, theta). se2(x, y, theta) maps scan coordinates into the map:
 Grid cell (i, j) covers [x0 + i r, x0 + (i + 1) r) x [y0 + j r, y0 + (j + 1) r); its index is floor((p - origin) / r).
 The occupancy update reuses chapter 28's beam traversal (maps.scan_update) in the plane z = 0, and its constants.
 ~~~~
+
+Also here, from elsewhere in slamfoundry: `one_of` (core.types)
 
 ### `grid.ring_index`
 
@@ -7336,7 +7363,7 @@ stays; a single loop across a lost step has nothing that could contradict it. A 
 as a good one. A scan between two keyframes keeps its odometry to the one before it, lost or not.
 ~~~~
 
-Constants: `FORMAT = 1`
+Constants: `REFUSE_P = 0.999`, `FORMAT = 1`
 
 Also here, from elsewhere in slamfoundry: `Noise` (optim.factors), `hat` (core.pose), `inv_T` (core.pose), `transform` (core.pose)
 
@@ -7378,16 +7405,19 @@ LidarSLAM(cfg=Settings(), odometry=None)
 
   .health()
       types.Health of the last scan, that of the odometry. Its pieces are those of the odometry: trajectory() joins them where a loop reaches across. An odometry
-      of your own needs a health() for it.
+      of your own needs a health() for it. why also says when the last solve did not apply a loop.
 
   .solve()
-      Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped. Solved anew when the loops have changed;
-      keyframes that came without a loop hang on the last solve by their odometry, which is where the solver would put them.
+      Poses of the keyframes (n, 4, 4) and the weight of each loop, 0 for one that was dropped or refused. Solved anew when the loops have
+      changed; keyframes that came without a loop hang on the last solve by their odometry, which is where the solver would put them.
       The newest keyframes are searched with the part of their maps that is there, and searched again when the drive goes on, so
       that asking changes nothing later.
 
       The loops are chosen with an odometry `doubt` times worse than odo_sigma, and the poses come from odo_sigma itself. An odometry
       that drifts more than it is said to would otherwise outvote right loops, all of them at once.
+
+      A solve is applied only if _corrected lets it (graph.refusal). If not, what was applied before stays, the new loops are tried on top
+      of it one at a time, and those that do not pass are dropped with their reason in `rejected`, str() and health().
 
   .trajectory()
       The corrected pose of every scan (n, 4, 4). A scan between two keyframes keeps its odometry to the one before it.
@@ -7452,7 +7482,9 @@ Nothing here changes what chapter 16's system computes. The profiler wraps funct
 and unwrap() restores them; TwoThreadModel only decides which keyframes local mapping would have refused.
 ~~~~
 
-Constants: `STAGES = ('features', 'track', 'relocalise', 'stereo', 'covisibili...`
+Constants: `STAGES = ('features', 'track', 'relocalise', 'stereo', 'covisibili...`, `POLICIES = ('drop_oldest', 'drop_newest')`
+
+Also here, from elsewhere in slamfoundry: `one_of` (core.types)
 
 ### `profile.Profiler`
 
@@ -7604,14 +7636,14 @@ Nothing here reads ground truth.
 
 Constants: `FORMAT = 1`
 
-Also here, from elsewhere in slamfoundry: `Health` (core.types), `inv_T` (core.pose)
+Also here, from elsewhere in slamfoundry: `Health` (core.types), `inv_T` (core.pose), `rotation_angle` (core.pose)
 
 ### `system.Settings`
 
 ~~~~text
 Settings
     is a NamedTuple
-    fields: window: int = 10; iters: int = 5; rule: tuple = ('ratio', 0.7); n: int = 2000; n_local: int = 30; loops: bool = True; cull: bool = True; reloc: bool = True; theta: float = 100; theta_conn: int = 15; theta_score: int = 30; n_cand: int = 3; min_inliers: int = 50; n_consistent: int = 3; cooldown: int = 10; eg_iters: int = 20; th_depth: float = 35.0; cull_ratio: float = 0.9; cull_obs: int = 3; found_ratio: float = 0.25; sweep: tuple = (); descriptor_policy: str = 'representative'; keep_velocity: bool = False; eg_depth: float | None = None; loop_agree: float = 0.1; grace: int = 5; min_seed: int = 100
+    fields: window: int = 10; iters: int = 5; rule: tuple = ('ratio', 0.7); n: int = 2000; n_local: int = 30; loops: bool = True; cull: bool = True; reloc: bool = True; theta: float = 100; theta_conn: int = 15; theta_score: int = 30; n_cand: int = 3; min_inliers: int = 50; n_consistent: int = 3; cooldown: int = 10; eg_iters: int = 20; th_depth: float = 35.0; cull_ratio: float = 0.9; cull_obs: int = 3; found_ratio: float = 0.25; sweep: tuple = (); descriptor_policy: str = 'representative'; keep_velocity: bool = False; eg_depth: float | None = None; loop_agree: float = 0.1; grace: int = 5; min_seed: int = 100; drift: tuple = (0.05, 0.05)
     Every number the system uses, with its source. ORB-SLAM's numbers are cited in the chapter.
 ~~~~
 
@@ -7658,6 +7690,25 @@ correct_loop(Twc, Twc_meas, edges, loops, loop_kf, neighbours, T_k_new, k, iters
     1641-1695, monocular; a 25-keyframe covisibility window for stereo, lines 1217 and 1310-1330). The loop keyframe
     is held, and one keyframe in every part of the graph not connected to it. depth: see pose_graph. Returns the solved
     poses and the LM history.
+~~~~
+
+### `system.loop_refusal`
+
+~~~~text
+loop_refusal(Twc, X, report, edges, loops, linked, depth, loop_agree=0.1, drift=(0.05, 0.05))
+    Why the poses X that correct_loop made from Twc may not be applied, "" when they may (graph.refusal). edges: the
+    (i, j) pairs that Twc measured; loops: (i, j, Z), the new one last. linked: the odometry reaches from one end of the new
+    loop to the other. depth: median depth of the scene, m.
+
+    The noise model. A relative pose measured once is known to loop_agree of the depth, and to loop_agree rad: two
+    verifications of one loop may differ by that much (Settings.loop_agree). A stretch of odometry adds drift[0] m and
+    drift[1] deg for every metre of way between its two keyframes, the way being that along the keyframes. So an essential
+    edge is allowed both, with its own way. pose_graph gives every edge the same information, a loop like any other, so the
+    new loop is allowed what an essential edge of the median way is; an earlier loop that, or what it was off by before this
+    solve if that is more. The change of the pose of one end of the new loop against the other, the correction, is allowed
+    both with the way round; where nothing links the two ends (two pieces, two maps, frames lost on the way) there is no way
+    round and it is not judged. loop_agree = inf: no noise model, only graph.refusal's conditions on the numbers.
+    What passes although wrong: an error smaller than the drift of a long way round.
 ~~~~
 
 ### `system.redundant_keyframe`
@@ -7746,6 +7797,9 @@ KeyframeSLAM(K, b, voc, cfg=Settings(), max_depth=None, row_offset=None, log=Non
   .close(k, l, T_cw_new, n_inl)
       Correct the loop between the current keyframe k and the loop keyframe l, with k's pose T_CW measured against
       l's map. Moves keyframes (essential graph) and map points (with their creating keyframe).
+      All or nothing: everything is computed first and applied only if loop_refusal lets it. Returns "" when it did, else
+      why not; then the map is as it was, the loop is dropped, and events, log and health() say why. A failure while
+      computing is such a refusal too, with a warning.
 
   .join(other)
       Put another map, of the same camera and vocabulary, into this one. Every keyframe of `other` is looked up in this map as
@@ -7755,6 +7809,8 @@ KeyframeSLAM(K, b, voc, cfg=Settings(), max_depth=None, row_offset=None, log=Non
       The frames and keyframes of `other` are appended, as if its run had followed this one, and the next step() goes on from its last
       frame. The world is this map's. Points that both maps have are not merged. A piece of `other` that is not found stays a piece of
       its own. `other` is not changed.
+      All or nothing: a correction that close() refuses, or a failure on the way, leaves this map as it was, returns 0 and
+      is recorded in events, log and health().
 
   .save(path)
       Write the map to one .npz file: numbers only, no pickle, under exactly this name. It holds everything step(), localise() and

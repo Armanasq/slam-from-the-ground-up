@@ -11,6 +11,7 @@ import numpy as np
 from scipy import ndimage
 from .. import _native
 from . import maps
+from ..core.types import one_of
 
 # ---------- 2D scans from a spinning LiDAR ----------
 
@@ -63,6 +64,7 @@ def thin(P, cell, rule="centroid"):
     which does not depend on the order of the points. rule="first" keeps the first point met instead; on KITTI, whose
     rings sweep counter-clockwise, that is always the clockwise-most point of the cell, and it biases the heading
     (chapter 25 measures by how much)."""
+    one_of("rule", rule, ("centroid", "first"))
     _, i, inv = np.unique(np.floor(P / cell).astype(np.int64), axis=0, return_index=True, return_inverse=True)
     if rule == "first":
         return P[np.sort(i)]
