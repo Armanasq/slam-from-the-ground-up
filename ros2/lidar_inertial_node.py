@@ -34,7 +34,7 @@ tf (true); deskew (true; false if the driver corrects the scans but leaves their
 
 After the clock jumps back (a bag played again) the filter starts anew and again asks for a second of rest: see live_node.py.
 
-Limits: a jump of the clock is the only thing that restarts it; no loop closure; the map grows with the drive. Those of lio.LIO
+Limits: a jump of the clock is the only thing that restarts it; no loop closure; the map forgets what lies more than 100 m away. Those of lio.LIO
 (docs/known-issues.md)."""
 from collections import deque
 

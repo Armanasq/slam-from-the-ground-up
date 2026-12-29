@@ -153,6 +153,24 @@ def test_a_loop_between_two_walls_says_nothing_along_them(sectors, along):
     assert s[along] > 5 * s[1 - along] and s[1 - along] < 0.2, s
 
 
+def test_a_noisy_corridor_gives_a_loop_no_say_along_it():
+    """Two walls and a road without an end, 2 cm of noise. The noise tilts the normals, so that the Hessian seems to hold the way along the walls to a few cm. Known
+    answer: it is not held at all, and across the walls it is."""
+    rng = np.random.default_rng(3)
+    n = 6000
+    x, side = rng.uniform(-40, 40, (2, n)), rng.choice([-5.0, 5.0], (2, n))
+    walls = [np.c_[x[k], side[k], rng.uniform(-1.7, 4, n)] for k in (0, 1)]
+    road = [np.c_[rng.uniform(-40, 40, n), rng.uniform(-5, 5, n), np.full(n, -1.7)] for _ in (0, 1)]
+    scans = [np.r_[w, r] + rng.normal(0, 0.02, (2 * n, 3)) for w, r in zip(walls, road)]
+    slam = lidar_slam.LidarSLAM(odometry=Given(np.array([np.eye(4)] * 2)))
+    for P in scans:
+        slam.step(P)
+    slam.key, slam.scans, slam.way = [0, 1], scans, [0.0, 100.0]
+    loop = slam._register(0, 1, registration.Cloud(slam._local(1, 1.0)), 0, 0.0)
+    s = np.sqrt(np.diag(loop.cov))
+    assert s[0] > 5 and s[1] < 0.1, s
+
+
 def test_a_loop_the_others_contradict_is_dropped(rounds):
     T, odo, slam = rounds
     good = list(slam.loops)
@@ -307,6 +325,23 @@ def test_going_on_after_load_gives_the_same_bits(tmp_path):
         assert second.step(P).tobytes() == whole.step(P).tobytes()
     _same(whole, second)
     assert second.refused and second.odometry.share == whole.odometry.share
+
+
+def test_the_times_reach_the_odometry_and_are_saved(tmp_path):
+    """Four scans 1 m and 0.1 s apart, then one 4 m and 0.4 s later. The times are passed on and saved: saved and loaded, the next step is the same bits."""
+    rng = np.random.default_rng(6)
+    world = town(rng)
+    T = block(1.0)
+    slam = lidar_slam.LidarSLAM()
+    for k in range(4):
+        slam.step(scan(world, T[k], rng), t=k * 10**8)
+    assert slam.odometry.last_t == 3 * 10**8 and slam.odometry.span == 10**8
+    slam.save(tmp_path / "s.npz")
+    again = lidar_slam.LidarSLAM.load(tmp_path / "s.npz")
+    P = scan(world, T[7], rng)
+    a, b = slam.step(P, t=7 * 10**8), again.step(P, t=7 * 10**8)
+    assert a.tobytes() == b.tobytes()
+    assert np.linalg.norm((inv_T(T[0]) @ T[7])[:3, 3] - a[:3, 3]) < 0.1
 
 
 def test_loops_and_the_last_solve_are_saved(rounds, tmp_path):

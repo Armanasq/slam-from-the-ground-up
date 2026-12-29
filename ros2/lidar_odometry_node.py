@@ -25,8 +25,8 @@ of 40 scans of KITTI 00, 2 MB each, at 10 Hz on one machine, a subscriber that d
 
 After the clock jumps back (a bag played again) the odometry starts anew, with a new map and origin: see live_node.py.
 
-Limits: the prediction takes the scans to be evenly spaced, so scans left out because the node was too slow make it worse; a jump of the clock is the
-only thing that restarts it; the map grows with the drive; no loop closure and no IMU, for which there is lidar_inertial_node.py."""
+Limits: a jump of the clock is the only thing that restarts it; the map holds what lies within 100 m of the sensor and forgets the rest; no loop closure and
+no IMU, for which there is lidar_inertial_node.py."""
 from collections import deque
 
 import numpy as np
@@ -76,7 +76,7 @@ class Scans(live_node.Core):
                                                  "scans are corrected for the motion during a sweep"),)
         if s is not None:                                               # lio counts a sweep in intervals between scans, its middle at 0.5
             s = 0.5 + s / (stamp - self.stamps[-1] if self.stamps else NS)
-        T, more = live_node.warned(lambda: self.est.step(P, s))
+        T, more = live_node.warned(lambda: self.est.step(P, s, t=stamp))
         twist, twist_cov = self.est.twist((stamp - self.stamps[-1]) / NS) if self.stamps else (None, None)
         self.stamps.append(stamp)
         self.count["poses"] += 1
