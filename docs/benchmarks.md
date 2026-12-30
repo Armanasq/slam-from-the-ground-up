@@ -39,27 +39,27 @@ against causal and corrected against corrected.
 
 ## Results
 
-Library at commit 75bc93b, run on 2026-12-29. Median of the runs, and in brackets the least and the most.
+Library at commit 8cbcba0, a0c477c, run on 2026-12-30. Median of the runs, and in brackets the least and the most.
 
 | pipeline | sequence | runs | ATE causal, cm | ATE corrected, cm | KITTI % causal / corrected | lost frames | ms per frame | peak MB |
 |---|---|---|---|---|---|---|---|---|
-| `keyframe_slam` | MH_01_easy | 5 of 5 | 4.7 (4.5 to 7.4) | 3.4 (2.8 to 3.6) | - | 0 (0 to 1) | load too high | 398 (318 to 401) |
-| `keyframe_slam` | MH_03_medium | 5 of 5 | 9.2 (7.3 to 11.3) | 5.5 (5.0 to 5.8) | 0.20 (0.19 to 0.27) / 0.19 (0.18 to 0.20) | 0 | load too high | 411 (410 to 417) |
-| `keyframe_slam` | V1_01_easy | 5 of 5 | 4.0 (3.9 to 4.3) | 3.8 (3.7 to 4.2) | - | 0 | load too high | 407 (389 to 411) |
-| `keyframe_slam` | V2_01_easy | 5 of 5 | 5.2 (4.8 to 5.6) | 4.2 (2.5 to 5.5) | - | 108 | load too high | 315 (313 to 318) |
-| `keyframe_slam` | V2_02_medium | 5 of 5 | 13.2 (6.7 to 40.6) | 11.5 (4.7 to 21.7) | - | 3 (1 to 5) | load too high | 381 (377 to 389) |
-| `keyframe_slam` | kitti_00 | 5 of 5 | 92.1 (90.1 to 108.4) | 92.1 (90.0 to 108.4) | 1.08 (1.06 to 1.14) / 1.08 (1.06 to 1.14) | 0 | load too high | 318 (311 to 320) |
-| `lidar_slam` | kitti_00 | 1 of 1 | 67.4 | 67.4 | 1.17 / 1.17 | 0 | load too high | 271 |
-| `lio` | kitti_00 | 1 of 1 | 67.4 | - | 1.17 | 0 | load too high | 139 |
-| `stereo_inertial` | MH_01_easy | 5 of 5 | 12.5 (10.7 to 13.1) | 12.4 (10.6 to 13.0) (keyframes) | - | 0 | load too high | 281 (280 to 282) |
-| `stereo_inertial` | MH_03_medium | 5 of 5 | 18.3 (16.0 to 21.2) | 18.3 (15.9 to 21.1) (keyframes) | 0.32 (0.28 to 0.39) | 0 | load too high | 270 (269 to 270) |
-| `stereo_inertial` | V1_01_easy | 5 of 5 | 4.6 (4.5 to 4.7) | 4.6 (4.5 to 4.8) (keyframes) | - | 0 | load too high | 273 (272 to 273) |
-| `stereo_inertial` | V2_01_easy | 5 of 5 | 4.5 (4.2 to 4.7) | 4.5 (4.2 to 4.7) (keyframes) | - | 0 | load too high | 264 (264 to 265) |
-| `stereo_inertial` | V2_02_medium | 5 of 5 | 4.6 (3.6 to 5.3) | 4.4 (3.3 to 5.1) (keyframes) | - | 0 | load too high | 265 (264 to 265) |
+| `keyframe_slam` | MH_01_easy | 5 of 5 | 4.7 (4.5 to 7.4) | 3.4 (2.8 to 3.6) | - | 0 (0 to 1) | 23 (22 to 23) | 400 (399 to 406) |
+| `keyframe_slam` | MH_03_medium | 5 of 5 | 9.2 (7.3 to 11.3) | 5.5 (5.0 to 5.8) | 0.20 (0.19 to 0.27) / 0.19 (0.18 to 0.20) | 0 | 23 (21 to 23) | 411 (408 to 419) |
+| `keyframe_slam` | V1_01_easy | 5 of 5 | 4.0 (3.9 to 4.3) | 3.8 (3.7 to 4.2) | - | 0 | load too high | 405 (396 to 408) |
+| `keyframe_slam` | V2_01_easy | 5 of 5 | 5.2 (4.8 to 5.6) | 4.2 (2.5 to 5.5) | - | 108 | load too high | 319 (314 to 322) |
+| `keyframe_slam` | V2_02_medium | 5 of 5 | 13.2 (6.7 to 45.8) | 10.9 (4.7 to 20.2) | - | 3 (2 to 5) | 20 (18 to 20) | 374 (373 to 386) |
+| `keyframe_slam` | kitti_00 | 5 of 5 | 92.1 (90.1 to 108.4) | 92.1 (90.0 to 108.4) | 1.08 (1.06 to 1.14) / 1.08 (1.06 to 1.14) | 0 | 23 (22 to 23) | 318 (316 to 321) |
+| `lidar_slam` | kitti_00 | 1 of 1 | 67.4 | 67.4 | 1.17 / 1.17 | 0 | 9 | 269 |
+| `lio` | kitti_00 | 1 of 1 | 67.4 | - | 1.17 | 0 | 8 | 137 |
+| `stereo_inertial` | MH_01_easy | 5 of 5 | 12.5 (10.7 to 13.1) | 12.4 (10.6 to 13.0) (keyframes) | - | 0 | 10 | 283 (282 to 283) |
+| `stereo_inertial` | MH_03_medium | 5 of 5 | 18.3 (16.0 to 21.2) | 18.3 (15.9 to 21.1) (keyframes) | 0.32 (0.28 to 0.39) | 0 | 9 (9 to 10) | 272 (271 to 272) |
+| `stereo_inertial` | V1_01_easy | 5 of 5 | 4.6 (4.5 to 4.7) | 4.6 (4.5 to 4.8) (keyframes) | - | 0 | 10 (10 to 11) | 275 (274 to 275) |
+| `stereo_inertial` | V2_01_easy | 5 of 5 | 4.5 (4.2 to 4.7) | 4.5 (4.2 to 4.7) (keyframes) | - | 0 | 12 (11 to 12) | 266 (266 to 267) |
+| `stereo_inertial` | V2_02_medium | 5 of 5 | 4.6 (3.6 to 5.3) | 4.4 (3.3 to 5.1) (keyframes) | - | 0 | 11 | 267 (266 to 268) |
 
 ## Against KISS-ICP
 
-Commit 1570010, 2026-12-29.
+Commit 8cbcba0, 2026-12-30.
 
 `lio.Odometry` against KISS-ICP 1.3.0, KITTI 00, all 4541 scans, 5 draws each (draw d starts at scan d),
 both scored from the same scan on.
@@ -79,12 +79,12 @@ both scored from the same scan on.
 
 | sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict, on this recording | p | these runs would show |
 |---|---|---|---|---|---|---|---|---|
-| corrected: kitti_00 | ATE, cm | 4537 of 4537 | 323.7 (314.6 to 324.7) | 338.3 (336.0 to 350.0) | 100.0 % / 100.0 % | ours better | 0.008 | 4 % or more |
-| corrected: kitti_00 | KITTI translation, % | 4537 of 4537 | 0.52 | 0.53 (0.52 to 0.54) | 100.0 % / 100.0 % | ours better | 0.032 | 2 % or more |
+| corrected: kitti_00 | ATE, cm | 4537 of 4537 | 324.7 (314.6 to 333.4) | 338.3 (336.0 to 350.0) | 100.0 % / 100.0 % | ours better | 0.008 | 4 % or more |
+| corrected: kitti_00 | KITTI translation, % | 4537 of 4537 | 0.52 | 0.53 (0.52 to 0.54) | 100.0 % / 100.0 % | cannot tell | 0.056 | 2 % or more |
 
 ## Against ORB-SLAM3
 
-Commit 75bc93b, 2026-12-29.
+Commit a0c477c, 2026-12-30.
 
 ORB-SLAM3 v1.0 (commit 4452a3c, the authors' settings) against `KeyframeSLAM` (stereo) and `StereoInertial`, on the frames that every run of both has a
 pose of; 5 draws of ours. ORB-SLAM3 was stored for KITTI 00 and the V2 flights only.
@@ -110,7 +110,7 @@ pose of; 5 draws of ours. ORB-SLAM3 was stored for KITTI 00 and the V2 flights o
 | sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict, on this recording | p | these runs would show |
 |---|---|---|---|---|---|---|---|---|
 | stereo: V2_01_easy | ATE, cm | 2172 of 2280 | 4.2 (2.5 to 5.5) | 5.7 (3.2 to 7.0) | 95.3 % / 95.3 % | cannot tell | 0.095 | 50 % or more |
-| stereo: V2_02_medium | ATE, cm | 2341 of 2348 | 11.5 (4.7 to 21.8) | 6.4 (4.2 to 12.1) | 99.8 % / 100.0 % | cannot tell | 0.421 | 69 % or more |
+| stereo: V2_02_medium | ATE, cm | 2341 of 2348 | 10.9 (4.7 to 20.2) | 6.4 (4.2 to 12.1) | 99.8 % / 100.0 % | cannot tell | 0.421 | 69 % or more |
 | stereo: kitti_00 | ATE, cm | 4541 of 4541 | 154.1 (148.8 to 164.8) | 118.6 (116.3 to 123.0) | 100.0 % / 100.0 % | **ours worse** | 0.036 | 10 % or more |
 | stereo: kitti_00 | KITTI translation, % | 4541 of 4541 | 0.85 (0.83 to 0.87) | 0.68 (0.66 to 0.69) | 100.0 % / 100.0 % | **ours worse** | 0.036 | 7 % or more |
 
@@ -170,6 +170,54 @@ verdict     CANNOT TELL
 why         with so few runs even a complete separation gives p = 0.5
 next        these runs cannot show any difference; about 50 sequences with one run each would show the one found
 ```
+
+## Times against the others
+
+Commit 8cbcba0, 2026-12-30.
+
+One thread each on the same core, load at most 2.7. KITTI: the time of one scan in `lio.Odometry.step` and in
+KISS-ICP's `register_frame`, all of KITTI 00, three rounds in turns. Graphs: from the call with the graph read to the answer; GTSAM's
+time includes building its graph from our arrays in Python, as ours includes building the problem.
+
+
+| job | SLAMFoundry | other (KISS-ICP, GTSAM batch) | iSAM2 |
+|---|---|---|---|
+| KITTI 00, round 1, ms per scan (median) | 6.8 | 39.4 | - |
+| KITTI 00, round 2, ms per scan (median) | 6.7 | 39.3 | - |
+| KITTI 00, round 3, ms per scan (median) | 6.8 | 41.9 | - |
+| intel, ms, best of rounds: solve.solve, GTSAM batch; iSAM2 all updates (median, worst) | 49 | 72 | 348 (0.03, 5) |
+| manhattan, ms, best of rounds: solve.solve, GTSAM batch; iSAM2 all updates (median, worst) | 276 | 260 | 1440 (0.04, 29) |
+| parking-garage, ms, best of rounds: solve.solve, GTSAM batch; iSAM2 all updates (median, worst) | 313 | 271 | 1098 (0.09, 29) |
+| sphere2500, ms, best of rounds: solve.solve, GTSAM batch; iSAM2 all updates (median, worst) | 521 | 491 | 23747 (7.78, 35) |
+
+## Where the time goes
+
+Commit 8cbcba0, 2026-12-30.
+
+Time of each part without the parts it calls, one thread, load at most 1.8, in fifths of the run as the map grows.
+The factorisation is a part of the pose graph and of the bundle adjustment, so these bounds are generous.
+
+- LidarSLAM, KITTI 00, 137 loops, 1544 keyframes: the back end takes 75.4 %. An incremental solver (the pose graph, 9.9 %) can speed the run up at most 1.110 times
+- KeyframeSLAM, MH_01, 10 loops, 359 keyframes: the back end takes 16.6 %. An incremental solver (the pose graph, 0.6 %) can speed the run up at most 1.006 times, a sparse solver on a graphics card (pose graph and bundle adjustment, 6.4 %) at most 1.068 times
+
+
+| LidarSLAM, KITTI 00: frames | ms per frame | odometry, % | keyframes, % | loop search, % | pose graph, % |
+|---|---|---|---|---|---|
+| 0 to 907 | 29.7 | 28.3 | 1.8 | 70.0 | 0.0 |
+| 908 to 1815 | 35.9 | 23.5 | 1.4 | 73.7 | 1.4 |
+| 1816 to 2723 | 34.3 | 23.1 | 1.6 | 74.2 | 1.2 |
+| 2724 to 3631 | 37.8 | 23.2 | 1.6 | 56.9 | 18.2 |
+| 3632 to 4540 | 46.9 | 19.1 | 1.6 | 56.8 | 22.5 |
+| 0 to 4540 | 36.9 | 23.0 | 1.6 | 65.5 | 9.9 |
+
+| KeyframeSLAM, MH_01: frames | ms per frame | tracking, % | rest of mapping, % | local bundle adjustment, % | loop detection, % | loop correction, % | pose graph, % |
+|---|---|---|---|---|---|---|---|
+| 0 to 735 | 23.2 | 86.3 | 9.6 | 2.9 | 1.3 | 0.0 | 0.0 |
+| 736 to 1471 | 31.1 | 73.8 | 13.2 | 6.1 | 6.7 | 0.0 | 0.1 |
+| 1472 to 2208 | 40.0 | 55.3 | 15.0 | 6.9 | 22.8 | 0.0 | 0.0 |
+| 2209 to 2944 | 35.9 | 70.7 | 13.0 | 5.6 | 8.2 | 1.0 | 1.5 |
+| 2945 to 3681 | 38.6 | 73.6 | 12.9 | 6.1 | 5.2 | 1.0 | 1.3 |
+| 0 to 3681 | 33.8 | 70.4 | 13.0 | 5.7 | 9.8 | 0.4 | 0.6 |
 
 ## One run in the record
 
