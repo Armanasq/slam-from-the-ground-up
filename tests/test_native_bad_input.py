@@ -1,7 +1,8 @@
-"""Every function of every C++ kernel, and of the CUDA kernel of the tracker, given wrong shapes and types, NaN, empty, strided, unaligned and
+"""Every function of every C++ and CUDA kernel, given wrong shapes and types, NaN, empty, strided, unaligned and
 read-only arrays and wild numbers. It may refuse with a Python exception and it may answer, but it may not end the process or hang. One process
 per kernel, so that a crash is a failed test that names its input. The criterion is the one of docs/native-kernels.md, rule 5: shapes and index ranges are checked before memory is touched.
-A build with -fsanitize=address,undefined sees reads that do not crash: tools/sanitize.py makes one and runs this file against it.
+A build with -fsanitize=address,undefined sees reads that do not crash: tools/sanitize.py makes one and runs this file against it,
+and with --cuda runs the CUDA kernels of this file under compute-sanitizer.
 One kernel as a script: `python tests/test_native_bad_input.py <kernel> [first case]`."""
 import inspect
 import itertools
@@ -367,7 +368,7 @@ def child(name, first):
             call(*args)                                        # the object has to work after a refusal
 
 
-@pytest.mark.parametrize("name", [*_native.CPU, "klt_cuda"])
+@pytest.mark.parametrize("name", [*_native.CPU, *(f"{n}_cuda" for n in _native.CUDA)])
 def test_bad_input_is_refused_or_answered(name):
     if _native.load(name) is None or name.endswith("_cuda") and not usable(name[:-5]):
         pytest.skip(f"the kernel {name} is not built")

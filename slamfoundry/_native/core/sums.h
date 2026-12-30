@@ -1,6 +1,6 @@
 // The sums of one Gauss-Newton step of NDT or GICP over pairs of points, without Python: registration.cpp binds them for
 // slamfoundry.frontend.registration. The terms of one pair are in registration.h. ../registration.rs repeats the loop, and
-// setup.py links it in place of the C++ one for Python where rustc is found (RUST_LOOP); the bits are the same.
+// setup.py links it in place of the C++ one for Python where rustc is found (RUST_LOOP); the bits are the same, but for the sign and payload of a NaN.
 // Arrays are dense and row by row. A bad index throws std::invalid_argument. A team (../threads.h) is made by one thread at a time
 // and gives the same bits with any number of threads. Build with -ffp-contract=off for the bits of Python.
 #pragma once
