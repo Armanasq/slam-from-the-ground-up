@@ -6084,7 +6084,7 @@ synthetic_imu(t, T_WB, n_sub, g, dens, rng)
 `slamfoundry/estimation/vio.py`
 
 - Independent answer: `tests/test_vio.py`: GTSAM, finite differences, simulator truth; `tests/test_smooth.py` for `smooth`: simulator truth, rendered images, finite differences
-- Real data: course chapter 20, EuRoC; `smooth`: `tools/smooth_flights.py`, five EuRoC flights
+- Real data: course chapter 20, EuRoC; `smooth`: five EuRoC flights
 - Held back: `docs/msckf-diagnosis.md`: EuRoC V1_03, opened once (not `smooth`)
 
 ~~~~text
