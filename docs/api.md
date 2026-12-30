@@ -6094,7 +6094,7 @@ synthetic_imu(t, T_WB, n_sub, g, dens, rng)
 
 - Independent answer: `tests/test_vio.py`: GTSAM, finite differences, simulator truth; `tests/test_smooth.py` for `smooth`: simulator truth, rendered images, finite differences
 - Real data: course chapter 20, EuRoC; `smooth`: five EuRoC flights; fisheye pairs: `docs/known-issues.md`, TUM-VI rooms 1 and 2
-- Held back: `docs/msckf-diagnosis.md`: EuRoC V1_03, opened once (not `smooth`); `docs/known-issues.md`: a fisheye pair on TUM-VI room 3, run once
+- Held back: `docs/msckf-diagnosis.md`: EuRoC V1_03, opened once (not `smooth`); `docs/known-issues.md`: a fisheye pair on TUM-VI rooms 3 to 6, tested once
 
 ~~~~text
 Visual-inertial estimation (chapter 20): a simulator with exact truth, visual-inertial initialisation (gyro bias,
