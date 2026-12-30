@@ -351,7 +351,7 @@ def orbslam3(a):
                 images, ref = kitti.stamps("00"), kitti.poses("00")
             else:
                 images, ref = euroc_images(sequence, inertial), euroc.groundtruth(sequence)
-            if part == "keyframes":                                      # only the images that are a keyframe of every draw
+            if part in ("keyframes", "smoothed"):                        # only the images that are a keyframe of every draw
                 keep = np.logical_and.reduce([at(x, images)[0] for x in A])
                 images = images[keep]
             rows.extend(trajectories_verdict(sequence, ref, images, A, B, names))
@@ -362,6 +362,8 @@ def orbslam3(a):
     if a.smoke:
         table("stereo", "keyframe_slam", [("V2_01_easy", "st/V2_01_easy")], ("KeyframeSLAM", "ORB-SLAM3"))
         table("inertial, no loops", "stereo_inertial", [("V2_01_easy", "ch20_noloop/V2_01_easy")], ("StereoInertial", "ORB-SLAM3"), inertial=True)
+        table("inertial, both corrected", "stereo_inertial", [("V2_01_easy", "si/V2_01_easy")], ("StereoInertial", "ORB-SLAM3"),
+              part="smoothed", inertial=True)
     else:
         table("stereo", "keyframe_slam", [("V2_01_easy", "st/V2_01_easy"), ("V2_02_medium", "st/V2_02_medium"),
                                           ("kitti_00", "ch16/kitti_stereo_lc")], ("KeyframeSLAM", "ORB-SLAM3"))
@@ -375,6 +377,8 @@ def orbslam3(a):
             table(title, "stereo_inertial", [(s, f"{folder}/{s}") for s in flights], ("StereoInertial", "ORB-SLAM3"), inertial=True)
         table("inertial, no loops, keyframes", "stereo_inertial", [(s, f"ch20_noloop/{s}") for s in flights],
               ("StereoInertial", "ORB-SLAM3"), part="keyframes", inertial=True)
+        table("inertial, both corrected", "stereo_inertial", [(s, f"si/{s}") for s in flights], ("StereoInertial", "ORB-SLAM3"),
+              part="smoothed", inertial=True)
     head = ["ORB-SLAM3 v1.0 (commit 4452a3c, the authors' settings) against `KeyframeSLAM` (stereo) and `StereoInertial`, on the frames that every run of both has a",
             f"pose of; {draws} draws of ours. ORB-SLAM3 was stored for KITTI 00 and the V2 flights only.", "",
             "- Stereo, matched: images, stereo only, loop closing on, both corrected after the run (ORB-SLAM3 saves no poses as given out, so there",
@@ -385,6 +389,8 @@ def orbslam3(a):
             "- Inertial: `StereoInertial` gives each pose when the frame comes and closes no loop. ORB-SLAM3's file holds every frame as corrected",
             "  after the run, so **causal against corrected: not matched, in ORB-SLAM3's favour**. 'no loops' is ORB-SLAM3 with loop closing off.",
             "  The keyframe rows score both at the keyframes of ours, which the window has smoothed: closer to matched, still not equal",
+            "- 'both corrected': `StereoInertial.smooth()` after the last frame against ORB-SLAM3 with its loop closing, both at the keyframes of ours.",
+            "  Matched in that both have seen the whole flight; ORB-SLAM3 still runs at the camera's rate and ours takes what it needs",
             "- 'images with a pose': of the worst run of each side; errors are on the common frames only, so a system that drops hard frames is flattered",
             "- All sequences are development data of SLAMFoundry (`registry.csv`)", ""]
     record_section("2_orbslam3", {"title": "Against ORB-SLAM3", "text": head + text + [""], "tables": tables},

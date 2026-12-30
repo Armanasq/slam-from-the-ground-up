@@ -14,7 +14,7 @@ Three kinds of evidence are counted, and nothing else:
 named in the chapters and in [known issues](known-issues.md). The evidence is of the module as a whole and need not cover each of its functions.
 `tests/test_api.py` asks for one row per module and follows the pointers; [the reference](api.md) repeats each row beside its module.
 The row of `slamfoundry.vio` stands for `estimation/vio.py` and the parts it is written in, `_vio_sim.py`, `_vio_imu.py`, `_vio_start.py`,
-`_vio_window.py`, `_vio_filter.py`, `_vio_tracker.py` and `_vio_live.py`.
+`_vio_window.py`, `_vio_smooth.py`, `_vio_filter.py`, `_vio_tracker.py` and `_vio_live.py`.
 
 | Module | Independent answer | Real data | Held back |
 |---|---|---|---|
@@ -56,7 +56,7 @@ The row of `slamfoundry.vio` stands for `estimation/vio.py` and the parts it is 
 | `slamfoundry.filters` | `tests/test_filters.py`: NumPy least squares, closed forms | course chapter 04, EuRoC | none |
 | `slamfoundry.fusion` | `tests/test_fusion.py`: GTSAM, SciPy, circle geometry | none: course chapter 23 takes KITTI 00's true poses and simulates wheels and GNSS | none |
 | `slamfoundry.lio` | `tests/test_lio.py`: LAPACK, brute force, textbook Kalman update | course chapter 26, KITTI 00 | `docs/native-kernels.md`: the kernel on KITTI 00 scans 1000 to 1149 |
-| `slamfoundry.vio` | `tests/test_vio.py`: GTSAM, finite differences, simulator truth | course chapter 20, EuRoC | `docs/msckf-diagnosis.md`: EuRoC V1_03, opened once |
+| `slamfoundry.vio` | `tests/test_vio.py`: GTSAM, finite differences, simulator truth; `tests/test_smooth.py` for `smooth`: simulator truth, rendered images, finite differences | course chapter 20, EuRoC; `smooth`: `tools/smooth_flights.py`, five EuRoC flights | `docs/msckf-diagnosis.md`: EuRoC V1_03, opened once (not `smooth`) |
 | `slamfoundry.dynamic` | `tests/test_dynamic.py`: OpenCV, TUM's associate.py, closed forms | course chapter 29, TUM fr3 | none |
 | `slamfoundry.grid` | `tests/test_grid.py`: GTSAM, brute force, synthetic scenes | course chapter 25, KITTI 00 | `docs/native-kernels.md`: the kernel on scans not used before |
 | `slamfoundry.maps` | `tests/test_maps.py`: Open3D, brute-force sampling | course chapter 28, KITTI 00 | `docs/native-kernels.md`: the kernel on scans not used before |

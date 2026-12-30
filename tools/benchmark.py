@@ -17,7 +17,9 @@ the median and the range.
 
 Two trajectories. KeyframeSLAM and LidarSLAM correct the past: ate_m is of trajectory() after the last frame, causal_ate_m of the poses as
 they were given out, one at each frame, which is what a robot would have had. lio.Odometry and StereoInertial give only the latter;
-StereoInertial's corrected one is that of the keyframes that left its window (keyframe_ate_m).
+StereoInertial is run with keep=True, and its corrected one is vio.smooth of the keyframes of its newest piece (smoothed_ate_m), made after the
+last frame and timed in finish_s; keyframe_ate_m is that of the keyframes as they left its window. What it keeps for smooth is in peak_mb, what smooth
+needs in finish_peak_mb.
 
 The smoke test, --smoke, passes if all of this holds, fixed before the first run:
   1. memory: a run that keeps an array of 100 MB peaks 100 +- 5 MB above one that does not (1 MB is 1e6 bytes, the array is
@@ -65,7 +67,7 @@ PLANTS = "null", "memory", "sleep", "crash", "warn"                             
 GAP, MAX_DIFF, ALIGN = 1.0, 0.01, "se3"                                  # s without a trusted pose that is a loss; s; alignment
 BUSY = 4.0                                                               # load above which a time says nothing
 ALL = 10**6                                                              # frames asked for: more than any recording has, as 0
-PARTS = "_ref.txt", "_est.txt", "_keyframes.txt", "_causal_ref.txt", "_causal_est.txt", ".stamp.json"    # the files of a stored run
+PARTS = "_ref.txt", "_est.txt", "_keyframes.txt", "_smoothed.txt", "_causal_ref.txt", "_causal_est.txt", ".stamp.json"    # the files of a stored run
 ONE_THREAD = {v: "1" for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS", "SLAMFOUNDRY_THREADS")}
 
 
@@ -172,7 +174,7 @@ def _stereo_inertial(seq, n, draw):
     t0, end = imu[0].stamp, imu[-1].stamp
     right = {m.stamp: m.data for m in euroc.camera(seq, "cam1")}
     pairs = [(m.stamp, m.data, right[m.stamp]) for m in euroc.camera(seq, "cam0") if m.stamp in right and t0 <= m.stamp <= end][:n or None]
-    est = vio.StereoInertial(camera.euroc_cameras(seq))
+    est = vio.StereoInertial(camera.euroc_cameras(seq), keep=True)
     states, fed = [], 0
 
     def step(k, images):
@@ -188,6 +190,9 @@ def _stereo_inertial(seq, n, draw):
         T[:, :3, :3], T[:, :3, 3] = [x.R for x in X], [x.p for x in X]
         return T
 
+    def keyframes(t, X):
+        return Trajectory(t0 + np.rint(np.array(t) * 1e9).astype(np.int64), poses(X), "world", "body")
+
     def done():
         have = [(pairs[k][0], x) for k, x in enumerate(states) if x is not None]
         stamps = np.array([s for s, _ in have], np.int64)
@@ -197,11 +202,14 @@ def _stereo_inertial(seq, n, draw):
         est.window.flush()
         if est.window.out:                                           # what `slamfoundry odometry` writes: keyframes of the longest piece
             out, _ = _longest(est.window.out, est.pieces, est.ends)
-            t, X = zip(*out)
-            extra["keyframe_trajectory"] = Trajectory(t0 + np.rint(np.array(t) * 1e9).astype(np.int64), poses(X), "world", "body")
+            extra["keyframe_trajectory"] = keyframes(*zip(*out))
+        smoothed = est.smooth()
+        if smoothed:
+            extra["smoothed_trajectory"] = keyframes(*smoothed[:2])
+            extra["smoothed_converged"] = bool(smoothed[3].converged)
         return stamps, T, lost, extra
 
-    settings = {"constructor": {k: v for k, v in _defaults(vio.StereoInertial).items() if k not in ("noise", "x0")},
+    settings = {"constructor": {**{k: v for k, v in _defaults(vio.StereoInertial).items() if k not in ("noise", "x0")}, "keep": True},
                 "noise": vio.Noise()._asdict(), "output": "the state images() returned for each pair, rectification and IMU samples timed with it"}
     return dict(ref=euroc.groundtruth(seq), stamps=np.array([p[0] for p in pairs]),
                 load=lambda k: noisy([cv2.imread(str(f), 0) for f in pairs[k][1:]], draw, k), step=step, done=done, settings=settings,
@@ -296,20 +304,20 @@ def measure(pipeline, sequence, n, keep=None, draw=0):
                 given.append((np.array(T_k), bool(lost_k)))
             if k % 50 == 49:
                 loads.append(os.getloadavg()[0])
+        live = peak_mb()                                                 # before what is done after the last frame, which may take far more
         t = time.perf_counter()
         stamps, T, lost, extra = s["done"]()
         finish = time.perf_counter() - t
-        peak = peak_mb()
         loads.append(os.getloadavg()[0])
         r = {"frames": len(ms), "poses": int((~lost).sum()), "frames_lost": int(lost.sum()), "frames_without_pose": len(ms) - len(stamps),
              "ms_per_frame_median": float(np.median(ms)), "ms_per_frame_p95": float(np.percentile(ms, 95)), "finish_s": finish,
-             "load_max": max(loads), "times_usable": max(loads) <= BUSY, "base_mb": base, "peak_mb": peak,
+             "load_max": max(loads), "times_usable": max(loads) <= BUSY, "base_mb": base, "peak_mb": live, "finish_peak_mb": peak_mb(),
              "settings": {**s["settings"], "align": ALIGN, "max_diff_s": MAX_DIFF, "loss_gap_s": GAP, "rpe_delta": "1 frame", "threads": 1,
                           "native_kernels": _native._on, "cuda": bool(_native._cuda)}}
-        keyframes = extra.pop("keyframe_trajectory", None)
+        keyframes, smoothed = extra.pop("keyframe_trajectory", None), extra.pop("smoothed_trajectory", None)
         r.update(extra)
         stem = keep and Path(keep) / stem_name(pipeline, sequence, draw)
-        score_into(r, s["ref"], s["stamps"], stamps, T, lost, s["child"], keyframes, stem)
+        score_into(r, s["ref"], s["stamps"], stamps, T, lost, s["child"], keyframes, stem, smoothed)
         if given:
             c = {}
             score_into(c, s["ref"], s["stamps"], s["stamps"], np.array([T_k for T_k, _ in given]),
@@ -320,7 +328,7 @@ def measure(pipeline, sequence, n, keep=None, draw=0):
     return r
 
 
-def score_into(r, ref, fed, stamps, T, lost, child, keyframes, keep):
+def score_into(r, ref, fed, stamps, T, lost, child, keyframes, keep, smoothed=None):
     """Coverage, losses and errors against the part of the reference that the frames fed span."""
     ref = ref[np.flatnonzero((ref.stamps >= fed[0] - MAX_DIFF * 1e9) & (ref.stamps <= fed[-1] + MAX_DIFF * 1e9))]
     r.update(coverage_percent=0.0, losses=None, ate_m=None, ate_deg=None, rpe_m=None, rpe_deg=None, kitti_percent=None,
@@ -349,14 +357,16 @@ def score_into(r, ref, fed, stamps, T, lost, child, keyframes, keep):
         r.update(rpe_m=q.errors["rpe_m"]["rmse"], rpe_deg=q.errors["rpe_deg"]["rmse"])
     if q.kitti:
         r.update(kitti_percent=q.kitti[0], kitti_deg_per_100m=q.kitti[1])
-    if keyframes is not None:
+    for part, key, traj in ("keyframes", "keyframe_ate_m", keyframes), ("smoothed", "smoothed_ate_m", smoothed):
+        if traj is None:
+            continue
         if keep:
-            tum.write_trajectory(f"{keep}_keyframes.txt", keyframes)
+            tum.write_trajectory(f"{keep}_{part}.txt", traj)
         try:
-            r["keyframe_ate_m"] = score.score(ref, keyframes, ALIGN, max_diff=MAX_DIFF).errors["ate_m"]["rmse"]
+            r[key] = score.score(ref, traj, ALIGN, max_diff=MAX_DIFF).errors["ate_m"]["rmse"]
         except ValueError as e:
-            r["keyframe_ate_m"] = None
-            r["score_error"] = f"keyframes: {e}"
+            r[key] = None
+            r["score_error"] = f"{part}: {e}"
 
 
 # ---------- all runs ----------
@@ -452,8 +462,9 @@ def spread(values):
 
 def summary(runs):
     """One row per entry (pipeline, sequence, length) from its draws. causal_ate_m: of the poses as given out, one at each frame.
-    corrected_ate_m: of what the system says of the past after the last frame; for StereoInertial of its keyframes only; None where
-    there is no correction. A time counts only from runs whose load allows it, a failed run only in `draws` against `ok`."""
+    corrected_ate_m: of what the system says of the past after the last frame; for StereoInertial of its keyframes only, smoothed (those
+    that left the window, in a record made before smooth); None where there is no correction. A time counts only from runs whose load
+    allows it, a failed run only in `draws` against `ok`."""
     rows = []
     for key in dict.fromkeys((r["pipeline"], r["sequence"], r["frames_asked"]) for r in runs):
         all_ = [r for r in runs if (r["pipeline"], r["sequence"], r["frames_asked"]) == key]
@@ -462,7 +473,7 @@ def summary(runs):
         corrects = key[0] in ("keyframe_slam", "lidar_slam")
         row = {"pipeline": key[0], "sequence": key[1], "frames_asked": key[2], "draws": len(all_), "ok": len(ok),
                "use": all_[0]["use"], "causal_ate_m": get("causal_ate_m" if corrects else "ate_m"),
-               "corrected_ate_m": get("ate_m" if corrects else "keyframe_ate_m"),
+               "corrected_ate_m": get("ate_m") if corrects else get("smoothed_ate_m") or get("keyframe_ate_m"),
                "causal_rpe_m": get("causal_rpe_m" if corrects else "rpe_m"), "corrected_rpe_m": get("rpe_m") if corrects else None,
                "causal_kitti_percent": get("causal_kitti_percent" if corrects else "kitti_percent"),
                "corrected_kitti_percent": get("kitti_percent") if corrects else None,
