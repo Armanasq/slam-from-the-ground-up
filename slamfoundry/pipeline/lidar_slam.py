@@ -191,7 +191,7 @@ class LidarSLAM:
     def save(self, path):
         """Writes everything that step(), solve() and trajectory() use to one .npz file, numbers only and no pickle, under exactly this
         name; a file already there is replaced only once the new one is complete. Of the odometry it stores the attributes without a
-        leading underscore and, of its local map `lmap`, the points and settings."""
+        leading underscore and, of its local map `lmap` and of a map that it has set aside, the points and settings."""
         self.wait()
         if not self.key:
             raise ValueError("there is no keyframe yet: nothing to save")
@@ -211,9 +211,13 @@ class LidarSLAM:
         for name, x in vars(self.odometry).items():
             if name != "lmap" and not name.startswith("_"):
                 meta["odometry"][name] = _pack(f"odo_{name}", x, a)
+        settings = lambda m: dict(voxel=m.voxel, per_voxel=m.per_voxel, max_range=m.max_range, newest=m.newest)
         m = getattr(self.odometry, "lmap", None)
         if m is not None:
-            a["lmap"], meta["lmap"] = m.P, dict(voxel=m.voxel, per_voxel=m.per_voxel, max_range=m.max_range, newest=m.newest)
+            a["lmap"], meta["lmap"] = m.P, settings(m)
+        if getattr(self.odometry, "_aside", None) is not None:             # (map, piece, good, best) of lio, taken up again if a scan matches it
+            m, piece, good, best = self.odometry._aside
+            a["aside"], meta["aside"] = m.P, dict(map=settings(m), piece=piece, good=good, best=best)
         part = f"{path}.part"
         with open(part, "wb") as f:
             np.savez_compressed(f, meta=np.array(json.dumps(meta, default=lambda x: x.item())), **a)
@@ -240,14 +244,24 @@ class LidarSLAM:
                     setattr(odo, name, x if kind == "plain" else v if kind == "array" else
                             (v.tolist() if v.ndim == 1 else list(v)) if kind == "list" else
                             np.split(v, np.cumsum(a[f"odo_{name}_n"])[:-1]))
-                if meta["lmap"] is not None:
-                    m, reach = odo.lmap, meta["lmap"].pop("max_range")
-                    for s, x in meta["lmap"].items():
+
+                def fill(m, settings, P):
+                    reach = settings.pop("max_range")
+                    for s, x in settings.items():
                         setattr(m, s, x)
-                    if len(a["lmap"]):                             # through add(), which also makes the index; with no range every point stays
+                    if len(P):                                     # through add(), which also makes the index; with no range every point stays
                         m.max_range = np.inf
-                        m.add(a["lmap"], np.zeros(3))
+                        m.add(P, np.zeros(3))
                     m.max_range = reach
+                    return m
+
+                if meta["lmap"] is not None:
+                    fill(odo.lmap, meta["lmap"], a["lmap"])
+                if meta.get("aside"):                              # not in files written before it was saved
+                    d = meta["aside"]
+                    odo._aside = fill(odo._blank(odo.lmap), d["map"], a["aside"]), d["piece"], d["good"], d["best"]
+                elif hasattr(odo, "_aside"):
+                    odo._aside = None
                 slam.way, slam.key, slam.contexts = a["way"].tolist(), a["key"].tolist(), list(a["context"])
                 slam.scans = np.split(a["scan"], np.cumsum(a["scan_n"])[:-1])
                 slam.ring = [place.ring_key(c) for c in slam.contexts]

@@ -371,6 +371,21 @@ def test_going_on_after_load_gives_the_same_bits(tmp_path):
     assert second.refused and second.odometry.share == whole.odometry.share
 
 
+def test_a_map_that_was_set_aside_is_saved(tmp_path):
+    """Three scans of a room, four of another: the fourth begins a new map and the first is set aside. Saved there and loaded, the first room is found again as
+    in the run that was not saved: its piece, its pose and its map, to the last bit."""
+    from test_lio import _elsewhere, room
+    whole, first = lidar_slam.LidarSLAM(), lidar_slam.LidarSLAM()
+    for P in [room(20000, i) for i in range(3)] + [_elsewhere(10 + i) for i in range(4)]:
+        whole.step(P), first.step(P)
+    assert first.odometry.piece == 1
+    first.save(tmp_path / "aside.npz")
+    second = lidar_slam.LidarSLAM.load(tmp_path / "aside.npz")
+    for P in room(20000, 5), room(20000, 6):
+        assert second.step(P).tobytes() == whole.step(P).tobytes()
+    assert second.odometry.piece == whole.odometry.piece == 0 and second.odometry.lmap.P.tobytes() == whole.odometry.lmap.P.tobytes()
+
+
 def test_the_times_reach_the_odometry_and_are_saved(tmp_path):
     """Four scans 1 m and 0.1 s apart, then one 4 m and 0.4 s later. The times are passed on and saved: saved and loaded, the next step is the same bits."""
     rng = np.random.default_rng(6)

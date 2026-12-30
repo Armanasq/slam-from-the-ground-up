@@ -7571,7 +7571,7 @@ LidarSLAM(cfg=Settings(), odometry=None, background=False)
   .save(path)
       Writes everything that step(), solve() and trajectory() use to one .npz file, numbers only and no pickle, under exactly this
       name; a file already there is replaced only once the new one is complete. Of the odometry it stores the attributes without a
-      leading underscore and, of its local map `lmap`, the points and settings.
+      leading underscore and, of its local map `lmap` and of a map that it has set aside, the points and settings.
 
   .load(path, odometry=None, background=False)
       The LidarSLAM that save() wrote; step() goes on as if it had never stopped. odometry: a new one of the class that was
