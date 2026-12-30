@@ -327,7 +327,7 @@ def orbslam3(a):
     flights = ["V2_01_easy"] if a.smoke else ["V2_01_easy", "V2_02_medium"]
     draws = 1 if a.smoke else DRAWS
     todo = [(p, s, d) for p in ("keyframe_slam", "stereo_inertial") for s in flights for d in range(draws)]
-    todo += [] if a.smoke else [("keyframe_slam", "kitti_00", d) for d in range(draws)]
+    todo += [] if a.smoke else [("keyframe_slam", "kitti_00", d) for d in range(draws)] + [("stereo_inertial", "V2_03_difficult", d) for d in range(draws)]
     run_ours(a.traj, a.jobs, todo)
 
     # smoke: stamps are images fed, and V2_01 is where the paper has it
@@ -377,7 +377,7 @@ def orbslam3(a):
             table(title, "stereo_inertial", [(s, f"{folder}/{s}") for s in flights], ("StereoInertial", "ORB-SLAM3"), inertial=True)
         table("inertial, no loops, keyframes", "stereo_inertial", [(s, f"ch20_noloop/{s}") for s in flights],
               ("StereoInertial", "ORB-SLAM3"), part="keyframes", inertial=True)
-        table("inertial, both corrected", "stereo_inertial", [(s, f"si/{s}") for s in flights], ("StereoInertial", "ORB-SLAM3"),
+        table("inertial, both corrected", "stereo_inertial", [(s, f"si/{s}") for s in (*flights, "V2_03_difficult")], ("StereoInertial", "ORB-SLAM3"),
               part="smoothed", inertial=True)
     head = ["ORB-SLAM3 v1.0 (commit 4452a3c, the authors' settings) against `KeyframeSLAM` (stereo) and `StereoInertial`, on the frames that every run of both has a",
             f"pose of; {draws} draws of ours. ORB-SLAM3 was stored for KITTI 00 and the V2 flights only.", "",
