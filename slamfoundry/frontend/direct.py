@@ -90,6 +90,12 @@ def template_grid(center, size, L):
     return x, x - c
 
 
+class LevelIterations(list):
+    """What align_affine returns beside p: a list of the iterations per level, coarse first, which also says how the finest level ended: stop, "step"
+    (below eps), "max_iter" or "lost" (the template left the image), and converged, True only for "step"."""
+    stop, converged = "max_iter", False
+
+
 def align_affine(T, I, center, size, p0, method="ic", levels=0, iters=50, eps=1e-4, history=None):
     """Lucas-Kanade (Baker and Matthews 2004) for an affine warp of a size x size template of image T centred at
     center into image I. The warp acts on template coordinates relative to the centre: a pixel x of the template is
@@ -97,10 +103,12 @@ def align_affine(T, I, center, size, p0, method="ic", levels=0, iters=50, eps=1e
     the warped pixels, recomputed every iteration), 'ic' the inverse-compositional one (eq-lk-ic, gradient of T,
     Hessian computed once per level). levels > 0 runs coarse to fine on a pyramid. A level stops when the template's
     corners move less than eps pixels in a step. history (a list) receives (level, p at level 0) after each step.
-    Returns p (level-0 units) and the number of iterations per level. A level that took all of `iters` has not settled."""
+    Returns p (level-0 units) and LevelIterations: the number of iterations per level, with stop and converged of the finest one, in the words of
+    opt.SolveReport ("lost" is one it has not). converged says that the solve settled, not that it settled at the right place: a wrong minimum
+    settles too."""
     one_of("method", method, ("ic", "fa"))
     PT, PI = pyramid(T, levels), pyramid(I, levels)
-    p, n_it = np.array(p0, float), []
+    p, n_it = np.array(p0, float), LevelIterations()
     for L in range(levels, -1, -1):
         s = 2.0 ** -L
         x, xc = template_grid(center, size, L)
@@ -115,12 +123,14 @@ def align_affine(T, I, center, size, p0, method="ic", levels=0, iters=50, eps=1e
             Ht = Jt.T @ Jt                                                    # constant while all pixels are in
         else:
             gIx, gIy = scharr(PI[L])
-        pL, k = _scale_p(p, s), 0
+        pL, k, stop = _scale_p(p, s), 0, "max_iter"
         for k in range(1, iters + 1):
             xw = warp(pL, xc) + cL
             ok = inside(xw, PI[L].shape)
             if ok.sum() < len(x) // 10:                     # the template has left the image: diverged, stop
-                return _scale_p(pL, 1 / s), n_it + [k]
+                n_it.append(k)
+                n_it.stop = "lost"
+                return _scale_p(pL, 1 / s), n_it
             r = bilinear(PI[L], xw[ok, 0], xw[ok, 1]) - tpl[ok]              # I(W(x; p)) - T(x)
             if method == "fa":
                 J = bilinear(gIx, xw[ok, 0], xw[ok, 1])[:, None] * dW[ok, 0] + \
@@ -134,9 +144,11 @@ def align_affine(T, I, center, size, p0, method="ic", levels=0, iters=50, eps=1e
             if history is not None:
                 history.append((L, _scale_p(pL, 1 / s)))
             if np.abs(warp(dp, corners) - corners).max() < eps:
+                stop = "step"
                 break
         p = _scale_p(pL, 1 / s)
         n_it.append(k)
+    n_it.stop, n_it.converged = stop, stop == "step"
     return p, n_it
 
 
@@ -259,7 +271,11 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
     'ic' from the reference image at the reference points, computed once per level (eq-direct-jac-ic). brightness
     False fixes (a, b). Returns T21, (a, b) and a dict: iterations per level, the RMS and the share of residuals
     inside the image at the end, the seconds per iteration, and lost: at the finest level fewer than 50 points were left
-    in the image. A wrong minimum shows only in a large RMS."""
+    in the image. stop says how the finest level ended, in the words of opt.SolveReport: "step" (below tol), "cost" (it
+    fell no more), "max_iter", or "lost", which SolveReport has not. converged: True after "step", False after "max_iter"
+    and "lost", and None after "cost", which is not judged: a step that raised the cost may be the noise of the images at
+    the answer (steps of 0.1 mm on KITTI) or an overshoot far from it. Settled is not right: a wrong minimum settles too,
+    and shows only, if at all, in a large RMS."""
     one_of("method", method, ("ic", "fc"))
     T = np.eye(4) if T21 is None else np.array(T21, float)
     a, b = map(float, ab)
@@ -277,7 +293,7 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
             ref, J_ic = (kernel.reference if kernel else _reference)(P1[L], uu * s, X, KL)
         else:
             ref, grad2 = bilinear(P1[L], uu[:, 0] * s, uu[:, 1] * s), scharr(P2[L])
-        last, it = np.inf, 0
+        last, it, stop = np.inf, 0, "max_iter"
         for it in range(1, iters + 1):
             t0 = time.perf_counter()
             if kernel:
@@ -287,9 +303,11 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
             else:
                 n, cost, square, H, g = _step(P2[L], ref, None, X, KL, T, a, b, k, brightness, last, grad2)
             if n < 50:                                       # too few points left in the image: stop here
+                stop = "lost"
                 break
             if cost / n > last:                                                      # undo the last step
                 T, a, b = T_prev, a_prev, b_prev
+                stop = "cost"
                 break
             last, rms, share = cost / n, float(np.sqrt(square / n)), n / len(X)
             d = -np.linalg.solve(H[:m, :m] + 1e-9 * np.eye(m), g[:m])
@@ -300,9 +318,11 @@ def align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method="ic", b
             t_tot += time.perf_counter() - t0
             n_tot += 1
             if np.linalg.norm(d[:6]) < tol:
+                stop = "step"
                 break
         info["iters"].append(it)
     info["rms"], info["valid"], info["lost"] = rms, share, n < 50   # at the last accepted state
+    info["stop"], info["converged"] = stop, None if stop == "cost" else stop == "step"
     info["sec_per_iter"] = t_tot / max(n_tot, 1)
     return T, (a, b), info
 

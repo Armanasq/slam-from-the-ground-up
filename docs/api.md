@@ -3614,6 +3614,15 @@ template_grid(center, size, L)
     level-L pixels x and coordinates relative to the centre, xc.
 ~~~~
 
+### `direct.LevelIterations`
+
+~~~~text
+LevelIterations
+    is a list
+    What align_affine returns beside p: a list of the iterations per level, coarse first, which also says how the finest level ended: stop, "step"
+    (below eps), "max_iter" or "lost" (the template left the image), and converged, True only for "step".
+~~~~
+
 ### `direct.align_affine`
 
 ~~~~text
@@ -3624,7 +3633,9 @@ align_affine(T, I, center, size, p0, method='ic', levels=0, iters=50, eps=0.0001
     the warped pixels, recomputed every iteration), 'ic' the inverse-compositional one (eq-lk-ic, gradient of T,
     Hessian computed once per level). levels > 0 runs coarse to fine on a pyramid. A level stops when the template's
     corners move less than eps pixels in a step. history (a list) receives (level, p at level 0) after each step.
-    Returns p (level-0 units) and the number of iterations per level. A level that took all of `iters` has not settled.
+    Returns p (level-0 units) and LevelIterations: the number of iterations per level, with stop and converged of the finest one, in the words of
+    opt.SolveReport ("lost" is one it has not). converged says that the solve settled, not that it settled at the right place: a wrong minimum
+    settles too.
 ~~~~
 
 ### `direct.corner_rms`
@@ -3685,7 +3696,11 @@ align_se3(I1, I2, u, z, K, T21=None, ab=(0.0, 0.0), levels=4, method='ic', brigh
     'ic' from the reference image at the reference points, computed once per level (eq-direct-jac-ic). brightness
     False fixes (a, b). Returns T21, (a, b) and a dict: iterations per level, the RMS and the share of residuals
     inside the image at the end, the seconds per iteration, and lost: at the finest level fewer than 50 points were left
-    in the image. A wrong minimum shows only in a large RMS.
+    in the image. stop says how the finest level ended, in the words of opt.SolveReport: "step" (below tol), "cost" (it
+    fell no more), "max_iter", or "lost", which SolveReport has not. converged: True after "step", False after "max_iter"
+    and "lost", and None after "cost", which is not judged: a step that raised the cost may be the noise of the images at
+    the answer (steps of 0.1 mm on KITTI) or an overshoot far from it. Settled is not right: a wrong minimum settles too,
+    and shows only, if at all, in a large RMS.
 ~~~~
 
 ### `direct.stereo_depth`

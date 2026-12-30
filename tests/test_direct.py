@@ -33,8 +33,11 @@ def test_fa_and_ic_recover_a_known_affine_warp():
     I = render(lambda x, y: texture(c[0] + A[0, 0] * (x - c[0]) + A[0, 1] * (y - c[1]) + A[0, 2],
                                     c[1] + A[1, 0] * (x - c[0]) + A[1, 1] * (y - c[1]) + A[1, 2]))
     for m in ("fa", "ic"):
-        p, _ = direct.align_affine(T, I, c, size, np.zeros(6), m, levels=0)
+        p, n_it = direct.align_affine(T, I, c, size, np.zeros(6), m, levels=0)
         assert direct.corner_rms(p, p_true, size) < 0.02, m
+        assert (n_it.stop, n_it.converged) == ("step", True), m
+        p, n_it = direct.align_affine(T, I, c, size, np.zeros(6), m, levels=0, iters=1)               # one step is not the end of it
+        assert n_it == [1] and (n_it.stop, n_it.converged) == ("max_iter", False), m
 
 
 def plane_scene(T21, gain=1.0, bias=0.0, shape=(240, 320)):
@@ -59,7 +62,10 @@ def test_align_se3_recovers_a_known_pose_and_brightness():
     u = np.c_[rng.uniform(20, 300, 600), rng.uniform(20, 220, 600)]
     z = np.full(len(u), 8.0)
     for m in ("ic", "fc"):
-        T, (a, b), _ = direct.align_se3(I1, I2, u, z, K, levels=2, method=m, iters=50)
+        T, (a, b), info = direct.align_se3(I1, I2, u, z, K, levels=2, method=m, iters=50)
+        assert (info["stop"], info["converged"]) in (("step", True), ("cost", None)), (m, info["stop"])
+        short = direct.align_se3(I1, I2, u, z, K, levels=0, method=m, iters=1)[2]
+        assert (short["stop"], short["converged"]) == ("max_iter", False), m
         assert np.linalg.norm(T[:3, 3] - T21[:3, 3]) < 2e-3, m
         assert np.degrees(pose.rotation_angle(T[:3, :3].T @ T21[:3, :3])) < 0.01, m
         assert abs(a - np.log(0.8)) < 2e-3 and abs(b - 12.0) < 0.3, (m, a, b)
@@ -76,8 +82,8 @@ def test_align_affine_stops_when_the_template_leaves_the_image():
     """Smoke run 1 crashed with a singular system: a warp started (or diverged) outside the image leaves no pixels."""
     T = render(texture)
     for m in ("fa", "ic"):
-        p, _ = direct.align_affine(T, T, (160, 120), 64, np.r_[0, 0, 0, 0, 500.0, 0], m, levels=2)
-        assert np.all(np.isfinite(p))
+        p, n_it = direct.align_affine(T, T, (160, 120), 64, np.r_[0, 0, 0, 0, 500.0, 0], m, levels=2)
+        assert np.all(np.isfinite(p)) and (n_it.stop, n_it.converged) == ("lost", False)
 
 
 
@@ -89,3 +95,4 @@ def test_align_se3_says_when_too_few_points_are_left():
     for start, lost in (([0, 0, 0], False), ([20, 0, 0], True)):
         info = direct.align_se3(I1, I2, u, np.full(600, 8.0), K, T21=pose.make_T(np.eye(3), start), levels=2)[2]
         assert info["lost"] is lost
+        assert (info["stop"] == "lost") is lost and not (lost and info["converged"])
