@@ -6,7 +6,7 @@ import warnings
 
 import numpy as np
 import pytest
-from slamfoundry import camera as cam, vio, vo
+from slamfoundry import calib, camera as cam, vio, vo
 from slamfoundry.io.kalibr import Camera
 from slamfoundry.pose import rotvec_to_R
 
@@ -305,6 +305,16 @@ def test_transforms_that_are_turned_round_are_refused(stood):
     est = vio.StereoInertial(CAMS)
     feed(est, *stood)
     assert est._turns is None                                            # the right one was judged as well, not left open
+
+
+def test_run_vio_refuses_a_t_bc_that_is_turned_round(moving):
+    imu, images = moving
+    maps, Kr, b, T = vo.stereo_rectify(CAMS["cam0"], CAMS["cam1"])
+    frames = [(s, *(cv2.remap(I, *m, cv2.INTER_LINEAR) for I, m in zip((L, R), maps))) for s, L, R in images]
+    tracks = vio.klt_tracks(frames, vo.stereo_row_offset(*frames[0][1:]))
+    assert len(calib.run_vio(tracks, Kr, b, T, imu, vio.START_SIG)[1]) > 20
+    with pytest.raises(ValueError, match="T_BC is turned round"):
+        calib.run_vio(tracks, Kr, b, np.linalg.inv(T), imu, vio.START_SIG)
 
 
 def test_a_calibration_that_cannot_be_used_is_refused():

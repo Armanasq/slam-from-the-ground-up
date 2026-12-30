@@ -12,12 +12,14 @@ Conventions (chapters 01, 20; Li and Mourikis 2014, pdf p. 3):
   rule), and simulate_rotation builds its truth the same way, so a noise-free simulation is reproduced exactly at any
   offset. slamfoundry.imu.strapdown, slamfoundry.preint and slamfoundry.vio use the same centred hold (since 2026-12-20).
 """
+from collections import deque
 from functools import partial
 
 import numpy as np
 from ..core.lie_single import _A, exp_so3, log_so3, hat, vee
 from ..optim.opt import SolveReport, at_minimum
 from . import vio
+from ._vio_start import _check_extrinsic
 
 
 # ---------------------------------------------------------------- gyro rotation between arbitrary times
@@ -216,9 +218,14 @@ init_from_vision = vio.init_from_vision              # run_vio's start; it moved
 
 def run_vio(tracks, K, b, T_BC, imu, prior_sig):
     """Chapter 20's tightly coupled window with the extrinsic T_BC it is given, started by init_from_vision.
-    Returns keyframe times and States."""
+    Returns keyframe times and States. ValueError for a T_BC that is turned round, by the test of vio.StereoInertial, once the body has turned
+    enough to tell; a rotation that is its own inverse, and any other error of T_BC, is not found."""
     x0 = init_from_vision(tracks, K, b, T_BC, imu)
-    return vio.run_window(tracks, vio.Cam(K, b, T_BC, 1.0), x0, imu=imu, prior_sig=prior_sig)
+    cam, turns = vio.Cam(K, b, T_BC, 1.0), deque(maxlen=20)
+    for a, later in zip(tracks, tracks[1:]):
+        if _check_extrinsic(turns, a, later, cam, imu, vio.Noise()):
+            break
+    return vio.run_window(tracks, cam, x0, imu=imu, prior_sig=prior_sig)
 
 
 # ---------------------------------------------------------------- what an estimate leaves behind

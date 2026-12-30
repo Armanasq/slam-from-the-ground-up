@@ -10,9 +10,9 @@ from ..core.lie_single import hat
 from ..core.pose import carry_covariance, odometry_covariance, step_covariance
 from ..sensors import preint as pre
 from ._vio_sim import Cam, Noise, State
-from ._vio_imu import _ON, _log, check_input, imu_between
+from ._vio_imu import _ON, check_input, imu_between
 from ._vio_window import Window, _keyframe
-from ._vio_start import init_at_rest, init_from_vision
+from ._vio_start import _check_extrinsic, init_at_rest, init_from_vision
 from ._vio_tracker import StereoTracker, _check_stereo
 from ._vio_smooth import _smooth
 
@@ -175,8 +175,8 @@ class StereoInertial:
         kf = self.tracker.step(t, L, R)
         imu, w = tuple(np.array(a) for a in self._imu), self.window
         if kf is not None:
-            if self._kfs and self._turns is not None:
-                self._check_extrinsic(self._kfs[-1], kf, imu)
+            if self._kfs and self._turns is not None and _check_extrinsic(self._turns, self._kfs[-1], kf, self.cam, imu, self.window.noise, self._dt):
+                self._turns = None
             if w.X:
                 w = self._look(kf)
             started = bool(w.X)
@@ -343,30 +343,3 @@ class StereoInertial:
         check_input(kfs, self.cam, imu)
         _check_stereo(kfs, 3)
         return x0
-
-    def _check_extrinsic(self, a, b, imu):
-        """Does T_BC turn the camera's rotations into the gyro's, or does its inverse? From keyframe a to b, P3P on the stereo points of a gives the camera's
-        rotation without the window. The difference to the gyro's, per second, is the gyro's bias for the right one of the two and changes with the motion
-        for the wrong one, so the spread decides, over 20 pairs of keyframes in which the two predictions spread by more than 0.1 rad/s; medians, for a
-        pair with a wrong pose. A rotation that is its own inverse (none, or half a turn) never gets that far: then only the translation would be wrong."""
-        from ..frontend.vo import pnp_ransac
-        K, (_, i, j) = self.cam.K, np.intersect1d(a[1], b[1], return_indices=True)
-        d = a[2][i, 0] - a[2][i, 2]
-        i, j, d = i[d > 3], j[d > 3], d[d > 3]                        # NaN is not
-        X = np.c_[(a[2][i, :2] - K[:2, 2]) / d[:, None], np.full(len(d), K[0, 0]) / d] * self.cam.b
-        X[:, 1] *= K[0, 0] / K[1, 1]
-        T, _ = pnp_ransac(X, b[2][j, :2], K)
-        if T is None:
-            return
-        dC, dt = T[:3, :3].T, b[0] - a[0]
-        dB = imu_between(*imu, a[0], b[0], np.zeros(3), np.zeros(3), self.window.noise, self._dt).dR
-        R = self.cam.T_BC[:3, :3]
-        self._turns.append([_log(dB.T @ Q @ dC @ Q.T) / dt for Q in (R, R.T)])
-        x = np.array(self._turns)
-        given, turned, between = (np.median(np.linalg.norm(v - np.median(v, 0), axis=1)) for v in (x[:, 0], x[:, 1], x[:, 0] - x[:, 1]))
-        if len(x) < 20 or between < 0.1:
-            return
-        if given > turned:
-            raise ValueError(f"T_BC is turned round: with it the camera's turns differ from the gyro's by {given:.2g} rad/s, with its inverse by {turned:.2g}. "
-                             "It must take coordinates in the camera to coordinates in the IMU")
-        self._turns = None

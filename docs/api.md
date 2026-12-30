@@ -5413,7 +5413,8 @@ shift_tracks(tracks, td)
 ~~~~text
 run_vio(tracks, K, b, T_BC, imu, prior_sig)
     Chapter 20's tightly coupled window with the extrinsic T_BC it is given, started by init_from_vision.
-    Returns keyframe times and States.
+    Returns keyframe times and States. ValueError for a T_BC that is turned round, by the test of vio.StereoInertial, once the body has turned
+    enough to tell; a rotation that is its own inverse, and any other error of T_BC, is not found.
 ~~~~
 
 ### `calib.transfer_residual`

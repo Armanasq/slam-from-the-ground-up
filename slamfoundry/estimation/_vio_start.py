@@ -6,7 +6,7 @@ from ..core.lie_single import exp_so3, log_so3
 from ..core.pose import inv_T
 from ..optim.opt import SolveReport
 from ._vio_sim import Cam, Noise, State
-from ._vio_imu import _ON, imu_between
+from ._vio_imu import _ON, _log, imu_between
 from ._vio_window import run_window
 
 # ---------------------------------------------------------------- initialisation (eq-gyro-bias, eq-align)
@@ -152,3 +152,32 @@ def init_at_rest(tracks, K, imu):
     bg, up = (x[half[0] | half[1]].mean(0) for x in (gyro, acc))
     g = np.linalg.norm(up)
     return State(gravity_rotation(-up), np.zeros(3), np.zeros(3), bg, (g - GRAVITY) * up / g)
+
+
+def _check_extrinsic(turns, a, b, cam, imu, noise, dt=None):
+    """Does T_BC turn the camera's rotations into the gyro's, or does its inverse? From keyframe a to b, P3P on the stereo points of a gives the camera's
+    rotation without the window. The difference to the gyro's, per second, is the gyro's bias for the right one of the two and changes with the motion
+    for the wrong one, so the spread decides, over 20 pairs of keyframes in which the two predictions spread by more than 0.1 rad/s; medians, for a
+    pair with a wrong pose. A rotation that is its own inverse (none, or half a turn) never gets that far: then only the translation would be wrong.
+    turns: a deque of 20, the caller's, filled here. True once T_BC is judged right, False while that is open; ValueError when it is turned round."""
+    from ..frontend.vo import pnp_ransac
+    K, (_, i, j) = cam.K, np.intersect1d(a[1], b[1], return_indices=True)
+    d = a[2][i, 0] - a[2][i, 2]
+    i, j, d = i[d > 3], j[d > 3], d[d > 3]                        # NaN is not
+    X = np.c_[(a[2][i, :2] - K[:2, 2]) / d[:, None], np.full(len(d), K[0, 0]) / d] * cam.b
+    X[:, 1] *= K[0, 0] / K[1, 1]
+    T, _ = pnp_ransac(X, b[2][j, :2], K)
+    if T is None:
+        return False
+    dC, step = T[:3, :3].T, b[0] - a[0]
+    dB = imu_between(*imu, a[0], b[0], np.zeros(3), np.zeros(3), noise, dt).dR
+    R = cam.T_BC[:3, :3]
+    turns.append([_log(dB.T @ Q @ dC @ Q.T) / step for Q in (R, R.T)])
+    x = np.array(turns)
+    given, turned, between = (np.median(np.linalg.norm(v - np.median(v, 0), axis=1)) for v in (x[:, 0], x[:, 1], x[:, 0] - x[:, 1]))
+    if len(x) < 20 or between < 0.1:
+        return False
+    if given > turned:
+        raise ValueError(f"T_BC is turned round: with it the camera's turns differ from the gyro's by {given:.2g} rad/s, with its inverse by {turned:.2g}. "
+                         "It must take coordinates in the camera to coordinates in the IMU")
+    return True
