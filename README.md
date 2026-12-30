@@ -124,7 +124,7 @@ Chapter 13 builds this solver, and chapter 14 shows what one false loop closure 
 | `labs` | Matplotlib, OpenCV, Open3D | the figures of all chapters; the other two from chapter 07 on |
 | `fast` | Numba | compiled LiDAR kernels (chapter 26) |
 | `learned` | PyTorch | chapter 31 |
-| `bags` | rosbags | reading ROS 1 and ROS 2 bags of your own, without ROS (`slamfoundry.io.bag`) |
+| `bags` | rosbags | reading ROS 1 and ROS 2 bags of your own, without ROS (`slamfoundry.io.bag`); compressed, Bayer and YUV images need OpenCV as well (`opencv-python-headless`) |
 
 `slamfoundry` by itself needs only NumPy, SciPy and Pillow. It is tested with NumPy 1.26 on Python 3.10, which the published
 numbers use, and with NumPy 2 on Python 3.12.

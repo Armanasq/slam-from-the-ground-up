@@ -20,15 +20,17 @@ from ..io import bag, kalibr
 VOXELS = 1.5, 0.75, 0.5, 0.25      # m; the first that leaves LEAST points of the first scan
 LEAST = 1000                       # KITTI 00 keeps more than that at 1.5 m. A room keeps 75, and the poses jitter
 SAME = NS // 1000                  # images of a pair are taken at one time; stamps this close count as one, ns
+CLOUDS = ("sensor_msgs/msg/PointCloud2", *(f"{p}/msg/CustomMsg" for p in bag.LIVOX))
+IMAGES = ("sensor_msgs/msg/Image", "sensor_msgs/msg/CompressedImage")
 
 
-def _topics(path, kind, names, n):
-    """n topics of one message type: the ones named, or the only ones there are."""
+def _topics(path, kinds, names, n):
+    """n topics of these message types: the ones named, or the only ones there are of the first type that the bag has."""
     have = bag.kinds(path)
-    of = [k for k, v in have.items() if v == kind]
-    names = list(names) or of
+    of = [k for k, v in have.items() if v in kinds]
+    names = list(names) or next(([k for k, v in have.items() if v == kind] for kind in kinds if kind in have.values()), [])
     if len(names) != n or set(names) - set(of):
-        raise ValueError(f"{path}: {n} topic{'s' * (n > 1)} of type {kind} needed, named or the only one{'s' * (n > 1)}; the bag has {', '.join(of) or 'none'}"
+        raise ValueError(f"{path}: {n} topic{'s' * (n > 1)} of type {' or '.join(kinds)} needed, named or the only one{'s' * (n > 1)}; the bag has {', '.join(of) or 'none'}"
                          + (f", and {', '.join(names)} was asked for" if set(names) - set(of) else ""))
     return names
 
@@ -38,7 +40,7 @@ def lidar(path, topic=None, voxel=None, nearest=0.5, farthest=100.0, limit=None,
     Points outside nearest to farthest (m) and without a return are left out. Where the points carry their time, the scan is put together as seen from the
     middle of the sweep, by the motion of the scan before, and the pose has that time; otherwise it has the stamp of the message. deskew=False: the points are
     corrected already, by the driver say, and their times are not used."""
-    topic, = _topics(path, "sensor_msgs/msg/PointCloud2", [topic] if topic else [], 1)
+    topic, = _topics(path, CLOUDS, [topic] if topic else [], 1)
     est, notes, stamps, poses, timed = None, [], [], [], None if deskew else False
     for m in bag.read(path, topic):
         if limit is not None and len(poses) == limit:
@@ -127,8 +129,8 @@ def stereo_inertial(path, cameras, noise, left=None, right=None, imu=None, limit
     the most keyframes; notes says what was left out, and when that was."""
     chain, sensor = kalibr.cameras(cameras), kalibr.imu(noise)
     left, right = (a or chain[c].topic for a, c in ((left, "cam0"), (right, "cam1")))
-    left, right = _topics(path, "sensor_msgs/msg/Image", [k for k in (left, right) if k], 2)
-    imu, = _topics(path, "sensor_msgs/msg/Imu", [k for k in (imu or sensor.topic,) if k], 1)
+    left, right = _topics(path, IMAGES, [k for k in (left, right) if k], 2)
+    imu, = _topics(path, ("sensor_msgs/msg/Imu",), [k for k in (imu or sensor.topic,) if k], 1)
     est, notes, wait, pairs = vio.StereoInertial(chain, vio.Noise(**sensor.noise)), [], {left: [], right: []}, []
     first, begin, last = None, None, -np.inf                                       # stamp of the first message, times of the first and the last IMU sample
     seen, used, lonely, offset = 0, 0, 0, chain["cam0"].t_d or 0.0

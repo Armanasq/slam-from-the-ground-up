@@ -29,7 +29,12 @@ def values(kind, m):
         return [m.angular_velocity.x, m.angular_velocity.y, m.angular_velocity.z, m.linear_acceleration.x, m.linear_acceleration.y, m.linear_acceleration.z]
     if kind == "Image":
         from cv_bridge import CvBridge
-        a = CvBridge().imgmsg_to_cv2(m, "rgb8" if m.encoding == "bgr8" else "passthrough")
+        red_first = "rgb8" if m.encoding in ("bgr8", "yuv422", "yuv422_yuy2") or m.encoding.endswith("8") and m.encoding.startswith("bayer") else None
+        a = CvBridge().imgmsg_to_cv2(m, red_first or ("rgb16" if m.encoding.startswith("bayer") else "passthrough"))
+        return [list(a.shape), str(a.dtype), digest([a])]
+    if kind == "CompressedImage":
+        from cv_bridge import CvBridge
+        a = CvBridge().compressed_imgmsg_to_cv2(m, "rgb8" if "bgr8" in m.format else "passthrough")
         return [list(a.shape), str(a.dtype), digest([a])]
     if kind == "CameraInfo":
         return [[m.width, m.height], m.distortion_model, *(np.array(x).tolist() for x in (m.d, m.k, m.r, m.p))]
@@ -71,7 +76,8 @@ def read(bag, out):
 def write(bag):
     from geometry_msgs.msg import PoseStamped, TransformStamped
     from nav_msgs.msg import Odometry
-    from sensor_msgs.msg import CameraInfo, Image, Imu, NavSatFix, PointCloud2, PointField
+    import cv2
+    from sensor_msgs.msg import CameraInfo, CompressedImage, Image, Imu, NavSatFix, PointCloud2, PointField
     from tf2_msgs.msg import TFMessage
     rng, w = np.random.default_rng(0), rosbag2_py.SequentialWriter()
     w.open(rosbag2_py.StorageOptions(uri=bag, storage_id="sqlite3"), rosbag2_py.ConverterOptions("cdr", "cdr"))
@@ -132,8 +138,16 @@ def write(bag):
         put("/organised", cloud([*xyz, ("t", 16, 6, 1)], 32, 4, 25, 800), t)
         put("/big_endian", cloud([*xyz, ("ring", 12, 4, 2)], 16, 1, 50, 800, big=True), t)
         for topic, args in {"mono": ("mono8", "u1", 1, 0), "mono_padded": ("mono8", "u1", 1, 9), "bgr": ("bgr8", "u1", 3, 3), "rgb": ("rgb8", "u1", 3, 0),
-                            "depth_mm": ("16UC1", "<u2", 1, 2), "depth_m": ("32FC1", "<f4", 1, 0), "mono16": ("mono16", "<u2", 1, 0)}.items():
-            put("/image/" + topic, image(*args), t)
+                            "depth_mm": ("16UC1", "<u2", 1, 2), "depth_m": ("32FC1", "<f4", 1, 0), "mono16": ("mono16", "<u2", 1, 0),
+                            **{p: (f"bayer_{p}8", "u1", 1, 3) for p in ("rggb", "bggr", "gbrg", "grbg")}, "rggb16": ("bayer_rggb16", "<u2", 1, 0),
+                            "uyvy": ("yuv422", "u1", 2, 4), "yuy2": ("yuv422_yuy2", "u1", 2, 0)}.items():
+            m = image(*args)
+            if args[2] == 2:                                                             # an even width
+                m.width = 6
+            put("/image/" + topic, m, t)
+        for kind, format_ in ((".jpg", "rgb8; jpeg compressed bgr8"), (".png", "bgr8; png compressed bgr8")):           # cv_bridge gives no 16 bits back
+            data = cv2.imencode(kind, rng.integers(0, 255, (5, 7, 3), np.uint8))[1].tobytes()
+            put("/compressed/" + kind[1:], CompressedImage(format=format_, data=data), t)
     for pair in [("base", "imu"), ("base", "lidar")], [("lidar", "camera")]:
         m = TFMessage()
         for parent, child in pair:

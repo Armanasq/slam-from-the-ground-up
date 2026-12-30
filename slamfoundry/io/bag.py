@@ -8,6 +8,8 @@ Look at a recording first, then read it:
     for m in bag.read(path, "/imu/data", "/lidar/points"):
         m.sensor_id, m.stamp, m.frame, m.data              # topic, int64 ns, frame_id, and what the table at DECODE says
 
+Compressed, Bayer and YUV images need OpenCV as well. The transforms between the frames of the robot come from `static_transforms` and `transforms`.
+
 Two clocks. A message carries the stamp of the sensor in its header, and the bag keeps the time at which the recorder received it. The second is
 later by the time the message travelled, and with simulated time, or a device that counts from its own start, the two have nothing in common.
 Stamps here are those of the header, as integers. The record time comes only when it is asked for (record=True). If the two are more
@@ -58,19 +60,95 @@ def _imu(m):
     return np.concatenate([_v(v) if cov[0] != -1 else np.full(3, np.nan) for v, cov in parts])
 
 
+def _cv2():
+    try:
+        import cv2
+    except ImportError as e:
+        raise ImportError(f"compressed, Bayer and YUV images need OpenCV: pip install 'opencv-python-headless' ({e})") from e
+    return cv2
+
+
+BAYER = dict(rggb="BG", bggr="RG", gbrg="GR", grbg="GB")         # OpenCV names a pattern by the second and third pixel of its second row, ROS by the first two of the first
+YUV = {"yuv422": "UYVY", "uyvy": "UYVY", "yuv422_yuy2": "YUY2", "yuyv": "YUY2", "nv12": "NV12", "nv21": "NV21"}
+
+
+def _demosaic(a, pattern):
+    if not a.size:
+        raise ValueError(f"an empty image {a.shape} cannot be demosaiced")
+    cv2 = _cv2()
+    return cv2.cvtColor(a, getattr(cv2, f"COLOR_Bayer{BAYER[pattern]}2RGB"))
+
+
+def _yuv(m):
+    """RGB by BT.601 with Y from 16 to 235, as cv_bridge converts. nv12 and nv21 have height rows of Y and then height / 2 rows of U and V."""
+    cv2, planar = _cv2(), m.encoding.startswith("nv")
+    rows, used = m.height * 3 // 2 if planar else m.height, m.width * (1 if planar else 2)
+    if not m.width or not m.height or m.width % 2 or planar and m.height % 2 or m.step < used or len(m.data) != m.step * rows:
+        raise ValueError(f"a {m.encoding} image of {m.width} x {m.height} pixels in rows of {m.step} bytes holds {len(m.data)} bytes")
+    a = np.ndarray((rows, m.width) if planar else (rows, m.width, 2), "u1", m.data, strides=(m.step, 1) if planar else (m.step, 2, 1))
+    return cv2.cvtColor(np.ascontiguousarray(a), getattr(cv2, f"COLOR_YUV2RGB_{YUV[m.encoding]}"))
+
+
 def _image(m):
+    if m.encoding in YUV:
+        return _yuv(m)
     named = {"mono": 1, "rgb": 3, "bgr": 3, "rgba": 4, "bgra": 4}
+    bayer = re.fullmatch(r"bayer_(rggb|bggr|gbrg|grbg)(8|16)", m.encoding)
     e = re.fullmatch(r"(8|16|32|64)([USF])C(\d+)", m.encoding) or re.fullmatch(r"(mono|rgba?|bgra?)(8|16)", m.encoding)
-    if not e:
-        raise ValueError(f"image encoding {m.encoding!r} is not read here, only mono, rgb(a), bgr(a) and the plain ones such as 16UC1")
-    bits, kind, channels = (e[2], "U", named[e[1]]) if e[1] in named else (e[1], e[2], int(e[3]))
+    if not e and not bayer:
+        raise ValueError(f"image encoding {m.encoding!r} is not read here, only mono, rgb(a), bgr(a), Bayer, YUV 4:2:2, nv12, nv21 and the plain ones such as 16UC1")
+    bits, kind, channels = (bayer[2], "U", 1) if bayer else (e[2], "U", named[e[1]]) if e[1] in named else (e[1], e[2], int(e[3]))
     size = int(bits) // 8
     if m.step < m.width * channels * size or len(m.data) != m.step * m.height:
         raise ValueError(f"an image of {m.height} rows of {m.step} bytes, {m.width} x {channels} x {size} bytes used, holds {len(m.data)} bytes")
     a = np.ndarray((m.height, m.width, channels), f"{'<>'[m.is_bigendian]}{ {'U': 'u', 'S': 'i', 'F': 'f'}[kind]}{size}", m.data, strides=(m.step, channels * size, size))
     if m.encoding.startswith("bgr"):
         a = a[..., [2, 1, 0, 3][:channels]]
-    return np.array(a[..., 0] if channels == 1 else a, a.dtype.newbyteorder("="), order="C")
+    a = np.array(a[..., 0] if channels == 1 else a, a.dtype.newbyteorder("="), order="C")
+    return _demosaic(a, bayer[1]) if bayer else a
+
+
+def _decompress(data):
+    """The pixels of a JPEG or PNG file, channels as OpenCV orders them. ValueError for anything else and for a file that does not reach its end:
+    of half a JPEG file OpenCV gives back an image with no more than a remark on stderr. Bytes damaged inside a JPEG file cannot be seen: it has no checksum."""
+    cv2 = _cv2()
+    jpeg = data.startswith(b"\xff\xd8\xff")
+    if not jpeg and not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError(f"a compressed image that begins {data[:8]!r}: only JPEG and PNG are read")
+    whole = data.rstrip(b"\0").endswith(b"\xff\xd9") if jpeg else data.endswith(b"IEND\xaeB`\x82")          # some cameras pad a JPEG file with zeros
+    a = None
+    if whole:
+        try:
+            a = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED)
+        except cv2.error:
+            pass
+    if a is None:
+        raise ValueError(f"a {'JPEG' if jpeg else 'PNG'} image of {len(data)} bytes that is cut off or broken")
+    return a
+
+
+def _compressed(m):
+    """A CompressedImage as image_transport writes it: format "bgr8; jpeg compressed bgr8", or only "jpeg" from other drivers."""
+    encoding, _, how = (s.strip() for s in m.format.partition(";"))
+    data = bytes(m.data)
+    if "compressedDepth" in how:                          # 12 bytes (int32 kind, float32 a, float32 b) and then a PNG file of uint16
+        if "rvl" in how or encoding not in ("16UC1", "mono16", "32FC1"):
+            raise ValueError(f"compressed depth of format {m.format!r} is not read, only PNG of 16UC1, mono16 and 32FC1")
+        a = _decompress(data[12:])
+        if a.ndim != 2 or a.dtype != np.uint16:
+            raise ValueError(f"compressed depth holds an image {a.shape} {a.dtype}, not one channel of uint16")
+        if encoding != "32FC1":
+            return a
+        qa, qb = np.frombuffer(data, "<f4", 2, 4)         # inverse depth: metres = a / (value - b), and 0 is no depth
+        with np.errstate(divide="ignore"):
+            return np.where(a == 0, np.float32(np.nan), qa / (a.astype(np.float32) - qb))
+    a = _decompress(data)
+    if a.dtype == np.uint8 and re.fullmatch(r"(mono|rgba?|bgra?|bayer_\w{4})16|16UC\d", encoding):          # JPEG has 8 bits: back to 16 as image_transport does
+        a = a.astype(np.uint16) << 8
+    if a.ndim == 3 and a.shape[2] >= 3 and "compressed rgb" not in how:        # "compressed rgb8": the file was written with red first
+        return np.ascontiguousarray(a[..., [2, 1, 0, 3][:a.shape[2]]])
+    bayer = re.fullmatch(r"bayer_(rggb|bggr|gbrg|grbg)(8|16)", encoding)
+    return _demosaic(a, bayer[1]) if bayer and a.ndim == 2 else a
 
 
 def _camera(m):
@@ -97,6 +175,17 @@ def _cloud(m):
     return a.astype(list(zip(names, kinds)))
 
 
+LIVOX = ("livox_ros_driver", "livox_ros_driver2", "livox_interfaces")             # the packages that have a CustomMsg, all of one layout
+LIVOX_POINT = [("x", "f4"), ("y", "f4"), ("z", "f4"), ("reflectivity", "u1"), ("tag", "u1"), ("line", "u1"), ("offset_time", "u4")]
+
+
+def _livox(m):
+    if m.point_num != len(m.points):
+        raise ValueError(f"a Livox message that says it has {m.point_num} points and has {len(m.points)}")
+    # one Python object per point; if that is too slow, take the columns from the bytes of the message
+    return np.array([(p.x, p.y, p.z, p.reflectivity, p.tag, p.line, p.offset_time) for p in m.points], LIVOX_POINT)
+
+
 def _odometry(m):
     return dict(T=_T(m.pose.pose.position, m.pose.pose.orientation), child=m.child_frame_id, v=_v(m.twist.twist.linear), w=_v(m.twist.twist.angular))
 
@@ -109,8 +198,11 @@ def _fix(m):
 DECODE = {
     # (6,): gyro rad/s, accelerometer m/s^2, along the axes of the frame. NaN for a sensor that the message says it has not
     "sensor_msgs/msg/Imu": _imu,
-    # (h, w) or (h, w, 3 or 4), in the type of the message. Colour is always RGB. Depth is as sent: by ROS custom 16UC1 in mm, 32FC1 in m
+    # (h, w) or (h, w, 3 or 4), in the type of the message. Colour is always RGB; Bayer and YUV images are converted to it with OpenCV.
+    # Depth is as sent: by ROS custom 16UC1 in mm, 32FC1 in m
     "sensor_msgs/msg/Image": _image,
+    # the same, from a JPEG or PNG file, or from the compressedDepth transport of image_transport
+    "sensor_msgs/msg/CompressedImage": _compressed,
     # size (width, height), model, dist, K, and R and P of the rectified camera. ROS says plumb_bob where slamfoundry.camera says radtan
     "sensor_msgs/msg/CameraInfo": _camera,
     # one row per point, in the order of the message, with its fields by name: d["x"], or d["name"][:, k] where a field holds several values.
@@ -121,6 +213,8 @@ DECODE = {
     "geometry_msgs/msg/PoseStamped": lambda m: dict(T=_T(m.pose.position, m.pose.orientation)),
     # degrees, and metres above the ellipsoid; status below 0 is no fix; cov in m^2, east north up, or None where unknown
     "sensor_msgs/msg/NavSatFix": _fix,
+    # one row per point: x, y, z (m), reflectivity, tag, line, and offset_time in ns, which the driver counts from the stamp of the header
+    **{f"{package}/msg/CustomMsg": _livox for package in LIVOX},
 }
 
 
@@ -129,12 +223,17 @@ DECODE = {
 def _open(path):
     try:
         from rosbags.highlevel import AnyReader
-        from rosbags.typesys import Stores, get_typestore
+        from rosbags.typesys import Stores, get_types_from_msg, get_typestore
     except ImportError as e:
         raise ImportError(f"to read bags slamfoundry needs the package rosbags, its extra `bags`: pip install 'rosbags==0.11.11' ({e})") from e
     if not Path(path).exists():
         raise FileNotFoundError(f"{path} does not exist")
-    return AnyReader([Path(path)], default_typestore=get_typestore(Stores.ROS2_HUMBLE))          # for bags without definitions: ROS 2 before Iron, in .db3
+    store = get_typestore(Stores.ROS2_HUMBLE)                        # for bags without definitions: ROS 2 before Iron, in .db3
+    for p in LIVOX:                                                  # which does not have Livox' messages
+        point = "uint32 offset_time\nfloat32 x\nfloat32 y\nfloat32 z\nuint8 reflectivity\nuint8 tag\nuint8 line\n"
+        store.register({**get_types_from_msg(point, f"{p}/msg/CustomPoint"), **get_types_from_msg(
+            "std_msgs/Header header\nuint64 timebase\nuint32 point_num\nuint8 lidar_id\nuint8[3] rsvd\nCustomPoint[] points\n", f"{p}/msg/CustomMsg")})
+    return AnyReader([Path(path)], default_typestore=store)
 
 
 def _choose(bag, path, names):
@@ -226,6 +325,33 @@ def static_transforms(path, name="/tf_static"):
                     raise ValueError(f"{path}: {name} holds {edge[0]} -> {edge[1]} twice, with different numbers")
                 had[edge] = T
                 tf.set_static(*edge, T)
+    return tf
+
+
+def transforms(path, name="/tf", static="/tf_static"):
+    """All frames of the robot, the moving ones of `name` and the fixed ones of `static`, as a TransformBuffer:
+    lookup("map", "lidar", stamp) takes coordinates in the LiDAR to the map at that time (int64 ns, or an array of them). As tf2 does it, between
+    two messages of an edge the rotation goes along the geodesic and the translation along the straight line, over any gap. A stamp before the first
+    or after the last message of an edge raises ExtrapolationError, frames that are not connected LookupError. A topic that the bag has not is left
+    out if it has the other. Two different transforms of one edge for one stamp, and an edge that is both fixed and moving, raise ValueError."""
+    edges = {}                                                   # (parent, child): {stamp, or None where fixed: T}
+    with _open(path) as bag:
+        there = [n for n in (name, static) if n in bag.topics]
+        for c, _, raw in bag.messages(_choose(bag, path, there or [name])):
+            for t in bag.deserialize(raw, c.msgtype).transforms:
+                edge, T = (t.header.frame_id, t.child_frame_id), _T(t.transform.translation, t.transform.rotation)
+                stamp = None if c.topic == static else _ns(t.header.stamp)
+                if not np.allclose(edges.setdefault(edge, {}).setdefault(stamp, T), T, rtol=0, atol=1e-9):
+                    raise ValueError(f"{path}: {c.topic} holds {edge[0]} -> {edge[1]} twice for {'all times' if stamp is None else f'{stamp} ns'}, with different numbers")
+    tf = TransformBuffer("so3xr3")
+    for edge, at in edges.items():
+        if None not in at:
+            stamps = sorted(at)
+            tf.set_dynamic(*edge, stamps, np.stack([at[s] for s in stamps]))
+        elif len(at) > 1:
+            raise ValueError(f"{path}: {edge[0]} -> {edge[1]} is in {static} and in {name}")
+        else:
+            tf.set_static(*edge, at[None])
     return tf
 
 

@@ -16,6 +16,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | the same, with an IMU | the same, of the IMU's pose and with z up | `ros2/lidar_inertial_node.py`; it has to start at rest, and under ROS has run on made-up recordings only |
 | two cameras and an IMU on a running ROS 2 system | odometry, the keyframes, tf and diagnostics as topics | `ros2/stereo_inertial_node.py`; its two files are Kalibr's |
 | `/tf_static` | where the sensors sit | `io.bag.static_transforms`, then `lookup` |
+| `/tf` | where one frame is in another at a time | `io.bag.transforms`, then `lookup` with a stamp |
 | a camchain of Kalibr | cameras, their place on the robot and the time offset | `io.kalibr.cameras`; compare `T_BC[:3, 3]` with the robot, and `size` with an image |
 | an imu.yaml of Kalibr | the noise for an estimator | `vio.Noise(**io.kalibr.imu(path).noise)` |
 

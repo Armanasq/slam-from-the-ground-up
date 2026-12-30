@@ -8,10 +8,12 @@
   and on any .bag in SLAM_BAGS. An IMU at rest reads 9.8 m/s^2
 - clouds and images laid out by hand, for what ROS 2's own reader does not do: rows with padding, and a COUNT of 0"""
 import bz2
+import contextlib
 import hashlib
 import json
 import os
 import re
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -57,7 +59,7 @@ def same_values(kind, d, ref):
     kind = kind.split("/")[-1]
     if kind == "Imu":
         return d.tolist() == ref
-    if kind == "Image":
+    if kind in ("Image", "CompressedImage"):
         return [list(d.shape), str(d.dtype), digest([d])] == ref
     if kind == "CameraInfo":
         return [list(d["size"]), d["model"], d["dist"].tolist(), *(d[k].ravel().tolist() for k in "KRP")] == ref
@@ -104,7 +106,9 @@ def against_ros(path, tmp_path):
 @reads_bags
 def test_a_bag_that_ros_wrote(tmp_path):
     ros("write", tmp_path / "all")
-    assert against_ros(tmp_path / "all", tmp_path) == {**dict.fromkeys((f"{k}" for k in bag.DECODE), 20), "sensor_msgs/msg/PointCloud2": 12, "sensor_msgs/msg/Image": 21}
+    want = {**dict.fromkeys((k for k in bag.DECODE if "CustomMsg" not in k), 20),                           # ROS has not Livox' messages
+            "sensor_msgs/msg/PointCloud2": 12, "sensor_msgs/msg/Image": 42, "sensor_msgs/msg/CompressedImage": 6}
+    assert against_ros(tmp_path / "all", tmp_path) == want
     m = next(bag.read(tmp_path / "all", "/counts"))
     assert m.data["normal"].shape == (50, 3) and m.data["echo"].shape == (50, 2)
     t = bag.topics(tmp_path / "all")["/imu"]
@@ -234,10 +238,98 @@ def test_images_by_hand():
     assert bag._image(image("bgr8", 4, bytes([3, 2, 1, 0, 6, 5, 4, 0]))).tolist() == [[[1, 2, 3]], [[4, 5, 6]]]          # red first, padding gone
     assert bag._image(image("bgra8", 4, bytes([3, 2, 1, 9]), 1)).tolist() == [[[1, 2, 3, 9]]]
     assert bag._image(image("16UC1", 2, bytes([1, 0, 0, 1]), big=1)).tolist() == [[256], [1]]
-    with pytest.raises(ValueError, match="'bayer_rggb8' is not read"):
-        bag._image(image("bayer_rggb8", 1, bytes(2)))
+    with pytest.raises(ValueError, match="'yuv444' is not read"):
+        bag._image(image("yuv444", 3, bytes(6)))
     with pytest.raises(ValueError, match="holds 7 bytes"):
         bag._image(image("rgb8", 4, bytes(7)))
+
+
+COLOUR = 200, 120, 40                                                           # red, green, blue
+
+
+@pytest.mark.parametrize("bits", [8, 16])
+@pytest.mark.parametrize("pattern", ["rggb", "bggr", "gbrg", "grbg"])
+def test_a_bayer_mosaic_by_hand(pattern, bits):
+    """A flat colour seen through the filters that the name lists, first two of the first row and first two of the second: it must come back."""
+    pytest.importorskip("cv2")
+    scale = 1 if bits == 8 else 256
+    tile = np.array([COLOUR["rgb".index(c)] * scale for c in pattern], f"<u{bits // 8}").reshape(2, 2)
+    a = np.tile(tile, (4, 5))
+    rows = b"".join(r.tobytes() + b"\xff\xff" for r in a)                             # padded
+    d = bag._image(image(f"bayer_{pattern}{bits}", a.shape[1] * bits // 8 + 2, rows, 8, 10))
+    assert d.shape == (8, 10, 3) and d.dtype == a.dtype and (d[1:-1, 1:-1] == np.multiply(COLOUR, scale)).all()
+
+
+def bt601(y, u, v):
+    """BT.601 with Y from 16 to 235, U and V about 128."""
+    c, d, e = y - 16, u - 128, v - 128
+    return [min(max(x, 0), 255) for x in (1.164 * c + 1.596 * e, 1.164 * c - 0.392 * d - 0.813 * e, 1.164 * c + 2.017 * d)]
+
+
+def test_yuv_by_hand():
+    """Two pixels that share their U and V, in every order of the bytes, and two rows of them with one U and V for the four of nv12 and nv21."""
+    pytest.importorskip("cv2")
+    y0, y1, u, v = 81, 180, 90, 200
+    want = np.array([bt601(y0, u, v), bt601(y1, u, v)])
+    for encoding, b in {"yuv422": [u, y0, v, y1], "uyvy": [u, y0, v, y1], "yuv422_yuy2": [y0, u, y1, v], "yuyv": [y0, u, y1, v]}.items():
+        d = bag._image(image(encoding, 6, bytes(b + [255, 255]), 1, 2))
+        assert d.shape == (1, 2, 3) and np.abs(d[0] - want).max() <= 1, encoding
+    for encoding, uv in {"nv12": [u, v], "nv21": [v, u]}.items():
+        d = bag._image(image(encoding, 3, bytes([y0, y1, 255] * 2 + uv + [255]), 2, 2))
+        assert d.shape == (2, 2, 3) and np.abs(d - want[None]).max() <= 1, encoding
+    with pytest.raises(ValueError, match="a yuv422 image of 3 x 1 pixels"):
+        bag._image(image("yuv422", 6, bytes(6), 1, 3))
+
+
+def compressed(format_, data):
+    return Msg(format=format_, data=np.frombuffer(data, np.uint8))
+
+
+def test_compressed_images_by_hand():
+    cv2 = pytest.importorskip("cv2")
+    red_first = np.full((16, 24, 3), COLOUR, np.uint8)
+    png = cv2.imencode(".png", red_first[..., ::-1])[1].tobytes()                       # OpenCV writes from blue first
+    jpg = cv2.imencode(".jpg", red_first[..., ::-1])[1].tobytes()
+    for format_ in ("rgb8; png compressed bgr8", "png"):
+        assert np.array_equal(bag._compressed(compressed(format_, png)), red_first)
+    assert np.abs(bag._compressed(compressed("bgr8; jpeg compressed bgr8", jpg + bytes(3))).astype(int) - red_first).max() <= 3
+    assert np.array_equal(bag._compressed(compressed("rgb8; png compressed rgb8", png)), red_first[..., ::-1])          # written red first
+    deep = np.random.default_rng(0).integers(0, 65536, (16, 24, 3), np.uint16)
+    d = bag._compressed(compressed("rgb16; png compressed bgr16", cv2.imencode(".png", deep[..., ::-1])[1].tobytes()))
+    assert d.dtype == np.uint16 and np.array_equal(d, deep)
+    grey = np.full((16, 24), 100, np.uint8)
+    d = bag._compressed(compressed("mono16; jpeg compressed mono8", cv2.imencode(".jpg", grey)[1].tobytes()))
+    assert d.dtype == np.uint16 and (d == 100 * 256).all()
+    mosaic = np.tile(np.array([[200, 120], [120, 40]], np.uint8), (4, 5))
+    d = bag._compressed(compressed("bayer_rggb8; png compressed ", cv2.imencode(".png", mosaic)[1].tobytes()))
+    assert (d[1:-1, 1:-1] == COLOUR).all()
+
+
+@pytest.mark.parametrize("kind", [".jpg", ".png"])
+def test_a_compressed_image_that_is_broken(kind):
+    """OpenCV alone gives back a picture for half a JPEG file."""
+    cv2 = pytest.importorskip("cv2")
+    b = cv2.imencode(kind, np.random.default_rng(0).integers(0, 256, (64, 64), np.uint8))[1].tobytes()
+    for bad in (b[:len(b) // 2], b[:-1], b[:len(b) // 2] + bytes(8)):
+        with pytest.raises(ValueError, match="cut off or broken"):
+            bag._compressed(compressed("mono8", bad))
+    with pytest.raises(ValueError, match="only JPEG and PNG are read"):
+        bag._compressed(compressed("mono8; tiff compressed ", b"II*\0" + bytes(20)))
+
+
+def test_compressed_depth_by_hand():
+    """12 bytes and a PNG file, as the encoder of compressed_depth_image_transport writes it: metres = 10100 / (value + 1009) for its defaults."""
+    cv2 = pytest.importorskip("cv2")
+    values = np.array([[0, 1], [9091, 65535]], np.uint16)
+    png = cv2.imencode(".png", values)[1].tobytes()
+    d = bag._compressed(compressed("32FC1; compressedDepth", struct.pack("<iff", 0, 10100.0, -1009.0) + png))
+    assert d.dtype == np.float32 and np.isnan(d[0, 0]) and np.allclose(d.ravel()[1:], [10100 / 1010, 10100 / 10100, 10100 / 66544], rtol=1e-6)
+    d = bag._compressed(compressed("16UC1; compressedDepth", struct.pack("<iff", 0, 0, 0) + png))
+    assert d.dtype == np.uint16 and np.array_equal(d, values)
+    with pytest.raises(ValueError, match="only PNG of 16UC1"):
+        bag._compressed(compressed("16UC1; compressedDepth rvl", bytes(20)))
+    with pytest.raises(ValueError, match="only JPEG and PNG"):
+        bag._compressed(compressed("16UC1; compressedDepth", png))                       # without the 12 bytes
 
 
 def test_a_sensor_that_is_not_there():
@@ -343,3 +435,131 @@ def test_without_rosbags():
     """slamfoundry imports, and the error names the extra."""
     code = "import sys; sys.modules['rosbags'] = None\nfrom slamfoundry.io import bag\ntry: bag.topics('a.bag')\nexcept ImportError as e: print(e)"
     assert "extra `bags`" in subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
+
+
+# ---------------------------------------------------------------- Livox' own message, packed by hand from its .msg files
+
+POINTS = [(0, 1.5, -2.0, 0.25, 7, 16, 0), (50_000_000, 3.0, 4.0, -1.0, 255, 0, 3), (99_999_999, 0.0, 0.0, 0.0, 0, 0, 5)]     # offset_time x y z reflectivity tag line
+MSG_POINT = "uint32 offset_time\nfloat32 x\nfloat32 y\nfloat32 z\nuint8 reflectivity\nuint8 tag\nuint8 line\n"
+MSG = "std_msgs/Header header\nuint64 timebase\nuint32 point_num\nuint8 lidar_id\nuint8[3] rsvd\nCustomPoint[] points\n"
+
+
+def ros1_custom(stamp, points, number):
+    head = struct.pack("<IIII", 0, *divmod(stamp, 10**9), 5) + b"livox"
+    return head + struct.pack("<QIB3xI", stamp, number, 1, len(points)) + b"".join(struct.pack("<IfffBBB", *p) for p in points)
+
+
+def cdr_custom(stamp, points, number):
+    b = bytearray(struct.pack("<iII", *divmod(stamp, 10**9), 6) + b"livox\0")
+    b += bytes(-len(b) % 8) + struct.pack("<QIB3x", stamp, number, 1)
+    b += bytes(-len(b) % 4) + struct.pack("<I", len(points))
+    for p in points:
+        b += bytes(-len(b) % 4) + struct.pack("<IfffBBB", *p)
+    return b"\0\1\0\0" + bytes(b)
+
+
+def livox(path, package, ros2, number=len(POINTS)):
+    """A bag with one scan of Livox' driver. ros2: a .db3 as ROS 2 Humble records it, without the definitions of the messages."""
+    from rosbags.typesys import Stores, get_types_from_msg, get_typestore
+    store, kind = get_typestore(Stores.ROS2_HUMBLE if ros2 else Stores.ROS1_NOETIC), f"{package}/msg/CustomMsg"
+    store.register({**get_types_from_msg(MSG_POINT, f"{package}/msg/CustomPoint"), **get_types_from_msg(MSG, kind)})
+    if ros2:
+        from rosbags.rosbag2 import Writer
+        with Writer(path, version=8) as w:
+            w.write(w.add_connection("/livox/lidar", kind, typestore=store), STAMP, cdr_custom(STAMP, POINTS, number))
+        with contextlib.closing(sqlite3.connect(path / f"{path.name}.db3")) as db, db:
+            db.execute("DELETE FROM message_definitions")                       # the writer of rosbags keeps them, Humble's recorder does not
+    else:
+        from rosbags.rosbag1 import Writer
+        with Writer(path) as w:
+            w.write(w.add_connection("/livox/lidar", kind, typestore=store), STAMP, ros1_custom(STAMP, POINTS, number))
+    return path
+
+
+@reads_bags
+@pytest.mark.parametrize("ros2", [False, True], ids=["ros1", "ros2"])
+@pytest.mark.parametrize("package", bag.LIVOX)
+def test_the_messages_of_livox_driver(tmp_path, package, ros2):
+    f = livox(tmp_path / ("scan" if ros2 else "scan.bag"), package, ros2)
+    m, = bag.read(f, "/livox/lidar")
+    assert (m.stamp, m.frame) == (STAMP, "livox")
+    assert m.data.dtype.names == ("x", "y", "z", "reflectivity", "tag", "line", "offset_time")
+    assert [(p["offset_time"], p["x"], p["y"], p["z"], p["reflectivity"], p["tag"], p["line"]) for p in m.data] == POINTS
+    assert (bag.point_times(m.data, m.stamp) - STAMP).tolist() == [0, 50_000_000, 99_999_999]
+    assert bag.topics(f)["/livox/lidar"].delay == (0.0, 0.0, 0.0)
+
+
+@reads_bags
+def test_a_livox_message_with_points_missing(tmp_path):
+    f = livox(tmp_path / "short.bag", "livox_ros_driver2", False, number=4)
+    with pytest.raises(ValueError, match="says it has 4 points and has 3"):
+        list(bag.read(f, "/livox/lidar"))
+
+
+# ---------------------------------------------------------------- transforms that move
+
+def tf_bag(path, messages):
+    """A ROS 1 bag of TFMessages: (topic, [(parent, child, stamp, xyz, yaw)])."""
+    from rosbags.rosbag1 import Writer
+    from rosbags.typesys import Stores, get_types_from_msg, get_typestore
+    store = get_typestore(Stores.ROS1_NOETIC)
+    t, kind = store.types, "tf2_msgs/msg/TFMessage"
+    store.register(get_types_from_msg("geometry_msgs/TransformStamped[] transforms", kind))
+    with Writer(path) as w:
+        c = {}
+        for k, (topic, transforms) in enumerate(messages):
+            if topic not in c:
+                c[topic] = w.add_connection(topic, kind, typestore=store)
+            out = [t["geometry_msgs/msg/TransformStamped"](t["std_msgs/msg/Header"](0, t["builtin_interfaces/msg/Time"](*divmod(s, 10**9)), parent), child,
+                   t["geometry_msgs/msg/Transform"](t["geometry_msgs/msg/Vector3"](*map(float, xyz)),
+                                                    t["geometry_msgs/msg/Quaternion"](0.0, 0.0, float(np.sin(yaw / 2)), float(np.cos(yaw / 2)))))
+                   for parent, child, s, xyz, yaw in transforms]
+            w.write(c[topic], STAMP + k, store.serialize_ros1(store.types[kind](out), kind))
+    return path
+
+
+def pose(x, y, z, yaw):
+    T = np.eye(4)
+    T[:3, :3], T[:3, 3] = Rotation.from_euler("z", yaw).as_matrix(), (x, y, z)
+    return T
+
+
+@reads_bags
+def test_transforms_that_move(tmp_path):
+    """map -> base drives from the origin to (2, 4, 0) and turns by 1 rad in a second; base -> arm turns the other way; arm -> camera is fixed."""
+    a, b = 10**9, 2 * 10**9
+    f = tf_bag(tmp_path / "tf.bag", [("/tf", [("map", "base", b, (2, 4, 0), 1.0)]),                                            # not in order
+                                     ("/tf", [("map", "base", a, (0, 0, 0), 0.0), ("base", "arm", a, (1, 0, 0), 0.0)]),
+                                     ("/tf", [("base", "arm", b, (1, 0, 0), -0.4), ("map", "base", b, (2, 4, 0), 1.0)]),       # said twice alike
+                                     ("/tf_static", [("arm", "camera", 0, (0, 0, 0.5), 0.0), ("other", "island", 0, (0, 0, 0), 0.0)])])
+    tf = bag.transforms(f)
+    want = pose(0.5, 1, 0, 0.25) @ pose(1, 0, 0, -0.1) @ pose(0, 0, 0.5, 0)                          # a quarter of the way
+    assert np.allclose(tf.lookup("map", "camera", a + 10**9 // 4), want, rtol=0, atol=1e-12)
+    assert np.allclose(tf.lookup("camera", "map", a + 10**9 // 4), np.linalg.inv(want), rtol=0, atol=1e-12)
+    for t in (a - 1, b + 1):
+        with pytest.raises(LookupError, match="outside"):
+            tf.lookup("map", "camera", t)
+    with pytest.raises(LookupError, match="different trees"):
+        tf.lookup("map", "island", a)
+    for bad, message in ((("/tf", [("map", "base", a, (9, 0, 0), 0.0)]), "twice for 1000000000 ns"),
+                         (("/tf_static", [("map", "base", a, (0, 0, 0), 0.0)]), "is in /tf_static and in /tf")):
+        g = tf_bag(tmp_path / f"{len(message)}.bag", [("/tf", [("map", "base", a, (0, 0, 0), 0.0)]), bad])
+        with pytest.raises(ValueError, match=message):
+            bag.transforms(g)
+    only = tf_bag(tmp_path / "only.bag", [("/tf", [("map", "base", a, (0, 0, 0), 0.0)])])               # no /tf_static: not needed
+    assert np.array_equal(bag.transforms(only).lookup("map", "base", a), np.eye(4))
+
+
+def test_which_topics_the_command_takes(monkeypatch):
+    """A camera that records raw and compressed gives the raw ones, as before; Livox' message and compressed images are taken where there is nothing else."""
+    from slamfoundry.pipeline import odometry
+    raw, packed, cloud_ = "sensor_msgs/msg/Image", "sensor_msgs/msg/CompressedImage", "livox_ros_driver2/msg/CustomMsg"
+    have = {"/l": raw, "/r": raw, "/l/compressed": packed, "/r/compressed": packed, "/livox/lidar": cloud_}
+    monkeypatch.setattr(bag, "kinds", lambda path: have)
+    assert odometry._topics("x", odometry.IMAGES, [], 2) == ["/l", "/r"]
+    assert odometry._topics("x", odometry.IMAGES, ["/l/compressed", "/r/compressed"], 2) == ["/l/compressed", "/r/compressed"]
+    assert odometry._topics("x", odometry.CLOUDS, [], 1) == ["/livox/lidar"]
+    have = {"/l/compressed": packed, "/r/compressed": packed}
+    assert odometry._topics("x", odometry.IMAGES, [], 2) == ["/l/compressed", "/r/compressed"]
+    with pytest.raises(ValueError, match="PointCloud2 or .*CustomMsg.* needed"):
+        odometry._topics("x", odometry.CLOUDS, [], 1)

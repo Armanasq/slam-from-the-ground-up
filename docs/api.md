@@ -1386,13 +1386,15 @@ Look at a recording first, then read it:
     for m in bag.read(path, "/imu/data", "/lidar/points"):
         m.sensor_id, m.stamp, m.frame, m.data              # topic, int64 ns, frame_id, and what the table at DECODE says
 
+Compressed, Bayer and YUV images need OpenCV as well. The transforms between the frames of the robot come from `static_transforms` and `transforms`.
+
 Two clocks. A message carries the stamp of the sensor in its header, and the bag keeps the time at which the recorder received it. The second is
 later by the time the message travelled, and with simulated time, or a device that counts from its own start, the two have nothing in common.
 Stamps here are those of the header, as integers. The record time comes only when it is asked for (record=True). If the two are more
 than CLOCK apart, or the header was never filled, a warning says so; a clock that is wrong by less looks like a slow message.
 ~~~~
 
-Constants: `CLOCK = 1 * NS`, `POINT = {1: 'i1', 2: 'u1', 3: 'i2', 4: 'u2', 5: 'i4', 6: 'u4', 7:...`, `DECODE = {'sensor_msgs/msg/Imu': _imu, 'sensor_msgs/msg/Image': _i...`
+Constants: `CLOCK = 1 * NS`, `BAYER = dict(rggb='BG', bggr='RG', gbrg='GR', grbg='GB')`, `YUV = {'yuv422': 'UYVY', 'uyvy': 'UYVY', 'yuv422_yuy2': 'YUY2',...`, `POINT = {1: 'i1', 2: 'u1', 3: 'i2', 4: 'u2', 5: 'i4', 6: 'u4', 7:...`, `LIVOX = ('livox_ros_driver', 'livox_ros_driver2', 'livox_interfac...`, `LIVOX_POINT = [('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('reflectivity', ...`, `DECODE = {'sensor_msgs/msg/Imu': _imu, 'sensor_msgs/msg/Image': _i...`
 
 Also here, from elsewhere in slamfoundry: `Measurement` (core.types), `NS` (core.time), `TransformBuffer` (core.frames), `int_ns` (core.time), `quat_to_R` (core.pose)
 
@@ -1435,6 +1437,17 @@ read(path, *names, record=False)
 static_transforms(path, name='/tf_static')
     The fixed frames of the robot as a TransformBuffer: lookup("base_link", "lidar") takes coordinates in the LiDAR to the base. A
     transform that is there again with other numbers raises ValueError.
+~~~~
+
+### `io.bag.transforms`
+
+~~~~text
+transforms(path, name='/tf', static='/tf_static')
+    All frames of the robot, the moving ones of `name` and the fixed ones of `static`, as a TransformBuffer:
+    lookup("map", "lidar", stamp) takes coordinates in the LiDAR to the map at that time (int64 ns, or an array of them). As tf2 does it, between
+    two messages of an edge the rotation goes along the geodesic and the translation along the straight line, over any gap. A stamp before the first
+    or after the last message of an edge raises ExtrapolationError, frames that are not connected LookupError. A topic that the bag has not is left
+    out if it has the other. Two different transforms of one edge for one stamp, and an edge that is both fixed and moving, raise ValueError.
 ~~~~
 
 ### `io.bag.point_times`
@@ -7589,7 +7602,7 @@ A topic that is not named is taken from the bag if there is only one of its type
 The estimators are lio.Odometry and vio.StereoInertial; what they cannot do stands there and in docs/known-issues.md.
 ~~~~
 
-Constants: `VOXELS = (1.5, 0.75, 0.5, 0.25)`, `LEAST = 1000`, `SAME = NS // 1000`
+Constants: `VOXELS = (1.5, 0.75, 0.5, 0.25)`, `LEAST = 1000`, `SAME = NS // 1000`, `CLOUDS = ('sensor_msgs/msg/PointCloud2', *(f'{p}/msg/CustomMsg' fo...`, `IMAGES = ('sensor_msgs/msg/Image', 'sensor_msgs/msg/CompressedImage')`
 
 Also here, from elsewhere in slamfoundry: `NS` (core.time), `Trajectory` (core.types)
 
