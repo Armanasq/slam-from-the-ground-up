@@ -3984,10 +3984,12 @@ ransac_five_point(x1, x2, K, thr=1.0, p=0.999, max_iter=2000, rng=None)
     pixels once the rotation is removed is as good as at infinity, where the sign of its depth is noise, and counts as in front.
 
     ValueError means no answer: fewer than six matches, or a consensus that unrelated matches would also reach (false_alarms, on distinct
-    keypoints, one expected in 1000 image pairs). An answer is not always a full one:
-    without translation R is right and t is arbitrary: test the median of twoview.derotated_parallax against thr;
-    a plane whose points are all nearer to one camera, or all but a few, has two poses with the same inliers, and one of them comes back:
-    twoview.ransac_homography and decompose_homography give both.
+    keypoints, one expected in 1000 image pairs). An answer is not always a full one, and then a RuntimeWarning says which:
+    no translation shows (the rotation that fits the inliers' rays best leaves a median twoview.derotated_parallax under thr):
+    t is arbitrary, and R is what a fit against an arbitrary t gives;
+    two poses of a plane keep the same number of inliers at 3 thr, as where all its points are nearer to one camera, and one of them
+    comes back: twoview.ransac_homography and decompose_homography give both. Where a point or two tell the two apart, noise can still
+    pick the wrong one without a warning.
 ~~~~
 
 ### `minimal.ransac_p3p`

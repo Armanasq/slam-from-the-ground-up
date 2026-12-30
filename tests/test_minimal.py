@@ -1,5 +1,7 @@
 """slamfoundry.minimal against answers that are not its own: the poses that made the data, the two constraints of an essential matrix, OpenCV's
 solvers on the same samples, the closed form for a plane (twoview.decompose_homography) and counts worked out by hand."""
+import warnings
+
 import cv2
 import numpy as np
 import pytest
@@ -192,9 +194,13 @@ def test_of_the_two_poses_of_a_plane_the_one_with_every_point_in_front_wins():
         if not 80 <= front <= 98 or angle(other[0], T[:3, :3]) < 0.02:
             continue
         n += 1
-        E, inl, _ = minimal.ransac_five_point(*(x + rng.normal(0, 0.5 / 719, x.shape) for x in (x1, x2)), K, rng=np.random.default_rng(n))
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter("always")
+            E, inl, _ = minimal.ransac_five_point(*(x + rng.normal(0, 0.5 / 719, x.shape) for x in (x1, x2)), K, rng=np.random.default_rng(n))
         P = tv.relative_pose(E, x1[inl], x2[inl])[0]
-        right += angle(P[:3, :3], T[:3, :3]) < angle(P[:3, :3], other[0])
+        good = angle(P[:3, :3], T[:3, :3]) < angle(P[:3, :3], other[0])
+        assert good or "two poses" in str(said[0].message)                     # the wrong one does not come without a word
+        right += good
     assert right >= 29
 
 
@@ -205,11 +211,30 @@ def test_a_pure_rotation_keeps_its_rotation():
     y = np.c_[x2, np.ones(300)] @ R.T
     for noise in (0, 0.2 / 719):
         a, b = (x + rng.normal(0, 1, x.shape) * noise for x in (y[:, :2] / y[:, 2:], x2))
-        E, inl, _ = minimal.ransac_five_point(a, b, K)
+        with pytest.warns(RuntimeWarning, match="no translation"):
+            E, inl, _ = minimal.ransac_five_point(a, b, K)
         with np.errstate(divide="ignore", invalid="ignore"):                    # without noise the points are at infinity to the last bit
             P = tv.relative_pose(E, a[inl], b[inl])[0]
         assert inl.mean() > 0.95 and angle(P[:3, :3], R) < np.radians(0.1)
         assert np.median(tv.derotated_parallax(P[:3, :3], a, b, K)) < 1
+
+
+def test_a_plane_whose_two_poses_cannot_be_told_apart_is_said():
+    """A wall and a camera that moves along it and towards it: OpenCV's decomposition of the homography has two poses that keep every point in front.
+    The same motion before points in depth has one, and says nothing (a warning is an error here)."""
+    rng, keep = np.random.default_rng(20), []
+    while len(keep) != 2 or angle(*keep) < 0.05:                                # the first such scene
+        T, X, x1, x2 = views(100, rng, True, turn=0.1, t=unit(rng.normal(size=3)) * 0.8)
+        nvec = np.linalg.solve(X[:3], np.ones(3))                               # nvec . X = 1 on the wall
+        R, t = T[:3, :3].T, -T[:3, :3].T @ T[:3, 3]                             # X2 = R X1 + t
+        _, Rs, ts, ns = cv2.decomposeHomographyMat(R + np.outer(t, nvec), np.eye(3))
+        h = np.c_[x1, np.ones(100)]
+        keep = [Q for Q, u, n in zip(Rs, ts, ns) if (h @ n.ravel() > 0).all() and ((h / (h @ n)) @ Q.T + u.ravel())[:, 2].min() > 0]
+    with pytest.warns(RuntimeWarning, match="two poses"):
+        E, inl, _ = minimal.ransac_five_point(x1, x2, K)
+    assert inl.all() and min(angle(P, Q.T) for P, _ in tv.decompose_essential(E) for Q in keep) < 1e-6
+    _, _, x1, x2 = views(100, rng, T=T)
+    minimal.ransac_five_point(x1, x2, K)
 
 
 # ---------------------------------------------------------------- when not to answer

@@ -10,6 +10,7 @@ that five matches fit something in any pair of images, related or not, so the dr
 (false_alarms) before they answer.
 """
 import itertools
+import warnings
 import numpy as np
 from ..core.pose import hat, make_T
 from ..optim.opt import L2, cauchy, solve
@@ -369,10 +370,12 @@ def ransac_five_point(x1, x2, K, thr=1.0, p=0.999, max_iter=2000, rng=None):
     pixels once the rotation is removed is as good as at infinity, where the sign of its depth is noise, and counts as in front.
 
     ValueError means no answer: fewer than six matches, or a consensus that unrelated matches would also reach (false_alarms, on distinct
-    keypoints, one expected in 1000 image pairs). An answer is not always a full one:
-    without translation R is right and t is arbitrary: test the median of twoview.derotated_parallax against thr;
-    a plane whose points are all nearer to one camera, or all but a few, has two poses with the same inliers, and one of them comes back:
-    twoview.ransac_homography and decompose_homography give both."""
+    keypoints, one expected in 1000 image pairs). An answer is not always a full one, and then a RuntimeWarning says which:
+    no translation shows (the rotation that fits the inliers' rays best leaves a median twoview.derotated_parallax under thr):
+    t is arbitrary, and R is what a fit against an arbitrary t gives;
+    two poses of a plane keep the same number of inliers at 3 thr, as where all its points are nearer to one camera, and one of them
+    comes back: twoview.ransac_homography and decompose_homography give both. Where a point or two tell the two apart, noise can still
+    pick the wrong one without a warning."""
     x1, x2 = np.asarray(x1, float), np.asarray(x2, float)
     n, rng = len(x1), np.random.default_rng(0) if rng is None else rng
     if n < 6:
@@ -402,17 +405,28 @@ def ransac_five_point(x1, x2, K, thr=1.0, p=0.999, max_iter=2000, rng=None):
             near = seen(essential(T), 3 * thr)[1]
             T, m = seen(essential(refine_essential(T, x1[near], x2[near], K, cauchy(thr), iters)))
         return T, m
+    tie = False
     if best.any():
         T, best = finish(T)
         other = _other_pose(T, r1[best], r2[best], 3 * thr / K[0, 0])
         if other is not None:                                                              # a plane: chance decided which of its two poses won
             other, m = finish(other)
             a, b = (seen(essential(P), 3 * thr)[1].sum() for P in (T, other))                # thr cuts right matches off at random, 3 thr does not
+            apart = np.arccos(np.clip((np.trace(T[:3, :3].T @ other[:3, :3]) - 1) / 2, -1, 1))
+            tie = a == b and apart > 3 * thr / K[0, 0]                                       # closer, and it is one pose reached twice
             if (b, m.sum()) > (a, best.sum()):
                 T, best = other, m
     E = essential(T) if best.any() else np.zeros((3, 3))
     F = (Ki.T @ E @ Ki)[None]
     _check(best, _keypoints(h1[:, :2], thr), _keypoints(h2[:, :2], thr), 5, 10, lambda i, j: _epipolar_inliers(F, h1[i], h2[j], thr), k, rng)
+    u, v = (r[best] / np.linalg.norm(r[best], axis=1, keepdims=True) for r in (r1, r2))
+    U, _, Vt = np.linalg.svd(u.T @ v)                                  # the rotation alone that fits the rays best (Kabsch); R is not asked, because
+    alone = U * [1, 1, np.linalg.det(U @ Vt)] @ Vt                     # against an arbitrary t it takes up noise
+    if np.median(tv.derotated_parallax(alone, x1[best], x2[best], K)) < thr:
+        warnings.warn("no translation shows in these matches, a rotation alone explains them: the direction of t is arbitrary", RuntimeWarning, stacklevel=2)
+    elif tie:
+        warnings.warn("two poses of a plane keep the same matches and this is one of them: twoview.ransac_homography and decompose_homography "
+                      "give both", RuntimeWarning, stacklevel=2)
     return E / np.linalg.norm(E), best, k
 
 
