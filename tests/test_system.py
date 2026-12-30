@@ -385,7 +385,7 @@ def drive(monkeypatch):
         s.step(see(T), IM)
     s._cull(2)
     s.loops.append((0, 11, system.inv_T(path[0]) @ path[11]))
-    s.pending = (3, 1, 0, path[1])
+    s.pending, s.held = (3, 1, 0, path[1]), [(1, 9, path[2])]
     return s, see, path
 
 

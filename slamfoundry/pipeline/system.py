@@ -57,7 +57,8 @@ class Settings(NamedTuple):
     grace: int = 5              # frames in a row that neither tracking nor relocalisation could place before a new piece of map may start
     min_seed: int = 100         # ... with a frame that has at least this many stereo points
     drift: tuple = (0.05, 0.05)  # the most the odometry drifts per metre of way, m and deg, when a loop's correction is judged
-    #                              (loop_refusal): 7 and 20 times ORB-SLAM2's 0.70 % and 0.0025 deg/m on KITTI 00 (Table I)
+    #                              (loop_refusal): 7 and 20 times ORB-SLAM2's 0.70 % and 0.0025 deg/m on KITTI 00 (Table I). A larger one
+    #                              needs a second loop that agrees (loops_agree): the tracker can slip
     rematch: bool = False       # tracking matches the map again from the pose it found and refines there (vo.track); off: one matching, from
     #                             the prediction. On, the keyframe rule still counts what that one matching found, in n_inl and in n_ref
 
@@ -131,9 +132,19 @@ def _excess(E, t_allowed, r_allowed):
     return max(np.linalg.norm(E[:3, 3]) / t_allowed, rotation_angle(E[:3, :3]) / r_allowed)
 
 
-def loop_refusal(Twc, X, report, edges, loops, linked, depth, loop_agree=0.1, drift=(0.05, 0.05)):
+def _way(Twc):
+    """Metres of way at every keyframe, along the keyframes."""
+    return np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(Twc[:, :3, 3], axis=0), axis=1))]
+
+
+def _allowed(way, depth, loop_agree, drift):
+    """The noise model of loop_refusal: what a relative pose may be off by after that way, metres and radians."""
+    return loop_agree * depth + drift[0] * way, loop_agree + np.radians(drift[1]) * way
+
+
+def loop_refusal(Twc, X, report, edges, loops, linked, depth, loop_agree=0.1, drift=(0.05, 0.05), n_new=1):
     """Why the poses X that correct_loop made from Twc may not be applied, "" when they may (graph.refusal). edges: the
-    (i, j) pairs that Twc measured; loops: (i, j, Z), the new one last. linked: the odometry reaches from one end of the new
+    (i, j) pairs that Twc measured; loops: (i, j, Z), the n_new new ones last. linked: the odometry reaches from one end of the new
     loop to the other. depth: median depth of the scene, m.
 
     The noise model. A relative pose measured once is known to loop_agree of the depth, and to loop_agree rad: two
@@ -144,24 +155,38 @@ def loop_refusal(Twc, X, report, edges, loops, linked, depth, loop_agree=0.1, dr
     solve if that is more. The change of the pose of one end of the new loop against the other, the correction, is allowed
     both with the way round; where nothing links the two ends (two pieces, two maps, frames lost on the way) there is no way
     round and it is not judged. loop_agree = inf: no noise model, only graph.refusal's conditions on the numbers.
-    What passes although wrong: an error smaller than the drift of a long way round."""
-    s = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(Twc[:, :3, 3], axis=0), axis=1))]
-    t0, r0 = loop_agree * depth, loop_agree
-
-    def allowed(way):
-        return t0 + drift[0] * way, r0 + np.radians(drift[1]) * way
+    What passes although wrong: an error smaller than the drift of a long way round. What is refused although right: any loop over a
+    stretch where the tracker has slipped by more, which it does not notice itself; see loops_agree."""
+    s = _way(Twc)
+    t0 = loop_agree * depth
 
     def off(T, a, b, Z, way):
-        return _excess(inv_T(Z) @ inv_T(T[a]) @ T[b], *allowed(way))
+        return _excess(inv_T(Z) @ inv_T(T[a]) @ T[b], *_allowed(way, depth, loop_agree, drift))
 
     ways = [abs(s[b] - s[a]) for a, b in edges]
     step = float(np.median(ways)) if ways else 0.0
-    i, j, Z = loops[-1]
-    new = [off(X, i, j, Z, step)]
+    i, j, _ = loops[-1]
+    new = [off(X, a, b, Z, step) for a, b, Z in loops[-n_new:]]
     bent = [off(X, a, b, inv_T(Twc[a]) @ Twc[b], w) for (a, b), w in zip(edges, ways)]
-    bent += [off(X, a, b, Z_, step) / max(1.0, off(Twc, a, b, Z_, step)) for a, b, Z_ in loops[:-1]]
+    bent += [off(X, a, b, Z_, step) / max(1.0, off(Twc, a, b, Z_, step)) for a, b, Z_ in loops[:-n_new]]
     change = [off(X, i, j, inv_T(Twc[i]) @ Twc[j], abs(s[j] - s[i]))] if linked and np.isfinite(t0) else []
     return graph.refusal(X, report, new, bent, change)
+
+
+def loops_agree(Twc, one, two, depth, loop_agree=0.1, drift=(0.05, 0.05)):
+    """Do two loops (i, j, Z) that loop_refusal refused for the size of their correction say the same about the odometry? Then it is the
+    odometry that has slipped between their ends, and not both loops that are wrong. Twc: the poses before either.
+    Round the ring of the two loops, the way from one to the other at both of their ends, the poses have to close within what loop_refusal
+    allows for that way, and each correction has to be more than that, or the agreement would say nothing. Two loops that take the
+    same two places for one another, which look alike, agree too: the caller has to see that they are of different places."""
+    s = _way(Twc)
+    (a, b, Z), (i, j, Y) = one, two
+    allowed = _allowed(abs(s[i] - s[a]) + abs(s[j] - s[b]), depth, loop_agree, drift)
+    if not np.isfinite(allowed[0]):
+        return False
+    back = [inv_T(Twc[p]) @ Twc[q] for p, q in ((a, i), (j, b))]
+    size = [_excess(inv_T(M) @ inv_T(Twc[p]) @ Twc[q], *allowed) for p, q, M in (one, two)]
+    return bool(_excess(inv_T(Z) @ back[0] @ Y @ back[1], *allowed) <= 1 < min(size))
 
 
 # ---------------------------------------------------------------- culling rules
@@ -281,6 +306,7 @@ class KeyframeSLAM:
         self.parent, self.culled, self.T_pc, self.kf_frame = [], [], {}, []
         self.bow = np.zeros((0, voc.W if voc is not None else 1), np.float32)
         self.loops, self.events, self.pending = [], [], None
+        self.held = []                                  # loops (i, j, Z) refused for the size of their correction only: a second one may bear one out
         self.last_loop, self.ref, self.rel = -10 ** 9, [], []
         self.st = {k: [] for k in ("inliers", "keyframe", "lost", "reloc")}
         self.ba_stats, self.timing = [], {"track": 0.0, "mapping": 0.0, "loop": 0.0}
@@ -710,18 +736,23 @@ class KeyframeSLAM:
         l's map. Moves keyframes (essential graph) and map points (with their creating keyframe).
         All or nothing: everything is computed first and applied only if loop_refusal lets it. Returns "" when it did, else
         why not; then the map is as it was, the loop is dropped, and events, log and health() say why. A failure while
-        computing is such a refusal too, with a warning."""
+        computing is such a refusal too, with a warning.
+        A loop refused only because its correction is more than the odometry can have drifted is kept in `held`. When a second one of another
+        place is refused for the same and agrees with it (loops_agree), the odometry has slipped, and both are applied."""
+        held = None
         try:
-            why, new = self._correction(k, l, T_cw_new, n_inl)
+            why, new, held = self._correction(k, l, T_cw_new, n_inl)
         except Exception as e:                        # nothing has been written yet, so whatever failed, the map is whole
             why, new = f"{type(e).__name__}: {e}", None
             warnings.warn(f"the correction of a loop failed and the loop was dropped: {why}", RuntimeWarning, stacklevel=2)
         if why:
+            self.held += [held] if held else []
             self._refuse(k, l, n_inl, why)
             return why
-        kfT, points, loop, ev = new
+        kfT, points, loops, ev = new
         self.kfT[:], self.M.X, self.T_cw = kfT, points, kfT[-1]
-        self.loops.append(loop)
+        self.held = self.held if len(loops) == 1 else []
+        self.loops += loops
         self.events.append(dict(kf=k, frame=self.kf_frame[k], cand=l, inliers=n_inl, count=-1))
         self.closures = getattr(self, "closures", []) + [ev]
         if self.log:
@@ -746,7 +777,7 @@ class KeyframeSLAM:
         return bool(lab[k] == lab[l]) and not any(self.st["lost"][f] for f in self.kf_frame[a + 1:b + 1] if f < len(self.st["lost"]))
 
     def _correction(self, k, l, T_cw_new, n_inl):
-        """What close() would write, without writing it: (why not, (keyframe poses T_CW, map points, loop edge, record))."""
+        """What close() would write, without writing it: (why not, (keyframe poses T_CW, map points, loop edges, record), the loop if it is to be held)."""
         cfg = self.cfg
         n = len(self.kfT)
         act = self.active()
@@ -757,15 +788,30 @@ class KeyframeSLAM:
         nb = [j for j in np.flatnonzero(Wk >= cfg.theta_conn) if act[j]]
         T_k_new = inv_T(T_cw_new)
         Z = inv_T(Twc[l]) @ T_k_new
-        loops = self.loops + [(l, k, Z)]
+        new = [(l, k, Z)]
+        loops = self.loops + new
         t0 = time.time()
         edges = essential_edges(W, self.parent, act, cfg.theta)
         scene = self._scene_depth()
         depth = scene if cfg.eg_depth is None else cfg.eg_depth
         X, h = correct_loop(Twc, Twc, edges, loops, l, nb, T_k_new, k, cfg.eg_iters, depth)
         why = loop_refusal(Twc, X, h, edges, loops, self._linked(k, l), scene, cfg.loop_agree, cfg.drift)
+        if why and not loop_refusal(Twc, X, h, edges, loops, False, scene, cfg.loop_agree, cfg.drift):     # nothing but the size speaks against it
+            for i, j, Y in reversed(self.held):
+                a, b = self._anchor(i), self._anchor(j)                   # a keyframe culled since then hangs on another
+                other = a, b, inv_T(Twc[a]) @ Twc[i] @ Y @ inv_T(Twc[j]) @ Twc[b]
+                alike = Wk[b] >= cfg.theta_conn and W[l].toarray().ravel()[a] >= cfg.theta_conn        # the same two places: no second witness
+                if alike or not loops_agree(Twc, other, new[0], scene, cfg.loop_agree, cfg.drift):
+                    continue
+                both = self.loops + [other, *new]
+                X, h = correct_loop(Twc, Twc, edges, both, l, nb, T_k_new, k, cfg.eg_iters, depth)
+                if not loop_refusal(Twc, X, h, edges, both, False, scene, cfg.loop_agree, cfg.drift, 2):
+                    why, new, loops = "", [other, *new], both
+                    break
+            else:
+                return why, None, new[0]
         if why:
-            return why, None
+            return why, None, None
         ev = dict(k=k, l=l, frame=self.kf_frame[k], frame_l=self.kf_frame[l], inliers=n_inl, n_edges=len(edges),
                   n_nodes=int(act.sum()), sec=time.time() - t0, iters=len(h["cost"]) - 1, converged=h["converged"],
                   jump=float(np.linalg.norm(T_k_new[:3, 3] - Twc[k][:3, 3])),
@@ -781,7 +827,7 @@ class KeyframeSLAM:
         kfT = [inv_T(X[j]) if act[j] else self.kfT[j] for j in range(n)]
         ref = np.array([self._anchor(j) for j in range(n)])[self.M.kf - 1]
         Xh = np.c_[self.M.X, np.ones(len(self.M.X))]
-        return "", (kfT, np.einsum("nij,nj->ni", D[ref], Xh)[:, :3], (l, k, Z), ev)
+        return "", (kfT, np.einsum("nij,nj->ni", D[ref], Xh)[:, :3], new, ev), None
 
     # -------------------------------------------- two maps
     def join(self, other):
@@ -844,7 +890,7 @@ class KeyframeSLAM:
         self.kfT, self.kf_frame = self.kfT + other.kfT, self.kf_frame + [f + self.i for f in other.kf_frame]
         self.parent, self.culled = self.parent + [q if q < 0 else q + nk for q in other.parent], self.culled + other.culled
         self.T_pc |= {c + nk: (q + nk, T) for c, (q, T) in other.T_pc.items()}
-        self.loops = self.loops + [(i + nk, j + nk, Z) for i, j, Z in other.loops]
+        self.loops, self.held = (x + [(i + nk, j + nk, Z) for i, j, Z in y] for x, y in ((self.loops, other.loops), (self.held, other.held)))
         self.ref, self.rel, self.ba_stats = self.ref + [k + nk for k in other.ref], self.rel + other.rel, self.ba_stats + other.ba_stats
         self.st = {s: x + other.st[s] for s, x in self.st.items()}
         self.v, self.v_gap, self.k_last, self.n_ref, self.since = other.v, other.v_gap, other.k_last, other.n_ref, other.since
@@ -886,6 +932,7 @@ class KeyframeSLAM:
         a = {s: np.asarray(x, _ARRAYS[s][0]) for s, x in a.items()}
         a = {s: x if x.size else x.reshape([0 if isinstance(d, str) else d for d in _ARRAYS[s][1]]) for s, x in a.items()}
         meta = dict(settings=self.cfg._asdict(), pending=self.pending and (*self.pending[:3], self.pending[3].tolist()),
+                    held=[(i, j, Z.tolist()) for i, j, Z in self.held],
                     voc=(voc.k, voc.L) if tree else None if voc is None else "own", **{s: getattr(self, s) for s in _SCALARS})
         a["meta"] = np.array(json.dumps(meta, default=lambda x: x.item()))                # NumPy's numbers as Python's
         part = f"{path}.part"
@@ -914,7 +961,7 @@ class KeyframeSLAM:
             meta = json.loads(str(a["meta"]))
             cfg = Settings(**{s: tuple(x) if isinstance(x, list) else x for s, x in meta["settings"].items()})
             scalars = {s: meta[s] for s in _SCALARS}
-            pending, tree = meta["pending"], meta["voc"]
+            pending, tree, held = meta["pending"], meta["voc"], [(i, j, np.array(Z)) for i, j, Z in meta.get("held", [])]     # not in older files
             if (voc is not None) != (tree == "own"):
                 raise ValueError("it was made with a place recogniser that is not in the file: give it as voc" if voc is None else
                                  "it was not made with a place recogniser of your own: leave voc out")
@@ -927,7 +974,7 @@ class KeyframeSLAM:
         s = cls(a["K"], float(a["baseline"]), voc, cfg, scalars.pop("max_depth"), scalars.pop("row_offset"), **kw)
         for name, x in scalars.items():
             setattr(s, name, tuple(x) if isinstance(x, list) else x)
-        s.pending = pending and (*pending[:3], np.array(pending[3]))
+        s.pending, s.held = pending and (*pending[:3], np.array(pending[3])), held
         s.M.X, s.M.D, s.M.kf = a["point_X"], a["point_desc"], a["point_kf"]
         s.alive, s.vis, s.found, s.obD = a["point_alive"], a["point_visible"], a["point_found"], a["obs_desc"]
         s.ob.add(a["obs_kf"], a["obs_point"], a["obs_pixel"], a["obs_sigma"])

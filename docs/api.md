@@ -7789,9 +7789,9 @@ correct_loop(Twc, Twc_meas, edges, loops, loop_kf, neighbours, T_k_new, k, iters
 ### `system.loop_refusal`
 
 ~~~~text
-loop_refusal(Twc, X, report, edges, loops, linked, depth, loop_agree=0.1, drift=(0.05, 0.05))
+loop_refusal(Twc, X, report, edges, loops, linked, depth, loop_agree=0.1, drift=(0.05, 0.05), n_new=1)
     Why the poses X that correct_loop made from Twc may not be applied, "" when they may (graph.refusal). edges: the
-    (i, j) pairs that Twc measured; loops: (i, j, Z), the new one last. linked: the odometry reaches from one end of the new
+    (i, j) pairs that Twc measured; loops: (i, j, Z), the n_new new ones last. linked: the odometry reaches from one end of the new
     loop to the other. depth: median depth of the scene, m.
 
     The noise model. A relative pose measured once is known to loop_agree of the depth, and to loop_agree rad: two
@@ -7802,7 +7802,19 @@ loop_refusal(Twc, X, report, edges, loops, linked, depth, loop_agree=0.1, drift=
     solve if that is more. The change of the pose of one end of the new loop against the other, the correction, is allowed
     both with the way round; where nothing links the two ends (two pieces, two maps, frames lost on the way) there is no way
     round and it is not judged. loop_agree = inf: no noise model, only graph.refusal's conditions on the numbers.
-    What passes although wrong: an error smaller than the drift of a long way round.
+    What passes although wrong: an error smaller than the drift of a long way round. What is refused although right: any loop over a
+    stretch where the tracker has slipped by more, which it does not notice itself; see loops_agree.
+~~~~
+
+### `system.loops_agree`
+
+~~~~text
+loops_agree(Twc, one, two, depth, loop_agree=0.1, drift=(0.05, 0.05))
+    Do two loops (i, j, Z) that loop_refusal refused for the size of their correction say the same about the odometry? Then it is the
+    odometry that has slipped between their ends, and not both loops that are wrong. Twc: the poses before either.
+    Round the ring of the two loops, the way from one to the other at both of their ends, the poses have to close within what loop_refusal
+    allows for that way, and each correction has to be more than that, or the agreement would say nothing. Two loops that take the
+    same two places for one another, which look alike, agree too: the caller has to see that they are of different places.
 ~~~~
 
 ### `system.redundant_keyframe`
@@ -7894,6 +7906,8 @@ KeyframeSLAM(K, b, voc, cfg=Settings(), max_depth=None, row_offset=None, log=Non
       All or nothing: everything is computed first and applied only if loop_refusal lets it. Returns "" when it did, else
       why not; then the map is as it was, the loop is dropped, and events, log and health() say why. A failure while
       computing is such a refusal too, with a warning.
+      A loop refused only because its correction is more than the odometry can have drifted is kept in `held`. When a second one of another
+      place is refused for the same and agrees with it (loops_agree), the odometry has slipped, and both are applied.
 
   .join(other)
       Put another map, of the same camera and vocabulary, into this one. Every keyframe of `other` is looked up in this map as

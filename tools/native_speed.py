@@ -9,7 +9,7 @@ usage: python tools/native_speed.py --check [--store] [--only CASE ...] [--repea
 
 The check: has a kernel become slower? A fixed set of made-up inputs, no data needed, under a minute (storing: under three). Of every case the ratio of the
 kernel's CPU time to its NumPy twin's, on this machine, the two timed in turns, is compared with the ratio stored in
-tools/speed_ratios.json (--store writes it). Ratios and no milliseconds, so that the stored numbers mean something elsewhere; they still
+tools/speed_ratios.json (--store writes it, at a load of at most 4). Ratios and no milliseconds, so that the stored numbers mean something elsewhere; they still
 hang on the processor and on NumPy's build, so on another machine store them first, from a commit that is trusted. --plant 1.3 makes every
 call into a kernel 1.3 times as long, to see that the check notices.
 
@@ -1062,6 +1062,7 @@ def run_graph(path=None, max_iter=100):
 # ---------- the check against stored ratios ----------
 
 LIMIT, PAIRS, FILLS, APART = 1.3 ** 0.5, 9, 5e-3, 10.0
+BUSY = 4.0                                                               # the load above which no ratio is stored in STORED
 STORED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "speed_ratios.json")
 
 
@@ -1330,6 +1331,9 @@ def check(argv):
     with open("/proc/cpuinfo") if os.path.exists("/proc/cpuinfo") else contextlib.nullcontext([]) as info:
         cpu = next((line.split(":", 1)[1].strip() for line in info if line.startswith("model name")), platform.processor())
     made = {"cpu": cpu, "numpy": np.__version__}
+    load = round(os.getloadavg()[0], 1)
+    if a.store and a.file == STORED and load > BUSY:
+        sys.exit(f"load {load}: the ratios of a busy machine are lower for some kernels, and a quiet one then reports them as slower. Store at a load of at most {BUSY}")
     calls = {}
     for name, (_, f) in chosen.items():
         f()
@@ -1347,7 +1351,7 @@ def check(argv):
             stored["cases"][name] = float(np.median(got[name]))
             print(f"{name:22s} kernel/NumPy {stored['cases'][name]:.5f}  (of five {min(got[name]):.5f} to {max(got[name]):.5f})", flush=True)
         with open(a.file, "w") as f_:
-            json.dump({**made, "cases": dict(sorted(stored["cases"].items()))}, f_, indent=1)
+            json.dump({**made, "load": load, "cases": dict(sorted(stored["cases"].items()))}, f_, indent=1)
             f_.write("\n")
         return 0
     with open(a.file) as f_:
@@ -1355,6 +1359,7 @@ def check(argv):
     if (stored["cpu"], stored["numpy"]) != (made["cpu"], made["numpy"]):
         print(f"the stored ratios are of {stored['cpu']}, NumPy {stored['numpy']}; this is {made['cpu']}, NumPy {made['numpy']}: "
               "a difference may be the machine's. Store them here first, from a trusted commit")
+    print(f"load {load}, ratios stored at {stored.get('load', 'a load that was not written down')}")
     slower = []
     for turn in range(a.repeats):
         got, over = judge(chosen, lambda name: ratio(chosen[name][1], calls[name]) / stored["cases"][name])

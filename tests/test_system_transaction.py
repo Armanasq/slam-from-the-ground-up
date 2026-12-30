@@ -188,3 +188,76 @@ def test_a_join_that_fails_half_way_changes_nothing(drive, monkeypatch, call, fa
     assert len(n) == call and whole(s) == before and whole(o) == theirs
     refused(s, said, "not finite" if fault == "nan" else "injected")
     monkeypatch.undo()
+
+
+def slipped(n=40, at_=20, turn=25.0, shift=1.5):
+    """A drive to and fro on 20 m of road whose tracker slipped at one keyframe: (poses it believes, right poses), the scene at 4 m."""
+    x = np.r_[np.linspace(0, 20, n // 2), np.linspace(20, 0, n - n // 2)]
+    right = chain(x)
+    D = make_T(lie.exp_so3([0, np.radians(turn), 0]), [0, 0, shift])
+    return np.array([T if k < at_ else right[at_] @ D @ system.inv_T(right[at_]) @ T for k, T in enumerate(right)]), right
+
+
+def seen(right, i, j, off=None):
+    return i, j, system.inv_T(right[i]) @ right[j] @ (np.eye(4) if off is None else off)
+
+
+def test_two_loops_agree_only_about_a_slip_of_the_odometry():
+    Twc, right = slipped()
+    one, two = seen(right, 10, 29), seen(right, 4, 35)
+    assert system.loops_agree(Twc, one, two, 4.0) and system.loops_agree(Twc, two, one, 4.0)
+    assert not system.loops_agree(right, one, two, 4.0)                       # nothing has slipped, so there is nothing to agree on
+    for off in (make_T(np.eye(3), [3.0, 0, 0]), make_T(lie.exp_so3([0, 0, 0.6]), [0, 0, 0])):
+        assert not system.loops_agree(Twc, one, seen(right, 4, 35, off), 4.0) and not system.loops_agree(Twc, seen(right, 10, 29, off), two, 4.0)
+    assert not system.loops_agree(Twc, one, two, 4.0, loop_agree=np.inf)
+
+
+def drifted():
+    """The map of slipped() as a KeyframeSLAM, before any loop."""
+    said, (Twc, right) = [], slipped()
+    s = system.KeyframeSLAM(np.array([[500.0, 0, 320], [0, 500.0, 240], [0, 0, 1]]), 0.5, None, log=said.append)
+    n = len(Twc)
+    for k, T in enumerate(Twc):
+        s.kfT.append(system.inv_T(T))
+        s.M.add((T @ [1.0, 0, 4.0, 1])[None, :3], np.zeros((1, 32), np.uint8), k + 1)
+        s.ob.add(k, np.array([k]), np.array([[445.0, 240.0, 382.5]]), np.ones(1))
+    s.n_kf, s.i, s.T_cw = n, n, s.kfT[-1]
+    s.parent, s.culled, s.kf_frame = [-1, *range(n - 1)], [False] * n, list(range(n))
+    s.alive, s.ref, s.rel = np.ones(n, bool), list(range(n)), [np.eye(4)] * n
+    s.st = dict(inliers=[100] * n, keyframe=[True] * n, lost=[False] * n, reloc=[False] * n)
+    return s, said, right
+
+
+def close(s, right, l, k, off=None):
+    _, _, Z = seen(right, l, k, off)
+    return s.close(k, l, system.inv_T(s.kf_pose_wc(l) @ Z), 100)
+
+
+def test_a_second_loop_bears_out_one_that_was_refused_for_its_size():
+    s, said, right = drifted()
+    before = whole(s)
+    assert "the correction" in close(s, right, 10, 29) and len(s.held) == 1 and not s.loops
+    assert s.events[-1]["count"] == -2 and "the correction" in s.events[-1]["why"] and "the correction" in said[-1]
+    held, s.held = s.held, []
+    assert whole(s) == before                                                 # the loop is kept, the map is as it was
+    s.held = held
+    assert close(s, right, 4, 35) == "" and len(s.loops) == 2 and s.held == []
+    end = system.inv_T(s.kf_pose_wc(0)) @ s.kf_pose_wc(39)
+    assert np.linalg.norm(end[:3, 3] - right[39, :3, 3]) < 0.5                # it was 1.5 m and 25 deg off
+
+
+def test_a_wrong_loop_finds_no_witness():
+    s, _, right = drifted()
+    wrong = make_T(lie.exp_so3([0, 0, 1.0]), [2.0, 0, 0])
+    assert "the correction" in close(s, right, 10, 29, wrong) and "the correction" in close(s, right, 4, 35)
+    assert len(s.held) == 2 and not s.loops
+    assert close(s, right, 12, 27) == "" and len(s.loops) == 2                # a third agrees with the right one of the two
+    assert all(np.linalg.norm(Z[:3, 3] - seen(right, i, j)[2][:3, 3]) < 1e-9 for i, j, Z in s.loops)
+
+
+def test_the_same_two_places_again_are_no_second_witness(monkeypatch):
+    s, _, right = drifted()
+    assert "the correction" in close(s, right, 10, 29)
+    n = len(s.kfT)
+    monkeypatch.setattr(system, "covisibility", lambda *a: system.sp.csr_matrix(np.full((n, n), s.cfg.theta_conn)))
+    assert "the correction" in close(s, right, 9, 30) and not s.loops
