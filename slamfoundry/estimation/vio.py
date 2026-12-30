@@ -5,7 +5,7 @@ a loosely coupled EKF, a KLT stereo front end, the observability matrix of the l
 joins rectification, front end, start and window into one object that takes one image pair at a time.
 
 This file is the public module. What it holds is written in the files _vio_*.py beside it, one part each:
-sim, imu, start, window, filter, tracker and live. Replacing a name here (vio.imu_between = mine) replaces it in the parts too.
+sim, imu, start, window, smooth, filter, tracker and live. Replacing a name here (vio.imu_between = mine) replaces it in the parts too.
 
 Conventions (chapters 01, 03, 19):
 - States are body (IMU) poses in a z-up world, R = R_WB, p = p_WB, v in the world frame; biases (b_g, b_a) as in
@@ -35,7 +35,7 @@ from ..core.pose import inv_T
 from ..core.types import Health
 from .. import _native
 from ..sensors import preint as pre
-from . import _vio_sim, _vio_start, _vio_imu, _vio_window, _vio_filter, _vio_tracker, _vio_live
+from . import _vio_sim, _vio_start, _vio_imu, _vio_window, _vio_smooth, _vio_filter, _vio_tracker, _vio_live
 from ._vio_sim import (
     GW, Cam, Noise, State, _rz, _ry, _rx, trajectory, Sim, default_cam, project, simulate, sim_state)
 from ._vio_start import (
@@ -45,6 +45,7 @@ from ._vio_imu import (
     _imu_jac_exact, _Pim)
 from ._vio_window import (
     BEHIND, _inv3, _pinv3, _ginv, _minus, Window, _pack, _Flat, _keyframe, run_window)
+from ._vio_smooth import smooth
 from ._vio_filter import (
     _chi2_ppf, _I3, triangulate, nullspace_project, Filter, run_msckf, run_loose, obs_matrix, null_basis, truth_records)
 from ._vio_tracker import (
@@ -59,7 +60,7 @@ class _Vio(types.ModuleType):
 
     def __setattr__(self, name, value):
         super().__setattr__(name, value)
-        for part in (_vio_sim, _vio_start, _vio_imu, _vio_window, _vio_filter, _vio_tracker, _vio_live):
+        for part in (_vio_sim, _vio_start, _vio_imu, _vio_window, _vio_smooth, _vio_filter, _vio_tracker, _vio_live):
             if not name.startswith("__") and name in vars(part):
                 setattr(part, name, value)
 

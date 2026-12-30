@@ -141,7 +141,15 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `KeyframeSLAM` has more error than ORB-SLAM3 over all of KITTI 00: ATE 1.54 against 1.19 m and KITTI translation 0.85 against 0.68 %, medians of 5 and 3 runs, loops on in both
   (`benchmarks.md`). On V2_01 and V2_02 five runs cannot tell the two apart, and on V2_02 one grey level of image noise moves our ATE from 4.7 to 22 cm
 - `vio.StereoInertial` has more error than ORB-SLAM3 with two cameras and an IMU on V2_01 and V2_02: 4.4 against 3.6 cm and 4.6 against 2.2 cm with loop closing off there. ORB-SLAM3's
-  file holds poses as corrected after the run and ours are as given out, so part of the gap may be that; how much was not measured
+  file holds poses as corrected after the run and ours are as given out, so part of the gap may be that; how much was not measured. `smooth()` after the run, on `run_window`'s
+  tracks of the same two flights, brings the ATE of the keyframes to 3.1 and 1.5 cm (medians of six tracking runs; `tools/smooth_flights.py`), but those
+  are other tracks, frames and alignments than the 4.4 to 2.2 cm above. The matched comparison, both corrected, is the last table of
+  `tools/compare_others.py orbslam3` and is not in the record yet
+- `vio.smooth` is a batch job after the run, not a loop closer beside it: one core solves, and the cost grows faster than the length of the run. V2_02 (117 s, 1174 keyframes) takes under a minute and
+  about 1 GB, MH_01 (184 s, 1841 keyframes) 6 minutes and 3.9 GB for the whole process. Most of the time is in the sparse Schur complement and the assembly of `optim.solve` (`native-kernels.md`, "The
+  reduced camera matrix"). `StereoInertial(keep=True)` keeps about 190 kB per keyframe for it and gives none back before a new piece. It looks for a lost point only from views within 1 m and 32
+  degrees of where the point was tracked, so a place passed in the other direction gives nothing. It starts from the states it is given and drops what does not fit them, so states that are far off
+  lose their points. It corrects the newest piece only, and gives no covariance
 - `lio.Odometry` drifts more than KISS-ICP on KITTI 00, 1.00 against 0.91 % in KITTI's translation measure, although its ATE is lower (3.66 against
   3.95 m, without loop closing). That is on the scans as KITTI gives them; with the vertical angle of their beams corrected on both sides ours is at
   0.52 and KISS-ICP at 0.53 %. The larger part of the gap is which point a voxel of the registration cloud keeps: the first in array order, in KITTI's

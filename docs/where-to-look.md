@@ -25,6 +25,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 |---|---|---|---|
 | stereo images and an IMU | the state at every keyframe | `vio.klt_tracks`, then `calib.init_from_vision`, then `vio.run_window`; `calib.run_vio` does the last two | 20 |
 | the same, one image pair at a time, beside the sensors | the newest state | `vio.StereoInertial(io.kalibr.cameras(path))`, then its `imu` and `images`; it rectifies, tracks and starts by itself, and marks each state with `lost` and `piece` | 20 |
+| the same, once the run is over | every keyframe's state from all of it | `vio.smooth` after `vio.run_window`, or `vio.StereoInertial(..., keep=True)` and its `smooth()`: one adjustment of the whole run, with points found again | 20 |
 | the same, and little time per image | the same from a filter, with a covariance | `vio.run_msckf` | 20 |
 | two calibrated cameras, not rectified | rectified images | `camera.rectifying_rotations`, `camera.rectify_map`, then `cv2.remap` | 07 |
 | a rectified pair | the row offset that is left in it | `vo.stereo_row_offset`; `vio.klt_tracks` needs it | 10 |

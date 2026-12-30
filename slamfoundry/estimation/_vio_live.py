@@ -14,6 +14,7 @@ from ._vio_imu import _ON, _log, check_input, imu_between
 from ._vio_window import Window, _keyframe
 from ._vio_start import init_at_rest, init_from_vision
 from ._vio_tracker import StereoTracker, _check_stereo
+from ._vio_smooth import _smooth
 
 # ---------------------------------------------------------------- one object, one image pair at a time
 
@@ -82,6 +83,9 @@ class StereoInertial:
     sensor from its data sheet or settings; without it, range is not checked.
 
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken.
+    keep: keep what smooth needs, of the newest piece: the tracks of every keyframe, the left image of every second one and every IMU sample. At the
+    size of EuRoC (752 x 480) that is about 190 kB per keyframe, 1.9 MB per second of flight at 10 keyframes per second, and nothing is given up before a
+    new piece. smooth itself takes about 1 GB more while it runs on 1174 keyframes, and several on longer flights (vio.smooth says). The states are the same bit for bit with and without keep.
     covariance: keep what odometry gives. It costs one more solve of the window's normal equations at every keyframe.
     COV_SCALE: what odometry multiplies the variances of position and rotation by. The window takes its matches for independent and they are not, so its
     own covariance is far too small. On EuRoC V1_01, V2_01 and MH_03 the mean NEES per degree of freedom of the motion over 50 and 100 frames goes up to
@@ -93,7 +97,7 @@ class StereoInertial:
     DROP = ("range", "jump")                                          # the faults whose sample is left out
 
     def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None,
-                 covariance=False):
+                 covariance=False, keep=False):
         from ..frontend.vo import stereo_rectify
         left, right = calibration["cam0"], calibration["cam1"]
         if left.T_BC is None or right.T_CC0 is None:
@@ -116,6 +120,8 @@ class StereoInertial:
         self._given = -np.inf                                         # the last IMU stamp, of a sample left out too
         self._hid = [-np.inf, -np.inf]                                # when the gyro and the acc last had a stuck or saturated axis
         self.covariance, self._cov, self._now = covariance, None, None
+        self.keep, self._kept, self._kept_imu = keep, None, None      # (keyframe, image or None, noise before it) and the samples of the piece
+        self._waiting = {}                                            # keep: the images of the keyframes in _kfs, by their stamps
 
     def imu(self, t, gyro, acc):
         """One IMU sample at t (s): gyro (3,) in rad/s and acc (3,) in m/s^2, the specific force, +9.8 upwards at rest."""
@@ -127,8 +133,9 @@ class StereoInertial:
             raise ValueError(f"IMU sample at {t:.6f} s out of order: the last one was at {self._given:.6f} s")
         self._given, faults = float(t), self._watch.step(t, *x)
         if not any(f.kind in self.DROP for f in faults):
-            for a, v in zip(self._imu, (self._given, *x)):
-                a.append(v)
+            for log in (self._imu, self._kept_imu or ()):
+                for a, v in zip(log, (self._given, *x)):
+                    a.append(v)
             if len(times) == 50 and self._dt is None:
                 self._dt = float(np.median(np.diff(times)))
             self._hid = [self._given if off else last for off, last in zip(self._watch.blind(), self._hid)]
@@ -172,18 +179,27 @@ class StereoInertial:
                 w = self._look(kf)
             started = bool(w.X)
             self._kfs = [kf] if started else self._kfs + [kf]
+            if self.keep:
+                self._waiting[kf[0]] = L if isinstance(L, np.ndarray) else L.numpy()
             x0 = None if started else self._start(imu)
             if started or x0 is not None:
                 if not started:
                     self.pieces.append(self._kfs[0][0])
                     self._seen, self._lost = t, False
+                    if self.keep:                                     # what was kept of an earlier piece goes
+                        self._kept, self._kept_imu = [], [list(a) for a in self._imu]
                 for k in self._kfs:
-                    _keyframe(w, k, imu, x0, self.prior_sig, self._dt, self._noise(w))
+                    noise = self._noise(w)
+                    _keyframe(w, k, imu, x0, self.prior_sig, self._dt, noise)
+                    if self.keep:                                     # smooth looks at every second image
+                        self._kept.append((k, None if len(self._kept) % 2 else self._waiting[k[0]], noise))
                 self._kfs = [kf]
                 if self.covariance:
                     self._keep_covariance(new=not started)
-            keep = self._kfs[0][0] if self._kfs else t                    # none is left when this one saw too little to start from
-            i = max(np.searchsorted(imu[0], keep - _ON) - 1, 0)           # one before, to interpolate at the keyframe
+            if self.keep:
+                self._waiting = {} if w.X else {k[0]: self._waiting[k[0]] for k in self._kfs}
+            oldest = self._kfs[0][0] if self._kfs else t                  # none is left when this one saw too little to start from
+            i = max(np.searchsorted(imu[0], oldest - _ON) - 1, 0)         # one before, to interpolate at the keyframe
             for a in self._imu:
                 del a[:i]
         if not w.X:
@@ -199,6 +215,21 @@ class StereoInertial:
         x = LiveState(*x)
         x.lost, x.piece = self._lost, len(self.pieces) - 1
         return x
+
+    def smooth(self):
+        """The newest piece adjusted at once, with old points found again: vio.smooth on what keep=True has kept. Returns times (K,) and States (K,) of its
+        keyframes, the points {track id: (3,)} and the SolveReport, in the world of the states that images returned, the first keyframe held near its
+        state. None before the second keyframe of the start. Nothing of the estimator changes, so it may be asked at any time; it takes much longer than a keyframe (vio.smooth says
+        how long). ValueError without keep=True."""
+        if not self.keep:
+            raise ValueError("smooth: make StereoInertial with keep=True; without it nothing is kept to adjust")
+        if len(self._kept or ()) < 2:
+            return None
+        w = self.window
+        at = dict(w.out + list(zip(w.t, w.X)))                        # every keyframe of the piece is in one of the two
+        frames, images, noises = zip(*self._kept)
+        return _smooth(list(frames), self.cam, [at[f[0]] for f in frames], tuple(np.array(a) for a in self._kept_imu), list(noises),
+                       np.asarray(self.prior_sig, float), images.__getitem__, 100)
 
     def _keep_covariance(self, new):
         """After a keyframe: (the covariance of its pose gathered over the path of this piece, without COV_SCALE; that of its state (15, 15)). The steps

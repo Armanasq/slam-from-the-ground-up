@@ -17,7 +17,7 @@ exceptions: `tests/test_layers.py` reads this table and every import, those insi
 | `sensors` | `camera`, `imu`, `preint`, `gnss`, `exotic` | one sensor and its noise; no map, no trajectory estimate | `core`, `io` |
 | `optim` | `factors`, `solve`, `opt`, `graph`, `robust`, `certify`, `learned` | residuals and Jacobians; it does not know which sensor they come from | `core` |
 | `frontend` | `features`, `twoview`, `minimal`, `direct`, `registration`, `place`, `vo` | images or scans; it gives matches, relative poses and tracks | up to `optim` |
-| `estimation` | `filters`, `assoc`, `ba`, `vio`, `_vio_sim`, `_vio_imu`, `_vio_start`, `_vio_window`, `_vio_filter`, `_vio_tracker`, `_vio_live`, `lio`, `fusion`, `calib` | tracks and inertial data; it gives a state and its covariance | up to `frontend` |
+| `estimation` | `filters`, `assoc`, `ba`, `vio`, `_vio_sim`, `_vio_imu`, `_vio_start`, `_vio_window`, `_vio_smooth`, `_vio_filter`, `_vio_tracker`, `_vio_live`, `lio`, `fusion`, `calib` | tracks and inertial data; it gives a state and its covariance | up to `frontend` |
 | `mapping` | `maps`, `tsdf`, `grid`, `semantic`, `dynamic` | poses are given | `core`, `frontend` |
 | `pipeline` | `system`, `lidar_slam`, `odometry`, `profile` | all of the above | up to `estimation` |
 | `evaluation` | `eval`, `score`, `compare`, `reference`, `repro`, `exam`, `stress` | a finished trajectory and a reference; it never feeds a result back | `core` |
@@ -31,8 +31,8 @@ Some places are less obvious:
   puts the whole module above `frontend`
 - `vio` is one public module written in several files. `vio.py` takes every name from the parts beside it, and replacing a name in `vio` replaces
   it in the parts that hold it. No part imports `vio`. Upwards: `_vio_sim` (types and simulator), `_vio_imu` (preintegration and the IMU factor),
-  `_vio_window`, `_vio_start` (which runs the window), and `_vio_live` (`StereoInertial`), which uses the window, the start and `_vio_tracker`.
-  `_vio_filter` needs `_vio_sim` and `_vio_imu` only
+  `_vio_window`, `_vio_start` (which runs the window), `_vio_smooth` (`smooth`, the whole run adjusted at once on `optim.solve`), and `_vio_live`
+  (`StereoInertial`), which uses the window, the start, `smooth` and `_vio_tracker`. `_vio_filter` needs `_vio_sim` and `_vio_imu` only
 - `umeyama` lives in `core.pose`, because scoring a trajectory and registering point clouds both need it. `eval.umeyama` is the same function
 - `lie_single` is `slamfoundry.lie`, the functions the chapters use. Most take one element at a time. `core.lie` takes stacks and rounds its
   logarithm differently, so the two are not interchangeable

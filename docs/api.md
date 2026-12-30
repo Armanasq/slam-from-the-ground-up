@@ -6083,9 +6083,9 @@ synthetic_imu(t, T_WB, n_sub, g, dens, rng)
 
 `slamfoundry/estimation/vio.py`
 
-- Independent answer: `tests/test_vio.py`: GTSAM, finite differences, simulator truth
-- Real data: course chapter 20, EuRoC
-- Held back: `docs/msckf-diagnosis.md`: EuRoC V1_03, opened once
+- Independent answer: `tests/test_vio.py`: GTSAM, finite differences, simulator truth; `tests/test_smooth.py` for `smooth`: simulator truth, rendered images, finite differences
+- Real data: course chapter 20, EuRoC; `smooth`: `tools/smooth_flights.py`, five EuRoC flights
+- Held back: `docs/msckf-diagnosis.md`: EuRoC V1_03, opened once (not `smooth`)
 
 ~~~~text
 Visual-inertial estimation (chapter 20): a simulator with exact truth, visual-inertial initialisation (gyro bias,
@@ -6095,7 +6095,7 @@ a loosely coupled EKF, a KLT stereo front end, the observability matrix of the l
 joins rectification, front end, start and window into one object that takes one image pair at a time.
 
 This file is the public module. What it holds is written in the files _vio_*.py beside it, one part each:
-sim, imu, start, window, filter, tracker and live. Replacing a name here (vio.imu_between = mine) replaces it in the parts too.
+sim, imu, start, window, smooth, filter, tracker and live. Replacing a name here (vio.imu_between = mine) replaces it in the parts too.
 
 Conventions (chapters 01, 03, 19):
 - States are body (IMU) poses in a z-up world, R = R_WB, p = p_WB, v in the world frame; biases (b_g, b_a) as in
@@ -6362,6 +6362,34 @@ run_window(frames, cam, x0, imu=None, noise=Noise(), n_win=10, prior_sig=None, i
     window, a fixed-lag smoother's output).
 ~~~~
 
+### `vio.smooth`
+
+~~~~text
+smooth(frames, cam, states, imu, noise=Noise(), prior_sig=None, images=None, max_iter=100)
+    Adjust a whole run at once. Returns times (K,), States (K,), the points {track id: (3,)} that fit, and a SolveReport.
+
+    frames: [(t, track ids, z (m, 3))] as for run_window, t in seconds on the IMU's clock, z = (u_L, v_L, u_R) in px of the rectified left image, u_R NaN
+    without a stereo match. A track id is one point for as long as it is tracked, and must not be used for another one later.
+    states: the State of every keyframe (body in a z-up world), as run_window returns them; they are the start, and the first one is held with the
+    standard deviations prior_sig, 15 numbers for (phi, p, v, b_g, b_a) in rad, m, m/s, rad/s, m/s^2 (default: those of run_window). A point that
+    does not fit these states is dropped before the first solve, so states that are off by more than about two pixels lose points, and far off, all.
+    imu: (t, gyro (n, 3) in rad/s, acc (n, 3) in m/s^2), as for run_window. The states returned are in the frame of states[0].
+    images: images(k) returns the rectified left image (uint8) of frames[k], or None where there is none; it is asked for even k only, and may be asked
+    again. With it, points that the tracker lost more than 2 s before are looked for again and the run is adjusted a second time (_find says how).
+    None: no search, and images in which nothing is found give the same result.
+    max_iter: the most accepted steps of one solve. One core does the solving. The cost grows faster than the length: V2_02 (117 s, 1174 keyframes) takes
+    under a minute and about 1 GB, MH_01 (184 s, 1841 keyframes) 6 minutes and nearly 4 GB.
+
+    A point is placed from its stereo matches of 3 px of disparity or more; a track without one is left out. Points that do not fit (median error of
+    the left pixel above 2.45 sigma, or behind the camera) are dropped before the solve, after 5 steps, and after each solve until a round drops at
+    most one point in 1000, in at most 8 rounds. report is that of the last solve (converged says whether it arrived), with dropped (points per round, of
+    the last adjustment), settled (False if the eighth round still dropped many) and found (observations that the search added).
+    ValueError: fewer than two keyframes, a state missing or not finite, no imu, no point that can be placed, and what imu_between raises for the IMU.
+
+        times, states = vio.run_window(frames, cam, x0, imu)
+        times, states, points, report = vio.smooth(frames, cam, states, imu, images=lambda k: left[k])
+~~~~
+
 ### `vio.triangulate`
 
 ~~~~text
@@ -6514,7 +6542,7 @@ LiveState
 ### `vio.StereoInertial`
 
 ~~~~text
-StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None, covariance=False)
+StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None, covariance=False, keep=False)
     Stereo-inertial odometry beside the sensors: give it every IMU sample and every image pair in the order of their stamps, and images returns
     the newest state. It joins what this module has (chapter 20): rectification, row offset, StereoTracker, a start, and Window.
 
@@ -6555,6 +6583,9 @@ StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2
     sensor from its data sheet or settings; without it, range is not checked.
 
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken.
+    keep: keep what smooth needs, of the newest piece: the tracks of every keyframe, the left image of every second one and every IMU sample. At the
+    size of EuRoC (752 x 480) that is about 190 kB per keyframe, 1.9 MB per second of flight at 10 keyframes per second, and nothing is given up before a
+    new piece. smooth itself takes about 1 GB more while it runs on 1174 keyframes, and several on longer flights (vio.smooth says). The states are the same bit for bit with and without keep.
     covariance: keep what odometry gives. It costs one more solve of the window's normal equations at every keyframe.
     COV_SCALE: what odometry multiplies the variances of position and rotation by. The window takes its matches for independent and they are not, so its
     own covariance is far too small. On EuRoC V1_01, V2_01 and MH_03 the mean NEES per degree of freedom of the motion over 50 and 100 frames goes up to
@@ -6566,6 +6597,12 @@ StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2
 
   .images(t, left, right)
       One image pair, uint8 as the cameras gave it, taken at t (s) on the camera's clock. Returns the State at t, or None before the start.
+
+  .smooth()
+      The newest piece adjusted at once, with old points found again: vio.smooth on what keep=True has kept. Returns times (K,) and States (K,) of its
+      keyframes, the points {track id: (3,)} and the SolveReport, in the world of the states that images returned, the first keyframe held near its
+      state. None before the second keyframe of the start. Nothing of the estimator changes, so it may be asked at any time; it takes much longer than a keyframe (vio.smooth says
+      how long). ValueError without keep=True.
 
   .odometry()
       (covariance (6, 6) of the pose that images last returned, twist (6,), its covariance (6, 6)) as nav_msgs/Odometry has them: the pose's in the

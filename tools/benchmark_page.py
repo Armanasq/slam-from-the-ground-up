@@ -42,9 +42,9 @@ are run once (`--draws` changes this; there, draw d starts at scan d). Draws are
 range says how much of a number is luck, not how the pipeline does elsewhere.
 
 `KeyframeSLAM` and `LidarSLAM` correct the past. Their causal trajectory is the poses as they were given out, one at each frame,
-which is what a robot would have had; the corrected one is `trajectory()` after the last frame. `lio.Odometry` and `StereoInertial` have
-only the causal one, but `StereoInertial` also gives the keyframes that left its window (corrected, at keyframes only). Set causal
-against causal and corrected against corrected.
+which is what a robot would have had; the corrected one is `trajectory()` after the last frame. `lio.Odometry` has only the causal one.
+`StereoInertial` also corrects, at keyframes only: with `smooth()`, or, in a record made before it, as the keyframes left its window. Set
+causal against causal and corrected against corrected.
 """
 
 TAIL = """## One run in the record
@@ -61,6 +61,7 @@ TAIL = """## One run in the record
 | `ate_m`, `ate_deg`, `rpe_m`, `rpe_deg`, `kitti_percent` | `score.score` after an SE(3) alignment, the relative error over one frame; of the corrected trajectory where there is one |
 | `causal_ate_m`, `causal_rpe_m`, `causal_kitti_percent` | the same of the poses as given out, for the systems that correct the past |
 | `keyframe_ate_m` | `StereoInertial` only: of the keyframes that left the window, which `slamfoundry odometry` writes |
+| `smoothed_ate_m` | `StereoInertial` only: of `smooth()` after the last frame, of the keyframes of the newest piece |
 | `ms_per_frame_median`, `ms_per_frame_p95`, `finish_s` | time in `step` or `images`, and of the work after the last frame |
 | `load_max`, `times_usable` | a time taken with a load above 4 is not to be used |
 | `base_mb`, `peak_mb` | resident memory before the first frame, and the most up to the last result |
