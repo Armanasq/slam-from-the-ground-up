@@ -8,7 +8,7 @@ from scipy.signal import lfilter
 from scipy.spatial.transform import Rotation
 from scipy.stats import chi2
 
-from slamfoundry import assoc, calib, consistency, filters, lio, registration as rg, vio
+from slamfoundry import assoc, calib, consistency, filters, lio, registration as rg, vio, vo
 
 PRIOR = np.r_[[1e-3] * 6, [0.05] * 3, [5e-3] * 3, [0.05] * 3]
 rot = lambda w: Rotation.from_rotvec(w).as_matrix()
@@ -158,6 +158,16 @@ def test_gyro_bias_from_a_preintegration_at_another_bias():
     pims = [vio.imu_between(t, np.tile(w + b, (101, 1)), np.zeros((101, 3)), t[i], t[i + 20], b0, np.zeros(3), vio.Noise())
             for i in range(0, 100, 20)]
     assert np.abs(vio.gyro_bias(R, pims) - b).max() < 1e-4
+
+
+def test_stereo_without_a_single_match_returns_nothing():
+    """The cameras swapped: every true match has a negative disparity, so none is left. OpenCV raises on an empty list of points; until December 2026 so did stereo()."""
+    rng = np.random.default_rng(0)
+    left = cv2.GaussianBlur(rng.uniform(0, 255, (376, 1241)).astype(np.float32), (0, 0), 1.5)
+    left = ((left - left.min()) / np.ptp(left) * 255).astype(np.uint8)
+    p, d, _ = vo.orb_features(left, 2000)
+    out = vo.stereo(p, d, left, np.roll(left, 30, 1), 718.0, 0.537, 2000, 386.0)
+    assert len(p) > 1000 and [len(x) for x in out] == [0, 0, 0]
 
 
 def test_stereo_match_with_an_offset_between_the_rows():

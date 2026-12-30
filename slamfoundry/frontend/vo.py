@@ -138,6 +138,8 @@ def stereo(ptsL, dL, imL, imR, f, b, n=2000, max_depth=40.0, row_offset=0.0):
     if len(ptsR) == 0 or len(ptsL) == 0:
         return np.zeros(0, int), np.zeros(0), np.zeros(0)
     iL, iR = _match_rows(ptsL, dL, ptsR, dR, f * b / max_depth, imL.shape[1] / 4, row_offset)
+    if len(iL) == 0:                                                           # OpenCV refuses an empty list
+        return np.zeros(0, int), np.zeros(0), np.zeros(0)
     p0 = ptsL[iL].astype(np.float32).reshape(-1, 1, 2)
     p1 = ptsR[iR].astype(np.float32).reshape(-1, 1, 2)
     crit = (cv2.TERM_CRITERIA_COUNT | cv2.TERM_CRITERIA_EPS, 30, 0.01)
