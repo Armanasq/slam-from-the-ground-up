@@ -284,6 +284,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.run_msckf` warns when its gate refuses more than half of the tracks. A smaller fault passes unseen: on V2_02 a start velocity wrong by 1 m/s kept about 90 % of the tracks in three of four directions, with an ATE of 0.4 to 0.7 m instead of below 0.1
 - `solve.solve` finds a minimum near its start, not the lowest one: on GTSAM's w10000 it converges at 148.1 from the poses of the file and at 144.9 from `certify.chordal_start`. From the odometry of w20000 it does not converge in
   300 steps, from the chordal start in 42
+- `fusion` has seen no real wheels and no real GNSS, only ones made from a true path. Its wheel model is white noise without a scale, and real wheels have one: on M2DGR-plus Parking_02 they read 8 % too long, and the robot moves sideways without
+  turning, which `diff_drive` cannot describe. That recording, 41 m in 145 s, is too short to say how `fusion` does without GNSS: over 20 s the wheels alone drift by 0.4 m in the median of four gaps
 - `opt.SolveReport` gives the same `status` for the same case from `solve.solve`, `opt.solve`, `ba.solve`, `certify.newton`, `robust.gnc` and `fusion.solve`. The check that every optimiser does so FAILS: on input that is not
   finite `calib.calibrate_rotation`, `vio.Window`, `vio.align` and `certify.staircase` raise an error that says "not finite", because a caller that ignores a report would go on with the answer, and `staircase` raises for a graph in two parts. `vio.Window` and
   `vio.align` run a fixed number of iterations and say `max_iter` on a good day. `registration`, `direct` and `lio` keep reports of their own
