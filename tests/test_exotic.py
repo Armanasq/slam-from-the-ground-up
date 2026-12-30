@@ -1,5 +1,6 @@
 """Chapter 27 checks. Known answers: hand calculations, the geometry of a rotating sensor, and Monte Carlo."""
 import numpy as np
+import pytest
 from slamfoundry import exotic as ex
 from slamfoundry.pose import hat
 
@@ -102,3 +103,22 @@ def test_ransac_draws_more_samples_when_few_returns_are_static():
         vr[clutter] = r.uniform(-15, 15, clutter.sum())
         wrong += np.linalg.norm(ex.doppler_ransac(u, vr, rng=r)[0] - [10.0, 0, 0]) > 1
     assert wrong <= 1, wrong
+
+
+def test_ransac_refuses_what_chance_would_give():
+    """Radial velocities of nothing static, uniform or bunched about 0: no velocity, where one came back before. A sensor that stands still among a few
+    ghosts, and one that stands still with half of the returns on a mover, still answer."""
+    for s in range(60):
+        r = np.random.default_rng(s)
+        n = (12, 50, 200)[s % 3]
+        u = ex.unit_rays(r.uniform(-0.7, 0.7, n), r.uniform(-0.26, 0.26, n))
+        vr = r.uniform(-15, 15, n) if s % 2 else r.normal(0, 5, n)
+        with pytest.raises(ValueError, match="no velocity"):
+            ex.doppler_ransac(u, vr, rng=r)
+    for other in (lambda r, m: r.uniform(-15, 15, m), lambda r, m: r.normal(4, 0.1, m)):
+        r = np.random.default_rng(3)
+        u = ex.unit_rays(r.uniform(-0.7, 0.7, 100), r.uniform(-0.26, 0.26, 100))
+        vr = r.normal(0, 0.1, 100)
+        vr[60:] = other(r, 40)
+        v, inl = ex.doppler_ransac(u, vr, rng=r)
+        assert np.linalg.norm(v) < 0.2 and inl[:60].mean() > 0.95

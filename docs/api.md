@@ -2025,10 +2025,19 @@ doppler_ls(u, vr)
 doppler_ransac(u, vr, thresh=0.5, iters=100, rng=None)
     RANSAC over minimal sets of d returns, then least squares on the largest consensus set. At least iters sets are
     drawn, and more while a set of static returns could still have been missed with probability 1e-3, given the largest
-    consensus so far (at most 100 * iters). With one return in ten static, chance agreements compete with the truth: look
-    at the size of the mask before using the velocity.
+    consensus so far (at most 100 * iters).
     Returns the velocity and the boolean inlier mask. Moving targets and ghosts end up outside the mask unless their
     radial velocity happens to match a static target's within thresh.
+
+    ValueError means no answer: a consensus that returns with nothing static among them would also reach, an a-contrario
+    test as in minimal.ransac_five_point. alpha, the chance that an unrelated return lies within thresh of a velocity, is
+    taken from the spread of the Doppler values: thresh over the interquartile range of the values outside the consensus,
+    or of all values where that is wider, and at most 0.5 (without that limit a sensor that stands still, whose values
+    are all the same, could never be answered). The number of the sets drawn that chance would bring as far,
+    sets x P(Binomial(n - d, alpha) >= k - d) for a consensus of k among n, has to be at most 1e-3. With very few static
+    returns, or a small scan, that refuses right answers together with wrong ones: a sensor that stands still needs 20
+    returns at d = 3. Movers that share one velocity are no chance agreement: where they are the larger group, theirs
+    comes back.
 ~~~~
 
 ### `exotic.doppler_cov`

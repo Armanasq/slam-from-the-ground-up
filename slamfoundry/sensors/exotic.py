@@ -8,6 +8,7 @@ Conventions:
   event (eq-event). Polarity +1 for an increase.
 """
 import numpy as np
+from scipy.special import bdtrc
 
 # The model sensor of the chapter 27 lab. Geometry: a Sensrad Hugin in short-range mode (80 x 30 deg field of view,
 # 1.25 / 1.7 deg resolution, 42 m) as given by Kubelka et al. 2023, thinned to 400 returns (about what an ARS548
@@ -36,10 +37,19 @@ def doppler_ls(u, vr):
 def doppler_ransac(u, vr, thresh=0.5, iters=100, rng=None):
     """RANSAC over minimal sets of d returns, then least squares on the largest consensus set. At least iters sets are
     drawn, and more while a set of static returns could still have been missed with probability 1e-3, given the largest
-    consensus so far (at most 100 * iters). With one return in ten static, chance agreements compete with the truth: look
-    at the size of the mask before using the velocity.
+    consensus so far (at most 100 * iters).
     Returns the velocity and the boolean inlier mask. Moving targets and ghosts end up outside the mask unless their
-    radial velocity happens to match a static target's within thresh."""
+    radial velocity happens to match a static target's within thresh.
+
+    ValueError means no answer: a consensus that returns with nothing static among them would also reach, an a-contrario
+    test as in minimal.ransac_five_point. alpha, the chance that an unrelated return lies within thresh of a velocity, is
+    taken from the spread of the Doppler values: thresh over the interquartile range of the values outside the consensus,
+    or of all values where that is wider, and at most 0.5 (without that limit a sensor that stands still, whose values
+    are all the same, could never be answered). The number of the sets drawn that chance would bring as far,
+    sets x P(Binomial(n - d, alpha) >= k - d) for a consensus of k among n, has to be at most 1e-3. With very few static
+    returns, or a small scan, that refuses right answers together with wrong ones: a sensor that stands still needs 20
+    returns at d = 3. Movers that share one velocity are no chance agreement: where they are the larger group, theirs
+    comes back."""
     rng = np.random.default_rng(0) if rng is None else rng
     n, d = u.shape
     best, need, it = np.zeros(n, bool), iters, 0
@@ -54,7 +64,21 @@ def doppler_ransac(u, vr, thresh=0.5, iters=100, rng=None):
             miss = 1 - np.prod((inl.sum() - k) / (n - k))       # chance that a set holds a wrong return
             if 0 < miss < 1:
                 need = max(iters, min(100 * iters, np.log(1e-3) / np.log(miss)))
+    _refuse_chance(u, vr, best, it, thresh)
     return doppler_ls(u[best], vr[best]), best
+
+
+def _refuse_chance(u, vr, best, sets, thresh):
+    """doppler_ransac's test of its consensus: ValueError unless the mask best, found in `sets` sets drawn, is more than chance gives."""
+    n, d, k = *u.shape, int(best.sum())
+    chance = np.inf                                             # d returns fit a velocity whatever they are
+    if k > d:
+        spread = max(np.subtract(*np.percentile(x, [75, 25])) if len(x) else 0.0 for x in (vr, vr[~best]))
+        alpha = thresh / max(spread, 2 * thresh)                # a uniform spread twice as wide as the quartiles lie apart
+        chance = sets * bdtrc(k - d - 1, n - d, alpha)          # sets x P(Binomial(n - d, alpha) >= k - d)
+    if not chance <= 1e-3:
+        raise ValueError(f"no velocity: {k} of {n} returns agree after {sets} samples, and returns with nothing static among them would give "
+                         f"{chance:.2g} such agreements by chance (at most 0.001 is accepted)")
 
 
 def doppler_cov(az, el, v, cfg=RADAR):

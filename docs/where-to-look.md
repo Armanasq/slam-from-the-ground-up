@@ -42,7 +42,7 @@ are, and which module may use which, is in [How slamfoundry is put together](arc
 | two point clouds and a rough guess | the pose between them | `registration.register`; look at `stopped` and `weakest` | 24 |
 | 2D scans | a relative pose with its covariance, an occupancy grid | `grid.match`, `grid.Grid` | 25 |
 | that grid | a map for a robot running ROS | `Grid.save("map.yaml")` | |
-| radar returns with Doppler | the sensor's velocity | `exotic.doppler_ransac`; look at the size of the mask | 27 |
+| radar returns with Doppler | the sensor's velocity | `exotic.doppler_ransac`; `ValueError` where chance would do as well | 27 |
 | an IMU log at rest | its noise densities | `imu.allan_deviation` | 18 |
 | IMU samples between two images | one factor | `vio.imu_between` | 19 |
 | latitude, longitude and height | metres to the east, north and up | `gnss.Local(*first_fix).to_enu(fixes)` | 23 |
