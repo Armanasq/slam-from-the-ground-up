@@ -50,8 +50,9 @@ class StereoInertial:
         est.imu(t, gyro, acc)                 # s, rad/s, m/s^2, in the axes of the IMU
         x = est.images(t, left, right)        # a State, or None before the start
 
-    calibration: {"cam0": the left, "cam1": the right io.kalibr.Camera}, as io.kalibr.cameras reads or camera.euroc_cameras; radtan lenses only.
-    cam0 needs T_BC, cam1 T_CC0. Stamps are seconds; t_d of cam0 is added to the images' (t_imu = t_cam + t_d), and all times in here are the IMU's.
+    calibration: {"cam0": the left, "cam1": the right io.kalibr.Camera}, as io.kalibr.cameras reads or camera.euroc_cameras; both lenses radtan,
+    or both equidistant (vo.stereo_rectify says what is kept of a fisheye view). cam0 needs T_BC, cam1 T_CC0. Stamps are seconds; t_d of cam0 is
+    added to the images' (t_imu = t_cam + t_d), and all times in here are the IMU's.
 
     images returns the state (body in a z-up world) at the time of the image. At a keyframe, every `every`-th image, it is the newest in the window;
     in between the IMU carries that one on. The same keyframe gets better while it is in the window: `window.out` holds (t, State) of those that have

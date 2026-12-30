@@ -507,19 +507,45 @@ def mono_vo(frames, K, rule=("ratio", 0.7), n=2000, n_local=30, min_flow=0.0, mi
     return np.array(poses), np.array(seg), {k: np.array(x) for k, x in st.items()}
 
 
-# ---------------------------------------------------------------- EuRoC stereo rectification
+# ---------------------------------------------------------------- stereo rectification
 
 def stereo_rectify(left, right):
-    """Rectification of a stereo pair, two io.kalibr.Camera with radtan lenses, with OpenCV's stereoRectify, alpha = 0 (only valid pixels). OpenCV wants (R, T)
-    with X_cam1 = R X_cam0 + T, which is right.T_CC0. Returns remap tables for both cameras, the rectified K and baseline b (m, negative if the second
-    camera sits to the left), and T_B_rect, the rectified left camera in the body frame (T_BC R1^T)."""
+    """Rectification of a stereo pair, two io.kalibr.Camera whose lenses are both radtan or both equidistant. right.T_CC0 gives (R, T) with
+    X_cam1 = R X_cam0 + T. Returns remap tables for both cameras, the rectified K and baseline b (m, negative if the second camera sits to the left),
+    and T_B_rect, the rectified left camera in the body frame (T_BC R1^T).
+
+    radtan: OpenCV's stereoRectify with alpha = 0 (only valid pixels).
+
+    equidistant: the pinhole image has the size of the source and its principal point at the centre. Its focal length is half the width, so that it
+    is 90 deg across, or the lenses' mean focal length if that is longer, so that the centre is never shrunk. The lens may see more, and the rest is
+    given up: on TUM-VI rooms 1 and 2 a track is about 0.3 px off at every angle from the axis and at either focal length tried, so a wider view is a
+    larger angle off, and the error of StereoInertial grew from 90 to 107 and to 127 deg across. A focal length at which a pixel would come from
+    outside the source image is raised in steps of 5 % until none does, because remap fills such pixels with black and the edge of the black is a
+    strong corner. A dark rim inside the source image is not in the calibration and is not looked for."""
+    if left.model == right.model == "equidistant":
+        return _rectify_equidistant(left, right)
     if (left.model, right.model) != ("radtan", "radtan"):
-        raise ValueError(f"lens models {left.model} and {right.model}: only radtan can be rectified here")
+        raise ValueError(f"lens models {left.model} and {right.model}: both must be radtan or both equidistant to be rectified")
     K0, d0, K1, d1, size, T10 = left.K, left.dist, right.K, right.dist, left.size, right.T_CC0
     R1, R2, P1, P2, _, _, _ = cv2.stereoRectify(K0, d0, K1, d1, size, T10[:3, :3], T10[:3, 3], alpha=0)
     maps = [cv2.initUndistortRectifyMap(K, d, R, P[:3, :3], size, cv2.CV_32FC1)
             for K, d, R, P in ((K0, d0, R1, P1), (K1, d1, R2, P2))]
     return maps, P1[:3, :3], -P2[0, 3] / P2[0, 0], left.T_BC @ make_T(R1.T, np.zeros(3))
+
+
+def _rectify_equidistant(left, right):
+    """stereo_rectify for two equidistant lenses. Not cv2.fisheye.stereoRectify: on TUM-VI it takes a focal length of a third of the lens', which
+    shrinks the centre of the image threefold. Its rotations are those of camera.rectifying_rotations."""
+    from ..sensors.camera import rectify_map, rectifying_rotations
+    R1, R2, b = rectifying_rotations(right.T_CC0[:3, :3], right.T_CC0[:3, 3])
+    w, h = left.size
+    lens = np.mean([c.K[i, i] for c in (left, right) for i in (0, 1)])
+    for f in max(lens, w / 2) * 1.05 ** np.arange(30):
+        K = np.array([[f, 0, (w - 1) / 2], [0, f, (h - 1) / 2], [0, 0, 1]])
+        maps = [rectify_map(c.K, c.dist, R, K, left.size, "equidistant") for c, R in ((left, R1), (right, R2))]
+        if all(x.min() >= 0 and x.max() <= w - 1 and y.min() >= 0 and y.max() <= h - 1 for x, y in maps):
+            return maps, K, b, left.T_BC @ make_T(R1.T, np.zeros(3))
+    raise ValueError("no focal length gives a rectified image that lies inside both source images: is T_CC0 or a principal point wrong?")
 
 
 def euroc_rectify(seq="V2_01_easy"):

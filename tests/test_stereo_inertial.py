@@ -6,7 +6,7 @@ import warnings
 
 import numpy as np
 import pytest
-from slamfoundry import vio
+from slamfoundry import camera as cam, vio, vo
 from slamfoundry.io.kalibr import Camera
 from slamfoundry.pose import rotvec_to_R
 
@@ -77,7 +77,6 @@ def feed(est, imu, images):
 
 def functions(imu, images, start):
     """The same flight through the functions, joined by hand."""
-    from slamfoundry import vo
     maps, Kr, b, T = vo.stereo_rectify(CAMS["cam0"], CAMS["cam1"])
     frames = [(s, *(cv2.remap(I, *m, cv2.INTER_LINEAR) for I, m in zip((L, R), maps))) for s, L, R in images]
     tracks = vio.klt_tracks(frames, vo.stereo_row_offset(*frames[0][1:]))
@@ -311,8 +310,63 @@ def test_transforms_that_are_turned_round_are_refused(stood):
 def test_a_calibration_that_cannot_be_used_is_refused():
     with pytest.raises(ValueError, match="T_BC"):
         vio.StereoInertial(dict(CAMS, cam0=CAMS["cam0"]._replace(T_BC=None)))
-    with pytest.raises(ValueError, match="equidistant"):
+    with pytest.raises(ValueError, match="equidistant and radtan: both must be"):
         vio.StereoInertial(dict(CAMS, cam0=CAMS["cam0"]._replace(model="equidistant")))
+
+
+FISH_K = np.array([[120.0, 0, 161], [0, 120.0, 158], [0, 0, 1]])
+FISH_D = np.array([0.0035, 0.0007, -0.002, 0.0002])                                              # TUM-VI's size of distortion
+
+
+def fisheye_pair(K=FISH_K, turn=(0.04, -0.03, 0.02), base=0.1):
+    """Two equidistant cameras, 320 x 320, the second `base` to the right of the first and turned by `turn` against it; the body is the first."""
+    T = np.eye(4); T[:3, :3] = rotvec_to_R(turn)
+    T[:3, 3] = -T[:3, :3] @ [base, 0, 0]
+    return (Camera(K, FISH_D, "equidistant", (320, 320), np.eye(4), np.eye(4), 0.0, None),
+            Camera(K, FISH_D, "equidistant", (320, 320), np.linalg.inv(T), T, None, None))
+
+
+def test_a_fisheye_pair_is_rectified_to_the_disparity_of_a_wall_known_by_hand():
+    """A textured wall 0.8 m away, square to the rectified view, seen through the equidistant model by every pixel's own ray. In the rectified pair a
+    point of it must lie in the same row and f base / 0.8 = 20 px further left in the right image."""
+    left, right = fisheye_pair()
+    maps, K, b, T = vo.stereo_rectify(left, right)
+    assert K[0, 0] == K[1, 1] == 160 and abs(b - 0.1) < 1e-12                        # half the width: 90 deg across; and the baseline
+    wall = cv2.GaussianBlur(np.random.default_rng(3).uniform(0, 255, (1600, 1600)).astype(np.float32), (0, 0), 3)
+    wall = cv2.normalize(wall, None, 0, 255, cv2.NORM_MINMAX)
+    n, Z, px = T[:3, 2], 0.8, 0.005                                                  # the wall: n . X = Z in cam0; m per pixel of it
+    pixels = np.stack(np.meshgrid(np.arange(320.0), np.arange(320.0)), -1).reshape(-1, 2)
+    rectified = []
+    for camera, m in zip((left, right), maps):
+        rays = cam.unproject(pixels, camera.K, camera.dist, "equidistant") @ camera.T_CC0[:3, :3]        # in the axes of cam0
+        centre = np.linalg.inv(camera.T_CC0)[:3, 3]
+        with np.errstate(invalid="ignore"):                                          # NaN: no ray at that pixel
+            X = centre + rays * ((Z - n @ centre) / np.where(rays @ n > 0.05, rays @ n, np.nan))[:, None]
+        at = np.nan_to_num(X @ T[:3, :2] / px + 800, nan=-1).astype(np.float32).reshape(320, 320, 2)
+        rectified.append(cv2.remap(cv2.remap(wall, at, None, cv2.INTER_LINEAR).astype(np.uint8), *m, cv2.INTER_LINEAR))
+    L, R = rectified
+    p = cv2.goodFeaturesToTrack(L[40:-40, 40:-40], 100, 0.01, 8) + 40
+    q, ok, _ = cv2.calcOpticalFlowPyrLK(L, R, p, None, winSize=(21, 21), maxLevel=3)
+    d = (p - q)[ok[:, 0] == 1, 0]
+    assert len(d) > 60
+    assert np.median(np.abs(d[:, 1])) < 0.05 and abs(np.median(d[:, 0]) - 160 * 0.1 / Z) < 0.05
+    assert vio.StereoInertial({"cam0": left, "cam1": right}).cam.b == b
+
+
+def test_no_pixel_of_a_rectified_fisheye_view_comes_from_outside_the_image():
+    """A narrow lens that sees 18 deg to each side, the cameras turned 6 deg against each other: at its own focal length the view would take in a
+    strip from outside the images, which remap fills with black. The focal length goes up in steps of 5 % until it does not, and no further."""
+    left, right = fisheye_pair(np.array([[500.0, 0, 159.5], [0, 500.0, 159.5], [0, 0, 1]]), turn=(0, 0.105, 0))
+    maps, K, _, _ = vo.stereo_rectify(left, right)
+    steps = np.log(K[0, 0] / 500) / np.log(1.05)
+    assert steps >= 1 and abs(steps - round(steps)) < 1e-9
+    assert all(cv2.remap(np.full((320, 320), 255, np.uint8), *m, cv2.INTER_LINEAR).min() == 255 for m in maps)
+    R1, R2, _ = cam.rectifying_rotations(right.T_CC0[:3, :3], right.T_CC0[:3, 3])
+    before = np.array([[K[0, 0] / 1.05, 0, 159.5], [0, K[0, 0] / 1.05, 159.5], [0, 0, 1]])
+    narrower = [cam.rectify_map(c.K, c.dist, R, before, c.size, "equidistant") for c, R in ((left, R1), (right, R2))]
+    assert min(min(x.min(), y.min(), 319 - x.max(), 319 - y.max()) for x, y in narrower) < 0
+    with pytest.raises(ValueError, match="no focal length"):                        # turned by 60 deg, no view lies inside both
+        vo.stereo_rectify(*fisheye_pair(left.K, turn=(0, 1.05, 0)))
 
 
 def test_dark_and_swapped_images_are_said_aloud(stood):

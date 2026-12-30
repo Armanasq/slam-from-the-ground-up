@@ -4779,9 +4779,18 @@ mono_vo(frames, K, rule=('ratio', 0.7), n=2000, n_local=30, min_flow=0.0, min_pa
 
 ~~~~text
 stereo_rectify(left, right)
-    Rectification of a stereo pair, two io.kalibr.Camera with radtan lenses, with OpenCV's stereoRectify, alpha = 0 (only valid pixels). OpenCV wants (R, T)
-    with X_cam1 = R X_cam0 + T, which is right.T_CC0. Returns remap tables for both cameras, the rectified K and baseline b (m, negative if the second
-    camera sits to the left), and T_B_rect, the rectified left camera in the body frame (T_BC R1^T).
+    Rectification of a stereo pair, two io.kalibr.Camera whose lenses are both radtan or both equidistant. right.T_CC0 gives (R, T) with
+    X_cam1 = R X_cam0 + T. Returns remap tables for both cameras, the rectified K and baseline b (m, negative if the second camera sits to the left),
+    and T_B_rect, the rectified left camera in the body frame (T_BC R1^T).
+
+    radtan: OpenCV's stereoRectify with alpha = 0 (only valid pixels).
+
+    equidistant: the pinhole image has the size of the source and its principal point at the centre. Its focal length is half the width, so that it
+    is 90 deg across, or the lenses' mean focal length if that is longer, so that the centre is never shrunk. The lens may see more, and the rest is
+    given up: on TUM-VI rooms 1 and 2 a track is about 0.3 px off at every angle from the axis and at either focal length tried, so a wider view is a
+    larger angle off, and the error of StereoInertial grew from 90 to 107 and to 127 deg across. A focal length at which a pixel would come from
+    outside the source image is raised in steps of 5 % until none does, because remap fills such pixels with black and the edge of the black is a
+    strong corner. A dark rim inside the source image is not in the calibration and is not looked for.
 ~~~~
 
 ### `vo.euroc_rectify`
@@ -6084,8 +6093,8 @@ synthetic_imu(t, T_WB, n_sub, g, dens, rng)
 `slamfoundry/estimation/vio.py`
 
 - Independent answer: `tests/test_vio.py`: GTSAM, finite differences, simulator truth; `tests/test_smooth.py` for `smooth`: simulator truth, rendered images, finite differences
-- Real data: course chapter 20, EuRoC; `smooth`: five EuRoC flights
-- Held back: `docs/msckf-diagnosis.md`: EuRoC V1_03, opened once (not `smooth`)
+- Real data: course chapter 20, EuRoC; `smooth`: five EuRoC flights; fisheye pairs: `docs/known-issues.md`, TUM-VI rooms 1 and 2
+- Held back: `docs/msckf-diagnosis.md`: EuRoC V1_03, opened once (not `smooth`); `docs/known-issues.md`: a fisheye pair on TUM-VI room 3, run once
 
 ~~~~text
 Visual-inertial estimation (chapter 20): a simulator with exact truth, visual-inertial initialisation (gyro bias,
@@ -6552,8 +6561,9 @@ StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2
         est.imu(t, gyro, acc)                 # s, rad/s, m/s^2, in the axes of the IMU
         x = est.images(t, left, right)        # a State, or None before the start
 
-    calibration: {"cam0": the left, "cam1": the right io.kalibr.Camera}, as io.kalibr.cameras reads or camera.euroc_cameras; radtan lenses only.
-    cam0 needs T_BC, cam1 T_CC0. Stamps are seconds; t_d of cam0 is added to the images' (t_imu = t_cam + t_d), and all times in here are the IMU's.
+    calibration: {"cam0": the left, "cam1": the right io.kalibr.Camera}, as io.kalibr.cameras reads or camera.euroc_cameras; both lenses radtan,
+    or both equidistant (vo.stereo_rectify says what is kept of a fisheye view). cam0 needs T_BC, cam1 T_CC0. Stamps are seconds; t_d of cam0 is
+    added to the images' (t_imu = t_cam + t_d), and all times in here are the IMU's.
 
     images returns the state (body in a z-up world) at the time of the image. At a keyframe, every `every`-th image, it is the newest in the window;
     in between the IMU carries that one on. The same keyframe gets better while it is in the window: `window.out` holds (t, State) of those that have

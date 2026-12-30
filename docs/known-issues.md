@@ -35,8 +35,15 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   Its check on a sixth flight, V2_03, fails: that flight needs a still larger value (steps 10 to 13 there)
 - `vio.klt_tracks` and `vio.StereoTracker` assume images of equal brightness unless told otherwise. On V2_03 the right one is half as bright for long stretches, and the MSCKF is off by up to metres.
   `equal_exposure=False` corrects every pair and `equal_exposure=None` those whose mean or spread differs by more than 5 %, which is what `vio.StereoInertial` does. One gain for the whole image: vignetting is not covered
-- `vio.StereoInertial` has run on five EuRoC flights and on rendered images only. There the camera and the IMU share a trigger, so a time offset and stamps between the IMU's samples
-  are tested on rendered images alone. Mono-inertial use is untested, and equidistant lenses are refused
+- `vio.StereoInertial` has run on nine EuRoC flights, on TUM-VI rooms 1 to 3 and on rendered images. On the recordings the camera and the IMU share a
+  trigger or their stamps are aligned, so a time offset and stamps between the IMU's samples are tested on rendered images alone. Mono-inertial use is
+  untested, and a pair of one radtan and one equidistant lens is refused
+- With equidistant (fisheye) lenses `vio.StereoInertial` keeps 90 deg of the view (`vo.stereo_rectify`). The first rule, the lens' own focal length (107 deg
+  on TUM-VI), FAILED its limit of 0.10 m: 0.111 m on room 1 and 0.103 m on room 2. The present rule was chosen on these two rooms, where the mean ATE of
+  three runs that differ by 1 grey level of noise is 0.083 and 0.090 m (single runs 0.070 to 0.097 m). Room 3, run once afterwards, gives 0.095 m. No
+  stretch is lost for 1 s or more, but 8 to 12 states are marked `lost` in rooms 1 and 3, where a dim bare wall fills the view. ORB-SLAM3 publishes about
+  a tenth of these errors. `vio.smooth` on the same tracks gets 0.011 to 0.019 m, so the error is the drift of tracks that live 2 to 3 keyframes. One lens
+  pair and one building: where little is straight ahead, the part of the view that is given up may be the part that was needed
 - `vio.StereoInertial` marks its states `lost` when nothing was tracked for 0.5 s, and starts a new piece after 5 s. It counts tracks and nothing else: corners tracked on noise, or on something that moves with the body, pass for sight. Up to
   0.5 m of error is there before 5 s are over (V1_01). A new piece has its own origin and yaw, and nothing joins it to the one before; `odometry.stereo_inertial` and
   `slamfoundry odometry` give out the piece with the most keyframes and name the times of the rest in their notes
