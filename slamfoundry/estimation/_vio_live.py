@@ -58,6 +58,10 @@ class StereoInertial:
     in between the IMU carries that one on. The same keyframe gets better while it is in the window: `window.out` holds (t, State) of those that have
     left it, which is what run_window returns, `window.flush()` adds the rest at the end, and `window.covariance()` is that of the newest.
 
+    The pair's row offset (vo.stereo_row_offset) is measured on the first pair with a match. If that one has fewer than 80 matches that agree (dark,
+    blurred, a bare wall), the measurement goes on over the following keyframes and there is no start until it rests on enough; the keyframes that
+    waited are then given the stereo matches that the final offset allows.
+
     The start is looked for at every keyframe. If the body was at rest for the last second, init_at_rest gives it. If not, and there are 21 keyframes
     with at least 15 tracks each, init_from_vision gives it from the motion. The keyframes since then go into the window at once, so
     that one image takes as long as 5 others after a rest and 20 after a motion. The origin of the world is the first place of the body after a rest,
@@ -110,6 +114,9 @@ class StereoInertial:
         self.cam, self.size, self.t_d = Cam(K, b, T_BC), left.size, left.t_d or 0.0
         self.x0, self.prior_sig, self.every, self.equal_exposure = x0, prior_sig, every, equal_exposure
         self.window, self.tracker = Window(self.cam, noise, fej=fej), None
+        # None: the tracker's row offset is final. Else what it rests on while that is too little (vo._row_offset_from), and the matches of the
+        # keyframes that wait for it
+        self._rows, self._matched = np.zeros(0), []
         self._imu, self._dt = ([], [], []), None                      # samples since the last keyframe; their median spacing
         self._kfs = []                                                # keyframes that wait for the start; afterwards the last one
         self._tables = None                                           # the maps on the card
@@ -161,29 +168,37 @@ class StereoInertial:
         L = rectify(left, 0)
         key = self.tracker is None or self.tracker.at_keyframe
         R = rectify(right, 1) if key else None
-        if self.tracker is None:
-            from ..frontend.vo import stereo_row_offset
-            off = stereo_row_offset(L, R)
+        if key and self._rows is not None:
+            from ..frontend.vo import _row_offset_from
+            off, rows = _row_offset_from(self._rows, *(x if isinstance(x, np.ndarray) else x.numpy() for x in (L, R)))
             if not math.isfinite(off):                                # nothing to see: try the next pair
                 if not self._blind:
                     warnings.warn("no stereo match in the first images, so no row offset and no start: are they dark, or left and right swapped?",
                                   RuntimeWarning, stacklevel=2)
                 self._blind = True
                 return None
-            self.tracker = StereoTracker(off, every=self.every, equal_exposure=self.equal_exposure)
+            if self.tracker is None:
+                self.tracker = StereoTracker(off, every=self.every, equal_exposure=self.equal_exposure)
+            self.tracker.row_offset, self._rows = off, rows
         self._t = t
         kf = self.tracker.step(t, L, R)
         imu, w = tuple(np.array(a) for a in self._imu), self.window
         if kf is not None:
-            if self._kfs and self._turns is not None and _check_extrinsic(self._turns, self._kfs[-1], kf, self.cam, imu, self.window.noise, self._dt):
+            if self._kfs and self._turns is not None and self._rows is None and \
+                    _check_extrinsic(self._turns, self._kfs[-1], kf, self.cam, imu, self.window.noise, self._dt):
                 self._turns = None
             if w.X:
                 w = self._look(kf)
             started = bool(w.X)
             self._kfs = [kf] if started else self._kfs + [kf]
+            if self._rows is not None:                                # no start before the offset is final: the window never sees a provisional one
+                self._matched.append(self.tracker._right)
+            elif self._matched:                                       # just fixed: the waiting keyframes as a tracker with this offset would have them
+                self._kfs[:-1] = [(s, ids, np.c_[z[:, :2], self.tracker._on_rows(m)]) for (s, ids, z), m in zip(self._kfs, self._matched)]
+                self._matched = []
             if self.keep:
                 self._waiting[kf[0]] = L if isinstance(L, np.ndarray) else L.numpy()
-            x0 = None if started else self._start(imu)
+            x0 = None if started or self._rows is not None else self._start(imu)
             if started or x0 is not None:
                 if not started:
                     self.pieces.append(self._kfs[0][0])

@@ -76,6 +76,12 @@ class StereoTracker:
         self.n = 0                                                    # images seen
         self.prev, self.pts, self.ids, self.next_id = None, np.zeros((0, 1, 2), np.float32), np.zeros(0, int), 0
         self.kf_pts, self.kf_ids = None, None
+        self._right = None          # of the last keyframe, for _on_rows: u_R and v_R - v_L of every track, u_R NaN where the match failed otherwise
+
+    def _on_rows(self, matched):
+        """The u_R that the row test leaves of a keyframe's matches (self._right): NaN where the row differs from row_offset by 1.5 px or more."""
+        u_R, dv = matched
+        return np.where(np.abs(dv - self.row_offset) < 1.5, u_R, np.nan)
 
     @property
     def at_keyframe(self):
@@ -132,8 +138,9 @@ class StereoTracker:
         if len(pts):
             pr, ok = self._match(L, Rr, pts)
             d = pts[:, 0, 0] - pr[:, 0, 0]
-            ok &= (np.abs(pr[:, 0, 1] - pts[:, 0, 1] - self.row_offset) < 1.5) & (d > 0.3) & (d < 150)
-            z[ok, 2] = pr[ok, 0, 0]
+            ok &= (d > 0.3) & (d < 150)
+            self._right = np.where(ok, pr[:, 0, 0], np.nan).astype(float), pr[:, 0, 1] - pts[:, 0, 1]
+            z[:, 2] = self._on_rows(self._right)
         self.pts, self.ids, self.kf_pts, self.kf_ids = pts, ids, pts.copy(), ids.copy()
         return t, ids.copy(), z
 

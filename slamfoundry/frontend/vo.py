@@ -152,20 +152,41 @@ def stereo(ptsL, dL, imL, imR, f, b, n=2000, max_depth=40.0, row_offset=0.0):
     return iL[ok], f * b / d[ok], d[ok]
 
 
-def stereo_row_offset(imL, imR, n=2000):
-    """The rows a rectified pair still disagrees by: the median of v_R - v_L over descriptor matches (Hamming <= 40,
-    ratio 0.7, within 4 rows) refined by Lucas-Kanade on the right image. Zero for a perfect rectification, NaN without a match."""
+def _row_differences(imL, imR, n=2000):
+    """v_R - v_L of every match between a rectified pair that stereo_row_offset takes the median of."""
     pL, dL, _ = orb_features(imL, n)
     pR, dR, _ = orb_features(imR, n)
     a, c = match(dL, dR, None, max_dist=40, ratio=0.7)
     if not len(a):
-        return float("nan")
+        return np.zeros(0)
     p1, st, _ = cv2.calcOpticalFlowPyrLK(imL, imR, pL[a].astype(np.float32).reshape(-1, 1, 2),
                                          pR[c].astype(np.float32).reshape(-1, 1, 2), winSize=(11, 11), maxLevel=0,
                                          flags=cv2.OPTFLOW_USE_INITIAL_FLOW)
     dv = p1[:, 0, 1] - pL[a, 1]
-    dv = dv[(st.ravel() == 1) & (np.abs(dv) < 4)]
+    return dv[(st.ravel() == 1) & (np.abs(dv) < 4)]
+
+
+def stereo_row_offset(imL, imR, n=2000):
+    """The rows a rectified pair still disagrees by: the median of v_R - v_L over descriptor matches (Hamming <= 40,
+    ratio 0.7, within 4 rows) refined by Lucas-Kanade on the right image. Zero for a perfect rectification, NaN without a match."""
+    dv = _row_differences(imL, imR, n)
     return float(np.median(dv)) if len(dv) else float("nan")
+
+
+_ROWS_ENOUGH = 80     # matches within half a row of the median, from which a row offset is fixed: fewer can be off by rows (dark, blurred, a bare wall)
+
+
+def _row_offset_from(pool, imL, imR, n=2000):
+    """stereo_row_offset over more than one pair, for a run whose first pair shows little. pool: the differences gathered from the pairs before. A pair
+    with _ROWS_ENOUGH agreeing matches of its own is taken alone; else its matches join the pool. Returns (the offset so far, NaN without a match; the
+    pool to give the next pair, or None when the offset rests on enough and is final)."""
+    def enough(dv):
+        return len(dv) >= _ROWS_ENOUGH and np.count_nonzero(np.abs(dv - np.median(dv)) <= 0.5) >= _ROWS_ENOUGH
+
+    dv = _row_differences(imL, imR, n)
+    if not enough(dv):
+        dv = np.concatenate([pool, dv])
+    return float(np.median(dv)) if len(dv) else float("nan"), None if enough(dv) else dv
 
 
 def backproject(u, z, K):

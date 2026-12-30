@@ -6613,6 +6613,10 @@ StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2
     in between the IMU carries that one on. The same keyframe gets better while it is in the window: `window.out` holds (t, State) of those that have
     left it, which is what run_window returns, `window.flush()` adds the rest at the end, and `window.covariance()` is that of the newest.
 
+    The pair's row offset (vo.stereo_row_offset) is measured on the first pair with a match. If that one has fewer than 80 matches that agree (dark,
+    blurred, a bare wall), the measurement goes on over the following keyframes and there is no start until it rests on enough; the keyframes that
+    waited are then given the stereo matches that the final offset allows.
+
     The start is looked for at every keyframe. If the body was at rest for the last second, init_at_rest gives it. If not, and there are 21 keyframes
     with at least 15 tracks each, init_from_vision gives it from the motion. The keyframes since then go into the window at once, so
     that one image takes as long as 5 others after a rest and 20 after a motion. The origin of the world is the first place of the body after a rest,

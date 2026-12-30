@@ -108,6 +108,22 @@ def test_it_follows_a_known_motion_from_rest(stood):
     assert np.abs(x[-1].bg - BG).max() < 0.002
 
 
+def test_a_poor_first_pair_does_not_fix_the_row_offset(stood):
+    """The right camera sits 3 rows low. In the first pair it sees only a patch, and that one 4 rows higher than the rest will be: few matches that
+    say -1. The offset has to come to 3, and the run to what it is when the first pair is whole."""
+    imu, images = stood
+    low = [(s, L, np.vstack([np.zeros((3, SIZE[0]), np.uint8), R[:-3]])) for s, L, R in images]
+    patch = np.zeros_like(low[0][2])
+    patch[100:160, 150:250] = low[0][2][104:164, 150:250]                        # 20 to 40 matches
+    est, whole = vio.StereoInertial(CAMS), vio.StereoInertial(CAMS)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        x, y = feed(est, imu, [(low[0][0], low[0][1], patch), *low[1:]]), feed(whole, imu, low)
+    assert abs(whole.tracker.row_offset - 3) < 0.1 and abs(est.tracker.row_offset - 3) < 0.1
+    assert [a is None for a in x] == [a is None for a in y]
+    assert max(np.linalg.norm(a.p - b.p) for a, b in zip(x, y) if a is not None) < 0.005
+
+
 def test_odometry_has_the_twist_of_the_motion_and_a_covariance_that_gathers(stood):
     """The twist is the velocity and the turn rate of the body in its own frame, within what the path's own derivative gives; the covariance of the pose
     grows along the path, between keyframes too, and is never zero. Asking for it changes no state."""

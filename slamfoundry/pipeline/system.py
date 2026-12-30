@@ -300,6 +300,8 @@ class KeyframeSLAM:
         self.f = K[0, 0]
         self.max_depth = self.f * b if max_depth is None else max_depth
         self.row_offset = row_offset
+        # None: row_offset is final. Else what it rests on, as long as that is too little (vo._row_offset_from), and the frame last added to it
+        self._rows, self._rows_at = np.zeros(0) if row_offset is None else None, -1
         self.M, self.ob, self.kfT = vo.LocalMap(cfg.n_local), ba._Obs(), []
         self.obD = np.zeros((0, 32), np.uint8)          # descriptor of each observation row of self.ob
         self.alive, self.vis, self.found = np.zeros(0, bool), np.zeros(0), np.zeros(0)
@@ -416,18 +418,21 @@ class KeyframeSLAM:
         return self.voc.scores(v, self.bow[:upto])
 
     def _stereo(self, pts, desc, imL, imR):
-        """vo.stereo with the rows that the first pair with matches disagrees by, if the constructor was not told. A depth image, which is
-        of floats, in place of the right one: the depth at each keypoint, and the disparity it would have."""
+        """vo.stereo with the rows that the pair disagrees by, if the constructor was not told: measured here on every pair until it rests on
+        enough matches (vo._row_offset_from), and fixed from then on. A depth image, which is of floats, in place of the right one: the depth at
+        each keypoint, and the disparity it would have."""
         if imR.dtype.kind == "f":
             v, u = np.rint(pts[:, ::-1]).astype(int).T
             z = imR[v.clip(0, imR.shape[0] - 1), u.clip(0, imR.shape[1] - 1)]
             i = np.flatnonzero((z > 0) & (z <= self.max_depth))                       # NaN is neither
             return i, z[i], self.f * self.b / z[i]
+        if self._rows is not None and self._rows_at != self.i:                         # once a frame, also when _can_seed asked first
+            off, self._rows = vo._row_offset_from(self._rows, imL, imR, self.cfg.n)
+            self._rows_at = self.i
+            if not np.isnan(off):                                                      # a covered lens says nothing about the rows
+                self.row_offset = off
         if self.row_offset is None:
-            off = vo.stereo_row_offset(imL, imR, self.cfg.n)
-            if np.isnan(off):                                                          # a covered lens says nothing about the rows
-                return np.zeros(0, int), np.zeros(0), np.zeros(0)
-            self.row_offset = off
+            return np.zeros(0, int), np.zeros(0), np.zeros(0)
         return vo.stereo(pts, desc, imL, imR, self.f, self.b, self.cfg.n, self.max_depth, self.row_offset)
 
     # -------------------------------------------- tracking
@@ -932,7 +937,7 @@ class KeyframeSLAM:
         a = {s: np.asarray(x, _ARRAYS[s][0]) for s, x in a.items()}
         a = {s: x if x.size else x.reshape([0 if isinstance(d, str) else d for d in _ARRAYS[s][1]]) for s, x in a.items()}
         meta = dict(settings=self.cfg._asdict(), pending=self.pending and (*self.pending[:3], self.pending[3].tolist()),
-                    held=[(i, j, Z.tolist()) for i, j, Z in self.held],
+                    held=[(i, j, Z.tolist()) for i, j, Z in self.held], rows=None if self._rows is None else self._rows.tolist(),
                     voc=(voc.k, voc.L) if tree else None if voc is None else "own", **{s: getattr(self, s) for s in _SCALARS})
         a["meta"] = np.array(json.dumps(meta, default=lambda x: x.item()))                # NumPy's numbers as Python's
         part = f"{path}.part"
@@ -962,6 +967,7 @@ class KeyframeSLAM:
             cfg = Settings(**{s: tuple(x) if isinstance(x, list) else x for s, x in meta["settings"].items()})
             scalars = {s: meta[s] for s in _SCALARS}
             pending, tree, held = meta["pending"], meta["voc"], [(i, j, np.array(Z)) for i, j, Z in meta.get("held", [])]     # not in older files
+            rows = None if meta.get("rows") is None else np.array(meta["rows"], float)
             if (voc is not None) != (tree == "own"):
                 raise ValueError("it was made with a place recogniser that is not in the file: give it as voc" if voc is None else
                                  "it was not made with a place recogniser of your own: leave voc out")
@@ -975,6 +981,8 @@ class KeyframeSLAM:
         for name, x in scalars.items():
             setattr(s, name, tuple(x) if isinstance(x, list) else x)
         s.pending, s.held = pending and (*pending[:3], np.array(pending[3])), held
+        if rows is not None:                                             # the offset was not final when it was saved
+            s._rows = rows
         s.M.X, s.M.D, s.M.kf = a["point_X"], a["point_desc"], a["point_kf"]
         s.alive, s.vis, s.found, s.obD = a["point_alive"], a["point_visible"], a["point_found"], a["obs_desc"]
         s.ob.add(a["obs_kf"], a["obs_point"], a["obs_pixel"], a["obs_sigma"])

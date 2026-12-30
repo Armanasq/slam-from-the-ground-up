@@ -669,13 +669,20 @@ def test_maps_saved_before_the_pieces_had_names_still_load(two_rooms, tmp_path):
     assert np.array_equal(r.pieces(), s.pieces()) and r.cfg.min_seed == system.Settings().min_seed
 
 
-def test_a_dark_first_image_does_not_spoil_the_row_offset(drive, monkeypatch):
-    # the offset is measured once, on the first pair. A pair without a match gives NaN, and every later stereo match failed with it
+def test_a_dark_first_image_does_not_spoil_the_row_offset(drive, monkeypatch, tmp_path):
+    """No match in the dark, then 5 wrong ones: the offset is measured on, pair after pair, until 80 matches agree, a map saved in between too."""
     s, see, path = drive
-    monkeypatch.setattr(system.vo, "stereo_row_offset", lambda *a: 0.25 if len(s.vo_now()) else float("nan"), raising=False)
+    few, some = np.full(5, -2.0), np.full(30, 0.25)
+    given = iter([np.zeros(0), few, some, some, some])                             # asked for a sixth time, the test fails
+    monkeypatch.setattr(system.vo, "_row_differences", lambda *a: next(given))
     s = system.KeyframeSLAM(s.K, s.b, s.voc, s.cfg)
-    s.vo_now = lambda: system.vo.orb_features()[0]
-    for T in [DARK] * 7 + path[:3]:
+    for T in [DARK] * 7 + path[:1]:
+        s.step(see(T), IM)
+    assert s.row_offset == -2.0
+    s.save(tmp_path / "m.npz")
+    s = system.KeyframeSLAM.load(tmp_path / "m.npz")
+    assert s.row_offset == -2.0
+    for T in path[1:6]:
         s.step(see(T), IM)
     assert s.row_offset == 0.25 and len(s.M.X) and s.st["lost"][-2:] == [False, False]
 
