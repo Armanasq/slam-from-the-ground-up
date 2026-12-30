@@ -175,9 +175,9 @@ def test_a_stored_trajectory_is_used_only_when_it_was_made_as_asked(tmp_path, mo
 
     monkeypatch.setattr(b, "data", lambda *_: "the same")
     monkeypatch.setattr(other.subprocess, "run", fake)
-    for commit, total in (("c", 1), ("c", 1), ("d", 2)):
+    for commit, seq, total in (("c", "00", 1), ("c", "00", 1), ("d", "00", 2), ("d", "09", 3), ("d", "00", 3)):
         library.update(commit=commit, uncommitted=False)
-        other.run_kiss(tmp_path, 0, 200, system="lio")
+        other.run_kiss(tmp_path, seq, 0, 200, system="lio")
         assert len(calls) == total
 
 

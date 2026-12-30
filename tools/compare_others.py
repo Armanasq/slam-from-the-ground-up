@@ -4,12 +4,12 @@ Measurement only: every system has its own defaults. Each comparison says what i
 usage: python tools/compare_others.py kiss|orbslam3|graphs [--traj DIR] [--jobs J] [--smoke] [--no-record]
        python tools/compare_others.py times [--smoke]                 one core, nothing else running; refuses above a load of 4
 
-kiss      lio.Odometry and KISS-ICP (pip install kiss-icp) on the whole of KITTI 00, 5 draws each (draw d starts at scan d), no loop closing
-          and no sweep correction on either side, one thread each. KISS-ICP crops to 100 m, which drops nothing of these scans (checked).
+kiss      lio.Odometry and KISS-ICP (pip install kiss-icp) on the whole of KITTI 00, 09 and 10, 5 draws each (draw d starts at scan d), no loop closing
+          and no sweep correction on either side, one thread each. KISS-ICP crops to 100 m, which drops nothing of 00 (checked; the page says what of the others).
           Twice: on the scans as they are, and with KITTI's vertical beam angle corrected on both sides (ours by
           lio.kitti_vertical_correction, theirs by the function of its KITTI reader).
 orbslam3  the stored trajectories of $SLAM_EXTRA/orbslam3_runs (chapters 16, 20 and 35 say how they were made) against KeyframeSLAM and
-          StereoInertial: KITTI 00, EuRoC V2_01 and V2_02. ORB-SLAM3 was not run on V1_01, MH_01 or MH_03.
+          StereoInertial: KITTI 00, 09 and 10, EuRoC V2_01 and V2_02, and V2_03 for StereoInertial. ORB-SLAM3 was not run on V1_01, MH_01 or MH_03.
 graphs    solve.solve against GTSAM's Levenberg-Marquardt (batch) and iSAM2 (one update per pose) on $SLAM_EXTRA/g2o.
 --traj DIR: the folder of `benchmark.py --keep DIR` (the EuRoC runs in it are used) and where missing runs are made. A file that is there
 is used only if the {stem}.stamp.json beside it says it was made of what is asked (benchmark.stamp; KISS-ICP's runs also its version and
@@ -48,6 +48,7 @@ from slamfoundry.io import euroc, kitti, tum                             # noqa:
 
 DRAWS, ALL = 5, b.ALL                                                    # ALL: more frames than any recording
 SAME = 1_000_000                                                         # ns: two systems' stamps of one image
+KITTI = "00", "09", "10"                                                 # the last two held out until the comparisons of 2026-12-30
 G2O = "intel", "manhattan", "parking-garage", "sphere2500"
 PAPER = {"st": 0.041, "si": 0.032}                                       # ORB-SLAM3 on V2_01, m
 
@@ -177,17 +178,17 @@ def trajectories_verdict(sequence, ref, images, A, B, names):
 
 # ---------- KISS-ICP ----------
 
-def kiss_one(draw, n, corrected, system, out):
-    """One run of KISS-ICP, or of lio.Odometry (system "lio"), in this process: the trajectory as TUM file `out`.txt, times and facts of the scans
+def kiss_one(seq, draw, n, corrected, system, out):
+    """One run of KISS-ICP, or of lio.Odometry (system "lio"), over KITTI `seq` in this process: the trajectory as TUM file `out`.txt, times and facts of the scans
     in `out`.json. corrected: the scans' vertical angle is corrected first, each system by its own function."""
     from slamfoundry import lio, stress
-    stamps = kitti.stamps("00")[:n][draw:]
+    stamps = kitti.stamps(seq)[:n][draw:]
     facts = {"points": 0, "beyond_100_m": 0, "at_0_m": 0, "load_max": os.getloadavg()[0]}
     ms, t = [], [0.0]
 
     def scans():
         for k in range(len(stamps)):
-            P = datasets.kitti_velodyne(k + draw, "00")[:, :3].astype(float)
+            P = datasets.kitti_velodyne(k + draw, seq)[:, :3].astype(float)
             r = np.linalg.norm(P, axis=1)
             facts["points"] += len(P)
             facts["beyond_100_m"] += int((r >= 100).sum())
@@ -215,17 +216,17 @@ def _kiss_correction(P):
     return np.asarray(k._correct_kitti_scan(k._Vector3dVector(P)))
 
 
-def run_kiss(folder, draw, n, corrected=False, system="kiss"):
-    out = folder / (f"{system}_d{draw}_{n}" + ("_corrected" if corrected else ""))
+def run_kiss(folder, seq, draw, n, corrected=False, system="kiss"):
+    out = folder / (f"{system}_{seq}_d{draw}_{n}" + ("_corrected" if corrected else ""))
     also = {"system": system, "corrected": corrected, "compare_others": b.digest(__file__)}
     if system == "kiss":
         from importlib.metadata import version
         also["kiss_icp"] = version("kiss-icp")
-    of = b.stamp("lio", "kitti_00", n, draw, **also)
+    of = b.stamp("lio", f"kitti_{seq}", n, draw, **also)
     if not (b.made(out, of, ".txt") and Path(f"{out}.json").exists()):
         folder.mkdir(parents=True, exist_ok=True)
         Path(f"{out}.stamp.json").unlink(missing_ok=True)
-        cmd = [sys.executable, str(Path(__file__).resolve()), "one-kiss", str(draw), str(n), str(int(corrected)), system, str(out)]
+        cmd = [sys.executable, str(Path(__file__).resolve()), "one-kiss", seq, str(draw), str(n), str(int(corrected)), system, str(out)]
         p = subprocess.run(cmd, env={**os.environ, **b.ONE_THREAD, "PYTHONPATH": str(ROOT)}, capture_output=True, text=True)
         check(p.returncode == 0, f"{system} draw {draw}: exit {p.returncode} {p.stderr.strip()[-300:]}")
         Path(f"{out}.stamp.json").write_text(json.dumps(of))
@@ -235,53 +236,55 @@ def run_kiss(folder, draw, n, corrected=False, system="kiss"):
 def kiss(a):
     from importlib.metadata import version
     from slamfoundry import lio
-    n = 200 if a.smoke else len(kitti.stamps("00"))
     draws = 2 if a.smoke else DRAWS
     folder = a.traj / ("kiss_smoke" if a.smoke else "full")
     folder.mkdir(parents=True, exist_ok=True)
-
-    def mine(d):
-        stem, frames = folder / b.stem_name("lio", "kitti_00", d), n if a.smoke else ALL
-        if not b.made(stem, b.stamp("lio", "kitti_00", frames, d)):
-            r = b.spawn("lio", "kitti_00", frames, folder, d)
-            check(r["status"] == "ok" and not r["score_error"], f"lio draw {d}: {r.get('error') or r.get('score_error') or 'ok'}")
-        return tum.read_trajectory(f"{stem}_est.txt", child="velo")
-
     P = datasets.kitti_velodyne(0, "00")[:, :3].astype(float)
     apart = float(np.abs(lio.kitti_vertical_correction(P) - _kiss_correction(P)).max())
     check(apart <= 1e-9, f"the two corrections of the vertical angle agree to {apart:.1e} m")
-    with ThreadPoolExecutor(a.jobs) as pool:
-        A = list(pool.map(mine, range(draws)))
-        B = list(pool.map(lambda d: run_kiss(folder, d, n), range(draws)))
-        C = list(pool.map(lambda d: run_kiss(folder, d, n, True, "lio"), range(draws)))
-        D = list(pool.map(lambda d: run_kiss(folder, d, n, True), range(draws)))
-    facts = [f for _, f in B]
-    check(not any(f["beyond_100_m"] or f["at_0_m"] for f in facts),
-          f"{facts[0]['points']} points of {n} scans, none at 0 m or beyond 100 m: the range limits drop nothing")
-    gt = kitti.poses("00")
-    ref = Trajectory(gt.stamps[:n], gt.T[:n] @ datasets.kitti_calib("00")["T_cam0_velo"], "world", "velo")
-    images = ref.stamps[draws - 1:]                              # the frames every draw was fed
     names = "lio.Odometry", "KISS-ICP"
-    tables = []
-    for title, ours_, theirs in (("", A, [t for t, _ in B]), ("corrected: ", [t for t, _ in C], [t for t, _ in D])):
-        rows = trajectories_verdict("kitti_00", ref, images, ours_, theirs, names)
-        tables.append({"header": HEADER, "rows": [[title + r[0], *r[1:]] for r in rows]})
-    if not a.smoke:
-        t_rel = score.score(ref, D[0][0], "se3", max_diff=b.MAX_DIFF).kitti[0]
-        check(0.40 <= t_rel <= 0.65, f"KISS-ICP with its KITTI scan correction, draw 0: {t_rel:.3f} %")
-    text = [f"`lio.Odometry` against KISS-ICP {version('kiss-icp')}, KITTI 00, all {n} scans, {draws} draws each (draw d starts at scan d),",
+    rows, notes = {"": [], "corrected: ": []}, []
+    for seq in KITTI[:1] if a.smoke else KITTI:                  # held-out data are not for a smoke test
+        n, sequence = 200 if a.smoke else len(kitti.stamps(seq)), f"kitti_{seq}"
+
+        def mine(d):
+            stem, frames = folder / b.stem_name("lio", sequence, d), n if a.smoke else ALL
+            if not b.made(stem, b.stamp("lio", sequence, frames, d)):
+                r = b.spawn("lio", sequence, frames, folder, d)
+                check(r["status"] == "ok" and not r["score_error"], f"lio {seq} draw {d}: {r.get('error') or r.get('score_error') or 'ok'}")
+            return tum.read_trajectory(f"{stem}_est.txt", child="velo")
+
+        with ThreadPoolExecutor(a.jobs) as pool:
+            A = list(pool.map(mine, range(draws)))
+            B, C, D = (list(pool.map(lambda d: run_kiss(folder, seq, d, n, corrected, system), range(draws)))
+                       for corrected, system in ((False, "kiss"), (True, "lio"), (True, "kiss")))
+        far, points = (max(f[k] for _, f in B) for k in ("beyond_100_m", "points"))
+        check(not any(f["at_0_m"] for _, f in B), f"{seq}: no point at 0 m")
+        if seq == "00":
+            check(not far, f"{points} points of {n} scans, none beyond 100 m: the range limits drop nothing")
+        notes.append(f"{seq} {n} scans, {far} of {points} points")
+        gt = kitti.poses(seq)
+        ref = Trajectory(gt.stamps[:n], gt.T[:n] @ datasets.kitti_calib(seq)["T_cam0_velo"], "world", "velo")
+        images = ref.stamps[draws - 1:]                          # the frames every draw was fed
+        for title, ours_, theirs in (("", A, B), ("corrected: ", [t for t, _ in C], D)):
+            rows[title] += [[title + r[0], *r[1:]] for r in trajectories_verdict(sequence, ref, images, ours_, [t for t, _ in theirs], names)]
+        if seq == "00" and not a.smoke:
+            t_rel = score.score(ref, D[0][0], "se3", max_diff=b.MAX_DIFF).kitti[0]
+            check(0.40 <= t_rel <= 0.65, f"KISS-ICP with its KITTI scan correction, draw 0: {t_rel:.3f} %")
+    text = [f"`lio.Odometry` against KISS-ICP {version('kiss-icp')}, KITTI {', '.join(KITTI)}, all scans, {draws} draws each (draw d starts at scan d),",
             "both scored from the same scan on.", "",
-            "- Matched: scans, one thread, no loop closing, no sweep correction (KITTI's scans come corrected for motion), range (nothing",
-            "  lies beyond KISS-ICP's 100 m), poses as given out. First table: the scans as they are. Second: the vertical angle of KITTI's",
+            "- Matched: scans, one thread, no loop closing, no sweep correction (KITTI's scans come corrected for motion), poses as given out.",
+            "  First table: the scans as they are. Second: the vertical angle of KITTI's",
             "  beams corrected by 0.205 deg on both sides, which KISS-ICP's own KITTI reader does (ours by `lio.kitti_vertical_correction`)",
             "- Not matched: each has its own defaults (KISS-ICP's map voxel is 1 m with 20 points, ours 0.5 m with 2; its threshold adapts,",
             "  ours is fixed)",
-            "- KITTI 00 is development data of SLAMFoundry and a tuning sequence of most LiDAR odometry, and its reference is too long in the first frames",
+            f"- Points beyond KISS-ICP's 100 m, which it drops: {'; '.join(notes)}",
+            "- KITTI 00 is development data of SLAMFoundry and a tuning sequence of most LiDAR odometry, and its reference is too long in the first frames.",
+            "  09 and 10 were held out: nothing in SLAMFoundry had seen them before this comparison. Whether KISS-ICP's authors tuned on them is not known here",
             ""]
-    record_section("1_kiss", {"title": "Against KISS-ICP", "text": text, "tables": tables}, not (a.smoke or a.no_record))
+    record_section("1_kiss", {"title": "Against KISS-ICP", "text": text, "tables": [{"header": HEADER, "rows": x} for x in rows.values()]},
+                   not (a.smoke or a.no_record))
 
-
-# ---------- ORB-SLAM3 ----------
 
 def orb_runs(folder, sequence, inertial):
     """The stored runs of one folder, as trajectories of the body (EuRoC) or of cam0 (KITTI), and the images they were fed."""
@@ -327,7 +330,7 @@ def orbslam3(a):
     flights = ["V2_01_easy"] if a.smoke else ["V2_01_easy", "V2_02_medium"]
     draws = 1 if a.smoke else DRAWS
     todo = [(p, s, d) for p in ("keyframe_slam", "stereo_inertial") for s in flights for d in range(draws)]
-    todo += [] if a.smoke else [("keyframe_slam", "kitti_00", d) for d in range(draws)] + [("stereo_inertial", "V2_03_difficult", d) for d in range(draws)]
+    todo += [] if a.smoke else [("keyframe_slam", f"kitti_{k}", d) for k in KITTI for d in range(draws)] + [("stereo_inertial", "V2_03_difficult", d) for d in range(draws)]
     run_ours(a.traj, a.jobs, todo)
 
     # smoke: stamps are images fed, and V2_01 is where the paper has it
@@ -348,7 +351,7 @@ def orbslam3(a):
             B, metas = orb_runs(root / folder, sequence, inertial)
             A = [ours(a.traj, pipeline, sequence, d, part) for d in range(draws)]
             if sequence.startswith("kitti"):
-                images, ref = kitti.stamps("00"), kitti.poses("00")
+                images, ref = kitti.stamps(sequence[6:]), kitti.poses(sequence[6:])
             else:
                 images, ref = euroc_images(sequence, inertial), euroc.groundtruth(sequence)
             if part in ("keyframes", "smoothed"):                        # only the images that are a keyframe of every draw
@@ -366,7 +369,7 @@ def orbslam3(a):
               part="smoothed", inertial=True)
     else:
         table("stereo", "keyframe_slam", [("V2_01_easy", "st/V2_01_easy"), ("V2_02_medium", "st/V2_02_medium"),
-                                          ("kitti_00", "ch16/kitti_stereo_lc")], ("KeyframeSLAM", "ORB-SLAM3"))
+                                          ("kitti_00", "ch16/kitti_stereo_lc"), ("kitti_09", "st/kitti_09"), ("kitti_10", "st/kitti_10")], ("KeyframeSLAM", "ORB-SLAM3"))
         ref, errors = kitti.poses("00"), {}
         for folder in ("ch16/kitti_stereo_lc", "ch10/kitti_stereo_lc"):   # the same binary and settings, at two loads
             runs, metas = orb_runs(root / folder, "kitti_00", False)
@@ -380,7 +383,7 @@ def orbslam3(a):
         table("inertial, both corrected", "stereo_inertial", [(s, f"si/{s}") for s in (*flights, "V2_03_difficult")], ("StereoInertial", "ORB-SLAM3"),
               part="smoothed", inertial=True)
     head = ["ORB-SLAM3 v1.0 (commit 4452a3c, the authors' settings) against `KeyframeSLAM` (stereo) and `StereoInertial`, on the frames that every run of both has a",
-            f"pose of; {draws} draws of ours. ORB-SLAM3 was stored for KITTI 00 and the V2 flights only.", "",
+            f"pose of; {draws} draws of ours. ORB-SLAM3 was stored for KITTI 00, 09 and 10 and the V2 flights only.", "",
             "- Stereo, matched: images, stereo only, loop closing on, both corrected after the run (ORB-SLAM3 saves no poses as given out, so there",
             "  is no causal comparison)",
             "- Stereo, not matched: ORB-SLAM3 runs at the camera's rate on three threads or more and may skip work when late, ours takes every",
@@ -392,7 +395,7 @@ def orbslam3(a):
             "- 'both corrected': `StereoInertial.smooth()` after the last frame against ORB-SLAM3 with its loop closing, both at the keyframes of ours.",
             "  Matched in that both have seen the whole flight; ORB-SLAM3 still runs at the camera's rate and ours takes what it needs",
             "- 'images with a pose': of the worst run of each side; errors are on the common frames only, so a system that drops hard frames is flattered",
-            "- All sequences are development data of SLAMFoundry (`registry.csv`)", ""]
+            "- All sequences but KITTI 09 and 10 are development data of SLAMFoundry (`registry.csv`)", ""]
     record_section("2_orbslam3", {"title": "Against ORB-SLAM3", "text": head + text + [""], "tables": tables},
                    not (a.smoke or a.no_record))
 
@@ -584,8 +587,8 @@ def times(a):
 
 def main(argv=None):
     if argv is None and len(sys.argv) > 1 and sys.argv[1] == "one-kiss":
-        draw, n, corrected, system, out = sys.argv[2:]
-        return kiss_one(int(draw), int(n), bool(int(corrected)), system, out)
+        seq, draw, n, corrected, system, out = sys.argv[2:]
+        return kiss_one(seq, int(draw), int(n), bool(int(corrected)), system, out)
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("what", choices=["kiss", "orbslam3", "graphs", "times"])
     p.add_argument("--traj", type=Path, help="the folder of benchmark.py --keep; a temporary one when not given")
