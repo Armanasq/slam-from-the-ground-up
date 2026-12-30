@@ -185,8 +185,9 @@ def check_factor(f, values, manifolds):
     eps^(1/3) max(1, |x|) per variable (|x| the largest entry). Blocks do not share variables here (each is gathered
     into its own copy), so all m are moved at once. The error of a column is relative to its own largest entry, or to
     1e-3 of the block's when the column is smaller than that; that floor keeps a true zero column from dividing 0 by
-    rounding. The method's own floor is about 1e-8, more where the residual curves within h of the point (depth near
-    0) or jumps (rotation within h of pi). A residual or Jacobian that is not finite gives inf."""
+    rounding. A block that is all zero has nothing to be relative to, and its error is the largest difference itself. The
+    method's own floor is about 1e-8, more where the residual curves within h of the point (depth near 0) or jumps
+    (rotation within h of pi). A residual or Jacobian that is not finite, at the point or within h of it, gives inf."""
     x = f.gather(values)
     r0, J = f.error(*x)
     if not all(np.isfinite(a).all() for a in (r0, *J)):      # max(0.0, nan) is 0.0: a broken factor would score perfectly
@@ -200,7 +201,9 @@ def check_factor(f, values, manifolds):
             r = [f.error(*x[:k], retract(M, x[k], s * h[:, None] * e), *x[k + 1:], jac=False)[0]
                  for s in (1, -1)]
             N[:, :, c] = (r[0] - r[1]) / (2 * h[:, None])
+        if not np.isfinite(N).all():
+            return np.inf
         col = np.abs(J[k]).max(1)
         scale = np.maximum(col, 1e-3 * col.max(1, keepdims=True))
-        worst = max(worst, float((np.abs(J[k] - N).max(1) / scale).max()))
+        worst = max(worst, float((np.abs(J[k] - N).max(1) / np.where(scale > 0, scale, 1.0)).max()))
     return worst

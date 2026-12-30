@@ -245,6 +245,28 @@ def test_check_factor_does_not_pass_a_jacobian_that_is_nan():
     assert fa.check_factor(f, {"x": np.zeros((1, 2))}, {"x": R2}) == np.inf
 
 
+def test_check_factor_on_a_block_that_is_all_zero():
+    """Known answers by hand: a constant residual has the zero block; r = x has not. A zero block is nothing to be relative to, and 0 / 0 in one sample
+    once hid the wrong block of another: max(0.0, nan) is 0.0. sqrt has no value within h of 0."""
+    class F:
+        keys = [("x", np.array([0, 1]))]
+
+        def __init__(self, r, J):
+            self.r, self.J = r, np.array(J, float).reshape(2, 1, 1)
+
+        def gather(self, values):
+            return [values["x"]]
+
+        def error(self, x, jac=True):
+            with np.errstate(invalid="ignore"):
+                return self.r(x), [self.J] if jac else None
+    x = {"x": np.array([[2.0], [3.0]])}
+    assert fa.check_factor(F(lambda x: np.full((2, 1), 5.0), [0, 0]), x, {"x": 1}) == 0
+    assert fa.check_factor(F(lambda x: x, [0, 0]), x, {"x": 1}) >= 0.5
+    assert fa.check_factor(F(lambda x: np.where(x < 2.5, 5.0, x), [0, 2]), x, {"x": 1}) >= 0.4       # sample 0 right and zero, sample 1 wrong
+    assert fa.check_factor(F(np.sqrt, [0, 0]), {"x": np.zeros((2, 1))}, {"x": 1}) == np.inf
+
+
 def test_noise_refuses_what_is_no_noise():
     C = np.array([[4.0, 1.0], [1.0, 2.0]])
     for s in ([0.05, 0.0], [0.05, -1.0], [0.05, np.nan]):

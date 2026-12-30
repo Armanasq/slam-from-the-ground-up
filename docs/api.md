@@ -2735,8 +2735,9 @@ check_factor(f, values, manifolds)
     eps^(1/3) max(1, |x|) per variable (|x| the largest entry). Blocks do not share variables here (each is gathered
     into its own copy), so all m are moved at once. The error of a column is relative to its own largest entry, or to
     1e-3 of the block's when the column is smaller than that; that floor keeps a true zero column from dividing 0 by
-    rounding. The method's own floor is about 1e-8, more where the residual curves within h of the point (depth near
-    0) or jumps (rotation within h of pi). A residual or Jacobian that is not finite gives inf.
+    rounding. A block that is all zero has nothing to be relative to, and its error is the largest difference itself. The
+    method's own floor is about 1e-8, more where the residual curves within h of the point (depth near 0) or jumps
+    (rotation within h of pi). A residual or Jacobian that is not finite, at the point or within h of it, gives inf.
 ~~~~
 
 ## `slamfoundry.graph`
