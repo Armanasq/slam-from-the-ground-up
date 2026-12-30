@@ -141,10 +141,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `KeyframeSLAM` has more error than ORB-SLAM3 over all of KITTI 00: ATE 1.54 against 1.19 m and KITTI translation 0.85 against 0.68 %, medians of 5 and 3 runs, loops on in both
   (`benchmarks.md`). On V2_01 and V2_02 five runs cannot tell the two apart, and on V2_02 one grey level of image noise moves our ATE from 4.7 to 22 cm
 - `vio.StereoInertial` has more error than ORB-SLAM3 with two cameras and an IMU on V2_01 and V2_02: 4.4 against 3.6 cm and 4.6 against 2.2 cm with loop closing off there. ORB-SLAM3's
-  file holds poses as corrected after the run and ours are as given out, so part of the gap may be that; how much was not measured. `smooth()` after the run, on `run_window`'s
-  tracks of the same two flights, brings the ATE of the keyframes to 3.1 and 1.5 cm (medians of six tracking runs; `tools/smooth_flights.py`), but those
-  are other tracks, frames and alignments than the 4.4 to 2.2 cm above. The matched comparison, both corrected, is the last table of
-  `tools/compare_others.py orbslam3` and is not in the record yet
+  file holds poses as corrected after the run and ours are as given out. With both corrected, ours by `smooth()` and at its keyframes, it is 3.0 against 3.7 cm on V2_01 (p = 0.013), and
+  on V2_02, 1.5 against 1.4 cm, five and ten runs cannot tell the two apart (`benchmarks.md`). What is left of the gap is in the poses given out during the flight: an old place is not recognised there
+- On V2_03 `vio.StereoInertial` fails: 2.1 to 3.1 m as given out and 0.42 to 0.67 m after `smooth()`, against 0.037 m for ORB-SLAM3 (median of ten runs, 0.018 to 0.26). The right image is half as
+  bright as the left for long stretches, and there 0 to 5 % of the corners find their stereo match. Correcting the brightness is not the whole cure
 - `vio.smooth` is a batch job after the run, not a loop closer beside it: one core solves, and the cost grows faster than the length of the run. V2_02 (117 s, 1174 keyframes) takes under a minute and
   about 1 GB, MH_01 (184 s, 1841 keyframes) 6 minutes and 3.9 GB for the whole process. Most of the time is in the sparse Schur complement and the assembly of `optim.solve` (`native-kernels.md`, "The
   reduced camera matrix"). `StereoInertial(keep=True)` keeps about 190 kB per keyframe for it and gives none back before a new piece. It looks for a lost point only from views within 1 m and 32

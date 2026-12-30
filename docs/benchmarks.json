@@ -638,6 +638,52 @@
     10.246219499094877,
     10.813436498210649
    ]
+  },
+  {
+   "pipeline": "stereo_inertial",
+   "sequence": "V2_03_difficult",
+   "frames_asked": 0,
+   "draws": 5,
+   "ok": 5,
+   "use": "development",
+   "causal_ate_m": [
+    2.2357162932294616,
+    2.077611797624668,
+    3.111000563477089
+   ],
+   "corrected_ate_m": [
+    0.47793316828358323,
+    0.41071392018094793,
+    0.65903541489931
+   ],
+   "causal_rpe_m": [
+    0.021506698169797337,
+    0.018810270593459227,
+    0.031346097074669343
+   ],
+   "corrected_rpe_m": null,
+   "causal_kitti_percent": null,
+   "corrected_kitti_percent": null,
+   "frames": [
+    1921.0,
+    1921.0,
+    1921.0
+   ],
+   "frames_lost": [
+    10.0,
+    6.0,
+    14.0
+   ],
+   "peak_mb": [
+    454.10304,
+    451.899392,
+    454.537216
+   ],
+   "ms_per_frame_median": [
+    10.188909000135027,
+    9.20295600371901,
+    10.815049005032051
+   ]
   }
  ],
  "runs": [
@@ -7101,6 +7147,605 @@
    },
    "warnings": [],
    "use": "development"
+  },
+  {
+   "pipeline": "stereo_inertial",
+   "sequence": "V2_03_difficult",
+   "frames_asked": 0,
+   "draw": 0,
+   "version": {
+    "commit": "6e84293",
+    "uncommitted": false
+   },
+   "tool": "c03ab2f62836",
+   "date": "2026-12-30",
+   "status": "ok",
+   "frames": 1921,
+   "poses": 1889,
+   "frames_lost": 12,
+   "frames_without_pose": 20,
+   "ms_per_frame_median": 10.815049005032051,
+   "ms_per_frame_p95": 22.07108199945651,
+   "finish_s": 25.012103843997465,
+   "load_max": 3.00830078125,
+   "times_usable": true,
+   "base_mb": 151.289856,
+   "peak_mb": 451.899392,
+   "finish_peak_mb": 798.580736,
+   "settings": {
+    "constructor": {
+     "prior_sig": [
+      0.01,
+      0.01,
+      0.01,
+      0.001,
+      0.001,
+      0.001,
+      0.05,
+      0.05,
+      0.05,
+      0.005,
+      0.005,
+      0.005,
+      0.05,
+      0.05,
+      0.05
+     ],
+     "every": 2,
+     "equal_exposure": true,
+     "fej": true,
+     "imu_range": null,
+     "covariance": false,
+     "keep": true
+    },
+    "noise": {
+     "g": 0.00016968,
+     "a": 0.002,
+     "bg": 1.9393e-05,
+     "ba": 0.003
+    },
+    "output": "the state images() returned for each pair, rectification and IMU samples timed with it",
+    "align": "se3",
+    "max_diff_s": 0.01,
+    "loss_gap_s": 1.0,
+    "rpe_delta": "1 frame",
+    "threads": 1,
+    "native_kernels": true,
+    "cuda": false
+   },
+   "pieces": 1,
+   "imu_faults": 0,
+   "smoothed_converged": true,
+   "coverage_percent": 100.0,
+   "losses": {
+    "count": 1,
+    "losses": [
+     {
+      "from_s": 72.064999936,
+      "to_s": 73.215000064,
+      "length_s": 1.1500001279999879,
+      "recovered": true
+     }
+    ],
+    "recover_median_s": 1.1500001279999879,
+    "recover_max_s": 1.1500001279999879,
+    "start_s": 0.0,
+    "lost_share": 0.010013497549544136,
+    "longest_gap_s": 1.1500001279999879,
+    "pieces_ate_m": 0.7162895613296231
+   },
+   "ate_m": 2.2357162932294616,
+   "ate_deg": 6.069847108531917,
+   "rpe_m": 0.02425603909132366,
+   "rpe_deg": 0.14277324262898689,
+   "kitti_percent": null,
+   "kitti_deg_per_100m": null,
+   "reference_check": "FAULT the reference's stamps are 2.2 ms too late (+- 0.1); FAULT the reference's clock runs fast: its stamps move by 13.2 ms over the 115 s; FAULT from 40.2 to 41.2 s the reference is 1.27 m long and the sensor's path 1.56 m; FAULT from 41.8 to 42.2 s the reference is 0.49 m long and the sensor's path 0.61 m; FAULT from 67.0 to 67.4 s the reference is 0.27 m long and the sensor's path 0.14 m; FAULT from 69.4 to 69.8 s the reference is 0.28 m long and the sensor's path 0.16 m; FAULT from 70.4 to 72.0 s the reference is 1.54 m long and the sensor's path 2.11 m; FAULT from 72.8 to 73.2 s the reference is -0.06 m long and the sensor's path 0.30 m; FAULT from 73.6 to 74.2 s the reference is -0.02 m long and the sensor's path 0.28 m; FAULT from 74.6 to 77.0 s the reference is 0.15 m long and the sensor's path 1.63 m; FAULT from 105.8 to 108.8 s the reference is 2.65 m long and the sensor's path 4.04 m; FAULT from 109.4 to 109.8 s the reference is 0.03 m long and the sensor's path 0.15 m; FAULT from 110.0 to 110.4 s the reference is -0.01 m long and the sensor's path 0.12 m; FAULT from 111.2 to 114.8 s the reference is 0.15 m long and the sensor's path 2.62 m; this compares two trajectories of what is taken to be one body and cannot say which of them is wrong (times in s after the reference's first pose)",
+   "score_error": null,
+   "keyframe_ate_m": 2.172123046134431,
+   "smoothed_ate_m": 0.65903541489931,
+   "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13980HX",
+    "logical_cpus": 32,
+    "cpus_of_the_run": 15,
+    "memory_gb": 67.1,
+    "system": "Linux 6.8.0-163-generic",
+    "python": "3.10.12",
+    "numpy": "1.26.4",
+    "scipy": "1.15.3",
+    "blas": [
+     "openblas 0.3.28, code for Haswell, 1 threads",
+     "openblas 0.3.23.dev, code for Prescott, 1 threads",
+     "openblas None, code for Prescott, 1 threads"
+    ],
+    "opencv": "4.10.0"
+   },
+   "warnings": [
+    {
+     "first": "RuntimeWarning: only 3% of the tracks have a stereo match: is row_offset right (vo.stereo_row_offset measures it), and is the left image given first, are both exposed alike (equal_exposure)?",
+     "times": 1
+    },
+    {
+     "first": "RuntimeWarning: fewer than 15 tracks from one keyframe to the next since 72.780 s: the states are the IMU's alone, marked lost",
+     "times": 1
+    }
+   ],
+   "use": "development"
+  },
+  {
+   "pipeline": "stereo_inertial",
+   "sequence": "V2_03_difficult",
+   "frames_asked": 0,
+   "draw": 1,
+   "version": {
+    "commit": "6e84293",
+    "uncommitted": false
+   },
+   "tool": "c03ab2f62836",
+   "date": "2026-12-30",
+   "status": "ok",
+   "frames": 1921,
+   "poses": 1887,
+   "frames_lost": 14,
+   "frames_without_pose": 20,
+   "ms_per_frame_median": 10.188909000135027,
+   "ms_per_frame_p95": 21.224326999799814,
+   "finish_s": 25.517078607001167,
+   "load_max": 3.087890625,
+   "times_usable": true,
+   "base_mb": 151.441408,
+   "peak_mb": 454.193152,
+   "finish_peak_mb": 790.79424,
+   "settings": {
+    "constructor": {
+     "prior_sig": [
+      0.01,
+      0.01,
+      0.01,
+      0.001,
+      0.001,
+      0.001,
+      0.05,
+      0.05,
+      0.05,
+      0.005,
+      0.005,
+      0.005,
+      0.05,
+      0.05,
+      0.05
+     ],
+     "every": 2,
+     "equal_exposure": true,
+     "fej": true,
+     "imu_range": null,
+     "covariance": false,
+     "keep": true
+    },
+    "noise": {
+     "g": 0.00016968,
+     "a": 0.002,
+     "bg": 1.9393e-05,
+     "ba": 0.003
+    },
+    "output": "the state images() returned for each pair, rectification and IMU samples timed with it",
+    "align": "se3",
+    "max_diff_s": 0.01,
+    "loss_gap_s": 1.0,
+    "rpe_delta": "1 frame",
+    "threads": 1,
+    "native_kernels": true,
+    "cuda": false
+   },
+   "pieces": 1,
+   "imu_faults": 0,
+   "smoothed_converged": true,
+   "coverage_percent": 100.0,
+   "losses": {
+    "count": 1,
+    "losses": [
+     {
+      "from_s": 72.064999936,
+      "to_s": 73.215000064,
+      "length_s": 1.1500001279999879,
+      "recovered": true
+     }
+    ],
+    "recover_median_s": 1.1500001279999879,
+    "recover_max_s": 1.1500001279999879,
+    "start_s": 0.0,
+    "lost_share": 0.010013497549544136,
+    "longest_gap_s": 1.1500001279999879,
+    "pieces_ate_m": 0.8731263228439942
+   },
+   "ate_m": 3.111000563477089,
+   "ate_deg": 5.954745072117241,
+   "rpe_m": 0.031346097074669343,
+   "rpe_deg": 0.1560380907498556,
+   "kitti_percent": null,
+   "kitti_deg_per_100m": null,
+   "reference_check": "FAULT the reference's stamps are 2.2 ms too late (+- 0.1); FAULT the reference's clock runs fast: its stamps move by 13.3 ms over the 115 s; FAULT from 40.4 to 41.2 s the reference is 1.05 m long and the sensor's path 1.28 m; FAULT from 41.8 to 42.2 s the reference is 0.49 m long and the sensor's path 0.60 m; FAULT from 67.0 to 67.4 s the reference is 0.27 m long and the sensor's path 0.14 m; FAULT from 69.0 to 70.2 s the reference is 0.98 m long and the sensor's path 0.54 m; FAULT from 70.2 to 72.4 s the reference is 1.72 m long and the sensor's path 2.65 m; FAULT from 72.6 to 73.2 s the reference is 0.07 m long and the sensor's path 0.55 m; FAULT from 73.4 to 77.0 s the reference is 0.07 m long and the sensor's path 2.63 m; FAULT from 105.6 to 114.8 s the reference is 3.09 m long and the sensor's path 10.72 m; this compares two trajectories of what is taken to be one body and cannot say which of them is wrong (times in s after the reference's first pose)",
+   "score_error": null,
+   "keyframe_ate_m": 3.043559522768521,
+   "smoothed_ate_m": 0.6292390921731871,
+   "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13980HX",
+    "logical_cpus": 32,
+    "cpus_of_the_run": 15,
+    "memory_gb": 67.1,
+    "system": "Linux 6.8.0-163-generic",
+    "python": "3.10.12",
+    "numpy": "1.26.4",
+    "scipy": "1.15.3",
+    "blas": [
+     "openblas 0.3.28, code for Haswell, 1 threads",
+     "openblas 0.3.23.dev, code for Prescott, 1 threads",
+     "openblas None, code for Prescott, 1 threads"
+    ],
+    "opencv": "4.10.0"
+   },
+   "warnings": [
+    {
+     "first": "RuntimeWarning: only 3% of the tracks have a stereo match: is row_offset right (vo.stereo_row_offset measures it), and is the left image given first, are both exposed alike (equal_exposure)?",
+     "times": 1
+    },
+    {
+     "first": "RuntimeWarning: fewer than 15 tracks from one keyframe to the next since 69.380 s: the states are the IMU's alone, marked lost",
+     "times": 2
+    }
+   ],
+   "use": "development"
+  },
+  {
+   "pipeline": "stereo_inertial",
+   "sequence": "V2_03_difficult",
+   "frames_asked": 0,
+   "draw": 2,
+   "version": {
+    "commit": "6e84293",
+    "uncommitted": false
+   },
+   "tool": "c03ab2f62836",
+   "date": "2026-12-30",
+   "status": "ok",
+   "frames": 1921,
+   "poses": 1893,
+   "frames_lost": 8,
+   "frames_without_pose": 20,
+   "ms_per_frame_median": 10.405127999547403,
+   "ms_per_frame_p95": 20.86372499616118,
+   "finish_s": 24.667211006002617,
+   "load_max": 3.087890625,
+   "times_usable": true,
+   "base_mb": 151.166976,
+   "peak_mb": 453.083136,
+   "finish_peak_mb": 785.928192,
+   "settings": {
+    "constructor": {
+     "prior_sig": [
+      0.01,
+      0.01,
+      0.01,
+      0.001,
+      0.001,
+      0.001,
+      0.05,
+      0.05,
+      0.05,
+      0.005,
+      0.005,
+      0.005,
+      0.05,
+      0.05,
+      0.05
+     ],
+     "every": 2,
+     "equal_exposure": true,
+     "fej": true,
+     "imu_range": null,
+     "covariance": false,
+     "keep": true
+    },
+    "noise": {
+     "g": 0.00016968,
+     "a": 0.002,
+     "bg": 1.9393e-05,
+     "ba": 0.003
+    },
+    "output": "the state images() returned for each pair, rectification and IMU samples timed with it",
+    "align": "se3",
+    "max_diff_s": 0.01,
+    "loss_gap_s": 1.0,
+    "rpe_delta": "1 frame",
+    "threads": 1,
+    "native_kernels": true,
+    "cuda": false
+   },
+   "pieces": 1,
+   "imu_faults": 0,
+   "smoothed_converged": true,
+   "coverage_percent": 100.0,
+   "losses": {
+    "count": 0,
+    "losses": [],
+    "recover_median_s": null,
+    "recover_max_s": null,
+    "start_s": 0.0,
+    "lost_share": 0.0,
+    "longest_gap_s": 0.3500001279999907,
+    "pieces_ate_m": 2.077611797624668
+   },
+   "ate_m": 2.077611797624668,
+   "ate_deg": 4.947164951722439,
+   "rpe_m": 0.01938434980488064,
+   "rpe_deg": 0.14902799880386802,
+   "kitti_percent": null,
+   "kitti_deg_per_100m": null,
+   "reference_check": "FAULT the reference's stamps are 2.1 ms too late (+- 0.1); FAULT the reference's clock runs fast: its stamps move by 13.0 ms over the 115 s; FAULT from 40.4 to 41.2 s the reference is 1.05 m long and the sensor's path 1.29 m; FAULT from 69.2 to 70.2 s the reference is 0.79 m long and the sensor's path 0.43 m; FAULT from 70.6 to 73.2 s the reference is 1.96 m long and the sensor's path 3.02 m; FAULT from 73.4 to 74.2 s the reference is 0.02 m long and the sensor's path 0.41 m; FAULT from 74.6 to 76.0 s the reference is 0.22 m long and the sensor's path 0.87 m; FAULT from 89.4 to 89.8 s the reference is 0.07 m long and the sensor's path 0.22 m; FAULT from 105.8 to 108.6 s the reference is 2.52 m long and the sensor's path 3.85 m; FAULT from 109.2 to 110.4 s the reference is 0.07 m long and the sensor's path 0.48 m; FAULT from 111.4 to 112.6 s the reference is 0.15 m long and the sensor's path 0.69 m; FAULT from 112.8 to 114.8 s the reference is -0.01 m long and the sensor's path 1.34 m; this compares two trajectories of what is taken to be one body and cannot say which of them is wrong (times in s after the reference's first pose)",
+   "score_error": null,
+   "keyframe_ate_m": 2.020872928761624,
+   "smoothed_ate_m": 0.444436254731392,
+   "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13980HX",
+    "logical_cpus": 32,
+    "cpus_of_the_run": 15,
+    "memory_gb": 67.1,
+    "system": "Linux 6.8.0-163-generic",
+    "python": "3.10.12",
+    "numpy": "1.26.4",
+    "scipy": "1.15.3",
+    "blas": [
+     "openblas None, code for Prescott, 1 threads",
+     "openblas 0.3.23.dev, code for Prescott, 1 threads",
+     "openblas 0.3.28, code for Haswell, 1 threads"
+    ],
+    "opencv": "4.10.0"
+   },
+   "warnings": [
+    {
+     "first": "RuntimeWarning: only 3% of the tracks have a stereo match: is row_offset right (vo.stereo_row_offset measures it), and is the left image given first, are both exposed alike (equal_exposure)?",
+     "times": 1
+    },
+    {
+     "first": "RuntimeWarning: fewer than 15 tracks from one keyframe to the next since 69.380 s: the states are the IMU's alone, marked lost",
+     "times": 3
+    }
+   ],
+   "use": "development"
+  },
+  {
+   "pipeline": "stereo_inertial",
+   "sequence": "V2_03_difficult",
+   "frames_asked": 0,
+   "draw": 3,
+   "version": {
+    "commit": "6e84293",
+    "uncommitted": false
+   },
+   "tool": "c03ab2f62836",
+   "date": "2026-12-30",
+   "status": "ok",
+   "frames": 1921,
+   "poses": 1891,
+   "frames_lost": 10,
+   "frames_without_pose": 20,
+   "ms_per_frame_median": 10.049707001599018,
+   "ms_per_frame_p95": 19.831735000479966,
+   "finish_s": 17.838821694997023,
+   "load_max": 3.087890625,
+   "times_usable": true,
+   "base_mb": 151.40864,
+   "peak_mb": 454.537216,
+   "finish_peak_mb": 792.190976,
+   "settings": {
+    "constructor": {
+     "prior_sig": [
+      0.01,
+      0.01,
+      0.01,
+      0.001,
+      0.001,
+      0.001,
+      0.05,
+      0.05,
+      0.05,
+      0.005,
+      0.005,
+      0.005,
+      0.05,
+      0.05,
+      0.05
+     ],
+     "every": 2,
+     "equal_exposure": true,
+     "fej": true,
+     "imu_range": null,
+     "covariance": false,
+     "keep": true
+    },
+    "noise": {
+     "g": 0.00016968,
+     "a": 0.002,
+     "bg": 1.9393e-05,
+     "ba": 0.003
+    },
+    "output": "the state images() returned for each pair, rectification and IMU samples timed with it",
+    "align": "se3",
+    "max_diff_s": 0.01,
+    "loss_gap_s": 1.0,
+    "rpe_delta": "1 frame",
+    "threads": 1,
+    "native_kernels": true,
+    "cuda": false
+   },
+   "pieces": 1,
+   "imu_faults": 0,
+   "smoothed_converged": true,
+   "coverage_percent": 100.0,
+   "losses": {
+    "count": 0,
+    "losses": [],
+    "recover_median_s": null,
+    "recover_max_s": null,
+    "start_s": 0.0,
+    "lost_share": 0.0,
+    "longest_gap_s": 0.5500001279999935,
+    "pieces_ate_m": 2.2509936683696323
+   },
+   "ate_m": 2.2509936683696323,
+   "ate_deg": 6.90808784866553,
+   "rpe_m": 0.021506698169797337,
+   "rpe_deg": 0.14716903483520688,
+   "kitti_percent": null,
+   "kitti_deg_per_100m": null,
+   "reference_check": "FAULT the reference's stamps are 2.1 ms too late (+- 0.1); FAULT the reference's clock runs fast: its stamps move by 12.8 ms over the 115 s; FAULT from 67.0 to 67.4 s the reference is 0.28 m long and the sensor's path 0.15 m; FAULT from 69.2 to 70.0 s the reference is 0.63 m long and the sensor's path 0.37 m; FAULT from 70.6 to 72.8 s the reference is 1.96 m long and the sensor's path 2.79 m; FAULT from 73.4 to 74.2 s the reference is -0.03 m long and the sensor's path 0.35 m; FAULT from 74.6 to 76.6 s the reference is 0.13 m long and the sensor's path 1.32 m; FAULT from 106.0 to 109.0 s the reference is 2.56 m long and the sensor's path 3.90 m; FAULT from 109.4 to 110.4 s the reference is 0.02 m long and the sensor's path 0.32 m; FAULT from 111.2 to 114.8 s the reference is 0.07 m long and the sensor's path 2.67 m; this compares two trajectories of what is taken to be one body and cannot say which of them is wrong (times in s after the reference's first pose)",
+   "score_error": null,
+   "keyframe_ate_m": 2.1929861848931598,
+   "smoothed_ate_m": 0.47793316828358323,
+   "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13980HX",
+    "logical_cpus": 32,
+    "cpus_of_the_run": 15,
+    "memory_gb": 67.1,
+    "system": "Linux 6.8.0-163-generic",
+    "python": "3.10.12",
+    "numpy": "1.26.4",
+    "scipy": "1.15.3",
+    "blas": [
+     "openblas 0.3.28, code for Haswell, 1 threads",
+     "openblas 0.3.23.dev, code for Prescott, 1 threads",
+     "openblas None, code for Prescott, 1 threads"
+    ],
+    "opencv": "4.10.0"
+   },
+   "warnings": [
+    {
+     "first": "RuntimeWarning: only 3% of the tracks have a stereo match: is row_offset right (vo.stereo_row_offset measures it), and is the left image given first, are both exposed alike (equal_exposure)?",
+     "times": 1
+    },
+    {
+     "first": "RuntimeWarning: fewer than 15 tracks from one keyframe to the next since 69.380 s: the states are the IMU's alone, marked lost",
+     "times": 3
+    }
+   ],
+   "use": "development"
+  },
+  {
+   "pipeline": "stereo_inertial",
+   "sequence": "V2_03_difficult",
+   "frames_asked": 0,
+   "draw": 4,
+   "version": {
+    "commit": "6e84293",
+    "uncommitted": false
+   },
+   "tool": "c03ab2f62836",
+   "date": "2026-12-30",
+   "status": "ok",
+   "frames": 1921,
+   "poses": 1895,
+   "frames_lost": 6,
+   "frames_without_pose": 20,
+   "ms_per_frame_median": 9.20295600371901,
+   "ms_per_frame_p95": 19.73931700194953,
+   "finish_s": 25.519249190001574,
+   "load_max": 3.31103515625,
+   "times_usable": true,
+   "base_mb": 151.126016,
+   "peak_mb": 454.10304,
+   "finish_peak_mb": 792.817664,
+   "settings": {
+    "constructor": {
+     "prior_sig": [
+      0.01,
+      0.01,
+      0.01,
+      0.001,
+      0.001,
+      0.001,
+      0.05,
+      0.05,
+      0.05,
+      0.005,
+      0.005,
+      0.005,
+      0.05,
+      0.05,
+      0.05
+     ],
+     "every": 2,
+     "equal_exposure": true,
+     "fej": true,
+     "imu_range": null,
+     "covariance": false,
+     "keep": true
+    },
+    "noise": {
+     "g": 0.00016968,
+     "a": 0.002,
+     "bg": 1.9393e-05,
+     "ba": 0.003
+    },
+    "output": "the state images() returned for each pair, rectification and IMU samples timed with it",
+    "align": "se3",
+    "max_diff_s": 0.01,
+    "loss_gap_s": 1.0,
+    "rpe_delta": "1 frame",
+    "threads": 1,
+    "native_kernels": true,
+    "cuda": false
+   },
+   "pieces": 1,
+   "imu_faults": 0,
+   "smoothed_converged": true,
+   "coverage_percent": 100.0,
+   "losses": {
+    "count": 0,
+    "losses": [],
+    "recover_median_s": null,
+    "recover_max_s": null,
+    "start_s": 0.0,
+    "lost_share": 0.0,
+    "longest_gap_s": 0.3500001279999907,
+    "pieces_ate_m": 2.105166711537364
+   },
+   "ate_m": 2.105166711537364,
+   "ate_deg": 5.242276658593722,
+   "rpe_m": 0.018810270593459227,
+   "rpe_deg": 0.1394158967559229,
+   "kitti_percent": null,
+   "kitti_deg_per_100m": null,
+   "reference_check": "FAULT the reference's stamps are 2.2 ms too late (+- 0.1); FAULT the reference's clock runs fast: its stamps move by 13.0 ms over the 115 s; FAULT from 40.2 to 42.2 s the reference is 2.57 m long and the sensor's path 3.17 m; FAULT from 66.8 to 67.4 s the reference is 0.44 m long and the sensor's path 0.26 m; FAULT from 69.0 to 70.2 s the reference is 0.99 m long and the sensor's path 0.61 m; FAULT from 70.4 to 73.2 s the reference is 2.07 m long and the sensor's path 3.17 m; FAULT from 73.6 to 74.2 s the reference is 0.03 m long and the sensor's path 0.32 m; FAULT from 74.6 to 77.0 s the reference is 0.15 m long and the sensor's path 1.52 m; FAULT from 105.8 to 109.0 s the reference is 2.67 m long and the sensor's path 4.35 m; FAULT from 113.2 to 114.8 s the reference is 0.01 m long and the sensor's path 0.88 m; this compares two trajectories of what is taken to be one body and cannot say which of them is wrong (times in s after the reference's first pose)",
+   "score_error": null,
+   "keyframe_ate_m": 2.0399801279657033,
+   "smoothed_ate_m": 0.41071392018094793,
+   "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13980HX",
+    "logical_cpus": 32,
+    "cpus_of_the_run": 15,
+    "memory_gb": 67.1,
+    "system": "Linux 6.8.0-163-generic",
+    "python": "3.10.12",
+    "numpy": "1.26.4",
+    "scipy": "1.15.3",
+    "blas": [
+     "openblas 0.3.23.dev, code for Prescott, 1 threads",
+     "openblas None, code for Prescott, 1 threads",
+     "openblas 0.3.28, code for Haswell, 1 threads"
+    ],
+    "opencv": "4.10.0"
+   },
+   "warnings": [
+    {
+     "first": "RuntimeWarning: only 3% of the tracks have a stereo match: is row_offset right (vo.stereo_row_offset measures it), and is the left image given first, are both exposed alike (equal_exposure)?",
+     "times": 1
+    },
+    {
+     "first": "RuntimeWarning: fewer than 15 tracks from one keyframe to the next since 72.780 s: the states are the IMU's alone, marked lost",
+     "times": 2
+    }
+   ],
+   "use": "development"
   }
  ],
  "compared": {
@@ -7294,7 +7939,7 @@
   "2_orbslam3": {
    "title": "Against ORB-SLAM3",
    "text": [
-    "Commit a0c477c, 2026-12-30.",
+    "Commit 6e84293, 2026-12-30.",
     "",
     "ORB-SLAM3 v1.0 (commit 4452a3c, the authors' settings) against `KeyframeSLAM` (stereo) and `StereoInertial`, on the frames that every run of both has a",
     "pose of; 5 draws of ours. ORB-SLAM3 was stored for KITTI 00 and the V2 flights only.",
@@ -7307,6 +7952,8 @@
     "- Inertial: `StereoInertial` gives each pose when the frame comes and closes no loop. ORB-SLAM3's file holds every frame as corrected",
     "  after the run, so **causal against corrected: not matched, in ORB-SLAM3's favour**. 'no loops' is ORB-SLAM3 with loop closing off.",
     "  The keyframe rows score both at the keyframes of ours, which the window has smoothed: closer to matched, still not equal",
+    "- 'both corrected': `StereoInertial.smooth()` after the last frame against ORB-SLAM3 with its loop closing, both at the keyframes of ours.",
+    "  Matched in that both have seen the whole flight; ORB-SLAM3 still runs at the camera's rate and ours takes what it needs",
     "- 'images with a pose': of the worst run of each side; errors are on the common frames only, so a system that drops hard frames is flattered",
     "- All sequences are development data of SLAMFoundry (`registry.csv`)",
     "",
@@ -7315,6 +7962,7 @@
     "- inertial, no loops: V2_01_easy 12 runs, load 3 to 52; V2_02_medium 12 runs, load 4 to 73",
     "- inertial, loops: V2_01_easy 10 runs, load not recorded, three runs side by side; V2_02_medium 10 runs, load not recorded, three runs side by side",
     "- inertial, no loops, keyframes: V2_01_easy 12 runs, load 3 to 52; V2_02_medium 12 runs, load 4 to 73",
+    "- inertial, both corrected: V2_01_easy 10 runs, load not recorded, three runs side by side; V2_02_medium 10 runs, load not recorded, three runs side by side; V2_03_difficult 10 runs, load not recorded, three runs side by side",
     ""
    ],
    "tables": [
@@ -7487,10 +8135,58 @@
        "18 % or more"
       ]
      ]
+    },
+    {
+     "header": [
+      "sequence",
+      "error",
+      "common frames of fed",
+      "ours",
+      "theirs",
+      "images with a pose, ours / theirs",
+      "verdict",
+      "p",
+      "these runs would show"
+     ],
+     "rows": [
+      [
+       "inertial, both corrected: V2_01_easy",
+       "ATE, cm",
+       "1097 of 1140",
+       "3.0 (2.8 to 3.2)",
+       "3.7 (2.8 to 4.0)",
+       "100.0 % / 96.2 %",
+       "ours better",
+       "0.013",
+       "16 % or more"
+      ],
+      [
+       "inertial, both corrected: V2_02_medium",
+       "ATE, cm",
+       "1138 of 1174",
+       "1.5 (1.4 to 1.5)",
+       "1.4 (1.2 to 4.4)",
+       "100.0 % / 96.9 %",
+       "cannot tell",
+       "0.310",
+       "42 % or more"
+      ],
+      [
+       "inertial, both corrected: V2_03_difficult",
+       "ATE, cm",
+       "906 of 961",
+       "48.4 (41.9 to 67.3)",
+       "3.7 (1.8 to 25.9)",
+       "100.0 % / 94.3 %",
+       "**ours worse**",
+       "0.001",
+       "64 % or more"
+      ]
+     ]
     }
    ],
    "version": {
-    "commit": "a0c477c",
+    "commit": "6e84293",
     "uncommitted": false
    },
    "date": "2026-12-30"

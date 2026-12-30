@@ -56,6 +56,7 @@ Library at commit 6e84293, 8cbcba0, a0c477c, run on 2026-12-30. Median of the ru
 | `stereo_inertial` | V1_01_easy | 5 of 5 | 4.6 (4.5 to 4.7) | 3.9 (3.6 to 4.0) (keyframes) | - | 0 | 10 (9 to 10) | 559 (558 to 560) |
 | `stereo_inertial` | V2_01_easy | 5 of 5 | 4.5 (4.2 to 4.7) | 3.1 (3.0 to 3.4) (keyframes) | - | 0 | 12 (11 to 12) | 488 (487 to 489) |
 | `stereo_inertial` | V2_02_medium | 5 of 5 | 4.6 (3.6 to 5.3) | 1.5 (1.4 to 1.5) (keyframes) | - | 0 | 10 (10 to 11) | 496 (495 to 497) |
+| `stereo_inertial` | V2_03_difficult | 5 of 5 | 223.6 (207.8 to 311.1) | 47.8 (41.1 to 65.9) (keyframes) | - | 10 (6 to 14) | 10 (9 to 11) | 454 (452 to 455) |
 
 ## Against KISS-ICP
 
@@ -84,7 +85,7 @@ both scored from the same scan on.
 
 ## Against ORB-SLAM3
 
-Commit a0c477c, 2026-12-30.
+Commit 6e84293, 2026-12-30.
 
 ORB-SLAM3 v1.0 (commit 4452a3c, the authors' settings) against `KeyframeSLAM` (stereo) and `StereoInertial`, on the frames that every run of both has a
 pose of; 5 draws of ours. ORB-SLAM3 was stored for KITTI 00 and the V2 flights only.
@@ -97,6 +98,8 @@ pose of; 5 draws of ours. ORB-SLAM3 was stored for KITTI 00 and the V2 flights o
 - Inertial: `StereoInertial` gives each pose when the frame comes and closes no loop. ORB-SLAM3's file holds every frame as corrected
   after the run, so **causal against corrected: not matched, in ORB-SLAM3's favour**. 'no loops' is ORB-SLAM3 with loop closing off.
   The keyframe rows score both at the keyframes of ours, which the window has smoothed: closer to matched, still not equal
+- 'both corrected': `StereoInertial.smooth()` after the last frame against ORB-SLAM3 with its loop closing, both at the keyframes of ours.
+  Matched in that both have seen the whole flight; ORB-SLAM3 still runs at the camera's rate and ours takes what it needs
 - 'images with a pose': of the worst run of each side; errors are on the common frames only, so a system that drops hard frames is flattered
 - All sequences are development data of SLAMFoundry (`registry.csv`)
 
@@ -105,6 +108,7 @@ pose of; 5 draws of ours. ORB-SLAM3 was stored for KITTI 00 and the V2 flights o
 - inertial, no loops: V2_01_easy 12 runs, load 3 to 52; V2_02_medium 12 runs, load 4 to 73
 - inertial, loops: V2_01_easy 10 runs, load not recorded, three runs side by side; V2_02_medium 10 runs, load not recorded, three runs side by side
 - inertial, no loops, keyframes: V2_01_easy 12 runs, load 3 to 52; V2_02_medium 12 runs, load 4 to 73
+- inertial, both corrected: V2_01_easy 10 runs, load not recorded, three runs side by side; V2_02_medium 10 runs, load not recorded, three runs side by side; V2_03_difficult 10 runs, load not recorded, three runs side by side
 
 
 | sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict, on this recording | p | these runs would show |
@@ -128,6 +132,12 @@ pose of; 5 draws of ours. ORB-SLAM3 was stored for KITTI 00 and the V2 flights o
 |---|---|---|---|---|---|---|---|---|
 | inertial, no loops, keyframes: V2_01_easy | ATE, cm | 1097 of 1140 | 4.4 (4.0 to 4.5) | 3.6 (3.2 to 3.9) | 100.0 % / 96.2 % | **ours worse** | 0.000 | 11 % or more |
 | inertial, no loops, keyframes: V2_02_medium | ATE, cm | 1138 of 1174 | 4.4 (3.3 to 5.1) | 2.2 (1.8 to 2.5) | 100.0 % / 96.9 % | **ours worse** | 0.000 | 18 % or more |
+
+| sequence | error | common frames of fed | ours | theirs | images with a pose, ours / theirs | verdict, on this recording | p | these runs would show |
+|---|---|---|---|---|---|---|---|---|
+| inertial, both corrected: V2_01_easy | ATE, cm | 1097 of 1140 | 3.0 (2.8 to 3.2) | 3.7 (2.8 to 4.0) | 100.0 % / 96.2 % | ours better | 0.013 | 16 % or more |
+| inertial, both corrected: V2_02_medium | ATE, cm | 1138 of 1174 | 1.5 (1.4 to 1.5) | 1.4 (1.2 to 4.4) | 100.0 % / 96.9 % | cannot tell | 0.310 | 42 % or more |
+| inertial, both corrected: V2_03_difficult | ATE, cm | 906 of 961 | 48.4 (41.9 to 67.3) | 3.7 (1.8 to 25.9) | 100.0 % / 94.3 % | **ours worse** | 0.001 | 64 % or more |
 
 ## Against GTSAM on pose graphs
 
