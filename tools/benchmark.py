@@ -59,7 +59,8 @@ from slamfoundry.core.types import Trajectory                            # noqa:
 from slamfoundry.io import euroc, kitti                                  # noqa: E402
 
 EUROC = "V1_01_easy", "V2_01_easy", "V2_02_medium", "MH_01_easy", "MH_03_medium"
-RUNS = {"lio": ("kitti_00",), "lidar_slam": ("kitti_00",), "keyframe_slam": ("kitti_00", *EUROC), "stereo_inertial": EUROC}
+RUNS = {"lio": ("kitti_00",), "lidar_slam": ("kitti_00",), "keyframe_slam": ("kitti_00", *EUROC),
+        "stereo_inertial": (*EUROC, "V2_03_difficult")}
 DRAWS = {"keyframe_slam": 5, "stereo_inertial": 5}                       # runs per entry; 1 for what is not named here
 FORMAT = 2                                                               # of the record
 KITTI_FRAMES = 1000                                                      # of KITTI 00 in the record; an EuRoC flight is run whole

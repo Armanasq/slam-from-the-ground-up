@@ -39,7 +39,7 @@ causal against causal and corrected against corrected.
 
 ## Results
 
-Library at commit 8cbcba0, a0c477c, run on 2026-12-30. Median of the runs, and in brackets the least and the most.
+Library at commit 6e84293, 8cbcba0, a0c477c, run on 2026-12-30. Median of the runs, and in brackets the least and the most.
 
 | pipeline | sequence | runs | ATE causal, cm | ATE corrected, cm | KITTI % causal / corrected | lost frames | ms per frame | peak MB |
 |---|---|---|---|---|---|---|---|---|
@@ -51,11 +51,11 @@ Library at commit 8cbcba0, a0c477c, run on 2026-12-30. Median of the runs, and i
 | `keyframe_slam` | kitti_00 | 5 of 5 | 92.1 (90.1 to 108.4) | 92.1 (90.0 to 108.4) | 1.08 (1.06 to 1.14) / 1.08 (1.06 to 1.14) | 0 | 23 (22 to 23) | 318 (316 to 321) |
 | `lidar_slam` | kitti_00 | 1 of 1 | 67.4 | 67.4 | 1.17 / 1.17 | 0 | 9 | 269 |
 | `lio` | kitti_00 | 1 of 1 | 67.4 | - | 1.17 | 0 | 8 | 137 |
-| `stereo_inertial` | MH_01_easy | 5 of 5 | 12.5 (10.7 to 13.1) | 12.4 (10.6 to 13.0) (keyframes) | - | 0 | 10 | 283 (282 to 283) |
-| `stereo_inertial` | MH_03_medium | 5 of 5 | 18.3 (16.0 to 21.2) | 18.3 (15.9 to 21.1) (keyframes) | 0.32 (0.28 to 0.39) | 0 | 9 (9 to 10) | 272 (271 to 272) |
-| `stereo_inertial` | V1_01_easy | 5 of 5 | 4.6 (4.5 to 4.7) | 4.6 (4.5 to 4.8) (keyframes) | - | 0 | 10 (10 to 11) | 275 (274 to 275) |
-| `stereo_inertial` | V2_01_easy | 5 of 5 | 4.5 (4.2 to 4.7) | 4.5 (4.2 to 4.7) (keyframes) | - | 0 | 12 (11 to 12) | 266 (266 to 267) |
-| `stereo_inertial` | V2_02_medium | 5 of 5 | 4.6 (3.6 to 5.3) | 4.4 (3.3 to 5.1) (keyframes) | - | 0 | 11 | 267 (266 to 268) |
+| `stereo_inertial` | MH_01_easy | 5 of 5 | 12.5 (10.7 to 13.1) | 3.8 (3.4 to 4.6) (keyframes) | - | 0 | load too high | 643 (643 to 644) |
+| `stereo_inertial` | MH_03_medium | 5 of 5 | 18.3 (16.0 to 21.2) | 3.4 (3.3 to 4.0) (keyframes) | 0.32 (0.28 to 0.39) | 0 | load too high | 537 (534 to 537) |
+| `stereo_inertial` | V1_01_easy | 5 of 5 | 4.6 (4.5 to 4.7) | 3.9 (3.6 to 4.0) (keyframes) | - | 0 | 10 (9 to 10) | 559 (558 to 560) |
+| `stereo_inertial` | V2_01_easy | 5 of 5 | 4.5 (4.2 to 4.7) | 3.1 (3.0 to 3.4) (keyframes) | - | 0 | 12 (11 to 12) | 488 (487 to 489) |
+| `stereo_inertial` | V2_02_medium | 5 of 5 | 4.6 (3.6 to 5.3) | 1.5 (1.4 to 1.5) (keyframes) | - | 0 | 10 (10 to 11) | 496 (495 to 497) |
 
 ## Against KISS-ICP
 
