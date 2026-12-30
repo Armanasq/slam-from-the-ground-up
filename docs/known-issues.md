@@ -148,10 +148,11 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `KeyframeSLAM.step` takes depth images, but only for ORB features, and `profile.TwoThreadModel` passes on stereo pairs only
 - `KeyframeSLAM.localise` refuses an image of another size, not one of the same size from another camera or not rectified
 - `KeyframeSLAM` has more error than ORB-SLAM3 over all of KITTI 00: ATE 1.54 against 1.19 m and KITTI translation 0.85 against 0.68 %, medians of 5 and 3 runs, loops on in both
-  (`benchmarks.md`). On V2_01 and V2_02 five runs cannot tell the two apart, and on V2_02 one grey level of image noise moves our ATE from 4.7 to 22 cm
-- `vio.StereoInertial` has more error than ORB-SLAM3 with two cameras and an IMU on V2_01 and V2_02: 4.4 against 3.6 cm and 4.6 against 2.2 cm with loop closing off there. ORB-SLAM3's
-  file holds poses as corrected after the run and ours are as given out. With both corrected, ours by `smooth()` and at its keyframes, it is 3.0 against 3.7 cm on V2_01 (p = 0.013), and
-  on V2_02, 1.5 against 1.4 cm, five and ten runs cannot tell the two apart (`benchmarks.md`). What is left of the gap is in the poses given out during the flight: an old place is not recognised there
+  (`benchmarks.md`). On two drives that no part of the library had seen it is 1.68 against 1.05 % on KITTI 09 and 0.63 against 0.66 % on KITTI 10, where the runs cannot tell the two apart. Its distances are too long: over pieces of
+  100 frames the path is 1.2 % longer than the reference's on KITTI 05 and 1.4 % on 06, where that of LiDAR odometry is within 0.2 %, 0.7 % on 09 (ORB-SLAM3 0.4 %) and 0.0 % on 00. The cause is open. On V2_01 and V2_02 five runs cannot tell the two apart, and on V2_02 one grey level of image noise moves our ATE from 4.7 to 22 cm
+- `vio.StereoInertial` has more error than ORB-SLAM3 with two cameras and an IMU on V2_01 and V2_02: 4.4 against 3.6 cm and 4.1 against 2.2 cm with loop closing off there. ORB-SLAM3's
+  file holds poses as corrected after the run and ours are as given out. With both corrected, ours by `smooth()` and at its keyframes, it is 3.0 against 3.7 cm on V2_01 (p = 0.008), and
+  on V2_02, 1.3 against 1.4 cm, and V2_03, 5.5 against 3.7 cm, five and ten runs cannot tell the two apart (`benchmarks.md`). What is left of the gap is in the poses given out during the flight: an old place is not recognised there
 - Where the two cameras differ in brightness, `vio.StereoInertial` corrects the pair (from 5 % on). On V2_03, where the right image is half as bright for long stretches, the ATE of the keyframes is 96 to 115 mm with it and was
   2.0 to 3.1 m without (five runs each). It was found on V2_03, and on three flights not looked at before, MH_02, MH_04 and MH_05, it does no harm: the medians of eight runs are 0.998, 1.055 and 0.963 times those without it. No fresh
   flight with such a difference in brightness was at hand, so the gain itself rests on V2_03 alone, and a share of the pairs there still finds too few matches
@@ -160,9 +161,13 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   sparse Cholesky factorisation and a fifth its assembly (`native-kernels.md`, "The reduced camera matrix"). `StereoInertial(keep=True)` keeps about 190 kB per keyframe for it and gives none back before a new piece. It looks for a lost point only from views within 1 m and 32
   degrees of where the point was tracked, so a place passed in the other direction gives nothing. It starts from the states it is given and drops what does not fit them, so states that are far off
   lose their points. It corrects the newest piece only, and gives no covariance
+- `lio.Odometry` reports scans `lost` that are not: on KITTI 09, held out until then, 1.25 s, because the scans matched 0.46 to 0.49 of their points and `min_share` is 0.49, set on KITTI 00. Their steps were off by 1 to 5 cm, as before
+  and after. And it misses errors: with a handheld LiDAR alone in a basement (Hilti 2022 exp14) 196 of 669 scans end a second whose turn is wrong by more than 2 deg, and 28 scans are marked. How far a scan's pose lies from the
+  predicted one goes with the error there (rank correlation 0.85), the matched share hardly (0.24). A start of the registration from the true motion leaves 174 of the 196
+- The reference of KITTI 00 has a constant step of 0.86 m for its first 14 scans, where the cameras, `lio.Odometry` and KISS-ICP all find the car gaining speed from 0.69 to 0.85 m a scan
 - `lio.Odometry` drifts more than KISS-ICP on KITTI 00, 1.00 against 0.91 % in KITTI's translation measure, although its ATE is lower (3.66 against
   3.95 m, without loop closing). That is on the scans as KITTI gives them; with the vertical angle of their beams corrected on both sides ours is at
-  0.52 and KISS-ICP at 0.53 %. The larger part of the gap is which point a voxel of the registration cloud keeps: the first in array order, in KITTI's
+  0.52 and KISS-ICP at 0.53 %. KITTI 09 and 10, which nothing here had seen, say the same: 1.10 against 0.87 and 1.43 against 1.39 % as published, 0.52 against 0.54 and 0.51 against 0.51 % corrected. The larger part of the gap is which point a voxel of the registration cloud keeps: the first in array order, in KITTI's
   files the highest beam's. On the first half of the drive KISS-ICP, given our two thinnings, drifts in rotation as much as we do.
   `src_central=True` takes the point nearest the voxel's centre; on frames 2270 to 4540 it gives 0.83 % against 0.97, KISS-ICP 0.78. It is off by
   default, so that results stay as they were, and it moves the footing of the share limit: one of 150 scans from elsewhere in the city then matched
