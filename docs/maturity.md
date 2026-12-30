@@ -25,7 +25,7 @@ The row of `slamfoundry.vio` stands for `estimation/vio.py` and the parts it is 
 | `slamfoundry.spline` | `tests/test_spline.py`: SciPy, hand-derived matrices | course chapter 22, EuRoC V2_01 | none |
 | `slamfoundry.core.time` | `tests/test_time.py`: digits written by hand | `tests/test_time.py`: EuRoC V1_03 stamps | `tests/test_time.py`: EuRoC V1_03 stamps |
 | `slamfoundry.types` | `tests/test_contracts.py`: values counted by hand, SciPy | none | none |
-| `slamfoundry.io.bag` | `tests/test_bag.py`: a bag written and read by ROS 2 Humble | none: `docs/known-issues.md` names a simulator's recording only | none |
+| `slamfoundry.io.bag` | `tests/test_bag.py`: a bag written and read by ROS 2 Humble | `docs/known-issues.md`: a LiDAR and IMU recording, Hilti 2022 exp14 | none |
 | `slamfoundry.datasets` | `tests/test_io.py`: the files' own text split by hand | course chapter 01, KITTI and EuRoC | none |
 | `slamfoundry.io.euroc` | `tests/test_io.py`: the files' own text split by hand | `tests/test_io.py`: EuRoC V2_01 | none |
 | `slamfoundry.io.kalibr` | `tests/test_kalibr.py`: PyYAML, EuRoC's own calibration files | `tests/test_kalibr.py`: calibration files of EuRoC and others | none |
@@ -55,7 +55,7 @@ The row of `slamfoundry.vio` stands for `estimation/vio.py` and the parts it is 
 | `slamfoundry.calib` | `tests/test_calib.py`: simulations with exact truth, closed forms | course chapter 21, EuRoC V2_01 | none |
 | `slamfoundry.filters` | `tests/test_filters.py`: NumPy least squares, closed forms | course chapter 04, EuRoC | none |
 | `slamfoundry.fusion` | `tests/test_fusion.py`: GTSAM, SciPy, circle geometry | none: course chapter 23 takes KITTI 00's true poses and simulates wheels and GNSS | none |
-| `slamfoundry.lio` | `tests/test_lio.py`: LAPACK, brute force, textbook Kalman update | course chapter 26, KITTI 00 | `docs/native-kernels.md`: the kernel on KITTI 00 scans 1000 to 1149 |
+| `slamfoundry.lio` | `tests/test_lio.py`: LAPACK, brute force, textbook Kalman update | course chapter 26, KITTI 00; `docs/known-issues.md`: `LIO` with an IMU on Hilti 2022 exp14 | `docs/native-kernels.md`: the kernel on KITTI 00 scans 1000 to 1149 |
 | `slamfoundry.vio` | `tests/test_vio.py`: GTSAM, finite differences, simulator truth; `tests/test_smooth.py` for `smooth`: simulator truth, rendered images, finite differences | course chapter 20, EuRoC; `smooth`: five EuRoC flights; fisheye pairs: `docs/known-issues.md`, TUM-VI rooms 1 and 2 | `docs/msckf-diagnosis.md`: EuRoC V1_03, opened once (not `smooth`); `docs/known-issues.md`: a fisheye pair on TUM-VI rooms 3 to 6, tested once |
 | `slamfoundry.dynamic` | `tests/test_dynamic.py`: OpenCV, TUM's associate.py, closed forms | course chapter 29, TUM fr3 | none |
 | `slamfoundry.grid` | `tests/test_grid.py`: GTSAM, brute force, synthetic scenes | course chapter 25, KITTI 00 | `docs/native-kernels.md`: the kernel on scans not used before |

@@ -1,5 +1,5 @@
 """A ROS 2 node around slamfoundry's LiDAR-inertial odometry (lio.LIO): PointCloud2 and Imu in; odometry, tf and diagnostics out. Written for
-Humble. It has run on made-up recordings only: no recording of a real LiDAR with an IMU was at hand.
+Humble. Under ROS it has run on made-up recordings only; how its estimator did on one real recording is in docs/known-issues.md.
 
     source /opt/ros/humble/setup.bash
     PYTHONPATH=<this repository>:$PYTHONPATH /usr/bin/python3 ros2/lidar_inertial_node.py --ros-args -p imu_noise:=imu.yaml \

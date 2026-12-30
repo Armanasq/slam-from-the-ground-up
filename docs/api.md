@@ -3,7 +3,7 @@
 Written by `python tools/make_api.py` from the docstrings and from [the evidence table](maturity.md). Do not edit it.
 A name is public if it does not start with `_`. Modules stand in the order of the [layers](architecture.md).
 
-Of 57 modules, 57 have a test against an answer from outside slamfoundry, 48 a recorded run on real data and 19 a check on data held back.
+Of 57 modules, 57 have a test against an answer from outside slamfoundry, 49 a recorded run on real data and 19 a check on data held back.
 
 - [`slamfoundry.core.frames`](#slamfoundrycoreframes)
 - [`slamfoundry.core.lie`](#slamfoundrycorelie)
@@ -1372,7 +1372,7 @@ Trajectory
 `slamfoundry/io/bag.py`
 
 - Independent answer: `tests/test_bag.py`: a bag written and read by ROS 2 Humble
-- Real data: none: `docs/known-issues.md` names a simulator's recording only
+- Real data: `docs/known-issues.md`: a LiDAR and IMU recording, Hilti 2022 exp14
 - Held back: none
 
 ~~~~text
@@ -5750,7 +5750,7 @@ drift_variance(p, qc, sig_r)
 `slamfoundry/estimation/lio.py`
 
 - Independent answer: `tests/test_lio.py`: LAPACK, brute force, textbook Kalman update
-- Real data: course chapter 26, KITTI 00
+- Real data: course chapter 26, KITTI 00; `docs/known-issues.md`: `LIO` with an IMU on Hilti 2022 exp14
 - Held back: `docs/native-kernels.md`: the kernel on KITTI 00 scans 1000 to 1149
 
 ~~~~text
