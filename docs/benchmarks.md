@@ -236,7 +236,7 @@ The factorisation is a part of the pose graph and of the bundle adjustment, so t
 | `smoothed_ate_m` | `StereoInertial` only: of `smooth()` after the last frame, of the keyframes of the newest piece |
 | `ms_per_frame_median`, `ms_per_frame_p95`, `finish_s` | time in `step` or `images`, and of the work after the last frame |
 | `load_max`, `times_usable` | a time taken with a load above 4 is not to be used |
-| `base_mb`, `peak_mb` | resident memory before the first frame, and the most up to the last result |
+| `base_mb`, `peak_mb`, `finish_peak_mb` | resident memory before the first frame, the most up to the last frame, and the most up to the last result |
 | `reference_check` | what `score` found wrong with the reference, or could not tell |
 | `warnings`, `stderr_tail` | what the run said |
 

@@ -18,7 +18,8 @@ the median and the range.
 Two trajectories. KeyframeSLAM and LidarSLAM correct the past: ate_m is of trajectory() after the last frame, causal_ate_m of the poses as
 they were given out, one at each frame, which is what a robot would have had. lio.Odometry and StereoInertial give only the latter;
 StereoInertial is run with keep=True, and its corrected one is vio.smooth of the keyframes of its newest piece (smoothed_ate_m), made after the
-last frame and timed in finish_s; keyframe_ate_m is that of the keyframes as they left its window. What smooth keeps is in peak_mb.
+last frame and timed in finish_s; keyframe_ate_m is that of the keyframes as they left its window. What it keeps for smooth is in peak_mb, what smooth
+needs in finish_peak_mb.
 
 The smoke test, --smoke, passes if all of this holds, fixed before the first run:
   1. memory: a run that keeps an array of 100 MB peaks 100 +- 5 MB above one that does not (1 MB is 1e6 bytes, the array is
@@ -303,14 +304,14 @@ def measure(pipeline, sequence, n, keep=None, draw=0):
                 given.append((np.array(T_k), bool(lost_k)))
             if k % 50 == 49:
                 loads.append(os.getloadavg()[0])
+        live = peak_mb()                                                 # before what is done after the last frame, which may take far more
         t = time.perf_counter()
         stamps, T, lost, extra = s["done"]()
         finish = time.perf_counter() - t
-        peak = peak_mb()
         loads.append(os.getloadavg()[0])
         r = {"frames": len(ms), "poses": int((~lost).sum()), "frames_lost": int(lost.sum()), "frames_without_pose": len(ms) - len(stamps),
              "ms_per_frame_median": float(np.median(ms)), "ms_per_frame_p95": float(np.percentile(ms, 95)), "finish_s": finish,
-             "load_max": max(loads), "times_usable": max(loads) <= BUSY, "base_mb": base, "peak_mb": peak,
+             "load_max": max(loads), "times_usable": max(loads) <= BUSY, "base_mb": base, "peak_mb": live, "finish_peak_mb": peak_mb(),
              "settings": {**s["settings"], "align": ALIGN, "max_diff_s": MAX_DIFF, "loss_gap_s": GAP, "rpe_delta": "1 frame", "threads": 1,
                           "native_kernels": _native._on, "cuda": bool(_native._cuda)}}
         keyframes, smoothed = extra.pop("keyframe_trajectory", None), extra.pop("smoothed_trajectory", None)

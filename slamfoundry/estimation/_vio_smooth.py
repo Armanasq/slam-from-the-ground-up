@@ -19,7 +19,7 @@ from ._vio_tracker import _lk
 
 _STATE = dict(x=lie.SE3, s=9)      # one of each per keyframe: the pose T_WB (4, 4), and (v, b_g, b_a); two variables, not five, assemble 3 times faster
 MIN_DISP, HUBER = 3.0, 1.5                          # as Window: px of disparity that places a point; sigmas of the Huber kernel
-BAD_PX, FEW, ROUNDS = 2.45, 1000, 8                 # sqrt of chi2(2 dof) at 0.7 in sigmas; a round that drops 1 point in FEW ends it
+BAD_PX, FEW, ROUNDS = 2.45, 1000, 8                 # in sigmas, the 95 % limit of an error with 2 dof; a round that drops 1 point in FEW ends it
 ARRIVED, ON_THE_WAY = 1e-8, 1e-7                    # a solve stops when a step lowers the cost by less: of what is returned; of what is only a start
 
 
