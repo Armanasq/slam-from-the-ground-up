@@ -161,6 +161,12 @@ class _Structure:
         rank = np.empty_like(order)
         rank[order] = np.arange(len(order))
         self.kr, self.kp = kr[order], kp[order]
+        types = {t for f in factors if any(t == self.elim for t, _ in f.keys) for t, _ in f.keys if t != self.elim}
+        self.cameras = None                             # (type, variable, eliminated variable) of each pair: the form of core/ba.h
+        if e == 3 and len(types) == 1:
+            t = types.pop()
+            d = self.dims[t]                            # a pair's d rows stand together, in the order of the type's scalars
+            self.cameras = t, (self.kr[::d] - self.off[t]) // d, self.kp[::d].copy()
         at = 0
         for q, k in sizes:
             self.ke[q] += ((rank[inv[at:at + k]][:, None] * e + np.arange(e)).ravel(),)
@@ -193,7 +199,10 @@ class _Structure:
 
     def choose(self, sparse=None):
         """self.form: how the reduced matrix S of an elimination is kept, False for dense or (keys, where H_kk goes, _Sparse,
-        the pattern of F by rows) for its non-zero blocks, one block for each pair of kept variables that a factor or an eliminated variable joins.
+        the pattern of F by rows, None) for its non-zero blocks, one block for each pair of kept variables that a factor or an eliminated variable joins.
+        Where the eliminated variables have 3 coordinates, touch one kept type only and the kernels of ba are there, the fourth item is None and
+        the fifth (kernel, ptr, cols, place): the pairs of ba.schur_pattern over that type, and where the numbers of the kernel's blocks go in S.
+        The kernel is held there so that a form and its use agree, also for a report's weakest() called inside _native.off().
         sparse None: by the rule of _may_pay and _pays; True or False: as asked."""
         if isinstance(sparse, str):
             raise ValueError(f"sparse is None, True or False, not {sparse!r}")
@@ -215,9 +224,22 @@ class _Structure:
         if sparse is None and not _pays(matrix):
             return
         keys, e = rows * self.N + full.indices, self.dims[self.elim]
-        F = sp.csr_matrix((np.arange(1, len(self.kr) * e + 1), (np.repeat(self.kr, e), (self.kp[:, None] * e + np.arange(e)).ravel())),
-                          shape=(self.N, self.n[self.elim] * e))                # its numbers: where each of F's goes
-        self.form = keys, np.searchsorted(keys, self.rows * self.N + self.cols), matrix, F
+        F = pairs = None
+        kernel = _native.load("ba") if self.cameras else None
+        if kernel:
+            t, cam, pt = self.cameras
+            C, d = self.n[t], self.dims[t]
+            seen = sp.csr_matrix((np.ones(len(cam)), (pt, cam)), shape=(self.n[self.elim], C))
+            up = sp.triu(seen.T @ seen + sp.identity(C), format="csr")          # sums of counts: nothing cancels
+            up.sort_indices()
+            a = self.off[t] + d * np.repeat(np.arange(C), np.diff(up.indptr))[:, None, None] + np.arange(d)[:, None]
+            b = self.off[t] + d * up.indices.astype(np.int64)[:, None, None] + np.arange(d)
+            place = np.searchsorted(keys, (a * self.N + b).ravel()).astype(np.int32)    # kept with the structure: int32 as _Sparse's indices
+            pairs = kernel, up.indptr.astype(np.int64), up.indices.astype(np.int64), place
+        else:
+            F = sp.csr_matrix((np.arange(1, len(self.kr) * e + 1), (np.repeat(self.kr, e), (self.kp[:, None] * e + np.arange(e)).ravel())),
+                              shape=(self.N, self.n[self.elim] * e))            # its numbers: where each of F's goes
+        self.form = keys, np.searchsorted(keys, self.rows * self.N + self.cols), matrix, F, pairs
 
     # ---------------- every iteration ----------------
 
@@ -231,13 +253,20 @@ class _Structure:
         for q, f in enumerate(prob.factors):
             r, J = _weighted(f, values, self.free)
             JT = np.swapaxes(J, 1, 2)
-            H = JT @ J
+            if e and self.ee[q]:                        # of J^T J only the blocks with a place, one by one: faster than all of it, then cut
+                def block(a, b):
+                    return JT[:, a] @ J[:, :, b]
+            else:                                       # they are all of it
+                H = JT @ J
+
+                def block(a, b):
+                    return H[:, a, b]
             for (sa, sb), at in self.kk[q]:
-                Hkk += np.bincount(at, H[:, sa, sb].ravel(), len(Hkk))
+                Hkk += np.bincount(at, block(sa, sb).ravel(), len(Hkk))
             if e and self.ee[q]:
                 (s, at), (cols, _, kat) = self.ee[q], self.ke[q]
-                Hee += np.bincount(at, H[:, s, s].ravel(), Hee.size).reshape(Hee.shape)
-                Hke += np.bincount(kat, H[:, cols, s].ravel(), Hke.size).reshape(Hke.shape)
+                Hee += np.bincount(at, block(s, s).ravel(), Hee.size).reshape(Hee.shape)
+                Hke += np.bincount(kat, block(cols, s).ravel(), Hke.size).reshape(Hke.shape)
             gf = (JT @ r[..., None])[..., 0]
             at = np.concatenate([self._start(k)[:, None] + np.arange(self.dims[k[0]]) for k in f.keys], 1)
             g += np.bincount(at.ravel(), gf.ravel(), len(g))
@@ -282,28 +311,44 @@ class _Structure:
         """Eliminate: with H_ee = A A^T block by block and F = H_ke A^-T, the reduced matrix is S = H_kk - F F^T
         and the right-hand side b_k - F A^-1 b_e; then x_e = A^-T (A^-1 b_e - F^T x_k). # eq-ba-schur
         S is scaled to a unit diagonal before its Cholesky factorisation, which changes only the rounding: a focal
-        length and a rotation differ by orders of magnitude. S is dense or block-sparse, see choose."""
+        length and a rotation differ by orders of magnitude. S is dense or block-sparse, see choose. Where the kernels
+        of ba assemble it, F is never formed: they take H_ke itself and V^-1 = H_ee^-1, and x_e = V^-1 (b_e - H_ke^T x_k)."""
         if self.form is None:
             self.choose()
         n, e = len(Hee), Hee.shape[1]
-        Ai = np.linalg.inv(np.linalg.cholesky(Hee))                        # A^-1
-        F = np.einsum("ri,rji->rj", Hke, Ai[self.kp])
-        cameras = self._sparse_factor(Hkk, F) if self.form else self._dense_factor(Hkk, F, e)
+        compiled = bool(self.form) and self.form[4] is not None
+        if compiled:
+            Ai, F = self.form[4][0].inverse(Hee), Hke                      # V^-1 and H_ke where the lines below have A^-1 and F
+            cameras = self._sparse_factor(Hkk, F, Ai)
+        else:
+            Ai = np.linalg.inv(np.linalg.cholesky(Hee))                    # A^-1
+            F = np.einsum("ri,rji->rj", Hke, Ai[self.kp])
+            cameras = self._sparse_factor(Hkk, F) if self.form else self._dense_factor(Hkk, F, e)
 
         def solve(b):
             y = np.einsum("pij,pj->pi", Ai, b[self.N:].reshape(n, e))
             rhs = b[:self.N] - np.bincount(self.kr, np.sum(F * y[self.kp], 1), self.N)
             xk = cameras(rhs)
             Ft = np.stack([np.bincount(self.kp, F[:, k] * xk[self.kr], n) for k in range(e)], 1)
-            return np.r_[xk, np.einsum("pji,pj->pi", Ai, y - Ft).ravel()]
+            xe = y - np.einsum("pij,pj->pi", Ai, Ft) if compiled else np.einsum("pji,pj->pi", Ai, y - Ft)
+            return np.r_[xk, xe.ravel()]
         return solve
 
-    def _sparse_factor(self, Hkk, F):
-        """solve(rhs) = S^-1 rhs with S = H_kk - F F^T at the pattern of choose."""
-        keys, own, matrix, at = self.form
-        Fs = sp.csr_matrix((F.ravel()[at.data - 1], at.indices, at.indptr), shape=at.shape)
-        FF = (Fs @ Fs.T).tocoo()
-        S = -np.bincount(np.searchsorted(keys, FF.row.astype(np.int64) * self.N + FF.col), FF.data, len(keys))
+    def _sparse_factor(self, Hkk, F, Vi=None):
+        """solve(rhs) = S^-1 rhs with S = H_kk - F F^T at the pattern of choose. With Vi, F is H_ke and the kernel
+        ba.schur_blocks makes -H_ke V^-1 H_ke^T, its blocks on and above the diagonal, which are all that is read."""
+        keys, own, matrix, at, pairs = self.form
+        if Vi is None:
+            Fs = sp.csr_matrix((F.ravel()[at.data - 1], at.indices, at.indptr), shape=at.shape)
+            FF = (Fs @ Fs.T).tocoo()
+            S = -np.bincount(np.searchsorted(keys, FF.row.astype(np.int64) * self.N + FF.col), FF.data, len(keys))
+        else:
+            t, cam, pt = self.cameras
+            C, d = self.n[t], self.dims[t]
+            kernel, ptr, cols, place = pairs
+            S = np.zeros(len(keys))
+            S[place] = kernel.schur_blocks(np.zeros((C, d, d)), Vi, F.reshape(-1, d, 3), cam, pt, np.zeros((C, d)),
+                                           np.zeros((len(Vi), 3)), ptr, cols)[0].ravel()
         S[own] += Hkk
         return matrix.factor(S)
 

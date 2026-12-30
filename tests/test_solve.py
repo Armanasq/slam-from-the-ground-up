@@ -378,6 +378,70 @@ def test_the_block_sparse_elimination_reaches_the_dense_minimum(native, bal, bet
     assert matrix.n == st.N and len(matrix.ind) < matrix.n * (matrix.n + 1) // 2         # blocks of S are left out
 
 
+class Offsets(fa.Factor):
+    """r = X - t_i + t_j / 2 - z: an eliminated point that meets two variables of one type, at times the same one twice."""
+
+    def __init__(self, i, j, p, z):
+        super().__init__([("T", i), ("T", j), ("X", p)], fa.Noise.sigmas(np.ones(3)))
+        self.z = z
+
+    def error(self, Ti, Tj, X, jac=True):
+        r = X - Ti[:, :3, 3] + 0.5 * Tj[:, :3, 3] - self.z
+        if not jac:
+            return r, None
+        O = np.zeros((len(r), 3, 3))
+        return r, [np.concatenate([-Ti[:, :3, :3], O], 2), np.concatenate([0.5 * Tj[:, :3, :3], O], 2),
+                   np.broadcast_to(np.eye(3), O.shape)]
+
+
+class Tied(fa.Factor):
+    """r = s - (x, y) of a pose's position: a second kept type that no point meets."""
+
+    def __init__(self, i):
+        super().__init__([("s", i), ("T", i)], fa.Noise.sigmas(np.full(2, 0.5)))
+
+    def error(self, s, T, jac=True):
+        r = s - T[:, :2, 3]
+        return r, [np.broadcast_to(np.eye(2), (len(r), 2, 2)), np.concatenate([-T[:, :2, :3], np.zeros((len(r), 2, 3))], 2)] if jac else None
+
+
+@pytest.mark.parametrize("types", [1, 2])
+def test_an_elimination_in_blocks_solves_the_whole_system(types):
+    """The kernels of ba assemble S where the points meet one kept type (here the second of the manifolds, so it does not start at the
+    first unknown), SciPy where they meet two (BAL's poses and intrinsics). Known answer: a dense solve of the whole system from
+    solve.jacobian, which has no elimination, for the step and for any right-hand side."""
+    rng = np.random.default_rng(3)
+    prob, v = passing(types == 2)
+    points = len(v["X"])
+    v["X"] = np.r_[v["X"], np.zeros((1, 3))]                                  # a point that nothing sees
+    n = len(v["T"])
+    if types == 1:
+        i, j, p = rng.integers(n, size=200), rng.integers(n, size=200), rng.integers(points, size=200)
+        j[:50] = i[:50]
+        z = v["X"][p] - 0.5 * v["T"][i, :3, 3] + rng.normal(0, 0.1, (200, 3))
+        prob = solve.Problem({"s": 2, **prob.manifolds}, [*prob.factors, Offsets(i, j, p, z), Tied(np.arange(n))], prob.fixed, "X")
+        v = {"s": np.zeros((n, 2)), **v}
+    st = prob.structure(v)
+    st.choose(True)
+    assert (st.cameras is None) == (types == 2)
+    assert (st.form[4] is not None) == (types == 1 and _native.load("ba") is not None)
+    H = st.assemble(prob, v)
+    D = st.gradient_and_scale(H)[1]
+    free = solve._free_of(st)
+    J = solve.jacobian(prob, v).toarray()
+    A = J.T @ J + 1e-3 * np.diag(D[free])
+    q = 1 / np.sqrt(np.diag(A))
+    g = np.r_[H[3], H[4].ravel()]
+    first = st.factor(H, 1e-3, D)(-g)
+    with _native.off():                          # as a report's weakest() may be called: the form chosen outside stays usable
+        assert np.array_equal(st.factor(H, 1e-3, D)(-g), first)
+    whole = st.factor(H, 1e-3, D)
+    for b in (-g, rng.standard_normal(len(D)) * free):
+        x = whole(b)
+        ref = q * np.linalg.solve(A * q[:, None] * q, q * b[free])
+        assert np.abs(x[free] - ref).max() <= 1e-8 * np.abs(ref).max() and not x[~free].any()
+
+
 def test_the_rule_is_the_same_for_the_factor_graph(monkeypatch):
     prob, v = passing(False)
     st = prob.structure(v)
