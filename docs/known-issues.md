@@ -33,14 +33,15 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   (`docs/msckf-diagnosis.md`). The default is still the data sheet's. The likelihood of the innovations finds a
   better value without ground truth: 10 to 17 times the sheet's on five EuRoC flights, where the velocity NEES falls from between 58 and 186 to between 1.3 and 4.4 (3 is right).
   Its check on a sixth flight, V2_03, fails: that flight needs a still larger value (steps 10 to 13 there)
-- `vio.klt_tracks` assumes images of equal brightness. On V2_03 the right one is half as bright for long stretches, and the MSCKF is off by up to metres. `equal_exposure=False` corrects it (69 to 107 mm over six
-  tracking runs), but is not confirmed on a fresh flight, does not cover vignetting, and is off by default
+- `vio.klt_tracks` and `vio.StereoTracker` assume images of equal brightness unless told otherwise. On V2_03 the right one is half as bright for long stretches, and the MSCKF is off by up to metres.
+  `equal_exposure=False` corrects every pair and `equal_exposure=None` those whose mean or spread differs by more than 5 %, which is what `vio.StereoInertial` does. One gain for the whole image: vignetting is not covered
 - `vio.StereoInertial` has run on five EuRoC flights and on rendered images only. There the camera and the IMU share a trigger, so a time offset and stamps between the IMU's samples
   are tested on rendered images alone. Mono-inertial use is untested, and equidistant lenses are refused
 - `vio.StereoInertial` marks its states `lost` when nothing was tracked for 0.5 s, and starts a new piece after 5 s. It counts tracks and nothing else: corners tracked on noise, or on something that moves with the body, pass for sight. Up to
   0.5 m of error is there before 5 s are over (V1_01). A new piece has its own origin and yaw, and nothing joins it to the one before; `odometry.stereo_inertial` and
   `slamfoundry odometry` give out the piece with the most keyframes and name the times of the rest in their notes
-- `vio.StereoTracker` with `equal_exposure=False` gains nothing from `SLAMFOUNDRY_CUDA=1`: `match_exposure` works on arrays, so all of its image work stays on the processor
+- `vio.StereoTracker` with `equal_exposure=False` gains nothing from `SLAMFOUNDRY_CUDA=1`: `match_exposure` works on arrays, so all of its image work stays on the processor. With `None` only the pairs that differ go there,
+  12 % of the stereo pairs of V1_01, V2_01 and V2_02
 - `sensors.imu.imu_faults`, which `vio.StereoInertial` runs on every sample, names a reading at the end of the range, an axis stuck for 10 samples, a gap and a step of
   more than 5 rad/s or 40 m/s² between two samples. It reports nothing on five EuRoC flights and TUM-VI rooms 1 to 3, but the margin is small: on MH_01 the
   accelerometer itself steps by up to 35.9 m/s² and reads up to 60.1. A smaller step passes, and so does a smooth excursion: the 55 m/s² that sends `lio.LIO` off
@@ -143,9 +144,9 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.StereoInertial` has more error than ORB-SLAM3 with two cameras and an IMU on V2_01 and V2_02: 4.4 against 3.6 cm and 4.6 against 2.2 cm with loop closing off there. ORB-SLAM3's
   file holds poses as corrected after the run and ours are as given out. With both corrected, ours by `smooth()` and at its keyframes, it is 3.0 against 3.7 cm on V2_01 (p = 0.013), and
   on V2_02, 1.5 against 1.4 cm, five and ten runs cannot tell the two apart (`benchmarks.md`). What is left of the gap is in the poses given out during the flight: an old place is not recognised there
-- On V2_03 `vio.StereoInertial` fails: 2.1 to 3.1 m as given out and 0.42 to 0.67 m after `smooth()`, against 0.037 m for ORB-SLAM3 (median of ten runs, 0.018 to 0.26). The right image is half as
-  bright as the left for long stretches, and there 0 to 5 % of the corners find their stereo match. `equal_exposure=False` corrects the
-  brightness and brings it to 0.085 to 0.098 m, and to 0.045 to 0.071 m with `smooth()` (five runs), but an image takes about twice as long and MH_01 gets 15 % worse (medians of three runs), so it is off by default
+- Where the two cameras differ in brightness, `vio.StereoInertial` corrects the pair (from 5 % on). On V2_03, where the right image is half as bright for long stretches, the ATE of the keyframes is 96 to 115 mm with it and was
+  2.0 to 3.1 m without (five runs each). It was found on V2_03, and on three flights not looked at before, MH_02, MH_04 and MH_05, it does no harm: the medians of eight runs are 0.998, 1.055 and 0.963 times those without it. No fresh
+  flight with such a difference in brightness was at hand, so the gain itself rests on V2_03 alone, and a share of the pairs there still finds too few matches
 - `vio.smooth` is a batch job after the run, not a loop closer beside it: one core solves, and the cost grows faster than the length of the run. V2_02 (117 s, 1174 keyframes) takes under a minute and
   about 1 GB, MH_01 (184 s, 1841 keyframes) 6 minutes and 3.9 GB for the whole process. Most of the time is in the sparse Schur complement and the assembly of `optim.solve` (`native-kernels.md`, "The
   reduced camera matrix"). `StereoInertial(keep=True)` keeps about 190 kB per keyframe for it and gives none back before a new piece. It looks for a lost point only from views within 1 m and 32

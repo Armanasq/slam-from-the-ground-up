@@ -212,6 +212,15 @@ def test_what_the_card_does_not_do_runs_on_the_processor(card):
     assert not calls and all(tracks_equal(a, b) for a, b in zip(*out))
 
 
+def test_a_pair_that_differs_in_brightness_is_matched_on_the_processor(card):
+    fs = [(t, np.uint8(0.7 * L) if k == 3 else L, np.uint8(0.5 * R) if k in (0, 4) else R) for k, (t, L, R) in enumerate(frames())]
+    calls = card(False)
+    ref = vio.klt_tracks(fs, 0.0, equal_exposure=None)
+    assert not calls and min(np.isfinite(z[:, 2]).mean() for *_, z in ref) > 0.7
+    card(True)
+    assert tracks_equal(vio.klt_tracks(fs, 0.0, equal_exposure=None), ref) and {"flow", "corners"} == set(calls)
+
+
 def test_the_card_can_be_switched_in_the_middle(card):
     card(False)
     ref, tracker, got = vio.klt_tracks(frames(), 0.0), vio.StereoTracker(0.0), []

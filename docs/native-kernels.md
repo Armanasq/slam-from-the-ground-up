@@ -623,7 +623,7 @@ The calls to the card take 1.3 to 2.1 ms of that; the rest is the filter and Pyt
 - Sobel's derivatives have fused products on a processor with AVX2 and FMA. The 3 x 3 sums behind a corner run down the columns in double and carry their rounding along. Made afresh for every pixel they are off in the last bit at a few pixels per image, which changed
   the corners in 1 of 18 images made to show it. Double arithmetic is slow on this card, so the columns are spread over many small blocks: 0.5 instead of 1.3 ms
 - Ranking the corners and keeping them apart stays on the processor, and so do the mask, the fundamental matrix and the filter
-- `equal_exposure=False` and another `StereoTracker.lk` run in OpenCV as before. So does the first pair of a flight, whose row offset is measured on arrays
+- `equal_exposure=False`, the pairs that `equal_exposure=None` corrects, and another `StereoTracker.lk` run in OpenCV as before. So does the first pair of a flight, whose row offset is measured on arrays
 - A card that others use is slower: with one more busy CUDA process a call took 5.6 instead of 1.1 ms. In one round of the second row the gain was gone: 30 ms per image, and one call in a hundred took over
   445 ms. What else ran on the card then was not recorded. In nine later rounds
   with the calls timed the longest took 52 ms, and a second process that kept the card busy did not bring the stall back, so its cause is not known

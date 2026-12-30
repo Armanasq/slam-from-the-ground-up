@@ -82,6 +82,7 @@ class StereoInertial:
     stays at the end of its range, that sensor is given the noise ImuCheck.BLIND, as large as a motion it may hide, and the images decide. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
     sensor from its data sheet or settings; without it, range is not checked.
 
+    equal_exposure: as in klt_tracks. None corrects the brightness of a pair of images only where it differs by more than 5 %.
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken.
     keep: keep what smooth needs, of the newest piece: the tracks of every keyframe, the left image of every second one and every IMU sample. At the
     size of EuRoC (752 x 480) that is about 190 kB per keyframe, 1.9 MB per second of flight at 10 keyframes per second, and nothing is given up before a
@@ -96,7 +97,7 @@ class StereoInertial:
     COV_SCALE = 280.0, 240.0
     DROP = ("range", "jump")                                          # the faults whose sample is left out
 
-    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None,
+    def __init__(self, calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=None, fej=True, imu_range=None,
                  covariance=False, keep=False):
         from ..frontend.vo import stereo_rectify
         left, right = calibration["cam0"], calibration["cam1"]

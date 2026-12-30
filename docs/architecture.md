@@ -124,7 +124,7 @@ compared with, on which real data, and what was held back; it also holds the rul
 - [known issues](known-issues.md) lists what is wrong, untested or limited
 - [the kernel notes](native-kernels.md) give the state of each kernel
 
-A setting that is not confirmed is off by default. Two examples are `equal_exposure=False` in `vio.klt_tracks`, and accelerometer noise found from the innovations of
+A setting that is not confirmed is off by default. Two examples are `Settings(rematch=True)` of `KeyframeSLAM`, and accelerometer noise found from the innovations of
 the MSCKF. The CUDA kernels are off as well, because starting CUDA costs time and memory.
 
 `tsdf`, `factors`, `solve`, `types`, `core.time`, `core.frames` and the readers `io.bag`, `io.euroc`, `io.kalibr`, `io.kitti` and `io.tum` have tests, but no chapter or pipeline runs on them yet: `graph.PoseGraph`

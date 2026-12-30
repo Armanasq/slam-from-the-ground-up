@@ -6511,7 +6511,8 @@ StereoTracker(row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, equal_exp
       Whether the next image will be a keyframe, the only ones whose right image is used.
 
   .card()
-      The CUDA kernel if it was asked for and does this tracker's work: not another Lucas-Kanade, nor match_exposure, which needs arrays.
+      The CUDA kernel if it was asked for and does this tracker's work: not another Lucas-Kanade, nor
+      equal_exposure=False, since match_exposure needs arrays. With None the pairs that differ are matched on the processor.
 
   .step(t, L, Rr)
       The next rectified pair (uint8), taken at t. Returns the keyframe (t, ids, z (m, 3)), or None between keyframes, where Rr may be None. L is
@@ -6527,7 +6528,8 @@ klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, log=
     RANSAC between keyframes, and a stereo match by Lucas-Kanade from left to right whose row differs from
     row_offset (vo.stereo_row_offset measures it) by less than 1.5 px. Every `every`-th frame is a keyframe. Returns [(t, ids, z (m, 3))], u_R NaN
     where the stereo match failed. equal_exposure=False corrects the brightness before every match, in time and from left to right
-    (match_exposure): use it when the cameras set their exposure separately or change it quickly. StereoTracker does the same one pair at a time.
+    (match_exposure): use it when the cameras set their exposure separately or change it quickly. equal_exposure=None corrects only a pair whose mean or
+    spread differs by more than 5 %, as StereoInertial does. StereoTracker does the same one pair at a time.
 ~~~~
 
 ### `vio.LiveState`
@@ -6542,7 +6544,7 @@ LiveState
 ### `vio.StereoInertial`
 
 ~~~~text
-StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=True, fej=True, imu_range=None, covariance=False, keep=False)
+StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2, equal_exposure=None, fej=True, imu_range=None, covariance=False, keep=False)
     Stereo-inertial odometry beside the sensors: give it every IMU sample and every image pair in the order of their stamps, and images returns
     the newest state. It joins what this module has (chapter 20): rectification, row offset, StereoTracker, a start, and Window.
 
@@ -6582,6 +6584,7 @@ StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2
     stays at the end of its range, that sensor is given the noise ImuCheck.BLIND, as large as a motion it may hide, and the images decide. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
     sensor from its data sheet or settings; without it, range is not checked.
 
+    equal_exposure: as in klt_tracks. None corrects the brightness of a pair of images only where it differs by more than 5 %.
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken.
     keep: keep what smooth needs, of the newest piece: the tracks of every keyframe, the left image of every second one and every IMU sample. At the
     size of EuRoC (752 x 480) that is about 190 kB per keyframe, 1.9 MB per second of flight at 10 keyframes per second, and nothing is given up before a

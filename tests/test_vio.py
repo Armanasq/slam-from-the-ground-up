@@ -361,6 +361,8 @@ def test_stereo_match_of_a_darker_right_image(gain):
         z = vio.klt_tracks([(0.0, L, R)], 0.0, **kw)[0][2]
         return np.mean(np.abs(z[:, 0] - z[:, 2] - 20.3) < 0.1)                # a failed match is NaN and counts as wrong
     assert good(equal_exposure=False) > 0.9
+    ones = [vio.klt_tracks([(0.0, L, R)], 0.0, equal_exposure=e)[0][2] for e in (None, gain == 1.0)]
+    np.testing.assert_array_equal(*ones)                                  # None: as it is where the two are alike, else corrected
     if gain == 0.5:
         with pytest.warns(RuntimeWarning, match="stereo match"):
             assert good() < 0.5
@@ -380,6 +382,17 @@ def test_tracking_through_a_jump_of_the_exposure():
         _, a, b = np.intersect1d(i0, i1, return_indices=True)
         return np.sum(np.linalg.norm(z1[b, :2] - z0[a, :2] - [3.4, 0], axis=1) < 0.1) / len(i0)
     assert good(equal_exposure=False) > 0.9 and good() < 0.5
+    assert good(equal_exposure=None) == good(equal_exposure=False)
+
+
+@pytest.mark.parametrize("gain, offset, corrected", [(1.0, 0, False), (1.04, 0, False), (1.07, 0, True), (1.0, 4, False), (1.0, 8, True)])
+def test_a_pair_is_corrected_from_five_percent_on(gain, offset, corrected):
+    """An image of mean 100 and spread 30, the other with another gain and offset: only a mean or a spread more than 5 % off counts."""
+    pytest.importorskip("cv2")
+    from slamfoundry.estimation import _vio_tracker
+    x = np.tile(np.array([70, 130], np.uint8), (480, 376))
+    y = np.round(x * gain + offset).astype(np.uint8)
+    assert _vio_tracker._differ(x, y) is _vio_tracker._differ(y, x) is corrected
 
 
 @pytest.mark.parametrize("native", ["0", "1"])

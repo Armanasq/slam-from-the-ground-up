@@ -30,6 +30,17 @@ def _lk_both_ways(I, J, pts, fb_thr, lk):
     return p1, (s1[:, 0] == 1) & (s0[:, 0] == 1) & (np.linalg.norm((p0 - pts)[:, 0], axis=1) < fb_thr)
 
 
+DIFFERS = 0.05                                                        # of the brightness, from which a pair is corrected
+
+
+def _differ(I, J):
+    """Whether the mean or the spread of two images differs by more than DIFFERS. Up to there the correction finds no more matches (77 against 78 % of the
+    corners, on 1300 stereo pairs of five EuRoC flights); above it the matches of the images as they are fail, on V2_03 as on the other five."""
+    import cv2
+    a, b = (np.maximum(np.ravel(cv2.meanStdDev(x)), 1e-3) for x in (I, J))
+    return bool(np.abs(np.log(a / b)).max() > DIFFERS)
+
+
 def match_exposure(I, J, pts, fb_thr=1.0, lk=None):
     """Image J (uint8) brought to the brightness of I, for a second camera or a later frame with another exposure. Lucas-Kanade assumes equal
     brightness: an image 2 % darker already moves a quarter of the matches by more than 0.1 px, one half as bright loses nearly all.
@@ -72,11 +83,16 @@ class StereoTracker:
         return self.n % self.every == 0
 
     def card(self):
-        """The CUDA kernel if it was asked for and does this tracker's work: not another Lucas-Kanade, nor match_exposure, which needs arrays."""
-        return _native.cuda("klt") if self.equal_exposure and self.lk == _lk() else None
+        """The CUDA kernel if it was asked for and does this tracker's work: not another Lucas-Kanade, nor
+        equal_exposure=False, since match_exposure needs arrays. With None the pairs that differ are matched on the processor."""
+        return _native.cuda("klt") if self.equal_exposure in (True, None) and self.lk == _lk() else None
 
     def _match(self, I, J, pts):
-        return _lk_both_ways(I, J if self.equal_exposure else match_exposure(I, J, pts, self.fb_thr, self.lk), pts, self.fb_thr, self.lk)
+        if not self.equal_exposure:
+            a, b = _on_card(None, I), _on_card(None, J)
+            if self.equal_exposure is not None or _differ(a, b):
+                I, J = a, match_exposure(a, b, pts, self.fb_thr, self.lk)
+        return _lk_both_ways(I, J, pts, self.fb_thr, self.lk)
 
     def step(self, t, L, Rr):
         """The next rectified pair (uint8), taken at t. Returns the keyframe (t, ids, z (m, 3)), or None between keyframes, where Rr may be None. L is
@@ -135,7 +151,8 @@ def klt_tracks(frames, row_offset, n_max=150, min_dist=25, every=2, fb_thr=1.0, 
     RANSAC between keyframes, and a stereo match by Lucas-Kanade from left to right whose row differs from
     row_offset (vo.stereo_row_offset measures it) by less than 1.5 px. Every `every`-th frame is a keyframe. Returns [(t, ids, z (m, 3))], u_R NaN
     where the stereo match failed. equal_exposure=False corrects the brightness before every match, in time and from left to right
-    (match_exposure): use it when the cameras set their exposure separately or change it quickly. StereoTracker does the same one pair at a time."""
+    (match_exposure): use it when the cameras set their exposure separately or change it quickly. equal_exposure=None corrects only a pair whose mean or
+    spread differs by more than 5 %, as StereoInertial does. StereoTracker does the same one pair at a time."""
     tracker, out = StereoTracker(row_offset, n_max, min_dist, every, fb_thr, equal_exposure), []
     for frame in frames:
         kf = tracker.step(*frame)
