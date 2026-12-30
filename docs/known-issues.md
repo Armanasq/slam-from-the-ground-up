@@ -23,8 +23,14 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   the written file the same cost on all four graphs tried. g2o itself has not read a written file
 - `io.kalibr` finds a transform that stands under the wrong name only where the file holds `T_cn_cnm1` too. Of the 17 camera chains it was tried on, 8 do
 - `io.bag`: on one recording of a real LiDAR (Hilti 2022, exp14_basement_2, a Hesai PandarXT-32, ROS 1) the message counts equal those of the bag's own index, the points and their times equal a decode of the raw bytes
-  on six scans, and the times of each of the first 200 scans span 0.098 to 0.102 s in the order of its azimuth. The time per point of no other LiDAR was tried, and no ROS 2 recording of a real one. Not read: compressed images, Bayer and YUV images,
-  the messages of Livox' own driver, and transforms that move (`/tf`). A clock off by less than a second is not reported, because that looks like a slow message
+  on six scans, and the times of each of the first 200 scans span 0.098 to 0.102 s in the order of its azimuth. The time per point of no other LiDAR was tried, and no ROS 2 recording of a real one.
+  Compressed images were compared on 15 frames of the three cameras of Oxford Spires (JPEG) and on payloads of every kind that image_transport 2.5.5 writes: the same pixels as its own subscriber
+  gives. A damaged place inside a JPEG file that still reaches its end is not seen, and comes out as a picture with wrong pixels: JPEG has no checksum, and OpenCV only remarks on it on stderr.
+  A JPEG file of a Bayer mosaic is demosaiced after the loss of the compression. compressedDepth is read as PNG only, not RVL; its encoder has already set depth beyond 10 m to 0 (16UC1).
+  Bayer and YUV were checked against cv_bridge and on mosaics made by hand, on no recording of such a camera; nv12, nv21, uyvy and yuyv by hand only. Livox' CustomMsg was read from messages
+  packed by hand and from Hesai scans rewritten into it (odometry: the same 100 poses), on no recording of a Livox; offset_time is taken to count from the stamp of the header, so a driver
+  whose stamp is not the message's timebase would shift the scan by the difference. `transforms` agrees with tf2 to 2e-15 m and 1e-15 rad on 2000 lookups in the /tf of M2DGR-plus Parking_02;
+  it interpolates over any gap, as tf2 does, and reads the whole of /tf into memory. The ROS nodes of ros2/ take neither compressed images nor CustomMsg. A clock off by less than a second is not reported, because that looks like a slow message
 - `io.bag` was checked in a simulator's recording: with the simulator's poses the points of 198 scans lie 1.6 mm (median) from the surfaces they form, and stamps shifted by 20 ms make that 2.4 to 2.9 mm. An error of the stamps well below 20 ms would not have shown
 - The first check of the reader FAILED: `lio.Odometry` on its scans gave a path of 3.00 m where the robot had walked 1.16 m, and 5 % was allowed. The cause is the odometry's setting, below, and a robot that hardly moved: Open3D's registration gave 1.64 m on the same scans
 
@@ -157,7 +163,9 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   is not explained. If lengths matter, compare a few depths with a measured distance, and calibrate the pair again if they differ
 - `vio.StereoInertial` has more error than ORB-SLAM3 with two cameras and an IMU on V2_01 and V2_02: 4.4 against 3.6 cm and 4.1 against 2.2 cm with loop closing off there. ORB-SLAM3's
   file holds poses as corrected after the run and ours are as given out. With both corrected, ours by `smooth()` and at its keyframes, it is 3.0 against 3.7 cm on V2_01 (p = 0.008), and
-  on V2_02, 1.3 against 1.4 cm, and V2_03, 5.5 against 3.7 cm, five and ten runs cannot tell the two apart (`benchmarks.md`). What is left of the gap is in the poses given out during the flight: an old place is not recognised there
+  on V2_02, 1.3 against 1.4 cm, and V2_03, 5.5 against 3.7 cm, five and ten runs cannot tell the two apart (`benchmarks.md`). What is left of the gap is in the poses given out during the flight: an old place is not recognised there. Running `smooth()` during the flight does not close it. On
+  31 December 2026 it was called every 10 s of V1_01, V2_01 and V2_02, and the live poses were moved by its newest result: the ATE went from 4.5 to 4.0, 4.6 to 5.3 and 4.1 to 5.4 cm with results 10 s old, and fell by 3 % in the mean with
+  results without any delay. The adjusted past has the right shape, but its newest end still moves by 0.3 to 7 cm as later images come in, and that is the end from which a live pose starts
 - Where the two cameras differ in brightness, `vio.StereoInertial` corrects the pair (from 5 % on). On V2_03, where the right image is half as bright for long stretches, the ATE of the keyframes is 96 to 115 mm with it and was
   2.0 to 3.1 m without (five runs each). It was found on V2_03, and on three flights not looked at before, MH_02, MH_04 and MH_05, it does no harm: the medians of eight runs are 0.998, 1.055 and 0.963 times those without it. No fresh
   flight with such a difference in brightness was at hand, so the gain itself rests on V2_03 alone, and a share of the pairs there still finds too few matches
@@ -182,7 +190,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   0.50 of its points, where `min_share` is 0.49 (by default at most 0.47 on the same scans). With the times of the scans given to `step`
   it drifts less in all of 16 drives, 15 of them with 10 or 30 % of the scans left out, and loses fewer scans, 137 against 196. Without the times it finds its way after a gap less often, at 724 of 800 gaps of 1 to 5 scans against 748.
   `LidarSLAM` takes it with `odometry=lio.Odometry(src_central=True)`; `odometry.lidar` does not offer it.
-  With an IMU (`lio.LIO`) no run has judged it
+  With an IMU (`lio.LIO`) no run has judged it. On 31 December 2026 it was tried as the default, with the scans' times and `min_share` 0.51 found as 0.49 was, on KITTI 00, 05, 06 and 07, three starts each. It FAILED: on the scans as published the drift falls
+  on every drive, by 4.9 % in the mean where 5 were asked, but the ATE rises by 6.6 % (5 allowed) and 15 scans are lost instead of 8. So it stays an option
 - The maps of `KeyframeSLAM` and `LidarSLAM` grow with every keyframe and have no limit: the keyframes are what a loop is closed against. Over all of KITTI 00 (4541 scans, 3.7 km) `LidarSLAM` ended near 530 to
   580 MB in two runs and grew by 79 MB per 1000 scans, most of it the points of the keyframes. Over the first 2000 stereo pairs (1.5 km) `KeyframeSLAM` ended near 380 MB and grew by 106 to 111 MB per km over the
   second half; it was not run further. The odometry's map is bounded by `max_range` (70 000 to 150 000 points on this drive): over the whole drive `lio.Odometry` took 100 to 160 MB and `lio.LIO`, with an IMU made up
