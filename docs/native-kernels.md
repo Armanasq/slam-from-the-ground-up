@@ -442,15 +442,21 @@ Whole job on the clock, from reading the first scan to the trajectory, with `lio
 
 `python tools/sanitize.py` (Linux, GCC) builds every C++ kernel with AddressSanitizer and UndefinedBehaviorSanitizer, and again with ThreadSanitizer, into a scratch copy of the library, and runs the tests that call kernels against each build, the second with `SLAMFOUNDRY_THREADS=4`. A clean line counts only after each sanitizer has reported a planted fault, the race one in every kernel with threads. Every function of every kernel is called with bad input under the first build and from two Python threads at once under the second. The build here leaves out `-fwrapv`, which `setup.py` gets from CPython's compiler flags, so a signed overflow is reported as C++ has it, undefined, although the kernels as built by `setup.py` wrap. The first run, on 2026-12-29, reported three signed overflows on malformed input, two in `tsdf.cpp` and one in `msckf.cpp` inside pybind11; after their repair neither sanitizer reports anything in the 15 kernels. On a machine that had other work it took 754 s on 5 cores and 1209 s on 4.
 
+`python tools/sanitize.py --cuda` (nvcc, a card and NVIDIA's compute-sanitizer; `COMPUTE_SANITIZER=<path>` names another one than that on the PATH) builds one copy with `setup.py` and line numbers, and runs the CUDA tests in it under memcheck, initcheck and racecheck, each after it has reported a planted fault. Then every function of every CUDA kernel is called with good and bad input under the leak check, once and twice: the kernels keep arrays between calls, so the check is that what is left allocated does not grow. In the copy an array of `cuda.h` is exactly as long as the last call asked for, or a read past it would stay inside a longer allocation of an earlier call. The first run, on 2026-12-30 with compute-sanitizer 2023.2 and driver 580 (the 2021.3 one of the system's package does not run there), gave no report of memcheck or racecheck and no growth. initcheck reported the tracker's `flow`, which read back the unwritten padding of its records; nothing used those bytes, and the records have no padding now. It took 734 s on 4 cores of a machine that had other work.
+
+The Rust loop of `registration.rs`, which `setup.py` takes where rustc is found, is not built by this tool. It was checked once, on 2026-12-30 with rustc 1.95, which has neither `-Zsanitizer` nor Miri on the stable channel: built with `-C debug-assertions=on -C overflow-checks=on`, it passes the 482 tests of the files that call it; it gives the bits of the C++ loop on two scans of KITTI 00 and on 3268 made inputs, except that the sign or payload of a NaN may differ; and it reads no byte outside its arrays where each array ends, or begins, at a page that cannot be read.
+
 Not covered:
 
-- the CUDA kernels
-- the Rust loop of `registration.rs`, which `setup.py` takes where rustc is found: the builds here have the C++ loop in its place
+- in the CUDA kernels, an overrun from one array into the next of one allocation (`Bal`, `Match`, the images of the tracker, the chunks of the two maps), and a read of bytes that hold what an earlier use or a `memset` left there
+- races in the card's global memory: racecheck looks at shared memory. synccheck was not run
+- CUDA on another card, driver or toolkit than the ones above
+- in the Rust loop, anything that only a tool inside it would see, a data race for one. That no other thread writes into the arrays during a call is assumed, not checked, here as in the C++ kernels
 - most races with code that ThreadSanitizer did not compile (NumPy, OpenCV, BLAS, the interpreter): of such code it sees the calls into libc, `memcpy` for one, not its own loads and stores. No kernel uses OpenMP, which GCC's ThreadSanitizer would not follow
 - a race between two chunks that did not run at the same time in any test
 - the AVX2 and POPCNT versions of functions that have them, under ThreadSanitizer: GCC 11 cannot load them there
 - the code as `setup.py` compiles it: here it is `-O1` without forced inlining, not `-O3`
-- leaks
+- leaks in the C++ kernels
 - bad input under ThreadSanitizer: the two threads get good input only
 - KISS-ICP under ThreadSanitizer: it reports a race between KISS-ICP's own threads with only NumPy loaded beside it. It cannot see how the TBB inside that binary orders them, so the report is neither confirmed nor refuted, and `test_kiss_icp_on_the_walk` is left out of that pass
 - the tests left out for time or because they build their own code: `test_covariance`, `test_first_estimates`, `test_lidar_slam`, `test_solve`, `test_system`, `test_system_history`, `test_stereo_inertial`, `test_ros_live_nodes`, `test_cpp_example`

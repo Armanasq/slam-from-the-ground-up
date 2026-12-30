@@ -108,7 +108,7 @@ struct Weights {                                             // bilinear, in 2^-
 __device__ int between(const uint8_t *p, int row, Weights w) { return (p[0] * w.a + p[1] * w.b + p[row] * w.c + p[row + 1] * w.d + 256) >> 9; }
 __device__ bool inside(float2 p, const Level &a) { return p.x >= -WIN && p.x < a.w && p.y >= -WIN && p.y < a.h; }     // NaN is not
 
-__device__ void track(const View &I, const View &J, float2 from, float2 &to, bool &ok, Patch &s) {
+__device__ void track(const View &I, const View &J, float2 from, float2 &to, int &ok, Patch &s) {
     const int t = threadIdx.x;
     const float half = (WIN - 1) * 0.5f, unit = 1.f / (1 << 20);
     ok = true;
@@ -192,7 +192,7 @@ __device__ void track(const View &I, const View &J, float2 from, float2 &to, boo
     }
 }
 
-struct Track { float2 there, back; bool ok, ok_back; };
+struct Track { float2 there, back; int ok, ok_back; };     // int: no padding, so every byte that is read back was written
 
 __global__ void flow(View I, View J, const float2 *pts, Track *out) {
     __shared__ Patch s;

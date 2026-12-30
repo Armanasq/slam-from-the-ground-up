@@ -1,6 +1,8 @@
-"""Undefined behaviour and data races in the C++ kernels: AddressSanitizer with UndefinedBehaviorSanitizer, and ThreadSanitizer.
+"""Undefined behaviour and data races in the C++ kernels: AddressSanitizer with UndefinedBehaviorSanitizer, and ThreadSanitizer. With
+--cuda, memory and shared-memory errors in the CUDA kernels: NVIDIA's compute-sanitizer.
 
     python tools/sanitize.py [test files]          # Linux and GCC; taskset to choose the cores
+    python tools/sanitize.py --cuda [test files]   # nvcc and a card; COMPUTE_SANITIZER=<path> if the one on the PATH is not the right one
 
 The library and its tests are copied to a scratch folder for each of the two builds, and every kernel is compiled into that copy, never into
 slamfoundry/_native of this tree. The tests that call kernels run in the copy, for ThreadSanitizer with SLAMFOUNDRY_THREADS=4. Before a clean
@@ -8,7 +10,11 @@ line counts, each sanitizer has to report a planted fault from its log files: fo
 child process of a test, and for races one shared counter in a copy of threads.h, which every kernel with threads has to report, so that two
 threads are known to have met inside it. No report is suppressed; one test of another project is not run under ThreadSanitizer (TSAN_LEFT_OUT).
 What is not covered: docs/native-kernels.md, "Sanitizers".
-The exit status is 0 when the planted faults were all reported, the kernels gave no report and no test failed."""
+The exit status is 0 when the planted faults were all reported, the kernels gave no report and no test failed.
+
+--cuda builds one copy with setup.py and runs the CUDA tests in it under memcheck, initcheck and racecheck, each after it has reported its
+planted faults, and then every function of every CUDA kernel, on good and on bad input, once and twice under memcheck's leak check: the
+kernels keep arrays between calls, so what is left at the end is not a leak by itself, but it may not grow with the number of calls."""
 import concurrent.futures
 import glob
 import os
@@ -40,7 +46,7 @@ PRELOAD = {"asan": ("libasan.so", "libubsan.so", "libstdc++.so.6"), "tsan": ("li
 REPORT = re.compile(r"^(?:==\d+==(?:ERROR: )?\w+Sanitizer|FATAL: \w+Sanitizer|\w+Sanitizer:DEADLYSIGNAL|\w+Sanitizer: CHECK failed"
                     r"|WARNING: ThreadSanitizer|.+?:\d+:\d+: runtime error)\b.*$", re.M)
 
-# Tests that call a kernel, beyond tests/test_native*.py. Left out: the CUDA tests; test_cpp_example, which builds its own C++ with CMake;
+# Tests that call a kernel, beyond tests/test_native*.py. Left out: the CUDA tests, which --cuda runs; test_cpp_example, which builds its own C++ with CMake;
 # and for time covariance, first_estimates, lidar_slam, solve, stereo_inertial, system, system_history and ros_live_nodes, whose kernels
 # other files call.
 OTHERS = """answers_estimation answers_geometry answers_vision ba certify direct factors features grid lio maps odometry place preint
@@ -227,7 +233,139 @@ def timed(kind, out, args):
     return run(kind, out, args), time.time() - start
 
 
+# ------------------------------------------------------------------ the CUDA kernels
+
+CUDA_TOOLS = "memcheck", "initcheck", "racecheck"
+CUDA_KERNELS = sorted(p.stem for p in NATIVE.glob("*_cuda.cu"))
+# Line numbers for the reports. And an array of cuda.h is made exactly as long as the last call asked for: kept at the longest so far, a
+# read or write past its end would be inside the allocation, where no tool can see it
+CUDA_EDITS = (("setup.py", '"-fmad=false", *ARCH', '"-fmad=false", "-lineinfo", *ARCH'),
+              ("slamfoundry/_native/cuda.h", "if (n > size) {", "if (n != size) {"),
+              ("slamfoundry/_native/cuda.h", 'if (p) check(cudaFree(p), "free");', 'if (p) cudaDeviceSynchronize(), check(cudaFree(p), "free");'))
+CUDA_FAULTS = """#include <cuda_runtime.h>
+#include <pybind11/pybind11.h>
+__global__ void past(int *p) { p[64] = 1; }
+__global__ void unset(const int *from, int *to) { to[threadIdx.x] = from[threadIdx.x]; }
+__global__ void race(int *out) { __shared__ int s[64]; const int t = threadIdx.x; s[t] = t; out[t] = s[(t + 1) % 64]; }
+static void run(const std::string &what) {
+    int *a, *b, host[64];
+    cudaMalloc(&a, sizeof host), cudaMalloc(&b, sizeof host);
+    if (what == "past") past<<<1, 1>>>(a);
+    if (what == "unset") unset<<<1, 64>>>(a, b);
+    if (what == "copy") cudaMemcpy(host, a, sizeof host, cudaMemcpyDeviceToHost);
+    if (what == "race") race<<<1, 64>>>(a);
+    cudaDeviceSynchronize();
+    if (what != "leak") cudaFree(a);
+    cudaFree(b);
+}
+PYBIND11_MODULE(planted_cuda, mod) { mod.def("run", &run); }
+"""
+CUDA_PLANTED = (("memcheck", "past", "Invalid __global__ write"), ("initcheck", "unset", "Uninitialized __global__ memory read"),
+                ("initcheck", "copy", "Host API memory access error"), ("racecheck", "race", "Race reported"))
+# ROUNDS times every case of one kernel in one process, then the context goes, which is when memcheck lists what was not freed
+LEAK_CHILD = """import contextlib, ctypes, gc, io, signal, sys
+
+sys.path.insert(0, "tests")
+import test_native_bad_input as t
+
+name, rounds = sys.argv[1], int(sys.argv[2])
+for _ in range(rounds):
+    if name == "planted_cuda":
+        from slamfoundry._native import planted_cuda
+        planted_cuda.run("leak")
+    else:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t.child(name, 0)
+if hasattr(signal, "ITIMER_PROF"):
+    signal.setitimer(signal.ITIMER_PROF, 0)
+gc.collect()
+ctypes.CDLL("libcuda.so.1").cuDevicePrimaryCtxReset_v2(0)
+"""
+
+
+def under(out, tool, log, args):
+    """A Python process in copy `out`, and its children, under compute-sanitizer: (the process, what the tool wrote)."""
+    env = {k: v for k, v in os.environ.items() if k not in ("SLAMFOUNDRY_NATIVE", "SLAMFOUNDRY_CUDA", "SLAMFOUNDRY_THREADS")}
+    env.update(PYTHONPATH=str(out), OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
+    path = out / "log" / log
+    cmd = [os.environ.get("COMPUTE_SANITIZER", "compute-sanitizer"), "--tool", *tool.split(), "--target-processes", "all",
+           "--log-file", str(path), sys.executable, *args]
+    r = subprocess.run(cmd, cwd=out, env=env, capture_output=True, text=True, timeout=7200)
+    return r, path.read_text(errors="replace") if path.exists() else ""
+
+
+def found_by(text):
+    """Errors or hazards in the summaries of a log, or None without a summary: the tool did not attach, or did not come to its end."""
+    n = [int(x) for x in re.findall(r"(?:ERROR|RACECHECK) SUMMARY: (\d+) (?:errors?|hazards?)(?! were not)", text)]
+    return sum(n) if n else None
+
+
+def left_over(out, name, rounds):
+    r, text = under(out, "memcheck --leak-check full", f"leak-{name}-{rounds}", ["leak_child.py", name, str(rounds)])
+    line = re.search(r"LEAK SUMMARY: .*", text)
+    return line.group() if line and not r.returncode else f"no leak summary, exit {r.returncode}: {r.stderr[-1500:]}"
+
+
+def cuda(files):
+    start = time.time()
+    out = copy_tree(Path(tempfile.mkdtemp(prefix="sanitize-")), "cuda")
+    cores = len(os.sched_getaffinity(0))
+    for file, old, new in CUDA_EDITS:
+        (out / file).write_text(edited(out / file, old, new))
+    (out / "slamfoundry/_native/planted_cuda.cu").write_text(CUDA_FAULTS)
+    (out / "leak_child.py").write_text(LEAK_CHILD)
+    r = subprocess.run([sys.executable, "setup.py", "build_ext", "--inplace", "-j", str(cores)], cwd=out, capture_output=True, text=True)
+    missing = [k for k in [*CUDA_KERNELS, "planted_cuda"] if not (out / "slamfoundry/_native" / (k + SUFFIX)).exists()]
+    if missing:
+        print(f"{r.stdout[-3000:]}{r.stderr[-3000:]}\nFAIL: not built: {' '.join(missing)}. Kept: {out.parent}")
+        return 1
+
+    failed = []
+    for tool, what, words in CUDA_PLANTED:                   # in a child of the process, as the tests call kernels
+        code = f"from slamfoundry._native import planted_cuda; planted_cuda.run({what!r})"
+        r, text = under(out, tool, f"planted-{what}", ["-c", f"import subprocess, sys; subprocess.run([sys.executable, '-c', {code!r}])"])
+        if words not in text:
+            failed.append(f"planted {what}: {tool} did not report '{words}'\n{text[-1500:]}{r.stderr[-1500:]}")
+    once, twice = left_over(out, "planted_cuda", 1), left_over(out, "planted_cuda", 2)
+    # by the difference: importing the tests asks whether there is a card, and the arrays of that probe are kept in every such process
+    bytes_of = [[int(x.replace(",", "")) for x in re.findall(r"([\d,]+) (?:bytes|alloc)", line)] for line in (once, twice)]
+    if [b - a for a, b in zip(*bytes_of)] != [256, 1]:
+        failed.append(f"planted leak of 256 bytes a call: {once} / {twice}")
+    print(f"planted  cuda: {len(CUDA_PLANTED) + 1 - len(failed)} of {len(CUDA_PLANTED) + 1} reported (write past the end, unset memory read by a "
+          "kernel and by a copy, race in shared memory, leak)", flush=True)
+    if failed:
+        print("\n".join(failed), f"\nFAIL: a planted fault was not reported, so no clean line would mean anything. Kept: {out.parent}")
+        return 1
+
+    files = files or [*sorted(f"tests/{p.name}" for p in (ROOT / "tests").glob("test_cuda*.py")), "tests/test_native_bad_input.py"]
+    bad = 0
+    with concurrent.futures.ThreadPoolExecutor(min(cores, 4)) as pool:
+        jobs = {}
+        for tool in CUDA_TOOLS:
+            for f in files:
+                only = ["-k", "_cuda"] if f.endswith("test_native_bad_input.py") else []     # its C++ kernels: the builds without --cuda
+                args = ["-m", "pytest", "-q", "-p", "no:cacheprovider", f, *only]
+                jobs[pool.submit(under, out, tool, f"{tool}-{Path(f).stem}", args)] = tool, f
+        for job in concurrent.futures.as_completed(jobs):
+            (r, text), (tool, f) = job.result(), jobs[job]
+            tail, n = (r.stdout.strip().splitlines() or [""])[-1], found_by(text)
+            ok = n == 0 and r.returncode == 0
+            bad += not ok
+            print(f"  {tool:9s} {f}: {n} reports, {tail}" + ("" if ok else f"\n{text[:3000]}\n{r.stdout[-1500:]}{r.stderr[-1500:]}"), flush=True)
+        ones, twos = pool.map(lambda k: left_over(out, k, 1), CUDA_KERNELS), pool.map(lambda k: left_over(out, k, 2), CUDA_KERNELS)
+        for name, once, twice in zip(CUDA_KERNELS, ones, twos):
+            ok = once == twice and once.startswith("LEAK SUMMARY")
+            bad += not ok
+            print(f"  leak      {name}: {once}" + ("" if ok else f"; after twice the calls: {twice}"), flush=True)
+    print(f"\n{'PASS' if not bad else 'FAIL'} in {time.time() - start:.0f} s" + (f"; kept: {out.parent}" if bad else ""))
+    if not bad:
+        shutil.rmtree(out.parent)
+    return int(bool(bad))
+
+
 def main(files):
+    if "--cuda" in files:
+        return cuda([f for f in files if f != "--cuda"])
     start = time.time()
     scratch = Path(tempfile.mkdtemp(prefix="sanitize-"))
     cores = len(os.sched_getaffinity(0))

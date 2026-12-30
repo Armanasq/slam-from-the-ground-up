@@ -42,7 +42,7 @@ def child(**env):
 
 def test_auto_without_a_card_is_the_processor():
     ref = child(SLAMFOUNDRY_CUDA="0")
-    hidden = child(SLAMFOUNDRY_CUDA="auto", CUDA_VISIBLE_DEVICES="")
+    hidden = child(SLAMFOUNDRY_CUDA="auto", CUDA_VISIBLE_DEVICES="-1")
     assert hidden == ref and ref["used"] == [False, False] and not ref["said"]
 
 
