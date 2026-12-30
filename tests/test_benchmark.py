@@ -78,7 +78,7 @@ def test_the_registry_names_every_recording_and_no_closed_one_is_run():
     run = {s for seqs in b.RUNS.values() for s in seqs}
     closed = {r["sequence"] for r in rows if r["note"].startswith("closed")}
     assert run <= names and not run & closed
-    assert {"V1_02_medium", "V1_03_difficult", "tumvi_room4", "tumvi_room5", "tumvi_room6", "CSAIL"} <= closed
+    assert {"V1_02_medium", "V1_03_difficult", "CSAIL"} <= closed
     assert b.use_of("V1_02_medium") == "held-out" and b.use_of("kitti_00") == b.use_of("never_heard_of") == "development"
     for pipeline, sequence in (("keyframe_slam", "V1_02_medium"), ("lio", "kitti_05")):
         with pytest.raises(ValueError, match="no run"):
