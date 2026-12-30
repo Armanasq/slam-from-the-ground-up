@@ -5764,7 +5764,7 @@ frame of scan k-1.
 
 Constants: `PLANAR_GATE = 0.1`, `LINE_GATE = 0.05`, `FLOOR = 1e-06 * np.eye(6)`, `UNSEEN = np.diag([100.0] * 3 + [1.0] * 3)`
 
-Also here, from elsewhere in slamfoundry: `Health` (core.types), `ImuCheck` (sensors.imu), `carry_covariance` (core.pose), `exp_se3` (core.lie_single), `exp_so3` (core.lie_single), `hat` (core.pose), `jr_so3` (core.lie_single), `log_se3` (core.lie_single), `log_so3` (core.lie_single), `njit` (core._lazy), `numba` (core._lazy), `odometry_covariance` (core.pose), `rigid_fault` (core.pose), `transform` (core.pose)
+Also here, from elsewhere in slamfoundry: `Health` (core.types), `ImuCheck` (sensors.imu), `carry_covariance` (core.pose), `exp_se3` (core.lie_single), `exp_so3` (core.lie_single), `hat` (core.pose), `inv_T` (core.pose), `jr_so3` (core.lie_single), `log_se3` (core.lie_single), `log_so3` (core.lie_single), `njit` (core._lazy), `numba` (core._lazy), `odometry_covariance` (core.pose), `rigid_fault` (core.pose), `transform` (core.pose)
 
 ### `lio.deskew_cv`
 
@@ -5924,7 +5924,10 @@ Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deske
     Three lists judge every scan. share: the matched fraction. weak: the directions of the pose that the scan does not hold (weak_directions), all six if
     it could not be registered; in a corridor the way along it. lost: whether share fell below min_share or anything is weak. A lost scan's pose is not to be
     trusted, or not along what is weak. A fourth list, slipped, is the part of lost that may have moved everything after it: the share is below min_share and has
-    fallen by a fifth, or nothing matched. lidar_slam holds the odometry loosely there.
+    fallen by a fifth, or nothing matched. lidar_slam holds the odometry loosely there. jumped: the last pose is more than MAX_JUMP from the prediction. A registration can be
+    wrong with a good share, and then its motion is often one that few sensors make; a fast hand makes it too, so this is a doubt that health() calls weak, and not lost. On two
+    handheld recordings (Hilti 2022, exp14 and exp18) lost saw 33 of 85 wrong stretches and the two together 73, with 5 of 632 good scans in doubt. The limit was chosen on the
+    first. It is not judged at the first motion of a map and after a scan that stayed out, where nothing good predicts the pose.
     hold_weak: along a weak direction the registration can follow the noise. With True such a scan is registered once more with steps along the other directions only
     (scan_to_map's keep), and the pose there is the prediction: right in a tunnel without an end, where nothing else is known. Off by default, because a direction
     with little support is not always unmeasured: with LOAM's planar points on KITTI 00, holding made the drift worse (docs/known-issues.md).

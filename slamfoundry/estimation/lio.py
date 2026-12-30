@@ -12,7 +12,7 @@ from ..core._lazy import njit, numba         # numba.njit(cache=True), applied a
 from scipy.linalg import eigh
 from scipy.spatial import cKDTree
 from ..core.lie_single import exp_se3, exp_so3, jr_so3, log_se3, log_so3
-from ..core.pose import carry_covariance, hat, odometry_covariance, rigid_fault, transform
+from ..core.pose import carry_covariance, hat, inv_T, odometry_covariance, rigid_fault, transform
 from ..core.types import Health
 from ..sensors.imu import ImuCheck
 from .. import _native
@@ -389,6 +389,7 @@ class _ScanToMap:
         self.good, self.refused = 0.0, 0                             # share of the last scan that went into the map; usable scans refused since
         self.best = 0.0                                              # the largest share of a scan that is in the map
         self.reached = False                                         # some scan after a first one had a share of min_share or more
+        self.jumped = False                                          # the last scan's pose lies too far from the prediction
         self.piece, self.pieces_begun = 0, 0                         # the piece of the present map, and the highest number given to one
         self._aside = None                                           # (map, piece, good, best) set aside, while nothing has matched the new one
 
@@ -416,10 +417,10 @@ class _ScanToMap:
         new.P, new._index = np.zeros((0, 3)), None
         return new
 
-    def _finish(self, T, merge, share, weak, back=False):
+    def _finish(self, T, merge, share, weak, back=False, jumped=False):
         """Judge a scan with pose T and put its points `merge` into the map if they belong there. share is 0 if it could not be registered, and
         for a first scan with too few points: that one starts nothing, and None is returned. back: T and share are against the map that was set aside,
-        which is taken up again.
+        which is taken up again. jumped: the pose is further from the prediction than a sensor moves (Odometry.MAX_JUMP).
         Whatever can fail is done before anything of the odometry changes."""
         k, lmap, piece, good, fresh, aside = len(self.poses), self.lmap, self.piece, self.good, self.fresh, self._aside
         start, refused, begun, best, reached = self.start, self.refused, self.pieces_begun, self.best, self.reached
@@ -463,6 +464,7 @@ class _ScanToMap:
         self.slipped.append(slipped)
         self.share.append(share)
         self.weak.append(weak if share else np.eye(6))
+        self.jumped = bool(jumped)
         self.lost.append(share < self.min_share or len(self.weak[-1]) > 0)
         self.poses.append(T)
         return T
@@ -477,8 +479,11 @@ class _ScanToMap:
         share, weak = self.share[-1], len(self.weak[-1])
         if share < self.min_share:
             return Health("lost", self.piece, f"{share:.0%} of the scan match the map, {self.min_share:.0%} are asked" if share else "the scan could not be registered")
-        if weak:
-            return Health("weak", self.piece, f"the scan does not hold {weak} of the 6 directions of the pose")
+        why = [f"the scan does not hold {weak} of the 6 directions of the pose"] if weak else []
+        if self.jumped:
+            why.append("the pose lies further from the predicted one than most sensors move: a wrong match or a very fast turn")
+        if why:
+            return Health("weak", self.piece, "; ".join(why))
         return Health("ok", self.piece)
 
 
@@ -491,7 +496,10 @@ class Odometry(_ScanToMap):
     Three lists judge every scan. share: the matched fraction. weak: the directions of the pose that the scan does not hold (weak_directions), all six if
     it could not be registered; in a corridor the way along it. lost: whether share fell below min_share or anything is weak. A lost scan's pose is not to be
     trusted, or not along what is weak. A fourth list, slipped, is the part of lost that may have moved everything after it: the share is below min_share and has
-    fallen by a fifth, or nothing matched. lidar_slam holds the odometry loosely there.
+    fallen by a fifth, or nothing matched. lidar_slam holds the odometry loosely there. jumped: the last pose is more than MAX_JUMP from the prediction. A registration can be
+    wrong with a good share, and then its motion is often one that few sensors make; a fast hand makes it too, so this is a doubt that health() calls weak, and not lost. On two
+    handheld recordings (Hilti 2022, exp14 and exp18) lost saw 33 of 85 wrong stretches and the two together 73, with 5 of 632 good scans in doubt. The limit was chosen on the
+    first. It is not judged at the first motion of a map and after a scan that stayed out, where nothing good predicts the pose.
     hold_weak: along a weak direction the registration can follow the noise. With True such a scan is registered once more with steps along the other directions only
     (scan_to_map's keep), and the pose there is the prediction: right in a tunnel without an end, where nothing else is known. Off by default, because a direction
     with little support is not always unmeasured: with LOAM's planar points on KITTI 00, holding made the drift worse (docs/known-issues.md).
@@ -519,6 +527,7 @@ class Odometry(_ScanToMap):
     scans against ORB-SLAM3 with two cameras is up to 32 (position) and 34 (rotation), an upper bound on the factor that is needed, because that
     trajectory has errors of its own. KITTI's poses are too coarse on these lengths to judge it. No other sensor was looked at."""
 
+    MAX_JUMP = 1.0, 4.0               # m and deg from the prediction, for some 10 scans a second: beyond that the pose is in doubt
     COV_SCALE = 32.0, 34.0            # what pose_covariance multiplies the variances of position and rotation by
 
     def __init__(self, voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deskew=0.0,
@@ -555,7 +564,7 @@ class Odometry(_ScanToMap):
         if src is None:
             src = self._source(merge)
         share, weak = 1.0 if len(src) >= self.MIN_POINTS else 0.0, np.zeros((0, 6))      # the first scan is the map
-        back, registered = False, False
+        back, registered, jumped = False, False, False
         if starting:
             T = np.eye(4)
         else:
@@ -582,6 +591,9 @@ class Odometry(_ScanToMap):
             self.iters.append(info["iterations"])
             registered = self._usable(np.isfinite(T).all(), info["inliers"], weak)
             share = info["share"] if registered else 0.0
+            if registered and not (self.blind or back or len(self.poses) == self.start + 1):
+                E = inv_T(T0) @ T
+                jumped = np.linalg.norm(E[:3, 3]) > self.MAX_JUMP[0] or np.linalg.norm(log_so3(E[:3, :3])) > np.radians(self.MAX_JUMP[1])
             self.blind = self.blind or back                          # a step from one map to the other is no motion
             last = self.delta
             belongs = self._belongs(share)
@@ -594,7 +606,7 @@ class Odometry(_ScanToMap):
                 self.span = gap
         if self.covariance and (share or not starting):
             self._uncertain(T, src, md if registered else None, weak, back)
-        T = self._finish(T, merge, share, weak, back)
+        T = self._finish(T, merge, share, weak, back, jumped)
         self.last_t = t
         self.blind = self.blind and self.start < len(self.poses) - 1  # a map that begins with this scan has it in its place
         return T

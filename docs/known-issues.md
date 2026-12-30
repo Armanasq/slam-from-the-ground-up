@@ -163,7 +163,10 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   lose their points. It corrects the newest piece only, and gives no covariance
 - `lio.Odometry` reports scans `lost` that are not: on KITTI 09, held out until then, 1.25 s, because the scans matched 0.46 to 0.49 of their points and `min_share` is 0.49, set on KITTI 00. Their steps were off by 1 to 5 cm, as before
   and after. And it misses errors: with a handheld LiDAR alone in a basement (Hilti 2022 exp14) 196 of 669 scans end a second whose turn is wrong by more than 2 deg, and 28 scans are marked. How far a scan's pose lies from the
-  predicted one goes with the error there (rank correlation 0.85), the matched share hardly (0.24). A start of the registration from the true motion leaves 174 of the 196
+  predicted one goes with the error there (rank correlation 0.85), the matched share hardly (0.24). A start of the registration from the true motion leaves 174 of the 196.
+  Since 30 December 2026 such a pose, more than 4 deg or 1 m from the prediction, is in doubt: `jumped`, and `weak` in `health()`. It was meant to count as lost. On a second recording kept back for that question (exp18) this found
+  40 of 50 wrong stretches where `lost` found 25, but marked 5 of 316 good scans, 1.6 % where 1 % had been allowed beforehand. At all five the reference's own motion changes by 3.3 to 7.0 deg from one scan to the next: no
+  fixed limit tells a wrong registration from a fast hand. On exp14, where the limit was chosen, it found 33 of 35 and marked none of 316. The limit is for some 10 scans a second. For a handheld LiDAR use `lio.LIO` with the IMU
 - The reference of KITTI 00 has a constant step of 0.86 m for its first 14 scans, where the cameras, `lio.Odometry` and KISS-ICP all find the car gaining speed from 0.69 to 0.85 m a scan
 - `lio.Odometry` drifts more than KISS-ICP on KITTI 00, 1.00 against 0.91 % in KITTI's translation measure, although its ATE is lower (3.66 against
   3.95 m, without loop closing). That is on the scans as KITTI gives them; with the vertical angle of their beams corrected on both sides ours is at

@@ -825,6 +825,24 @@ def test_a_limit_that_no_scan_reaches_begins_the_map_anew_only_once():
     assert od.piece == 1 and not any(od.slipped[5:]) and all(od.lost)
 
 
+def test_a_pose_far_from_the_prediction_is_in_doubt_whatever_its_share():
+    """A room seen from one place, then from one 1.5 m or 6 deg away: the registration finds the true pose with a good share, and only the motion is unusual. Known answers: the
+    pose; weak in health() where the motion changes by more than 1 m or 4 deg and not at 0.5 m or 2 deg; never at the first motion, which nothing predicted; and never lost."""
+    for move, turn, doubt in ((1.5, 0, True), (0.5, 0, False), (0, 6, True), (0, 2, False)):
+        R = lie.exp_so3(np.radians([0, 0, turn]))
+        there = (room(20000, 3) - [move, 0, 0]) @ R
+        od = lio.Odometry()
+        for i in range(3):
+            od.step(room(20000, i))
+        T = od.step(there)
+        assert np.linalg.norm(T[:3, 3] - [move, 0, 0]) < 0.03 and np.linalg.norm(T[:3, :3] - R) < 0.01, (move, turn)
+        assert od.jumped == doubt and od.health().state == ("weak" if doubt else "ok") and not any(od.lost), (move, turn)
+        od = lio.Odometry()
+        od.step(room(20000, 0))
+        od.step(there)
+        assert not od.jumped and od.health().state == "ok", (move, turn)
+
+
 def test_the_map_that_was_set_aside_is_taken_up_again():
     """The new map has been matched by nothing yet, and the robot is back in the first room: that scan finds the old map, with its piece, its points and the
     pose at the origin. Once the new map has been matched the old one is gone."""
