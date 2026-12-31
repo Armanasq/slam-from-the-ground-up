@@ -250,6 +250,28 @@ def test_cholesky_gives_each_caller_its_own_factor_or_none():
             c.again([8.0, 6.0], count)
 
 
+def test_threads_that_share_a_cholesky_never_get_each_others_answers():
+    """Through solve._cholesky, as the solvers use it: three threads, one of them with a matrix that has no factor."""
+    from concurrent.futures import ThreadPoolExecutor
+    A, b = _spd(np.random.default_rng(3), 200, 0.03), np.random.default_rng(4).normal(size=200)
+    c = built("chol").Cholesky(A.indptr, A.indices)
+    x = np.linalg.solve(A.toarray(), b)
+
+    def job(scale):
+        own = other = 0
+        for _ in range(400):
+            try:
+                y = solve._cholesky(A.data * scale, A.indices, A.indptr, c)(b)
+            except (ValueError, np.linalg.LinAlgError):                               # replaced, or none
+                continue
+            good = np.abs(y - x / scale).max() < 1e-9 * np.abs(x).max()
+            own, other = own + good, other + (not good)
+        return own, other
+    with ThreadPoolExecutor(3) as pool:
+        first, second, none = pool.map(job, (1.0, 3.0, -1.0))
+    assert first[0] > 0 and first[1] == second[1] == 0 and none == (0, 0)
+
+
 def test_cholesky_tells_what_it_will_take_and_takes_it_at_the_first_factor():
     """A full matrix of 6000: 6000^2 numbers in the factor and as many, and 8 rows more, in the front. By hand 576 MB, and none of it before."""
     n = 6000
