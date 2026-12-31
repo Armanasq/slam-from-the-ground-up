@@ -6431,7 +6431,7 @@ smooth(frames, cam, states, imu, noise=Noise(), prior_sig=None, images=None, max
     again. With it, points that the tracker lost more than 2 s before are looked for again and the run is adjusted a second time (_find says how).
     None: no search, and images in which nothing is found give the same result.
     max_iter: the most accepted steps of one solve. One core does the solving. The cost grows faster than the length: V2_02 (117 s, 1174 keyframes) takes
-    under a minute and about 1 GB, MH_01 (184 s, 1841 keyframes) a few minutes and nearly 4 GB.
+    under a minute and about 0.7 GB, MH_01 (184 s, 1841 keyframes) a few minutes and about 2 GB.
 
     A point is placed from its stereo matches of 3 px of disparity or more; a track without one is left out. Points that do not fit (median error of
     the left pixel above 2.45 sigma, or behind the camera) are dropped before the solve, after 5 steps, and after each solve until a round drops at

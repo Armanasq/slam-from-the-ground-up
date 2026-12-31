@@ -1,6 +1,7 @@
 """vio.smooth and StereoInertial(keep=True) against truth that owes nothing to them: the simulator's states and landmarks, the textured wall of
 test_stereo_inertial, whose every pixel is known, the IMU terms of vio.Window, and central differences."""
 import warnings
+import weakref
 
 import numpy as np
 import pytest
@@ -78,6 +79,29 @@ def test_a_track_that_slides_over_the_scene_is_dropped():
     _, states, points, report = vio.smooth(slid, sim.cam, off(truth), imu)
     assert 100000 not in points and sum(report["dropped"]) >= 1
     assert apart(states, truth) < 1e-5
+
+
+def test_a_solve_is_let_go_before_the_next(monkeypatch):
+    """A report holds its solve: the matrix, its factor, the structure. Known answer: none is alive when the next begins,
+    over five steps, two rounds that each drop a point (one is made to), and the solve after the last drop."""
+    frames, sim, truth, imu = scene()
+    reports, solve, misfits, one = [], sm.solve, sm._misfits, iter(range(100))
+
+    def watched(*a, **k):
+        assert not any(r() is not None for r in reports), len(reports)
+        values, report = solve(*a, **k)
+        reports.append(weakref.ref(report))
+        return values, report
+
+    def one_more(*a):
+        bad = misfits(*a)
+        bad[next(one)] = True
+        return bad
+    monkeypatch.setattr(sm, "solve", watched)
+    monkeypatch.setattr(sm, "_misfits", one_more)
+    monkeypatch.setattr(sm, "ROUNDS", 2)
+    vio.smooth(frames, sim.cam, off(truth), imu)
+    assert len(reports) == 4
 
 
 @pytest.mark.parametrize("states, imu_, frames_, says", [
