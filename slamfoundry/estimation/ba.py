@@ -112,6 +112,8 @@ class BA:
         kernels = _native.load("ba")
         if kernels is not None and self.K is None:
             return kernels.bal_residual(s.T, s.X, s.c, self.z, self.s, self.ci, self.pj)
+        if kernels is not None and type(self) is BA:                        # a subclass may have blocks of its own
+            return kernels.pinhole_residual(s.T, s.X, self.K, self.z, self.b, self.s, self.ci, self.pj)
         if self.K is None:
             r = bal_blocks(s.T[self.ci], s.X[self.pj], s.c[self.ci], self.z, jac=False)
         else:
@@ -123,6 +125,11 @@ class BA:
         dc = dc.reshape(len(s.T), self.cdim)
         return State(s.T @ lie.exp_se3(dc[:, :6]), s.X + dp.reshape(-1, 3),
                      None if s.c is None else s.c + dc[:, 6:])
+
+
+def _plain(prob):
+    """Whether prob is a BA with the blocks of its class, which the kernels know. Those of a subclass, or set on the object, are called."""
+    return type(prob) is BA and "blocks" not in vars(prob)
 
 
 def cost(prob, s, kernel=L2):
@@ -278,6 +285,7 @@ class _Iterative(_Reduced):
         self.order = np.argsort(ci, kind="stable")                             # the observations camera by camera
         self.first = np.r_[0, np.cumsum(np.bincount(ci, minlength=C))]
         self.eta, self.most, self.trial = 0.1, 500, trial
+        self.form = None                                                       # the kernel's, made at the first factor
         if trial:                                                              # n^3 / 3 to factorise and the pairs of cameras of every point
             step = (C * c) ** 3 / 3 + 3 * c * c * (np.bincount(pj, minlength=P).astype(float) ** 2).sum()
             self.most = max(20, int(0.5 * step / (12 * c * len(ci))))          # a product: F and F^T, 3 c multiplications and additions each
@@ -295,19 +303,25 @@ class _Iterative(_Reduced):
     def factor(self, U, V, W, gc, gp, free):
         """As _Reduced.factor: (solve, rhs, H_pp^-1), solve(b) being S^-1 b to the tolerance eta. Raises LinAlgError when
         S is seen not to be positive definite, and when a tolerance below 0.1 is not reached in `most` steps. One of 0.1 or
-        more that is not reached gives the solution so far, which still lowers the model's cost, and a sentence in short."""
+        more that is not reached gives the solution so far, which still lowers the model's cost, and a sentence in short.
+        With the kernels, solve holds until the next factor: one memory is filled again each time."""
         C, P, c = self.C, self.P, U.shape[1]
         kernels = _native.load("ba")
         if kernels is not None:                                                # the lines below, compiled
             Vi = kernels.inverse(V)
-            form = kernels.Unformed(U, Vi, W, self.ci, self.pj, free)
+            if self.form is None:
+                self.form = kernels.Unformed(self.ci, self.pj, C, P, c)
+            form = self.form
+            number = form.factor(U, Vi, W, free)                               # of this very factor, so that no later one is taken for it
+            if not number:
+                raise np.linalg.LinAlgError("reduced camera matrix is not positive definite")
 
             def solve(b):
-                got = form.solve(b, self.eta, self.most)
-                if got is None or got[4]:
+                got = form.solve(b, self.eta, self.most, number)
+                if got[4]:
                     raise np.linalg.LinAlgError("reduced camera matrix is not positive definite")
                 return self._judge(*got[:4])
-            return solve, form.rhs(gc, gp), Vi
+            return solve, form.rhs(gc, gp, number), Vi
         Vi = np.linalg.inv(V)
         pt, Wc = self.pj[self.order], W[self.order]
         E = sp.bsr_matrix((Wc, pt, self.first), shape=(C * c, 3 * P))          # H_cp
@@ -410,9 +424,16 @@ class _Linear:
         """Returns the largest entry of the gradient, and of the diagonal of H."""
         kernels = _native.load("ba")
         p, s = self.prob, self.s
-        if kernels is not None and type(p) is BA and p.K is None:             # normal_blocks in one loop
+        own = kernels is not None and _plain(p)
+        if own and p.K is None:                                                # normal_blocks in one loop
             w = 1.0 if self.kernel == L2 else np.sqrt(self.kernel.weight(np.linalg.norm(p.residual(s), axis=1)))
             self.H = kernels.bal_normal(s.T, s.X, s.c, p.z, w / p.s, p.ci, p.pj)
+        elif own:                                                              # the same for a pinhole
+            sw = np.ones_like(p.s)
+            if self.kernel != L2:                  # of r (1 / s), the residuals of blocks, not of r / s: with sigma 1 (sw here), r as it is
+                r = kernels.pinhole_residual(s.T, s.X, p.K, p.z, p.b, sw, p.ci, p.pj) * (1.0 / p.s)[:, None]
+                sw = np.sqrt(self.kernel.weight(np.linalg.norm(r, axis=1)))
+            self.H = kernels.pinhole_normal(s.T, s.X, p.K, p.z, p.b, p.s, sw, p.ci, p.pj)
         else:
             self.H = normal_blocks(p, s, self.kernel, len(s.T), len(s.X))
         U, V, _, gc, gp = self.H
@@ -543,7 +564,7 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
     one_of("scaling", scaling, ("marquardt", "levenberg"))
     free, cuda = free_mask(len(s.T), prob.cdim, fixed), _native.cuda("ba")
     reduced = _reduced(prob, len(s.T), len(s.X), sparse, pcg)
-    card = cuda and type(prob) is BA and prob.K is None and kernel == L2 and not keep_steps and len(prob.ci) >= _CUDA_MIN
+    card = cuda and _plain(prob) and prob.K is None and kernel == L2 and not keep_steps and len(prob.ci) >= _CUDA_MIN
     if card and isinstance(reduced, _Iterative) and reduced.trial and len(s.T) * prob.cdim <= _CUDA_TO:
         reduced, pcg = None, False
     if reduced is None and card:

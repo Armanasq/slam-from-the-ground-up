@@ -6,6 +6,8 @@
 #include "ba.h"
 #include "threads.h"
 #include <algorithm>
+#include <cstdint>
+#include <mutex>
 #include <optional>
 #include <vector>
 #include <pybind11/stl.h>
@@ -112,6 +114,51 @@ static py::tuple bal_normal(const Doubles &T, const Doubles &X, const Doubles &c
     return py::make_tuple(U, V, W, gc, gp);
 }
 
+// The shapes and indices of a pinhole problem; returns the rows of one residual.
+static Size check_pinhole(const Doubles &T, const Doubles &X, const Doubles &K, const Doubles &z, std::optional<double> b, const Doubles &s,
+                          const Ints &ci, const Ints &pj) {
+    if (T.ndim() != 3 || X.ndim() != 2 || z.ndim() != 2) throw py::value_error("slamfoundry._native.ba: wrong shape of T, X or z");
+    const Size C = T.shape(0), P = X.shape(0), m = z.shape(0), d = b ? 3 : 2;
+    need(T, {C, 4, 4}, "T"); need(X, {P, 3}, "X"); need(K, {3, 3}, "K"); need(s, {m}, "s");
+    if (z.shape(1) < d) throw py::value_error("slamfoundry._native.ba: wrong shape of z");
+    need(ci, {m}, "ci"); need(pj, {m}, "pj"); need_range(ci, C, "ci"); need_range(pj, P, "pj");
+    return d;
+}
+
+// The residuals (m, d) of a pinhole or stereo problem, divided by s: BA.residual without an array of poses per observation.
+static py::array_t<double> pinhole_residual(const Doubles &T, const Doubles &X, const Doubles &K, const Doubles &z, std::optional<double> b,
+                                            const Doubles &s, const Ints &ci, const Ints &pj) {
+    const Size d = check_pinhole(T, X, K, z, b, s, ci, pj), m = z.shape(0), w = z.shape(1);
+    py::array_t<double> r({m, d});
+    const double *T_ = T.data(), *X_ = X.data(), *K_ = K.data(), *z_ = z.data(), *s_ = s.data();
+    const int64_t *cam = ci.data(), *pt = pj.data();
+    double *r_ = r.mutable_data();
+    const threads::Team team;
+    py::gil_scoped_release nogil;
+    ba::pinhole_residual(team, m, w, T_, X_, K_, z_, b, s_, cam, pt, r_);
+    return r;
+}
+
+// pinhole_blocks and normal_blocks in one loop: U, V, W, gc, gp of a pinhole or stereo problem with pixel sigma s (m,), each observation
+// scaled by sw (m,), the square root of its weight.
+static py::tuple pinhole_normal(const Doubles &T, const Doubles &X, const Doubles &K, const Doubles &z, std::optional<double> b,
+                                const Doubles &s, const Doubles &sw, const Ints &ci, const Ints &pj) {
+    check_pinhole(T, X, K, z, b, s, ci, pj);
+    const Size C = T.shape(0), P = X.shape(0), m = z.shape(0), w = z.shape(1), n = 6;
+    need(sw, {m}, "sw");
+    auto U = zeros({C, n, n}), V = zeros({P, 3, 3}), W = zeros({m, n, 3}), gc = zeros({C, n}), gp = zeros({P, 3});
+    const double *T_ = T.data(), *X_ = X.data(), *K_ = K.data(), *z_ = z.data(), *s_ = s.data(), *sw_ = sw.data();
+    const int64_t *cam = ci.data(), *pt = pj.data();
+    double *u0 = U.mutable_data(), *v0 = V.mutable_data(), *w0 = W.mutable_data(), *gc0 = gc.mutable_data(),
+           *gp0 = gp.mutable_data();
+    const threads::Team team;
+    {
+        py::gil_scoped_release nogil;
+        ba::pinhole_normal(team, C, P, m, w, T_, X_, K_, z_, b, s_, sw_, cam, pt, u0, v0, w0, gc0, gp0);
+    }
+    return py::make_tuple(U, V, W, gc, gp);
+}
+
 // np.linalg.inv for the blocks V (P, 3, 3) of the points, which are symmetric and positive definite.
 static py::array_t<double> inverse_blocks(const Doubles &V) {
     const Size P = V.ndim() == 3 ? V.shape(0) : 0;
@@ -198,69 +245,90 @@ static py::array_t<double> back_substitute(const Doubles &Vi, const Doubles &W, 
     return dp;
 }
 
-// The twin of slamfoundry.ba._Iterative.factor: S unformed, and solve for conjugate gradients on it. It keeps its own F and U, no view of the caller's.
+// The twin of slamfoundry.ba._Iterative.factor: S unformed, and solve for conjugate gradients on it. Made once for the observations; factor
+// fills it for each new U, V^-1 and W, and rhs and solve take the number that factor gave, so that a factor replaced since, also by one that
+// failed, is refused and never used. It keeps its own F and U, no view of the caller's. One call at a time.
 class Unformed {
   public:
-    Unformed(const Doubles &U, const Doubles &Vi, const Doubles &W, const Ints &ci, const Ints &pj, const arrays::Exact<bool> &free) {
-        if (U.ndim() != 3) throw py::value_error("slamfoundry._native.ba: wrong shape of U");
-        const Size C = U.shape(0), P = Vi.ndim() == 3 ? Vi.shape(0) : 0;
-        need(Vi, {P, 3, 3}, "Vi");
-        if (W.ndim() != 3 || W.shape(1) < 1 || W.shape(1) > 16) throw py::value_error("slamfoundry._native.ba: wrong shape of W");
-        const Size m = W.shape(0), c = W.shape(1);
-        need(W, {m, c, 3}, "W"); need(ci, {m}, "ci"); need(pj, {m}, "pj"); need(U, {C, c, c}, "U"); need(free, {C * c}, "free");
-        need_range(ci, C, "ci"); need_range(pj, P, "pj");
-        u.assign(U.data(), U.data() + U.size());
-        held.reset(new bool[C * c]);
-        std::copy_n(free.data(), C * c, held.get());
-        n = C * c, points = P, cdim = c;
-        const double *vi = Vi.data(), *w = W.data();
-        const int64_t *cam = ci.data(), *pt = pj.data();
-        const threads::Team team;
-        py::gil_scoped_release nogil;
-        s.emplace(team, C, c, m, P, u.data(), vi, w, cam, pt, held.get());
+    Unformed(const Ints &ci, const Ints &pj, Size C, Size P, Size c) {
+        const Size most = INT32_MAX, m = ci.ndim() == 1 ? ci.shape(0) : -1;       // C c c stays far inside 64 bits
+        if (C < 0 || C > most || P < 0 || P > most || c < 1 || c > 16) throw py::value_error("slamfoundry._native.ba: wrong C, P or c");
+        need(ci, {m}, "ci"); need(pj, {m}, "pj"); need_range(ci, C, "ci"); need_range(pj, P, "pj");
+        cameras = C, points = P, cdim = c, count = m;
+        cam.assign(ci.data(), ci.data() + m), pt.assign(pj.data(), pj.data() + m);
     }
 
-    py::array_t<double> rhs(const Doubles &gc, const Doubles &gp) const {
-        need(gc, {n / cdim, cdim}, "gc"); need(gp, {points, 3}, "gp");
-        auto b = zeros({n});
+    // The number of this factor, for rhs and solve, or 0 where a block of the points or of the preconditioner is not positive definite:
+    // there is no factor then, not even the one before.
+    Size factor(const Doubles &U, const Doubles &Vi, const Doubles &W, const arrays::Exact<bool> &free) {
+        need(U, {cameras, cdim, cdim}, "U"); need(Vi, {points, 3, 3}, "Vi"); need(W, {count, cdim, 3}, "W");
+        need(free, {cameras * cdim}, "free");
+        const double *u0 = U.data(), *vi = Vi.data(), *w = W.data();
+        const bool *f = free.data();
+        const threads::Team team;
+        py::gil_scoped_release nogil;
+        std::lock_guard<std::mutex> one(busy);
+        valid = 0;                                                  // overwritten from here on, whether or not it succeeds
+        if (!s) {                                                   // memory is taken and the observations are grouped here, once: U and
+            u.resize(cameras * cdim * cdim);                        // Vi have shown that C and P are sizes of real arrays
+            held.reset(new bool[cameras * cdim]);
+            s.emplace(cameras, cdim, count, points, cam.data(), pt.data());
+        }
+        std::copy_n(u0, u.size(), u.data());
+        std::copy_n(f, cameras * cdim, held.get());
+        if (!s->factor(team, u.data(), vi, w, held.get())) return 0;
+        return valid = ++made;
+    }
+
+    py::array_t<double> rhs(const Doubles &gc, const Doubles &gp, Size number) {
+        need(gc, {cameras, cdim}, "gc"); need(gp, {points, 3}, "gp");
+        auto b = zeros({cameras * cdim});
         const double *gc0 = gc.data(), *gp0 = gp.data();
         double *b0 = b.mutable_data();
         const threads::Team team;
-        py::gil_scoped_release nogil;
-        s->rhs(team, gc0, gp0, b0);
+        const bool there = with(number, [&] { s->rhs(team, gc0, gp0, b0); });
+        if (!there) throw py::value_error("slamfoundry._native.ba: that factor has been replaced");
         return b;
     }
 
-    // (x, products, first and last squared residual, whether S was seen not to be positive definite); None where a block is not
-    py::object solve(const Doubles &b, double eta, Size most) const {
-        need(b, {n}, "b");
+    // (x, products, first and last squared residual, whether S was seen not to be positive definite)
+    py::tuple solve(const Doubles &b, double eta, Size most, Size number) {
+        need(b, {cameras * cdim}, "b");
         if (!(eta > 0) || most < 0) throw py::value_error("slamfoundry._native.ba: eta has to be above 0 and most not below");
-        if (!s->ok()) return py::none();
-        auto x = zeros({n});
+        auto x = zeros({cameras * cdim});
         const double *b0 = b.data();
         double *x0 = x.mutable_data();
         const threads::Team team;
-        ba::Unformed::End e;
-        {
-            py::gil_scoped_release nogil;
-            e = s->solve(team, b0, eta, most, x0);
-        }
+        ba::Unformed::End e{};
+        const bool there = with(number, [&] { e = s->solve(team, b0, eta, most, x0); });
+        if (!there) throw py::value_error("slamfoundry._native.ba: that factor has been replaced");
         return py::make_tuple(x, e.products, e.first, e.last, e.indefinite);
     }
 
   private:
+    // Runs f without the interpreter lock and with busy held, if the factor with this number is the one that is there.
+    template <class F> bool with(Size number, F f) {
+        py::gil_scoped_release nogil;
+        std::lock_guard<std::mutex> one(busy);
+        if (number != valid || number == 0) return false;
+        f();
+        return true;
+    }
+
+    std::vector<int64_t> cam, pt;
     std::vector<double> u;
     std::unique_ptr<bool[]> held;
     std::optional<ba::Unformed> s;
-    Size n = 0, points = 0, cdim = 1;
+    std::mutex busy;
+    Size cameras = 0, points = 0, cdim = 1, count = 0, made = 0, valid = 0;
 };
 
 PYBIND11_MODULE(ba, mod) {
     py::class_<Unformed>(mod, "Unformed")
-        .def(py::init<const Doubles &, const Doubles &, const Doubles &, const Ints &, const Ints &, const arrays::Exact<bool> &>(), py::arg("U"), py::arg("Vi"),
-             py::arg("W"), py::arg("ci"), py::arg("pj"), py::arg("free"))
-        .def("rhs", &Unformed::rhs, py::arg("gc"), py::arg("gp"))
-        .def("solve", &Unformed::solve, py::arg("b"), py::arg("eta"), py::arg("most"));
+        .def(py::init<const Ints &, const Ints &, Size, Size, Size>(), py::arg("ci"), py::arg("pj"), py::arg("C"), py::arg("P"), py::arg("c"))
+        .def("factor", &Unformed::factor, py::arg("U"), py::arg("Vi"), py::arg("W"), py::arg("free"))
+        .def("rhs", &Unformed::rhs, py::arg("gc"), py::arg("gp"), py::arg("number"))
+        .def("solve", &Unformed::solve, py::arg("b"), py::arg("eta"), py::arg("most"), py::arg("number"));
     mod.def("bal_blocks", &bal_blocks, py::arg("T"), py::arg("X"), py::arg("c"), py::arg("z"), py::arg("jac"));
     mod.def("pinhole_blocks", &pinhole_blocks, py::arg("T"), py::arg("X"), py::arg("K"), py::arg("z"), py::arg("b"),
             py::arg("jac"));
@@ -270,6 +338,10 @@ PYBIND11_MODULE(ba, mod) {
             py::arg("ci"), py::arg("pj"));
     mod.def("bal_normal", &bal_normal, py::arg("T"), py::arg("X"), py::arg("c"), py::arg("z"), py::arg("w"),
             py::arg("ci"), py::arg("pj"));
+    mod.def("pinhole_residual", &pinhole_residual, py::arg("T"), py::arg("X"), py::arg("K"), py::arg("z"), py::arg("b"),
+            py::arg("s"), py::arg("ci"), py::arg("pj"));
+    mod.def("pinhole_normal", &pinhole_normal, py::arg("T"), py::arg("X"), py::arg("K"), py::arg("z"), py::arg("b"),
+            py::arg("s"), py::arg("sw"), py::arg("ci"), py::arg("pj"));
     mod.def("inverse", &inverse_blocks, py::arg("V"));
     mod.def("schur", &schur, py::arg("U"), py::arg("Vi"), py::arg("W"), py::arg("ci"), py::arg("pj"), py::arg("gc"),
             py::arg("gp"));

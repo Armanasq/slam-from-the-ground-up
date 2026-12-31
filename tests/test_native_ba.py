@@ -5,6 +5,7 @@ Sums are compared to 1e-12 of a stated scale, because an entry can be small by c
 of the reduced matrix S to sqrt(H_ii H_jj) or sqrt(S_ii S_jj), the bound that holds for any positive definite matrix,
 and an entry of J^T r to sqrt(H_ii) |r|. A step goes through a solve, so it is compared to 1e-10, in units where every
 diagonal entry of H is 1."""
+from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 
 import numpy as np
@@ -217,9 +218,122 @@ def test_bal_in_one_loop_equals_the_steps_of_numpy(rho):
 
 
 def linear(p, s, rho):
-    at = ba._Linear(p, s, rho, ba.free_mask(len(s.T), 9), "marquardt")
+    at = ba._Linear(p, s, rho, ba.free_mask(len(s.T), p.cdim), "marquardt")
     at.linearise()
     return at
+
+
+def pinhole_problem(kind, seed=3):
+    """A small scene with outliers and pixel sigmas that are not 1, so that r (1 / s) and r / s differ in their last bits; 'nan': a right
+    pixel is missing in every fifth observation."""
+    sc = ba.synthetic_scene(n_cams=6, n_pts=80, stereo=kind != "mono", outliers=0.05, seed=seed)
+    p = sc["prob"]
+    z = p.z.copy()
+    if kind == "nan":
+        z[::5, 2] = np.nan
+    return ba.BA(p.ci, p.pj, z, np.random.default_rng(seed).uniform(0.5, 2, len(p.ci)), p.K, p.b), sc["init"]
+
+
+@pytest.mark.parametrize("threads", ["1", "4"])
+@pytest.mark.parametrize("rho", [opt.L2, opt.huber(2.0)], ids=lambda k: k.name)
+@pytest.mark.parametrize("kind", ["mono", "stereo", "nan"])
+def test_pinhole_in_one_loop_has_the_bits_of_blocks_and_normal_blocks(kind, rho, threads, monkeypatch):
+    monkeypatch.setenv("SLAMFOUNDRY_THREADS", threads)
+    p, s = pinhole_problem(kind)
+    r = p.residual(s)
+    assert np.array_equal(r, kernel.pinhole_blocks(s.T[p.ci], s.X[p.pj], p.K, p.z, p.b, False) / p.s[:, None])
+    H, H0 = linear(p, s, rho).H, ba.normal_blocks(p, s, rho)                  # poses and points laid out for each observation
+    assert all(x.shape == y.shape and np.array_equal(x, y) for x, y in zip(H, H0))
+    with _native.off():
+        r1, H1 = p.residual(s), ba.normal_blocks(p, s, rho)
+    assert (np.abs(r - r1) <= 1e-12 * (1 + np.abs(np.nan_to_num(p.z))) / p.s[:, None]).all()
+    dU, dV = np.sqrt(np.einsum("nii->ni", H1[0])), np.sqrt(np.einsum("nii->ni", H1[1]))
+    size = np.linalg.norm(r1)
+    for x, y, scale in zip(H, H1, (dU[:, :, None] * dU[:, None], dV[:, :, None] * dV[:, None],
+                                   dU[p.ci][:, :, None] * dV[p.pj][:, None], dU * size, dV * size)):
+        assert (np.abs(x - y) <= 1e-12 * scale).all()
+
+
+def test_a_subclass_with_blocks_of_its_own_keeps_them():
+    class Half(ba.BA):
+        def blocks(self, s):
+            return tuple(0.5 * x for x in super().blocks(s))
+
+        def residual(self, s):
+            return 0.5 * super().residual(s)
+
+    p, s = pinhole_problem("stereo")
+    q = Half(p.ci, p.pj, p.z, p.s, p.K, p.b)
+    assert np.array_equal(q.residual(s), 0.5 * p.residual(s))
+    assert np.array_equal(linear(q, s, opt.L2).H[0], 0.25 * linear(p, s, opt.L2).H[0])
+    blocks, U = p.blocks, linear(p, s, opt.L2).H[0]                          # replaced on the object itself
+    p.blocks = lambda s: tuple(2 * x for x in blocks(s))
+    assert np.array_equal(linear(p, s, opt.L2).H[0], 4 * U)
+
+
+def unformed_problem():
+    p, C, P = random_problem(C=7, seed=2)
+    U, V, W, gc, gp = ba.normal_blocks(p, None, opt.L2, C, P)
+    U, V = damped(U, V)
+    return (p.ci, p.pj, C, P, 6), U, np.linalg.inv(V), W, gc, gp, ba.free_mask(C, 6, [2])
+
+
+def conjugate(form, number, gc, gp):
+    b = form.rhs(gc, gp, number)
+    return b, form.solve(b, 1e-8, 100, number)[0]
+
+
+def test_blocks_set_on_a_bal_problem_are_called():
+    """Twice the residuals and Jacobians are four times the normal matrix."""
+    p, s = bal_problem()
+    blocks, U = p.blocks, linear(p, s, opt.L2).H[0]
+    p.blocks = lambda s: tuple(2 * x for x in blocks(s))
+    assert np.allclose(linear(p, s, opt.L2).H[0], 4 * U, rtol=1e-12, atol=0) and not ba._plain(p)
+
+
+def test_an_unformed_s_is_filled_again_and_a_replaced_factor_is_refused(monkeypatch):
+    """One object, factorised again and again with more and fewer threads, gives the bits of a new one each time."""
+    made, U, Vi, W, gc, gp, free = unformed_problem()
+    form, last = kernel.Unformed(*made), 0
+    for before in (0, 1):
+        with pytest.raises(ValueError, match="replaced"):
+            form.solve(gc.ravel(), 0.1, 10, before)
+    for threads, scale in (("1", 1.0), ("4", 2.0), ("1", 0.5), ("4", 1.0), ("4", 3.0)):
+        monkeypatch.setenv("SLAMFOUNDRY_THREADS", threads)
+        number = form.factor(scale * U, Vi, np.sqrt(scale) * W, free)
+        assert number > last
+        fresh = kernel.Unformed(*made)
+        want = conjugate(fresh, fresh.factor(scale * U, Vi, np.sqrt(scale) * W, free), gc, gp)
+        assert all(np.array_equal(x, y) for x, y in zip(conjugate(form, number, gc, gp), want))
+        for old in (last, number + 1):
+            with pytest.raises(ValueError, match="replaced"):
+                form.rhs(gc, gp, old)
+            with pytest.raises(ValueError, match="replaced"):
+                form.solve(want[0], 0.1, 10, old)
+        last = number
+    with pytest.raises(ValueError, match="shape"):
+        form.factor(U[:-1], Vi, W, free)                                     # refused before anything is touched
+    assert all(np.array_equal(x, y) for x, y in zip(conjugate(form, last, gc, gp), want))
+    assert form.factor(-U, Vi, W, free) == 0                                  # not positive definite: no factor, not even the last
+    for number in (0, last):
+        with pytest.raises(ValueError, match="replaced"):
+            form.solve(want[0], 0.1, 10, number)
+
+
+def test_two_threads_share_an_unformed_s():
+    """Whoever is overtaken between its factor and its solve is refused; nobody gets the other's numbers."""
+    made, U, Vi, W, gc, gp, free = unformed_problem()
+    form = kernel.Unformed(*made)
+    want = [conjugate(form, form.factor(k * U, Vi, W, free), gc, gp)[1] for k in (1, 2)]
+
+    def run(k):
+        number = form.factor((1 + k % 2) * U, Vi, W, free)
+        try:
+            return np.array_equal(conjugate(form, number, gc, gp)[1], want[k % 2])
+        except ValueError as e:
+            return "replaced" in str(e)
+    with ThreadPoolExecutor(2) as pool:
+        assert all(pool.map(run, range(400)))
 
 
 def test_inverse_of_a_block_equals_the_exact_one():

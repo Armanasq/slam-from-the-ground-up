@@ -158,11 +158,20 @@ def ba_answers():
         Vi = k.inverse(V + 1e3 * np.eye(3))
         out += k.schur(U2, Vi, W2, ci, pj, g2, gp)
         out += k.schur_blocks(U2, Vi, W2, ci, pj, g2, gp, *ba.schur_pattern(ci, pj, C, P))
-        form = k.Unformed(U2, Vi, W2, ci, pj, np.arange(C * cdim) % 11 != 3)
-        b = form.rhs(g2, gp)
-        x, *end = form.solve(b, 1e-6, 50)
-        assert end[0] > 3 and not end[3]
-        out += b, x, np.array(end[1:3])
+        form = k.Unformed(ci, pj, C, P, cdim)
+        for scale in (2.0, 1.0):                                      # the second time in the memory of the first
+            number = form.factor(scale * U2, Vi, W2, np.arange(C * cdim) % 11 != 3)
+            assert number
+            b = form.rhs(g2, gp, number)
+            x, *end = form.solve(b, 1e-6, 50, number)
+            assert end[0] > 3 and not end[3]
+            out += b, x, np.array(end[1:3])
+    Kp = np.array([[500.0, 0.1, 320.0], [0, 510.0, 240.0], [0, 0, 1]])
+    zs = rng.normal(300, 50, (m, 3))
+    zs[::7, 2] = np.nan
+    for z3, base in ((zs, 0.5), (zs[:, :2], None)):
+        out.append(k.pinhole_residual(T, -X, Kp, z3, base, s, ci, pj))
+        out += k.pinhole_normal(T, -X, Kp, z3, base, s, rng.uniform(0.1, 1, m) if base else np.ones(m), ci, pj)
     return b"".join(x.tobytes() for x in (*out, U, V, W, gc, gp))
 
 

@@ -54,14 +54,26 @@ def seeds(name):
             add(f"normal_blocks@{cdim}", [r(size=(5, 2)), r(size=(5, 2, cdim)), r(size=(5, 2, 3)), np.ones(5), ci, pj, 2, 3])
         add("bal_residual", [T, X, c, r(size=(5, 2)), np.ones(5), ci, pj])
         add("bal_normal", [T, X, c, r(size=(5, 2)), np.ones(5), ci, pj])
+        for at, z, b in (("", r(size=(5, 3)), 0.5), ("@mono", r(size=(5, 2)), None)):
+            add(f"pinhole_residual{at}", [T, X, K, z, b, np.ones(5), ci, pj])
+            add(f"pinhole_normal{at}", [T, X, K, z, b, np.ones(5), np.ones(5), ci, pj])
         add("inverse", [spd])
         add("schur", [np.tile(np.eye(6), (2, 1, 1)), spd, r(size=(5, 6, 3)), ci, pj, r(size=(2, 6)), r(size=(3, 3))])
         add("schur_blocks", [np.tile(np.eye(6), (2, 1, 1)), spd, r(size=(5, 6, 3)), ci, pj, r(size=(2, 6)), r(size=(3, 3)),
                              np.array([0, 2, 3]), np.array([0, 1, 1])])
         whole, seen, free = np.tile(9 * np.eye(6), (2, 1, 1)), r(size=(5, 6, 3)) * 0.1, np.ones(12, bool)
-        add("Unformed.__init__", [whole, spd, seen, ci, pj, free], lambda: lambda *a: k.Unformed(*a).solve(np.ones(12), 0.1, 20))
-        method("Unformed.rhs", lambda: k.Unformed(whole, spd, seen, ci, pj, free), [r(size=(2, 6)), r(size=(3, 3))])
-        method("Unformed.solve", lambda: k.Unformed(whole, spd, seen, ci, pj, free), [np.ones(12), 0.1, 20])
+        def factored():
+            form = k.Unformed(ci, pj, 2, 3, 6)
+            form.factor(whole, spd, seen, free)
+            return form
+
+        def whole_cycle(*a):
+            form = k.Unformed(*a)
+            return form.solve(np.ones(12), 0.1, 20, form.factor(whole, spd, seen, free))
+        add("Unformed.__init__", [ci, pj, 2, 3, 6], lambda: whole_cycle)
+        method("Unformed.factor", lambda: k.Unformed(ci, pj, 2, 3, 6), [whole, spd, seen, free])
+        method("Unformed.rhs", factored, [r(size=(2, 6)), r(size=(3, 3)), 1])
+        method("Unformed.solve", factored, [np.ones(12), 0.1, 20, 1])
         add("back_substitute", [spd, r(size=(5, 6, 3)), ci, pj, r(size=(3, 3)), r(size=12)])
     elif name == "chol":
         indptr, indices = np.array([0, 2, 4, 5], np.int32), np.array([0, 1, 1, 2, 2], np.int32)

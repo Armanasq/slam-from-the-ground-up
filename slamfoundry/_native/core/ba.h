@@ -10,6 +10,7 @@
 #pragma once
 #include "../threads.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -90,31 +91,35 @@ inline void bal_blocks(Size m, const double *T, const double *X, const double *c
                         Jc ? Jp + 6 * k : nullptr);
 }
 
-// The same for a pinhole camera K (3, 3): r (m, d), Jc (m, d, 6), Jp (m, d, 3), z (m, w). d = 2, or 3 with the baseline b, where the third
-// row is the right image's u and is zero for a monocular observation (z[2] NaN).
-inline void pinhole_blocks(Size m, Size d, Size w, const double *T, const double *X, const double *K, const double *z, std::optional<double> b,
-                           double *r, double *Jc, double *Jp) {
+// One observation z of point x by the pinhole camera K (3, 3) at pose T: r (d), and unless Jc is null Jc (d, 6), Jp (d, 3). d = 2, or 3 with
+// the baseline b, where the third row is the right image's u and is zero for a monocular observation (z[2] NaN).
+inline void pinhole_observation(const double *T, const double *x, const double *K, const double *z, std::optional<double> b, double *r,
+                                double *Jc, double *Jp) {
     const double fx = K[0], skew = K[1], cx = K[2], fy = K[4], cy = K[5];
     const double base = b.value_or(0.0);
-    for (Size k = 0; k < m; ++k) {
-        const double *t = T + 16 * k, *x = X + 3 * k, *uv = z + w * k;
-        double P[3], *e = r + d * k;
-        to_camera(t, x, P);
-        const double y = P[1] / P[2];
-        const auto u = [&](double Px) { return fx * (Px / P[2]) + skew * y + cx; };
-        // d u / d (camera point), at camera x = Px: the left pixel, and with Px - b the right one
-        const auto du = [&](double Px, double *a) {
-            a[0] = fx / P[2]; a[1] = skew / P[2]; a[2] = -(fx * (Px / P[2]) + skew * y) / P[2];
-        };
-        e[0] = u(P[0]) - uv[0];
-        e[1] = fy * y + cy - uv[1];
-        if (b) e[2] = std::isnan(uv[2]) ? 0.0 : u(P[0] - base) - uv[2];         // NaN: no right pixel
-        if (!Jc) continue;
-        double a[3][3] = {{}, {0.0, fy / P[2], -(fy * y) / P[2]}, {}};
-        du(P[0], a[0]);
-        if (b && !std::isnan(uv[2])) du(P[0] - base, a[2]);
-        for (Size i = 0; i < d; ++i) chain(a[i], t, x, Jc + (d * k + i) * 6, Jp + (d * k + i) * 3);
-    }
+    double P[3];
+    to_camera(T, x, P);
+    const double y = P[1] / P[2];
+    const auto u = [&](double Px) { return fx * (Px / P[2]) + skew * y + cx; };
+    // d u / d (camera point), at camera x = Px: the left pixel, and with Px - b the right one
+    const auto du = [&](double Px, double *a) {
+        a[0] = fx / P[2]; a[1] = skew / P[2]; a[2] = -(fx * (Px / P[2]) + skew * y) / P[2];
+    };
+    r[0] = u(P[0]) - z[0];
+    r[1] = fy * y + cy - z[1];
+    if (b) r[2] = std::isnan(z[2]) ? 0.0 : u(P[0] - base) - z[2];               // NaN: no right pixel
+    if (!Jc) return;
+    double a[3][3] = {{}, {0.0, fy / P[2], -(fy * y) / P[2]}, {}};
+    du(P[0], a[0]);
+    if (b && !std::isnan(z[2])) du(P[0] - base, a[2]);
+    for (Size i = 0; i < (b ? 3 : 2); ++i) chain(a[i], T, x, Jc + i * 6, Jp + i * 3);
+}
+
+// r (m, d) and, unless Jc is null, Jc (m, d, 6) and Jp (m, d, 3) of m observations, each with a pose, a point and w pixel values of its own.
+inline void pinhole_blocks(Size m, Size d, Size w, const double *T, const double *X, const double *K, const double *z, std::optional<double> b,
+                           double *r, double *Jc, double *Jp) {
+    for (Size k = 0; k < m; ++k)
+        pinhole_observation(T + 16 * k, X + 3 * k, K, z + w * k, b, r + d * k, Jc ? Jc + d * k * 6 : nullptr, Jc ? Jp + d * k * 3 : nullptr);
 }
 
 // Runs f(c) with c known to the compiler for the two camera sizes in use (6: a pose, 9: a BAL camera), which lets it
@@ -174,6 +179,18 @@ inline void bal_residual(const threads::Team &team, Size m, const double *T, con
     });
 }
 
+// The residuals (m, d) of a pinhole problem with poses T and points X, divided by s (m,), z (m, w).
+inline void pinhole_residual(const threads::Team &team, Size m, Size w, const double *T, const double *X, const double *K, const double *z,
+                             std::optional<double> b, const double *s, const int64_t *cam, const int64_t *pt, double *r) {
+    const Size d = b ? 3 : 2;
+    team.chunks(m, 4096, [&](int64_t, int64_t from, int64_t to) {
+        for (Size k = from; k < to; ++k) {
+            pinhole_observation(T + 16 * cam[k], X + 3 * pt[k], K, z + w * k, b, r + d * k, nullptr, nullptr);
+            for (Size i = 0; i < d; ++i) r[d * k + i] /= s[k];
+        }
+    });
+}
+
 // The observations of each of n cameras or points, those of i being order[start[i]] .. order[start[i + 1] - 1], in the order of
 // `from`, or ascending.
 inline void group(const int64_t *of, Size m, Size n, std::vector<Size> &start, std::vector<Size> &order, const Size *from = nullptr) {
@@ -188,52 +205,81 @@ inline void group(const int64_t *of, Size m, Size n, std::vector<Size> &start, s
     }
 }
 
-// bal_blocks and normal_blocks in one loop: u0 (C, 9, 9), v0 (P, 3, 3), w0 (m, 9, 3), gc0 (C, 9) and gp0 (P, 3) of a BAL problem at the
-// state (T, X, c), each observation scaled by s (m,).
-inline void bal_normal(const threads::Team &team, Size C, Size P, Size m, const double *T, const double *X, const double *c, const double *z,
-                       const double *s, const int64_t *cam, const int64_t *pt, double *u0, double *v0, double *w0, double *gc0, double *gp0) {
-    const auto nine = std::integral_constant<Size, 9>();
+// The blocks and normal_blocks in one loop over m observations: observe(k, r, A, B) writes the residual (D) and the Jacobians (D, Cd), (D, 3)
+// of observation k, which is scaled by s[k]. u0 (C, Cd, Cd), v0 (P, 3, 3), w0 (m, Cd, 3), gc0 (C, Cd) and gp0 (P, 3) start at zero.
+template <int D, int Cd, class Observe>
+inline void observed_normal(const threads::Team &team, Size C, Size P, Size m, Observe observe, const double *s, const int64_t *cam,
+                            const int64_t *pt, double *u0, double *v0, double *w0, double *gc0, double *gp0) {
+    const auto c = std::integral_constant<Size, Cd>();
     if (team.size() == 1) {
         for (Size k = 0; k < m; ++k) {
             const Size i = cam[k], p = pt[k];
-            double r[2], A[18], B[6], a[9];
-            bal_observation(T + 16 * i, X + 3 * p, c + 3 * i, z + 2 * k, r, A, B);
-            accumulate(nine, 2, s[k], r, A, B, a, u0 + 81 * i, v0 + 9 * p, w0 + 27 * k, gc0 + 9 * i, gp0 + 3 * p);
+            double r[D], A[D * Cd], B[D * 3], a[Cd];
+            observe(k, r, A, B);
+            accumulate(c, D, s[k], r, A, B, a, u0 + Cd * Cd * i, v0 + 9 * p, w0 + Cd * 3 * k, gc0 + Cd * i, gp0 + 3 * p);
         }
     } else {
         // First r, A, B and W of each observation; then the sums of each camera and of each point, over its observations in
         // their order, so they add the same numbers in the same order as the loop above.
-        struct Obs { double r[2], A[18], B[6]; };
+        struct Obs { double r[D], A[D * Cd], B[D * 3]; };
         std::unique_ptr<Obs[]> obs(new Obs[m]);
         team.chunks(m, 1024, [&](int64_t, int64_t from, int64_t to) {
-            double a[9];
+            double a[Cd];
             for (Size k = from; k < to; ++k) {
                 Obs &o = obs[k];
-                bal_observation(T + 16 * cam[k], X + 3 * pt[k], c + 3 * cam[k], z + 2 * k, o.r, o.A, o.B);
-                accumulate<false, false, true>(nine, 2, s[k], o.r, o.A, o.B, a, nullptr, nullptr, w0 + 27 * k, nullptr, nullptr);
+                observe(k, o.r, o.A, o.B);
+                accumulate<false, false, true>(c, D, s[k], o.r, o.A, o.B, a, nullptr, nullptr, w0 + Cd * 3 * k, nullptr, nullptr);
             }
         });
         std::vector<Size> cstart, corder, pstart, porder;
         group(cam, m, C, cstart, corder);
         group(pt, m, P, pstart, porder);
         team.chunks(C, 1, [&](int64_t i, int64_t, int64_t) {
-            double a[9], u[81] = {}, g[9] = {};           // summed here: neighbouring cameras share cache lines
+            double a[Cd], u[Cd * Cd] = {}, g[Cd] = {};     // summed here: neighbouring cameras share cache lines
             for (Size q = cstart[i]; q < cstart[i + 1]; ++q) {
                 const Obs &o = obs[corder[q]];
-                accumulate<true, false, false>(nine, 2, s[corder[q]], o.r, o.A, o.B, a, u, nullptr, nullptr, g, nullptr);
+                accumulate<true, false, false>(c, D, s[corder[q]], o.r, o.A, o.B, a, u, nullptr, nullptr, g, nullptr);
             }
-            std::copy_n(u, 81, u0 + 81 * i);
-            std::copy_n(g, 9, gc0 + 9 * i);
+            std::copy_n(u, Cd * Cd, u0 + Cd * Cd * i);
+            std::copy_n(g, Cd, gc0 + Cd * i);
         });
         team.chunks(P, 256, [&](int64_t, int64_t from, int64_t to) {
-            double a[9];
+            double a[Cd];
             for (Size p = from; p < to; ++p)
                 for (Size q = pstart[p]; q < pstart[p + 1]; ++q) {
                     const Obs &o = obs[porder[q]];
-                    accumulate<false, true, false>(nine, 2, s[porder[q]], o.r, o.A, o.B, a, nullptr, v0 + 9 * p, nullptr, nullptr, gp0 + 3 * p);
+                    accumulate<false, true, false>(c, D, s[porder[q]], o.r, o.A, o.B, a, nullptr, v0 + 9 * p, nullptr, nullptr, gp0 + 3 * p);
                 }
         });
     }
+}
+
+// bal_blocks and normal_blocks of a BAL problem at the state (T, X, c), each observation scaled by s (m,).
+inline void bal_normal(const threads::Team &team, Size C, Size P, Size m, const double *T, const double *X, const double *c, const double *z,
+                       const double *s, const int64_t *cam, const int64_t *pt, double *u0, double *v0, double *w0, double *gc0, double *gp0) {
+    observed_normal<2, 9>(team, C, P, m, [&](Size k, double *r, double *A, double *B) {
+        bal_observation(T + 16 * cam[k], X + 3 * pt[k], c + 3 * cam[k], z + 2 * k, r, A, B);
+    }, s, cam, pt, u0, v0, w0, gc0, gp0);
+}
+
+// pinhole_blocks and normal_blocks of a pinhole problem with poses T and points X, z (m, w). A residual and its Jacobians are divided by
+// the pixel sigma s (m,), as BA.blocks does it (r (1 / s), whose last bit can differ from r / s), and then scaled by sw (m,), the square root
+// of the observation's weight.
+inline void pinhole_normal(const threads::Team &team, Size C, Size P, Size m, Size w, const double *T, const double *X, const double *K,
+                           const double *z, std::optional<double> b, const double *s, const double *sw, const int64_t *cam, const int64_t *pt,
+                           double *u0, double *v0, double *w0, double *gc0, double *gp0) {
+    const auto run = [&](auto d) {
+        constexpr int D = decltype(d)::value;
+        observed_normal<D, 6>(team, C, P, m, [&](Size k, double *r, double *A, double *B) {
+            pinhole_observation(T + 16 * cam[k], X + 3 * pt[k], K, z + w * k, b, r, A, B);
+            const double by = 1.0 / s[k];
+            for (int i = 0; i < D; ++i) r[i] *= by;
+            for (int i = 0; i < D * 6; ++i) A[i] *= by;
+            for (int i = 0; i < D * 3; ++i) B[i] *= by;
+        }, sw, cam, pt, u0, v0, w0, gc0, gp0);
+    };
+    if (b) run(std::integral_constant<int, 3>());
+    else run(std::integral_constant<int, 2>());
 }
 
 // R (P, 3, 3): the inverses of the point blocks V. False where one is not positive definite, or holds a NaN.
@@ -383,31 +429,38 @@ inline void back_substitute(Size cdim, Size m, Size P, const double *vi0, const 
 // The reduced camera matrix S = U - W V^-1 W^T without forming it, for conjugate gradients (Agarwal, Snavely, Seitz, Szeliski, "Bundle
 // adjustment in the large", ECCV 2010). With V^-1 = L L^T and F = W L of each observation, S p = U p - F (F^T p). Coordinates of the cameras
 // that are not free are held: their rows and columns are zero. The preconditioner is the Cholesky factor of each camera's block U - sum F F^T.
-// Kept between the solves: F (m, c, 3), in the order of the cameras. Any number of threads adds the same numbers in the same order.
+// Made once for the observations (cam, pt), which are grouped here and not read again; factor fills it for one U, V^-1 and W, as often as
+// wanted, in the same memory. Kept between the solves: F (m, c, 3), in the order of the cameras. Any number of threads adds the same numbers
+// in the same order.
 class Unformed {
   public:
-    // ok() is false where a block of the points or of the preconditioner is not positive definite. U and free are the caller's and have to stay.
-    Unformed(const threads::Team &team, Size C, Size c, Size m, Size P, const double *U, const double *Vi, const double *W, const int64_t *cam,
-             const int64_t *pt, const bool *free) : C(C), c(c), P(P), U(U), free(free), F(m * c * 3), to(m), D(C * c * c), L(P * 6) {
-        std::vector<Size> order;
+    Unformed(Size C, Size c, Size m, Size P, const int64_t *cam, const int64_t *pt)
+        : C(C), c(c), P(P), F(m * c * 3), to(m), D(C * c * c), L(P * 6) {
         group(cam, m, C, first, order);
-        for (Size p = 0; p < P; ++p) {
-            const double *v = Vi + 9 * p;
-            double *l = &L[6 * p];
-            l[0] = std::sqrt(v[0]), l[1] = v[3] / l[0], l[3] = v[6] / l[0];
-            l[2] = std::sqrt(v[4] - l[1] * l[1]), l[4] = (v[7] - l[3] * l[1]) / l[2];
-            l[5] = std::sqrt(v[8] - l[3] * l[3] - l[4] * l[4]);
-            good &= std::isfinite(l[0] + l[1] + l[2] + l[3] + l[4] + l[5]) && l[0] > 0 && l[2] > 0 && l[5] > 0;
-        }
-        std::vector<char> sound(C, 1);
+        for (Size q = 0; q < m; ++q) to[q] = pt[order[q]];
+    }
+
+    // False where a block of the points or of the preconditioner is not positive definite: solve is then of no use. U and free are the
+    // caller's and have to stay until the next call.
+    bool factor(const threads::Team &team, const double *U, const double *Vi, const double *W, const bool *free) {
+        this->U = U, this->free = free;
+        std::atomic<bool> good{true};
+        team.chunks(P, 256, [&](int64_t, int64_t from, int64_t until) {
+            for (Size p = from; p < until; ++p) {
+                const double *v = Vi + 9 * p;
+                double *l = &L[6 * p];
+                l[0] = std::sqrt(v[0]), l[1] = v[3] / l[0], l[3] = v[6] / l[0];
+                l[2] = std::sqrt(v[4] - l[1] * l[1]), l[4] = (v[7] - l[3] * l[1]) / l[2];
+                l[5] = std::sqrt(v[8] - l[3] * l[3] - l[4] * l[4]);
+                if (!(std::isfinite(l[0] + l[1] + l[2] + l[3] + l[4] + l[5]) && l[0] > 0 && l[2] > 0 && l[5] > 0)) good = false;
+            }
+        });
         team.chunks(C, 1, [&](int64_t i, int64_t, int64_t) {
             double *d = &D[i * c * c];
             std::copy_n(U + i * c * c, c * c, d);
             for (Size q = first[i]; q < first[i + 1]; ++q) {
-                const Size k = order[q];
-                const double *w = W + k * c * 3, *l = &L[6 * pt[k]];
+                const double *w = W + order[q] * c * 3, *l = &L[6 * to[q]];
                 double *f = &F[q * c * 3];
-                to[q] = pt[k];
                 for (Size a = 0; a < c; ++a) {
                     f[3 * a] = w[3 * a] * l[0] + w[3 * a + 1] * l[1] + w[3 * a + 2] * l[3];
                     f[3 * a + 1] = w[3 * a + 1] * l[2] + w[3 * a + 2] * l[4];
@@ -419,25 +472,28 @@ class Unformed {
                 for (Size b = 0; b <= a; ++b) {
                     double x = free[i * c + a] && free[i * c + b] ? d[a * c + b] : double(a == b);
                     for (Size j = 0; j < b; ++j) x -= d[a * c + j] * d[b * c + j];
-                    if (a == b) sound[i] &= x > 0 && std::isfinite(x);
+                    if (a == b && !(x > 0 && std::isfinite(x))) good = false;
                     d[a * c + b] = a == b ? std::sqrt(x) : x / d[b * c + b];
                 }
             }
         });
-        for (char x : sound) good &= x != 0;
-        if (team.size() == 1) return;                                     // one thread adds to the points camera by camera. Several take a point
-        std::vector<Size> at;                                             // each, and read F fast enough only from a copy in the order of the points
-        group(to.data(), m, P, seen, at);
-        G.resize(F.size()), by.resize(m);
+        pointwise = team.size() > 1;                                      // one thread adds to the points camera by camera. Several take a
+        if (!pointwise) return good;                                      // point each, and read F fast enough only from a copy in the order
+        const Size m = to.size();                                         // of the points
+        if (by.empty()) {
+            std::vector<Size> start, into, cameras(m);
+            group(to.data(), m, P, start, into);
+            for (Size i = 0; i < C; ++i) std::fill(cameras.begin() + first[i], cameras.begin() + first[i + 1], i);
+            std::vector<Size> of(m);
+            for (Size q = 0; q < m; ++q) of[q] = cameras[into[q]];
+            G.resize(F.size());
+            seen = std::move(start), at = std::move(into), by = std::move(of);       // by last: it says that the three are there
+        }
         team.chunks(m, 1024, [&](int64_t, int64_t from, int64_t until) {
-            for (Size q = from; q < until; ++q) {
-                std::copy_n(&F[at[q] * c * 3], c * 3, &G[q * c * 3]);
-                by[q] = std::upper_bound(first.begin(), first.end(), at[q]) - first.begin() - 1;
-            }
+            for (Size q = from; q < until; ++q) std::copy_n(&F[at[q] * c * 3], c * 3, &G[q * c * 3]);
         });
+        return good;
     }
-
-    bool ok() const { return good; }
 
     // b (C c) = -gc + W V^-1 gp, the right-hand side of the reduced system
     void rhs(const threads::Team &team, const double *gc, const double *gp, double *b) const {
@@ -482,15 +538,16 @@ class Unformed {
 
   private:
     Size C, c, P;
-    const double *U;
-    const bool *free;
+    const double *U = nullptr;
+    const bool *free = nullptr;
     std::vector<double> F;
     std::vector<int64_t> to;                                              // the point of each observation, in the order of the cameras
     std::vector<double> D;                                                // the Cholesky factor of each camera's block
     std::vector<double> L;                                                // and of each point's V^-1: l00, l10, l11, l20, l21, l22
-    std::vector<double> G;                                                // F again, point by point, and the cameras of its blocks
-    std::vector<Size> first, seen, by;
-    bool good = true;
+    std::vector<double> G;                                                // F again, point by point
+    std::vector<Size> first, order;                                       // the observations of each camera
+    std::vector<Size> seen, at, by;                                       // of each point, as places in F, and the cameras of its blocks
+    bool pointwise = false;                                               // G holds the F of the last factor
 
     static double dot(const std::vector<double> &a, const std::vector<double> &b) {
         double s = 0.0;
@@ -522,7 +579,7 @@ class Unformed {
                 for (int j = 0; j < 3; ++j) s[j] += f[3 * a + j] * y[a];
             for (int j = 0; j < 3; ++j) into[j] = s[j];
         };
-        if (!G.empty())                                                   // the same numbers in the same order as below
+        if (pointwise)                                                    // the same numbers in the same order as below
             team.chunks(P, 256, [&](int64_t, int64_t from, int64_t until) {
                 for (Size l = from; l < until; ++l) {
                     double s[3] = {};
