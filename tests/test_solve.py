@@ -449,9 +449,11 @@ def test_the_rule_is_the_same_for_the_factor_graph(monkeypatch):
     st.choose()
     assert st.form is False                                                     # 24 cameras: nothing to gain
     monkeypatch.setattr(solve, "_FROM", 1)
+    monkeypatch.setattr(solve, "_SHARE", 0.5)
+    st.choose()
+    assert bool(st.form) == bool(_native.load("ba") and _native.load("chol"))    # where the kernels assemble it, the rule of ba.solve
     monkeypatch.setattr(solve, "_FROM_NUMPY", 1)
     monkeypatch.setattr(solve, "_SHARE_NUMPY", 0.5)
-    monkeypatch.setattr(solve, "_SHARE", 0.5)
     st.choose()
     assert st.form
     assert pickle.loads(pickle.dumps(st)).form is None                          # compiled: decided again when needed

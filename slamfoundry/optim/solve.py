@@ -211,14 +211,15 @@ class _Structure:
         if isinstance(sparse, str):
             raise ValueError(f"sparse is None, True or False, not {sparse!r}")
         self.form = False
-        if not self.elim or (sparse is not None and not sparse) or (sparse is None and not _may_pay(self.N, 0.0, False)):
+        kernel = _native.load("ba") if self.elim and self.cameras else None     # the rule is another one where it assembles S
+        if not self.elim or (sparse is not None and not sparse) or (sparse is None and not _may_pay(self.N, 0.0, bool(kernel))):
             return
         sizes = np.concatenate([np.full(self.n[t], self.dims[t]) for t in self.kept])
         nv, var = len(sizes), np.repeat(np.arange(len(sizes)), sizes)           # the variable of every kept scalar
         meet = sp.csr_matrix((np.ones(len(self.kr)), (var[self.kr], self.kp)), shape=(nv, self.n[self.elim]))
         own = sp.csr_matrix((np.ones(len(self.rows)), (var[self.rows], var[self.cols])), shape=(nv, nv))
         G = (meet @ meet.T + own).tocoo()                                       # sums of counts: nothing cancels
-        if sparse is None and not _may_pay(self.N, (sizes[G.row] * sizes[G.col]).sum() / self.N ** 2, False):
+        if sparse is None and not _may_pay(self.N, (sizes[G.row] * sizes[G.col]).sum() / self.N ** 2, bool(kernel)):
             return
         G = sp.triu(G, format="csr")
         G.sort_indices()
@@ -235,7 +236,6 @@ class _Structure:
             return at[np.searchsorted(keys, v * nv + w)] + (r - first[v]) * sizes[w] + (c - first[w])
         upper = var[self.rows] <= var[self.cols]                                # H_kk's blocks below the diagonal are not read
         F = pairs = None
-        kernel = _native.load("ba") if self.cameras else None
         if kernel:
             t, cam, pt = self.cameras
             C, d = self.n[t], self.dims[t]
@@ -387,8 +387,8 @@ class _Structure:
 # ---------------- one sparse matrix, factorised many times ----------------
 
 # When the reduced matrix of an elimination, n unknowns square, is kept sparse (measured, "The reduced camera matrix" in
-# docs/native-kernels.md): from _FROM unknowns on, where the factor holds at most _SHARE n^2 numbers. That is for the kernels
-# of ba.solve. Where S is assembled by SciPy (solve(), and ba.solve without compiled kernels) the sparse form pays later, from
+# docs/native-kernels.md): from _FROM unknowns on, where the factor holds at most _SHARE n^2 numbers. That is where the kernels
+# of ba assemble S (ba.solve, and solve() for points that one type sees). Where SciPy does, the sparse form pays later, from
 # _FROM_NUMPY on where at most _SHARE_NUMPY of the blocks are filled. Above _DENSE_TO unknowns the dense form needs more
 # than 4 GB and is left as soon as the sparse one is the smaller; where that does not pay, ba.solve leaves S unformed.
 _FROM, _SHARE = 600, 0.25
