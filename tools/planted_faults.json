@@ -460,8 +460,8 @@
   "edits": [
    [
     "estimation/_vio_tracker.py",
-    "pts[:, 0, 1] - self.row_offset) < 1.5",
-    "pts[:, 0, 1] + self.row_offset) < 1.5"
+    "np.abs(dv - self.row_offset) < 1.5",
+    "np.abs(dv + self.row_offset) < 1.5"
    ]
   ]
  },
