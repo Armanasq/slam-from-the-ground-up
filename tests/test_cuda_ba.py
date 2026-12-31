@@ -4,7 +4,7 @@ system. Tolerances are those of tests/test_native_ba.py: a sum to 1e-12 of sqrt(
 import numpy as np
 import pytest
 
-from slamfoundry import _native, ba, lie, opt
+from slamfoundry import _native, ba, lie, opt, solve
 from test_cuda import usable
 
 pytestmark = pytest.mark.skipif(not usable("ba"), reason="ba_cuda is not built, or there is no card")
@@ -120,6 +120,18 @@ def test_convergence_is_noticed():
         k = ba.solve(p, s, fixed=[0, 1])[1]
         assert abs(h["cost"][-1] / k["cost"][-1] - 1) <= 1e-9 and abs(ba.cost(p, a) / h["cost"][-1] - 1) <= 1e-12
     assert h["converged"] and k["converged"] and h["cost"][-1] < ba.cost(p, truth)
+
+
+def test_the_card_comes_before_conjugate_gradients_up_to_a_size(monkeypatch):
+    """The report counts products only where conjugate gradients ran."""
+    p, s, _ = scene(6, 50, 400, seed=3)
+    monkeypatch.setattr(solve, "_FROM", 1)
+    assert ba._reduced(p, 6, 50).trial
+    a, h = ba.solve(p, s, fixed=[0, 1])
+    assert "products" not in h and h.weakest is not None
+    monkeypatch.setattr(ba, "_CUDA_TO", 53)                                    # 54 camera unknowns
+    b, k = ba.solve(p, s, fixed=[0, 1])
+    assert k["products"] > 0 and abs(h.cost[-1] / k.cost[-1] - 1) <= 1e-9
 
 
 def test_no_iterations_return_the_start():

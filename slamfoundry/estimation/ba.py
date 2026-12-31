@@ -269,14 +269,28 @@ class _Iterative(_Reduced):
     preconditioned by the diagonal block of S of each camera (Agarwal, Snavely, Seitz, Szeliski, "Bundle adjustment in
     the large", ECCV 2010). CG starts at 0 and ends when the preconditioned residual is eta times the first, so a step is
     inexact and Levenberg-Marquardt judges it by its gain ratio as any other. short: a sentence for every solve since it was last
-    emptied that ended before that, and products: how many products with S all solves took. Both go into the report of ba.solve."""
+    emptied that ended before that, and products: how many products with S all solves took. Both go into the report of ba.solve.
+    trial, c: S would fit dense, with c unknowns a camera. A solve may then take half the arithmetic of a dense step, and the first that needs
+    more hands over to the dense form (_Linear.solve): where S is badly conditioned, as in photo collections, that is the faster one."""
 
-    def __init__(self, ci, pj, C, P):
+    def __init__(self, ci, pj, C, P, trial=False, c=6):
         self.ci, self.pj, self.C, self.P = ci, pj, C, P
         self.order = np.argsort(ci, kind="stable")                             # the observations camera by camera
         self.first = np.r_[0, np.cumsum(np.bincount(ci, minlength=C))]
-        self.eta, self.most = 0.1, 500
+        self.eta, self.most, self.trial = 0.1, 500, trial
+        if trial:                                                              # n^3 / 3 to factorise and the pairs of cameras of every point
+            step = (C * c) ** 3 / 3 + 3 * c * c * (np.bincount(pj, minlength=P).astype(float) ** 2).sum()
+            self.most = max(20, int(0.5 * step / (12 * c * len(ci))))          # a product: F and F^T, 3 c multiplications and additions each
         self.short, self.products = [], 0
+
+    def _judge(self, x, n, start, end):
+        """x after n products, which took the squared residual from start to end: a tolerance that was missed is said, or raises."""
+        self.products += n
+        if not np.isfinite(end) or (self.eta < 0.1 and end > self.eta ** 2 * start):
+            raise np.linalg.LinAlgError("conjugate gradients did not reach their tolerance")
+        if end > self.eta ** 2 * start:
+            self.short.append(f"conjugate gradients: {np.sqrt(end / start):.2g} of the first residual after {n} steps, {self.eta:g} was asked")
+        return x
 
     def factor(self, U, V, W, gc, gp, free):
         """As _Reduced.factor: (solve, rhs, H_pp^-1), solve(b) being S^-1 b to the tolerance eta. Raises LinAlgError when
@@ -284,7 +298,17 @@ class _Iterative(_Reduced):
         more that is not reached gives the solution so far, which still lowers the model's cost, and a sentence in short."""
         C, P, c = self.C, self.P, U.shape[1]
         kernels = _native.load("ba")
-        Vi = np.linalg.inv(V) if kernels is None else kernels.inverse(V)
+        if kernels is not None:                                                # the lines below, compiled
+            Vi = kernels.inverse(V)
+            form = kernels.Unformed(U, Vi, W, self.ci, self.pj, free)
+
+            def solve(b):
+                got = form.solve(b, self.eta, self.most)
+                if got is None or got[4]:
+                    raise np.linalg.LinAlgError("reduced camera matrix is not positive definite")
+                return self._judge(*got[:4])
+            return solve, form.rhs(gc, gp), Vi
+        Vi = np.linalg.inv(V)
         pt, Wc = self.pj[self.order], W[self.order]
         E = sp.bsr_matrix((Wc, pt, self.first), shape=(C * c, 3 * P))          # H_cp
         ET = E.T
@@ -316,19 +340,14 @@ class _Iterative(_Reduced):
                 z = np.einsum("cij,cj->ci", M, r.reshape(C, c)).ravel()
                 rz, old = r @ z, rz
                 p, n = z + rz / old * p, n + 1
-            self.products += n
-            if not np.isfinite(rz) or (self.eta < 0.1 and rz > end):
-                raise np.linalg.LinAlgError("conjugate gradients did not reach their tolerance")
-            if rz > end:
-                self.short.append(f"conjugate gradients: {np.sqrt(rz / start):.2g} of the first residual after {n} steps, {self.eta:g} was asked")
-            return x
+            return self._judge(x, n, start, rz)
         return solve, -gc.ravel() + E @ points(gp.ravel()), Vi
 
 
 def _reduced(prob, C, P, sparse=None, pcg=None):
     """The form of S to use: None for the dense one, _Reduced for its blocks, _Iterative where it is not formed. sparse,
-    pcg None: by the measured rule of solve._may_pay and solve._pays, then conjugate gradients where the dense form would
-    need more than solve.budget() and the block-sparse one does not pay or fit in it. True or False: as asked, and a
+    pcg None: by the measured rule of solve._may_pay and solve._pays. Where the block-sparse form does not pay, or fit in
+    solve.budget(), conjugate gradients: on trial while S would fit dense and the kernels are there. True or False: as asked, and a
     MemoryError where the machine has not enough left for it."""
     for name, value in (("sparse", sparse), ("pcg", pcg)):
         if isinstance(value, str):
@@ -353,6 +372,8 @@ def _reduced(prob, C, P, sparse=None, pcg=None):
             pass
     if pcg is None and C * c > core._dense_to():
         return _Iterative(prob.ci, prob.pj, C, P)
+    if pcg is None and _native.load("ba") is not None:
+        return _Iterative(prob.ci, prob.pj, C, P, True, c)
     core._dense_fits(C * c)
     return None
 
@@ -410,7 +431,16 @@ class _Linear:
                 i = np.arange(B.shape[1])
                 B[:, i, i] += mu * D
         if self.reduced is not None:
-            return self.reduced.step(U, V, W, gc, gp, self.free)
+            trial = isinstance(self.reduced, _Iterative) and self.reduced.trial
+            try:
+                step = self.reduced.step(U, V, W, gc, gp, self.free)
+            except np.linalg.LinAlgError:
+                if not trial:
+                    raise
+                step = None
+            if not trial or (step is not None and not self.reduced.short):
+                return step
+            self.reduced = None                                # more work than the dense form: that one from here on
         return schur_solve(U, V, W, self.prob.ci, self.prob.pj, gc, gp, self.free)
 
     def step(self, mu):
@@ -427,7 +457,7 @@ class _Linear:
 
     def arrived(self, g_tol, dx_tol):
         if isinstance(self.reduced, _Iterative):              # a loose step is short and would pass for having arrived
-            self.reduced.eta, self.reduced.most = 1e-8, 5000
+            self.reduced.eta, self.reduced.most = 1e-8, 2 * self.reduced.most if self.reduced.trial else 5000
         def undamped(mu):
             dc, dp = self.solve(mu)
             return np.r_[dc[self.free], dp]
@@ -481,6 +511,9 @@ class _LinearCuda:
 # cameras the gain stays small above that too, because the Cholesky factorisation stays on the CPU. The first call of a
 # process also starts CUDA, 0.15 to 0.25 s, so a single short solve of a problem like BAL 21-11315 does not gain.
 _CUDA_MIN = 3000
+# Camera unknowns up to which it also comes before conjugate gradients on the processor (8 threads): 5.7 times faster at 630 unknowns, 1.4 at
+# 1350, equal at 1620 and 1800, 0.4 at 2250.
+_CUDA_TO = 1800
 
 
 def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, update="nielsen", scaling="marquardt",
@@ -499,17 +532,21 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
     runs on the processor.
 
     pcg: S is not formed; each step is solved by preconditioned conjugate gradients to a tenth of its first residual
-    (_Iterative), and the iterations end at the same minimum. None takes it only where S cannot be kept: above 12000
-    camera unknowns, or where a smaller budget (solve.budget) ends, with a block-sparse form that does not pay or fit. True or
-    False forces it on or off. Then status cannot test for directions that nothing measures (it is the word of stop) and
-    weakest is None; the report's key "products" counts the products with S, and failures has every step that conjugate
-    gradients left before their tolerance."""
+    (_Iterative), and the iterations end at the same minimum. None takes it from 600 camera unknowns where the
+    block-sparse form does not pay or fit; while S would fit dense (12000 unknowns, less with a smaller solve.budget), the
+    first solve that needs more work than half a dense factorisation hands over to the dense form. True or False forces it
+    on or off. Where S cannot be kept, or with True, status cannot test for directions that nothing measures (it is the word
+    of stop) and weakest is None, and failures has every step that conjugate gradients left before their tolerance. The
+    report's key "products" counts the products with S."""
     one_of("method", method, ("lm", "gn"))
     one_of("update", update, ("nielsen", "marquardt"))
     one_of("scaling", scaling, ("marquardt", "levenberg"))
     free, cuda = free_mask(len(s.T), prob.cdim, fixed), _native.cuda("ba")
     reduced = _reduced(prob, len(s.T), len(s.X), sparse, pcg)
-    if reduced is None and cuda and type(prob) is BA and prob.K is None and kernel == L2 and not keep_steps and len(prob.ci) >= _CUDA_MIN:
+    card = cuda and type(prob) is BA and prob.K is None and kernel == L2 and not keep_steps and len(prob.ci) >= _CUDA_MIN
+    if card and isinstance(reduced, _Iterative) and reduced.trial and len(s.T) * prob.cdim <= _CUDA_TO:
+        reduced, pcg = None, False
+    if reduced is None and card:
         at = _LinearCuda(cuda, prob, s, free, scaling)
     else:
         at = _Linear(prob, s, kernel, free, scaling, reduced)
@@ -520,7 +557,8 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
         hist.stop = "not finite"
         return at.s, hist
     mu, nu, size, g_max = None, 2.0, np.inf, 0.0      # size, |dx|, is read after a failed first factorisation
-    short = reduced.short if isinstance(reduced, _Iterative) else []                    # what it says of its last solves
+    unformed = isinstance(reduced, _Iterative)
+    short = reduced.short if unformed and not reduced.trial else []                     # what it says of its last solves; one on trial is replaced
     for it in range(max_iter):
         g_max, h_max = at.linearise()
         if g_max <= g_tol:
@@ -580,9 +618,11 @@ def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, upd
     if not (hist["finite"] and np.isfinite(g_max)):   # after a step, or a Jacobian that holds NaN or inf
         hist.stop = "not finite"
     out = at.s
-    if isinstance(reduced, _Iterative):                  # no S, and a factorisation of H would fill as S does
+    if unformed:
         hist["products"] = reduced.products
-        return out, hist
+        if not reduced.trial:                            # no S, and a factorisation of H would fill as S does
+            return out, hist
+        reduced, pcg = None, False                       # S fits dense: a look at the answer may form it
     if reduced is None and len(s.T) * prob.cdim < core._FROM:
         hist.normal_at(partial(_normal_matrix, prob, out, kernel, free), "COLAMD")   # minimum degree on A + A^T takes 9 x as long here
     else:   # points first, then the cameras: COLAMD fills 9 GB at 1000 cameras of a drive, where this takes 1.1 GB

@@ -5216,11 +5216,12 @@ solve(prob, s, kernel=L2, fixed=(), method='lm', max_iter=100, tau=0.001, update
     runs on the processor.
 
     pcg: S is not formed; each step is solved by preconditioned conjugate gradients to a tenth of its first residual
-    (_Iterative), and the iterations end at the same minimum. None takes it only where S cannot be kept: above 12000
-    camera unknowns, or where a smaller budget (solve.budget) ends, with a block-sparse form that does not pay or fit. True or
-    False forces it on or off. Then status cannot test for directions that nothing measures (it is the word of stop) and
-    weakest is None; the report's key "products" counts the products with S, and failures has every step that conjugate
-    gradients left before their tolerance.
+    (_Iterative), and the iterations end at the same minimum. None takes it from 600 camera unknowns where the
+    block-sparse form does not pay or fit; while S would fit dense (12000 unknowns, less with a smaller solve.budget), the
+    first solve that needs more work than half a dense factorisation hands over to the dense form. True or False forces it
+    on or off. Where S cannot be kept, or with True, status cannot test for directions that nothing measures (it is the word
+    of stop) and weakest is None, and failures has every step that conjugate gradients left before their tolerance. The
+    report's key "products" counts the products with S.
 ~~~~
 
 ### `ba.FullProblem`

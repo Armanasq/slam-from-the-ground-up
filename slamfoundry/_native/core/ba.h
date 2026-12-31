@@ -380,4 +380,178 @@ inline void back_substitute(Size cdim, Size m, Size P, const double *vi0, const 
     }
 }
 
+// The reduced camera matrix S = U - W V^-1 W^T without forming it, for conjugate gradients (Agarwal, Snavely, Seitz, Szeliski, "Bundle
+// adjustment in the large", ECCV 2010). With V^-1 = L L^T and F = W L of each observation, S p = U p - F (F^T p). Coordinates of the cameras
+// that are not free are held: their rows and columns are zero. The preconditioner is the Cholesky factor of each camera's block U - sum F F^T.
+// Kept between the solves: F (m, c, 3), in the order of the cameras. Any number of threads adds the same numbers in the same order.
+class Unformed {
+  public:
+    // ok() is false where a block of the points or of the preconditioner is not positive definite. U and free are the caller's and have to stay.
+    Unformed(const threads::Team &team, Size C, Size c, Size m, Size P, const double *U, const double *Vi, const double *W, const int64_t *cam,
+             const int64_t *pt, const bool *free) : C(C), c(c), P(P), U(U), free(free), F(m * c * 3), to(m), D(C * c * c), L(P * 6) {
+        std::vector<Size> order;
+        group(cam, m, C, first, order);
+        for (Size p = 0; p < P; ++p) {
+            const double *v = Vi + 9 * p;
+            double *l = &L[6 * p];
+            l[0] = std::sqrt(v[0]), l[1] = v[3] / l[0], l[3] = v[6] / l[0];
+            l[2] = std::sqrt(v[4] - l[1] * l[1]), l[4] = (v[7] - l[3] * l[1]) / l[2];
+            l[5] = std::sqrt(v[8] - l[3] * l[3] - l[4] * l[4]);
+            good &= std::isfinite(l[0] + l[1] + l[2] + l[3] + l[4] + l[5]) && l[0] > 0 && l[2] > 0 && l[5] > 0;
+        }
+        std::vector<char> sound(C, 1);
+        team.chunks(C, 1, [&](int64_t i, int64_t, int64_t) {
+            double *d = &D[i * c * c];
+            std::copy_n(U + i * c * c, c * c, d);
+            for (Size q = first[i]; q < first[i + 1]; ++q) {
+                const Size k = order[q];
+                const double *w = W + k * c * 3, *l = &L[6 * pt[k]];
+                double *f = &F[q * c * 3];
+                to[q] = pt[k];
+                for (Size a = 0; a < c; ++a) {
+                    f[3 * a] = w[3 * a] * l[0] + w[3 * a + 1] * l[1] + w[3 * a + 2] * l[3];
+                    f[3 * a + 1] = w[3 * a + 1] * l[2] + w[3 * a + 2] * l[4];
+                    f[3 * a + 2] = w[3 * a + 2] * l[5];
+                    for (Size b = 0; b <= a; ++b) d[a * c + b] -= f[3 * a] * f[3 * b] + f[3 * a + 1] * f[3 * b + 1] + f[3 * a + 2] * f[3 * b + 2];
+                }
+            }
+            for (Size a = 0; a < c; ++a) {                                // d becomes its Cholesky factor, a held coordinate 1
+                for (Size b = 0; b <= a; ++b) {
+                    double x = free[i * c + a] && free[i * c + b] ? d[a * c + b] : double(a == b);
+                    for (Size j = 0; j < b; ++j) x -= d[a * c + j] * d[b * c + j];
+                    if (a == b) sound[i] &= x > 0 && std::isfinite(x);
+                    d[a * c + b] = a == b ? std::sqrt(x) : x / d[b * c + b];
+                }
+            }
+        });
+        for (char x : sound) good &= x != 0;
+        if (team.size() == 1) return;                                     // one thread adds to the points camera by camera. Several take a point
+        std::vector<Size> at;                                             // each, and read F fast enough only from a copy in the order of the points
+        group(to.data(), m, P, seen, at);
+        G.resize(F.size()), by.resize(m);
+        team.chunks(m, 1024, [&](int64_t, int64_t from, int64_t until) {
+            for (Size q = from; q < until; ++q) {
+                std::copy_n(&F[at[q] * c * 3], c * 3, &G[q * c * 3]);
+                by[q] = std::upper_bound(first.begin(), first.end(), at[q]) - first.begin() - 1;
+            }
+        });
+    }
+
+    bool ok() const { return good; }
+
+    // b (C c) = -gc + W V^-1 gp, the right-hand side of the reduced system
+    void rhs(const threads::Team &team, const double *gc, const double *gp, double *b) const {
+        team.chunks(C, 1, [&](int64_t i, int64_t, int64_t) {
+            double s[16];
+            for (Size a = 0; a < c; ++a) s[a] = -gc[i * c + a];
+            for (Size k = first[i]; k < first[i + 1]; ++k) {
+                const double *f = &F[k * c * 3], *l = &L[6 * to[k]], *g = gp + 3 * to[k];
+                const double y[3] = {l[0] * g[0] + l[1] * g[1] + l[3] * g[2], l[2] * g[1] + l[4] * g[2], l[5] * g[2]};
+                for (Size a = 0; a < c; ++a) s[a] += f[3 * a] * y[0] + f[3 * a + 1] * y[1] + f[3 * a + 2] * y[2];
+            }
+            std::copy_n(s, c, b + i * c);
+        });
+    }
+
+    // x (C c) with S x = b, to eta times the first residual, both measured with the preconditioner, or after `most` products. indefinite: S was
+    // seen not to be positive definite, and x is of no use.
+    struct End { Size products; double first, last; bool indefinite; };
+    End solve(const threads::Team &team, const double *b, double eta, Size most, double *x) const {
+        const Size n = C * c;
+        std::vector<double> r(n), z(n), p(n), q(n), t(3 * P);
+        for (Size a = 0; a < n; ++a) x[a] = 0.0, r[a] = free[a] ? b[a] : 0.0;
+        precondition(r.data(), z.data());
+        p = z;
+        double rz = dot(r, z);
+        End end{0, rz, rz, false};
+        while (rz > eta * eta * end.first && end.products < most) {
+            product(team, p.data(), t.data(), q.data());
+            const double curve = dot(p, q);
+            if (!(curve > 0)) { end.indefinite = true; break; }
+            const double step = rz / curve;
+            for (Size a = 0; a < n; ++a) x[a] += step * p[a], r[a] -= step * q[a];
+            precondition(r.data(), z.data());
+            const double old = rz;
+            rz = dot(r, z);
+            for (Size a = 0; a < n; ++a) p[a] = z[a] + rz / old * p[a];
+            ++end.products;
+        }
+        end.last = rz;
+        return end;
+    }
+
+  private:
+    Size C, c, P;
+    const double *U;
+    const bool *free;
+    std::vector<double> F;
+    std::vector<int64_t> to;                                              // the point of each observation, in the order of the cameras
+    std::vector<double> D;                                                // the Cholesky factor of each camera's block
+    std::vector<double> L;                                                // and of each point's V^-1: l00, l10, l11, l20, l21, l22
+    std::vector<double> G;                                                // F again, point by point, and the cameras of its blocks
+    std::vector<Size> first, seen, by;
+    bool good = true;
+
+    static double dot(const std::vector<double> &a, const std::vector<double> &b) {
+        double s = 0.0;
+        for (size_t k = 0; k < a.size(); ++k) s += a[k] * b[k];
+        return s;
+    }
+
+    void precondition(const double *r, double *z) const {
+        for (Size i = 0; i < C; ++i) {
+            const double *d = &D[i * c * c];
+            const double *u = r + i * c;
+            double *y = z + i * c;
+            for (Size a = 0; a < c; ++a) {
+                y[a] = u[a];
+                for (Size b = 0; b < a; ++b) y[a] -= d[a * c + b] * y[b];
+                y[a] /= d[a * c + a];
+            }
+            for (Size a = c; a-- > 0;) {
+                for (Size b = a + 1; b < c; ++b) y[a] -= d[b * c + a] * y[b];
+                y[a] /= d[a * c + a];
+            }
+        }
+    }
+
+    template <class N> void product(N c, const threads::Team &team, const double *p, double *t, double *q) const {
+        const auto gather = [&](const double *f, const double *y, double *into) {              // F^T y of one observation
+            double s[3] = {into[0], into[1], into[2]};
+            for (Size a = 0; a < c; ++a)
+                for (int j = 0; j < 3; ++j) s[j] += f[3 * a + j] * y[a];
+            for (int j = 0; j < 3; ++j) into[j] = s[j];
+        };
+        if (!G.empty())                                                   // the same numbers in the same order as below
+            team.chunks(P, 256, [&](int64_t, int64_t from, int64_t until) {
+                for (Size l = from; l < until; ++l) {
+                    double s[3] = {};
+                    for (Size o = seen[l]; o < seen[l + 1]; ++o) gather(&G[o * c * 3], p + by[o] * c, s);
+                    for (int j = 0; j < 3; ++j) t[3 * l + j] = s[j];
+                }
+            });
+        else {
+            std::fill_n(t, 3 * P, 0.0);
+            for (Size i = 0; i < C; ++i)
+                for (Size k = first[i]; k < first[i + 1]; ++k) gather(&F[k * c * 3], p + i * c, t + 3 * to[k]);
+        }
+        team.chunks(C, 1, [&](int64_t i, int64_t, int64_t) {
+            double s[16] = {};
+            for (Size a = 0; a < c; ++a)
+                for (Size b = 0; b < c; ++b) s[a] += U[(i * c + a) * c + b] * p[i * c + b];
+            for (Size k = first[i]; k < first[i + 1]; ++k) {
+                const double *f = &F[k * c * 3], *y = t + 3 * to[k];
+                for (Size a = 0; a < c; ++a) s[a] -= f[3 * a] * y[0] + f[3 * a + 1] * y[1] + f[3 * a + 2] * y[2];
+            }
+            for (Size a = 0; a < c; ++a) q[i * c + a] = free[i * c + a] ? s[a] : 0.0;
+        });
+    }
+
+    void product(const threads::Team &team, const double *p, double *t, double *q) const {
+        if (c == 6) product(std::integral_constant<Size, 6>(), team, p, t, q);
+        else if (c == 9) product(std::integral_constant<Size, 9>(), team, p, t, q);
+        else product<Size>(c, team, p, t, q);
+    }
+};
+
 }  // namespace ba

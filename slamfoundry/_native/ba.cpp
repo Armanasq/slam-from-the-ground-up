@@ -198,7 +198,69 @@ static py::array_t<double> back_substitute(const Doubles &Vi, const Doubles &W, 
     return dp;
 }
 
+// The twin of slamfoundry.ba._Iterative.factor: S unformed, and solve for conjugate gradients on it. It keeps its own F and U, no view of the caller's.
+class Unformed {
+  public:
+    Unformed(const Doubles &U, const Doubles &Vi, const Doubles &W, const Ints &ci, const Ints &pj, const arrays::Exact<bool> &free) {
+        if (U.ndim() != 3) throw py::value_error("slamfoundry._native.ba: wrong shape of U");
+        const Size C = U.shape(0), P = Vi.ndim() == 3 ? Vi.shape(0) : 0;
+        need(Vi, {P, 3, 3}, "Vi");
+        if (W.ndim() != 3 || W.shape(1) < 1 || W.shape(1) > 16) throw py::value_error("slamfoundry._native.ba: wrong shape of W");
+        const Size m = W.shape(0), c = W.shape(1);
+        need(W, {m, c, 3}, "W"); need(ci, {m}, "ci"); need(pj, {m}, "pj"); need(U, {C, c, c}, "U"); need(free, {C * c}, "free");
+        need_range(ci, C, "ci"); need_range(pj, P, "pj");
+        u.assign(U.data(), U.data() + U.size());
+        held.reset(new bool[C * c]);
+        std::copy_n(free.data(), C * c, held.get());
+        n = C * c, points = P, cdim = c;
+        const double *vi = Vi.data(), *w = W.data();
+        const int64_t *cam = ci.data(), *pt = pj.data();
+        const threads::Team team;
+        py::gil_scoped_release nogil;
+        s.emplace(team, C, c, m, P, u.data(), vi, w, cam, pt, held.get());
+    }
+
+    py::array_t<double> rhs(const Doubles &gc, const Doubles &gp) const {
+        need(gc, {n / cdim, cdim}, "gc"); need(gp, {points, 3}, "gp");
+        auto b = zeros({n});
+        const double *gc0 = gc.data(), *gp0 = gp.data();
+        double *b0 = b.mutable_data();
+        const threads::Team team;
+        py::gil_scoped_release nogil;
+        s->rhs(team, gc0, gp0, b0);
+        return b;
+    }
+
+    // (x, products, first and last squared residual, whether S was seen not to be positive definite); None where a block is not
+    py::object solve(const Doubles &b, double eta, Size most) const {
+        need(b, {n}, "b");
+        if (!(eta > 0) || most < 0) throw py::value_error("slamfoundry._native.ba: eta has to be above 0 and most not below");
+        if (!s->ok()) return py::none();
+        auto x = zeros({n});
+        const double *b0 = b.data();
+        double *x0 = x.mutable_data();
+        const threads::Team team;
+        ba::Unformed::End e;
+        {
+            py::gil_scoped_release nogil;
+            e = s->solve(team, b0, eta, most, x0);
+        }
+        return py::make_tuple(x, e.products, e.first, e.last, e.indefinite);
+    }
+
+  private:
+    std::vector<double> u;
+    std::unique_ptr<bool[]> held;
+    std::optional<ba::Unformed> s;
+    Size n = 0, points = 0, cdim = 1;
+};
+
 PYBIND11_MODULE(ba, mod) {
+    py::class_<Unformed>(mod, "Unformed")
+        .def(py::init<const Doubles &, const Doubles &, const Doubles &, const Ints &, const Ints &, const arrays::Exact<bool> &>(), py::arg("U"), py::arg("Vi"),
+             py::arg("W"), py::arg("ci"), py::arg("pj"), py::arg("free"))
+        .def("rhs", &Unformed::rhs, py::arg("gc"), py::arg("gp"))
+        .def("solve", &Unformed::solve, py::arg("b"), py::arg("eta"), py::arg("most"));
     mod.def("bal_blocks", &bal_blocks, py::arg("T"), py::arg("X"), py::arg("c"), py::arg("z"), py::arg("jac"));
     mod.def("pinhole_blocks", &pinhole_blocks, py::arg("T"), py::arg("X"), py::arg("K"), py::arg("z"), py::arg("b"),
             py::arg("jac"));

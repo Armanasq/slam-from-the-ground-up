@@ -165,7 +165,7 @@ The shipped kernel against NumPy moves by as much near the minimum (see its row 
 | File | Replaces | State |
 |---|---|---|
 | `features.cpp` | `features.hamming` and `features.nearest` | `hamming`: 487 to 5.0 ms on 2000 x 2000 ORB descriptors (97 times), equal bit for bit. `nearest`, the two nearest of every descriptor, goes through the pairs once and holds one row of distances. Before it, the whole matrix came from `hamming` and a partial sort in NumPy took the two: matching two images both ways is 5.3 times faster now on KITTI 00 and 5.6 times on EuRoC V1_01, one `nearest` on KITTI 00 with 2000 descriptors 4.5 to 6 times faster than the matrix and sort it replaces and 54 to 87 times faster than NumPy; on KITTI 07 and TUM walking_static, not used while writing it, at least 3.3 times the replaced code, 49 times NumPy and 3.2 times for the job. Same indices and distances bit for bit, ties included. See "Matching without the matrix" |
-| `ba.cpp` | `ba.normal_blocks` and the elimination in `ba.schur_solve` | on BAL 21-11315, normal equations 45.9 to 4.4 ms (10 times), Schur solve 107 to 11.2 ms (9.5 times), 10 iterations of `ba.solve` 1785 to 459 ms (3.9 times); on the held-out 49-7776 9.7, 8.4 and 4.1 times. At most 3.5e-13 from NumPy, relative to the diagonal; the final cost does not move by more than 1.1e-12. The Jacobians followed: 10 times for BAL, 21 for stereo, and 10 iterations now take 245 ms against 1856 in NumPy (7.6 times). Their residuals alone, without Jacobians, are only 4.7 to 5.4 times faster, at the bar; they are a mode of the same function. `schur_blocks` builds S block-sparse, see "The reduced camera matrix" |
+| `ba.cpp` | `ba.normal_blocks` and the elimination in `ba.schur_solve` | on BAL 21-11315, normal equations 45.9 to 4.4 ms (10 times), Schur solve 107 to 11.2 ms (9.5 times), 10 iterations of `ba.solve` 1785 to 459 ms (3.9 times); on the held-out 49-7776 9.7, 8.4 and 4.1 times. At most 3.5e-13 from NumPy, relative to the diagonal; the final cost does not move by more than 1.1e-12. The Jacobians followed: 10 times for BAL, 21 for stereo, and 10 iterations now take 245 ms against 1856 in NumPy (7.6 times). Their residuals alone, without Jacobians, are only 4.7 to 5.4 times faster, at the bar; they are a mode of the same function. `schur_blocks` builds S block-sparse and `Unformed` solves without forming it, see "The reduced camera matrix" |
 | `window.cpp` | linearisation, landmark elimination and cost in `vio.Window` | on V2_01, linearisation 11.7 times, cost 30 times, `run_window` about 5 times over 600 keyframes; the error is 0.0427 m either way and positions move by at most 2.1e-9 m. It failed rule 2 on the held-out V1_03, and is judged against an extended-precision reference ("The window kernel") |
 | `msckf.cpp` | triangulation, feature rows and propagation in `vio.Filter` | on V2_01, 1169 triangulations 1941 to 11 ms (176 times), feature rows 23 times, propagation 7 times, the filter 4.4 times; on the held-out V1_03 the filter 5.5 times with the same error, 0.050 m |
 | `preint.cpp` | the loop of `preint.preintegrate` for one interval with noise | on V2_01 about 200 times (80 with a bias walk), and `run_window` 9.3 to 4.6 ms per keyframe with the window kernel on (1.75 times on 29 December); on the held-out V1_03 207 times. At most 1.6e-15 from NumPy. At rest its covariance equals one summed by hand to 7e-16 |
@@ -284,7 +284,8 @@ What decides is the size of the factor, not the share of filled blocks: with 3 p
 - sparse from 600 unknowns (100 cameras of 6), where the factor holds at most 25 % of (C c)^2 numbers. The symbolic step tells that before anything is factorised
 - where S is assembled by SciPy (without the compiled kernels, and in `solve.solve` where the eliminated variables are not points seen by one type), from 1800 unknowns where at most 10 % of the blocks are filled, and with `chol.cpp` still at most 25 % in the factor. `ba.solve` in NumPy: sparse was 0.74 to 0.80 times as fast at 600 and 900 unknowns, 1.0 at 1800, 2.0 at 3000
 - above 12000 unknowns, where the dense form needs 2.3 GB or more, sparse whenever at most half of the blocks are filled and the factorisation fits in the budget
-- the budget is 4 GB for one factorisation; `SLAMFOUNDRY_MEMORY` sets another number of GB. A smaller one also lowers the 12000. What the sparse form will take is known before any of it is asked for: first from the minimum-degree order of the cameras, then exactly from the symbolic step (`Cholesky.bytes`: factor, largest front and stack). Where neither form fits, `ba.solve` takes conjugate gradients. The rule never looks at how much memory is free, because the choice changes the last bits of the result. A form that was asked for by name is refused with a `MemoryError` where the machine has not enough left
+- the budget is 4 GB for one factorisation; `SLAMFOUNDRY_MEMORY` sets another number of GB. A smaller one also lowers the 12000. What the sparse form will take is known before any of it is asked for: first from the minimum-degree order of the cameras, then exactly from the symbolic step (`Cholesky.bytes`: factor, largest front and stack). Where neither form fits, `ba.solve` takes conjugate gradients
+- from 600 unknowns, where the sparse form does not pay and S would fit dense, conjugate gradients on trial ("Without forming S" below). The rule never looks at how much memory is free, because the choice changes the last bits of the result. A form that was asked for by name is refused with a `MemoryError` where the machine has not enough left
 
 Below 600 unknowns nothing is counted: every job the library had before runs as it did, bit for bit.
 
@@ -311,18 +312,37 @@ Where the eliminated variables have 3 coordinates and every factor that touches 
 
 Whole solves of the drive, one core: 1000 cameras, 114 208 points, 360 000 observations, 37 s and 0.42 GB sparse against 631 s and 1.4 GB dense, the same final cost to 13 digits. 5000 cameras, 545 000 points, 1.8 million observations: 100 iterations (not converged by then) in 530 s with a peak of 1.8 GB; `status`, which looks for directions that nothing measures, 80 s more and a peak of 5.1 GB. Memory of S at 5000 cameras by hand: dense (30 000)^2 x 8 B = 7.2 GB for one copy, and the dense solve holds about four (16 GB a copy with BAL's 9 per camera); sparse 110 007 blocks x 288 B = 32 MB, their places 78 MB, the factor 60 MB.
 
+### Without forming S
+
 Where most cameras see the same points, S is full and neither form fits 5000 of them in 8 GB. `ba.solve` can leave S unformed (`pcg=True`, `ba._Iterative`): conjugate gradients on S, its products taken through the points, preconditioned by the diagonal block of each camera, each step to a tenth of its first residual. A step that ends before that, after 500 products, is still tried, and `report.failures` says how far it came. Whole solves on one core, the direct form against it, 2000 points round one object and 360 of them for each camera:
 
-| Problem | Direct | Conjugate gradients | Final cost |
+| Problem | Direct | Conjugate gradients in NumPy | Compiled |
 |---|---|---|---|
-| one object, 100 cameras | 2.4 s | 4.0 s | same to 1e-9 |
-| one object, 500 cameras | 243 s, 0.51 GB | 22 s, 0.25 GB | same to 1e-9 |
-| one object, 1000 cameras | 72 s and 1.4 GB for one step | 59 s, 0.41 GB for the whole solve | |
-| one object, 5000 cameras | does not fit (7.2 GB a copy of S) | 381 s, converged, peak 1.5 GB (that of making the problem) | |
-| drive, 100 cameras | 2.4 s | 37 s | same to 1e-9 |
-| BAL 16-22106 | 5.5 s | 35 s | same to 1e-9 |
+| one object, 100 cameras | 0.32 s | 0.77 s | 0.32 s |
+| one object, 200 cameras | 1.6 s | 1.6 s | 0.58 s |
+| one object, 300 cameras | 6.3 s | 2.2 s | 1.1 s |
+| one object, 500 cameras | 27 s | 3.4 s | 1.8 s |
+| drive, 100 cameras | 0.51 s, sparse | 5.5 s | 2.0 s |
+| BAL 16-22106 | 0.95 s | 6.4 s | 2.6 s |
 
-It wins only where S is full and large. On a drive a step needs about 70 products at 50 cameras and 150 at 100 (the chain of cameras converges slowly) and on BAL problems nothing is saved. Its preconditioned residual says little about real photo collections, whose points tie the cameras far less evenly than here and for which no large problem was at hand. So `ba.solve` takes it on its own only where S cannot be kept: above 12000 camera unknowns with a block-sparse form that does not pay. `status` cannot then test for directions that nothing measures, and there is no `weakest`. A preconditioner of the blocks of 32 cameras in a row was tried: it needed 3 to 11 times fewer products on the drive and still lost to the factorisation at every size there (514 against 35 s at 500 cameras), and where conjugate gradients win the plain one already needs at most 26 products a step, so it is not in the library. `solve.solve` has no such form. Two thirds of the time at 500 cameras is building the diagonal blocks in NumPy; a kernel for them is not written.
+Processor time on a busy machine, 2026-12-31, and the same final cost to 1e-9 in every row. All else in a step is compiled in the three columns. In NumPy one object with 5000 cameras, for which S does not fit (7.2 GB a copy), took 381 s and converged.
+
+`ba::Unformed` in `core/ba.h` is the compiled form: H_cp H_pp^-1/2 of each observation, kept in the order of the cameras and, for several threads, again in the order of the points; the Cholesky factor of each camera's block; and the whole loop of conjugate gradients. It takes as many products as the NumPy code and gives the same bits with any number of threads. Building it is 5 to 8 times faster than in NumPy. One product is only 1.2 to 3.3 times faster on one thread, below the bar of 5, because it waits for memory and SciPy's product is compiled too; the whole solve is 1.9 to 2.7 times faster, above the bar of 1.5.
+
+Which form is the faster one depends on how many products a solve needs, and nothing tells that beforehand: cameras round one object need 10 to 20, the photo collection BAL 16-22106 some 25, a chain of 240 cameras 45 and a drive of 100 cameras 160. So `ba.solve` tries. Conjugate gradients may take the products that cost half the arithmetic of one dense step (at least 20), and the first solve that needs more hands over to the dense form for the rest of the iterations. The arithmetic is counted and not timed, so the choice is the same on every run and machine. Whole solves by this rule against the dense form, processor time on one thread:
+
+| Problem | Products | Dense / rule |
+|---|---|---|
+| one object, 100, 150, 200, 300 cameras | 146 to 289 | 1.0, 2.9, 2.4, 4.9 |
+| one object, 200 cameras, Huber, 2 % of the observations wrong | 356 | 2.8 |
+| one object, 240 cameras, monocular | 283 | 3.1 |
+| each point seen by 4 cameras drawn from 200 | 426 | 5.6 |
+| two halves of 100 cameras joined by 6 points | 467 | 1.5 |
+| a chain, each point seen within a third of it, 150 and 240 cameras | 123, 1529 | 1.1, 1.7 |
+
+With 8 threads for both, by the clock, it was 6.1 times faster at 150 cameras round one object, 7.2 at 300 and 2.0 on the two halves. The final costs agree to 5e-16 and `weakest` to 9e-10. For monocular cameras `weakest` differed by 6e-6, because each solve ends at its own scale of the map (3e-5 apart); at one scale it agrees to 1.2e-9. `status` and `weakest` form S once, when they are asked for. Below 600 unknowns nothing changes, and without the kernels nothing does. BAL problems with `SLAMFOUNDRY_CUDA=1` keep the dense form on the card up to 1800 camera unknowns: there it was 5.7 times faster than conjugate gradients on 8 threads at 630, 1.4 at 1350, equal at 1800, and 0.4 at 2250.
+
+Not shown: a large real photo collection. The three BAL files at hand have fewer than 600 unknowns. Where S does not fit at all there is no form to hand over to: a step that ends early is in `report.failures`, `status` cannot test for directions that nothing measures, and there is no `weakest`. A preconditioner of the blocks of 32 cameras in a row was tried: it needed 3 to 11 times fewer products on the drive and still lost to the factorisation at every size there, so it is not in the library. `solve.solve` has no such form.
 
 The factorisation against SuiteSparse CHOLMOD on the same scaled matrices (a baseline only; its supernodal part is under the GPL), one thread, OpenBLAS told the right processor: factor of the KITTI 00 map 48 against 79 ms, of the drive with 500 cameras 23 against 36 ms, with 1000 38 against 56 ms; the solutions differ by at most 3e-12. CHOLMOD stores 1.4 times fewer numbers and substitutes faster.
 

@@ -158,6 +158,11 @@ def ba_answers():
         Vi = k.inverse(V + 1e3 * np.eye(3))
         out += k.schur(U2, Vi, W2, ci, pj, g2, gp)
         out += k.schur_blocks(U2, Vi, W2, ci, pj, g2, gp, *ba.schur_pattern(ci, pj, C, P))
+        form = k.Unformed(U2, Vi, W2, ci, pj, np.arange(C * cdim) % 11 != 3)
+        b = form.rhs(g2, gp)
+        x, *end = form.solve(b, 1e-6, 50)
+        assert end[0] > 3 and not end[3]
+        out += b, x, np.array(end[1:3])
     return b"".join(x.tobytes() for x in (*out, U, V, W, gc, gp))
 
 

@@ -169,15 +169,15 @@ def test_the_block_sparse_solve_says_that_a_free_gauge_is_singular():
 def test_the_rule_takes_the_sparse_form_only_where_it_pays(monkeypatch):
     p, s = passing_cameras(n=60)
     C, P = len(s.T), len(s.X)
-    assert ba._reduced(p, C, P) is None                                       # few cameras
+    assert type(ba._reduced(p, C, P)) is not ba._Reduced                                       # few cameras
     monkeypatch.setattr(solve, "_FROM", 1)
     monkeypatch.setattr(solve, "_FROM_NUMPY", 1)
-    assert ba._reduced(p, C, P) is not None
+    assert type(ba._reduced(p, C, P)) is ba._Reduced
     assert ba._reduced(p, C, P, sparse=False) is None
     monkeypatch.setattr(solve, "_SHARE", 0.01)                                # fuller than the rule allows
-    assert ba._reduced(p, C, P) is None
+    assert type(ba._reduced(p, C, P)) is not ba._Reduced
     full = ba.synthetic_scene(n_cams=8, n_pts=50, stereo=True)["prob"]        # every camera sees every point
-    assert ba._reduced(full, 8, 50) is None and ba._reduced(full, 8, 50, sparse=True) is not None
+    assert type(ba._reduced(full, 8, 50)) is not ba._Reduced and ba._reduced(full, 8, 50, sparse=True) is not None
     with pytest.raises(ValueError, match="None, True or False"):
         ba.solve(p, s, sparse="dense")
 
@@ -194,9 +194,9 @@ def test_the_rule_asks_for_the_size_of_the_factor(monkeypatch):
     fill, share = (2 * len(form.cols) - 100) / 100 ** 2, form.matrix.chol.n_L / form.matrix.n ** 2
     assert fill < 0.25 < share                                                # passes the count of blocks, not of the factor
     monkeypatch.setattr(solve, "_SHARE", 0.25)
-    assert ba._reduced(p, 100, 200) is None
+    assert type(ba._reduced(p, 100, 200)) is not ba._Reduced
     monkeypatch.setattr(solve, "_SHARE", 1.0)
-    assert ba._reduced(p, 100, 200) is not None
+    assert type(ba._reduced(p, 100, 200)) is ba._Reduced
 
 
 def test_a_factor_that_does_not_fit_the_budget_is_never_made(monkeypatch):
@@ -249,8 +249,9 @@ def test_conjugate_gradients_reach_the_dense_minimum(native, kernel):
     assert hb.weakest is None and hb.status == hb.stop                        # no S, no factorisation of H
 
 
-@pytest.mark.parametrize("cdim", [6, 9])
-def test_conjugate_gradients_solve_the_reduced_system(cdim):
+@pytest.mark.parametrize("native", [True, False])
+@pytest.mark.parametrize("cdim", [6, 9, 7])
+def test_conjugate_gradients_solve_the_reduced_system(cdim, native, monkeypatch):
     """One damped system against the dense solve: blocks of 6 and of 9, a held camera, a held coordinate, a camera without
     observations."""
     rng = np.random.default_rng(0)
@@ -264,6 +265,8 @@ def test_conjugate_gradients_solve_the_reduced_system(cdim):
     free = ba.free_mask(C, cdim, [2])
     free[3 * cdim + 1] = False                                                # one coordinate of a camera too
     want = ba.schur_solve(U, V, W, ci, pj, gc, gp, free)
+    if not native:
+        monkeypatch.setattr(_native, "load", lambda name: None)
     form = ba._Iterative(ci, pj, C, P)
     form.eta = 1e-12
     got = form.step(U, V, W, gc, gp, free)
@@ -274,6 +277,53 @@ def test_conjugate_gradients_solve_the_reduced_system(cdim):
         form.step(U, V, W, gc, gp, free)
     with pytest.raises(np.linalg.LinAlgError, match="positive definite"):
         form.step(-U, V, W, gc, gp, free)
+
+
+@pytest.mark.skipif(_native.load("ba") is None, reason="the kernel ba is not built")
+def test_the_compiled_conjugate_gradients_take_the_steps_of_the_numpy_ones():
+    """One product after the other: the same solution and residual after 1, 2, 5 and 20 of them."""
+    p, s = passing_cameras(n=12)
+    free = ba.free_mask(12, 6, ba.gauge_fix(p, s, False))
+    U, V, W, gc, gp = ba.normal_blocks(p, s, opt.L2, 12, len(s.X))
+    U, V = U + np.eye(6), V + np.eye(3)
+    for most in (1, 2, 5, 20):
+        got = []
+        for native in (True, False):
+            form = ba._Iterative(p.ci, p.pj, 12, len(s.X))
+            form.most, form.eta = most, 0.1
+            form._judge = lambda x, n, start, end: (x, n, start, end)
+            with contextlib.nullcontext() if native else _native.off():
+                solve_, b, _ = form.factor(U, V, W, gc, gp, free)
+                got.append((b, *solve_(np.where(free, b, 0.0))))
+        (b, x, n, start, end), (b0, x0, n0, start0, end0) = got
+        assert n == n0 and np.abs(b - b0).max() <= 1e-11 * np.abs(b0).max() and np.abs(x - x0).max() <= 1e-9 * np.abs(x0).max()
+        assert abs(start / start0 - 1) < 1e-10 and abs(end / end0 - 1) < 1e-6
+
+
+@pytest.mark.skipif(_native.load("ba") is None, reason="the kernel ba is not built")
+@pytest.mark.parametrize("allowed", [0, 1, 6, None])
+def test_conjugate_gradients_on_trial_hand_over_to_the_dense_form(allowed, monkeypatch):
+    """However few products a solve may take, the end is that of the dense form, with its look for unmeasured directions."""
+    sc = ba.synthetic_scene(n_cams=12, n_pts=80, stereo=True)
+    p, s = sc["prob"], sc["init"]
+    held = ba.gauge_fix(p, s, False)
+    a, ha = ba.solve(p, s, fixed=held, sparse=False)
+    assert "products" not in ha
+    monkeypatch.setattr(solve, "_FROM", 1)
+    make, dense = ba._Iterative.__init__, []
+    schur = ba.schur_solve
+    monkeypatch.setattr(ba, "schur_solve", lambda *a: dense.append(1) or schur(*a))
+
+    def allow(self, *a):
+        make(self, *a)
+        assert self.trial and self.most >= 20
+        self.most = self.most if allowed is None else allowed
+    monkeypatch.setattr(ba._Iterative, "__init__", allow)
+    b, hb = ba.solve(p, s, fixed=held)
+    assert hb.converged and hb.status == ha.status and hb.failures == []
+    assert abs(hb.cost[-1] / ha.cost[-1] - 1) <= 1e-9 and np.allclose(a.T, b.T, atol=1e-6) and np.allclose(a.X, b.X, atol=1e-5)
+    assert abs(hb.weakest.sigma / ha.weakest.sigma - 1) < 1e-6
+    assert bool(dense) == (allowed is not None) and hb["products"] >= (allowed or 0)
 
 
 def test_a_step_that_conjugate_gradients_left_early_is_in_the_report(monkeypatch):
@@ -291,14 +341,18 @@ def test_a_step_that_conjugate_gradients_left_early_is_in_the_report(monkeypatch
     assert {k for k, _ in rep.failures} <= set(range(5)) and len(rep.failures) <= rep["factorisations"]
 
 
-def test_the_rule_takes_conjugate_gradients_only_where_s_cannot_be_kept(monkeypatch):
+def test_the_rule_for_conjugate_gradients(monkeypatch):
     sc = ba.synthetic_scene(n_cams=8, n_pts=50, stereo=True)                   # every camera sees every point
     p, s = sc["prob"], sc["init"]
     monkeypatch.setattr(solve, "_FROM", 1)
     monkeypatch.setattr(solve, "_FROM_NUMPY", 1)
-    assert ba._reduced(p, 8, 50) is None
+    if _native.load("ba"):                                                     # dense would fit: on trial, and only with the kernel
+        assert ba._reduced(p, 8, 50).trial
+    with _native.off():
+        assert ba._reduced(p, 8, 50) is None
+    assert ba._reduced(p, 8, 50, sparse=False) is None
     monkeypatch.setattr(solve, "_DENSE_TO", 47)                                # 48 camera unknowns do not fit
-    assert isinstance(ba._reduced(p, 8, 50), ba._Iterative)
+    assert isinstance(ba._reduced(p, 8, 50), ba._Iterative) and not ba._reduced(p, 8, 50).trial
     assert ba._reduced(p, 8, 50, pcg=False) is None
     assert not isinstance(ba._reduced(p, 8, 50, sparse=True), ba._Iterative)
     assert ba.solve(p, s, fixed=ba.gauge_fix(p, s))[1].weakest is None
