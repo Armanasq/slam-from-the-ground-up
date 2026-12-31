@@ -46,7 +46,7 @@ spec = json.load(open(sys.argv[1]))
 data = np.load(spec["messages"])
 rclpy.init()
 node = rclpy.create_node("driver")
-heard = {"odometry": [], "at": [], "raw": [], "states": [], "cov": [], "keyframes": 0, "tf": [], "said": [], "values": {}}
+heard = {"odometry": [], "at": [], "raw": [], "states": [], "cov": [], "keyframes": 0, "tf": [], "said": [], "levels": [], "values": {}}
 ns = lambda h: h.stamp.sec * 10**9 + h.stamp.nanosec
 
 
@@ -59,6 +59,7 @@ def odometry(m):
 def diagnostics(m):
     for s in m.status:
         heard["said"].append(s.message)
+        heard["levels"].append([s.level[0], s.message])
         heard["values"] = {v.key: v.value for v in s.values}
         if "state" in heard["values"]:
             heard["states"].append([ns(m.header), heard["values"]["state"]])
@@ -127,18 +128,20 @@ for run in range(spec["runs"]):
         while len(heard["odometry"]) != seen[-1]:
             seen.append(len(heard["odometry"]))
             until(lambda: False, 2.0)
+if spec["quiet"]:                                                       # nothing more is sent: the node has to say so
+    until(lambda: any(level == 2 and "no message on" in said for level, said in heard["levels"]), 20)
 until(lambda: False, 0.5)
 json.dump(heard, open(spec["heard"], "w"))
 '''
 
 
-def run(tmp, domain, name, node, params, data, expect, runs=1, poses=0):
+def run(tmp, domain, name, node, params, data, expect, runs=1, poses=0, quiet=False):
     """The node under ros2 launch, the driver beside it, then one SIGINT to the launch process. Returns what was heard, the launch log and the file."""
     env = {"HOME": os.environ.get("HOME", str(tmp)), "PATH": "/usr/bin:/bin", "ROS_DOMAIN_ID": str(domain), "ROS_LOCALHOST_ONLY": "1",
            "ROS_LOG_DIR": str(tmp / "log"), "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "PYTHONUNBUFFERED": "1"}
     traj, spec, launch = tmp / f"{name}.txt", tmp / f"{name}.json", tmp / f"{name}.launch.py"
     np.savez(tmp / f"{name}.npz", **data)
-    spec.write_text(json.dumps({"messages": str(tmp / f"{name}.npz"), "heard": str(tmp / f"{name}_heard.json"), "expect": expect, "runs": runs, "poses": poses}))
+    spec.write_text(json.dumps({"messages": str(tmp / f"{name}.npz"), "heard": str(tmp / f"{name}_heard.json"), "expect": expect, "runs": runs, "poses": poses, "quiet": quiet}))
     cmd = [PYTHON, str(ROOT / "ros2" / f"{node}.py"), "--ros-args"] + [a for k, v in {**params, "trajectory": traj}.items() for a in ("-p", f"{k}:={v}")]
     launch.write_text("from launch import LaunchDescription\nfrom launch.actions import ExecuteProcess\n\n\n"
                       f"def generate_launch_description():\n    return LaunchDescription([ExecuteProcess(cmd={cmd!r}, output='screen')])\n")
@@ -205,7 +208,8 @@ def ran(tmp_path_factory):
     cases = {
         "lidar": ("lidar_odometry_node", {"keep": 1000}, clouds(scans[:25]), 25, 2),
         "lio": ("lidar_inertial_node", {"keep": 1000, "voxel": 0.25, "imu_noise": tmp / "imu.yaml",
-                                        "T_imu_lidar": [float(v) for v in np.round(T_IL, 12).ravel()]}, clouds(scans) | samples(imu, 3.9), 30, 1),
+                                        "T_imu_lidar": [float(v) for v in np.round(T_IL, 12).ravel()], "use_sim_time": "true"},
+                clouds(scans) | samples(imu, 3.9), 30, 1, 0, True),
         "stereo": ("stereo_inertial_node", {"keep": 1000, "cameras": tmp / "chain.yaml", "imu_noise": tmp / "imu.yaml"}, stereo, 61, 1),
         "flood": ("lidar_odometry_node", {"keep": 5}, clouds(scans[:1] * 200) | {"points_stamps": 10**18 + np.arange(200) * 10**8}, 0, 1),
         "blocked": ("lidar_odometry_node", {"keep": 1000}, blocked, 0, 1, 45),
@@ -245,7 +249,10 @@ def test_the_lidar_node_and_its_clock_jumping_back(ran):
 
 
 def test_the_lidar_inertial_node(ran):
+    """Also: with use_sim_time and no /clock the clock of ROS never moves, and the node still says that its sensors have stopped."""
     heard, log, traj = ran["lio"].result()
+    errors = [said for level, said in heard["levels"] if level == 2]
+    assert any("no message on imu for" in said and "no message on points for" in said for said in errors), heard["levels"][-5:]
     frames(heard, "imu")
     assert whole(traj, log) == len(heard["odometry"]) == 30                  # 40 scans, the first 10 in the second of rest
 

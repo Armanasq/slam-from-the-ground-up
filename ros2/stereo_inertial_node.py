@@ -30,7 +30,7 @@ the first IMU sample and the first pair; where those differ, the two differ by r
 Parameters: cameras, imu_noise (files); keep (pairs that may wait, 40: 2 s at 20 Hz, for ROS alone held the IMU back up to 1.5 s from a subscriber
 on one machine); imu_range ([gyro rad/s, acc m/s^2], the full scale of the sensor; [0.0, 0.0] to check
 nothing); odom_frame (odom); tf (true); reliable (true: a driver that publishes best effort needs false); stop_on_new_piece (false);
-trajectory (no file).
+silence (s without a message after which a topic is said to be silent, 1.0: see live_node.py); trajectory (no file).
 
 After the clock jumps back (a bag played again) the estimator starts anew, in a new world, and has to find a start again: see live_node.py.
 
@@ -58,6 +58,7 @@ class Stereo(live_node.Core):
         super().__init__(("imu", "left", "right"), keep, "pairs", "lonely", "dropped_pairs", "dropped_imu", "imu_gaps", "before_imu")
         self.est = vio.StereoInertial(calibration, noise, imu_range=imu_range, covariance=True)
         self.offset = calibration["cam0"].t_d or 0.0
+        self.shift = round(self.offset * NS)
         self.imu, self.sides, self.pairs = deque(), {"left": deque(), "right": deque()}, deque()
         self.first, self.begin, self.fed = None, None, -np.inf         # stamp of time zero; times of the first and the last sample given to est
         self.done, self.seen = 0, 0                                    # keyframes of est.window.out that have gone out; pairs with a state
@@ -126,7 +127,7 @@ class Stereo(live_node.Core):
             self.count["before_imu"] += 1
             return None
         self.count["pairs"] += 1
-        stamp += round(self.offset * NS)
+        stamp += self.shift
         try:
             x, more = live_node.warned(lambda: self.est.images(t, left, right))
         except ValueError as e:

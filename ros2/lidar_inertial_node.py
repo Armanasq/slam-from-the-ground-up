@@ -32,7 +32,7 @@ With trajectory:=out.txt the poses are written when the node is stopped (Ctrl-C)
 Parameters: imu_noise, T_imu_lidar; keep (scans that may wait, 20: 2 s at 10 Hz); voxel (m, 0 to choose it
 from the first scan), nearest and farthest (m, 0.5 and 100); imu_range ([gyro rad/s, acc m/s^2], [0.0, 0.0] to check nothing); odom_frame (odom);
 tf (true); deskew (true; false if the driver corrects the scans but leaves their times in); reliable (true); stop_on_new_piece (false);
-trajectory (no file).
+silence (s without a message after which a topic is said to be silent, 1.0: see live_node.py); trajectory (no file).
 
 After the clock jumps back (a bag played again) the filter starts anew and again asks for a second of rest: see live_node.py.
 

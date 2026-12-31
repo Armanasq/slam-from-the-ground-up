@@ -7,6 +7,8 @@ path that is known here: a room whose walls the points are cut out of, and an IM
 import importlib.util
 import signal
 import sys
+import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace as Msg
 from unittest.mock import MagicMock
@@ -28,7 +30,7 @@ T0 = 10**18                                                             # ns
 
 
 def load(monkeypatch, name, base=object):
-    for part in ("rclpy", "rclpy.executors", "rclpy.node", "rclpy.qos", "rclpy.qos_event", "rclpy.utilities", "diagnostic_msgs", "diagnostic_msgs.msg", "geometry_msgs", "geometry_msgs.msg",
+    for part in ("rclpy", "rclpy.clock", "rclpy.executors", "rclpy.node", "rclpy.qos", "rclpy.qos_event", "rclpy.utilities", "diagnostic_msgs", "diagnostic_msgs.msg", "geometry_msgs", "geometry_msgs.msg",
                  "nav_msgs", "nav_msgs.msg", "sensor_msgs", "sensor_msgs.msg", "tf2_ros"):
         monkeypatch.setitem(sys.modules, part, MagicMock(Node=base))
     monkeypatch.syspath_prepend(str(ROS2))
@@ -469,7 +471,11 @@ class Node:
     def create_subscription(self, *a, **kw):
         pass
 
-    create_timer = create_subscription
+    def create_timer(self, period, callback, clock=None):
+        self.timer = period, clock
+
+    def get_clock(self):
+        return MagicMock()
 
     def get_logger(self):
         return self.log
@@ -839,3 +845,203 @@ def test_help_starts_nothing_and_a_second_interrupt_does_not_cut_the_end_off(mon
         for n, handler in before.items():
             signal.signal(n, handler)
     assert done == ["hurry", "closed"]
+
+
+# ---------------------------------------------------------------- silence, the age of the pose, missed deadlines
+
+def on_a_clock(monkeypatch, name="lidar_odometry_node", **params):
+    """(module, node, clock): the node started at 100 s of a steady clock that only the test moves, clock[0]. Its thread makes nothing of a frame."""
+    module = load(monkeypatch, name, Node)
+    live, clock = sys.modules["live_node"], [100.0]
+    monkeypatch.setattr(live, "time", Msg(monotonic=lambda: clock[0]))
+    if name == "stereo_inertial_node":
+        monkeypatch.setattr(module, "kalibr", Msg(cameras=lambda path: CAMS, imu=lambda path: Msg(noise={})))
+        params = dict(cameras="chain.yaml", imu_noise="imu.yaml", **params)
+    _, node = a_node(monkeypatch, name, module, **params)
+    node.core.work = lambda job: None
+    return module, node, clock
+
+
+def until(done):
+    end = time.monotonic() + 10
+    while not done():
+        assert time.monotonic() < end
+        time.sleep(0.001)
+
+
+def scan_at(node, clock, t, stamp):
+    """A small scan of stamp (ns) arrives at t, and the thread has taken it."""
+    clock[0] = t
+    node.got("points", cloud_msg(stamp, 2 * np.eye(3)))
+    until(lambda: not node.core.waiting())
+
+
+def pose(node, clock, t, stamp, state="ok"):
+    """The estimate of the scan of stamp goes out at t."""
+    clock[0] = t
+    node.publish(node.core, sys.modules["live_node"].Result(stamp, np.eye(4), "lidar", Health(state, 0, "" if state == "ok" else "a reason")))
+
+
+def tick(node, clock, t):
+    """[(level, message, values)] of what the timer says at t."""
+    clock[0], before = t, len(node.out["/diagnostics"].sent)
+    node.tick()
+    return [(s.level, s.message, {v.key: v.value for v in s.values}) for s in (m.status[0] for m in node.out["/diagnostics"].sent[before:])]
+
+
+@pytest.mark.parametrize("phase", (0.0, 0.05, 0.5, 0.95))
+def test_a_topic_that_stops_is_an_error_until_it_goes_on(monkeypatch, phase):
+    """Fixed before the first run: scans every 0.1 s until 102, each with its pose, and a tick every second. Nothing is said up to 103, the first
+    ERROR comes in (103, 104] and one with every tick after it, naming points, with output_age the s since 102. The scans go on at 108: the next
+    tick says so once, OK and not stale although the last pose is 6 s old, and the ticks after that are quiet."""
+    _, node, clock = on_a_clock(monkeypatch)
+    ticks, said = [100 + phase + j for j in range(8)], []
+    for k in range(21):
+        while ticks and ticks[0] < 100 + k / 10:
+            said += tick(node, clock, ticks.pop(0))
+        scan_at(node, clock, 100 + k / 10, T0 + k * 10**8)
+        pose(node, clock, 100 + k / 10, T0 + k * 10**8)
+    assert not said
+    for t in ticks:
+        got = tick(node, clock, t)
+        if t <= 103:
+            assert not got, (t, got)
+            continue
+        (level, message, values), = got
+        assert level == Level.ERROR and message == f"no message on points for {t - 102:.1f} s"
+        assert values["silent"] == "points" and values["output_age"] == f"{t - 102:.1f}" and "state" not in values
+    scan_at(node, clock, 108.0, T0 + 21 * 10**8)
+    (level, message, values), = tick(node, clock, 108.01)
+    assert level == Level.OK and message == "messages arrive on points" and values["silent"] == "" and "state" not in values
+    pose(node, clock, 108.02, T0 + 21 * 10**8)
+    scan_at(node, clock, 108.1, T0 + 22 * 10**8)
+    assert not tick(node, clock, 108.5)
+    node.close()
+
+
+def test_a_slow_topic_has_a_longer_limit(monkeypatch):
+    """Fixed before the first run: scans once a second, up to 0.06 s early or late, and ticks 1.04 s and more after some of them. Nothing is said.
+    After the last, at 109.05, nothing up to 114.05 (5 usual steps) and an ERROR by 115.05. A new Core, as after a jump of the clock, keeps the
+    limit."""
+    _, node, clock = on_a_clock(monkeypatch)
+    late = [0, 0, 0.05, -0.02, 0.05, -0.02, 0.05, -0.02, 0.05, 0.05]
+    events = [(100 + k + d, k) for k, d in enumerate(late)] + [(100 + k + 0.04, None) for k in range(1, 10)]
+    for t, k in sorted(events, key=lambda e: e[0]):
+        if k is None:
+            assert not tick(node, clock, t), t
+        else:
+            scan_at(node, clock, t, T0 + k * 10**9)
+    for t in (110.04, 111.04, 112.04, 113.04, 114.04):
+        assert not tick(node, clock, t)
+    (level, message, _), = tick(node, clock, 115.04)
+    assert level == Level.ERROR and "points for 6.0 s" in message
+    node.core = node.fresh()
+    assert node.limit("points") == pytest.approx(5.0)
+    node.close()
+
+
+def test_a_topic_of_which_nothing_comes_is_named(monkeypatch):
+    """The stereo node gets the IMU only. Nothing is said at 100.9; from 101.1 both cameras are named, and the one that then sends is said to arrive.
+    The timer runs on the steady clock, not on the clock of ROS."""
+    _, node, clock = on_a_clock(monkeypatch, "stereo_inertial_node")
+    live = sys.modules["live_node"]
+    assert node.timer == (1.0, live.Clock.return_value) and live.Clock.call_args.kwargs == {"clock_type": live.ClockType.STEADY_TIME}
+    for k in range(12):
+        clock[0] = 100 + k / 10
+        node.got("imu", imu_msg(T0 + k * 10**8, [0, 0, 0], [0, 0, 9.81]))
+    assert not tick(node, clock, 100.9)
+    (level, message, values), = tick(node, clock, 101.1)
+    assert level == Level.ERROR and values["silent"] == "left, right" and values["output_age"] == "none"
+    assert message == "no message yet on left, 1.1 s after the start, no message yet on right, 1.1 s after the start"
+    clock[0] = 101.2
+    node.got("left", image_msg(T0 + 12 * 10**8, np.zeros((320, 480), np.uint8)))
+    (level, message, values), = tick(node, clock, 101.3)
+    assert level == Level.ERROR and "messages arrive on left" in message and values["silent"] == "right"
+    node.close()
+
+
+def test_the_limit_of_silence_is_a_parameter(monkeypatch):
+    _, node, clock = on_a_clock(monkeypatch, silence=3.0)
+    assert not tick(node, clock, 102.9) and tick(node, clock, 103.1)[0][0] == Level.ERROR
+    node.close()
+    for wrong in 0.0, -1.0, float("nan"), float("inf"):
+        with pytest.raises(ValueError, match="silence"):
+            a_node(monkeypatch, silence=wrong)
+
+
+def test_a_slow_estimator_is_late_and_then_stale(monkeypatch):
+    """By hand. Scans 0.1 s apart by their stamps; the thread takes 50, 150, 80, 300 and 99 ms for the first five: 2 are late, the second and the
+    fourth, each a WARN, and the last latency is 99 ms. Then it is held while scans go on arriving: at 103.0, 0.9 s after the last pose, nothing of
+    age is said, at 103.2 an ERROR with state stale. A lost estimator that goes on is not stale; one that then stops is."""
+    _, node, clock = on_a_clock(monkeypatch)
+    live, gate = sys.modules["live_node"], threading.Semaphore(0)
+
+    def work(job):
+        assert gate.acquire(timeout=10)
+        return live.Result(job[0], np.eye(4), "lidar", Health("ok", 0, ""))
+    node.core.work = work
+    for k, latency in enumerate((0.05, 0.15, 0.08, 0.3, 0.099)):
+        clock[0] = 100 + k / 2
+        node.got("points", cloud_msg(T0 + k * 10**8, 2 * np.eye(3)))
+        clock[0] += latency
+        gate.release()
+        until(lambda: node.done == k + 1)
+    reports = [m.status[0] for m in node.out["/diagnostics"].sent]
+    values = [{v.key: v.value for v in r.values} for r in reports]
+    assert [r.level for r in reports] == [Level.OK, Level.WARN, Level.OK, Level.WARN, Level.OK]
+    assert [v["late_frames"] for v in values] == list("01122") and [v["latency_ms"] for v in values] == ["50", "150", "80", "300", "99"]
+    assert "late_frames 2" in reports[3].message
+    for j in range(12):                                                 # the last pose went out at 102.099
+        clock[0] = 102.1 + j / 10
+        node.got("points", cloud_msg(T0 + (5 + j) * 10**8, 2 * np.eye(3)))
+        if j == 9:
+            assert all("state" not in v and "no pose" not in m for _, m, v in tick(node, clock, 103.0))
+    (level, message, values), = tick(node, clock, 103.2)
+    assert level == Level.ERROR and values["state"] == "stale" and values["output_age"] == "1.1" and values["silent"] == ""
+    assert message.startswith("no pose has gone out for 1.1 s")
+    gate.release(12)
+    until(lambda: node.done == 17)
+    for k in range(20):                                                 # lost, and each scan says so: no pose, and not stale
+        scan_time, stamp = 103.3 + k / 10, T0 + (20 + k) * 10**8
+        clock[0] = scan_time
+        node.core.work = lambda job: None
+        node.got("points", cloud_msg(stamp, 2 * np.eye(3)))
+        pose(node, clock, scan_time, stamp, "lost")
+    assert all("state" not in v for _, _, v in tick(node, clock, 105.25))
+    for k in range(20):                                                 # the thread stops after it: now it is
+        clock[0] = 105.3 + k / 10
+        node.got("points", cloud_msg(T0 + (40 + k) * 10**8, 2 * np.eye(3)))
+    (level, _, values), = tick(node, clock, 107.2)
+    assert level == Level.ERROR and values["state"] == "stale"
+    node.close()
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_the_stereo_node_times_its_frames_across_a_time_offset(monkeypatch, flight):
+    """A camera clock 5 ms off the IMU's: the estimate is stamped on the IMU's clock, and still carries the latency of its pair, here 200 ms, which
+    is more than the 50 ms between pairs."""
+    module = load(monkeypatch, "stereo_inertial_node", Node)
+    monkeypatch.setattr(module, "kalibr", Msg(cameras=lambda path: dict(CAMS, cam0=CAMS["cam0"]._replace(t_d=0.005)), imu=lambda path: Msg(noise={})))
+    _, node = a_node(monkeypatch, "stereo_inertial_node", module, cameras="chain.yaml", imu_noise="imu.yaml", keep=1000)
+    live, clock = sys.modules["live_node"], [100.0]
+    monkeypatch.setattr(live, "time", Msg(monotonic=lambda: clock[0]))
+    for kind, msg in messages(flight):
+        node.core.add(kind, msg)                                        # not got: the node's thread sleeps, and the test works
+    clock[0] = 100.2
+    out = [r for r in work(node.core) if r]
+    for r in out:
+        node.publish(node.core, r)
+    values = [{v.key: v.value for v in m.status[0].values} for m in node.out["/diagnostics"].sent]
+    assert len(out) > 70 and [v["latency_ms"] for v in values] == ["200"] * len(out) and node.core.count["late_frames"] == len(out)
+    node.close()
+
+
+@pytest.mark.parametrize("end", ("hurry", "close"))
+def test_nothing_is_said_once_the_node_is_being_stopped(monkeypatch, end):
+    _, node, clock = on_a_clock(monkeypatch)
+    assert tick(node, clock, 105.0)[0][0] == Level.ERROR
+    getattr(node, end)()
+    assert not tick(node, clock, 110.0)
+    pose(node, clock, 110.1, T0)
+    assert "no message" not in node.out["/diagnostics"].sent[-1].status[0].message
+    node.close()

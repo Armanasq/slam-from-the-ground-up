@@ -21,9 +21,10 @@ Published, one of each per scan; odometry and /tf are silent while the state is 
 With trajectory:=out.txt the poses are written when the node is stopped (Ctrl-C), in the TUM format.
 
 Parameters: odom_frame (odom), tf (true), voxel (m, 0 to choose it from the first scan), nearest and farthest (m, 0.5 and 100), keep (scans that
-may wait, 20: 2 s at 10 Hz), deskew (true; false if the driver corrects the scans but leaves their times in), stop_on_new_piece (false), trajectory (no file) and reliable (true). A driver that publishes best effort, as sensor-data QoS does, needs reliable:=false; until then nothing
-arrives, and ROS says in a warning that the QoS is incompatible. Reliable is the default because clouds of this size get lost on the way without it:
-of 40 scans of KITTI 00, 2 MB each, at 10 Hz on one machine, a subscriber that did nothing else received 16 with best effort and 40 with reliable.
+may wait, 20: 2 s at 10 Hz), deskew (true; false if the driver corrects the scans but leaves their times in), stop_on_new_piece (false), silence (s
+without a message after which the topic is said to be silent, 1.0: see live_node.py), trajectory (no file) and reliable (true). A driver that
+publishes best effort, as sensor-data QoS does, needs reliable:=false; until then nothing arrives, and ROS says in a warning that the QoS is
+incompatible. Reliable is the default because clouds of this size get lost on the way without it: of 40 scans of KITTI 00, 2 MB each, at 10 Hz on one machine, a subscriber that did nothing else received 16 with best effort and 40 with reliable.
 
 After the clock jumps back (a bag played again) the odometry starts anew, with a new map and origin: see live_node.py.
 

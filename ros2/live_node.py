@@ -35,6 +35,19 @@ node that falls behind says so before it leaves anything out, and whenever one o
     others       said where they are counted
 While frames wait and none is worked on (a sensor has stopped, say), a WARN comes once a second.
 
+Silence and age go by the steady clock of this machine, not by stamps, so that a stopped clock or a paused simulation hides nothing. A topic is silent
+when nothing has arrived on it for more than `silence` s (a parameter, 1.0), or for more than 5 of its usual steps (the lower quartile above) if that
+is longer; a topic of which nothing has come yet counts from the start of the node. While a topic is silent an ERROR comes once a second with its name
+and for how long, and in the values `silent`, the names, and `output_age`, the s since the last message on odometry (none before the first). Once it
+goes on, one message says so. With no topic silent, but no message on odometry for longer than that limit of the frames' topic, the ERROR says state
+stale: the estimator is too slow or stuck, or cannot start again. A lost estimator that goes on working is lost, not stale. No pose is made up and no
+transform is sent again. Each frame has latency_ms, from its arrival in the node to its publication, and is counted in late_frames, a WARN, when that
+is more than the usual step of its topic, the time there is until the next one. Nothing of all this is said once the node is being stopped.
+What cannot be seen: these reports come from a timer in the thread that runs the callbacks. While that thread is held up (a callback that does not
+return, Python's lock not given up), or when the process is gone, nothing comes: whoever depends on the node needs a timeout on /diagnostics too. A topic
+slower than `silence` may be called silent once, between its first two messages, for its step is not known yet. The steps are those of the stamps: a bag
+played much slower than it was recorded needs a larger silence, and late_frames judges by the sensor's rate, not the player's.
+
 A clock that jumps back (a bag played again, a driver that starts over). A message more than 1 s behind the one before on its topic is held back. If the
 next of its topic goes on from it, still behind where the topic was, the clock has jumped: the estimator starts anew, as a new node would, and what was estimated before is worked
 through and written to the trajectory file. If not, it was a late message and is refused. Each new start writes a file of its own, out.txt, then
@@ -61,6 +74,7 @@ import rclpy
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
+from rclpy.clock import Clock, ClockType
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
@@ -73,7 +87,7 @@ from slamfoundry.core.time import NS
 from slamfoundry.io import bag, tum
 from slamfoundry.pose import R_to_quat
 
-TROUBLE = "missing_", "lost_", "refused_", "dropped_", "failed", "lonely", "no_imu", "not_at_rest", "imu_gaps", "before_imu", "clock_", "left_"   # counts that are a WARN
+TROUBLE = "missing_", "lost_", "refused_", "dropped_", "failed", "lonely", "no_imu", "not_at_rest", "imu_gaps", "before_imu", "clock_", "left_", "late_"  # these WARN
 UNKNOWN = 1e6 * np.eye(6)              # a covariance where nothing is estimated: large, never zero, which a filter would take for exact
 JUMP = NS                              # ns: a stamp this far behind, with the next going on from it, is a clock that has jumped back
 HURRY = 3.0                            # s for what waits after ros2 launch has lost patience: its SIGTERM, and 5 s later its SIGKILL
@@ -105,7 +119,9 @@ class Core:
         self._last, self._early, self._steps = {}, {}, {k: deque(maxlen=20) for k in topics}
         self.held, self.old, self.back = {}, {}, 0                      # see add and follow
         self.run_number, self.piece, self.next_piece = 1, 0, 0          # which start of the estimator this is, and its pieces in /diagnostics
-        self.count.update(dict.fromkeys(("failed", "clock_jumps", "left_waiting", *counts), 0))     # every key from the start: two threads read this dict
+        self.came, self.shift = {}, 0                                   # {stamp of a frame: when it arrived}; a Result's stamp is that plus shift
+        every = "failed", "clock_jumps", "left_waiting", "late_frames", *counts
+        self.count.update(dict.fromkeys(every, 0))                      # every key from the start: two threads read this dict
         for k in topics:
             self.count.update({f"received_{k}": 0, f"missing_{k}": 0, f"lost_{k}": 0, f"refused_{k}": 0})
 
@@ -146,6 +162,10 @@ class Core:
         self._last[kind] = head, stamp
         self.frames[kind] = msg.header.frame_id
         self.count[f"received_{kind}"] += 1
+        if kind != "imu":
+            self.came[stamp] = time.monotonic()
+            if len(self.came) > 4 * self.keep + 400:                    # of frames that never gave a result
+                del self.came[next(iter(self.came))]
         self.put(kind, stamp, data)
         return []
 
@@ -157,11 +177,16 @@ class Core:
         steps.append(step)
         if len(steps) < 5:
             return
-        usual = sorted(steps)[len(steps) // 4]
+        usual = self.usual_step(kind)
         missed = sum(round(d / usual) - 1 for d in (steps if early else [step]) if d > 1.5 * usual)
         self.count[f"missing_{kind}"] += missed - (self._early.get(kind, 0) if early else 0)
         if early:
             self._early[kind] = missed
+
+    def usual_step(self, kind):
+        """The usual step of topic kind in ns, the lower quartile of the last 20, for a lost message only lengthens a step. None before the second."""
+        steps = self._steps[kind]
+        return sorted(steps)[len(steps) // 4] if steps else None
 
     def refuse_held(self, keep=()):
         """Count what is held back and is not going to be used."""
@@ -201,7 +226,9 @@ class LiveNode(Node):
     def __init__(self, name, parameters, make):
         super().__init__(name)
         p = {k: self.declare_parameter(k, v).value for k, v in
-             dict(parameters, odom_frame="odom", tf=True, reliable=True, trajectory="", stop_on_new_piece=False).items()}
+             dict(parameters, odom_frame="odom", tf=True, reliable=True, trajectory="", stop_on_new_piece=False, silence=1.0).items()}
+        if not 0 < p["silence"] < float("inf"):                         # false for NaN as well
+            raise ValueError(f"silence has to be a number of seconds above 0, not {p['silence']}")
         self.core, topics = make(p)
         self.fresh, self.cores = lambda: make(p)[0], deque([self.core])   # self.core takes what arrives, cores[0] is worked on
         self.frame, self.file = p["odom_frame"], p["trajectory"]
@@ -213,13 +240,16 @@ class LiveNode(Node):
         self.tf = TransformBroadcaster(self) if p["tf"] else None
         self.ready, self.stopping, self.said, self.done, self.stamp = threading.Condition(), False, {}, 0, None
         self.until = float("inf")                                      # when close gives up on what waits: see hurry
+        self.silence, self.topics, self.paced = p["silence"], list(topics), [k for k in topics if k != "imu"]    # paced: the topics of the frames
+        self.started, self.heard, self.steps, self.quiet = time.monotonic(), {}, {}, []      # heard: when each last arrived; quiet: said to be silent
+        self.published, self.lost_at, self.resumed = None, 0.0, 0.0    # when a pose last went out on odometry, a frame was lost, a silence ended
         reliability = ReliabilityPolicy.RELIABLE if p["reliable"] else ReliabilityPolicy.BEST_EFFORT
         for kind, (message, most) in topics.items():
             # not KEEP_ALL: fed 1.2 MB clouds for 60 s as fast as they would go, the node then held 620 MB and was still growing, the DDS history
             # alone allowing 5000 of them
             depth = max(self.core.keep, 10) * (100 if kind == "imu" else 1)
             self.listen(kind, message, QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=depth, reliability=reliability), most)
-        self.create_timer(1.0, self.tick)
+        self.create_timer(1.0, self.tick, clock=Clock(clock_type=ClockType.STEADY_TIME))    # the ROS clock stands still with a paused simulation
         self._ticked = 0, 0
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
@@ -246,8 +276,28 @@ class LiveNode(Node):
         except UnsupportedEventTypeError:                               # a middleware without the event
             sub = self.create_subscription(message, kind, callback, qos)
 
+    def limit(self, kind):
+        """The s without a message after which topic kind is silent. With self.ready held."""
+        step = self.core.usual_step(kind)
+        if step:
+            self.steps[kind] = step                                     # kept: after a jump of the clock the new Core knows none yet
+        return max(self.silence, 5 * self.steps.get(kind, 0) / NS)
+
+    def silent(self, now):
+        """{topic: in words} of the topics that are silent at now, none once the node is being stopped. With self.ready held."""
+        if self.stopping or self.until < float("inf"):
+            return {}
+        gone = {k: now - self.heard.get(k, self.started) for k in self.topics}
+        return {k: f"no message on {k} for {s:.1f} s" if k in self.heard else f"no message yet on {k}, {s:.1f} s after the start"
+                for k, s in gone.items() if s > self.limit(k)}
+
     def got(self, kind, msg):
+        now = time.monotonic()
         with self.ready:
+            gone = now - self.heard.get(kind, self.started)
+            if gone > self.silence and gone > self.limit(kind):
+                self.resumed = now                                      # the last pose is old because of the silence, not the estimator
+            self.heard[kind] = now
             self.stamp = msg.header.stamp
             refused = self.core.count[f"refused_{kind}"]
             try:
@@ -367,15 +417,27 @@ class LiveNode(Node):
                     t.transform.translation.x, t.transform.translation.y, t.transform.translation.z = at.x, at.y, at.z
                     t.transform.rotation = out.pose.pose.orientation
                     self.tf.sendTransform(t)
+        latency = {}
         with self.ready:
+            now = time.monotonic()
+            if state == "lost":
+                self.lost_at = now
+            elif r.T is not None:                                       # it has gone out on odometry
+                self.published = now
+            came, step = core.came.pop(r.stamp - core.shift, None), core.usual_step(self.paced[0])
+            if came is not None:
+                latency = {"latency_ms": f"{1e3 * (now - came):.0f}"}
+                core.count["late_frames"] += bool(step) and now - came > step / NS
+            silent = self.silent(now)
             counts, trouble, waiting = dict(self.core.count), self.core.trouble(), sum(c.waiting() for c in self.cores)
         grown = [f"{k} {v}" for k, v in trouble.items() if v > self.said.get(k, 0)]
         self.said = trouble
         if waiting > self.core.keep // 2:
             grown.append(f"falling behind: {waiting} frames wait, {self.core.keep} are kept")
-        message = {"ok": "tracking"}.get(state, state) + (": " + ", ".join(grown) if grown else "")
-        level = DiagnosticStatus.WARN if state != "ok" or grown or r.said else DiagnosticStatus.OK
-        values = {"state": state, "lost": str(state == "lost").lower(), "piece": piece, "why": why} | r.values | counts | {"waiting": waiting}
+        said = grown + list(silent.values())                            # a frame that waited is worked on after its sensor has stopped
+        message = {"ok": "tracking"}.get(state, state) + (": " + ", ".join(said) if said else "")
+        level = DiagnosticStatus.ERROR if silent else DiagnosticStatus.WARN if state != "ok" or grown or r.said else DiagnosticStatus.OK
+        values = {"state": state, "lost": str(state == "lost").lower(), "piece": piece, "why": why} | r.values | counts | latency | {"waiting": waiting}
         self.report(head.stamp, level, message, values)
 
     def stop(self, stamp, piece, why):
@@ -387,18 +449,31 @@ class LiveNode(Node):
         try_shutdown()
 
     def tick(self):
-        """Once a second: frames that wait while none is worked on, and counts that have grown without a frame to carry them."""
+        """Once a second: topics that are silent, a pose that is old, frames that wait while none is worked on, and counts that have grown without a
+        frame to carry them. Nothing once the node is being stopped."""
         with self.ready:
+            if self.stopping or self.until < float("inf"):
+                return
+            now = time.monotonic()
             waiting, stalled, trouble, counts, stamp = (self.core.waiting(), self.core.stalled(), self.core.trouble(), dict(self.core.count),
                                                         self.stamp)
+            silent = self.silent(now)
+            age = None if self.published is None else now - self.published
+            stale = not silent and age is not None and now - max(self.published, self.lost_at, self.resumed) > max(map(self.limit, self.paced))
         stuck = stalled and self._ticked == (self.done, 1)
         self._ticked = self.done, int(bool(stalled))
         grown = [f"{k} {v}" for k, v in trouble.items() if v > self.said.get(k, 0)]
-        if stamp is None or not (stuck or grown):
+        back = [k for k in self.quiet if k not in silent]
+        self.quiet = list(silent)
+        if not (silent or back or stale or stuck or grown):
             return
         self.said = trouble
-        why = [f"{stalled} frames wait and none was worked on for a second: {self.core.waits_for()}"] if stuck else []
-        self.report(stamp, DiagnosticStatus.WARN, ", ".join(why + grown), counts | {"waiting": waiting})
+        said = list(silent.values()) + ([f"messages arrive on {', '.join(back)}"] if back else [])
+        said += [f"no pose has gone out for {age:.1f} s"] if stale else []
+        said += [f"{stalled} frames wait and none was worked on for a second: {self.core.waits_for()}"] if stuck else []
+        level = DiagnosticStatus.ERROR if silent or stale else DiagnosticStatus.WARN if stuck or grown else DiagnosticStatus.OK
+        values = counts | {"waiting": waiting, "silent": ", ".join(silent), "output_age": "none" if age is None else f"{age:.1f}"}
+        self.report(stamp or self.get_clock().now().to_msg(), level, ", ".join(said + grown), values | ({"state": "stale"} if stale else {}))
 
     def report(self, stamp, level, message, values):
         if not rclpy.ok():
