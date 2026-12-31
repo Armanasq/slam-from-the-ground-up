@@ -30,7 +30,7 @@ def _topics(path, kinds, names, n):
     of = [k for k, v in have.items() if v in kinds]
     names = list(names) or next(([k for k, v in have.items() if v == kind] for kind in kinds if kind in have.values()), [])
     if len(names) != n or set(names) - set(of):
-        raise ValueError(f"{path}: {n} topic{'s' * (n > 1)} of type {' or '.join(kinds)} needed, named or the only one{'s' * (n > 1)}; the bag has {', '.join(of) or 'none'}"
+        raise ValueError(f"{path}: {n} topic{'s' * (n > 1)} of type {' or '.join(dict.fromkeys(k.rsplit('/')[-1] for k in kinds))} needed, named or the only one{'s' * (n > 1)}; the bag has {', '.join(of) or 'none'}"
                          + (f", and {', '.join(names)} was asked for" if set(names) - set(of) else ""))
     return names
 
