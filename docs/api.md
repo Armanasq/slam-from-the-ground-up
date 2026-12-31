@@ -5971,7 +5971,8 @@ weak_directions(H, P, o, lmap, max_dist, least=10.0, part=0.04)
 registration_covariance(src, T, lmap, max_dist)
     Covariance (6, 6) of the pose (rho, phi), as scan_to_map updates it, from one registration of the scan points src (sensor frame) at T:
     sigma^2 (J^T W J)^-1 with the weights W of eq-gm and sigma^2 the variance that the weighted residuals show. None where fewer than 7 points match or
-    the planes do not fix a pose. It takes the matches for independent and the map for exact, and both are not so: see Odometry.COV_SCALE.
+    the planes do not fix a pose. It takes the matches for independent and the map for exact. Both are not so, and between two halves of a scan the variance is
+    some 2 times larger (KITTI 05, 06, 07). An error that every scan shares, as of the sensor's calibration, is not in it at all: see Odometry.COV_SCALE.
 ~~~~
 
 ### `lio.Odometry`
@@ -6012,8 +6013,8 @@ Odometry(voxel_src=1.5, voxel_merge=0.5, max_dist=1.0, first_max_dist=2.0, deske
     step the times of the scans with it: over 16 drives, 15 of them with 10 or 30 % of the scans left out, the drift is then lower in all (0.48 to 0.51 against
     0.51 to 0.53 %) and fewer scans are lost (137 against 196), but without the times it finds its way after a gap less often. Only KITTI's HDL-64 was looked at.
     covariance=True: gather cov and step_cov for pose_covariance and twist; the poses do not change by it. A step's covariance is that of its
-    registration (registration_covariance), a metre along a weak direction, UNSEEN where nothing was registered. It takes the matches for independent
-    and the map for exact, so COV_SCALE inflates it: on KITTI 00 (HDL-64, streets) the mean NEES per degree of freedom of the motion over 50 and 100
+    registration (registration_covariance), a metre along a weak direction, UNSEEN where nothing was registered. It leaves out what all scans share,
+    above all the calibration of the sensor, so COV_SCALE inflates it: on KITTI 00 (HDL-64, streets) the mean NEES per degree of freedom of the motion over 50 and 100
     scans against ORB-SLAM3 with two cameras is up to 32 (position) and 34 (rotation), an upper bound on the factor that is needed, because that
     trajectory has errors of its own. KITTI's poses are too coarse on these lengths to judge it. No other sensor was looked at.
 
