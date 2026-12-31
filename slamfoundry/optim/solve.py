@@ -198,8 +198,12 @@ class _Structure:
     # ---------------- the form of the reduced matrix ----------------
 
     def choose(self, sparse=None):
-        """self.form: how the reduced matrix S of an elimination is kept, False for dense or (keys, where H_kk goes, _Sparse,
-        the pattern of F by rows, None) for its non-zero blocks, one block for each pair of kept variables that a factor or an eliminated variable joins.
+        """self.form: how the reduced matrix S of an elimination is kept, False for dense or (its blocks, where H_kk goes, _Sparse,
+        the pattern of F by rows, None) for its non-zero blocks, one block for each pair of kept variables that a factor or an eliminated
+        variable joins. The blocks of S on and above the diagonal stand one after another, each row by row,
+        and nothing is made with an entry for each single number of S but _Sparse's own pattern. The first item: (the length of S, and
+        without the kernels (the variable of every kept unknown, where(r, c): the places in S of unknowns r, c whose variables stand in this
+        order)); the second, where H_kk goes: (which of its numbers, their places).
         Where the eliminated variables have 3 coordinates, touch one kept type only and the kernels of ba are there, the fourth item is None and
         the fifth (kernel, ptr, cols, place): the pairs of ba.schur_pattern over that type, and where the numbers of the kernel's blocks go in S.
         The kernel is held there so that a form and its use agree, also for a report's weakest() called inside _native.off().
@@ -216,14 +220,20 @@ class _Structure:
         G = (meet @ meet.T + own).tocoo()                                       # sums of counts: nothing cancels
         if sparse is None and not _may_pay(self.N, (sizes[G.row] * sizes[G.col]).sum() / self.N ** 2, False):
             return
-        E = sp.csr_matrix((np.ones(self.N), (np.arange(self.N), var)), shape=(self.N, nv))
-        full = (E @ G.tocsr() @ E.T).tocsr()
-        full.sort_indices()
-        rows = np.repeat(np.arange(self.N), np.diff(full.indptr))
-        matrix = _Sparse(rows, full.indices, var)
+        G = sp.triu(G, format="csr")
+        G.sort_indices()
+        i, j = np.repeat(np.arange(nv), np.diff(G.indptr)), G.indices
+        area = sizes[i] * sizes[j]
+        at, size = np.cumsum(area) - area, int(area.sum())                      # where each block starts in S
+        matrix = _Sparse(i, j, sizes, at, sizes[j])
         if sparse is None and not _pays(matrix):
             return
-        keys, e = rows * self.N + full.indices, self.dims[self.elim]
+        keys, first, e = i * nv + j, np.cumsum(sizes) - sizes, self.dims[self.elim]
+
+        def where(r, c):
+            v, w = var[r], var[c]
+            return at[np.searchsorted(keys, v * nv + w)] + (r - first[v]) * sizes[w] + (c - first[w])
+        upper = var[self.rows] <= var[self.cols]                                # H_kk's blocks below the diagonal are not read
         F = pairs = None
         kernel = _native.load("ba") if self.cameras else None
         if kernel:
@@ -232,14 +242,14 @@ class _Structure:
             seen = sp.csr_matrix((np.ones(len(cam)), (pt, cam)), shape=(self.n[self.elim], C))
             up = sp.triu(seen.T @ seen + sp.identity(C), format="csr")          # sums of counts: nothing cancels
             up.sort_indices()
-            a = self.off[t] + d * np.repeat(np.arange(C), np.diff(up.indptr))[:, None, None] + np.arange(d)[:, None]
-            b = self.off[t] + d * up.indices.astype(np.int64)[:, None, None] + np.arange(d)
-            place = np.searchsorted(keys, (a * self.N + b).ravel()).astype(np.int32)    # kept with the structure: int32 as _Sparse's indices
+            v = var[self.off[t]]                                                # the first variable of the cameras' type
+            block = np.searchsorted(keys, (v + np.repeat(np.arange(C), np.diff(up.indptr))) * nv + v + up.indices)
+            place = (at[block][:, None] + np.arange(d * d)).ravel().astype(np.int32)    # kept with the structure: int32 as _Sparse's indices
             pairs = kernel, up.indptr.astype(np.int64), up.indices.astype(np.int64), place
         else:
             F = sp.csr_matrix((np.arange(1, len(self.kr) * e + 1), (np.repeat(self.kr, e), (self.kp[:, None] * e + np.arange(e)).ravel())),
                               shape=(self.N, self.n[self.elim] * e))            # its numbers: where each of F's goes
-        self.form = keys, np.searchsorted(keys, self.rows * self.N + self.cols), matrix, F, pairs
+        self.form = (size, None if kernel else (var, where)), (upper, where(self.rows[upper], self.cols[upper])), matrix, F, pairs
 
     # ---------------- every iteration ----------------
 
@@ -337,19 +347,21 @@ class _Structure:
     def _sparse_factor(self, Hkk, F, Vi=None):
         """solve(rhs) = S^-1 rhs with S = H_kk - F F^T at the pattern of choose. With Vi, F is H_ke and the kernel
         ba.schur_blocks makes -H_ke V^-1 H_ke^T, its blocks on and above the diagonal, which are all that is read."""
-        keys, own, matrix, at, pairs = self.form
+        (size, blocks), (upper, own), matrix, at, pairs = self.form
+        S = np.zeros(size)
         if Vi is None:
             Fs = sp.csr_matrix((F.ravel()[at.data - 1], at.indices, at.indptr), shape=at.shape)
             FF = (Fs @ Fs.T).tocoo()
-            S = -np.bincount(np.searchsorted(keys, FF.row.astype(np.int64) * self.N + FF.col), FF.data, len(keys))
+            var, where = blocks
+            up = var[FF.row] <= var[FF.col]
+            S[where(FF.row[up], FF.col[up])] = -FF.data[up]
         else:
             t, cam, pt = self.cameras
             C, d = self.n[t], self.dims[t]
             kernel, ptr, cols, place = pairs
-            S = np.zeros(len(keys))
             S[place] = kernel.schur_blocks(np.zeros((C, d, d)), Vi, F.reshape(-1, d, 3), cam, pt, np.zeros((C, d)),
                                            np.zeros((len(Vi), 3)), ptr, cols)[0].ravel()
-        S[own] += Hkk
+        S[own] += Hkk[upper]
         return matrix.factor(S)
 
     def _dense_factor(self, Hkk, F, e):
@@ -430,25 +442,44 @@ def _cholesky(data, ind, ptr, chol, lower=False):
 
 class _Sparse:
     """A symmetric positive definite matrix of one pattern made of blocks, factorised many times: the reduced matrix of an
-    elimination (ba.solve, solve()) where most of its blocks are zero. rows, cols say where each value stands: every entry
-    once or as both of a symmetric pair, of which the first is read; every diagonal entry must be among them. block[i] is the
-    variable of unknown i. The variables are put in a minimum-degree order, their unknowns staying together, and the
-    symbolic step of the factorisation is done once, here."""
+    elimination (ba.solve, solve()) where most of its blocks are zero. Variable v has sizes[v] unknowns, those of one variable
+    after another. Block k joins the variables i[k] and j[k], each pair once and every variable with itself: its entry (a, b) is
+    values[at[k] + a * step[k] + b], and of a block (v, v) only a <= b is read. The variables are put in a minimum-degree order,
+    their unknowns staying together, and the symbolic step of the factorisation is done once, here."""
 
-    def __init__(self, rows, cols, block):
-        n, nv = len(block), int(block.max()) + 1
-        B = sp.csr_matrix((np.ones(len(rows)), (block[rows], block[cols])), shape=(nv, nv))
+    def __init__(self, i, j, sizes, at, step):
+        nv, n = len(sizes), int(sizes.sum())
+        if not np.array_equal(np.sort(i[i == j]), np.arange(nv)):
+            raise ValueError("a diagonal block is missing from the pattern")
+        B = sp.csr_matrix((np.ones(len(i)), (i, j)), shape=(nv, nv))
         B = (B + B.T).tocoo()
-        order = np.argsort(_minimum_degree(B.row, B.col, nv)[block], kind="stable")
-        self.n, self.place = n, np.empty(n, int)
-        self.place[order] = np.arange(n)
-        i, j = self.place[rows], self.place[cols]
-        key, self.take = np.unique(np.minimum(i, j) * n + np.maximum(i, j), return_index=True)   # column, then row: CSC
-        self.col, self.ind = (x.astype(np.int32) for x in np.divmod(key, n))
-        self.ptr = np.r_[0, np.cumsum(np.bincount(self.col, minlength=n))].astype(np.int32)
+        rank = _minimum_degree(B.row, B.col, nv)                                # the place of each variable
+        width = np.empty(nv, int)
+        width[rank] = sizes                                                     # unknowns of the variable at each place
+        start = np.cumsum(width) - width                                        # and the first of them
+        self.n, self.place = n, np.repeat(start[rank] - (np.cumsum(sizes) - sizes), sizes) + np.arange(n)
+        flip = rank[i] > rank[j]                                                # the lower triangle in the new order is kept:
+        c, r = np.where(flip, j, i), np.where(flip, i, j)                       # of each block the column and the row variable
+        order = np.lexsort((rank[r], rank[c]))
+        c, r, flip, at, step = (x[order] for x in (c, r, flip, at, step))
+        diag = np.flatnonzero(c == r)                                           # the first block of each column variable
+        under = np.cumsum(sizes[r]) - sizes[r]                                  # rows of the blocks above this one in its columns
+        under -= np.repeat(under[diag], np.diff(np.r_[diag, len(c)]))
+        length = np.repeat(np.add.reduceat(sizes[r], diag), width) - (np.arange(n) - np.repeat(start, width))
+        self.ptr = np.r_[0, np.cumsum(length)].astype(np.int32)                 # CSC
+        self.ind, self.take = np.empty(self.ptr[-1], np.int32), np.empty(self.ptr[-1], np.int32)
+        shape = sizes[c] * (sizes.max() + 1) + sizes[r]
+        for one in np.unique(shape):                                            # all blocks of one shape, a chunk at a time
+            alike = np.flatnonzero(shape == one)
+            a, b = np.arange(sizes[c[alike[0]]])[:, None], np.arange(sizes[r[alike[0]]])
+            for k in (alike[m:m + 1024] for m in range(0, len(alike), 1024)):
+                to = self.ptr[start[rank[c[k]]][:, None, None] + a] - a + under[k][:, None, None] + b
+                row = np.broadcast_to(start[rank[r[k]]][:, None, None] + b, to.shape)
+                down = step[k][:, None, None]
+                value = at[k][:, None, None] + np.where(flip[k][:, None, None], b * down + a, a * down + b)
+                keep = (c[k] != r[k])[:, None, None] | (b >= a)
+                self.ind[to[keep]], self.take[to[keep]] = row[keep], value[keep]
         self.diag = self.ptr[:-1]
-        if not np.array_equal(self.ind[self.diag], np.arange(n)):
-            raise ValueError("a diagonal entry is missing from the pattern")
         kernel = _native.load("chol")
         self.chol = kernel.Cholesky(self.ptr, self.ind) if kernel else None
 
@@ -461,14 +492,14 @@ class _Sparse:
         held = np.zeros(self.n, bool)
         if free is not None:
             held[self.place] = ~free
-            data[held[self.ind] | held[self.col]] = 0.0
+            data[held[self.ind] | np.repeat(held, np.diff(self.ptr))] = 0.0
             data[self.diag[held]] = 1.0
         d = data[self.diag]
         if not (d > 0).all():
             raise np.linalg.LinAlgError("reduced matrix has a non-positive diagonal")
         q = 1.0 / np.sqrt(d)
         data *= q[self.ind]
-        data *= q[self.col]
+        data *= np.repeat(q, np.diff(self.ptr))
         back = _cholesky(data, self.ind, self.ptr, self.chol, lower=True)
 
         def solve(b):

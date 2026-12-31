@@ -3,6 +3,7 @@ symmetries of each problem, a dense solve of the same normal equations, opt.solv
 path to the same minimum), the noise-free truth, and the scipy solution of a linear problem."""
 import contextlib
 import pickle
+import tracemalloc
 
 import numpy as np
 import pytest
@@ -456,3 +457,35 @@ def test_the_rule_is_the_same_for_the_factor_graph(monkeypatch):
     assert pickle.loads(pickle.dumps(st)).form is None                          # compiled: decided again when needed
     with pytest.raises(ValueError, match="None, True or False"):
         solve.solve(prob, v, sparse="dense")
+
+
+def banded(C, width):
+    """C cameras along a line, each sharing a point with each of the next `width`: only choose() is for it."""
+    i = np.concatenate([np.arange(C - k) for k in range(1, width + 1)])
+    j = np.concatenate([np.arange(k, C) for k in range(1, width + 1)])
+    P = len(i)
+    prob = ba.BA(np.r_[i, j], np.r_[np.arange(P), np.arange(P)], np.zeros((2 * P, 3)), K=np.eye(3), b=0.1)
+    core, v = ba.to_core(prob, ba.State(np.tile(np.eye(4), (C, 1, 1)), np.zeros((P, 3))))
+    return core.structure(v)
+
+
+def test_the_pattern_of_the_reduced_matrix_takes_little_more_memory_than_itself():
+    """The places of S come from its blocks. Known answers: the pattern of a small problem written out pair by pair, and
+    for the memory the count of the numbers in the blocks, 36 for each of the pairs |i - j| <= width. Expanding the
+    blocks to single numbers with their row and key took more than 75 bytes for each."""
+    st = banded(8, 2)
+    st.choose(True)
+    matrix = st.form[2]
+    col = np.repeat(np.arange(matrix.n), np.diff(matrix.ptr))
+    back = np.argsort(matrix.place)
+    have = {(min(a, b), max(a, b)) for a, b in zip(back[matrix.ind].tolist(), back[col].tolist())}
+    want = {(u, v) for u in range(48) for v in range(u, 48) if abs(u // 6 - v // 6) <= 2}
+    assert have == want and len(matrix.ind) == len(want)
+    C, width = 600, 20
+    st = banded(C, width)
+    numbers = 36 * (C + 2 * sum(C - k for k in range(1, width + 1)))
+    tracemalloc.start()
+    st.choose(True)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert peak < 16 * numbers, peak / numbers

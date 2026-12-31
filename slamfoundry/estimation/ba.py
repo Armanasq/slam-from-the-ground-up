@@ -241,10 +241,8 @@ class _Reduced:
     def __init__(self, ci, pj, C, P, c, pattern=None):
         self.ci, self.pj, self.C, self.P = ci, pj, C, P
         self.ptr, self.cols = schur_pattern(ci, pj, C, P) if pattern is None else pattern
-        i, a, K = np.repeat(np.arange(C), np.diff(self.ptr)), np.arange(c), len(self.cols)
-        rows = np.broadcast_to(i[:, None, None] * c + a[:, None], (K, c, c)).ravel()
-        cols = np.broadcast_to(self.cols[:, None, None] * c + a, (K, c, c)).ravel()
-        self.matrix = core._Sparse(rows, cols, np.repeat(np.arange(C), c))
+        i, K = np.repeat(np.arange(C), np.diff(self.ptr)), len(self.cols)
+        self.matrix = core._Sparse(i, self.cols, np.full(C, c), np.arange(K) * c * c, np.full(K, c))
 
     def factor(self, U, V, W, gc, gp, free):
         """(solve, rhs, H_pp^-1): solve(b) = S^-1 b over all camera coordinates, zero where held."""
