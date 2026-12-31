@@ -45,6 +45,22 @@ def seeds(name):
 
     ci, pj = np.array([0, 1, 0, 1, 1]), np.array([0, 0, 1, 2, 2])
     spd = np.tile(np.eye(3) * 2, (3, 1, 1))
+
+    def unformed():
+        whole, seen, free = np.tile(9 * np.eye(6), (2, 1, 1)), r(size=(5, 6, 3)) * 0.1, np.ones(12, bool)
+        def factored():
+            form = k.Unformed(ci, pj, 2, 3, 6)
+            form.factor(whole, spd, seen, free)
+            return form
+
+        def whole_cycle(*a):
+            form = k.Unformed(*a)
+            return form.solve(np.ones(12), 0.1, 20, form.factor(whole, spd, seen, free))
+        add("Unformed.__init__", [ci, pj, 2, 3, 6], lambda: whole_cycle)
+        method("Unformed.factor", lambda: k.Unformed(ci, pj, 2, 3, 6), [whole, spd, seen, free])
+        method("Unformed.rhs", factored, [r(size=(2, 6)), r(size=(3, 3)), 1])
+        method("Unformed.solve", factored, [np.ones(12), 0.1, 20, 1])
+
     if name == "ba":
         T, X, c = poses(2), r(size=(3, 3)) + [0, 0, 5], np.tile([100.0, 0.1, 0.01], (2, 1))
         add("bal_blocks", [np.tile(I4, (3, 1, 1)), X, np.tile(c[0], (3, 1)), r(size=(3, 2)), True])
@@ -61,19 +77,7 @@ def seeds(name):
         add("schur", [np.tile(np.eye(6), (2, 1, 1)), spd, r(size=(5, 6, 3)), ci, pj, r(size=(2, 6)), r(size=(3, 3))])
         add("schur_blocks", [np.tile(np.eye(6), (2, 1, 1)), spd, r(size=(5, 6, 3)), ci, pj, r(size=(2, 6)), r(size=(3, 3)),
                              np.array([0, 2, 3]), np.array([0, 1, 1])])
-        whole, seen, free = np.tile(9 * np.eye(6), (2, 1, 1)), r(size=(5, 6, 3)) * 0.1, np.ones(12, bool)
-        def factored():
-            form = k.Unformed(ci, pj, 2, 3, 6)
-            form.factor(whole, spd, seen, free)
-            return form
-
-        def whole_cycle(*a):
-            form = k.Unformed(*a)
-            return form.solve(np.ones(12), 0.1, 20, form.factor(whole, spd, seen, free))
-        add("Unformed.__init__", [ci, pj, 2, 3, 6], lambda: whole_cycle)
-        method("Unformed.factor", lambda: k.Unformed(ci, pj, 2, 3, 6), [whole, spd, seen, free])
-        method("Unformed.rhs", factored, [r(size=(2, 6)), r(size=(3, 3)), 1])
-        method("Unformed.solve", factored, [np.ones(12), 0.1, 20, 1])
+        unformed()
         add("back_substitute", [spd, r(size=(5, 6, 3)), ci, pj, r(size=(3, 3)), r(size=12)])
     elif name == "chol":
         indptr, indices = np.array([0, 2, 4, 5], np.int32), np.array([0, 1, 1, 2, 2], np.int32)
@@ -128,6 +132,7 @@ def seeds(name):
             method(f"Bal.{m}", reduced, [])
         method("Bal.reduce", reduced, [1e-3, True])
         method("Bal.step", reduced, [r(size=18) * 1e-3, T, c, 1e-3, True])
+        unformed()
     elif name == "grid_cuda":
         ref, values = rng.uniform(1, 3, (30, 2)), -rng.uniform(0, 1, (3, 3)).astype(np.float32)
         add("match", [ref, ref[:20] - 2, np.array([0.0, 0.1]), np.array([2.0, 2.0, 0.0]), np.zeros(2), (60, 60), 0.1, 0.01, values, -2.0, 4, 2, 4])

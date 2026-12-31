@@ -310,7 +310,8 @@ class _Iterative(_Reduced):
         if kernels is not None:                                                # the lines below, compiled
             Vi = kernels.inverse(V)
             if self.form is None:
-                self.form = kernels.Unformed(self.ci, self.pj, C, P, c)
+                card = _native.cuda("ba") if len(self.ci) >= _CUDA_UNFORMED else None
+                self.form = (card or kernels).Unformed(self.ci, self.pj, C, P, c)
             form = self.form
             number = form.factor(U, Vi, W, free)                               # of this very factor, so that no later one is taken for it
             if not number:
@@ -535,6 +536,11 @@ _CUDA_MIN = 3000
 # Camera unknowns up to which it also comes before conjugate gradients on the processor (8 threads): 5.7 times faster at 630 unknowns, 1.4 at
 # 1350, equal at 1620 and 1800, 0.4 at 2250.
 _CUDA_TO = 1800
+# Observations from which the unformed S of conjugate gradients is on the GPU (ba_cuda.Unformed), which gives the processor's bits.
+# Whole ba.solve against 8 threads, 24 pairs each, cameras round one object: median 1.50 times as fast at 108 000 observations, where half
+# of the pairs were below the 1.5 asked of a kernel on the GPU, 1.63 at 126 000 and 1.86 at 180 000 (i9-13980HX, laptop RTX 4090). The
+# first such solve of a process also starts CUDA, about 0.13 s.
+_CUDA_UNFORMED = 125000
 
 
 def solve(prob, s, kernel=L2, fixed=(), method="lm", max_iter=100, tau=1e-3, update="nielsen", scaling="marquardt",

@@ -1,5 +1,6 @@
-// Bundle adjustment of a BAL problem on the GPU: what slamfoundry.ba.solve needs at each iteration, with the observations, the
-// points and the normal equations kept on the device. Per iteration only the cameras and the reduced system cross.
+// Bundle adjustment on the GPU. Bal is what slamfoundry.ba.solve needs at each iteration of a BAL problem, with the observations,
+// the points and the normal equations kept on the device: per iteration only the cameras and the reduced system cross. Unformed
+// (in the second half) is the reduced camera matrix that is never formed, for the conjugate gradients of any problem.
 //
 // Notation of ba.cpp: U, V, W, gc, gp are the blocks of H = J^T J and g = J^T r. Every sum of floats runs in a fixed
 // order, so that two runs give the same bits: a list is cut into chunks of CHUNK terms, one thread adds up one chunk, and
@@ -37,8 +38,9 @@ struct Data {
 };
 
 #define EACH(i, n) const int i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= (n)) return
-#define RUN(n, kernel, ...) do { if ((n) > 0) { \
-    kernel<<<((n) - 1) / THREADS + 1, THREADS>>>(__VA_ARGS__); check(cudaGetLastError(), #kernel); } } while (0)
+#define RUN_IN(block, n, kernel, ...) do { if ((n) > 0) { \
+    kernel<<<((n) - 1) / (block) + 1, (block)>>>(__VA_ARGS__); check(cudaGetLastError(), #kernel); } } while (0)
+#define RUN(n, kernel, ...) RUN_IN(THREADS, n, kernel, __VA_ARGS__)
 
 static int chunks(int n) { return (n + CHUNK - 1) / CHUNK; }
 
@@ -189,6 +191,94 @@ __global__ void sum_model(const Data d, double mu, bool scaled, double *out) {  
     out[2 * q] = s;
     out[2 * q + 1] = n;
 }
+
+// ---------------------------------------------------------------- the reduced matrix that is never formed
+
+// The kernels of ba::Unformed (core/ba.h): S p = U p - F (F^T p) with F = W L of each observation, V^-1 = L L^T. F (m, c, 3) is kept
+// in the order of the cameras. Every sum is added term by term in the order the processor's class adds it, so that the card gives its
+// bits: near the end of Levenberg-Marquardt the last bit of a step decides whether it is taken, and so how many products a solve
+// takes. A sum is therefore one thread's, not chunks and a fold, and what can be done side by side is done first: one thread per
+// observation writes its terms, then one thread per sum adds them up from memory in a line. N is c where it is 6 or 9, the two that
+// ba.solve has, and 0 otherwise. A thread that adds up is long at work, so those kernels run in blocks of one warp: with few sums,
+// larger blocks would leave most of the card idle.
+constexpr int WARP = 32;
+
+template <int N>
+__global__ void make_f(int m, int width, const double *W, const double *L, const int *order, const int *to, double *F) {
+    EACH(q, m);                                                            // one thread per observation
+    const int c = N ? N : width;
+    const double *w = W + size_t(order[q]) * c * 3, *l = L + 6 * size_t(to[q]);
+    double *f = F + size_t(q) * c * 3;
+    for (int a = 0; a < c; ++a) {
+        f[3 * a] = w[3 * a] * l[0] + w[3 * a + 1] * l[1] + w[3 * a + 2] * l[3];
+        f[3 * a + 1] = w[3 * a + 1] * l[2] + w[3 * a + 2] * l[4];
+        f[3 * a + 2] = w[3 * a + 2] * l[5];
+    }
+}
+
+// F F^T of each observation, its lower triangle row by row: (c (c + 1) / 2, m)
+template <int N>
+__global__ void own_terms(int m, int width, const double *F, double *v) {
+    EACH(k, m);
+    const int c = N ? N : width;
+    const double *f = F + size_t(k) * c * 3;
+    for (int a = 0, i = 0; a < c; ++a) {
+        const double x = f[3 * a], y = f[3 * a + 1], z = f[3 * a + 2];
+        for (int b = 0; b <= a; ++b, ++i) v[size_t(i) * m + k] = x * f[3 * b] + y * f[3 * b + 1] + z * f[3 * b + 2];
+    }
+}
+
+// Per camera and entry of the lower triangle: D, which comes holding U, minus the sum of F F^T
+__global__ void own_blocks(int n, int c, int m, const int *first, const double *v, double *D) {
+    EACH(i, n);
+    const int entries = c * (c + 1) / 2, x = i / entries;
+    int a = 0, b = i % entries;
+    while (b > a) b -= ++a;                                                // the row and column of the entry
+    double *d = D + (size_t(x) * c + a) * c + b, s = *d;
+    const double *u = v + size_t(i % entries) * m;
+    for (int k = first[x]; k < first[x + 1]; ++k) s -= u[k];
+    *d = s;
+}
+
+// Per point and component j: F^T p. The observations of point l are at[first[l]] .. in F, of the cameras cam[..]
+template <int N>
+__global__ void to_points(int n, int width, const int *first, const double *F, const int *at, const int *cam, const double *p, double *t) {
+    EACH(i, n);
+    const int c = N ? N : width, l = i / 3, j = i % 3;
+    double s = 0;
+    for (int o = first[l]; o < first[l + 1]; ++o) {
+        const double *f = F + size_t(at[o]) * c * 3 + j, *y = p + size_t(cam[o]) * c;
+        for (int a = 0; a < c; ++a) s += f[3 * a] * y[a];
+    }
+    t[i] = s;
+}
+
+// F t of each observation, row by row: (c, m)
+template <int N>
+__global__ void camera_terms(int m, int width, const double *F, const int *to, const double *t, double *v) {
+    EACH(k, m);
+    const int c = N ? N : width;
+    const double *y = t + 3 * size_t(to[k]);
+    const double y0 = y[0], y1 = y[1], y2 = y[2];
+    for (int a = 0; a < c; ++a) {
+        const double *f = F + (size_t(k) * c + a) * 3;
+        v[size_t(a) * m + k] = f[0] * y0 + f[1] * y1 + f[2] * y2;
+    }
+}
+
+// Per camera and row: s, which comes holding the start, minus the terms
+__global__ void to_cameras(int n, int c, int m, const int *first, const double *v, double *s) {
+    EACH(i, n);
+    const int x = i / c;
+    const double *u = v + size_t(i % c) * m;
+    double left = s[i];
+    for (int k = first[x]; k < first[x + 1]; ++k) left -= u[k];
+    s[i] = left;
+}
+
+#define BY_WIDTH(block, n, kernel, ...) do { \
+    if (c == 6) RUN_IN(block, n, kernel<6>, __VA_ARGS__); else if (c == 9) RUN_IN(block, n, kernel<9>, __VA_ARGS__); \
+    else RUN_IN(block, n, kernel<0>, __VA_ARGS__); } while (0)
 
 // ---------------------------------------------------------------- the host's side
 
@@ -432,7 +522,100 @@ public:
     }
 };
 
+// The card's form of ba::Unformed, bound as the processor's is (ba.h), which checks the input, numbers the factors and lets one
+// thread in at a time. The observations are grouped here, once; W and the vectors cross, F stays on the card. The blocks of the
+// points and cameras are factorised, and U p and the conjugate gradients run, on the processor in its own code; the card takes
+// the sums over observations. All of its memory is taken when this is made and kept until the object goes.
+class CardUnformed {
+    template <class T>
+    struct Own : Device<T> {                                 // Device is made to live as long as the process, this is not
+        ~Own() { cudaFree(this->p); }
+    };
+    Size C, c, m, P;
+    const double *U = nullptr;
+    const bool *free = nullptr;
+    std::vector<double> D, L, y, s;                          // factors of the cameras' and the points' blocks, -L^T gp, U p or -gc
+    std::vector<int64_t> to;                                 // the point of each observation, in the order of the cameras
+    Own<double> F, l, in, t, out, v;                         // in: p; t: F^T p, or -L^T gp; v: W, then the terms of a sum
+    Own<int> order_, to_, at_, cam_, first_, seen_;
+
+    // s[i] minus the sum of F_q t over the observations q of camera i, into q
+    void gather_cameras(double *q) {
+        out.put(s.data(), C * c);
+        v.room(m * c);                                       // as much as this use takes; the array never shrinks
+        BY_WIDTH(THREADS, int(m), camera_terms, int(m), int(c), F.p, to_.p, t.p, v.p);
+        RUN_IN(WARP, int(C * c), to_cameras, int(C * c), int(c), int(m), first_.p, v.p, out.p);
+        out.get(q, C * c);
+    }
+
+public:
+    static constexpr const char *module = "slamfoundry._native.ba_cuda";
+
+    CardUnformed(Size C, Size c, Size m, Size P, const int64_t *cam, const int64_t *pt) : C(C), c(c), m(m), P(P), to(m) {
+        // the kernels count in int
+        if (C > (1 << 22) || m > (1 << 26) || P > (1 << 26)) throw py::value_error(std::string(module) + ": too many for the card");
+        std::vector<Size> first, order, seen, at;
+        ba::group(cam, m, C, first, order);
+        for (Size q = 0; q < m; ++q) to[q] = pt[order[q]];
+        ba::group(to.data(), m, P, seen, at);
+        std::vector<int> of(m), cameras(m);
+        for (Size i = 0; i < C; ++i) std::fill(of.begin() + first[i], of.begin() + first[i + 1], int(i));
+        for (Size o = 0; o < m; ++o) cameras[o] = of[at[o]];
+        const auto put = [](Own<int> &d, const auto &h) { d.put(std::vector<int>(h.begin(), h.end()).data(), h.size()); };
+        put(order_, order), put(to_, to), put(at_, at), put(cam_, cameras), put(first_, first), put(seen_, seen);
+        D.resize(C * c * c), L.resize(6 * P), y.resize(3 * P), s.resize(C * c);
+        F.room(m * c * 3), l.room(6 * P), in.room(C * c), t.room(3 * P), out.room(C * c * c);
+        v.room(m * std::max(3 * c, c * (c + 1) / 2));
+    }
+
+    bool factor(const threads::Team &, const double *U, const double *Vi, const double *W, const bool *free) {
+        this->U = U, this->free = free;
+        bool good = true;
+        for (Size p = 0; p < P; ++p) good &= ba::point_cholesky(Vi + 9 * p, &L[6 * p]);
+        l.put(L.data(), L.size());
+        v.put(W, m * c * 3);
+        BY_WIDTH(THREADS, int(m), make_f, int(m), int(c), v.p, l.p, order_.p, to_.p, F.p);
+        out.put(U, C * c * c);
+        v.room(m * c * (c + 1) / 2);
+        BY_WIDTH(THREADS, int(m), own_terms, int(m), int(c), F.p, v.p);
+        RUN_IN(WARP, int(C * c * (c + 1) / 2), own_blocks, int(C * c * (c + 1) / 2), int(c), int(m), first_.p, v.p, out.p);
+        out.get(D.data(), D.size());
+        for (Size i = 0; i < C; ++i) good &= ba::camera_cholesky(c, &D[i * c * c], free + i * c);
+        return good;
+    }
+
+    void rhs(const threads::Team &, const double *gc, const double *gp, double *b) {
+        for (Size p = 0; p < P; ++p) {                       // -L^T gp: what is taken away from -gc
+            const double *f = &L[6 * p], *g = gp + 3 * p;
+            y[3 * p] = -(f[0] * g[0] + f[1] * g[1] + f[3] * g[2]), y[3 * p + 1] = -(f[2] * g[1] + f[4] * g[2]);
+            y[3 * p + 2] = -(f[5] * g[2]);
+        }
+        t.put(y.data(), y.size());
+        for (Size a = 0; a < C * c; ++a) s[a] = -gc[a];
+        gather_cameras(b);
+    }
+
+    void product(const double *p, double *q) {
+        for (Size i = 0; i < C; ++i)
+            for (Size a = 0; a < c; ++a) {
+                double x = 0;
+                for (Size b = 0; b < c; ++b) x += U[(i * c + a) * c + b] * p[i * c + b];
+                s[i * c + a] = x;
+            }
+        in.put(p, C * c);
+        BY_WIDTH(WARP, int(3 * P), to_points, int(3 * P), int(c), seen_.p, F.p, at_.p, cam_.p, in.p, t.p);
+        gather_cameras(q);
+        for (Size a = 0; a < C * c; ++a)
+            if (!free[a]) q[a] = 0.0;
+    }
+
+    ba::Solved solve(const threads::Team &, const double *b, double eta, Size most, double *x) {
+        return ba::conjugate_gradients(C, c, D.data(), free, b, eta, most, x, [this](const double *p, double *q) { product(p, q); });
+    }
+};
+
 PYBIND11_MODULE(ba_cuda, mod) {
+    def_unformed<CardUnformed>(mod);
     py::class_<Bal>(mod, "Bal")
         .def(py::init<const Doubles &, const Doubles &, const Doubles &, const Doubles &, const Doubles &, const Ints &,
                       const Ints &>(), py::arg("T"), py::arg("X"), py::arg("c"), py::arg("z"), py::arg("s"), py::arg("ci"),

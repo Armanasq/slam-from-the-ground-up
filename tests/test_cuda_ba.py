@@ -1,9 +1,11 @@
 """slamfoundry/_native/ba_cuda.cu, the whole of ba.solve on a BAL problem, against the NumPy code and a dense solve of the full
 system. Tolerances are those of tests/test_native_ba.py: a sum to 1e-12 of sqrt(H_ii H_jj) or sqrt(H_ii) |r|, a step to
-1e-10 in units where the diagonal of H is 1, a cost to 1e-9 relative. Skipped where it is not built or there is no card."""
+1e-10 in units where the diagonal of H is 1, a cost to 1e-9 relative. Unformed, the reduced matrix of conjugate gradients, is
+compared to the processor's class bit for bit. Skipped where it is not built or there is no card."""
 import numpy as np
 import pytest
 
+import test_native_ba as native
 from slamfoundry import _native, ba, lie, opt, solve
 from test_cuda import usable
 
@@ -14,6 +16,7 @@ pytestmark = pytest.mark.skipif(not usable("ba"), reason="ba_cuda is not built, 
 def cuda(monkeypatch):
     monkeypatch.setattr(_native, "_cuda", True)
     monkeypatch.setattr(ba, "_CUDA_MIN", 0)
+    monkeypatch.setattr(ba, "_CUDA_UNFORMED", 0)
 
 
 def scene(C=5, P=40, m=300, seed=0, off=0.05):
@@ -214,3 +217,68 @@ def test_wrong_input_is_refused():
     for a in ((np.zeros(44), s.T, s.c), (np.zeros(45), s.T[1:], s.c), (np.zeros(45), s.T, s.c[:, :2])):
         with pytest.raises(ValueError):
             b.step(*a, 1e-3, True)
+
+
+def unformed(C, P, m, c, seed=0):
+    """Observations of random (camera, point) pairs, so many repeat, one camera and one point of them unseen where there are
+    enough, U, V^-1 and W that make S positive definite, some coordinates held, and gradients."""
+    rng = np.random.default_rng(seed)
+    ci, pj = rng.integers(0, max(C - 1, 1), m), rng.integers(0, max(P - 1, 1), m)
+    A = rng.normal(size=(P, 3, 3))
+    Vi = A @ np.swapaxes(A, 1, 2) + np.eye(3)
+    W = rng.normal(0, 0.1, (m, c, 3))
+    U = np.tile((1.0 + m) * np.eye(c), (C, 1, 1)) + 0.1
+    return (ci, pj, C, P, c), (U, Vi, W, rng.random(C * c) > 0.1), (rng.normal(size=(C, c)), rng.normal(size=(P, 3)))
+
+
+def answers(kernel, made, blocks, g, most):
+    form = kernel.Unformed(*made)
+    number = form.factor(*blocks)
+    assert number == 1
+    b = form.rhs(*g, number)
+    return [b, *form.solve(b, 1e-10, most, number)]
+
+
+# c = 6 and 9 have kernels of their own. More points than a block of one warp, more observations than of one of 128, and
+# cameras that hold thousands of them
+@pytest.mark.parametrize("C, P, m, c", [(5, 40, 300, 6), (1, 1, 1, 9), (2, 700, 5000, 9), (40, 3, 900, 6), (6, 90, 129, 4),
+                                        (7, 50, 400, 1), (3, 20, 200, 16), (2, 3, 0, 6), (300, 2000, 9000, 6)])
+def test_unformed_gives_the_bits_of_the_processor(C, P, m, c):
+    made, blocks, g = unformed(C, P, m, c)
+    for most in (0, 1, 2, 100):
+        got, ref = (answers(_native.load(name), made, blocks, g, most) for name in ("ba_cuda", "ba"))
+        assert all(np.array_equal(x, y) for x, y in zip(got, ref)), most
+    assert ref[2] > 0                                                        # there were products with S to compare
+
+
+def test_a_factor_that_fails_on_the_processor_fails_on_the_card():
+    made, (U, Vi, W, free), _ = unformed(5, 40, 300, 6)
+    for name in ("ba", "ba_cuda"):
+        form = _native.load(name).Unformed(*made)
+        for bad in ((-U, Vi, W), (U, -Vi, W), (U, Vi, np.where(np.arange(300)[:, None, None] == 7, np.nan, W)), (U, Vi, 1e3 * W)):
+            assert form.factor(*bad, free) == 0, name
+        assert form.factor(U, Vi, W, free) == 1
+
+
+@pytest.mark.parametrize("test", [native.test_an_unformed_s_is_filled_again_and_a_replaced_factor_is_refused,
+                                  lambda monkeypatch: native.test_two_threads_share_an_unformed_s()], ids=["replaced", "threads"])
+def test_the_card_refuses_as_the_processor_does(monkeypatch, test):
+    monkeypatch.setattr(native, "kernel", _native.load("ba_cuda"))
+    test(monkeypatch)
+
+
+def test_conjugate_gradients_take_the_card_from_a_size(monkeypatch):
+    """And the solve is the processor's to the bit, for a camera of 6 unknowns (stereo) and of 9 (BAL)."""
+    st, made = ba.synthetic_scene(8, 200, stereo=True), []
+    card = _native.load("ba_cuda")
+    spy = type("Spy", (), {"Unformed": staticmethod(lambda *a: made.append(len(a[0])) or card.Unformed(*a))})
+    for p, s in ((st["prob"], st["init"]), scene(8, 60, 800, seed=2)[:2]):
+        for least in (len(p.ci), len(p.ci) + 1):
+            monkeypatch.setattr(ba, "_CUDA_UNFORMED", least)
+            monkeypatch.setattr(_native, "cuda", lambda name: spy)
+            made.clear()
+            a, h = ba.solve(p, s, fixed=[0, 1], pcg=True, max_iter=4)
+            assert made == ([len(p.ci)] if least == len(p.ci) else [])
+            monkeypatch.setattr(_native, "cuda", lambda name: None)
+            b, k = ba.solve(p, s, fixed=[0, 1], pcg=True, max_iter=4)
+            assert h == k and h.cost == k.cost and all(np.array_equal(x, y) for x, y in zip(a, b) if x is not None)

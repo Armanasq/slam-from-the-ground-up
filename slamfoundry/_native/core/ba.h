@@ -426,6 +426,83 @@ inline void back_substitute(Size cdim, Size m, Size P, const double *vi0, const 
     }
 }
 
+// What the two forms of the unformed S, the processor's below and the card's in ba_cuda.cu, do in the same code.
+
+// The Cholesky factor of a point's V^-1 (9): l00, l10, l11, l20, l21, l22. False where it is not positive definite.
+inline bool point_cholesky(const double *v, double *l) {
+    l[0] = std::sqrt(v[0]), l[1] = v[3] / l[0], l[3] = v[6] / l[0];
+    l[2] = std::sqrt(v[4] - l[1] * l[1]), l[4] = (v[7] - l[3] * l[1]) / l[2];
+    l[5] = std::sqrt(v[8] - l[3] * l[3] - l[4] * l[4]);
+    return std::isfinite(l[0] + l[1] + l[2] + l[3] + l[4] + l[5]) && l[0] > 0 && l[2] > 0 && l[5] > 0;
+}
+
+// d (c, c), the lower triangle of a camera's block of S, becomes its Cholesky factor, a held coordinate 1. False where it is not positive
+// definite.
+inline bool camera_cholesky(Size c, double *d, const bool *free) {
+    bool good = true;
+    for (Size a = 0; a < c; ++a) {
+        for (Size b = 0; b <= a; ++b) {
+            double x = free[a] && free[b] ? d[a * c + b] : double(a == b);
+            for (Size j = 0; j < b; ++j) x -= d[a * c + j] * d[b * c + j];
+            if (a == b && !(x > 0 && std::isfinite(x))) good = false;
+            d[a * c + b] = a == b ? std::sqrt(x) : x / d[b * c + b];
+        }
+    }
+    return good;
+}
+
+// How conjugate gradients ended: the products with S, the first and last squared residual, and whether S was seen not to be positive definite.
+struct Solved { Size products; double first, last; bool indefinite; };
+
+// x (C c) with S x = b by conjugate gradients, to eta times the first residual, both measured with the preconditioner, or after `most`
+// products. D (C, c, c) holds the factors of camera_cholesky, product(p, q) sets q = S p. indefinite: x is of no use.
+template <class Product>
+inline Solved conjugate_gradients(Size C, Size c, const double *D, const bool *free, const double *b, double eta, Size most, double *x,
+                                  Product product) {
+    const Size n = C * c;
+    std::vector<double> r(n), z(n), p(n), q(n);
+    const auto precondition = [&] {                                       // z = M^-1 r
+        for (Size i = 0; i < C; ++i) {
+            const double *d = D + i * c * c;
+            const double *u = r.data() + i * c;
+            double *y = z.data() + i * c;
+            for (Size a = 0; a < c; ++a) {
+                y[a] = u[a];
+                for (Size b = 0; b < a; ++b) y[a] -= d[a * c + b] * y[b];
+                y[a] /= d[a * c + a];
+            }
+            for (Size a = c; a-- > 0;) {
+                for (Size b = a + 1; b < c; ++b) y[a] -= d[b * c + a] * y[b];
+                y[a] /= d[a * c + a];
+            }
+        }
+    };
+    const auto dot = [](const std::vector<double> &a, const std::vector<double> &b) {
+        double s = 0.0;
+        for (size_t k = 0; k < a.size(); ++k) s += a[k] * b[k];
+        return s;
+    };
+    for (Size a = 0; a < n; ++a) x[a] = 0.0, r[a] = free[a] ? b[a] : 0.0;
+    precondition();
+    p = z;
+    double rz = dot(r, z);
+    Solved end{0, rz, rz, false};
+    while (rz > eta * eta * end.first && end.products < most) {
+        product(p.data(), q.data());
+        const double curve = dot(p, q);
+        if (!(curve > 0)) { end.indefinite = true; break; }
+        const double step = rz / curve;
+        for (Size a = 0; a < n; ++a) x[a] += step * p[a], r[a] -= step * q[a];
+        precondition();
+        const double old = rz;
+        rz = dot(r, z);
+        for (Size a = 0; a < n; ++a) p[a] = z[a] + rz / old * p[a];
+        ++end.products;
+    }
+    end.last = rz;
+    return end;
+}
+
 // The reduced camera matrix S = U - W V^-1 W^T without forming it, for conjugate gradients (Agarwal, Snavely, Seitz, Szeliski, "Bundle
 // adjustment in the large", ECCV 2010). With V^-1 = L L^T and F = W L of each observation, S p = U p - F (F^T p). Coordinates of the cameras
 // that are not free are held: their rows and columns are zero. The preconditioner is the Cholesky factor of each camera's block U - sum F F^T.
@@ -434,6 +511,8 @@ inline void back_substitute(Size cdim, Size m, Size P, const double *vi0, const 
 // in the same order.
 class Unformed {
   public:
+    static constexpr const char *module = "slamfoundry._native.ba";
+
     Unformed(Size C, Size c, Size m, Size P, const int64_t *cam, const int64_t *pt)
         : C(C), c(c), P(P), F(m * c * 3), to(m), D(C * c * c), L(P * 6) {
         group(cam, m, C, first, order);
@@ -447,12 +526,7 @@ class Unformed {
         std::atomic<bool> good{true};
         team.chunks(P, 256, [&](int64_t, int64_t from, int64_t until) {
             for (Size p = from; p < until; ++p) {
-                const double *v = Vi + 9 * p;
-                double *l = &L[6 * p];
-                l[0] = std::sqrt(v[0]), l[1] = v[3] / l[0], l[3] = v[6] / l[0];
-                l[2] = std::sqrt(v[4] - l[1] * l[1]), l[4] = (v[7] - l[3] * l[1]) / l[2];
-                l[5] = std::sqrt(v[8] - l[3] * l[3] - l[4] * l[4]);
-                if (!(std::isfinite(l[0] + l[1] + l[2] + l[3] + l[4] + l[5]) && l[0] > 0 && l[2] > 0 && l[5] > 0)) good = false;
+                if (!point_cholesky(Vi + 9 * p, &L[6 * p])) good = false;
             }
         });
         team.chunks(C, 1, [&](int64_t i, int64_t, int64_t) {
@@ -468,14 +542,7 @@ class Unformed {
                     for (Size b = 0; b <= a; ++b) d[a * c + b] -= f[3 * a] * f[3 * b] + f[3 * a + 1] * f[3 * b + 1] + f[3 * a + 2] * f[3 * b + 2];
                 }
             }
-            for (Size a = 0; a < c; ++a) {                                // d becomes its Cholesky factor, a held coordinate 1
-                for (Size b = 0; b <= a; ++b) {
-                    double x = free[i * c + a] && free[i * c + b] ? d[a * c + b] : double(a == b);
-                    for (Size j = 0; j < b; ++j) x -= d[a * c + j] * d[b * c + j];
-                    if (a == b && !(x > 0 && std::isfinite(x))) good = false;
-                    d[a * c + b] = a == b ? std::sqrt(x) : x / d[b * c + b];
-                }
-            }
+            if (!camera_cholesky(c, d, free + i * c)) good = false;
         });
         pointwise = team.size() > 1;                                      // one thread adds to the points camera by camera. Several take a
         if (!pointwise) return good;                                      // point each, and read F fast enough only from a copy in the order
@@ -509,31 +576,11 @@ class Unformed {
         });
     }
 
-    // x (C c) with S x = b, to eta times the first residual, both measured with the preconditioner, or after `most` products. indefinite: S was
-    // seen not to be positive definite, and x is of no use.
-    struct End { Size products; double first, last; bool indefinite; };
-    End solve(const threads::Team &team, const double *b, double eta, Size most, double *x) const {
-        const Size n = C * c;
-        std::vector<double> r(n), z(n), p(n), q(n), t(3 * P);
-        for (Size a = 0; a < n; ++a) x[a] = 0.0, r[a] = free[a] ? b[a] : 0.0;
-        precondition(r.data(), z.data());
-        p = z;
-        double rz = dot(r, z);
-        End end{0, rz, rz, false};
-        while (rz > eta * eta * end.first && end.products < most) {
-            product(team, p.data(), t.data(), q.data());
-            const double curve = dot(p, q);
-            if (!(curve > 0)) { end.indefinite = true; break; }
-            const double step = rz / curve;
-            for (Size a = 0; a < n; ++a) x[a] += step * p[a], r[a] -= step * q[a];
-            precondition(r.data(), z.data());
-            const double old = rz;
-            rz = dot(r, z);
-            for (Size a = 0; a < n; ++a) p[a] = z[a] + rz / old * p[a];
-            ++end.products;
-        }
-        end.last = rz;
-        return end;
+    // conjugate_gradients on the last factor
+    Solved solve(const threads::Team &team, const double *b, double eta, Size most, double *x) const {
+        std::vector<double> t(3 * P);
+        return conjugate_gradients(C, c, D.data(), free, b, eta, most, x,
+                                   [&](const double *p, double *q) { product(team, p, t.data(), q); });
     }
 
   private:
@@ -548,29 +595,6 @@ class Unformed {
     std::vector<Size> first, order;                                       // the observations of each camera
     std::vector<Size> seen, at, by;                                       // of each point, as places in F, and the cameras of its blocks
     bool pointwise = false;                                               // G holds the F of the last factor
-
-    static double dot(const std::vector<double> &a, const std::vector<double> &b) {
-        double s = 0.0;
-        for (size_t k = 0; k < a.size(); ++k) s += a[k] * b[k];
-        return s;
-    }
-
-    void precondition(const double *r, double *z) const {
-        for (Size i = 0; i < C; ++i) {
-            const double *d = &D[i * c * c];
-            const double *u = r + i * c;
-            double *y = z + i * c;
-            for (Size a = 0; a < c; ++a) {
-                y[a] = u[a];
-                for (Size b = 0; b < a; ++b) y[a] -= d[a * c + b] * y[b];
-                y[a] /= d[a * c + a];
-            }
-            for (Size a = c; a-- > 0;) {
-                for (Size b = a + 1; b < c; ++b) y[a] -= d[b * c + a] * y[b];
-                y[a] /= d[a * c + a];
-            }
-        }
-    }
 
     template <class N> void product(N c, const threads::Team &team, const double *p, double *t, double *q) const {
         const auto gather = [&](const double *f, const double *y, double *into) {              // F^T y of one observation
