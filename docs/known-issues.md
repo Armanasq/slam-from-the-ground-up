@@ -209,7 +209,7 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   and is not in the library: keep a scan out of the map if more than 1.7 % of its points lie in front of surfaces that the map holds. Judged against a map that it had not touched, it refused 57 of 57 such scans of
   KITTI 00 and none of 2271 right ones. Run over the whole drive it refused 21 right scans, up to 11 in a row, because the map stands still while it refuses; 25 scans were lost where 1 was, and a new map
   began. Leaving out only the points in front let 91 to 94 % of the foreign points in. In the corridor the test found 20 of 150. After three refused scans in a row the next one begins a new map and a new piece, and the old map is taken up again only if a scan matches it before any has matched the new one.
-  `LidarSLAM` does not save a map that was set aside. Of 40 places of KITTI 00 the odometry was back on its path after 1, 3 and 10 scans from elsewhere at 40, 35 and 10
+  Of 40 places of KITTI 00 the odometry was back on its path after 1, 3 and 10 scans from elsewhere at 40, 35 and 10
 - A scan that sees only something round or rough close to the sensor can be registered metres off with a high share and no more than three weak directions, and it is then used: with shells 0.4 to 4 m around the sensor in a made-up room, 40 runs, the pose jumped more than 0.5 m in 22
 - `lio.Odometry` keeps one point per 1.5 m by default (`voxel_src`), which suits a street. Indoors that is too few: on two stretches of 20 s of a walking robot, neither used to find this, `voxel_src=0.25, voxel_merge=0.25` lowered the ATE from 16.8 to 4.9 mm and from 10.3 to 2.6 mm, at 1.3 to 2 times the time. `lio.Odometry` does not choose the size by itself; `odometry.lidar` and the command do, by the number of points left on the first scan
 - `slamfoundry odometry` has run on one simulated LiDAR recording (758 scans, ATE 7.6 mm) and on 30 s of EuRoC V2_01 written into a bag (17.8 mm; 18.8 mm before first estimates became the default). Scans whose points carry their time were made up, not recorded. It corrects them by the motion of the scan before, and has no loop closure
@@ -283,13 +283,18 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `score.losses` sees a loss only as a stretch without a trusted pose: a system that keeps giving wrong poses and flags none has no loss. The pieces between losses are each aligned on their own, so their errors do not hold the drift between them
 - `score.offsets` warns at any best offset other than 0, also where the error is hardly smaller there: on ORB-SLAM3's run of EuRoC V2_01 the best is -9 ms with an ATE of 37.77 mm against 37.89 at 0. Between the poses of a sparse reference it reads off a straight line, checked on KITTI 00 only (5 Hz: no bias of the offset, 1.2 cm of ATE)
 - `stress`: the IMU's faults have run on made-up recordings only, and no system with an IMU has been put through it on real data. The faults of `diagnostics.faults` act on the feature tracks of one estimator and are not the same ones
-- `minimal.ransac_five_point` on a plane: where only a point or two tell its two poses apart (points one of them puts behind a camera), noise can decide. Of 200 simulated planes it took the wrong
-  one twice with 0.5 px of noise and once without. Where nothing tells them apart it returns either, without saying so. Without a translation the direction of t is arbitrary, also without saying so; the docstring has the test for it
+- `minimal.ransac_five_point` on a plane: where only a point or two tell its two poses apart (points one of them puts behind a camera), noise can decide, and of 200 simulated planes it took the wrong one twice with 0.5 px of noise and once
+  without. Where both poses keep the same matches at 3 thr, or no translation shows, it now warns (RuntimeWarning) and returns what it did before. With 0.5 px of noise it warned on 198 of 200 planes that OpenCV's decomposition calls
+  two-posed, on 200 of 200 pure rotations, on none of 200 scenes in depth and none of 300 pairs of KITTI 00. It warns too on a few planes that OpenCV calls one-posed (6 to 8 of 200): the matches fit a second pose with the camera
+  behind the plane. Two poses closer than 3 thr pixels are taken for one; on KITTI 00 one pose reached twice differed by up to 0.20 deg against that limit of 0.24
 - The short test of `minimal.ransac_five_point` on noisy planes FAILED: 1.25 times the median rotation error of least squares on 10 scenes, where 1.2 was allowed. On 1000 new scenes the ratio is 1.07, and 1.02 to 1.14 in each 200, but 24 of 100 sets of 10 lie above 1.2.
   Ten scenes cannot judge it. The test now runs the 200 that its criterion names, with the same limit
 - `minimal.ransac_five_point` refuses pairs whose matches agree by chance. On 300 pairs of KITTI 00 and 300 of KITTI 05, each more than 50 m apart, it answered none, and it refused one of 150 true revisits with ORB matches. Images of
   different places that look alike (corridors, facades) have not been tested
-- `exotic.doppler_ransac`: with few static returns a chance agreement is as large as the true one. At one static return in ten the velocity was wrong in 86 % of simulated scans with 50 returns, 53 % with 100, 9 % with 200 and none with 500. A mask of a dozen returns proves nothing: right and wrong answers have masks of the same size there
+- `exotic.doppler_ransac` raises ValueError where returns with nothing static among them would agree as well. On 500 simulated scans per case with no static return it answered at most 5. The price is small scans and few static returns: a
+  sensor that stands still needs 20 returns, with 12 returns nearly every scan is refused though all of them are static, and with 20 up to 6 % are; at one static return in five of 50 and one in ten of 100 most right answers are refused
+  too. What it still answers wrongly is not a chance agreement: at one static return in ten of 200 it answered 60 to 68 % of the scans and 4 to 7 % of all scans were wrong by more than 1 m/s (5 to 9 % before), with the static returns in
+  the mask and the error in the vertical, which a radar with 30 degrees of elevation hardly sees. Movers that share one velocity and outnumber the static returns are answered with theirs. The radar is simulated; no real radar was tried
 - `vio.run_msckf` warns when its gate refuses more than half of the tracks. A smaller fault passes unseen: on V2_02 a start velocity wrong by 1 m/s kept about 90 % of the tracks in three of four directions, with an ATE of 0.4 to 0.7 m instead of below 0.1
 - `solve.solve` finds a minimum near its start, not the lowest one: on GTSAM's w10000 it converges at 148.1 from the poses of the file and at 144.9 from `certify.chordal_start`. From the odometry of w20000 it does not converge in
   300 steps, from the chordal start in 42
@@ -304,7 +309,9 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `vio.Window(imu=False)` has no absolute pose to offer: it holds the start's prior on the oldest keyframe of the window, so `covariance` is relative to that keyframe and does not grow with the distance driven;
   its trajectories are not those of chapters 20 and 21, whose stereo-only figures were computed before 29 December 2026: on V2_01 the draw that had 158 mm has 225 mm, after one step of about 1 m at the landing
   (1.6 m before), where stereo itself fails; the mean of 6 draws went from 100 to 110 mm there, and fell by 14 to 53 % on V1_01, V2_02, MH_01 and MH_03
-- `direct.align_affine` tells only by its number of iterations that it did not settle, and a wrong minimum of `align_se3` shows only in a large RMS
+- `direct.align_affine` and `align_se3` say how they ended (`stop`, `converged`). A wrong minimum settles too and is not told from a right one: 4 of 10 wrong affine warps and 1 of 2 wrong poses of 60 pairs of KITTI 00 came with
+  converged True. `align_se3` often ends because the cost rose by the noise of the images (steps of 0.1 mm): converged is then None, not judged, on 19 of 58 good pairs. It FAILED its criterion:
+  90 % of the right pairs were to be reported as converged, and 39 of 58 are, 67 %
 - Chapter 29: masking people who sit still costs 2.5 mm per frame pair, and no gain is shown on walking_static
 - Chapter 30: 73 % of the voxels labelled car are cars. The summed log-probabilities of `semantic.fuse_logprob` state too high a confidence, 3.3 points from the truth on average; divided by the number of views they are 1.3 points from it
 - `tsdf`: beside the outline of an object a voxel is also seen against what is behind it and then holds too large a distance. A surface that has gone stays until something is measured in
@@ -329,7 +336,8 @@ The library checks what it is given where a wrong value can be told from a right
 - A diagonal information given to a `PoseGraph` as the whitener L. The solve is silent, because a wrong loop closure leaves the same trace; `covariance` warns
   when the deviations are below 0.1 m and rad.
   A covariance given as L is reported after the solve, unless its deviations are above about 0.2 m or rad
-- `T_BC` inverted, in `calib.run_vio` (`vio.StereoInertial` reports it): an ATE of 54 m on 19 s of EuRoC V2_01 where 0.010 m is right. An IMU clock that is 50 ms late: 0.036 m
+- An IMU clock that is 50 ms late in `calib.run_vio`: an ATE of 0.036 m on 19 s of EuRoC V2_01 where 0.010 m is right. A `T_BC` that is turned round is refused there as in `vio.StereoInertial`, once the body has turned enough;
+  one whose rotation is its own inverse is not
 - Integer stamps in milliseconds from zero, and one stamp alone, in any unit
 - A trajectory of another sensor than the reference's, read from files: no file format here names its body frame, so `score` and `compare` count the
   distance between the two sensors as error. Frames that a caller names in `Trajectory` are compared
