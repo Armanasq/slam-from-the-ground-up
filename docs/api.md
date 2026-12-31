@@ -7543,7 +7543,10 @@ then does nothing else; that keyframe is not searched again and the map is left 
 It does not make the searches cheaper: where the drive runs faster than they do, step() still waits for them.
 
 Where the odometry has slipped (`odometry.slipped`, or `lost` if it has no such list), no local map reaches across that step, and the graph holds it so
-loosely that loops between before and after put the two parts together. A direction that a scan does not hold (`odometry.weak`) is not looked at here. A scan without points makes no keyframe.
+loosely that loops between before and after put the two parts together. Where a scan did not hold a direction of its pose (`odometry.weak`), in a
+corridor the way along it, the graph holds the step as loosely along that direction alone, and a loop puts the correction there. Two maps that leave a direction
+open make no loop: they fit just as well one door further on. So inside a corridor no place is found again,
+and one end wall with less than 4 % of the points does not count (lio.weak_directions). A scan without points makes no keyframe.
 A sensor need not see all round. Where some sector of the Scan Context has no point in any keyframe within `reach` of way of a keyframe, its
 comparisons take only the sectors that both Scan Contexts have, at least SECTORS of them. This is decided along the drive, so scans may be
 cut for a part of it only: where one of two keyframes sees all round and the other does not, the local map of the first is built from the

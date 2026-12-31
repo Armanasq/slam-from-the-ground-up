@@ -25,7 +25,10 @@ then does nothing else; that keyframe is not searched again and the map is left 
 It does not make the searches cheaper: where the drive runs faster than they do, step() still waits for them.
 
 Where the odometry has slipped (`odometry.slipped`, or `lost` if it has no such list), no local map reaches across that step, and the graph holds it so
-loosely that loops between before and after put the two parts together. A direction that a scan does not hold (`odometry.weak`) is not looked at here. A scan without points makes no keyframe.
+loosely that loops between before and after put the two parts together. Where a scan did not hold a direction of its pose (`odometry.weak`), in a
+corridor the way along it, the graph holds the step as loosely along that direction alone, and a loop puts the correction there. Two maps that leave a direction
+open make no loop: they fit just as well one door further on. So inside a corridor no place is found again,
+and one end wall with less than 4 % of the points does not count (lio.weak_directions). A scan without points makes no keyframe.
 A sensor need not see all round. Where some sector of the Scan Context has no point in any keyframe within `reach` of way of a keyframe, its
 comparisons take only the sectors that both Scan Contexts have, at least SECTORS of them. This is decided along the drive, so scans may be
 cut for a part of it only: where one of two keyframes sees all round and the other does not, the local map of the first is built from the
@@ -133,6 +136,13 @@ def _cover(src, tgt, T, near, least=0.0):
         return share
     e, _ = registration.Tree(P).query(tgt.P[np.abs(tgt.N[:, 2]) < 0.7], 1, distance_upper_bound=near)
     return min(share, np.isfinite(e).mean()) if len(e) else 0.0
+
+
+def _in_frame(weak, at, T):
+    """Directions (k, 6) of lio.weak_directions, translation and rotation about the axes of the odometry's frame, the rotation about `at`, as right
+    perturbations of the pose T (translation first): what a change of the scan there does to the edge that ends at T, when all from there on moves with it."""
+    rho, phi = weak[:, :3], weak[:, 3:]
+    return np.c_[(rho + np.cross(phi, T[:3, 3] - at)) @ T[:3, :3], phi @ T[:3, :3]]
 
 
 class LidarSLAM:
@@ -331,6 +341,25 @@ class LidarSLAM:
         bad[1:] |= bad[:-1].copy()
         return np.cumsum(bad)[self.key]
 
+    def _usual_step(self):
+        """The median way of a scan that held everything, m: what a step is likely to be where the odometry could not measure it."""
+        weak = getattr(self.odometry, "weak", [])
+        held = [d for d, w in zip(np.diff(self.way), weak[1:]) if not len(w)]
+        return float(np.median(held)) if held else 0.0
+
+    def _loose(self, k, step):
+        """The covariance that the edge from keyframe k to k + 1 has on top of odo_sigma, (6, 6) in its axes: along what the scans from the one to the
+        other did not hold (`odometry.weak`), as long as the way, and nothing elsewhere. None where they held all, or the odometry has no such list.
+        The way is the odometry's own, which is what fails here: one that stands still in a tunnel has none. So it counts as at least `step` for every scan."""
+        weak = getattr(self.odometry, "weak", None)
+        a, b = self.key[k], self.key[k + 1]
+        at = [n for n in range(a, b + 1) if weak is not None and len(weak[n])]
+        if not at:
+            return None
+        T = self.odometry.poses
+        D = np.concatenate([_in_frame(weak[n], T[n][:3, 3], T[b]) for n in at])
+        return max(self.way[b] - self.way[a], self.cfg.keyframe, (b - a) * step)**2 / len(at) * (D.T @ D)
+
     def _near(self, k):
         """The keyframes within `reach` of way of keyframe k, with no lost scan in between."""
         nk, breaks = self._seen or (len(self.key), self._breaks())
@@ -428,14 +457,10 @@ class LidarSLAM:
         r = np.einsum("ni,ni->n", at[a] - tgt.P[b], tgt.N[b])
         H, B = info["H"], np.eye(6)
         B[:3, 3:] = hat(T[:3, 3])                                  # weak_directions wants H for a step about the sensor, H is about the origin of i
-        weak, keep = lio.weak_directions(B.T @ H @ B, at[a], T[:3, 3], tgt, cfg.max_dist[-1])
-        if len(weak):                                              # what lio.weak_directions says the scans do not hold counts for nothing
-            back = np.linalg.inv(B)
-            H = back.T @ keep.T @ B.T @ H @ B @ keep @ back
-        rcond = 1e-9 if len(weak) else 1e-15
-        left = np.mean(r**2) * len(r) / cfg.surfaces * np.linalg.pinv(H, rcond=rcond, hermitian=True)  # in the axes of i; an axis nobody holds gets
-        w, V = np.linalg.eigh(H)                                                                       # a variance of 100 m^2 or rad^2 instead
-        left += V[:, w < 1e-9 * w[-1]] @ V[:, w < 1e-9 * w[-1]].T * 100
+        w = np.linalg.eigvalsh(H)
+        if len(lio.weak_directions(B.T @ H @ B, at[a], T[:3, 3], tgt, cfg.max_dist[-1])[0]) or w[0] < 1e-9 * w[-1]:
+            return "the maps do not hold every direction, as along a corridor: it may be another place on that way"
+        left = np.mean(r**2) * len(r) / cfg.surfaces * np.linalg.pinv(H, rcond=1e-15, hermitian=True)              # in the axes of i
         A = lie.Ad_se3(inv_T(T))
         return Loop(i, j, T, A @ left @ A.T + np.diag(np.repeat(np.square(cfg.loop_sigma), 3)), float(overlap), context)
 
@@ -460,9 +485,10 @@ class LidarSLAM:
         if self.solved is None or self.solved[0] != used:
             X0 = np.array([self.odometry.poses[k] for k in self.key])
             way = np.array([self.way[k] for k in self.key])
-            sigma, breaks = np.repeat(self.cfg.odo_sigma, 3), self._breaks()
-            chain = [(k, k + 1, inv_T(X0[k]) @ X0[k + 1], sigma * np.sqrt(max(way[k + 1] - way[k], 0.1)) if breaks[k + 1] == breaks[k]
-                      else np.repeat((max(way[k + 1] - way[k], self.cfg.keyframe), 1.0), 3)) for k in range(len(X0) - 1)]   # lost: as long as the way, 1 rad
+            sigma, breaks, step = np.repeat(self.cfg.odo_sigma, 3), self._breaks(), self._usual_step()
+            chain = [(k, k + 1, inv_T(X0[k]) @ X0[k + 1], sigma * np.sqrt(max(way[k + 1] - way[k], 0.1)), self._loose(k, step)) if breaks[k + 1] == breaks[k]
+                     else (k, k + 1, inv_T(X0[k]) @ X0[k + 1], np.repeat((max(way[k + 1] - way[k], self.cfg.keyframe), 1.0), 3), None)  # lost: as long, 1 rad
+                     for k in range(len(X0) - 1)]
             X, w, cost, dof, why = self._corrected(X0, chain, self.loops)
             rejected = []
             if why:
@@ -500,11 +526,15 @@ class LidarSLAM:
         its own covariance. Each odometry step, and the whole graph (the correction: what the loops ask of the odometry, with 6 degrees
         of freedom for each), under the odometry `doubt` times worse than odo_sigma, the noise the loops are chosen with."""
         X, w, cost, dof = X0, np.ones(len(loops)), 0.0, 0
+
+        def noise(s, loose, times=1):                             # of an odometry step; along what was not held no `times`: it is as long as the way
+            return Noise.sigmas(times * s) if loose is None else Noise.cov(np.diag((times * s)**2) + loose)
+
         if not loops:
             return X, w, cost, dof, ""
         try:
             m = len(chain)
-            edges = [(i, j, T, Noise.sigmas(self.cfg.doubt * s)) for i, j, T, s in chain] + [(l.i, l.j, l.T, Noise.cov(l.cov)) for l in loops]
+            edges = [(i, j, T, noise(s, loose, self.cfg.doubt)) for i, j, T, s, loose in chain] + [(l.i, l.j, l.T, Noise.cov(l.cov)) for l in loops]
             pg = graph.PoseGraph(lie.SE3, len(X0), edges, fixed=[0])
             # tau: the odometry's poses are a graph that was solved before and has grown (solve.solve). g_tol: the second solve weighs
             # the odometry `doubt` times more, so a gradient that is just small enough here would not be small enough there
@@ -513,7 +543,7 @@ class LidarSLAM:
             w = (w[m:] > 0.5).astype(float)
             used = np.r_[np.ones(m, bool), w > 0]
             total = np.sum(pg.residual(Y)[used] ** 2)
-            kept = [(i, j, T, Noise.sigmas(s)) for i, j, T, s in chain] + [e for e, keep in zip(edges[m:], w) if keep]
+            kept = [(i, j, T, noise(s, loose)) for i, j, T, s, loose in chain] + [e for e, keep in zip(edges[m:], w) if keep]
             last = graph.PoseGraph(lie.SE3, len(X0), kept, fixed=[0])
             X, h = solve.pose_graph(last, Y, tau=1e-7)
             cost, dof = 2 * h["cost"][-1], h["dof"]

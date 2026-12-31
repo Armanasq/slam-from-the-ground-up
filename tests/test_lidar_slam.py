@@ -10,7 +10,7 @@ import warnings
 
 import numpy as np
 import pytest
-from slamfoundry import lidar_slam, lie, maps, registration, solve, tsdf
+from slamfoundry import lidar_slam, lie, lio, maps, registration, solve, tsdf
 from slamfoundry.pose import inv_T, make_T, transform
 from slamfoundry.types import Health
 
@@ -159,6 +159,56 @@ def test_one_scan_that_lacks_sectors_does_not_make_the_sensor_blind_there():
     assert full[3] and full[0] and not full[25] and not full[29]
 
 
+def test_a_change_of_a_scan_is_carried_into_the_frame_of_its_edge():
+    """Known answer: the step of the odometry, lio.apply_about, on a scan and on all after it, and the edge it makes, by differences."""
+    rng = np.random.default_rng(0)
+    for _ in range(10):
+        a, s, b = (make_T(lie.exp_so3(rng.normal(0, 1, 3)), rng.normal(0, 20, 3)) for _ in range(3))
+        xi = rng.normal(0, 1, 6)
+        moved = lio.apply_about(1e-6 * xi, s) @ inv_T(s)
+        d = lie.log_se3(inv_T(inv_T(a) @ b) @ (inv_T(a) @ moved @ b)) / 1e-6
+        np.testing.assert_allclose(lidar_slam._in_frame(xi[None], s[:3, 3], b)[0], d, rtol=1e-4, atol=1e-4)
+
+
+@pytest.mark.parametrize("short", [0.3, 2.0])
+def test_what_a_scan_did_not_hold_takes_the_correction_of_a_loop(short):
+    """Once around the block. On the first side the odometry comes short in each of 20 steps of 2 m, by 0.3 m or by all of it, and says of these scans that they
+    did not hold the way along the street. A true loop at the end: what is missing goes into these steps, and every pose after them is where it was."""
+    T = np.array(block() + block()[:4])
+    weak, odo = range(11, 31), [T[0]]
+    for k in range(1, len(T)):
+        odo.append(odo[-1] @ inv_T(T[k - 1]) @ T[k] @ lie.exp_se3([-short if k in weak else 0.0, 0, 0, 0, 0, 0]))
+
+    class Corridor(Given):
+        def step(self, P):
+            super().step(P)
+            k = len(self.poses) - 1
+            self.weak.append(np.eye(6)[:1] if k in weak else np.zeros((0, 6)))      # along x of the odometry's frame, the street there
+            return self.poses[-1]
+
+    after = []
+    for told in (True, False):
+        given = Corridor(np.array(odo))
+        given.weak = []
+        slam = lidar_slam.LidarSLAM(odometry=given)
+        slam._search = lambda j: None
+        for t in T:
+            slam.step(np.zeros((0, 3)))
+        if not told:
+            del given.weak
+        slam.key, slam.scans = list(range(len(T))), [np.zeros((0, 3))] * len(T)
+        slam.way, slam.done = list(np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.array(odo)[:, :3, 3], axis=0), axis=1))]), len(T)
+        slam.key = [k for k in range(len(T)) if k == 0 or slam.way[k] - slam.way[k - 1] > 0.1 or k == 30]      # as step() would: none while it stands
+        slam.scans = slam.scans[:len(slam.key)]
+        last = len(slam.key) - 4
+        slam.loops = [lidar_slam.Loop(k, last + k, inv_T(T[k]) @ T[len(T) - 4 + k], 1e-4 * np.eye(6), 1.0, 0.0) for k in range(4)]
+        X, w = slam.solve()
+        assert not told or w.all() and not slam.rejected, (w, slam.rejected)
+        kept = np.array(slam.key)
+        after.append(np.linalg.norm(X[kept > 30, :3, 3] - T[kept[kept > 30], :3, 3], axis=1).max())
+    assert after[0] < 0.05 < 1.0 < after[1], after
+
+
 def test_a_road_does_not_make_two_places_one():
     rng = np.random.default_rng(1)
     A, B = (registration.Cloud(scan(town(np.random.default_rng(s)), pose(0, -40, 0), rng)[::3]) for s in (10, 11))
@@ -181,29 +231,29 @@ def test_a_map_inside_a_larger_one_is_not_covering_it():
             assert got == full if full >= least else got < least, (full, least, got)
 
 
-@pytest.mark.parametrize("sectors, along", [(0, 0), (15, 1)])
-def test_a_loop_between_two_walls_says_nothing_along_them(sectors, along):
-    # the second time the sensor is turned by 90 deg: the walls run along its y axis, and the covariance is in its axes
+@pytest.mark.parametrize("sectors", [0, 15])
+def test_two_walls_make_no_loop_until_something_closes_them_off(sectors):
+    """Two walls and a road fit one another at any place along them, and turned by 90 deg too. With a wall across at either end there is one place."""
     rng = np.random.default_rng(2)
     n = 6000
     x, side = rng.uniform(-40, 40, (2, n)), rng.choice([-5.0, 5.0], (2, n))
     walls = [np.c_[x[k], side[k], rng.uniform(-1.7, 4, n)] for k in (0, 1)]
     road = [np.c_[rng.uniform(-40, 40, n), rng.uniform(-5, 5, n), np.full(n, -1.7)] for _ in (0, 1)]
-    slam = lidar_slam.LidarSLAM(odometry=Given(np.array([np.eye(4)] * 2)))
-    for w, r in zip(walls, road):
-        slam.step(np.r_[w, r])
-    slam.key, slam.scans = [0, 1], [np.r_[w, r] for w, r in zip(walls, road)]
-    slam.scans[1] = slam.scans[1] @ lie.exp_so3([0.0, 0.0, np.radians(6 * sectors)])
-    slam.way = [0.0, 100.0]
-    l = slam._register(0, 1, registration.Cloud(slam._local(1, 1.0)), sectors, 0.0)
-    assert isinstance(l, lidar_slam.Loop), l
-    s = np.sqrt(np.diag(l.cov))
-    assert s[along] > 5 * s[1 - along] and s[1 - along] < 0.2, s
+    across = [np.c_[rng.choice([-30.0, 12.0], n // 4), rng.uniform(-5, 5, n // 4), rng.uniform(-1.7, 4, n // 4)] for _ in (0, 1)]
+    for closed in (False, True):
+        slam = lidar_slam.LidarSLAM(odometry=Given(np.array([np.eye(4)] * 2)))
+        scans = [np.concatenate([w, r] + [c] * closed) for w, r, c in zip(walls, road, across)]
+        for P in scans:
+            slam.step(P)
+        slam.key, slam.scans = [0, 1], [scans[0], scans[1] @ lie.exp_so3([0.0, 0.0, np.radians(6 * sectors)])]
+        slam.way = [0.0, 100.0]
+        l = slam._register(0, 1, registration.Cloud(slam._local(1, 1.0)), sectors, 0.0)
+        assert isinstance(l, lidar_slam.Loop) and np.sqrt(np.diag(l.cov)).max() < 0.2 if closed else "every direction" in l, l
 
 
-def test_a_noisy_corridor_gives_a_loop_no_say_along_it():
+def test_a_noisy_corridor_makes_no_loop():
     """Two walls and a road without an end, 2 cm of noise. The noise tilts the normals, so that the Hessian seems to hold the way along the walls to a few cm. Known
-    answer: it is not held at all, and across the walls it is."""
+    answer: it is not held at all."""
     rng = np.random.default_rng(3)
     n = 6000
     x, side = rng.uniform(-40, 40, (2, n)), rng.choice([-5.0, 5.0], (2, n))
@@ -214,9 +264,7 @@ def test_a_noisy_corridor_gives_a_loop_no_say_along_it():
     for P in scans:
         slam.step(P)
     slam.key, slam.scans, slam.way = [0, 1], scans, [0.0, 100.0]
-    loop = slam._register(0, 1, registration.Cloud(slam._local(1, 1.0)), 0, 0.0)
-    s = np.sqrt(np.diag(loop.cov))
-    assert s[0] > 5 and s[1] < 0.1, s
+    assert "every direction" in slam._register(0, 1, registration.Cloud(slam._local(1, 1.0)), 0, 0.0)
 
 
 def test_a_loop_the_others_contradict_is_dropped(rounds):
