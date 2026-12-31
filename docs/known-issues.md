@@ -173,7 +173,8 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
   2.0 to 3.1 m without (five runs each). It was found on V2_03, and on three flights not looked at before, MH_02, MH_04 and MH_05, it does no harm: the medians of eight runs are 0.998, 1.055 and 0.963 times those without it. No fresh
   flight with such a difference in brightness was at hand, so the gain itself rests on V2_03 alone, and a share of the pairs there still finds too few matches
 - `vio.smooth` is a batch job after the run, not a loop closer beside it: one core solves, and the cost grows faster than the length of the run. V2_02 (117 s, 1174 keyframes) takes under a minute and
-  about 1 GB, MH_01 (184 s, 1841 keyframes) a few minutes and 3.9 GB for the whole process. The peak is reached while the pattern of the reduced matrix is built. On MH_01 half of the time is its
+  about 0.7 GB, MH_01 (184 s, 1841 keyframes) a few minutes and 1.9 GB for the whole process (1.0 and 3.9 GB before 31 December 2026, the same results to the last bit). The peak is now reached while the reduced matrix is factorised.
+  A flight of 200 keyframes is solved dense by the rule in `solve._may_pay` and took 44 to 75 s of CPU where the sparse way took 8 to 10 (one run each, on a busy machine; the rule is unchanged). On MH_01 half of the time is its
   sparse Cholesky factorisation and a fifth its assembly (`native-kernels.md`, "The reduced camera matrix"). `StereoInertial(keep=True)` keeps about 190 kB per keyframe for it and gives none back before a new piece. It looks for a lost point only from views within 1 m and 32
   degrees of where the point was tracked, so a place passed in the other direction gives nothing. It starts from the states it is given and drops what does not fit them, so states that are far off
   lose their points. It corrects the newest piece only, and gives no covariance
