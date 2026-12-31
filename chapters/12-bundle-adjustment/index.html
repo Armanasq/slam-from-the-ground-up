@@ -1080,12 +1080,14 @@ Figure&nbsp;12.3: The cost of the hand example against the two camera positions.
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="slamfoundry/estimation/ba.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> _solve_cameras(S, rhs, free):</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""S dc = rhs with the coordinates outside `free` held at 0, S scaled to a unit diagonal for the factorisation."""</span></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    dc <span class="op">=</span> np.zeros(<span class="bu">len</span>(rhs))</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    Sf <span class="op">=</span> S[np.ix_(free, free)]</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    Sf <span class="op">=</span> S.T[np.ix_(free, free)].T                                             <span class="co"># columns first, as LAPACK wants it: the only copy</span></span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> np.<span class="bu">all</span>(np.diag(Sf) <span class="op">&gt;</span> <span class="dv">0</span>):</span>
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> np.linalg.LinAlgError(<span class="st">"reduced camera matrix has a non-positive diagonal"</span>)</span>
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> <span class="fl">1.0</span> <span class="op">/</span> np.sqrt(np.diag(Sf))</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    dc[free] <span class="op">=</span> q <span class="op">*</span> cho_solve(cho_factor(Sf <span class="op">*</span> q[:, <span class="va">None</span>] <span class="op">*</span> q[<span class="va">None</span>, :]), q <span class="op">*</span> rhs[free])</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> dc</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    Sf <span class="op">*=</span> q[:, <span class="va">None</span>]</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    Sf <span class="op">*=</span> q</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    dc[free] <span class="op">=</span> q <span class="op">*</span> cho_solve(cho_factor(Sf, overwrite_a<span class="op">=</span><span class="va">True</span>), q <span class="op">*</span> rhs[free])</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> dc</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p><code>schur_solve</code> forms the reduced system, calls this, and substitutes back:</p>
 <div class="code-with-filename">
