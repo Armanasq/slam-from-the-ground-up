@@ -267,7 +267,9 @@ What is known to be wrong, untested or limited, beyond the failed checks that ea
 - `LidarSLAM` holds the steps into and out of a scan that slipped (`odometry.slipped`) very loosely. With 30 scans taken out at a turn of KITTI 00 the error with loops is 1.1 m, and 15.1 m when these steps are trusted. A share that fades slowly, each scan above four fifths of the one before, is `lost` and never `slipped`, and a direction that a scan does not hold (`weak`) is not looked at: both steps are trusted. On 31 December 2026 the graph was loosened along the directions
   in `odometry.weak`, by the way of the step. On made-up circuits with a corridor this took the position error at the scans that held everything from 32 to 79 m down to 0.02 to 0.1 m in seven of eleven fresh runs and from 16.2 to 0.02 m in one.
   But it FAILED: in two runs it refused every loop as before, in one of the short corridors that had been 0.66 m off it refused the loops that the present code keeps and ended 1.69 m off, and in two long corridors a loop between
-  places 67 and 73 m apart was kept. So it is not in the library
+  places 67 and 73 m apart was kept. The cause: loops
+  between two places of one corridor, which nothing holds along it, contradict the true ones. With such loops refused, seventeen further runs all ended with less error on the whole, 15 of them within every limit. Two did not, so this FAILED too:
+  in one the largest error, inside the corridor, rose from 23.6 to 37.0 m, and in one a loop 2.2 m off was kept, as the present code does. It is not in the library
 - The pose graph of `LidarSLAM` stops about 1e-6 m short of its minimum on KITTI 00. Poses of keyframes that came without a loop are carried on by the odometry, so they can differ by that much from a solve over all of them
 - `lidar_slam.Settings` are lengths of a street. In a building they have to be divided by about five by hand, and no recording of a building was tried
 - `lio.Odometry` in a sharp turn: in made-up towns it now follows 7.2 and 10.7 degrees per scan, six towns that were not used to build this among them, but in one of the six two scans were 0.46 m off without a word
