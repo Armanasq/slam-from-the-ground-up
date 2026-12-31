@@ -199,6 +199,40 @@ def test_the_rule_asks_for_the_size_of_the_factor(monkeypatch):
     assert ba._reduced(p, 100, 200) is not None
 
 
+def test_a_factor_that_does_not_fit_the_budget_is_never_made(monkeypatch):
+    """100 cameras that share points at random: the factor has some 600^2 / 2 numbers of 8 bytes or more, 1.4 MB."""
+    rng = np.random.default_rng(0)
+    pj = np.repeat(np.arange(200), 3)
+    ci = np.concatenate([rng.choice(100, 3, replace=False) for _ in range(200)])
+    p = ba.BA(ci, pj, np.zeros((600, 2)))
+    monkeypatch.setattr(solve, "_FROM", 1)
+    monkeypatch.setattr(solve, "_FROM_NUMPY", 1)
+    monkeypatch.setattr(solve, "_SHARE", 1.0)
+    monkeypatch.setattr(solve, "_SHARE_NUMPY", 1.0)
+    monkeypatch.setattr(solve, "_DENSE_TO", 500)                               # dense is out
+    assert type(ba._reduced(p, 100, 200)) is ba._Reduced
+    for mb, form in (("20", ba._Reduced), ("0.5", ba._Iterative)):
+        monkeypatch.setenv("SLAMFOUNDRY_MEMORY", str(float(mb) / 1000))
+        assert type(ba._reduced(p, 100, 200)) is form
+    monkeypatch.setattr(solve, "available", lambda: 5e5)
+    for asked in (dict(sparse=True), dict(sparse=False), dict(pcg=False)):     # asked for, and the machine has not enough left: said, not tried
+        with pytest.raises(MemoryError, match="GB"):
+            ba._reduced(p, 100, 200, **asked)
+    for bad in ("much", "0", "-1", "nan", "inf"):
+        monkeypatch.setenv("SLAMFOUNDRY_MEMORY", bad)
+        with pytest.raises(ValueError, match="SLAMFOUNDRY_MEMORY"):
+            ba._reduced(p, 100, 200)
+
+
+def test_a_matrix_beyond_32_bits_is_refused_before_anything_is_made():
+    """Two variables of 40000 unknowns: 3.2e9 numbers with the blocks on the diagonal, more than an int32 counts."""
+    i, j, sizes = np.array([0, 0, 1]), np.array([0, 1, 1]), np.full(2, 40000)
+    with pytest.raises(ValueError, match="32 bits"):
+        solve._Sparse(i, j, sizes, np.arange(3) * 40000 ** 2, np.full(3, 40000))
+    with pytest.raises(MemoryError, match="GB"):
+        solve._Sparse(i, j, sizes, np.arange(3) * 40000 ** 2, np.full(3, 40000), 1e9)
+
+
 # ---------------------------------------------------------------- S not formed: conjugate gradients
 
 @pytest.mark.parametrize("native", [True, False])
@@ -240,6 +274,21 @@ def test_conjugate_gradients_solve_the_reduced_system(cdim):
         form.step(U, V, W, gc, gp, free)
     with pytest.raises(np.linalg.LinAlgError, match="positive definite"):
         form.step(-U, V, W, gc, gp, free)
+
+
+def test_a_step_that_conjugate_gradients_left_early_is_in_the_report(monkeypatch):
+    p, s = passing_cameras()
+    whole = ba.solve(p, s, fixed=[0, 1], pcg=True)[1]
+    assert whole.failures == [] and whole["products"] > whole["factorisations"]
+    make = ba._Iterative.__init__
+
+    def hasty(self, *a):
+        make(self, *a)
+        self.most = 2
+    monkeypatch.setattr(ba._Iterative, "__init__", hasty)
+    rep = ba.solve(p, s, fixed=[0, 1], pcg=True, max_iter=5)[1]
+    assert rep.failures and all("after 2 steps, 0.1 was asked" in said for _, said in rep.failures)
+    assert {k for k, _ in rep.failures} <= set(range(5)) and len(rep.failures) <= rep["factorisations"]
 
 
 def test_the_rule_takes_conjugate_gradients_only_where_s_cannot_be_kept(monkeypatch):

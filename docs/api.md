@@ -3087,8 +3087,8 @@ SolveReport
     calib.calibrate_rotation, vio.Window.optimize, vio.align and fusion.solve. status is the one word to read; stop and converged
     say why the iteration ended and whether the answer is at a minimum. report["cost"] is report.cost, so the histories that
     opt.solve, ba.solve, certify.newton and robust.gnc returned as dicts read as before, with their own extra keys.
-    A field a solver does not fill keeps its default; only solve.solve fills nullity and chi2, and only it and certify.newton
-    fill failures.
+    A field a solver does not fill keeps its default; only solve.solve fills nullity and chi2, and only it, certify.newton
+    and ba.solve with conjugate gradients fill failures.
     nullity is the number of directions at the answer that no factor sees (6 for a 3-D map with
     nothing held, 7 with one camera): when it is not 0 the answer is one of a family, and a covariance does not exist.
     nullity_from says which test gave it, "svd" or "ldl"; nullity_sure is False when an eigenvalue sits where the LDL
@@ -3462,6 +3462,22 @@ Problem(manifolds, factors, fixed=None, eliminate=None)
 
   .retract(values, dx)
       values (+) dx, dx a dict {type: (n, dim)}.
+~~~~
+
+### `solve.budget`
+
+~~~~text
+budget()
+    Bytes that a factorisation may take where a rule chooses the form of a reduced matrix: SLAMFOUNDRY_MEMORY in GB, 4 without it. It is not
+    asked how much is free, because another form rounds differently, and a result must not depend on what else runs on the machine.
+~~~~
+
+### `solve.available`
+
+~~~~text
+available()
+    Bytes that this machine can still give, as Linux estimates them; inf elsewhere. What would need more is refused with a
+    MemoryError before it is asked for, since Linux grants the memory and ends the process when it is used.
 ~~~~
 
 ### `solve.solve`
@@ -5201,8 +5217,10 @@ solve(prob, s, kernel=L2, fixed=(), method='lm', max_iter=100, tau=0.001, update
 
     pcg: S is not formed; each step is solved by preconditioned conjugate gradients to a tenth of its first residual
     (_Iterative), and the iterations end at the same minimum. None takes it only where S cannot be kept: above 12000
-    camera unknowns with a block-sparse form that does not pay. True or False forces it on or off. Then status cannot
-    test for directions that nothing measures (it is the word of stop) and weakest is None.
+    camera unknowns, or where a smaller budget (solve.budget) ends, with a block-sparse form that does not pay or fit. True or
+    False forces it on or off. Then status cannot test for directions that nothing measures (it is the word of stop) and
+    weakest is None; the report's key "products" counts the products with S, and failures has every step that conjugate
+    gradients left before their tolerance.
 ~~~~
 
 ### `ba.FullProblem`
@@ -5941,7 +5959,9 @@ weak_directions(H, P, o, lmap, max_dist, least=10.0, part=0.04)
     without an end seems to hold the way along it, with up to 2 % of its points at 2 cm of noise. At 5 cm it can be 7 %, and the corridor is taken for held. On
     KITTI 00 every direction has 10 % and 63 points or more. An end wall with less than `part` of the points is not used.
     lmap: a LocalMap, or anything else with the tree of the points, as a registration.Cloud.
-    Returns the weak directions (k, 6), scaled to move the points by 1 m (rms), and the projection (6, 6) of (rho, phi) onto the others.
+    A turn that moves none of the points, about the line that they all lie on or about the sensor where they all are, is weak whatever H says.
+    Returns the weak directions (k, 6), scaled to move the points by 1 m (rms) or to turn by 1 rad, whichever is less, and the projection (6, 6) of
+    (rho, phi) onto the others.
 ~~~~
 
 ### `lio.registration_covariance`

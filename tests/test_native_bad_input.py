@@ -64,6 +64,7 @@ def seeds(name):
         data, b = np.array([4.0, 1, 4, 1, 4]), np.ones(3)
         add("Cholesky.__init__", [indptr, indices], lambda: lambda p, i: (lambda s: s.solve(np.full(len(i), 1.0), np.ones(len(p) - 1)))(k.Cholesky(p, i)))
         method("Cholesky.solve", lambda: k.Cholesky(indptr, indices), [data, b])
+        method("Cholesky.factor", lambda: k.Cholesky(indptr, indices), [data])
 
         def solved():
             c = k.Cholesky(indptr, indices)

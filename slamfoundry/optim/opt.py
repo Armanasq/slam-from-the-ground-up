@@ -160,8 +160,8 @@ class SolveReport(Mapping):
     calib.calibrate_rotation, vio.Window.optimize, vio.align and fusion.solve. status is the one word to read; stop and converged
     say why the iteration ended and whether the answer is at a minimum. report["cost"] is report.cost, so the histories that
     opt.solve, ba.solve, certify.newton and robust.gnc returned as dicts read as before, with their own extra keys.
-    A field a solver does not fill keeps its default; only solve.solve fills nullity and chi2, and only it and certify.newton
-    fill failures.
+    A field a solver does not fill keeps its default; only solve.solve fills nullity and chi2, and only it, certify.newton
+    and ba.solve with conjugate gradients fill failures.
     nullity is the number of directions at the answer that no factor sees (6 for a 3-D map with
     nothing held, 7 with one camera): when it is not 0 the answer is one of a family, and a covariance does not exist.
     nullity_from says which test gave it, "svd" or "ldl"; nullity_sure is False when an eigenvalue sits where the LDL

@@ -10,6 +10,7 @@ What it assumes, and what breaks first: the start must lie in the basin of the a
 certify.chordal_start gives a good one); residuals must be smooth along the step (not at Log's jump at pi, nor for a point
 crossing the camera plane, which no factor reports); and coordinates should be near the origin, because a position at 10^6 m carries 1e-10 m of rounding.
 """
+import os
 from functools import partial
 import numpy as np
 import scipy.sparse as sp
@@ -226,7 +227,12 @@ class _Structure:
         i, j = np.repeat(np.arange(nv), np.diff(G.indptr)), G.indices
         area = sizes[i] * sizes[j]
         at, size = np.cumsum(area) - area, int(area.sum())                      # where each block starts in S
-        matrix = _Sparse(i, j, sizes, at, sizes[j])
+        try:
+            matrix = _Sparse(i, j, sizes, at, sizes[j], budget() if sparse is None else available())
+        except MemoryError:
+            if sparse:
+                raise
+            return
         if sparse is None and not _pays(matrix):
             return
         keys, first, e = i * nv + j, np.cumsum(sizes) - sizes, self.dims[self.elim]
@@ -365,6 +371,7 @@ class _Structure:
         return matrix.factor(S)
 
     def _dense_factor(self, Hkk, F, e):
+        _dense_fits(self.N)
         S = np.zeros((self.N, self.N))
         S[self.rows, self.cols] = Hkk
         for sl, u, pos, col, width in self.chunks:
@@ -376,7 +383,9 @@ class _Structure:
         if not (d > 0).all():
             raise np.linalg.LinAlgError("reduced matrix has a non-positive diagonal")
         q = 1.0 / np.sqrt(d)
-        c = cho_factor(S * q[:, None] * q, lower=True)
+        S *= q                                                 # in place, columns first: S is symmetric to the last bit, so that S.T, which
+        S *= q[:, None]                                        # stands as LAPACK wants it, has the lower triangle of S q_i q_j, without a copy
+        c = cho_factor(S.T, lower=True, overwrite_a=True)
         return lambda rhs: q * cho_solve(c, q * rhs)
 
     def split(self, dx):
@@ -390,17 +399,52 @@ class _Structure:
 # docs/native-kernels.md): from _FROM unknowns on, where the factor holds at most _SHARE n^2 numbers. That is where the kernels
 # of ba assemble S (ba.solve, and solve() for points that one type sees). Where SciPy does, the sparse form pays later, from
 # _FROM_NUMPY on where at most _SHARE_NUMPY of the blocks are filled. Above _DENSE_TO unknowns the dense form needs more
-# than 4 GB and is left as soon as the sparse one is the smaller; where that does not pay, ba.solve leaves S unformed.
+# than 4 GB with what is made on the way, and is left as soon as the sparse one is the smaller; where that does not pay, or its factor would
+# take more than budget(), ba.solve leaves S unformed.
 _FROM, _SHARE = 600, 0.25
 _FROM_NUMPY, _SHARE_NUMPY = 1800, 0.1
 _DENSE_TO = 12000
+
+
+def budget():
+    """Bytes that a factorisation may take where a rule chooses the form of a reduced matrix: SLAMFOUNDRY_MEMORY in GB, 4 without it. It is not
+    asked how much is free, because another form rounds differently, and a result must not depend on what else runs on the machine."""
+    text = os.environ.get("SLAMFOUNDRY_MEMORY", "4")
+    try:
+        gb = float(text)
+    except ValueError:
+        gb = np.nan
+    if not 0 < gb < np.inf:
+        raise ValueError(f"SLAMFOUNDRY_MEMORY is a number of GB above 0, not {text!r}")
+    return 1e9 * gb
+
+
+def available():
+    """Bytes that this machine can still give, as Linux estimates them; inf elsewhere. What would need more is refused with a
+    MemoryError before it is asked for, since Linux grants the memory and ends the process when it is used."""
+    try:
+        with open("/proc/meminfo") as f:
+            return next(1024.0 * int(line.split()[1]) for line in f if line.startswith("MemAvailable"))
+    except (OSError, StopIteration):
+        return np.inf
+
+
+def _dense_to():
+    """The most unknowns for which a rule keeps a reduced matrix dense: two copies of it have to fit in budget()."""
+    return min(_DENSE_TO, int(np.sqrt(budget() / 16)))
+
+
+def _dense_fits(n):
+    """MemoryError where two dense copies of a matrix of n unknowns need more than there is. Only a large one is looked at."""
+    if n > _dense_to() and 16.0 * n * n > available():
+        raise MemoryError(f"the reduced matrix of {n} unknowns needs {16e-9 * n * n:.1f} GB dense, and {1e-9 * available():.1f} GB are free")
 
 
 def _may_pay(n, fill, compiled=True):
     """Whether it is worth looking for the sparse form of a reduced matrix of n unknowns, `fill` of whose blocks are not
     zero; compiled: whether kernels assemble it, where they are built. The factor holds at least the lower half of the
     blocks, so a fuller matrix cannot pass _pays."""
-    if n > _DENSE_TO:
+    if n > _dense_to():
         return fill <= 0.5
     if not compiled or _native.load("chol") is None:
         return n >= _FROM_NUMPY and fill <= _SHARE_NUMPY
@@ -409,15 +453,22 @@ def _may_pay(n, fill, compiled=True):
 
 def _pays(matrix):
     """The second half of the rule, for a _Sparse that _may_pay: its symbolic step tells the size of the factor."""
-    return matrix.chol is None or matrix.n > _DENSE_TO or matrix.chol.n_L <= _SHARE * matrix.n ** 2
+    return matrix.chol is None or matrix.n > _dense_to() or matrix.chol.n_L <= _SHARE * matrix.n ** 2
 
-def _minimum_degree(rows, cols, n):
+
+def _minimum_degree(rows, cols, n, sizes=None):
     """The place of each of n unknowns in SuperLU's minimum-degree order of the symmetric pattern that has a number at
-    (rows, cols), each pair once, every diagonal one among them."""
+    (rows, cols), each pair once, every diagonal one among them. With sizes, the unknowns being blocks of so many scalars: that,
+    and how many numbers the factor of the whole matrix has at least."""
     d = np.where(rows == cols, 1.0 + np.bincount(rows, minlength=n)[rows], 1e-3)
     A = sp.csc_matrix((d, (rows, cols)), shape=(n, n))
-    return splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0,
-                options=dict(SymmetricMode=True)).perm_c.copy()                    # as a view it keeps the factor alive
+    lu = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
+    place = lu.perm_c.copy()                                                    # as a view it keeps the factor alive
+    if sizes is None:
+        return place
+    width = np.empty(n)
+    width[place] = sizes
+    return place, float(width @ (abs(lu.L) > 0) @ width - (width * (width - 1) / 2).sum())
 
 
 def _cholesky(data, ind, ptr, chol, lower=False):
@@ -427,10 +478,10 @@ def _cholesky(data, ind, ptr, chol, lower=False):
     Raises LinAlgError when the matrix is not positive definite."""
     n = len(ptr) - 1
     if chol is not None:
-        if chol.solve(data, np.zeros(n)) is None:
+        number = chol.factor(data)                              # of this very factor, so that no other thread's can be taken for it
+        if not number:
             raise np.linalg.LinAlgError("normal matrix is not positive definite")
-        count = chol.factorisations
-        return lambda b: chol.again(b, count)
+        return lambda b: chol.again(b, number)
     A = sp.csc_matrix((data, ind, ptr), shape=(n, n))
     if lower:
         A = (A + sp.tril(A, -1).T).tocsc()
@@ -445,15 +496,26 @@ class _Sparse:
     elimination (ba.solve, solve()) where most of its blocks are zero. Variable v has sizes[v] unknowns, those of one variable
     after another. Block k joins the variables i[k] and j[k], each pair once and every variable with itself: its entry (a, b) is
     values[at[k] + a * step[k] + b], and of a block (v, v) only a <= b is read. The variables are put in a minimum-degree order,
-    their unknowns staying together, and the symbolic step of the factorisation is done once, here."""
+    their unknowns staying together, and the symbolic step of the factorisation is done once, here.
+    most: the bytes that the factorisation may take. MemoryError where it would need more, before anything of its size is made;
+    ValueError where the matrix has more numbers than its 32-bit indices can count."""
 
-    def __init__(self, i, j, sizes, at, step):
+    def __init__(self, i, j, sizes, at, step, most=np.inf):
         nv, n = len(sizes), int(sizes.sum())
         if not np.array_equal(np.sort(i[i == j]), np.arange(nv)):
             raise ValueError("a diagonal block is missing from the pattern")
         B = sp.csr_matrix((np.ones(len(i)), (i, j)), shape=(nv, nv))
         B = (B + B.T).tocoo()
-        rank = _minimum_degree(B.row, B.col, nv)                                # the place of each variable
+        rank, least = _minimum_degree(B.row, B.col, nv, sizes)                  # the place of each variable; numbers in the factor
+        kernel = _native.load("chol")
+
+        def fits(need):
+            if need > most:
+                raise MemoryError(f"the sparse factor of {n} unknowns needs {1e-9 * need:.1f} GB, {1e-9 * most:.1f} GB are allowed")
+        fits(least * (8 if kernel else 24))                                     # SuperLU keeps L and U, and an index with each number
+        numbers = float((sizes[i] * sizes[j]).sum())
+        if max(numbers, at.max() + sizes.max() ** 2) >= 2 ** 31:
+            raise ValueError(f"a matrix of {numbers:.1e} numbers is too large for the sparse form, whose indices have 32 bits")
         width = np.empty(nv, int)
         width[rank] = sizes                                                     # unknowns of the variable at each place
         start = np.cumsum(width) - width                                        # and the first of them
@@ -480,8 +542,9 @@ class _Sparse:
                 keep = (c[k] != r[k])[:, None, None] | (b >= a)
                 self.ind[to[keep]], self.take[to[keep]] = row[keep], value[keep]
         self.diag = self.ptr[:-1]
-        kernel = _native.load("chol")
         self.chol = kernel.Cholesky(self.ptr, self.ind) if kernel else None
+        if kernel:
+            fits(self.chol.bytes)                                               # with the largest front and the stack, still not asked for
 
     def factor(self, values, free=None):
         """Factorise the matrix that has `values` at (rows, cols), scaled to a unit diagonal (which changes only the

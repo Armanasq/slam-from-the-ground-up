@@ -2,6 +2,8 @@
 arrays, strided views, odd sizes, wrong shapes. Skipped, kernel by kernel, where the kernels were not built.
 The known answers that do not come from slamfoundry are marked as such."""
 import copy
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -231,6 +233,38 @@ def test_cholesky_solves_again_with_the_same_factor_and_no_other():
         c.again([4.0, 2.0], first)                                                    # that factor is gone
     with pytest.raises(ValueError):
         c.again([4.0], c.factorisations)
+
+
+def test_cholesky_gives_each_caller_its_own_factor_or_none():
+    """One thread factorises, a second one replaces the factor by one that fails: the first must be told, not given what is left of it."""
+    c = built("chol").Cholesky([0, 2, 4], [0, 1, 0, 1])
+    assert c.factor([1.0, 2.0, 2.0, 1.0]) == 0                                        # not positive definite: no factor
+    for count in (0, c.factorisations):
+        with pytest.raises(ValueError):
+            c.again([1.0, 1.0], count)
+    mine = c.factor([4.0, 2.0, 99.0, 2.0])
+    assert mine and np.array_equal(c.again([8.0, 6.0], mine), [1.0, 2.0])
+    c.factor([1.0, 2.0, 2.0, 1.0])
+    for count in (mine, c.factorisations):
+        with pytest.raises(ValueError):
+            c.again([8.0, 6.0], count)
+
+
+def test_cholesky_tells_what_it_will_take_and_takes_it_at_the_first_factor():
+    """A full matrix of 6000: 6000^2 numbers in the factor and as many, and 8 rows more, in the front. By hand 576 MB, and none of it before."""
+    n = 6000
+    code = f"""if True:
+        import numpy as np
+        from slamfoundry import _native
+        ram = lambda: int(open("/proc/self/statm").read().split()[1]) * 4096
+        L = np.concatenate([np.arange(j, {n}) for j in range({n})]).astype(np.int32)
+        ptr = np.r_[0, np.cumsum(np.arange({n}, 0, -1))].astype(np.int32)
+        before = ram()
+        c = _native.load("chol").Cholesky(ptr, L)
+        print(c.bytes, ram() - before)"""
+    built("chol")
+    need, taken = map(int, subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split())
+    assert need == 8 * (n * n + n * (n + 8) + 2 * n) and taken < 0.75 * need          # what it holds is the pattern: 12 bytes for each number of A
 
 
 def test_cholesky_refuses_what_would_read_outside():

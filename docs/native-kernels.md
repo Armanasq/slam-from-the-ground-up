@@ -283,9 +283,14 @@ What decides is the size of the factor, not the share of filled blocks: with 3 p
 
 - sparse from 600 unknowns (100 cameras of 6), where the factor holds at most 25 % of (C c)^2 numbers. The symbolic step tells that before anything is factorised
 - where S is assembled by SciPy (without the compiled kernels, and in `solve.solve` where the eliminated variables are not points seen by one type), from 1800 unknowns where at most 10 % of the blocks are filled, and with `chol.cpp` still at most 25 % in the factor. `ba.solve` in NumPy: sparse was 0.74 to 0.80 times as fast at 600 and 900 unknowns, 1.0 at 1800, 2.0 at 3000
-- above 12000 unknowns, where the dense form needs more than 4 GB, sparse whenever at most half of the blocks are filled
+- above 12000 unknowns, where the dense form needs 2.3 GB or more, sparse whenever at most half of the blocks are filled and the factorisation fits in the budget
+- the budget is 4 GB for one factorisation; `SLAMFOUNDRY_MEMORY` sets another number of GB. A smaller one also lowers the 12000. What the sparse form will take is known before any of it is asked for: first from the minimum-degree order of the cameras, then exactly from the symbolic step (`Cholesky.bytes`: factor, largest front and stack). Where neither form fits, `ba.solve` takes conjugate gradients. The rule never looks at how much memory is free, because the choice changes the last bits of the result. A form that was asked for by name is refused with a `MemoryError` where the machine has not enough left
 
 Below 600 unknowns nothing is counted: every job the library had before runs as it did, bit for bit.
+
+Until 31 December 2026 the rule had no limit of memory above 12000 unknowns, and the symbolic step already took the memory of the factorisation. The dense form held three copies of S on the way and now holds one besides S itself: at 6000 unknowns the peak above S fell from 856 to 329 MB, with the same bits.
+
+A factor belongs to whoever made it. `Cholesky.factor` gives out its number together with the factor, and `again` refuses the number of a factor that has been replaced, also by one that failed. Before, two threads that shared one symbolic step could take each other's solutions without a word: 176 of 6429 answers in a test made for it, and none since.
 
 Until 31 December 2026 `solve.solve` kept the later rule, 1800 unknowns and 10 %, also where the kernels assemble S, so short flights were solved dense. `vio.smooth` on the first keyframes of EuRoC MH_01 (15 unknowns each), CPU time with one thread, medians of five
 alternating pairs on a busy machine, the same cost and states to 1e-13:
@@ -306,7 +311,7 @@ Where the eliminated variables have 3 coordinates and every factor that touches 
 
 Whole solves of the drive, one core: 1000 cameras, 114 208 points, 360 000 observations, 37 s and 0.42 GB sparse against 631 s and 1.4 GB dense, the same final cost to 13 digits. 5000 cameras, 545 000 points, 1.8 million observations: 100 iterations (not converged by then) in 530 s with a peak of 1.8 GB; `status`, which looks for directions that nothing measures, 80 s more and a peak of 5.1 GB. Memory of S at 5000 cameras by hand: dense (30 000)^2 x 8 B = 7.2 GB for one copy, and the dense solve holds about four (16 GB a copy with BAL's 9 per camera); sparse 110 007 blocks x 288 B = 32 MB, their places 78 MB, the factor 60 MB.
 
-Where most cameras see the same points, S is full and neither form fits 5000 of them in 8 GB. `ba.solve` can leave S unformed (`pcg=True`, `ba._Iterative`): conjugate gradients on S, its products taken through the points, preconditioned by the diagonal block of each camera, each step to a tenth of its first residual. Whole solves on one core, the direct form against it, 2000 points round one object and 360 of them for each camera:
+Where most cameras see the same points, S is full and neither form fits 5000 of them in 8 GB. `ba.solve` can leave S unformed (`pcg=True`, `ba._Iterative`): conjugate gradients on S, its products taken through the points, preconditioned by the diagonal block of each camera, each step to a tenth of its first residual. A step that ends before that, after 500 products, is still tried, and `report.failures` says how far it came. Whole solves on one core, the direct form against it, 2000 points round one object and 360 of them for each camera:
 
 | Problem | Direct | Conjugate gradients | Final cost |
 |---|---|---|---|

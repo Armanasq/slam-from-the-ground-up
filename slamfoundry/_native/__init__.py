@@ -13,7 +13,9 @@ The ORB and tracker kernels promise OpenCV's bytes: the first time a process tak
 difference is a RuntimeWarning; under auto the processor then does the work.
 
 SLAMFOUNDRY_THREADS=n lets the kernels of the k-d tree, of registration, of the distance and occupancy maps and of bundle adjustment use
-n threads (threads.h), 1 by default. The results are the same bits with any number."""
+n threads (threads.h), 1 by default. The results are the same bits with any number.
+
+SLAMFOUNDRY_MEMORY=g lets the rule that picks a solver take up to g GB for one factorisation, 4 by default (optim.solve.budget)."""
 import contextlib
 import contextvars
 import importlib

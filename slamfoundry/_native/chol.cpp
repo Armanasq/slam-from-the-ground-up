@@ -108,7 +108,17 @@ class Cholesky {
         analyse(p, r);
     }
 
-    // x with A x = b, for A given by its values at the pattern; only the lower triangle is read. None if A is not positive definite.
+    // Factorises A, given by its values at the pattern; only the lower triangle is read. Returns the number of this factor, for again,
+    // or 0 if A is not positive definite: there is no factor then, not even the one before.
+    I factor_only(const Reals &data) {
+        if (data.ndim() != 1 || data.shape(0) != nnz) throw py::value_error("data: one number for each index is needed");
+        const double *a = data.data();
+        py::gil_scoped_release nogil;
+        std::lock_guard<std::mutex> one(busy);
+        return renew(a);
+    }
+
+    // x with A x = b, for A as in factor_only. None if A is not positive definite.
     py::object solve(const Reals &data, const Reals &b) {
         if (data.ndim() != 1 || data.shape(0) != nnz) throw py::value_error("data: one number for each index is needed");
         if (b.ndim() != 1 || b.shape(0) != n) throw py::value_error("b: one number for each row is needed");
@@ -119,15 +129,14 @@ class Cholesky {
         {
             py::gil_scoped_release nogil;
             std::lock_guard<std::mutex> one(busy);               // the working memory is shared
-            ++factorisations;                                   // L is overwritten from here on, whether or not it succeeds
-            ok = factor(a);
+            ok = renew(a) != 0;
             if (ok) substitute(rhs, x);
         }
         return ok ? py::object(out) : py::object(py::none());
     }
 
-    // x with A x = b for the A of the last solve, from its factor. count is factorisations as it was right after that solve, so
-    // that a factor replaced since is refused and never used.
+    // x with A x = b for the A of the factor with this number, as factor_only gave it out. A factor replaced since, also by one
+    // that failed, is refused and never used.
     py::array_t<double> again(const Reals &b, I count) {
         if (b.ndim() != 1 || b.shape(0) != n) throw py::value_error("b: one number for each row is needed");
         py::array_t<double> out(n);
@@ -137,12 +146,15 @@ class Cholesky {
         {
             py::gil_scoped_release nogil;
             std::lock_guard<std::mutex> one(busy);
-            held = count == factorisations && count > 0;
+            held = count == valid && count > 0;
             if (held) substitute(rhs, x);
         }
-        if (!held) throw py::value_error("again: the factor of that solve has been replaced");
+        if (!held) throw py::value_error("again: that factor has been replaced");
         return out;
     }
+
+    // What the numbers of a factorisation take, known before any of it is asked for: L, the largest front and the stack
+    I bytes() const { return (I)sizeof(double) * (n_L + biggest * (biggest + PAD) + deepest + n + biggest); }
 
     I n = 0, nnz = 0, n_L = 0, factorisations = 0;
 
@@ -154,7 +166,22 @@ class Cholesky {
     std::unique_ptr<double[]> L;
     vector<double> work, stack, y;
     std::mutex busy;
-    I biggest = 0;
+    I biggest = 0, deepest = 0, valid = 0;       // the largest front; the most numbers on the stack; the number of the factor in L, 0 for none
+
+    // With busy held. The count and the factor it belongs to change together. Memory is taken here, at the first factorisation:
+    // whoever only asks how large the factor would be pays for the pattern alone.
+    I renew(const double *a) {
+        valid = 0;                               // L is overwritten from here on, whether or not it succeeds
+        if (!L) {
+            work.resize(biggest * (biggest + PAD));
+            stack.resize(deepest);
+            y.resize(n + biggest);
+            L.reset(new double[n_L]);            // last: with it all is there
+        }
+        ++factorisations;
+        if (factor(a)) valid = factorisations;
+        return valid;
+    }
 
     void analyse(const int32_t *p, const int32_t *r) {
         // rows of the lower triangle: for row i the columns j < i
@@ -239,13 +266,13 @@ class Cholesky {
             biggest = std::max(biggest, e.m);
         }
         auto where = [&](const Node &e, int32_t i) { const int32_t *b = rows.data() + e.rows; return (I)(std::lower_bound(b, b + e.m, i) - b); };
-        I depth = 0, most = 0;
+        I depth = 0;
         for (size_t k = 0; k < node.size(); ++k) {
             Node &e = node[k];
             for (int c : e.children) depth -= (node[c].m - node[c].w) * (node[c].m - node[c].w);
             const I u = e.m - e.w;
             depth += u * u;
-            most = std::max(most, depth);
+            deepest = std::max(deepest, depth);
             if (!u) continue;
             e.parent = of[rows[e.rows + e.w]];
             node[e.parent].children.push_back((int)k);
@@ -267,10 +294,6 @@ class Cholesky {
         entry.resize(count.back()); target.resize(count.back());
         each([&](I k, int32_t j, int32_t i) { const Node &e = node[of[j]]; const I q = count[of[j]]++;
             entry[q] = k; target[q] = (j - e.first) * (e.m + PAD) + where(e, i); });
-        L.reset(new double[n_L]);
-        work.resize(biggest * (biggest + PAD));
-        stack.resize(most);
-        y.resize(n + biggest);
     }
 
     bool factor(const double *a) {
@@ -337,8 +360,10 @@ class Cholesky {
 PYBIND11_MODULE(chol, mod) {
     py::class_<Cholesky>(mod, "Cholesky")
         .def(py::init<const Index &, const Index &>(), py::arg("indptr"), py::arg("indices"))
+        .def("factor", &Cholesky::factor_only, py::arg("data"))
         .def("solve", &Cholesky::solve, py::arg("data"), py::arg("b"))
         .def("again", &Cholesky::again, py::arg("b"), py::arg("count"))
         .def_readonly("factorisations", &Cholesky::factorisations)
-        .def_readonly("n_L", &Cholesky::n_L);
+        .def_readonly("n_L", &Cholesky::n_L)
+        .def_property_readonly("bytes", &Cholesky::bytes);
 }

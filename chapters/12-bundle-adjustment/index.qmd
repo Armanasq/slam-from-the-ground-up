@@ -294,11 +294,13 @@ rotation [@agarwal2010bal, pdf p. 9].
 def _solve_cameras(S, rhs, free):
     """S dc = rhs with the coordinates outside `free` held at 0, S scaled to a unit diagonal for the factorisation."""
     dc = np.zeros(len(rhs))
-    Sf = S[np.ix_(free, free)]
+    Sf = S.T[np.ix_(free, free)].T                                             # columns first, as LAPACK wants it: the only copy
     if not np.all(np.diag(Sf) > 0):
         raise np.linalg.LinAlgError("reduced camera matrix has a non-positive diagonal")
     q = 1.0 / np.sqrt(np.diag(Sf))
-    dc[free] = q * cho_solve(cho_factor(Sf * q[:, None] * q[None, :]), q * rhs[free])
+    Sf *= q[:, None]
+    Sf *= q
+    dc[free] = q * cho_solve(cho_factor(Sf, overwrite_a=True), q * rhs[free])
     return dc
 ```
 
