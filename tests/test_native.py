@@ -2,6 +2,7 @@
 arrays, strided views, odd sizes, wrong shapes. Skipped, kernel by kernel, where the kernels were not built.
 The known answers that do not come from slamfoundry are marked as such."""
 import copy
+import os
 import subprocess
 import sys
 
@@ -286,7 +287,9 @@ def test_cholesky_tells_what_it_will_take_and_takes_it_at_the_first_factor():
         print(c.bytes, ram() - before)"""
     built("chol")
     need, taken = map(int, subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split())
-    assert need == 8 * (n * n + n * (n + 8) + 2 * n) and taken < 0.75 * need          # what it holds is the pattern: 12 bytes for each number of A
+    assert need == 8 * (n * n + n * (n + 8) + 2 * n)
+    if "san" not in os.environ.get("LD_PRELOAD", ""):                                 # a sanitizer keeps books of its own about every byte
+        assert taken < 0.75 * need                                                    # what it holds is the pattern: 12 bytes for each number of A
 
 
 def test_cholesky_refuses_what_would_read_outside():
