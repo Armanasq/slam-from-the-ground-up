@@ -319,7 +319,9 @@ def weak_directions(H, P, o, lmap, max_dist, least=10.0, part=0.04):
     without an end seems to hold the way along it, with up to 2 % of its points at 2 cm of noise. At 5 cm it can be 7 %, and the corridor is taken for held. On
     KITTI 00 every direction has 10 % and 63 points or more. An end wall with less than `part` of the points is not used.
     lmap: a LocalMap, or anything else with the tree of the points, as a registration.Cloud.
-    Returns the weak directions (k, 6), scaled to move the points by 1 m (rms), and the projection (6, 6) of (rho, phi) onto the others."""
+    A turn that moves none of the points, about the line that they all lie on or about the sensor where they all are, is weak whatever H says.
+    Returns the weak directions (k, 6), scaled to move the points by 1 m (rms) or to turn by 1 rad, whichever is less, and the projection (6, 6) of
+    (rho, phi) onto the others."""
     grid = getattr(lmap, "_grid", None)
     q = P[np.isfinite(((grid and grid()) or lmap.tree).query(P, 5, distance_upper_bound=max_dist)[0][:, -1])] - o
     if not len(q):                                                   # no point near a surface: nothing is held
@@ -327,10 +329,18 @@ def weak_directions(H, P, o, lmap, max_dist, least=10.0, part=0.04):
     A, C = np.eye(6), q.T @ q / len(q)                               # (rho, phi) A (rho, phi)^T: the mean square motion of the points
     A[3:, :3] = hat(q.mean(0))
     A[:3, 3:], A[3:, 3:] = A[3:, :3].T, np.trace(C) * np.eye(3) - C
-    A[np.diag_indices(6)] *= 1 + 1e-9                                # points on one line: a turn about it moves none of them
-    seen, V = eigh(H, A)
-    V = V[:, seen < max(least, part * np.trace(H[:3, :3]))]
-    return V.T, np.eye(6) - V @ V.T @ A
+    unit = np.r_[np.ones(3), np.full(3, 1 / max(np.sqrt(np.trace(C)), 1e-9))]                        # turns in units that move the points by about 1 m
+    moves, U = np.linalg.eigh(unit[:, None] * A * unit)
+    still = unit[:, None] * U[:, moves < 1e-9 * moves[-1]]           # turns that move no point: A is singular there, and eigh(H, A) has no answer
+    B = np.eye(6)
+    if still.shape[1]:
+        B = unit[:, None] * U[:, still.shape[1]:]
+        lam, W = np.linalg.eigh(still[3:].T @ still[3:])
+        still = still @ (W / np.sqrt(lam))                           # 1 rad each: a motion that is no turn moves every point, so phi is never 0
+    seen, V = eigh(B.T @ H @ B, B.T @ A @ B)
+    V, held = B @ V, seen >= max(least, part * np.trace(H[:3, :3]))
+    weak = np.c_[V[:, ~held], still]
+    return (weak / np.maximum(1, np.linalg.norm(weak[3:], axis=0))).T, V[:, held] @ V[:, held].T @ A
 
 
 def registration_covariance(src, T, lmap, max_dist):

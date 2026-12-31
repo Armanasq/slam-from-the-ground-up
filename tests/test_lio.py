@@ -2,9 +2,11 @@
 sensor model, the second-order term of a constant twist worked out by hand, chapter 18's strapdown step, finite
 differences, the textbook Kalman update, and the Gauss-Newton solution of the same point-to-plane problem."""
 import contextlib
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from scipy.spatial import cKDTree
 from slamfoundry import _native, imu, lio, lie, pose
 from slamfoundry import registration as rg
 
@@ -489,6 +491,21 @@ def test_weak_directions_are_the_free_ones(scene, free):
     if free:
         Q = np.linalg.qr(W.T)[0]
         assert np.linalg.norm(Q[free], axis=0).min() > 0.95              # they span the free axes and nothing else
+
+
+def test_points_on_one_line_or_in_one_place_leave_their_turns_free():
+    """The points move with the pose as by hand: those on a line that two planes hold leave the way along it and the turn about it free, one place that
+    three planes hold leaves three turns, and so does the sensor's own. The turns that move no point come as 1 rad."""
+    x, d = np.linspace(1, 60, 60), np.array([1, 2, 0.5]) / np.linalg.norm([1, 2, 0.5])
+    a = np.cross(d, [1, 0, 0]) / np.linalg.norm(np.cross(d, [1, 0, 0]))
+    for q, planes, free in ((x[:, None] * [1, 0, 0], np.eye(3)[1:], 2), (x[:, None] * d, [a, np.cross(d, a)], 2), (x[:, None] * [1, 0, 0] + [0, 2, 1], np.eye(3)[1:], 2),
+                            (np.tile([3.0, 1, 2], (60, 1)), np.eye(3), 3), (np.zeros((60, 3)), np.eye(3), 3)):
+        J = np.concatenate([np.c_[np.tile(n, (60, 1)), np.cross(q, n)] for n in planes])
+        weak, keep = lio.weak_directions(J.T @ J / len(planes), q, np.zeros(3), SimpleNamespace(tree=cKDTree(q)), 1000.0)
+        assert len(weak) == free and np.allclose(keep @ keep, keep, atol=1e-9) and np.linalg.matrix_rank(keep, 1e-6) == 6 - free
+        assert np.abs(keep @ weak.T).max() < 1e-7 and np.linalg.norm(weak[:, 3:], axis=1).max() < 1 + 1e-9
+        still = [w for w in weak if np.abs(w[:3] + np.cross(w[3:], q)).max() < 1e-9]
+        assert len(still) == (1 if free == 2 else 3) and np.allclose([np.linalg.norm(w[3:]) for w in still], 1)
 
 
 def _street_corner():
