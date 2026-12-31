@@ -413,7 +413,7 @@ Other places build a whole matrix before they take a minimum. None was changed: 
 
 ## Threads inside a kernel
 
-`SLAMFOUNDRY_THREADS=4` lets the kernels of the registration (`tree.cpp`, `registration.cpp`), of the maps (`tsdf.cpp`, `maps.cpp`) and of bundle adjustment (`ba.cpp`) use four threads. The default is 1, because many jobs already run one process on each core. The work is cut into chunks of a fixed size, and each chunk either writes to places of its own or has its partial sums added in the order of the chunks, so any number of threads gives the same bits; `tests/test_native_threads.py` holds 1 to 4 and more to that, a hundred times. The threads are those of the standard library and stay between two calls (`threads.h`): starting three takes 0.1 ms, handing work to waiting ones under 1 us. OpenMP would be one more thing to install and was not timed.
+`SLAMFOUNDRY_THREADS=4` lets the kernels of the registration (`tree.cpp`, `registration.cpp`), of the local map of LiDAR odometry (`lidar.cpp`), of the maps (`tsdf.cpp`, `maps.cpp`) and of bundle adjustment (`ba.cpp`) use four threads. The default is 1, because many jobs already run one process on each core. The work is cut into chunks of a fixed size, and each chunk either writes to places of its own or has its partial sums added in the order of the chunks, so any number of threads gives the same bits; `tests/test_native_threads.py` holds 1 to 4 and more to that, a hundred times. The threads are those of the standard library and stay between two calls (`threads.h`): starting three takes 0.1 ms, handing work to waiting ones under 1 us. OpenMP would be one more thing to install and was not timed.
 
 Rule, fixed before the measurement: a job keeps its threads if four cores make it at least 1.3 times faster by the clock on the wall. KITTI 00, medians of 12 runs in turns on two fast and two slow cores with other jobs on them (load 35 to 50); the efficiency is the gain divided by the number of threads:
 
@@ -457,6 +457,27 @@ One thread against the code before, whole job, medians of 30 runs in turns: 1.01
 - ThreadSanitizer reports nothing on the four jobs, the tests of these kernels and their malformed input, and it does report a race planted in the rays of `maps.cpp`. Two malformed calls of `tsdf.touched` take more than 60 s of processor time under a sanitizer; under AddressSanitizer they are run to their end, see "Sanitizers"
 
 `grid.match` got no threads. The search is 31 % of the job, and the parts of it that could run side by side, the bound tables and the two coarse passes, are 22 %: at most 1.2 times on four cores, under the bar of 1.3. The blocks of the search are opened one after the other, because each may rule out the next. For loop closures, with a window of 8 m, those parts are 41 % of the job and the ceiling is 1.45 times. That was not tried.
+
+### The local map of LiDAR odometry
+
+2026-12-31. `lidar.cpp` takes the queries of a search in chunks of 128. What a search keeps, the candidates and the plane of each point, belongs to one query, so threads never write to the same place. The normal equations are still added up by the calling thread, point by point in the order of the scan, so no bit changes. A second caller on a map that is being searched does not wait: it searches without the kept candidates, which gives the same. A search never changes the points of a map, adding points makes a new one, so both may happen at once.
+
+- Bits: the 1022 and 1196 searches that `lio.Odometry` makes on 60 scans of KITTI 00 and 07 give the bytes of the kernel before (commit d4dab10) with 1, 2, 4 and 8 threads, and from two Python threads on one map; the trajectories are equal too
+- One thread against the kernel before, all searches, the two in turns call by call, 31 pairs, load 9 to 12: 0.98 times the time on KITTI 00 and 0.99 on 07, where the kernel before against a second build of itself read 0.99 and 0.99. In turns by map instead, at a load of 16 to 23, the readings were 1.00 to 1.02
+
+Four threads against one on four fast cores, 200 scans of KITTI, two odometries in step with the order turned at every scan. A run counts if each of the four cores was less than 30 % busy just before and just after it; load of the 32 threads 6 to 11. Three counted runs each:
+
+| Job | KITTI 00 | KITTI 07 |
+|---|---|---|
+| the searches alone, recorded and run again | 1.9 to 2.1 | 1.9 to 2.0 |
+| the registration (`scan_to_map`) | 1.51 to 1.62 | 1.52 to 1.53 |
+| the whole odometry (`step`) | 1.19 to 1.25 | 1.24 to 1.25 |
+
+- The registration keeps its threads by the rule above, the whole odometry is under it: most of `step` is not the search
+- One call of the normal equations on KITTI 00 took 150 us with one thread, 137 for the search and the planes and 13 for the sum, and 62 us with four, 48 and 14. Outside these calls `scan_to_map` spends about 0.2 of its 0.8 s in NumPy: moving the points, solving, updating the pose. Sums added per chunk would divide the 13 us too, but change the last bits, and were not tried
+- With other jobs on the four cores the gain can be lost: the registration read 1.06 to 1.14, and two runs of the searches alone took 1.05 and 1.12 times as long with four threads as with one. A call is so short that one thread that is set aside holds up the rest
+- Chunks of 32, 64 and 256 queries were within 2 % of 128
+- `LidarSLAM(background=True)` on KITTI 07 with 4 threads runs odometry and loop search on the same cores. The job takes as long as before and gives the same bits. At 10 scans a second, the kernel before and this one at the same moment on two like groups of four efficient cores, four pairs with the sides changed: the 99th percentile of `step` was 59 against 98 ms, 86 against 60, 185 against 209 and 203 against 201, the last two at a load of 36, and the median of `step` was shorter in all four (18 to 38 ms against 20 to 39). With the scans fed as fast as they are taken, which no sensor does, the 99th percentile was higher in five of six pairs, 79 to 106 ms against 47 to 76. The table under "The loop search of `LidarSLAM`" was measured before this kernel had threads and was not measured again
 
 ### The loop search of `LidarSLAM`
 

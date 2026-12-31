@@ -221,7 +221,7 @@ def plant_race(out, pool):
     threaded = [k for k in KERNELS if "threads::Team" in "".join((NATIVE / f).read_text() for f in [f"{k}.cpp", *includes(f"{k}.cpp")])]
     build("tsan", out, threaded, pool)
     code = ("import sys; sys.path.insert(0, 'tests'); import test_native_threads as t\n"
-            "for _ in range(3): t.answers(), t.tsdf_answers(), t.maps_answers(), t.ba_answers()")
+            "for _ in range(3): t.answers(), t.tsdf_answers(), t.maps_answers(), t.ba_answers(), t.lidar_answers()")
     r = run("tsan", out, ["-c", code])
     seen = {kernel for (kernel, _), body in reports(out).items() if "data race" in body} & set(threaded)
     print(f"planted  tsan: two threads seen racing in {', '.join(sorted(seen))}: {len(seen)} of {len(threaded)} kernels with threads", flush=True)

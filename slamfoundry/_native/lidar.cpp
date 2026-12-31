@@ -115,9 +115,10 @@ PYBIND11_MODULE(lidar, mod) {
             double *d = D.mutable_data();
             int64_t *j = J.mutable_data();
             const double *q = Q.data();
+            const threads::Team team;
             {
                 py::gil_scoped_release nogil;
-                grid.search(q, n, k, ub, [&](py::ssize_t i, const Near *near, int found) {
+                grid.search(team, q, n, k, ub, [&](py::ssize_t i, const Near *near, int found) {
                     for (int a = 0; a < k; ++a) {
                         d[i * k + a] = a < found ? std::sqrt(near[a].d2) : std::numeric_limits<double>::infinity();
                         j[i * k + a] = a < found ? near[a].p->id : grid.size();
@@ -137,9 +138,10 @@ PYBIND11_MODULE(lidar, mod) {
             const double *q = Q.data();
             Normal eq{c, o.data()};
             int64_t full = 0;
+            const threads::Team team;
             {
                 py::gil_scoped_release nogil;
-                grid.planes(q, n, k, ub, planar_gate, line_gate, [&](py::ssize_t i, const Plane &plane) {
+                grid.planes(team, q, n, k, ub, planar_gate, line_gate, [&](py::ssize_t i, const Plane &plane) {
                     ++full;
                     eq.add(q + 3 * i, plane);
                 });

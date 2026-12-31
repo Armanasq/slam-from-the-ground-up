@@ -175,22 +175,40 @@ def ba_answers():
     return b"".join(x.tobytes() for x in (*out, U, V, W, gc, gp))
 
 
-KERNELS = {"tsdf": tsdf_answers, "maps": maps_answers, "ba": ba_answers}
+def lidar_answers():
+    """A local map made and then grown, and on both the neighbours and the normal equations of queries that move as in a registration: searched
+    afresh, from the kept candidates, and with planes that are there already. 3000 queries are many chunks."""
+    k, rng, O = _native.load("lidar"), np.random.default_rng(6), np.zeros(3)
+    A = rng.uniform(-8, 8, (20000, 3)) * [1, 1, 0.02]
+    Q = A[::6][:3000] + rng.normal(0, 0.05, (3000, 3))
+    first, grid = k.update(A[:15000], A[:0], 0.5, 8, O, 50.0)
+    second, grown = k.update(first, A[15000:], 0.5, 8, O, 50.0, grid)
+    out = [first, second]
+    for g in (grid, grown):
+        for step in (0, 1e-3, 1e-3, 0.3):
+            out += g.query(Q + step, 5, 1.0)
+            full, H, b, used = g.normal_equations(Q + step, 5, 1.0, 0.3, O, 0.1, 0.05)
+            assert full >= used > 500
+            out += [np.array([full, used]), H, b]
+    return b"".join(x.tobytes() for x in out)
+
+
+KERNELS = {"tsdf": tsdf_answers, "maps": maps_answers, "ba": ba_answers, "lidar": lidar_answers}
 
 
 @pytest.mark.parametrize("name", KERNELS)
-def test_maps_and_bundle_adjustment_give_the_same_bits(name, monkeypatch):
+def test_maps_bundle_adjustment_and_lidar_give_the_same_bits(name, monkeypatch):
     if _native.load(name) is None:
         pytest.skip(f"the kernel {name} is not built")
     monkeypatch.setenv("SLAMFOUNDRY_THREADS", "1")
     one = KERNELS[name]()
-    for n in ["2", "3", "4", "9"] + ["4"] * 10:
+    for n in ["2", "3", "4", "7", "9"] + ["4"] * 10:
         monkeypatch.setenv("SLAMFOUNDRY_THREADS", n)
         assert KERNELS[name]() == one, n
 
 
 @pytest.mark.parametrize("name", KERNELS)
-def test_two_callers_of_maps_and_bundle_adjustment(name, monkeypatch):
+def test_two_callers_of_maps_bundle_adjustment_and_lidar(name, monkeypatch):
     if _native.load(name) is None:
         pytest.skip(f"the kernel {name} is not built")
     monkeypatch.setenv("SLAMFOUNDRY_THREADS", "1")

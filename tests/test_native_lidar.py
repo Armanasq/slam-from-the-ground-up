@@ -2,6 +2,7 @@
 force for the neighbours, voxels and ranges counted by hand. Skipped where the kernel was not built."""
 import copy
 import pickle
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -51,6 +52,65 @@ def test_neighbours_on_a_lattice_have_ties_on_faces_and_the_bound_is_strict():
     d, j = g.query(P[[171]], 7, 0.51)                        # 171 is the middle: neighbours one row, column, layer away
     assert np.array_equal(P[171], O) and j.tolist() == [[171, 122, 164, 170, 172, 178, 220]]        # by hand
     assert np.array_equal(g.query(P + 0.1, 5, 1.0)[0], cKDTree(P).query(P + 0.1, 5, distance_upper_bound=1.0)[0])
+
+
+def walk(g, Q):
+    """What a grid says of queries that move as in a registration, as bytes: neighbours, and normal equations with their planes."""
+    out = []
+    for step in (0, 1e-3, 1e-3, 0.05, 0.4):
+        out += g.query(Q + step, 5, 1.0)
+        full, H, b, used = g.normal_equations(Q + step, 5, 1.0, 0.3, O, lio.PLANAR_GATE, lio.LINE_GATE)
+        out += [np.array([full, used]), H, b]
+    return b"".join(x.tobytes() for x in out)
+
+
+@pytest.mark.parametrize("threads", ["1", "3"])
+def test_two_callers_of_one_map(threads, monkeypatch):
+    """One has the kept candidates and the other searches without them. Queries of three sizes, so that what is kept is made anew again and again."""
+    monkeypatch.setenv("SLAMFOUNDRY_THREADS", "1")
+    rng = np.random.default_rng(9)
+    P = scene(rng, 20000)
+    queries = [P[from_::6][:n] + rng.normal(0, 0.1, (n, 3)) for from_, n in ((0, 3000), (1, 3000), (2, 1700), (3, 400))]
+    alone = [walk(grid(P), Q) for Q in queries]
+    monkeypatch.setenv("SLAMFOUNDRY_THREADS", threads)
+    shared = grid(P)
+    with ThreadPoolExecutor(4) as pool:
+        assert all(pool.map(lambda i: walk(shared, queries[i % 4]) == alone[i % 4], range(64)))
+
+
+@pytest.mark.parametrize("threads", ["1", "2", "7"])
+def test_a_map_that_grows_between_the_searches(threads, monkeypatch):
+    """Points are added by making a new grid: the one before stays as it is, also while it is searched and grown from at the same time."""
+    monkeypatch.setenv("SLAMFOUNDRY_THREADS", threads)
+    rng = np.random.default_rng(10)
+    k, E = _native.load("lidar"), np.zeros((0, 3))
+    P, g = k.update(scene(rng), E, 0.5, 4, O, 50.0)
+    Q = P[::2] + rng.normal(0, 0.1, (len(P[::2]), 3))
+    with ThreadPoolExecutor(1) as other:
+        for _ in range(4):
+            before = walk(g, Q)
+            searching = other.submit(lambda: [walk(g, Q) for _ in range(3)])
+            P2, g2 = k.update(P, scene(rng, 2000), 0.5, 4, O, 50.0, g)
+            assert all(x == before for x in searching.result()) and walk(g, Q) == before and len(P2) > len(P)
+            P, g = P2, g2
+            d, j = g.query(Q, 5, 1.0)                            # the queries of before, on the map of now: nothing kept is left over
+            dr, jr = cKDTree(P).query(Q, 5, distance_upper_bound=1.0)
+            assert np.array_equal(d, dr) and np.array_equal(j, jr) and walk(g, Q) == walk(k.update(P, E, 0.5, np.inf, O, np.inf)[1], Q)
+
+
+@pytest.mark.parametrize("threads", ["1", "2", "7"])
+def test_k_larger_than_the_map(threads, monkeypatch):
+    monkeypatch.setenv("SLAMFOUNDRY_THREADS", threads)
+    rng = np.random.default_rng(12)
+    P, Q = rng.uniform(-1, 1, (7, 3)), rng.uniform(-1, 1, (900, 3))
+    g = grid(P)
+    for k in (7, 9, 300000):                                     # the last is too many to keep candidates for
+        for shift in (0, 1e-3):
+            d, j = g.query(Q[:3] + shift if k > 9 else Q + shift, k, 1.5)
+            dr, jr = cKDTree(P).query(Q[:3] + shift if k > 9 else Q + shift, [*range(1, k + 1)], distance_upper_bound=1.5)
+            assert np.array_equal(d, dr) and np.array_equal(j, jr)
+    full, H, b, used = g.normal_equations(Q, 9, 1.5, 0.3, O, lio.PLANAR_GATE, lio.LINE_GATE)
+    assert full == used == 0 and not H.any() and not b.any()
 
 
 def test_points_that_share_a_bin_are_told_apart():

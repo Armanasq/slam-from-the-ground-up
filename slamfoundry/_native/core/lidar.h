@@ -1,8 +1,10 @@
 // Voxel filters and the local map of LiDAR odometry without Python: lidar.cpp binds them, the twins of voxel_keys,
 // keep_first_per_voxel, keep_central_per_voxel, voxel_downsample, SciPy's k-d tree and _p2pl_normal_equations. Points are (N, 3),
 // row by row. Nothing is checked but what a function says it gives up on: sizes, pointers, a positive voxel, finite queries and
-// k >= 1 are the caller's job. N is at most 2^31 - 1.
+// k >= 1 are the caller's job. N is at most 2^31 - 1. A team (../threads.h) is made by one thread at a time; the queries of a search
+// give the same bits with any number of threads.
 #pragma once
+#include "../threads.h"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -367,48 +369,52 @@ public:
         return n_;
     }
 
-    // Calls each(i, neighbours, their number) for every query in turn, with the k nearest points closer than ub.
-    template <class F> void search(const double *Q, int64_t n, int k, double ub, F each) {
-        std::lock_guard<std::mutex> lock(busy_);           // the kept candidates change
-        k = std::max(1, std::min(k, n_));                  // there are no more than all points
-        std::vector<Near> near(k);
-        const bool keep = n <= (1 << 20) / (k + EXTRA);    // more would take too much memory
-        if (keep && (static_cast<int64_t>(anchors_.size()) != n || keep_ != k + EXTRA || ub_ != ub)) {
-            keep_ = k + EXTRA, ub_ = ub;
-            anchors_.assign(n, Anchor{{0, 0, 0}, -1.0, 0});
-            kept_.resize(n * keep_);
-            wide_.resize(keep_);
-            far_.resize(keep_);
-        }
-        for (int64_t i = 0; i < n; ++i)
-            each(i, near.data(), keep ? nearest_kept(i, Q + 3 * i, k, ub, near.data()) : nearest(Q + 3 * i, k, ub, near.data()));
+    // Calls each(i, neighbours, their number) for every query, with the k nearest points closer than ub: from the threads of the
+    // team, for different i at the same time and in no order. One call at a time has the kept candidates. Another one that comes
+    // meanwhile does not wait: it searches without them, which gives the same.
+    template <class F> void search(const threads::Team &team, const double *Q, int64_t n, int k, double ub, F each) {
+        const std::unique_lock<std::mutex> cache(busy_, std::try_to_lock);
+        find(team, cache.owns_lock(), Q, n, k, ub, each);
     }
 
-    // The same with planes: each(i, the plane through the k neighbours) for every query that has k. A plane is fitted
-    // again only if its neighbours, or their order, are not those of the previous call.
-    template <class F> void planes(const double *Q, int64_t n, int k, double ub, double planar_gate, double line_gate, F each) {
+    // The same with planes: each(i, the plane through the k neighbours) for every query that has k, on the calling thread and in
+    // the order of the queries, so that sums over them do not depend on the threads. The planes are fitted by the team before. A
+    // plane is fitted again only if its neighbours, or their order, are not those of the previous call.
+    template <class F> void planes(const threads::Team &team, const double *Q, int64_t n, int k, double ub, double planar_gate,
+                                   double line_gate, F each) {
         if (k > n_) return;
-        search(Q, n, k, ub, [&](int64_t i, const Near *near, int found) {
-            if (i == 0 && (static_cast<int64_t>(planes_.size()) != n || static_cast<int64_t>(fitted_.size()) != n * k ||
-                           planar_ != planar_gate || line_ != line_gate)) {
-                planes_.resize(n);
-                fitted_.assign(n * k, -1);
-                planar_ = planar_gate, line_ = line_gate;
-            }
+        const std::unique_lock<std::mutex> cache(busy_, std::try_to_lock);
+        Fits own, &f = cache.owns_lock() ? fits_ : own;
+        if (static_cast<int64_t>(f.planes.size()) != n || static_cast<int64_t>(f.ids.size()) != n * k || f.planar != planar_gate ||
+            f.line != line_gate) {
+            f.planes.resize(n);
+            f.ids.assign(n * k, -1);
+            f.planar = planar_gate, f.line = line_gate;
+        }
+        std::vector<char> full(n);                         // whether a query has its k neighbours. A byte each: threads write them
+        find(team, cache.owns_lock(), Q, n, k, ub, [&](int64_t i, const Near *near, int found) {
             if (found < k) return;
-            int32_t *ids = &fitted_[i * k];
+            full[i] = 1;
+            int32_t *ids = &f.ids[i * k];
             bool same = true;
             for (int a = 0; a < k; ++a) same &= ids[a] == near[a].p->id, ids[a] = near[a].p->id;
-            if (!same) planes_[i].fit(near, k, planar_gate, line_gate);
-            each(i, planes_[i]);
+            if (!same) f.planes[i].fit(near, k, planar_gate, line_gate);
         });
+        for (int64_t i = 0; i < n; ++i)
+            if (full[i]) each(i, f.planes[i]);
     }
 
     int64_t size() const { return n_; }
 
 private:
     struct Anchor { double q[3], reach; int n; };
+    struct Fits {                                          // the plane of every query and the k neighbours it was fitted to
+        std::vector<Plane> planes;
+        std::vector<int32_t> ids;
+        double planar = 0, line = 0;
+    };
     static constexpr int EXTRA = 4;                        // candidates kept beyond the k
+    static constexpr int64_t CHUNK = 128;                  // queries that a thread takes at a time
 
     // Whether q lies in the voxel of the point p of the same bin: another column of the bin is at least width_ - 1 cells away
     static bool shares_voxel(const Point &p, const double *q, int32_t level, double wide) {
@@ -463,17 +469,37 @@ private:
         return best.found;
     }
 
+    // search(). cached: this call has busy_, and with it the kept candidates. Everything that is kept belongs to one query, so two
+    // threads never write to the same; what a search only needs while it runs is made for each chunk
+    template <class F> void find(const threads::Team &team, bool cached, const double *Q, int64_t n, int k, double ub, F each) {
+        k = std::max(1, std::min(k, n_));                  // there are no more than all points
+        const bool keep = cached && n <= (1 << 20) / (k + EXTRA);              // more would take too much memory
+        if (keep && (static_cast<int64_t>(anchors_.size()) != n || keep_ != k + EXTRA || ub_ != ub)) {
+            keep_ = 0;                                     // so that all is made again should one of these fail
+            anchors_.assign(n, Anchor{{0, 0, 0}, -1.0, 0});
+            kept_.resize(n * (k + EXTRA));
+            keep_ = k + EXTRA, ub_ = ub;
+        }
+        const int room = keep ? k + EXTRA : 0;
+        team.chunks(n, CHUNK, [&](int64_t, int64_t from, int64_t to) {
+            std::vector<Near> near(k), wide(room);
+            std::vector<double> far(room);                 // squared distances of the candidates of one query
+            for (int64_t i = from; i < to; ++i)
+                each(i, near.data(), keep ? nearest_kept(i, Q + 3 * i, k, ub, near.data(), wide.data(), far.data())
+                                          : nearest(Q + 3 * i, k, ub, near.data()));
+        });
+    }
+
     // The same answer, from the candidates kept for query i of the previous call where they still decide it: between two
     // iterations of a registration a point moves by millimetres. The candidates are the nearest points of an earlier
     // position of the query, its anchor. Every other point is at least `reach` from the anchor, so at least
     // reach - |q - anchor| from q, and does not matter if the k-th candidate is closer than that. The candidates stay in the
-    // order of the last call, which is mostly still right.
-    int nearest_kept(int64_t i, const double *q, int k, double ub, Near *near) {
+    // order of the last call, which is mostly still right. wide and d: scratch of keep_ places.
+    int nearest_kept(int64_t i, const double *q, int k, double ub, Near *near, Near *wide, double *d) {
         Point *c = kept_.data() + i * keep_;
         Anchor &a = anchors_[i];
         const double mx = q[0] - a.q[0], my = q[1] - a.q[1], mz = q[2] - a.q[2];
         const double moved = std::sqrt(mx * mx + my * my + mz * mz);
-        double *d = far_.data();
         for (bool fresh = false;; fresh = true) {
             for (int j = 0; j < a.n; ++j) d[j] = dist2(c[j], q);
             for (int j = 1; j < a.n; ++j)
@@ -481,11 +507,11 @@ private:
             int found = 0;
             while (found < std::min(a.n, k) && d[found] < ub * ub) near[found] = {d[found], &c[found]}, ++found;
             if (fresh || std::sqrt(found == k ? d[k - 1] : ub * ub) + moved < a.reach * (1 - 1e-12)) return found;
-            const double wide = 1.1 * ub;
-            a.n = nearest(q, keep_, wide, wide_.data());
-            a.reach = a.n == keep_ ? std::sqrt(wide_[keep_ - 1].d2) : wide;
+            const double further = 1.1 * ub;
+            a.n = nearest(q, keep_, further, wide);
+            a.reach = a.n == keep_ ? std::sqrt(wide[keep_ - 1].d2) : further;
             std::copy(q, q + 3, a.q);
-            for (int j = 0; j < a.n; ++j) c[j] = *wide_[j].p;
+            for (int j = 0; j < a.n; ++j) c[j] = *wide[j].p;
         }
     }
 
@@ -494,15 +520,12 @@ private:
     int32_t n_ = 0;
     std::unique_ptr<Point[]> pts_;                         // not a vector, which would set 3 MB to zero first
     std::vector<int32_t> start_;                           // the points of bin b are start_[b] to start_[b + 1]
-    std::mutex busy_;
+    std::mutex busy_;                                      // of what follows, which the searches change; the rest is set once
     std::vector<Anchor> anchors_;
     std::vector<Point> kept_;
-    std::vector<Near> wide_;
-    std::vector<double> far_;                              // squared distances of the candidates of one query
-    std::vector<Plane> planes_;
-    std::vector<int32_t> fitted_;                          // the k neighbours of each plane
+    Fits fits_;
     int keep_ = 0;
-    double ub_ = 0, planar_ = 0, line_ = 0;
+    double ub_ = 0;
 };
 
 // ---------- point-to-plane normal equations ----------
