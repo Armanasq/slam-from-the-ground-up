@@ -7544,15 +7544,18 @@ It does not make the searches cheaper: where the drive runs faster than they do,
 
 Where the odometry has slipped (`odometry.slipped`, or `lost` if it has no such list), no local map reaches across that step, and the graph holds it so
 loosely that loops between before and after put the two parts together. A direction that a scan does not hold (`odometry.weak`) is not looked at here. A scan without points makes no keyframe.
-A sensor that does not see all round needs `Settings(min_sectors=10)`: Scan Contexts are then compared over the sectors that both have, and a
-place is found again when it is seen about the same way. Without it a sensor of 180 deg or less gets no loop.
+A sensor need not see all round. Where some sector of the Scan Context has no point in any keyframe within `reach` of way of a keyframe, its
+comparisons take only the sectors that both Scan Contexts have, at least SECTORS of them. This is decided along the drive, so scans may be
+cut for a part of it only: where one of two keyframes sees all round and the other does not, the local map of the first is built from the
+sectors that the other sees. `Settings(min_sectors=n)` compares that way everywhere, with at least n sectors. A sensor that does not see all
+round finds a place again when it is seen about the same way.
 
 What it cannot do. A place that looks the same in two parts of a building passes the overlap test, and if no other loop contradicts it, it
 stays; a single loop across a lost step has nothing that could contradict it. A wrong pose that the odometry does not report as lost is taken
 as a good one. A scan between two keyframes keeps its odometry to the one before it, lost or not.
 ~~~~
 
-Constants: `REFUSE_P = 0.999`, `FORMAT = 1`, `QUEUE = 32`
+Constants: `REFUSE_P = 0.999`, `FORMAT = 1`, `QUEUE = 32`, `SECTORS = 10`
 
 Also here, from elsewhere in slamfoundry: `Noise` (optim.factors), `hat` (core.pose), `inv_T` (core.pose), `transform` (core.pose)
 

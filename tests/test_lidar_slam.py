@@ -126,6 +126,39 @@ def test_a_place_seen_again_from_another_side(turn):
         assert d < 0.1 and a < 0.3, (d, a)
 
 
+@pytest.mark.parametrize("cut", ["all the way", "the second time", "the first time"])
+def test_a_sensor_that_sees_half_round_finds_a_place_again(cut):
+    """Out along a street, away, and the same way again. The scans hold only what lies in front, all of them or those of one of the two visits.
+    Default settings."""
+    rng = np.random.default_rng(5)
+    world = town(rng)
+    out = [pose(x, -40.0, 0.0) for x in np.arange(-20, 21, 2.0)]
+    away = [pose(500.0 + x, 0.0, 0.0) for x in np.arange(0, 80, 2.0)]
+    back = [pose(x, -40.0, 0.0) for x in np.arange(-19, 20, 2.0)]
+    T = np.array(out + away + back)
+    slam = lidar_slam.LidarSLAM(odometry=Given(T))
+    for k, t in enumerate(T):
+        P = scan(world, t, rng)
+        P = P if len(P) else np.array([[30.0, 0, 0], [0, 30.0, 0], [0, 0, 5.0]])
+        now = cut == "all the way" or (k >= len(out) + len(away) if cut == "the second time" else k < len(out))
+        slam.step(P[P[:, 0] >= 0] if now else P)
+    slam.solve()
+    assert slam.loops, slam.refused
+    for l in slam.loops:
+        d, a = off(inv_T(T[slam.key[l.i]]) @ T[slam.key[l.j]], l.T)
+        assert d < 0.1 and a < 0.3, (d, a)
+
+
+def test_one_scan_that_lacks_sectors_does_not_make_the_sensor_blind_there():
+    slam = lidar_slam.LidarSLAM(odometry=Given(np.array([np.eye(4)])))
+    full, half = np.ones((20, 60)), np.ones((20, 60)) * (np.arange(60) < 30)
+    slam.key, slam.way, slam.contexts = list(range(30)), list(2.0 * np.arange(30)), [full] * 30
+    slam.contexts[3] = half                                       # open ground at one scan
+    slam.contexts[15:] = [half] * 15                              # from 30 m on a sensor that sees half round
+    full = slam._views().all(1)
+    assert full[3] and full[0] and not full[25] and not full[29]
+
+
 def test_a_road_does_not_make_two_places_one():
     rng = np.random.default_rng(1)
     A, B = (registration.Cloud(scan(town(np.random.default_rng(s)), pose(0, -40, 0), rng)[::3]) for s in (10, 11))

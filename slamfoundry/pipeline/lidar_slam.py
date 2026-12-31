@@ -26,8 +26,11 @@ It does not make the searches cheaper: where the drive runs faster than they do,
 
 Where the odometry has slipped (`odometry.slipped`, or `lost` if it has no such list), no local map reaches across that step, and the graph holds it so
 loosely that loops between before and after put the two parts together. A direction that a scan does not hold (`odometry.weak`) is not looked at here. A scan without points makes no keyframe.
-A sensor that does not see all round needs `Settings(min_sectors=10)`: Scan Contexts are then compared over the sectors that both have, and a
-place is found again when it is seen about the same way. Without it a sensor of 180 deg or less gets no loop.
+A sensor need not see all round. Where some sector of the Scan Context has no point in any keyframe within `reach` of way of a keyframe, its
+comparisons take only the sectors that both Scan Contexts have, at least SECTORS of them. This is decided along the drive, so scans may be
+cut for a part of it only: where one of two keyframes sees all round and the other does not, the local map of the first is built from the
+sectors that the other sees. `Settings(min_sectors=n)` compares that way everywhere, with at least n sectors. A sensor that does not see all
+round finds a place again when it is seen about the same way.
 
 What it cannot do. A place that looks the same in two parts of a building passes the overlap test, and if no other loop contradicts it, it
 stays; a single loop across a lost step has nothing that could contradict it. A wrong pose that the odometry does not report as lost is taken
@@ -60,7 +63,7 @@ class Settings(NamedTuple):
     lmax: float = 80.0                # radius of the Scan Context
     candidates: int = 3               # tried per keyframe, the best by Scan Context first
     max_context: float = 0.45         # Scan Context distance above which nothing is tried
-    min_sectors: int | None = None    # None: all 60 sectors of the Scan Contexts are compared. A number: only those both see, at least so many
+    min_sectors: int | None = None    # None: as the scans show, see the module. A number: only the sectors of the Scan Contexts that both have, at least so many
     voxel: float = 0.5                # of the local maps
     max_dist: tuple = (6.0, 2.0, 1.0) # pairs in the registration, coarse to fine
     min_overlap: float = 0.5          # share of the standing surfaces of each map that the other one has too
@@ -84,6 +87,7 @@ class Loop(NamedTuple):
 REFUSE_P = 0.999                  # the chi2 quantile above which solve() does not apply what a graph with loops gave: of right ones, 1 in 1000
 FORMAT = 1                        # of the file LidarSLAM.save writes; raise it when its arrays change their meaning
 QUEUE = 32                        # keyframes that may wait for a background search, 64 m of way with the Settings of a street
+SECTORS = 10                      # of the 60 of a Scan Context, that two views which are not all round must both have (Settings.min_sectors None)
 
 _BACKGROUND = weakref.WeakSet()   # the LidarSLAMs that have a thread of their own
 
@@ -333,24 +337,34 @@ class LidarSLAM:
         way = np.array([self.way[i] for i in self.key[:nk]])
         return np.flatnonzero((np.abs(way - way[k]) <= self.cfg.reach) & (breaks == breaks[k]))
 
-    def _cloud(self, k, voxel):
+    def _views(self):
+        """What the sensor saw around each keyframe, (n, 60) bool: the sectors of the Scan Context with a point in some keyframe within `reach` of
+        way. A single scan may lack some (open ground, a wall nearer than the sensor's least range), so one scan does not decide."""
+        way = np.array([self.way[i] for i in self.key[:self._seen and self._seen[0]]])
+        cs = np.cumsum([np.zeros(60, int)] + [c.any(0) for c in self.contexts[:len(way)]], axis=0)
+        return cs[np.searchsorted(way, way + self.cfg.reach, "right")] > cs[np.searchsorted(way, way - self.cfg.reach)]
+
+    def _cloud(self, k, voxel, view=None):
         """The local map of keyframe k as a registration.Cloud. The same earlier keyframes are tried again and again, so the last 32
         clouds are kept, about 100 MB. A map changes only while keyframes still come within its reach, and then it is made anew."""
-        name = k, voxel, int(self._near(k)[-1])
+        name = k, voxel, int(self._near(k)[-1]), None if view is None else view.tobytes()
         cloud = self._clouds.pop(name, None)
         if cloud is None:
-            cloud = registration.Cloud(self._local(k, voxel))
+            cloud = registration.Cloud(self._local(k, voxel, view))
         self._clouds[name] = cloud                                 # the newest at the end
         if len(self._clouds) > 32:
             del self._clouds[next(iter(self._clouds))]
         return cloud
 
-    def _local(self, k, voxel):
-        """The scans within `reach` of keyframe k, in its frame."""
+    def _local(self, k, voxel, view=None):
+        """The scans within `reach` of keyframe k, in its frame. view (60,) bool: of each scan only the points in these sectors of its own."""
         near = self._near(k)
         near = near[np.argsort(np.abs(near - k), kind="stable")]                 # k's own points first: they are kept where voxels are shared
         back = inv_T(self.odometry.poses[self.key[k]])
-        P = np.concatenate([transform(back @ self.odometry.poses[self.key[n]], self.scans[n]) for n in near])
+        scans = [self.scans[n] for n in near]
+        if view is not None:
+            scans = [P[view[(np.arctan2(P[:, 1], P[:, 0]) % (2 * np.pi) / (2 * np.pi / 60)).astype(int) % 60]] for P in scans]
+        P = np.concatenate([transform(back @ self.odometry.poses[self.key[n]], Q) for n, Q in zip(near, scans)])
         return P[lio.keep_first_per_voxel(P, voxel)]
 
     def _search(self, j):
@@ -362,7 +376,16 @@ class LidarSLAM:
         if not len(old):
             return
         near = old[np.argsort(np.linalg.norm(np.array(self.ring[:len(way)])[old] - self.ring[j], axis=1), kind="stable")[:50]]
-        d, shift = place.sc_distance(self.contexts[j], np.array([self.contexts[i] for i in near]), cfg.min_sectors)
+        if cfg.min_sectors is None:
+            views = self._views()
+            full = views.all(1)                                      # a ring key counts occupied bins: it does not compare a cut view with a full one
+            near = np.r_[near, np.setdiff1d(old[full[old] != full[j]], near)]
+        C = np.array([self.contexts[i] for i in near])
+        d, shift = place.sc_distance(self.contexts[j], C, cfg.min_sectors)
+        if cfg.min_sectors is None:                                  # an empty sector counts as a difference; where the sensor does not see, it is none
+            part = ~(full[near] & full[j])
+            if part.any():
+                d[part], shift[part] = place.sc_distance(self.contexts[j], C[part], SECTORS)
         src, tried = None, []
         for c in np.argsort(d, kind="stable"):
             i = int(near[c])
@@ -373,23 +396,29 @@ class LidarSLAM:
             tried.append(i)
             if src is None:
                 src = self._cloud(j, 2 * cfg.voxel)
-            found = self._register(i, j, src, int(shift[c]), float(d[c]))
+            only = {}
+            if cfg.min_sectors is None and full[i] != full[j]:       # one sees all round and one does not: compare what both saw
+                n = int(shift[c])                                    # sector s of j is sector s + n of i
+                only = {"only_i": np.roll(views[j], n)} if full[i] else {"only_j": np.roll(views[i], -n)}
+            found = self._register(i, j, src, int(shift[c]), float(d[c]), **only)
             if isinstance(found, Loop):
                 self.loops.append(found)
                 return
             self.refused.append((j, i, found))
 
-    def _register(self, i, j, src, shift, context):
-        """Loop between keyframes i and j, or the reason why not."""
+    def _register(self, i, j, src, shift, context, only_i=None, only_j=None):
+        """Loop between keyframes i and j, or the reason why not. only_i, only_j: build that local map from these sectors alone, see _local."""
         cfg = self.cfg
         T = np.eye(4)
         T[:3, :3] = lie.exp_so3([0.0, 0.0, -place.shift_to_yaw(shift)])       # that yaw goes from i to j, T from j to i
-        tgt = self._cloud(i, 2 * cfg.voxel)                                   # a coarse map turns most wrong places away
+        if only_j is not None:
+            src = self._cloud(j, 2 * cfg.voxel, only_j)
+        tgt = self._cloud(i, 2 * cfg.voxel, only_i)                           # a coarse map turns most wrong places away
         for d in cfg.max_dist[:-1]:
             T, _ = registration.register(src, tgt, T, max_dist=d, max_iter=30, tol=1e-3)
         if _cover(src, tgt, T, 2 * cfg.voxel, cfg.min_overlap) < cfg.min_overlap:
             return "the coarse maps do not cover each other"
-        tgt = self._cloud(i, cfg.voxel)
+        tgt = self._cloud(i, cfg.voxel, only_i)
         T, info = registration.register(src, tgt, T, max_dist=cfg.max_dist[-1])
         overlap = _cover(src, tgt, T, cfg.voxel, cfg.min_overlap)
         if overlap < cfg.min_overlap:
