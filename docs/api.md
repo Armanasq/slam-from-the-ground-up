@@ -6630,8 +6630,8 @@ StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2
     states returned before that are wrong.
 
     Lost tracks: a keyframe sees when it shares 15 tracks, as many as a start needs, with the one before. When none did for 0.5 s, the states that
-    images returns are marked `lost`. After 5 s the window is given up and the start is looked for again: images returns None until there is one, and
-    then the states of a new piece, with their number in `piece`, in a world of its own: where it lies relative to the earlier ones is not known.
+    images returns are marked `lost`. After 5 s, or at once if the IMU had a gap in that time, the window is given up and the start is looked for again:
+    images returns None until there is one, and then the states of a new piece, with their number in `piece`, in a world of its own: where it lies relative to the earlier ones is not known.
     `window` is then a new one that goes on with the same `out`, in which the last 5 s of the old piece are the IMU's alone; `pieces` holds the
     time of the first keyframe of each, `ends` the last time that a piece given up saw something. A RuntimeWarning says both.
     Only the number of tracks is looked at: a view that moves with the body, or tracks on noise, is not noticed.
@@ -6639,8 +6639,9 @@ StereoInertial(calibration, noise=Noise(), x0=None, prior_sig=START_SIG, every=2
     The IMU's samples are checked as they come (sensors.imu.ImuCheck): imu_faults lists what was found, with the time and the reason, and a
     RuntimeWarning says it; for a gap the warning is the one above. The sample that shows a jump or a reading at the end of the range is left
     out, and the IMU is interpolated there. Only that first one: a step that stays is used from the next sample on. While an axis is stuck or
-    stays at the end of its range, that sensor is given the noise ImuCheck.BLIND, as large as a motion it may hide, and the images decide. imu_range: (gyro in rad/s, acc in m/s^2), the full scale of the
-    sensor from its data sheet or settings; without it, range is not checked.
+    stays at the end of its range, that sensor is given the noise ImuCheck.BLIND, as large as a motion it may hide, and the images decide; both sensors
+    are given it between the two keyframes around a gap, if these share the tracks to decide with. imu_range: (gyro in rad/s, acc in m/s^2), the full
+    scale of the sensor from its data sheet or settings; without it, range is not checked.
 
     equal_exposure: as in klt_tracks. None corrects the brightness of a pair of images only where it differs by more than 5 %.
     fej: as in Window. Mono-inertial use is untested, and an image without a right one is not taken.

@@ -285,7 +285,7 @@ def test_while_an_axis_is_stuck_the_images_decide(stood, monkeypatch, sensor):
         a, b = x[44], x[54]
         return np.linalg.norm(a.R.T @ (b.p - a.p) - R0.T @ (p - p0)), np.arccos((np.trace((a.R.T @ b.R).T @ R0.T @ R) - 1) / 2)
     with_it = error()
-    monkeypatch.setattr(vio.StereoInertial, "_noise", lambda self, w: w.noise)
+    monkeypatch.setattr(vio.StereoInertial, "_noise", lambda self, w, t: w.noise)
     without = error()
     assert with_it[0] < 0.005 and with_it[1] < 0.002 and without[0] > 0.05
 
@@ -483,3 +483,45 @@ def test_a_body_at_rest_gives_its_tilt_and_biases():
     dict(turn=np.array([0.02, 0, 0])), dict(push=np.array([0, 0.6, 0])), dict(n=10)])           # a still view on a moving body; too few points
 def test_what_is_not_rest_is_not_taken_for_it(case):
     assert vio.init_at_rest(*still(**case)) is None
+
+
+def over_a_gap(imu, images, gap, spike=0.0, dark=None):
+    """feed() with the IMU's samples in gap = (from, to) missing, the accelerometer's x off by spike m/s^2 in the sample on either side of it, and the
+    images black within dark. An image that is refused gives nothing. Returns the estimator and [(t, state or None, health)]."""
+    t, gyro, acc = imu[0], imu[1], imu[2].copy()
+    if gap:
+        acc[[np.flatnonzero(t < gap[0])[-1], np.flatnonzero(t >= gap[1])[0]], 0] += spike
+        keep = (t < gap[0]) | (t >= gap[1])
+        t, gyro, acc = t[keep], gyro[keep], acc[keep]
+    est, k, out = vio.StereoInertial(CAMS), 0, []
+    for s, L, R in images:
+        while k < len(t) and (k == 0 or t[k - 1] < s - 1e-9):
+            est.imu(t[k], gyro[k], acc[k])
+            k += 1
+        if dark and dark[0] <= s < dark[1]:
+            L, R = np.zeros_like(L), np.zeros_like(R)
+        try:
+            out.append((s, est.images(s, L, R), est.health()))
+        except ValueError:
+            pass
+    return est, out
+
+
+@pytest.mark.filterwarnings("ignore:IMU")
+def test_what_bridges_a_gap_in_the_imu_is_not_trusted(stood):
+    """The two samples around a gap of 0.2 s are 10 m/s^2 off, so the bridge between them is wrong by as much, while the images go on."""
+    imu, images = stood
+    (est, x), (_, y) = over_a_gap(imu, images, (2.4, 2.6), spike=10.0), over_a_gap(imu, images, None)
+    whole = {s: a for s, a, _ in y}
+    assert max(np.linalg.norm(a.p - whole[s].p) for s, a, _ in x if a is not None) < 0.03 and len(est.pieces) == 1
+    assert any("gap" in h.why for _, _, h in x)
+
+
+@pytest.mark.filterwarnings("ignore:IMU", "ignore:fewer than 15 tracks")
+def test_a_gap_in_the_imu_while_nothing_is_tracked_ends_the_piece():
+    """Black images around a gap of 0.5 s: nothing says how far the body moved, so what follows is a new piece and no state of the old one."""
+    imu, images = fly(1.3, seconds=7.0)
+    with pytest.warns(RuntimeWarning, match="had a gap: given up"):
+        est, x = over_a_gap(imu, images, (2.4, 2.9), dark=(2.4, 3.0))
+    assert len(est.pieces) == 2 and all(a is None or a.piece == 1 for s, a, _ in x if s > 3.6)
+    assert x[-1][1] is not None and not x[-1][1].lost

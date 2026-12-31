@@ -148,7 +148,8 @@ def test_the_stereo_node_goes_on_over_what_is_wrong(monkeypatch, flight):
     assert refused and sum(v for k, v in core.count.items() if k.startswith("refused_")) == refused
     assert core.count["lonely"] == 1 and any("1 images had no partner" in n for n in notes)
     assert core.count["imu_gaps"] > 0 and core.count["missing_imu"] == 100 and core.count["missing_right"] == 1
-    assert out[-1].T is not None and out[-1].stamp == at(4.0)
+    # the IMU's gap hid the motion while too few tracks crossed it: the old piece has ended, and the node goes on to look for a new start
+    assert out[-1].stamp == at(4.0) and out[-1].T is None and out[-1].health.why.startswith("given up")
     # an image of another size is refused by the estimator, which the thread of the node catches, and the next one goes on
     core.add("imu", imu_msg(at(4.05), [0, 0, 0], [0, 0, 9.81]))
     for side in "left", "right":
